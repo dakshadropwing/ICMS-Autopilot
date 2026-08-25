@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>uniex</title>
+<meta charset="utf-8">
+<link rel="stylesheet" href="css/reset.css" type="text/css" media="all">
+<link rel="stylesheet" href="css/layout.css" type="text/css" media="all">
+<link rel="stylesheet" href="css/style.css" type="text/css" media="all">
+<script type="text/javascript" src="js/jquery-1.4.2.js" ></script>
+<script type="text/javascript" src="js/cufon-yui.js"></script>
+<script type="text/javascript" src="js/cufon-replace.js"></script> 
+<script type="text/javascript" src="js/Myriad_Pro_italic_600.font.js"></script>
+<script type="text/javascript" src="js/Myriad_Pro_italic_400.font.js"></script>
+<script type="text/javascript" src="js/Myriad_Pro_400.font.js"></script>
+<!--[if lt IE 9]>
+	<script type="text/javascript" src="http://info.template-help.com/files/ie6_warning/ie6_script_other.js"></script>
+	<script type="text/javascript" src="js/html5.js"></script>
+<![endif]-->
+
+<style>
+#cycler{position:relative;}
+#cycler img{position:absolute;z-index:1}
+#cycler img.active{z-index:3}
+</style>
+<script src="http://code.jquery.com/jquery-1.10.1.min.js"></script>
+<script>
+$(document).ready(function(){
+setInterval('cycleImages()', 5000);
+$('#gobut').click(function(){
+  var trackingno=$('#bnrTrackNumber').val();
+   window.location.href="tracking.html?trackingno="+trackingno;
+   
+});
+});
+
+function cycleImages(){
+      var $active = $('#cycler .active');
+      var $next = ($active.next().length > 0) ? $active.next() : $('#cycler img:first');
+      $next.css('z-index',2);//move the next image up the pile
+      $active.fadeOut(1500,function(){//fade out the top image
+	  $active.css('z-index',1).show().removeClass('active');//reset the z-index and unhide the image
+          $next.css('z-index',3).addClass('active');//make the next image the top one
+      });
+    }
+</script>
+</head>
+<body id="page1">
+<div class="body1">
+	<div class="main">
+<!-- header -->
+		<header>
+			<div class="wrapper">
+				<h1>
+					<img src="images/logo.PNG" height="70px" width="190px"><br/>
+                  
+                   <span style=" margin-top:5px; margin-left:5px; font-size:15px; ">ONE STOP LOGISTICS PROVIDER</span>
+				</h1> 
+         <div class="box3"><!--<img src="images/logoall.jpg">  --><h1 ><span style="font-size:28px;width:100%;">Send Courier to Worldwide</span></h1>
+      <br /><br/><div id="cycler" ><img class="active" src="images/dhls.png" style="margin-left:-330px;margin-top:10px;">
+
+      
+      </div>
+   </div>
+   </div>  <div class="box4"><center><p>CALL FOR PICKUP  (+91)  93808 39266</p></center></div>
+
+		 <div><nav style="float:none; ">
+						<ul id="menu" style="margin-top:-33px;">
+							<li><a href="index.html">Home</a></li>
+							<li><a href="about.html">About us</a></li>
+							<li><a href="tracking.php">Tracking</a></li>
+							<li id="menu_active"><a href="service.html">Our Service</a></li>
+							<li><a href="network.html">Network</a></li>
+                            <li><a href="contact.html">Contacts</a></li>
+                             <li><a href="download.html">Download</a></li>
+                            <li><a href="login.html">Member login</a></li>
+                           
+						</ul>
+                         
+					</nav></div>
+       
+				</div>
+                
+                
+			</div>
+		</header>
+	</div>
+</div>
+<div class="main">
+	<div id="banner">
+		<div class="text1">
+        <!--<nav style="float:right; margin-top:6px; margin-left:23px;">
+          <input type="text" id="inputs" placeholder="Enter the tracking number">
+          <a href="#" class="button1">Go</a>	</nav>-->
+			Send Courier to Worldwide <span></span><h2 style="color:#fff; margin-top:-24px;">Get up to 50% Discounts </h2>
+           
+         <span style="margin-top: -33px;
+margin-left: -79px;"></span>
+            
+            
+        
+        
+            
+		</div>
+		<div class="text2">
+        
+        <nav style="float:right; margin-top:-226px; margin-right:74px;">
+          <input type="text" class="inputs" id="bnrTrackNumber" placeholder="Enter the tracking number">
+          <a href="#" class="button1" id="gobut" style="float:right; margin-top:-27px; margin-right:-59px;">Go</a>	</nav>
+        </div>
+	</div>
+</div>
+<!-- / header -->
+<div class="main">
+<!-- content -->
+	<section id="content">
+		<article class="col1">
+			<div class="pad_1" style="height:649px;">
+				
+				
+				<h2>Services</h2>
+				<img src="images/courier.png">
+			</div>
+		</article>
+		<article class="col2 pad_left1">
+			<h2>Service</h2>
+			<p class="color1">Our aim is to offer you the best possible service at the lowest price.  We listen to our clients, large or small, and respond positively to their needs at all times.We offer a comprehensive range of services to suit customer  needs.</p>
+
+
+<div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Worldwide Express Courier & Cargo Services
+</p>
+				</div>
+			</div>
+            
+            
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Get Upto 50% discount in Premium WORLDWIDE SERVICE THRU DHL,
+    UPS & ARAMEX..
+</p>
+				</div>
+			</div>
+            
+            
+            
+            
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Economical Service tru Direct Agent Network in USA,UK,GERMANY,
+    SINGAPORE,DUBAI,HONGKONG,SRILANKA.
+</p>
+				</div>
+			</div>
+            
+            
+          
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Send Food Items to worldwide Destinations We are specialist in carrying food items to USA,UK,CANADA,DUBAI,MIDDLE EAST,EUROPE & WORLDWIDE 
+We carry all types of food items like Pickles, Sweets, Savories, Groceries, Spices,Condiments . All Homemade ,Branded Food Items,  & Household goods.
+</p>
+				</div>
+			</div>
+            
+            
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Student University Applications & Cargo service to
+    USA,UK,AUSTRALIA,CANADA,EUROPE & WORLDWIDE
+</p>
+				</div>
+			</div>
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Worldwide Sea , Air  Freight , Customs Clearance, Commercial Airport
+    to Airport Cargo & Door to Door Cargo service.
+</p>
+				</div>
+			</div>
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Excess Baggage s/Unaccompanied baggage, Overseas Relocation, Packing
+    & Moving Services with Insurance option.
+</p>
+				</div>
+			</div>
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2"> Worldwide Exports & Imports.
+</p>
+				</div>
+			</div>
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2"> Worldwide Mailing  & Direct mailing Services.
+</p>
+				</div>
+			</div><div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Same Day Express  Courier to Metros in India.
+</p>
+				</div>
+			</div>
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Logistics tailor made to your requirements.
+</p>
+				</div>
+			</div>
+            <div class="marker">
+				<div class="wrapper">
+					
+					<p class="pad_bot2">Special Deliveries & Messenger Services.
+</p>
+				</div>
+			</div>
+
+                   
+            		</article>
+	</section>
+<!-- / content -->
+</div>
+<div class="body2">
+	<div class="main">
+<!-- footer -->
+		
+			<footer>
+			<p>Copyright@ Uniex 2022 All Rights Reserved .</p>
+             <center><nav style="float:right; margin-right:150px; ">
+						<ul id="menu1" style="margin-top:-33px;">
+							<li><a href="index.html">Home</a></li>
+							<li><a href="about.html">About us</a></li>
+							<li><a href="tracking.php">Tracking</a></li>
+							<li><a href="service.html">Our Service</a></li>
+							<li><a href="network.html">Network</a></li>
+                            <li><a href="contact.html">Contacts</a></li>
+                           
+						</ul>
+                         
+					</nav> </center>
+                    <p style="float:right; margin:-25px 9px 7px 5px;">Powered By <a href="http://nobelsoft4.com" target="_blank">Nobelsoft Pvt Ltd.</a></p>
+		</footer>
+		
+<!-- / footer -->
+	</div>
+</div>
+<script type="text/javascript"> Cufon.now(); </script>
+</body>
+</html>

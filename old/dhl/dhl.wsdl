@@ -1,0 +1,399 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions xmlns:wsap="http://schemas.xmlsoap.org/ws/2004/08/addressing/policy" xmlns:wsa10="http://www.w3.org/2005/08/addressing" xmlns:tns="http://tempuri.org/" xmlns:msc="http://schemas.microsoft.com/ws/2005/12/wsdl/contract" xmlns:soapenc="http://schemas.xmlsoap.org/soap/encoding/" xmlns:wsx="http://schemas.xmlsoap.org/ws/2004/09/mex" xmlns:wsp="http://schemas.xmlsoap.org/ws/2004/09/policy" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:wsam="http://www.w3.org/2007/05/addressing/metadata" xmlns:wsa="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:wsaw="http://www.w3.org/2006/05/addressing/wsdl" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" xmlns:xsd="http://www.w3.org/2001/XMLSchema" name="Service1" targetNamespace="http://tempuri.org/" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/">
+  <wsdl:types>
+    <xsd:schema targetNamespace="http://tempuri.org/Imports">
+      <xsd:import schemaLocation="http://www.dhlindiaplugin.com/DHLService.svc?xsd=xsd0" namespace="http://tempuri.org/" />
+      <xsd:import schemaLocation="http://www.dhlindiaplugin.com/DHLService.svc?xsd=xsd1" namespace="http://schemas.microsoft.com/2003/10/Serialization/" />
+    </xsd:schema>
+  </wsdl:types>
+  <wsdl:message name="IDHLService_PostQuotePos_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostQuotePos" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostQuotePos_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostQuotePosResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_ABCD_InputMessage">
+    <wsdl:part name="parameters" element="tns:ABCD" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_ABCD_OutputMessage">
+    <wsdl:part name="parameters" element="tns:ABCDResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostQuote_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostQuote" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostQuote_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostQuoteResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostCapability_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostCapability" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostCapability_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostCapabilityResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostPickup_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostPickup" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostPickup_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostPickupResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipment_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipment" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipment_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentWithSpecialService_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentWithSpecialService" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentWithSpecialService_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentWithSpecialServiceResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostTracking_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostTracking" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostTracking_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostTrackingResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostTrackingReference_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostTrackingReference" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostTrackingReference_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostTrackingReferenceResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentwithCash_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentwithCash" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentwithCash_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentwithCashResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentwithCash_V6_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentwithCash_V6" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentwithCash_V6_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentwithCash_V6Response" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentCashwithSpecialService_V6_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentCashwithSpecialService_V6" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentCashwithSpecialService_V6_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentCashwithSpecialService_V6Response" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentWithSpecialService3C_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentWithSpecialService3C" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentWithSpecialService3C_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentWithSpecialService3CResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipment3CMPML_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipment3CMPML" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipment3CMPML_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipment3CMPMLResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentWithSpecialService3CMPML_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentWithSpecialService3CMPML" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentWithSpecialService3CMPML_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentWithSpecialService3CMPMLResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipment3C_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipment3C" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipment3C_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipment3CResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_GetIndemnityClause_InputMessage">
+    <wsdl:part name="parameters" element="tns:GetIndemnityClause" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_GetIndemnityClause_OutputMessage">
+    <wsdl:part name="parameters" element="tns:GetIndemnityClauseResponse" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentCSB2_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentCSB2" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentCSB2_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentCSB2Response" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentWithSpecialServiceCSB2_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentWithSpecialServiceCSB2" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentWithSpecialServiceCSB2_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentWithSpecialServiceCSB2Response" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentCashwithSpecialService_InputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentCashwithSpecialService" />
+  </wsdl:message>
+  <wsdl:message name="IDHLService_PostShipmentCashwithSpecialService_OutputMessage">
+    <wsdl:part name="parameters" element="tns:PostShipmentCashwithSpecialServiceResponse" />
+  </wsdl:message>
+  <wsdl:portType name="IDHLService">
+    <wsdl:operation name="PostQuotePos">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostQuotePos" message="tns:IDHLService_PostQuotePos_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostQuotePosResponse" message="tns:IDHLService_PostQuotePos_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="ABCD">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/ABCD" message="tns:IDHLService_ABCD_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/ABCDResponse" message="tns:IDHLService_ABCD_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostQuote">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostQuote" message="tns:IDHLService_PostQuote_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostQuoteResponse" message="tns:IDHLService_PostQuote_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostCapability">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostCapability" message="tns:IDHLService_PostCapability_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostCapabilityResponse" message="tns:IDHLService_PostCapability_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostPickup">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostPickup" message="tns:IDHLService_PostPickup_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostPickupResponse" message="tns:IDHLService_PostPickup_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipment">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipment" message="tns:IDHLService_PostShipment_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentResponse" message="tns:IDHLService_PostShipment_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentWithSpecialService">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentWithSpecialService" message="tns:IDHLService_PostShipmentWithSpecialService_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentWithSpecialServiceResponse" message="tns:IDHLService_PostShipmentWithSpecialService_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostTracking">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostTracking" message="tns:IDHLService_PostTracking_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostTrackingResponse" message="tns:IDHLService_PostTracking_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostTrackingReference">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostTrackingReference" message="tns:IDHLService_PostTrackingReference_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostTrackingReferenceResponse" message="tns:IDHLService_PostTrackingReference_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentwithCash">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentwithCash" message="tns:IDHLService_PostShipmentwithCash_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentwithCashResponse" message="tns:IDHLService_PostShipmentwithCash_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentwithCash_V6">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentwithCash_V6" message="tns:IDHLService_PostShipmentwithCash_V6_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentwithCash_V6Response" message="tns:IDHLService_PostShipmentwithCash_V6_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentCashwithSpecialService_V6">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentCashwithSpecialService_V6" message="tns:IDHLService_PostShipmentCashwithSpecialService_V6_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentCashwithSpecialService_V6Response" message="tns:IDHLService_PostShipmentCashwithSpecialService_V6_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentWithSpecialService3C">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentWithSpecialService3C" message="tns:IDHLService_PostShipmentWithSpecialService3C_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentWithSpecialService3CResponse" message="tns:IDHLService_PostShipmentWithSpecialService3C_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipment3CMPML">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipment3CMPML" message="tns:IDHLService_PostShipment3CMPML_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipment3CMPMLResponse" message="tns:IDHLService_PostShipment3CMPML_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentWithSpecialService3CMPML">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentWithSpecialService3CMPML" message="tns:IDHLService_PostShipmentWithSpecialService3CMPML_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentWithSpecialService3CMPMLResponse" message="tns:IDHLService_PostShipmentWithSpecialService3CMPML_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipment3C">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipment3C" message="tns:IDHLService_PostShipment3C_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipment3CResponse" message="tns:IDHLService_PostShipment3C_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="GetIndemnityClause">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/GetIndemnityClause" message="tns:IDHLService_GetIndemnityClause_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/GetIndemnityClauseResponse" message="tns:IDHLService_GetIndemnityClause_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentCSB2">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentCSB2" message="tns:IDHLService_PostShipmentCSB2_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentCSB2Response" message="tns:IDHLService_PostShipmentCSB2_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentWithSpecialServiceCSB2">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentWithSpecialServiceCSB2" message="tns:IDHLService_PostShipmentWithSpecialServiceCSB2_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentWithSpecialServiceCSB2Response" message="tns:IDHLService_PostShipmentWithSpecialServiceCSB2_OutputMessage" />
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentCashwithSpecialService">
+      <wsdl:input wsaw:Action="http://tempuri.org/IDHLService/PostShipmentCashwithSpecialService" message="tns:IDHLService_PostShipmentCashwithSpecialService_InputMessage" />
+      <wsdl:output wsaw:Action="http://tempuri.org/IDHLService/PostShipmentCashwithSpecialServiceResponse" message="tns:IDHLService_PostShipmentCashwithSpecialService_OutputMessage" />
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="BasicHttpBinding_IDHLService" type="tns:IDHLService">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" />
+    <wsdl:operation name="PostQuotePos">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostQuotePos" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ABCD">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/ABCD" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostQuote">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostQuote" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostCapability">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostCapability" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostPickup">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostPickup" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipment">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipment" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentWithSpecialService">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentWithSpecialService" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostTracking">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostTracking" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostTrackingReference">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostTrackingReference" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentwithCash">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentwithCash" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentwithCash_V6">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentwithCash_V6" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentCashwithSpecialService_V6">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentCashwithSpecialService_V6" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentWithSpecialService3C">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentWithSpecialService3C" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipment3CMPML">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipment3CMPML" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentWithSpecialService3CMPML">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentWithSpecialService3CMPML" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipment3C">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipment3C" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="GetIndemnityClause">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/GetIndemnityClause" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentCSB2">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentCSB2" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentWithSpecialServiceCSB2">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentWithSpecialServiceCSB2" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PostShipmentCashwithSpecialService">
+      <soap:operation soapAction="http://tempuri.org/IDHLService/PostShipmentCashwithSpecialService" style="document" />
+      <wsdl:input>
+        <soap:body use="literal" />
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" />
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="Service1">
+    <wsdl:port name="BasicHttpBinding_IDHLService" binding="tns:BasicHttpBinding_IDHLService">
+      <soap:address location="http://www.dhlindiaplugin.com/DHLService.svc" />
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>uniex</title>
+<meta charset="utf-8">
+<link rel="stylesheet" href="css/reset.css" type="text/css" media="all">
+<link rel="stylesheet" href="css/layout.css" type="text/css" media="all">
+<link rel="stylesheet" href="css/style.css" type="text/css" media="all">
+<script type="text/javascript" src="js/jquery-1.4.2.js" ></script>
+<script type="text/javascript" src="js/cufon-yui.js"></script>
+<script type="text/javascript" src="js/cufon-replace.js"></script> 
+<script type="text/javascript" src="js/Myriad_Pro_italic_600.font.js"></script>
+<script type="text/javascript" src="js/Myriad_Pro_italic_400.font.js"></script>
+<script type="text/javascript" src="js/Myriad_Pro_400.font.js"></script>
+
+<script type="text/javascript">
+//<![CDATA[
+try{if (!window.CloudFlare) {var CloudFlare=[{verbose:0,p:0,byc:0,owlid:"cf",bag2:1,mirage2:0,oracle:0,paths:{cloudflare:"/cdn-cgi/nexp/dok3v=02fcfa4f56/"},atok:"2143ef7a8abdbb10440a3f3aadd97fcb",petok:"517e44f1c9bf05095385b6bb2f3b45769db25233-1391061611-1800",zone:"localtimes.info",rocket:"0",apps:{}}];CloudFlare.push({"apps":{"ape":"6581791d92ea5dfb0bb6352a94d38f9e"}});var a=document.createElement("script"),b=document.getElementsByTagName("script")[0];a.async=!0;a.src="//ajax.cloudflare.com/cdn-cgi/nexp/dok3v=221574e73d/cloudflare.min.js";b.parentNode.insertBefore(a,b);}}catch(e){};
+//]]>
+</script>
+
+<!--[if lt IE 9]>
+	<script type="text/javascript" src="http://info.template-help.com/files/ie6_warning/ie6_script_other.js"></script>
+	<script type="text/javascript" src="js/html5.js"></script>
+<![endif]-->
+
+<style>
+#cycler{position:relative;}
+#cycler img{position:absolute;z-index:1}
+#cycler img.active{z-index:3}
+</style>
+<script src="http://code.jquery.com/jquery-1.10.1.min.js"></script>
+<script>
+$(document).ready(function(){
+setInterval('cycleImages()', 5000);
+$('#gobut').click(function(){
+  var trackingno=$('#bnrTrackNumber').val();
+   window.location.href="tracking.html?trackingno="+trackingno;
+   
+});
+});
+
+function cycleImages(){
+      var $active = $('#cycler .active');
+      var $next = ($active.next().length > 0) ? $active.next() : $('#cycler img:first');
+      $next.css('z-index',2);//move the next image up the pile
+      $active.fadeOut(1500,function(){//fade out the top image
+	  $active.css('z-index',1).show().removeClass('active');//reset the z-index and unhide the image
+          $next.css('z-index',3).addClass('active');//make the next image the top one
+      });
+    }
+</script>
+<script src="js/clock.js">
+
+</script>
+</head>
+<body id="page1">
+<div class="body1">
+	<div class="main">
+<!-- header -->
+		<header>
+			<div class="wrapper">
+				<h1>
+						<img src="images/logo.PNG" height="70px" width="190px"><br/>
+                  
+                   <span style=" margin-top:5px; margin-left:5px; font-size:15px; ">ONE STOP LOGISTICS PROVIDER</span>
+				</h1> 
+           <div class="box3"><!--<img src="images/logoall.jpg">  --><h1 ><span style="font-size:28px;width:100%;">Send Courier to Worldwide</span></h1>
+      <br /><br/><div id="cycler" ><img class="active" src="images/dhls.png" style="margin-left:-330px;margin-top:10px;">
+
+      
+      </div>
+   </div>
+   </div>  <div class="box4"><center><p>CALL FOR PICKUP  (+91) 93808 39266</p></center></div>
+
+		 <div><nav style="float:none; ">
+						<ul id="menu" style="margin-top:-33px;">
+							<li><a href="index.html">Home</a></li>
+							<li><a href="about.html">About us</a></li>
+							<li><a href="tracking.php">Tracking</a></li>
+							<li><a href="service.html">Our Service</a></li>
+							<li id="menu_active"><a href="network.html">Network</a></li>
+                            <li><a href="contact.html">Contacts</a></li>
+                             <li><a href="download.html">Download</a></li>
+                            <li><a href="login.html">Member login</a></li>
+                           
+						</ul>
+                         
+					</nav></div>
+       
+				</div>
+                
+                
+			</div>
+		</header>
+	</div>
+</div>
+<div class="main">
+	<div id="banner">
+		<div class="text1">
+        <!--<nav style="float:right; margin-top:6px; margin-left:23px;">
+          <input type="text" id="inputs" placeholder="Enter the tracking number">
+          <a href="#" class="button1">Go</a>	</nav>-->
+			Send Courier to Worldwide <span></span><h2 style="color:#fff; margin-top:-24px;">Get up to 50% Discounts </h2>
+           
+            <span style="margin-top: -33px;
+margin-left: -79px;"></span>
+            
+            
+        
+        
+            
+		</div>
+		<div class="text2">
+        
+        <nav style="float:right; margin-top:-226px; margin-right:74px;">
+          <input type="text" class="inputs" id="bnrTrackNumber"  placeholder="Enter the tracking number">
+          <a href="#" class="button1" id="gobut" style="float:right; margin-top:-27px; margin-right:-59px;">Go</a>	</nav>
+        </div>
+	</div>
+</div>
+<!-- / header -->
+<div class="main">
+<!-- content -->
+	<section id="content">
+		<article class="col1">
+			<div class="pad_1">
+				<h2>Network</h2>
+				<img src="images/network.jpg">
+				<h2 style="font-size:16px; margin-top:-20px;">Time clock</h2>
+		
+				
+                
+               <p style="font-size:12px;">New York</p>
+            
+            <div style="margin:-17px 4px 6px -15px; display: inline-block; text-align: center; width: 168px;"><noscript><div style="display: inline-block; padding: 2px 4px; margin: 0px 0px 5px; border: 1px solid rgb(204, 204, 204); text-align: center; background-color: rgb(33, 21, 21);"><a href="http://localtimes.info/North_America/United_States/New_Jersey/West_New_York/" style="text-decoration: none; font-size: 13px; color: rgb(238, 225, 225);"><img src="http://localtimes.info/images/countries/us.png"="" border=0="" style="border:0;margin:0;padding:0"=""> West+New+York</a></div></noscript><script type="text/javascript" src="http://localtimes.info/clock.php?continent=North America&country=United States&province=New Jersey&city=West New York&cp1_Hex=eee1e1&cp2_Hex=211515&cp3_Hex=000000&fwdt=168&ham=0&hbg=0&hfg=0&sid=0&mon=0&wek=0&wkf=0&sep=0&widget_number=1100"></script></div>
+            <p style="font-size:12px; margin-top:-12px;">London</p>
+            
+            <div style="margin: -17px 4px 6px -15px; display: inline-block; text-align: center; width: 168px;"><noscript><div style="display: inline-block; padding: 2px 4px; margin: 0px 0px 5px; border: 1px solid rgb(204, 204, 204); text-align: center; background-color: rgb(33, 21, 21);"><a href="http://localtimes.info/Europe/United_Kingdom/London/" style="text-decoration: none; font-size: 13px; color: rgb(238, 225, 225);"><img src="http://localtimes.info/images/countries/gb.png"="" border=0="" style="border:0;margin:0;padding:0"=""> London</a></div></noscript><script type="text/javascript" src="http://localtimes.info/clock.php?continent=Europe&country=United Kingdom&city=London&cp1_Hex=eee1e1&cp2_Hex=211515&cp3_Hex=000000&fwdt=168&ham=0&hbg=0&hfg=0&sid=0&mon=0&wek=0&wkf=0&sep=0&widget_number=1100"></script></div>
+            
+              <p style="font-size:12px; margin-top:-12px;">Frankfort</p>
+            
+            <div style="margin:-17px 4px 6px -15px;display: inline-block; text-align: center; width: 168px;"><noscript><div style="display: inline-block; padding: 2px 4px; margin: 0px 0px 5px; border: 1px solid rgb(204, 204, 204); text-align: center; background-color: rgb(33, 21, 21);"><a href="http://localtimes.info/North_America/United_States/Illinois/Frankfort/" style="text-decoration: none; font-size: 13px; color: rgb(238, 225, 225);"><img src="http://localtimes.info/images/countries/us.png"="" border=0="" style="border:0;margin:0;padding:0"=""> Frankfort</a></div></noscript><script type="text/javascript" src="http://localtimes.info/clock.php?continent=North America&country=United States&province=Illinois&city=Frankfort&cp1_Hex=eee1e1&cp2_Hex=211515&cp3_Hex=000000&fwdt=168&ham=0&hbg=0&hfg=0&sid=0&mon=0&wek=0&wkf=0&sep=0&widget_number=1100"></script></div>
+            
+            
+            
+            <p style="font-size:12px; margin-top:-12px;">Dubai</p>
+            
+            <div style="margin:-17px 4px 6px -15px; display: inline-block; text-align: center; width: 168px;"><noscript><div style="display: inline-block; padding: 2px 4px; margin: 0px 0px 5px; border: 1px solid rgb(204, 204, 204); text-align: center; background-color: rgb(33, 21, 21);"><a href="http://localtimes.info/Asia/United_Arab_Emirates/Dubai/" style="text-decoration: none; font-size: 13px; color: rgb(238, 225, 225);"><img src="http://localtimes.info/images/countries/ae.png"="" border=0="" style="border:0;margin:0;padding:0"=""> Dubai</a></div></noscript><script type="text/javascript" src="http://localtimes.info/clock.php?continent=Asia&country=United Arab Emirates&city=Dubai&cp1_Hex=eee1e1&cp2_Hex=211515&cp3_Hex=000000&fwdt=168&ham=0&hbg=0&hfg=0&sid=0&mon=0&wek=0&wkf=0&sep=0&widget_number=1100"></script></div>
+              <p style="font-size:12px; margin-top:-12px;">Singapore</p>
+            
+            <div style="margin:-17px 4px 6px -15px; display: inline-block; text-align: center; width: 168px;"><noscript><div style="display: inline-block; padding: 2px 4px; margin: 0px 0px 5px; border: 1px solid rgb(204, 204, 204); text-align: center; background-color: rgb(33, 21, 21);"><a href="http://localtimes.info/Asia/Singapore/Singapore/" style="text-decoration: none; font-size: 13px; color: rgb(238, 225, 225);"><img src="http://localtimes.info/images/countries/sg.png"="" border=0="" style="border:0;margin:0;padding:0"=""> Singapore</a></div></noscript><script type="text/javascript" src="http://localtimes.info/clock.php?continent=Asia&country=Singapore&city=Singapore&cp1_Hex=eee1e1&cp2_Hex=211515&cp3_Hex=000000&fwdt=168&ham=0&hbg=0&hfg=0&sid=0&mon=0&wek=0&wkf=0&sep=0&widget_number=1100"></script></div>
+            <p style="font-size:12px; margin-top:-12px;">Colombo</p>
+            
+          <div style="margin:-17px 4px 6px -15px; display: inline-block; text-align: center; width: 168px;"><noscript><div style="display: inline-block; padding: 2px 4px; margin: 0px 0px 5px; border: 1px solid rgb(204, 204, 204); text-align: center; background-color: rgb(33, 21, 21);"><a href="http://localtimes.info/Asia/Sri_Lanka/Colombo/" style="text-decoration: none; font-size: 13px; color: rgb(238, 225, 225);"><img src="http://localtimes.info/images/countries/lk.png"="" border=0="" style="border:0;margin:0;padding:0"=""> Colombo</a></div></noscript><script type="text/javascript" src="http://localtimes.info/clock.php?continent=Asia&country=Sri Lanka&city=Colombo&cp1_Hex=eee1e1&cp2_Hex=211515&cp3_Hex=000000&fwdt=168&ham=0&hbg=0&hfg=0&sid=0&mon=0&wek=0&wkf=0&sep=0&widget_number=1100"></script></div>  
+             <p style="font-size:12px; margin-top:-12px;">kuala lumbur</p>
+            <div style="margin:-17px 4px 6px -15px; display: inline-block; text-align: center; width: 168px;"><noscript><div style="display: inline-block; padding: 2px 4px; margin: 0px 0px 5px; border: 1px solid rgb(204, 204, 204); text-align: center; background-color: rgb(33, 21, 21);"><a href="http://localtimes.info/Asia/Malaysia/Kuala_Lumpur/" style="text-decoration: none; font-size: 13px; color: rgb(238, 225, 225);"><img src="http://localtimes.info/images/countries/my.png"="" border=0="" style="border:0;margin:0;padding:0"=""> Kuala+Lumpur</a></div></noscript><script type="text/javascript" src="http://localtimes.info/clock.php?continent=Asia&country=Malaysia&city=Kuala Lumpur&cp1_Hex=eee1e1&cp2_Hex=211515&cp3_Hex=000000&fwdt=168&ham=0&hbg=0&hfg=0&sid=0&mon=0&wek=0&wkf=0&sep=0&widget_number=1100"></script></div>
+            
+            
+            <p style="font-size:12px; margin-top:-12px;">India</p>
+            <div style="margin: -17px 4px 6px -15px; display: inline-block; text-align: center; width: 168px;"><noscript><div style="display: inline-block; padding: 2px 4px; margin: 0px 0px 5px; border: 1px solid rgb(204, 204, 204); text-align: center; background-color: rgb(33, 21, 21);"><a href="http://localtimes.info/Asia/India/New_Delhi/" style="text-decoration: none; font-size: 13px; color: rgb(238, 225, 225);"><img src="http://localtimes.info/images/countries/in.png"="" border=0="" style="border:0;margin:0;padding:0"=""> New+Delhi</a></div></noscript><script type="text/javascript" src="http://localtimes.info/clock.php?continent=Asia&country=India&city=New Delhi&cp1_Hex=eee1e1&cp2_Hex=211515&cp3_Hex=000000&fwdt=168&ham=0&hbg=0&hfg=0&sid=0&mon=0&wek=0&wkf=0&sep=0&widget_number=1100"></script></div>
+            
+
+			</div>
+		</article>
+		<article class="col2 pad_left1">
+			<h2>Network</h2>
+			<p class="color1">we have offices and associates in worldwide  offer on time delivery to 220 destinations worldwide.
+</p>
+
+
+<table width="450" border="1" align="center" cellpadding="0" cellspacing="0" bordercolor="#F4F4F4">
+
+              
+
+              <tr>
+
+                <td width="222" class="content"><span class="style1">&nbsp;&nbsp;DUBAI &amp; U A E</span></td>
+
+                <td width="29" class="content">&nbsp;</td>
+
+                <td width="222" class="content"><span class="style1">&nbsp;&nbsp;</span>LUXEMBOURG <span class="style1">&nbsp;&nbsp;</span></td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;USA</span></td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>OMAN<span class="style1">&nbsp;&nbsp;</span></td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>UK </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>MAURITIUS</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>GERMANY </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>MALAYSIA</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>AUSTRALIA</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>MALDIVES</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>AUSTRIA</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>MONACO </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>BAHRAIN </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>NEPAL</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>BANGLADESH</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>NEWZILAND</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>BELGIUM </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>NIGERIA</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>BHUTAN </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>NORWAY</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>BOTSWANA </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>PAKISTAN </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>BRUNEI </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>PHILIPPINES </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>CAMBODIA</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>POLAND </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>CANADA </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>PORTUGAL</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>CHINA </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>QATAR </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>CYPRUS </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>ROMANIA </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>CZECH REPUBLIC</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>RUSSIA</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>DENMARK</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SAUDI ARABIA </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>EGYPT </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SPAIN </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>FIJI </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SEYCHELLES</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>FINLAND </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SINGAPORE </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>FRANCE </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SRILANKA </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>INDONESIA </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>S. KOREA </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>IRAN </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SOUTH AFRICA</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>IRELAND </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SUDAN </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>ISRAEL</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SWEDEN</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>ITALY </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SWITZERLAND</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>JAPAN </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>SYRIA</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>JORDAN</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>TAIWAN </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>GREECE</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>TANZANIA</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>GREENLAND</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>THAILAND</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>HOLLAND </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>TURKEY </td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>HONGKONG </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>UKRAINE</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>HUNGARY </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>VIETNAM</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>KENYA</td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>YEMEN</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>KUWAIT </td>
+
+                <td class="content"></td>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>ZIMBABWE</td>
+
+              </tr>
+
+              <tr>
+
+                <td class="content"><span class="style1">&nbsp;&nbsp;</span>LEBANON </td>
+
+                <td class="content"></td>
+
+                <td class="content"></td>
+
+              </tr>
+
+              
+
+            </table>
+            
+                    
+            		</article>
+	</section>
+<!-- / content -->
+</div>
+<div class="body2">
+	<div class="main">
+<!-- footer -->
+		
+			<footer>
+			<p>Copyright@ Uniex 2014 All Rights Reserved .</p>
+             <center><nav style="float:right; margin-right:150px; ">
+						<ul id="menu1" style="margin-top:-33px;">
+							<li><a href="index.html">Home</a></li>
+							<li><a href="about.html">About us</a></li>
+							<li><a href="tracking.php">Tracking</a></li>
+							<li><a href="service.html">Our Service</a></li>
+							<li><a href="network.html">Network</a></li>
+                            <li><a href="contact.html">Contacts</a></li>
+                           
+						</ul>
+                         
+					</nav> </center>
+                    <p style="float:right; margin:-25px 9px 7px 5px;">Powered By <a href="http://nobelsoft4.com" target="_blank">Nobelsoft Pvt Ltd.</a></p>
+		</footer>
+		
+<!-- / footer -->
+	</div>
+</div>
+<script type="text/javascript"> Cufon.now(); </script>
+</body>
+</html>

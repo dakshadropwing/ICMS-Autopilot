@@ -1,0 +1,641 @@
+International Courier Management
+System
+Project Problem Analysis and Proposed Solution
+Document Type: Project Details / Solution Analysis
+Reference Basis: Client-facing proposal and quotation from Dropwing Groups
+Reference Timeline: 10 working days
+This document first identifies the business problems implied by the reference proposal and then organizes
+them into a coherent solution. It is not a final PRD or SRS.
+August 21, 2026
+International Courier Management System 1
+Contents
+1 Project Overview 4
+2 Core Business Problem 4
+3 Major Problems and Proposed Solutions 4
+3.1 Fragmented Customer Booking Experience . . . . . . . . . . . . . . . . . . . . . . 4
+3.2 Complex International Shipping Price Calculation . . . . . . . . . . . . . . . . . . 5
+3.3 Courier Selection and Rate Comparison . . . . . . . . . . . . . . . . . . . . . . . . 5
+3.4 Complex Shipment Booking . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+3.5 Pickup Coordination . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+3.6 Shipment Processing and Documentation . . . . . . . . . . . . . . . . . . . . . . . 5
+3.7 Shipment Tracking . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+3.8 Payment and Billing Management . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+3.9 Operational Control . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+3.10 Administrative Visibility . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+3.11 Customer Relationship Management . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+3.12 Marketing Management . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+4 End-to-End Proposed Workflow 7
+5 Functional Modules 7
+5.1 Corporate Website . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+5.2 Customer Portal . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+5.3 Rate Calculator . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+5.4 Pickup Management . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+5.5 Shipment Processing . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+5.6 Tracking . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+5.7 Payment . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+5.8 Admin Panel . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+5.9 CRM . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+5.10 Marketing . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+5.11 Operations and Reports . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+6 Mobile Applications 12
+6.1 Customer Mobile Application . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+International Courier Management System 2
+6.2 Pickup Executive Application . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+7 Third-Party Integrations 13
+8 Proposed Advanced Technology Stack 14
+9 Security Requirements 14
+10 Proposed High-Level Architecture 14
+11 Core Shipment Data Model 15
+12 Role-Based Access 16
+13 Key Business Workflow 16
+14 Important Discovery Questions 17
+15 Scope Validation 17
+16 Recommended Project Approach 18
+17 Conclusion 19
+International Courier Management System 3
+1 Document Purpose
+This document provides a structured understanding of the proposed International
+Courier Management System before development requirements are finalized.
+The reference proposal describes a complete platform containing a corporate web-
+site, customer portal, admin panel, pickup executive application, customer mobile
+application, CRM, marketing, accounting, shipment management, tracking, and courier
+API integrations.
+The purpose of this document is to:
+•understand the business problem;
+•identify the major operational pain points implied by the requested modules;
+•describe the proposed end-to-end solution;
+•define the major functional areas of the platform;
+•establish the basis for preparing a detailed PRD and SRS;
+•separate confirmed proposal scope from requirements that still need client validation. 2
+Source and Scope Note
+The project details in this document are primarily derived from the reference proposal
+international courier cargo business.
+The reference proposal explicitly includes the following major areas:
+•Corporate Website
+•Customer Portal
+•Shipment Booking
+•Rate Calculator
+•Pickup Management
+•Shipment Processing
+•Tracking
+•Payment Module
+•Admin Panel
+•CRM
+•Marketing
+•Operations
+International Courier Management System 4
+•Reports
+•Customer and Pickup Executive Mobile Apps
+•Courier and third-party API integrations
+The proposal does not provide a detailed description of the client’s current work-
+flow or explicitly documented pain points. Therefore, the problem statements in this
+International Courier Management System 4
+document are structured from the business capabilities requested in the proposal and
+should be validated with the client before becoming final requirements.
+1 Project Overview
+The proposed platform is an integrated system for managing the complete international
+courier lifecycle.
+At a high level, the system should allow:
+1. customers to calculate shipping rates;
+2. customers to compare available courier services;
+3. customers to book shipments and schedule pickups;
+4. pickup executives to receive and complete pickup assignments;
+5. operations teams to process and dispatch shipments;
+6. courier APIs to provide shipment services and tracking information;
+7. customers to track shipments;
+8. customers to make payments and obtain invoices;
+9. administrators to manage users, shipments, pricing, countries, cities, and operations;
+10. management to monitor revenue, expenses, shipment performance, and operational
+reports.
+2 Core Business Problem
+The central business problem can be expressed as follows:
+The courier business requires a centralized platform that connects customer booking,
+rate calculation, courier selection, pickup operations, shipment processing, tracking,
+payment, customer management, and administrative reporting into one controlled
+workflow.
+The reference proposal indicates that these functions are expected to operate together
+rather than as isolated tools.
+International Courier Management System 5
+3 Major Problems and Proposed Solutions
+3.1 Fragmented Customer Booking Experience
+Problem: Customers need a single place to obtain shipping information, calculate
+rates, request quotations, book pickups, and track shipments.
+Proposed Solution: Provide a responsive corporate website and customer portal
+containing shipment rate calculation, quote requests, booking, tracking, customer login,
+shipment history, invoices, payment history, saved addresses, KYC upload, support
+tickets, notifications, referral wallet, and coupons.
+International Courier Management System 5
+3.2 Complex International Shipping Price Calculation
+Problem: Courier pricing can depend on destination, weight, dimensions, courier,
+service type, fuel charges, remote-area charges, GST, and insurance. The reference
+proposal explicitly lists these pricing factors.
+Proposed Solution: Implement a centralized pricing engine that calculates actual and
+volumetric weight and applies country-wise, weight-wise, courier-wise, and service-
+wise pricing rules together with applicable surcharges, GST, and insurance charges.
+3.3 Courier Selection and Rate Comparison
+Problem: A shipment may have multiple courier options with different prices and
+estimated delivery times. The reference interface demonstrates a comparison between
+courier options such as Aramex and UPS.
+Proposed Solution: Create a courier integration layer that requests available rates
+and service information from configured courier providers, normalizes their responses,
+and presents comparable options to the customer or operator.
+3.4 Complex Shipment Booking
+Problem: International shipments require sender and receiver information, parcel
+details, dimensions, weight, insurance, special instructions, service conditions, and
+pickup scheduling.
+Proposed Solution: Create a structured shipment booking workflow that validates
+required information, calculates shipping characteristics, generates a unique booking
+number, and stores all shipment data against a customer and selected courier service.
+3.5 Pickup Coordination
+Problem: After booking, pickup requests must be assigned and completed by pickup
+executives while capturing evidence of collection.
+International Courier Management System 6
+Proposed Solution: Provide a pickup management module and pickup executive
+application supporting assignment, GPS location, navigation, OTP verification, photo
+upload, parcel images, weight verification, barcode/QR scanning, signature capture,
+and pickup completion.
+3.6 Shipment Processing and Documentation
+Problem: International shipments require operational and commercial documenta-
+tion, including AWB, labels, manifests, invoices, commercial invoices, export docu-
+ments, and customs declarations.
+International Courier Management System 6
+Proposed Solution: Implement a shipment processing and document management
+module that generates or stores the required shipment documents and associates them
+directly with the relevant shipment.
+3.7 Shipment Tracking
+Problem: Customers and internal teams need visibility into shipment status through-
+out the delivery lifecycle.
+Proposed Solution: Implement a centralized tracking system with current status,
+timeline, location updates, transit status, out-for-delivery status, delivery confirmation,
+returns, cancellations, and proof of delivery.
+3.8 Payment and Billing Management
+Problem: The platform must support online payment while maintaining invoice,
+receipt, refund, and payment records.
+Proposed Solution: Integrate a payment gateway such as Razorpay and maintain a
+transaction record for each shipment, including payment status, invoice, receipt, and
+refund information where applicable.
+3.9 Operational Control
+Problem: Courier operations involve assignment, scheduling, route planning, driver
+management, vendor management, dispatch, returns, failed delivery handling, and
+proof of delivery.
+Proposed Solution: Provide an operations module with centralized shipment as-
+signment, pickup scheduling, route planning, driver/vendor management, dispatch,
+returns, failed-delivery workflows, and POD upload.
+3.10 Administrative Visibility
+Problem: Management requires a central view of customers, orders, agents, drivers,
+vendors, pricing, countries, cities, support, notifications, and system settings.
+International Courier Management System 7
+Proposed Solution: Provide a role-protected admin panel with dashboards, master-
+data management, shipment management, pricing controls, user management, support,
+notifications, reports, and configuration controls.
+3.11 Customer Relationship Management
+Problem: Customer acquisition and retention activities need to be managed alongside
+shipment operations.
+International Courier Management System 7
+Proposed Solution: Provide CRM functionality for lead management, sales pipeline,
+follow-ups, tasks, call notes, email, WhatsApp communication, customer history, and
+lead conversion.
+3.12 Marketing Management
+Problem: The business needs tools for customer acquisition, campaigns, referrals,
+and performance measurement.
+Proposed Solution: Provide WhatsApp campaigns, bulk SMS, email marketing, refer-
+ral management, coupon management, Google Analytics, Meta Pixel, and Facebook
+Conversion API integrations where required.
+4 End-to-End Proposed Workflow
+The overall system workflow can be represented as:
+1. Customer / App : Initiates the process.
+2. Shipment Details : Sender, receiver, and parcel info provided.
+3. Weight & Pricing Engine : Calculates actual and volumetric weight.
+4. Courier Rate Comparison : Fetches rates from multiple couriers.
+5. Courier/Service Selection : Customer chooses the best option.
+6. Booking & Payment : Completes booking and transaction.
+7. Pickup Assignment : Assigned to a pickup executive.
+8. Pickup Executive App : Executive completes the pickup workflow.
+9. Processing & Docs : AWB, labels, and manifests generated.
+10. Courier API / Dispatch : Shipment handed over to courier.
+11. Tracking & Updates : Real-time tracking begins.
+12. Out for Delivery : Final mile delivery initiated.
+13. Delivery / POD : Delivery completed and POD captured.
+14. Reports & History : Saved to customer history and admin reports.
+International Courier Management System 8
+5 Functional Modules
+5.1 Corporate Website
+The reference proposal includes:
+•Home
+•About
+•Services
+•Countries
+International Courier Management System 8
+•Tracking
+•Contact
+•Instant Rate Calculator
+•Quote Request
+•Pickup Booking
+•FAQ
+•Blog
+•Customer Login
+5.2 Customer Portal
+The customer portal includes:
+•Registration and login
+•Dashboard
+•Shipment history
+•Shipment booking
+•Multiple packages
+•Rate calculator
+•Invoice download
+•Shipment tracking
+•Payment history
+•Saved addresses
+International Courier Management System 9
+•KYC upload
+•Support tickets
+•Notifications
+•Referral wallet
+•Coupons
+5.3 Rate Calculator
+The rate calculator should support:
+•country-wise pricing;
+•weight-wise pricing;
+•courier-wise pricing;
+•service-wise pricing;
+•actual weight;
+•volumetric weight;
+•remote-area charges;
+•fuel charges;
+International Courier Management System 9
+•GST;
+•insurance charges;
+•live quotation.
+5.4 Pickup Management
+The pickup workflow should support:
+•pickup request;
+•executive assignment;
+•GPS location;
+•navigation;
+•OTP verification;
+•photo upload;
+•parcel images;
+International Courier Management System 10
+•weight verification;
+•barcode/QR scanning;
+•customer signature;
+•pickup completion.
+5.5 Shipment Processing
+The shipment processing module should support:
+•AWB generation;
+•label generation;
+•manifest;
+•packing list;
+•invoice;
+•commercial invoice;
+•export documents;
+•customs declaration.
+5.6 Tracking
+Tracking should support:
+•real-time tracking where supported by courier APIs;
+•current status;
+•shipment timeline;
+•location updates;
+•transit;
+International Courier Management System 10
+•out-for-delivery;
+•delivered;
+•returned;
+•cancelled;
+•delivery proof.
+International Courier Management System 11
+5.7 Payment
+The proposed payment module includes:
+•UPI;
+•credit card;
+•debit card;
+•net banking;
+•wallet;
+•Razorpay;
+•invoice;
+•receipt;
+•refund;
+•payment reports.
+5.8 Admin Panel
+The admin panel should manage:
+•dashboard;
+•orders;
+•customers;
+•agents;
+•drivers;
+•vendors;
+•reports;
+•countries;
+•cities;
+•pricing;
+•GST;
+•coupons;
+•referrals;
+International Courier Management System 12
+•support;
+International Courier Management System 11
+•CMS;
+•notifications;
+•settings.
+5.9 CRM
+The CRM should include:
+•lead management;
+•sales pipeline;
+•follow-up;
+•tasks;
+•call notes;
+•email;
+•WhatsApp communication;
+•customer history;
+•lead conversion.
+5.10 Marketing
+The reference proposal includes:
+•WhatsApp campaigns;
+•bulk SMS;
+•email marketing;
+•referral program;
+•coupon management;
+•Google Analytics;
+•Meta Pixel;
+•Facebook Conversion API.
+International Courier Management System 13
+5.11 Operations and Reports
+Operations include:
+•shipment assignment;
+•pickup scheduling;
+•route planning;
+•driver management;
+•vendor management;
+•weight verification;
+•manifest;
+International Courier Management System 12
+•dispatch;
+•returns;
+•failed delivery;
+•POD upload.
+Reports include:
+•revenue;
+•profit;
+•expense;
+•country-wise reports;
+•courier-wise reports;
+•customer-wise reports;
+•executive-wise reports;
+•monthly reports;
+•GST reports;
+•outstanding payments.
+International Courier Management System 14
+6 Mobile Applications
+6.1 Customer Mobile Application
+The customer application is expected to support:
+•login;
+•shipment booking;
+•tracking;
+•payment;
+•notifications;
+•shipment history;
+•invoices;
+•support.
+6.2 Pickup Executive Application
+The pickup executive application is expected to support:
+•today’s pickups;
+•navigation;
+•OTP;
+•photo upload;
+•weight;
+International Courier Management System 13
+•barcode;
+•signature;
+•offline mode;
+•synchronization.
+International Courier Management System 15
+7 Third-Party Integrations
+The reference proposal lists the following integrations:
+Integration Purpose / Area
+FedEx Courier services / rates / shipment opera-
+tions
+DHL Courier services / rates / shipment opera-
+tions
+UPS Courier services / rates / shipment opera-
+tions
+Aramex Courier services / rates / shipment opera-
+tions
+BlueDart Courier services / rates / shipment opera-
+tions
+DTDC Courier services / rates / shipment opera-
+tions
+Delhivery Courier services / rates / shipment opera-
+tions
+Shiprocket Optional courier aggregation / logistics inte-
+gration
+Razorpay Online payments
+WhatsApp API Customer communication / marketing
+SMS API Notifications / communication
+Google Maps Location and navigation services
+Google Analytics Analytics
+Meta Pixel Marketing analytics
+Facebook Conversion API Marketing measurement
+Actual API availability, commercial access, credentials, rate endpoints, booking
+endpoints, tracking endpoints, and contractual restrictions must be validated with the
+International Courier Management System 14
+client and courier providers before implementation.
+8 Proposed Advanced Technology Stack
+To ensure high performance, scalability, and modern development practices, the follow-
+ing advanced technology stack is proposed for the platform:
+•Frontend: Next.js, React, Tailwind CSS
+•Backend: Node.js (NestJS) or Go, GraphQL / REST API
+•Mobile Apps: React Native / Expo
+•Database: PostgreSQL (Relational), Redis (Caching)
+•Event Streaming: Apache Kafka or RabbitMQ
+International Courier Management System 16
+•Infrastructure: Docker, Kubernetes, AWS (EKS, RDS, S3)
+•Real-time: WebSockets, Firebase Cloud Messaging (FCM)
+•DevOps & CI/CD: GitHub Actions / GitLab CI
+This modernized stack replaces the originally referenced PHP/Laravel architecture
+to provide better long-term maintainability, global scalability, and developer experience.
+9 Security Requirements
+The reference proposal identifies:
+•SSL;
+•OTP login;
+•role permissions;
+•audit logs;
+•data encryption;
+•daily backup;
+•firewall.
+For the final SRS, these should be converted into measurable security requirements,
+including authentication, authorization, session management, auditability, encryption,
+backup retention, access control, and incident handling.
+10 Proposed High-Level Architecture
+A suitable logical architecture for the proposed solution is:
+Presentation Layer
+International Courier Management System 15
+Corporate Website, Customer Portal, Admin Panel, Customer App, Pickup Exec App
+Application Layer
+Auth, Booking, Pricing, Shipment, Pickup, Tracking, Payment, CRM, Marketing, Reports
+Integration Layer
+Courier APIs, Payment Gateway, WhatsApp, SMS, Maps, Analytics
+Data Layer
+Customer, Shipment, Pricing, Courier, Payment, Tracking, CRM, Documents, Audit Data
+Infrastructure Layer
+Application hosting, database, cache, storage, backups, firewall, monitoring
+International Courier Management System 17
+11 Core Shipment Data Model
+A shipment should conceptually contain:
+•unique shipment / booking identifier;
+•customer information;
+•sender information;
+•receiver information;
+•origin and destination;
+•package details;
+•dimensions;
+•actual weight;
+•volumetric weight;
+•commodity / parcel category;
+•insurance information;
+•selected courier;
+•selected service;
+•quotation and pricing breakdown;
+•payment information;
+•pickup information;
+•AWB;
+•shipment status;
+•tracking events;
+•shipment documents;
+•delivery proof;
+•audit information.
+International Courier Management System 18
+International Courier Management System 16
+12 Role-Based Access
+The system should use role-based access control. A preliminary role model may include:
+Role Primary Responsibility
+Super Administrator Full system configuration and access
+Operations Staff Shipment, pickup, dispatch and operational workflows
+Finance Staff Payments, invoices, refunds and financial reports
+CRM Staff Leads, customers, follow-ups and communications
+Pickup Executive Assigned pickup activities and collection evidence
+Driver Assigned delivery / logistics activities where applicable
+Vendor Authorized vendor-side operations
+Customer Own bookings, payments, documents and tracking
+The exact roles and permissions must be finalized with the client.
+13 Key Business Workflow
+Customer Booking Workflow
+1. Customer enters origin and destination.
+2. Customer enters parcel details.
+3. System calculates actual and volumetric weight.
+4. Pricing engine calculates available courier options.
+5. Customer compares price and estimated delivery information.
+6. Customer selects a courier/service.
+7. Customer provides shipment and pickup details.
+8. System generates booking information.
+9. Customer completes payment where required.
+10. Pickup request is created.
+International Courier Management System 19
+Pickup Workflow
+1. Operations receives pickup request.
+2. Pickup executive is assigned.
+3. Executive receives assignment through mobile application.
+4. Executive navigates to pickup location.
+5. OTP is verified.
+6. Parcel is photographed and verified.
+7. Weight is recorded.
+8. Barcode/QR is scanned.
+9. Signature is captured.
+10. Pickup is marked completed.
+Shipment Workflow
+1. Shipment enters processing.
+2. AWB and labels are generated.
+3. Required documents are prepared.
+4. Shipment is assigned to the selected courier.
+5. Shipment is dispatched.
+6. Tracking events are synchronized.
+International Courier Management System 17
+7. Shipment reaches destination.
+8. Delivery is attempted.
+9. Delivery proof is captured.
+10. Shipment is marked delivered, returned, cancelled, or otherwise finalized.
+14 Important Discovery Questions
+Before finalizing the PRD/SRS, the following information should be collected from the
+client:
+1. What is the current courier booking process?
+2. How are quotations currently calculated?
+3. Which courier companies are actually used?
+4. Which courier APIs and commercial accounts are available?
+International Courier Management System 20
+5. Are courier contracts or API credentials already available?
+6. What is the average number of shipments per day and month?
+7. Which origin and destination countries are most important?
+8. What shipment categories are commonly handled?
+9. How are pickups currently assigned?
+10. How are shipments currently tracked?
+11. What documents are required for their typical international shipments?
+12. How are payments and accounting handled today?
+13. Is an existing CRM or ERP being used?
+14. What exact reports does management require?
+15. What are the required user roles?
+16. Which features are mandatory for the first release?
+17. Which features can be postponed to later phases?
+18. What are the client’s expected monthly shipment volume and system load?
+19. What are the required hosting, backup, and security policies?
+20. What are the expected mobile platforms and device requirements?
+15 Scope Validation
+The reference quotation is very broad. It includes website, portal, multiple mobile
+applications, admin functionality, CRM, marketing, payment, operations, reporting,
+and several external integrations.
+Therefore, the following distinction should be maintained:
+Category Meaning
+Confirmed from Proposal Explicitly listed in the reference quotation
+Client Requirement Explicitly confirmed by the actual client
+Assumption Inferred from the requested functionality
+To Be Validated Requires client or third-party confirmation
+Phase 2 / Optional Can be deferred if not essential for MVP
+International Courier Management System 18
+This prevents features from being treated as mandatory simply because they ap-
+peared in another vendor’s quotation.
+International Courier Management System 21
+16 Recommended Project Approach
+The project should be developed in stages rather than treating every listed feature as
+one undifferentiated block.
+Phase 1 — Discovery and Requirements
+•Understand current business workflow.
+•Identify actual pain points.
+•Validate courier partnerships and APIs.
+•Define user roles.
+•Define pricing rules.
+•Define shipment lifecycle.
+•Finalize MVP scope.
+Phase 2 — Core Platform
+•Authentication and roles.
+•Customer management.
+•Shipment booking.
+•Pricing engine.
+•Courier integration framework.
+•Payment.
+•Admin panel.
+Phase 3 — Operations
+•Pickup management.
+•Executive application.
+•Shipment processing.
+•Documents.
+•Tracking.
+•Delivery proof.
+International Courier Management System 23
+Phase 4 — Business Expansion
+•CRM.
+•Marketing.
+•Advanced reports.
+•Referral system.
+International Courier Management System 19
+•Advanced analytics.
+17 Conclusion
+The proposed International Courier Management System is not simply a courier website.
+It is intended to function as an integrated logistics and business management platform
+covering the customer journey, courier selection, booking, pickup, shipment processing,
+tracking, payments, administration, CRM, marketing, operations, and reporting.
+The most important technical and business component is the integration between the
+pricing/booking engine and the courier integration layer. This is what can transform
+the website from a static courier information site into a system capable of comparing
+courier services and managing shipments.
+However, the reference quotation alone is insufficient to establish the client’s final
+requirements. The next step should be a structured discovery session with the client,
+followed by a finalized Problem Statement, Current Workflow, PRD, and SRS.
+End of Project Details Document

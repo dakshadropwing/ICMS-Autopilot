@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>uniex</title>
+<meta charset="utf-8">
+<link rel="stylesheet" href="css/reset.css" type="text/css" media="all">
+<link rel="stylesheet" href="css/layout.css" type="text/css" media="all">
+<link rel="stylesheet" href="css/style.css" type="text/css" media="all">
+ <link  rel="stylesheet" href="css/www_rate_calc_frame.css">
+<script type="text/javascript" src="js/jquery-1.4.2.js" ></script>
+<script type="text/javascript" src="js/cufon-yui.js"></script>
+<script type="text/javascript" src="js/cufon-replace.js"></script> 
+<script type="text/javascript" src="js/Myriad_Pro_italic_600.font.js"></script>
+<script type="text/javascript" src="js/Myriad_Pro_italic_400.font.js"></script>
+<script type="text/javascript" src="js/Myriad_Pro_400.font.js"></script>
+<script type="text/javascript">
+//<![CDATA[
+try{if (!window.CloudFlare) {var CloudFlare=[{verbose:0,p:0,byc:0,owlid:"cf",bag2:1,mirage2:0,oracle:0,paths:{cloudflare:"/cdn-cgi/nexp/dok3v=02fcfa4f56/"},atok:"2143ef7a8abdbb10440a3f3aadd97fcb",petok:"517e44f1c9bf05095385b6bb2f3b45769db25233-1391061611-1800",zone:"localtimes.info",rocket:"0",apps:{}}];CloudFlare.push({"apps":{"ape":"6581791d92ea5dfb0bb6352a94d38f9e"}});var a=document.createElement("script"),b=document.getElementsByTagName("script")[0];a.async=!0;a.src="//ajax.cloudflare.com/cdn-cgi/nexp/dok3v=221574e73d/cloudflare.min.js";b.parentNode.insertBefore(a,b);}}catch(e){};
+//]]>
+</script>
+<!--[if lt IE 9]>
+	<script type="text/javascript" src="http://info.template-help.com/files/ie6_warning/ie6_script_other.js"></script>
+	<script type="text/javascript" src="js/html5.js"></script>
+<![endif]-->
+
+<style>
+#cycler{position:relative;}
+#cycler img{position:absolute;z-index:1}
+#cycler img.active{z-index:3}
+</style>
+
+<script>
+$(document).ready(function(){
+	setInterval('cycleImages()', 5000);
+     $("#track").hide();
+      $(function(){
+		 params = getParams();
+		 trackingno = unescape(params["trackingno"]);
+		 if(trackingno!=""){
+			 $('#txtTrackNumber').val(trackingno); 
+			 $('#gobut1').trigger("click");
+	     }
+	 });
+
+     
+     
+     
+     
+     
+	$('#gobut').click(function(){
+	     $("#track").show();
+	   var trackno=new Array();
+	   var trackingno=$('#bnrTrackNumber').val();
+       if(trackingno!=""){
+	      trackno=trackingno.split(',');
+		  $("#trackdetails").empty();
+		   for(i=0; i < trackno.length; i++){
+		       track=trackno[i];
+			   $("#trackdetails").append("");
+				  $.ajax({
+					url:"tracking_Action.php",
+					data:{trackingno:track},
+					success:function(data){
+					  $("#trackdetails").append(data);
+					 
+					}
+				 }); 
+		  }
+		}
+	});
+	
+	$('#gobut1').click(function(){
+	     $("#track").show();
+	     var trackno=new Array();
+	     var trackingno=$('#txtTrackNumber').val();
+         if(trackingno!=""){
+	        trackno=trackingno.split(',');
+		    $("#trackdetails").empty();
+		    for(i=0; i < trackno.length; i++){
+		       track=trackno[i];
+			   $("#trackdetails").append("");
+     
+					 $.ajax({
+						url:"tracking_Action.php",
+						data:{trackingno:track},
+						success:function(data){
+      					  $("#trackdetails").append(data);
+						
+						}
+					 });
+		 }
+		 }
+	});
+});
+function cycleImages(){
+      var $active = $('#cycler .active');
+      var $next = ($active.next().length > 0) ? $active.next() : $('#cycler img:first');
+      $next.css('z-index',2);//move the next image up the pile
+      $active.fadeOut(1500,function(){//fade out the top image
+	  $active.css('z-index',1).show().removeClass('active');//reset the z-index and unhide the image
+          $next.css('z-index',3).addClass('active');//make the next image the top one
+      });
+    }
+    
+    function getParams(){
+if(document.URL.length!=0){
+var idx = document.URL.indexOf('?');
+var params = new Array();
+if (idx != -1) {
+var pairs = document.URL.substring(idx+1, document.URL.length).split('&');
+for (var i=0; i<pairs.length; i++){
+nameVal = pairs[i].split('=');
+params[nameVal[0]] = nameVal[1];
+}
+}
+return params;
+}
+}
+</script>
+<script src="js/clock.js">
+
+</script>
+</head>
+<body id="page1">
+<div class="body1">
+	<div class="main">
+<!-- header -->
+		<header>
+			<div class="wrapper">
+				<h1>
+						<img src="images/logo.PNG" height="70px" width="190px"><br/>
+                  
+                   <span style=" margin-top:5px; margin-left:5px; font-size:15px; ">ONE STOP LOGISTICS PROVIDER</span>
+				</h1> 
+          <div class="box3"><!--<img src="images/logoall.jpg">  --><h1 ><span style="font-size:28px;width:100%;">Send Courier to Worldwide</span></h1>
+      <br /><br/><div id="cycler" ><img class="active" src="images/dhls.png" style="margin-left:-330px;margin-top:10px;">
+
+      
+      </div>
+   </div>
+   </div>  <div class="box4"><center><p>CALL FOR PICKUP  (+91) 99404 53131</p></center></div>
+
+		 <div><nav style="float:none; ">
+						<ul id="menu" style="margin-top:-33px;">
+							<li><a href="index.html">Home</a></li>
+							<li><a href="about.html">About us</a></li>
+							<li id="menu_active"><a href="tracking.html">Tracking</a></li>
+							<li><a href="service.html">Our Service</a></li>
+							<li><a href="network.html">Network</a></li>
+                            <li><a href="contact.html">Contacts</a></li>
+                             <li><a href="download.html">Download</a></li>
+                            <li><a href="login.html">Member login</a></li>
+                           
+						</ul>
+                         
+					</nav></div>
+       
+				</div>
+                
+                
+			</div>
+		</header>
+	</div>
+</div>
+
+	
+<div class="main">
+<!-- content -->
+	<section id="content">
+		<article class="col1">
+			<div class="pad_1">
+				<h2>Tracking</h2>
+				<img src="images/track.png">
+				
+			
+
+			</div>
+		</article>
+		<article class="col2 pad_left1">
+			<h2>Tracking</h2>
+			
+
+<h2 class="contact_info" style="margin-top:5px;">Enter any combination of tracking numbers,Each no seperated by comma's</h2><br> 
+<div style="margin-top:23px;"><nav>
+   <form action="uniex_result.php" method="POST">
+          <input type="text" class="inputs" name="awb" placeholder="Enter the tracking number">
+		  <button class="button1">Go</button>
+		  </form>
+          </nav></div>
+   
+<div class="col2 pad_left1" id="track" style="padding-left:4px; margin-left:-17px; width:633px;">
+<h2>Tracking Details</h2>
+<div id="trackdetails">
+ 
+   </div>
+    
+    
+
+</div>
+				
+          
+            
+            
+           
+			
+
+                   
+            		</article>
+	</section>
+<!-- / content -->
+</div>
+<div class="body2">
+	<div class="main">
+<!-- footer -->
+		
+			<footer>
+			<p>Copyright@ Uniex 2014 All Rights Reserved .</p>
+             <center><nav style="float:right; margin-right:150px; ">
+						<ul id="menu1" style="margin-top:-33px;">
+							<li><a href="index.html">Home</a></li>
+							<li><a href="about.html">About us</a></li>
+							<li><a href="tracking.html">Tracking</a></li>
+							<li><a href="service.html">Our Service</a></li>
+							<li><a href="network.html">Network</a></li>
+                            <li><a href="contact.html">Contacts</a></li>
+                           
+						</ul>
+                         
+					</nav> </center>
+                    <p style="float:right; margin:-25px 9px 7px 5px;">Powered By <a href="http://nobelsoft4.com" target="_blank">Nobelsoft Pvt Ltd.</a></p>
+		</footer>
+		
+<!-- / footer -->
+	</div>
+</div>
+<script type="text/javascript"> Cufon.now(); </script>
+</body>
+</html>

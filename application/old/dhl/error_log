@@ -1,0 +1,8 @@
+[24-Nov-2018 07:28:59 Etc/GMT] PHP Fatal error:  Call to undefined function sqlsrv_connect() in /home/uniex/public_html/tracking/aramex.php on line 12
+[24-Nov-2018 07:29:05 Etc/GMT] PHP Fatal error:  Call to undefined function sqlsrv_connect() in /home/uniex/public_html/tracking/aramex.php on line 12
+[24-Nov-2018 07:29:19 Etc/GMT] PHP Fatal error:  Call to undefined function sqlsrv_connect() in /home/uniex/public_html/tracking/dhl.php on line 12
+[24-Nov-2018 07:29:24 Etc/GMT] PHP Fatal error:  Call to undefined function sqlsrv_connect() in /home/uniex/public_html/tracking/aramex.php on line 12
+[24-Nov-2018 07:34:53 Etc/GMT] PHP Fatal error:  Call to undefined function sqlsrv_connect() in /home/uniex/public_html/tracking/aramex.php on line 12
+[24-Nov-2018 07:35:46 Etc/GMT] PHP Fatal error:  Call to undefined function sqlsrv_connect() in /home/uniex/public_html/tracking/aramex.php on line 12
+[24-Nov-2018 07:53:54 Etc/GMT] PHP Fatal error:  Call to undefined function sqlsrv_connect() in /home/uniex/public_html/tracking/dhl.php on line 12
+[24-Nov-2018 07:54:01 Etc/GMT] PHP Fatal error:  Call to undefined function sqlsrv_connect() in /home/uniex/public_html/tracking/aramex.php on line 12

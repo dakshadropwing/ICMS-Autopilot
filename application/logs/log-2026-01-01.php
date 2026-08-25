@@ -1,0 +1,499 @@
+<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+
+ERROR - 2026-01-01 00:03:03 --> 404 Page Not Found: Uniexin/news
+ERROR - 2026-01-01 00:09:45 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:10:08 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:10:08 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:10:11 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:10:17 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:19:05 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:22:09 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:22:52 --> 404 Page Not Found: Uniexin/www.uniex.in
+ERROR - 2026-01-01 00:24:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:25:30 --> 404 Page Not Found: Uniexin/index
+ERROR - 2026-01-01 00:33:43 --> 404 Page Not Found: Uniexin/tracking.php
+ERROR - 2026-01-01 00:42:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:56:36 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 00:57:22 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 00:58:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:01:37 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 01:02:49 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:04:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:15:56 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:16:00 --> Query error: Column 'from_country' cannot be null - Invalid query: INSERT INTO `rate_leads` (`from_country`, `to_country`, `weight`, `shipment_type`, `phone`, `email`, `source`, `created_at`) VALUES (NULL, NULL, NULL, NULL, '', NULL, 'Web Rate Search', '2026-01-01 01:16:00')
+ERROR - 2026-01-01 01:16:00 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_header.php 478
+ERROR - 2026-01-01 01:16:00 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_rate.php 59
+ERROR - 2026-01-01 01:16:02 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 53
+ERROR - 2026-01-01 01:16:02 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 72
+ERROR - 2026-01-01 01:16:02 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 116
+ERROR - 2026-01-01 01:32:37 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:37:57 --> Query error: Column 'from_country' cannot be null - Invalid query: INSERT INTO `rate_leads` (`from_country`, `to_country`, `weight`, `shipment_type`, `phone`, `email`, `source`, `created_at`) VALUES (NULL, NULL, NULL, NULL, '', NULL, 'Web Rate Search', '2026-01-01 01:37:57')
+ERROR - 2026-01-01 01:37:58 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_header.php 478
+ERROR - 2026-01-01 01:37:58 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_rate.php 59
+ERROR - 2026-01-01 01:38:00 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 53
+ERROR - 2026-01-01 01:38:00 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 72
+ERROR - 2026-01-01 01:38:00 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 116
+ERROR - 2026-01-01 01:38:01 --> Query error: Column 'from_country' cannot be null - Invalid query: INSERT INTO `rate_leads` (`from_country`, `to_country`, `weight`, `shipment_type`, `phone`, `email`, `source`, `created_at`) VALUES (NULL, NULL, NULL, NULL, '', NULL, 'Web Rate Search', '2026-01-01 01:38:01')
+ERROR - 2026-01-01 01:38:01 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_header.php 478
+ERROR - 2026-01-01 01:38:01 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_rate.php 59
+ERROR - 2026-01-01 01:38:03 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 53
+ERROR - 2026-01-01 01:38:03 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 72
+ERROR - 2026-01-01 01:38:03 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 116
+ERROR - 2026-01-01 01:38:09 --> Query error: Column 'from_country' cannot be null - Invalid query: INSERT INTO `rate_leads` (`from_country`, `to_country`, `weight`, `shipment_type`, `phone`, `email`, `source`, `created_at`) VALUES (NULL, NULL, NULL, NULL, '', NULL, 'Web Rate Search', '2026-01-01 01:38:09')
+ERROR - 2026-01-01 01:38:10 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_header.php 478
+ERROR - 2026-01-01 01:38:10 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_rate.php 59
+ERROR - 2026-01-01 01:38:12 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 53
+ERROR - 2026-01-01 01:38:12 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 72
+ERROR - 2026-01-01 01:38:12 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 116
+ERROR - 2026-01-01 01:38:14 --> Query error: Column 'from_country' cannot be null - Invalid query: INSERT INTO `rate_leads` (`from_country`, `to_country`, `weight`, `shipment_type`, `phone`, `email`, `source`, `created_at`) VALUES (NULL, NULL, NULL, NULL, '', NULL, 'Web Rate Search', '2026-01-01 01:38:14')
+ERROR - 2026-01-01 01:38:15 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_header.php 478
+ERROR - 2026-01-01 01:38:15 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_rate.php 59
+ERROR - 2026-01-01 01:38:17 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 53
+ERROR - 2026-01-01 01:38:17 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 72
+ERROR - 2026-01-01 01:38:17 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 116
+ERROR - 2026-01-01 01:38:29 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 01:45:38 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:46:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:49:38 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:49:44 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:54:50 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 01:58:09 --> 404 Page Not Found: Wwwuniexin/www.uniex.in
+ERROR - 2026-01-01 02:18:08 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 02:21:09 --> 404 Page Not Found: Wwwuniexin/contact.html
+ERROR - 2026-01-01 02:21:13 --> 404 Page Not Found: Uniexin/page
+ERROR - 2026-01-01 02:21:17 --> 404 Page Not Found: Uniexin/page
+ERROR - 2026-01-01 02:23:53 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 02:23:57 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 02:24:21 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 02:24:25 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 02:25:57 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Serverphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Aboutphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Adminphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Adminfunsphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Wp_goodphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Ahaxphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Asasxphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Inputsphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Blessphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Editphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Alfaphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Installphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Abcdphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: 222php/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Aaphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Boltphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Filephp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Infophp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Wwwphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Wp_editorphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Themesphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Classwithtostringphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Classphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Cyberphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Gelayphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Wpphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: 13php/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Fxphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Blackphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Ioxi_ophp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Phpphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Sphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Akccphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Buyphp/index
+ERROR - 2026-01-01 02:29:42 --> 404 Page Not Found: Xmrlpcphp/index
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Defaultsphp/index
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Radiophp/index
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Images/wso.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_xmlphp/index
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_conflgphp/index
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp1php/index
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/uploads
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_includes/sitemaps
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/alfa.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/images
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/images
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/images
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/includes
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/network
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/mini.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/bypass.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/admin.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_includes/ID3
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_includes/block_bindings
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_includes/js
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/includes
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/js
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/uploads
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_includes/Requests
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_includes/style_engine
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Images/wso.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/css
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/includes
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/index.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_admin/radio.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_conflg/function.php
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2026-01-01 02:29:43 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2026-01-01 02:29:44 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2026-01-01 02:29:44 --> 404 Page Not Found: Wp_includes/js
+ERROR - 2026-01-01 02:29:44 --> 404 Page Not Found: Wp_includes/js
+ERROR - 2026-01-01 02:29:44 --> 404 Page Not Found: Wp_includes/js
+ERROR - 2026-01-01 02:29:44 --> 404 Page Not Found: Wp_includes/js
+ERROR - 2026-01-01 02:29:44 --> 404 Page Not Found: Wp_includes/widgets
+ERROR - 2026-01-01 02:29:44 --> 404 Page Not Found: Wp_includes/widgets
+ERROR - 2026-01-01 02:38:11 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 02:50:32 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 02:53:24 --> 404 Page Not Found: Uniexin/about
+ERROR - 2026-01-01 03:10:41 --> 404 Page Not Found: Home/get
+ERROR - 2026-01-01 03:10:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 03:23:35 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 03:27:46 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 03:35:30 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 03:53:49 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 04:07:06 --> 404 Page Not Found: Uniexin/about.html
+ERROR - 2026-01-01 04:09:45 --> 404 Page Not Found: Uniexin/about.html
+ERROR - 2026-01-01 04:21:14 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 04:24:40 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 04:24:40 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 04:28:11 --> 404 Page Not Found: Wwwuniexin/www.uniex.in
+ERROR - 2026-01-01 04:33:41 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 04:38:34 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 04:57:33 --> 404 Page Not Found: Images/track.png
+ERROR - 2026-01-01 04:58:56 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2026-01-01 05:17:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 05:21:55 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 05:21:55 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 05:28:57 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 05:31:27 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 05:31:28 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 05:38:03 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 05:47:14 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 06:02:57 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2026-01-01 06:04:34 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 06:08:05 --> 404 Page Not Found: Get/index
+ERROR - 2026-01-01 06:11:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 06:13:53 --> 404 Page Not Found: Uniexin/about.html
+ERROR - 2026-01-01 06:17:10 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 06:31:32 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 06:33:03 --> 404 Page Not Found: Home/get
+ERROR - 2026-01-01 06:35:08 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 06:40:42 --> 404 Page Not Found: Wwwuniexin/www.uniex.in
+ERROR - 2026-01-01 06:41:00 --> 404 Page Not Found: Get/index
+ERROR - 2026-01-01 06:55:41 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 07:01:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 07:07:22 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 07:12:47 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 07:17:29 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 07:17:29 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 07:17:57 --> 404 Page Not Found: Wp_admin/css
+ERROR - 2026-01-01 07:18:02 --> 404 Page Not Found: Well_known/index
+ERROR - 2026-01-01 07:18:07 --> 404 Page Not Found: Sites/default
+ERROR - 2026-01-01 07:18:11 --> 404 Page Not Found: admin/Controller/extension
+ERROR - 2026-01-01 07:18:15 --> 404 Page Not Found: Uploads/index
+ERROR - 2026-01-01 07:18:22 --> 404 Page Not Found: Images/index
+ERROR - 2026-01-01 07:18:27 --> 404 Page Not Found: Files/index
+ERROR - 2026-01-01 07:22:33 --> 404 Page Not Found: Uniexin/www.uniex.in
+ERROR - 2026-01-01 07:26:16 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 07:27:40 --> 404 Page Not Found: Shipment_Detailsphp/index
+ERROR - 2026-01-01 07:43:21 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 07:45:14 --> Severity: Warning --> fsockopen(): unable to connect to ssl://smtp.gmail.com:465 (Connection timed out) /home/ler3d18b2cwx/public_html/uniex.in/system/libraries/Email.php 2069
+ERROR - 2026-01-01 07:52:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:02:08 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 08:02:23 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 08:02:23 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 08:03:04 --> 404 Page Not Found: Servicehtml/index
+ERROR - 2026-01-01 08:16:13 --> 404 Page Not Found: Uniexin/page
+ERROR - 2026-01-01 08:16:18 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:16:18 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:18:40 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:21:16 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:23:25 --> 404 Page Not Found: Uniexin/index.php
+ERROR - 2026-01-01 08:25:31 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2026-01-01 08:35:02 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:36:57 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:40:51 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:40:58 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:43:21 --> 404 Page Not Found: Uniexin/page
+ERROR - 2026-01-01 08:46:41 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:46:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:46:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 08:47:29 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 09:16:13 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 09:16:14 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 09:16:14 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 09:16:32 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 09:19:28 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 09:24:20 --> 404 Page Not Found: Wwwuniexin/www.uniex.in
+ERROR - 2026-01-01 09:29:16 --> 404 Page Not Found: Faviconico/index
+ERROR - 2026-01-01 09:35:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 09:37:58 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 09:38:20 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 09:38:40 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 09:39:10 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 10:00:14 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 10:04:28 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 10:12:44 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 10:16:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 10:18:33 --> 404 Page Not Found: Uniexin/www.uniex.in
+ERROR - 2026-01-01 10:24:50 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 10:24:58 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 10:26:34 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 10:34:04 --> Severity: Warning --> fsockopen(): unable to connect to ssl://smtp.gmail.com:465 (Connection timed out) /home/ler3d18b2cwx/public_html/uniex.in/system/libraries/Email.php 2069
+ERROR - 2026-01-01 10:34:31 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 10:34:31 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 10:35:52 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 10:43:43 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 10:46:28 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 10:55:50 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 10:55:52 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:02:29 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:08:39 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 11:08:39 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 11:08:50 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 11:08:50 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 11:10:00 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:10:00 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:10:02 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:10:03 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:10:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:10:14 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:22:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 11:40:20 --> 404 Page Not Found: Uniexin/www.uniex.in
+ERROR - 2026-01-01 11:45:23 --> 404 Page Not Found: Uniexin/www.uniex.in
+ERROR - 2026-01-01 11:49:29 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:04:58 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:10:41 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 12:11:09 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:16:02 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:16:02 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:16:12 --> 404 Page Not Found: Get/index
+ERROR - 2026-01-01 12:21:30 --> 404 Page Not Found: Uniexin/www.uniex.in
+ERROR - 2026-01-01 12:27:51 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:27:54 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:27:55 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:27:58 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:27:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:28:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:28:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:28:07 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:28:11 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:33:46 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:47:52 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 12:48:51 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 12:56:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 13:10:08 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 13:11:50 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 13:17:10 --> 404 Page Not Found: Wwwuniexin/contact.html
+ERROR - 2026-01-01 13:39:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 13:40:00 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 13:43:29 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 13:43:49 --> 404 Page Not Found: _91%209380839266/index
+ERROR - 2026-01-01 13:45:32 --> 404 Page Not Found: Magento_version/index
+ERROR - 2026-01-01 13:45:32 --> 404 Page Not Found: Installphp/index
+ERROR - 2026-01-01 13:45:32 --> 404 Page Not Found: Util/login.aspx
+ERROR - 2026-01-01 13:50:03 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 13:58:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 13:58:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 14:09:31 --> 404 Page Not Found: Uniexin/about.html
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/css
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 14:10:06 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 14:19:44 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 14:19:45 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 14:21:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 14:22:08 --> 404 Page Not Found: Uniexin/index
+ERROR - 2026-01-01 14:35:54 --> 404 Page Not Found: Xmlrpcphp/index
+ERROR - 2026-01-01 14:40:31 --> 404 Page Not Found: Uniexin/page
+ERROR - 2026-01-01 14:43:12 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 14:49:05 --> 404 Page Not Found: App_adstxt/index
+ERROR - 2026-01-01 14:55:27 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 14:55:29 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 14:55:30 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 14:55:34 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 14:59:10 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:01:05 --> 404 Page Not Found: Wwwuniexin/www.uniex.in
+ERROR - 2026-01-01 15:04:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:11:45 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:11:48 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:37:00 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 15:43:03 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:43:49 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:43:52 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:43:57 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:44:51 --> 404 Page Not Found: Wwwuniexin/www.uniex.in
+ERROR - 2026-01-01 15:47:16 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:47:26 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 15:53:24 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 15:59:56 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 16:15:34 --> 404 Page Not Found: Uniexin/page
+ERROR - 2026-01-01 16:20:01 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 16:32:11 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2026-01-01 16:41:12 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 16:41:44 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 16:43:10 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 16:48:01 --> 404 Page Not Found: Shipment_Detailsphp/index
+ERROR - 2026-01-01 16:49:24 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2026-01-01 16:51:32 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 16:56:10 --> 404 Page Not Found: Home/get
+ERROR - 2026-01-01 16:57:46 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 17:02:34 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 17:04:26 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 17:19:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 17:23:48 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 17:29:26 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 17:31:29 --> 404 Page Not Found: Uniexin/page
+ERROR - 2026-01-01 17:35:24 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 17:40:07 --> Query error: Column 'from_country' cannot be null - Invalid query: INSERT INTO `rate_leads` (`from_country`, `to_country`, `weight`, `shipment_type`, `phone`, `email`, `source`, `created_at`) VALUES (NULL, NULL, NULL, NULL, '', NULL, 'Web Rate Search', '2026-01-01 17:40:07')
+ERROR - 2026-01-01 17:40:07 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_header.php 478
+ERROR - 2026-01-01 17:40:07 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_rate.php 59
+ERROR - 2026-01-01 17:40:09 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 53
+ERROR - 2026-01-01 17:40:09 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 72
+ERROR - 2026-01-01 17:40:09 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 116
+ERROR - 2026-01-01 17:46:42 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 17:50:32 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 17:51:56 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 17:52:04 --> 404 Page Not Found: _91%209380839266/index
+ERROR - 2026-01-01 18:18:26 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 18:20:58 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 18:23:36 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 18:32:51 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 18:33:51 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 18:38:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 18:38:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 18:51:40 --> 404 Page Not Found: Uniexin/www.uniex.in
+ERROR - 2026-01-01 18:54:04 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 19:01:24 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 19:14:57 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 19:16:56 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 19:17:11 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 19:26:36 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:05:19 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:05:20 --> Query error: Column 'from_country' cannot be null - Invalid query: INSERT INTO `rate_leads` (`from_country`, `to_country`, `weight`, `shipment_type`, `phone`, `email`, `source`, `created_at`) VALUES (NULL, NULL, NULL, NULL, '', NULL, 'Web Rate Search', '2026-01-01 20:05:20')
+ERROR - 2026-01-01 20:05:21 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_header.php 478
+ERROR - 2026-01-01 20:05:21 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_rate.php 59
+ERROR - 2026-01-01 20:05:22 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 53
+ERROR - 2026-01-01 20:05:22 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 72
+ERROR - 2026-01-01 20:05:22 --> Severity: Warning --> Invalid argument supplied for foreach() /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_footer.php 116
+ERROR - 2026-01-01 20:06:48 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:06:48 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:17:26 --> 404 Page Not Found: Apple_app_site_association/index
+ERROR - 2026-01-01 20:17:43 --> 404 Page Not Found: Well_known/apple_app_site_association
+ERROR - 2026-01-01 20:18:06 --> 404 Page Not Found: Uniexin/page
+ERROR - 2026-01-01 20:35:13 --> 404 Page Not Found: Wwwuniexin/www.uniex.in
+ERROR - 2026-01-01 20:42:26 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:42:36 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 20:54:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:58:12 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:58:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:58:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 20:59:49 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 21:07:14 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 21:07:14 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 21:07:22 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 21:07:22 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 21:08:52 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 21:08:52 --> 404 Page Not Found: Public/uploads
+ERROR - 2026-01-01 21:10:56 --> Severity: Warning --> mysqli::real_connect(): (HY000/1203): User x_user already has more than 'max_user_connections' active connections /home/ler3d18b2cwx/public_html/uniex.in/system/database/drivers/mysqli/mysqli_driver.php 201
+ERROR - 2026-01-01 21:10:56 --> Unable to connect to the database
+ERROR - 2026-01-01 21:10:56 --> Severity: error --> Exception: Call to a member function real_escape_string() on bool /home/ler3d18b2cwx/public_html/uniex.in/system/database/drivers/mysqli/mysqli_driver.php 391
+ERROR - 2026-01-01 21:20:14 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 21:25:06 --> 404 Page Not Found: Uniexin/tracking.php
+ERROR - 2026-01-01 21:32:46 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 21:38:46 --> 404 Page Not Found: Uniexin/about.html
+ERROR - 2026-01-01 21:39:27 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 21:39:35 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 21:43:43 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 21:50:30 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 21:53:18 --> 404 Page Not Found: Uniexin/tracking.php
+ERROR - 2026-01-01 21:58:17 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 21:58:18 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 21:58:45 --> 404 Page Not Found: Wwwuniexin/contact.html
+ERROR - 2026-01-01 22:14:30 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:15:01 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:16:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:20:20 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:30:17 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:35:27 --> 404 Page Not Found: Uniexin/service
+ERROR - 2026-01-01 22:39:17 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:43:14 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:45:47 --> 404 Page Not Found: Wwwuniexin/page
+ERROR - 2026-01-01 22:51:31 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:59:46 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 22:59:46 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 23:00:23 --> 404 Page Not Found: Wwwuniexin/index
+ERROR - 2026-01-01 23:12:43 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 23:12:43 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 23:20:12 --> 404 Page Not Found: Wwwuniexin/www.uniex.in
+ERROR - 2026-01-01 23:21:33 --> 404 Page Not Found: Well_known/assetlinks.json
+ERROR - 2026-01-01 23:29:44 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 23:29:44 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 23:30:16 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2026-01-01 23:42:30 --> 404 Page Not Found: Robotstxt/index

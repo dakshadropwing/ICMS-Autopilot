@@ -1,0 +1,96 @@
+<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+
+ERROR - 2023-03-06 00:00:21 --> 404 Page Not Found: Well_known/assetlinks.json
+ERROR - 2023-03-06 00:15:45 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 00:34:33 --> 404 Page Not Found: Well_known/apple_app_site_association
+ERROR - 2023-03-06 01:00:39 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-03-06 01:00:40 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 01:19:47 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 01:29:47 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 01:32:29 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 01:50:16 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 01:53:34 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 01:53:37 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 02:16:27 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 02:36:33 --> 404 Page Not Found: admin/Jquery_uploader/server
+ERROR - 2023-03-06 02:41:46 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 02:45:19 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 02:45:45 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 03:39:09 --> 404 Page Not Found: Servicesphp/index
+ERROR - 2023-03-06 03:39:19 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2023-03-06 04:30:22 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 04:40:09 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 05:33:41 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 05:40:29 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 06:00:52 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 07:07:18 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 07:14:28 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 07:18:25 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 07:27:18 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 07:30:00 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2023-03-06 07:30:00 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-03-06 07:51:37 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 07:52:00 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 07:53:16 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-03-06 08:10:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 08:16:23 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 08:30:52 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 08:33:25 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 08:57:08 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 09:01:39 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 09:32:24 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 09:39:57 --> 404 Page Not Found: Indexhtml/index
+ERROR - 2023-03-06 09:58:33 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 09:58:33 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 10:21:44 --> 404 Page Not Found: Well_known/acme_challenge
+ERROR - 2023-03-06 10:21:44 --> 404 Page Not Found: Well_known/acme_challenge
+ERROR - 2023-03-06 10:42:09 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 10:47:33 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 10:48:36 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-03-06 10:48:36 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-03-06 10:48:36 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-03-06 10:53:02 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 10:54:02 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 11:37:17 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 11:56:59 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 12:16:32 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 12:16:32 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 12:31:39 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 12:34:10 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 13:10:09 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 13:33:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 13:56:55 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 14:32:05 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 14:32:41 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 14:41:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 14:43:34 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 15:15:04 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 15:47:32 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 15:53:30 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 16:11:23 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 17:30:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 17:35:05 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 17:39:53 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 17:44:31 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 17:54:09 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 17:58:17 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 17:58:19 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-03-06 17:58:19 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-03-06 17:58:19 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-03-06 19:03:29 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 19:16:44 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 19:22:45 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 19:22:49 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2023-03-06 19:48:57 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:18:24 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:29:34 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-03-06 21:36:57 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:37:40 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:40:09 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:40:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:42:41 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:43:30 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:48:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:51:02 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:52:07 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-03-06 21:55:45 --> 404 Page Not Found: Robotstxt/index

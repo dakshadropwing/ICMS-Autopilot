@@ -1,0 +1,6 @@
+<IfModule mod_rewrite.c>
+RewriteEngine on
+RewriteBase /tracking-admin/
+ErrorDocument 404 /tracking-admin/error.php
+
+</IfModule>

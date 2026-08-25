@@ -1,0 +1,114 @@
+<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+
+ERROR - 2023-04-12 00:19:16 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 00:23:45 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 00:25:33 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-04-12 00:40:31 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 00:47:24 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2023-04-12 00:47:25 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-04-12 01:33:19 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 01:39:40 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 02:23:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 02:56:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 02:56:13 --> 404 Page Not Found: Well_known/assetlinks.json
+ERROR - 2023-04-12 03:21:33 --> 404 Page Not Found: Electrum/config
+ERROR - 2023-04-12 03:24:55 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 03:26:04 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 03:29:11 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 03:32:19 --> 404 Page Not Found: Filemanager/dialog.php
+ERROR - 2023-04-12 03:32:19 --> 404 Page Not Found: Assets/filemanager
+ERROR - 2023-04-12 03:49:37 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 04:09:34 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 04:40:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 04:43:28 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 05:04:20 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 05:10:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 05:25:52 --> 404 Page Not Found: Electrum/config
+ERROR - 2023-04-12 05:50:27 --> 404 Page Not Found: Well_known/acme_challenge
+ERROR - 2023-04-12 05:50:27 --> 404 Page Not Found: Well_known/acme_challenge
+ERROR - 2023-04-12 06:05:30 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-04-12 06:27:08 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 07:00:14 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 07:00:15 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-04-12 07:15:39 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 07:28:40 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 07:33:21 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 07:58:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 09:29:22 --> 404 Page Not Found: Env/index
+ERROR - 2023-04-12 09:32:18 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 09:44:37 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 09:46:41 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 09:57:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 09:59:40 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 10:26:17 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 10:26:17 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 10:31:22 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 10:31:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 10:33:32 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 10:33:46 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 10:34:21 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 10:35:38 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 11:01:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 11:10:29 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 11:29:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 11:30:11 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-04-12 11:30:11 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-04-12 11:30:11 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-04-12 12:22:30 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 12:39:12 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 13:14:53 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 13:28:31 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 13:53:42 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 14:09:23 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 14:22:40 --> 404 Page Not Found: Images/logo.PNG
+ERROR - 2023-04-12 15:29:55 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 15:30:27 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 15:47:46 --> 404 Page Not Found: Download/bank.doc
+ERROR - 2023-04-12 15:47:47 --> 404 Page Not Found: Download/com.doc
+ERROR - 2023-04-12 15:47:47 --> 404 Page Not Found: Download/indemnity.doc
+ERROR - 2023-04-12 15:47:47 --> 404 Page Not Found: Download/sdf.doc
+ERROR - 2023-04-12 15:56:02 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-04-12 15:56:02 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-04-12 16:22:28 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 17:08:43 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 18:01:42 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 18:45:42 --> 404 Page Not Found: Env/index
+ERROR - 2023-04-12 18:45:43 --> 404 Page Not Found: Env/.env
+ERROR - 2023-04-12 18:45:44 --> 404 Page Not Found: Laravel/.env
+ERROR - 2023-04-12 18:45:44 --> 404 Page Not Found: admin/Env/index
+ERROR - 2023-04-12 18:45:45 --> 404 Page Not Found: Localenv/index
+ERROR - 2023-04-12 18:45:46 --> 404 Page Not Found: Test/.env
+ERROR - 2023-04-12 18:45:46 --> 404 Page Not Found: Blog/.env
+ERROR - 2023-04-12 18:45:47 --> 404 Page Not Found: Cms/.env
+ERROR - 2023-04-12 19:43:30 --> Severity: Warning --> fsockopen(): php_network_getaddresses: getaddrinfo failed: Name or service not known /home/ler3d18b2cwx/public_html/uniex.in/system/libraries/Email.php 2069
+ERROR - 2023-04-12 19:43:30 --> Severity: Warning --> fsockopen(): unable to connect to ssl://smtp_host:465 (php_network_getaddresses: getaddrinfo failed: Name or service not known) /home/ler3d18b2cwx/public_html/uniex.in/system/libraries/Email.php 2069
+ERROR - 2023-04-12 20:21:38 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 20:31:54 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 20:33:51 --> 404 Page Not Found: Images/dhls.png
+ERROR - 2023-04-12 20:37:55 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-04-12 20:57:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 21:02:38 --> 404 Page Not Found: _ignition/health_check
+ERROR - 2023-04-12 21:02:41 --> 404 Page Not Found: Public/_ignition
+ERROR - 2023-04-12 21:02:43 --> 404 Page Not Found: Wp_includes/wlwmanifest.xml
+ERROR - 2023-04-12 21:15:22 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 21:33:36 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 21:38:12 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 21:41:11 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 22:19:03 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 22:24:21 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 22:46:45 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 22:47:07 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-04-12 22:54:47 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 23:12:22 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 23:15:28 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2023-04-12 23:15:28 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-04-12 23:15:42 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 23:16:36 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-04-12 23:22:20 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 23:30:15 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 23:30:22 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-04-12 23:30:22 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-04-12 23:30:22 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-04-12 23:35:24 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 23:43:48 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-04-12 23:47:52 --> 404 Page Not Found: Contacthtml/index

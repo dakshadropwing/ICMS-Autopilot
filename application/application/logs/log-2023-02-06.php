@@ -1,0 +1,99 @@
+<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+
+ERROR - 2023-02-06 00:53:08 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 01:08:17 --> 404 Page Not Found: Shipment_Detailsphp/index
+ERROR - 2023-02-06 01:08:37 --> 404 Page Not Found: Shipment_Detailsphp/index
+ERROR - 2023-02-06 02:29:41 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 02:34:45 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 02:51:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 03:58:52 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 04:06:20 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 04:24:05 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 04:30:45 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-02-06 04:51:34 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-02-06 05:31:53 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 05:55:16 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 06:12:01 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 06:43:33 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 06:44:23 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 06:50:55 --> 404 Page Not Found: Wp_includes/wlwmanifest.xml
+ERROR - 2023-02-06 06:50:55 --> 404 Page Not Found: Administrator/index.php
+ERROR - 2023-02-06 06:50:55 --> 404 Page Not Found: View_source:/index
+ERROR - 2023-02-06 06:50:55 --> 404 Page Not Found: Misc/ajax.js
+ERROR - 2023-02-06 07:05:19 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 07:05:19 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 07:20:05 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 07:49:55 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 07:49:59 --> Severity: Warning --> fsockopen(): php_network_getaddresses: getaddrinfo failed: Name or service not known /home/ler3d18b2cwx/public_html/uniex.in/system/libraries/Email.php 2069
+ERROR - 2023-02-06 07:49:59 --> Severity: Warning --> fsockopen(): unable to connect to ssl://smtp_host:465 (php_network_getaddresses: getaddrinfo failed: Name or service not known) /home/ler3d18b2cwx/public_html/uniex.in/system/libraries/Email.php 2069
+ERROR - 2023-02-06 07:54:46 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-02-06 08:02:57 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-02-06 08:15:51 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 08:22:27 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 08:27:03 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-02-06 08:55:09 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 08:59:43 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 09:02:12 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 09:26:13 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 09:37:14 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 10:10:20 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 10:20:19 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 10:22:25 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 10:26:17 --> 404 Page Not Found: Xmlrpcphp/index
+ERROR - 2023-02-06 10:26:19 --> 404 Page Not Found: Xmlrpcphp/index
+ERROR - 2023-02-06 10:26:52 --> 404 Page Not Found: Well_known/acme_challenge
+ERROR - 2023-02-06 10:32:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 10:32:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 10:40:33 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-02-06 10:40:33 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-02-06 10:40:33 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-02-06 10:43:32 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 11:27:37 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 11:40:17 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 11:41:39 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 12:07:58 --> 404 Page Not Found: Wp_admin/css
+ERROR - 2023-02-06 12:08:00 --> 404 Page Not Found: Well_known/index
+ERROR - 2023-02-06 12:08:01 --> 404 Page Not Found: Sites/default
+ERROR - 2023-02-06 12:08:02 --> 404 Page Not Found: admin/Controller/extension
+ERROR - 2023-02-06 12:08:02 --> 404 Page Not Found: Uploads/index
+ERROR - 2023-02-06 12:08:03 --> 404 Page Not Found: Images/index
+ERROR - 2023-02-06 12:08:09 --> 404 Page Not Found: Files/index
+ERROR - 2023-02-06 12:26:09 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 12:27:19 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 12:49:46 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 12:55:02 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 12:55:21 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 12:56:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 12:58:58 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 13:01:13 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 13:06:20 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-02-06 14:38:08 --> 404 Page Not Found: Env/index
+ERROR - 2023-02-06 14:51:26 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 15:13:51 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 16:16:56 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 17:18:06 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 17:42:37 --> 404 Page Not Found: Download/scd.xls
+ERROR - 2023-02-06 18:32:12 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 19:51:27 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 20:17:54 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 20:18:13 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 20:54:22 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 21:12:28 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 21:24:37 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 21:24:41 --> 404 Page Not Found: Adstxt/index
+ERROR - 2023-02-06 21:50:36 --> 404 Page Not Found: Trackingphp/index
+ERROR - 2023-02-06 21:50:37 --> 404 Page Not Found: Faviconico/index
+ERROR - 2023-02-06 21:59:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 22:03:01 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-02-06 22:10:45 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 22:22:37 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 22:31:07 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 22:34:42 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 22:34:42 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 22:34:42 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-02-06 22:34:46 --> 404 Page Not Found: Indexhtml/index
+ERROR - 2023-02-06 22:34:46 --> 404 Page Not Found: Indexhtml/index
+ERROR - 2023-02-06 22:47:22 --> 404 Page Not Found: Loginhtml/index
+ERROR - 2023-02-06 23:45:12 --> Severity: Warning --> fsockopen(): php_network_getaddresses: getaddrinfo failed: Name or service not known /home/ler3d18b2cwx/public_html/uniex.in/system/libraries/Email.php 2069
+ERROR - 2023-02-06 23:45:12 --> Severity: Warning --> fsockopen(): unable to connect to ssl://smtp_host:465 (php_network_getaddresses: getaddrinfo failed: Name or service not known) /home/ler3d18b2cwx/public_html/uniex.in/system/libraries/Email.php 2069
+ERROR - 2023-02-06 23:58:47 --> 404 Page Not Found: Robotstxt/index

@@ -1,0 +1,2 @@
+[22-Aug-2017 05:48:48 Etc/GMT] PHP Parse error:  syntax error, unexpected '[', expecting ')' in /home/uniex/public_html/tracking-admin/checklog.php on line 8
+[22-Aug-2017 13:42:22 Asia/Calcutta] PHP Fatal error:  Call to a member function query() on null in /home/uniex/public_html/tracking-admin/bulk-upload.php on line 132

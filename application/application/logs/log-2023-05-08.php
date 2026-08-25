@@ -1,0 +1,96 @@
+<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+
+ERROR - 2023-05-08 00:23:29 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-05-08 00:47:49 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 02:01:56 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-05-08 02:08:47 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 03:38:45 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 03:38:45 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 03:38:49 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2023-05-08 03:38:51 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2023-05-08 03:38:51 --> 404 Page Not Found: Wp_admin/shell20211028.php
+ERROR - 2023-05-08 03:38:52 --> 404 Page Not Found: Wp_admin/shell20211028.php
+ERROR - 2023-05-08 03:38:52 --> 404 Page Not Found: Wp_content/shell20211028.php
+ERROR - 2023-05-08 03:38:53 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 03:52:03 --> 404 Page Not Found: Assets/admin
+ERROR - 2023-05-08 03:56:59 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 03:57:40 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-05-08 04:31:39 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 04:32:02 --> 404 Page Not Found: Sitemapxml/index
+ERROR - 2023-05-08 05:32:29 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 05:32:29 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 05:43:31 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 05:45:00 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 05:47:37 --> 404 Page Not Found: Css/album.css
+ERROR - 2023-05-08 05:48:42 --> 404 Page Not Found: Well_known/acme_challenge
+ERROR - 2023-05-08 05:54:33 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/index.php
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_admin/x.php
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: 1975php/index
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_includes/wp_class.php
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/plugins
+ERROR - 2023-05-08 06:06:58 --> 404 Page Not Found: Wp_content/updates.php
+ERROR - 2023-05-08 08:07:02 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 08:13:23 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 08:21:29 --> 404 Page Not Found: Abouthtml/index
+ERROR - 2023-05-08 08:25:08 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 09:22:53 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 09:59:57 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 09:59:58 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 11:19:09 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-05-08 11:30:59 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-05-08 12:42:25 --> 404 Page Not Found: Public/uploads
+ERROR - 2023-05-08 13:08:30 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 14:38:41 --> 404 Page Not Found: Wp_includes/css
+ERROR - 2023-05-08 14:38:41 --> 404 Page Not Found: Media/system
+ERROR - 2023-05-08 14:38:42 --> 404 Page Not Found: Old/wp_includes
+ERROR - 2023-05-08 14:38:42 --> 404 Page Not Found: Old/media
+ERROR - 2023-05-08 14:38:42 --> 404 Page Not Found: Blog/index
+ERROR - 2023-05-08 14:38:42 --> 404 Page Not Found: Blog/wp_includes
+ERROR - 2023-05-08 14:38:42 --> 404 Page Not Found: Blog/media
+ERROR - 2023-05-08 14:38:43 --> 404 Page Not Found: Test/index
+ERROR - 2023-05-08 14:38:43 --> 404 Page Not Found: Test/wp_includes
+ERROR - 2023-05-08 14:38:43 --> 404 Page Not Found: Test/media
+ERROR - 2023-05-08 14:38:43 --> 404 Page Not Found: New/index
+ERROR - 2023-05-08 14:38:44 --> 404 Page Not Found: New/wp_includes
+ERROR - 2023-05-08 14:38:44 --> 404 Page Not Found: New/media
+ERROR - 2023-05-08 14:39:28 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-05-08 15:14:55 --> 404 Page Not Found: Wp_admin/css
+ERROR - 2023-05-08 15:14:57 --> 404 Page Not Found: Well_known/index
+ERROR - 2023-05-08 15:15:02 --> 404 Page Not Found: Sites/default
+ERROR - 2023-05-08 15:15:04 --> 404 Page Not Found: admin/Controller/extension
+ERROR - 2023-05-08 15:15:06 --> 404 Page Not Found: Uploads/index
+ERROR - 2023-05-08 15:15:08 --> 404 Page Not Found: Images/index
+ERROR - 2023-05-08 15:15:10 --> 404 Page Not Found: Files/index
+ERROR - 2023-05-08 15:47:32 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 16:09:44 --> 404 Page Not Found: Wp_content/themes
+ERROR - 2023-05-08 16:52:07 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-05-08 16:52:07 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-05-08 16:52:07 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-05-08 17:38:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 18:34:36 --> 404 Page Not Found: Contacthtml/index
+ERROR - 2023-05-08 18:56:06 --> 404 Page Not Found: Wp_loginphp/index
+ERROR - 2023-05-08 19:32:13 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 19:57:55 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 20:24:35 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 20:50:24 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 21:28:31 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 22:57:15 --> 404 Page Not Found: Robotstxt/index
+ERROR - 2023-05-08 23:17:04 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-05-08 23:17:04 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87
+ERROR - 2023-05-08 23:17:04 --> Severity: Notice --> Trying to access array offset on value of type null /home/ler3d18b2cwx/public_html/uniex.in/application/views/view_contact.php 87

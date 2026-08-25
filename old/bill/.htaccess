@@ -1,0 +1,6 @@
+
+RewriteEngine on
+RewriteCond %{HTTP_HOST} ^bill\.uniex\.in$ [OR]
+RewriteCond %{HTTP_HOST} ^www\.bill\.uniex\.in$
+RewriteRule ^/?$ "http\:\/\/uniexgo\.com\/" [R=301,L]
+
