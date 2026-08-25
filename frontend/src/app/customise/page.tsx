@@ -23,7 +23,7 @@ const DELIVERY_WINDOW_OPTIONS = [
 ];
 
 const COURIER_OPTIONS = [
-  { badge: 'BEST SAVE', badgeColor: '#125A33', name: 'UPS Worldwide', provider: 'UPS', days: '5-7 days', multiplier: 0.85 },
+  { badge: 'BEST SAVE', badgeColor: '#2C6E35', name: 'UPS Worldwide', provider: 'UPS', days: '5-7 days', multiplier: 0.85 },
   { badge: '4-STARS', badgeColor: '#f59e0b', name: 'DHL Express', provider: 'DHL', days: '2-3 days', multiplier: 1.15, recommended: true },
   { badge: '4.5 DAYS', badgeColor: '#6366f1', name: 'FedEx International', provider: 'FEDEX', days: '3-5 days', multiplier: 1.1 },
   { badge: 'PREMIUM', badgeColor: '#6b7280', name: 'On-Board Courier', provider: 'OBC', days: '1-2 days', contact: true },
@@ -86,7 +86,7 @@ function CustomiseContent() {
                 step="0.5"
                 value={weight}
                 onChange={e => setWeight(parseFloat(e.target.value))}
-                className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#125A33]"
+                className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#2C6E35]"
               />
               <div className="flex justify-between text-xs text-gray-400 mt-1">
                 <span>0.5 kg</span>
@@ -106,7 +106,7 @@ function CustomiseContent() {
                     key={opt.label}
                     onClick={() => setPackaging(i)}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${packaging === i
-                      ? 'border-[#125A33] bg-green-50 text-[#125A33]'
+                      ? 'border-[#2C6E35] bg-green-50 text-[#2C6E35]'
                       : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
                   >
                     {opt.label}{opt.extra > 0 && <span className="text-xs ml-1 opacity-70">+₹{opt.extra}</span>}
@@ -124,7 +124,7 @@ function CustomiseContent() {
                     key={opt.label}
                     onClick={() => setInsurance(i)}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${insurance === i
-                      ? 'border-[#125A33] bg-green-50 text-[#125A33]'
+                      ? 'border-[#2C6E35] bg-green-50 text-[#2C6E35]'
                       : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
                   >
                     {opt.label}{opt.extra > 0 && <span className="text-xs ml-1 opacity-70">+₹{opt.extra}</span>}
@@ -142,7 +142,7 @@ function CustomiseContent() {
                     key={opt.label}
                     onClick={() => setDeliveryWindow(i)}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${deliveryWindow === i
-                      ? 'border-[#125A33] bg-green-50 text-[#125A33]'
+                      ? 'border-[#2C6E35] bg-green-50 text-[#2C6E35]'
                       : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
                   >
                     {opt.label}{opt.extra > 0 && <span className="text-xs ml-1 opacity-70">+₹{(opt.extra/1000).toFixed(0)}k</span>}
@@ -162,10 +162,10 @@ function CustomiseContent() {
                 value={pincode}
                 onChange={e => setPincode(e.target.value)}
                 placeholder="Enter pickup pincode"
-                className="w-full max-w-xs border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33] bg-gray-50"
+                className="w-full max-w-xs border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35] bg-gray-50"
               />
               {pincode.length === 6 && (
-                <p className="text-xs text-[#125A33] mt-1 flex items-center gap-1">
+                <p className="text-xs text-[#2C6E35] mt-1 flex items-center gap-1">
                   <Check size={12} /> Chennai, Tamil Nadu
                 </p>
               )}
@@ -196,7 +196,7 @@ function CustomiseContent() {
                     key={c.name}
                     onClick={() => !c.contact && setSelectedCourier(i)}
                     className={`w-full flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-all ${selectedCourier === i
-                      ? 'border-[#125A33] bg-green-50'
+                      ? 'border-[#2C6E35] bg-green-50'
                       : 'border-gray-200 hover:border-gray-300 bg-white'}`}
                   >
                     {/* Badge */}
@@ -234,7 +234,7 @@ function CustomiseContent() {
                     const total = Math.round(adjustedTotal * (c.multiplier ?? 1));
                     router.push(`/book?plan=${planParam}&courier=${encodeURIComponent(c.name)}&service=${encodeURIComponent(c.name)}&country=${encodeURIComponent(countryParam)}&weight=${weight}&total=${total}&days=${encodeURIComponent(c.days)}`);
                   }}
-                  className="w-full bg-[#125A33] hover:bg-[#0F4728] text-white py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-md"
+                  className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-md"
                 >
                   Next →
                 </button>

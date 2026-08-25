@@ -188,8 +188,9 @@ export const shipmentsApi = {
     request<ShipmentOut>('/api/shipments', { method: 'POST', body: JSON.stringify(data) }),
   list: () => request<ShipmentOut[]>('/api/shipments'),
   get: (id: number) => request<ShipmentOut>(`/api/shipments/${id}`),
+  // Use trackingApi.get() for public booking lookups — this alias keeps old call sites working
   getByBooking: (bookingNumber: string) =>
-    request<ShipmentOut>(`/api/shipments/by-booking/${encodeURIComponent(bookingNumber)}`),
+    request<ShipmentOut>(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
 };
 
 export const trackingApi = {

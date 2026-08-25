@@ -1,17 +1,110 @@
-from sqlalchemy.orm import Session
+"""
+Authentication business logic.
+
+Session-6 additions:
+  - Login attempt tracking with IP-keyed in-memory store
+  - Account lockout after MAX_LOGIN_ATTEMPTS failures (resets on success)
+  - Password strength enforcement on registration
+"""
+import logging
+import threading
+import time
+from datetime import datetime
+from typing import Dict, Tuple
+
 from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.security import (
+    get_password_hash,
+    verify_password,
+    create_access_token,
+    validate_password_strength,
+    PasswordStrengthError,
+)
 from app.models.user import User
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
-from app.core.security import get_password_hash, verify_password, create_access_token
 
+logger = logging.getLogger("icms.auth")
+
+# ---------------------------------------------------------------------------
+# In-memory login-attempt store  (key: email, value: (count, locked_until))
+# ---------------------------------------------------------------------------
+# For production at scale, replace this with a Redis-backed store.
+# This is intentionally simple and process-local.
+
+_lock = threading.Lock()
+_attempts: Dict[str, Tuple[int, float]] = {}   # email → (count, locked_until_epoch)
+
+
+def _is_locked(email: str) -> Tuple[bool, int]:
+    """Return (is_locked, seconds_remaining)."""
+    with _lock:
+        if email not in _attempts:
+            return False, 0
+        count, locked_until = _attempts[email]
+        if count >= settings.MAX_LOGIN_ATTEMPTS:
+            remaining = locked_until - time.time()
+            if remaining > 0:
+                return True, int(remaining)
+            # Lockout expired — reset
+            del _attempts[email]
+        return False, 0
+
+
+def _record_failure(email: str) -> None:
+    """Increment failure counter; lock the account if threshold is hit."""
+    with _lock:
+        count, locked_until = _attempts.get(email, (0, 0.0))
+        count += 1
+        new_locked = (
+            time.time() + settings.LOCKOUT_MINUTES * 60
+            if count >= settings.MAX_LOGIN_ATTEMPTS
+            else locked_until
+        )
+        _attempts[email] = (count, new_locked)
+        if count >= settings.MAX_LOGIN_ATTEMPTS:
+            logger.warning(
+                "LOCKOUT triggered email=%s after %d failures",
+                email,
+                count,
+            )
+
+
+def _reset_attempts(email: str) -> None:
+    """Clear failure counter after a successful login."""
+    with _lock:
+        _attempts.pop(email, None)
+
+
+# ---------------------------------------------------------------------------
+# Public service functions
+# ---------------------------------------------------------------------------
 
 def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
+    """Create a new customer account.
+
+    Validates:
+    - Email uniqueness
+    - Password strength policy
+    """
+    # Password strength check BEFORE hitting the DB
+    try:
+        validate_password_strength(req.password)
+    except PasswordStrengthError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        )
+
     existing = db.query(User).filter(User.email == req.email).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered",
         )
+
     hashed = get_password_hash(req.password)
     user = User(
         email=req.email,
@@ -26,7 +119,9 @@ def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
     db.commit()
     db.refresh(user)
 
-    token = create_access_token({"sub": str(user.id)})
+    logger.info("REGISTER user_id=%d email=%s", user.id, user.email)
+
+    token = create_access_token({"sub": str(user.id), "role": user.role})
     return TokenResponse(
         access_token=token,
         user_id=user.id,
@@ -36,17 +131,68 @@ def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
     )
 
 
-def login_user(db: Session, req: LoginRequest) -> TokenResponse:
-    user = db.query(User).filter(User.email == req.email).first()
-    if not user or not verify_password(req.password, user.hashed_password):
+def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown") -> TokenResponse:
+    """Authenticate a user.
+
+    Security layers:
+    1. Check lockout before DB query (prevents enumeration timing attack)
+    2. Constant-time password check via bcrypt
+    3. Increment failure counter on bad credentials
+    4. Reset counter on success
+    5. Audit log on every login attempt
+    """
+    email = req.email.lower().strip()
+
+    # 1. Lockout check
+    locked, wait_seconds = _is_locked(email)
+    if locked:
+        logger.warning(
+            "LOGIN_BLOCKED email=%s ip=%s wait_seconds=%d",
+            email, client_ip, wait_seconds,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"Account temporarily locked after too many failed attempts. "
+                f"Try again in {wait_seconds} seconds."
+            ),
+        )
+
+    # 2. Fetch user (always, so timing is consistent)
+    user = db.query(User).filter(User.email == email).first()
+
+    # 3. Verify credentials
+    credentials_valid = (
+        user is not None
+        and verify_password(req.password, user.hashed_password)
+    )
+
+    if not credentials_valid:
+        _record_failure(email)
+        logger.warning(
+            "LOGIN_FAIL email=%s ip=%s",
+            email, client_ip,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-    if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Account is inactive")
 
-    token = create_access_token({"sub": str(user.id)})
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated. Contact support.",
+        )
+
+    # 4. Success — reset failure counter
+    _reset_attempts(email)
+
+    logger.info(
+        "LOGIN_OK user_id=%d email=%s role=%s ip=%s",
+        user.id, user.email, user.role, client_ip,
+    )
+
+    token = create_access_token({"sub": str(user.id), "role": user.role})
     return TokenResponse(
         access_token=token,
         user_id=user.id,

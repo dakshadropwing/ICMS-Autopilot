@@ -1,111 +1,232 @@
-from app.schemas.pricing import PricingRequest, PricingResponse, PlanOption
+"""
+Pricing service — uses real rate tables from DHL, FedEx, and Atlantic.
+See pricing_data.py for source documentation and rate tables.
+"""
 
+import math
+from typing import Optional, List
+
+from app.schemas.pricing import PricingRequest, PricingResponse, CourierOption
+from app.services.pricing_data import (
+    DHL_RATES, DHL_ZONE_MAP, DHL_PER_KG_ABOVE_30,
+    FEDEX_PACKAGE_RATES, FEDEX_ZONE_MAP, FEDEX_ZONES,
+    FEDEX_PER_KG, FEDEX_FUEL_SURCHARGE_RATE,
+    ATLANTIC_RATES, ATLANTIC_SERVICE_NAME, ATLANTIC_ESTIMATED_DAYS,
+    ATLANTIC_MIN_WEIGHT_KG,
+)
+
+GST_RATE = 0.18
+ZONE_INDEX = {z: i for i, z in enumerate(FEDEX_ZONES)}  # A→0, B→1, ... N→13
+
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+def _normalise(country: str) -> str:
+    return country.strip().lower()
+
+
+def _round_up_half(weight: float) -> float:
+    """Round up to next 0.5 kg (FedEx billing unit)."""
+    return math.ceil(weight * 2) / 2
+
+
+def _round_up_half_dhl(weight: float) -> float:
+    """DHL: round up to next 0.5 kg for ≤ 30 kg."""
+    return math.ceil(weight * 2) / 2
+
+
+def _build_option(
+    courier_name: str,
+    service_name: str,
+    estimated_days: str,
+    freight: float,          # all-in freight (excl. GST)
+    fuel_surcharge: float,   # displayed separately (may be 0 if already in freight)
+    actual_weight: float,
+    vol_weight: float,
+    chargeable: float,
+) -> CourierOption:
+    total_before_gst = round(freight + fuel_surcharge, 2)
+    gst = round(total_before_gst * GST_RATE, 2)
+    total = round(total_before_gst + gst, 2)
+    return CourierOption(
+        courier_name=courier_name,
+        service_name=service_name,
+        estimated_days=estimated_days,
+        actual_weight=round(actual_weight, 2),
+        volumetric_weight=round(vol_weight, 2),
+        chargeable_weight=round(chargeable, 2),
+        base_rate=round(freight, 2),
+        fuel_surcharge=round(fuel_surcharge, 2),
+        total_before_gst=total_before_gst,
+        gst=gst,
+        total=total,
+        currency="INR",
+    )
+
+
+# ── DHL lookup ────────────────────────────────────────────────────────────────
+
+def _dhl_rate(country_key: str, chargeable: float) -> Optional[float]:
+    zone = DHL_ZONE_MAP.get(country_key)
+    if zone is None:
+        return None
+    zi = zone - 1  # 0-indexed
+
+    if chargeable <= 30.0:
+        billed = _round_up_half_dhl(chargeable)
+        billed = max(billed, 0.5)
+        billed = min(billed, 30.0)
+        row = DHL_RATES.get(billed)
+        if row is None:
+            # Fallback: find nearest key
+            keys = sorted(DHL_RATES.keys())
+            billed = min(k for k in keys if k >= chargeable)
+            row = DHL_RATES[billed]
+        return row[zi]
+    else:
+        # Extrapolate above 30 kg using per-kg rate derived from last bracket
+        base_30 = DHL_RATES[30.0][zi]
+        per_kg = DHL_PER_KG_ABOVE_30[zi]
+        extra_kg = math.ceil(chargeable) - 30
+        return base_30 + extra_kg * per_kg
+
+
+def _dhl_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+    freight = _dhl_rate(country_key, chargeable)
+    if freight is None:
+        return None
+    return _build_option(
+        courier_name="DHL",
+        service_name="DHL Express Worldwide",
+        estimated_days="2–4 working days",
+        freight=freight,
+        fuel_surcharge=0.0,   # already included in "ALL IN" rate
+        actual_weight=actual_w,
+        vol_weight=vol_w,
+        chargeable=chargeable,
+    )
+
+
+# ── FedEx lookup ──────────────────────────────────────────────────────────────
+
+def _fedex_rate(country_key: str, chargeable: float) -> Optional[float]:
+    zone_letter = FEDEX_ZONE_MAP.get(country_key)
+    if zone_letter is None:
+        return None
+    zi = ZONE_INDEX[zone_letter]
+
+    if chargeable <= 20.0:
+        billed = _round_up_half(chargeable)
+        billed = max(billed, 0.5)
+        billed = min(billed, 20.0)
+        row = FEDEX_PACKAGE_RATES.get(billed)
+        if row is None:
+            keys = sorted(FEDEX_PACKAGE_RATES.keys())
+            billed = min(k for k in keys if k >= chargeable)
+            row = FEDEX_PACKAGE_RATES[billed]
+        return row[zi]
+    else:
+        # Per-kg rate applied to full chargeable weight
+        w = chargeable
+        for (lo, hi), rates in FEDEX_PER_KG.items():
+            if lo < w <= hi:
+                return rates[zi] * math.ceil(w)
+        # Above 99 kg: use 71-99 slab
+        return FEDEX_PER_KG[(71, 99)][zi] * math.ceil(w)
+
+
+def _fedex_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+    base = _fedex_rate(country_key, chargeable)
+    if base is None:
+        return None
+    fuel = round(base * FEDEX_FUEL_SURCHARGE_RATE, 2)
+    return _build_option(
+        courier_name="FedEx",
+        service_name="FedEx International Priority",
+        estimated_days="2–5 working days",
+        freight=base,
+        fuel_surcharge=fuel,
+        actual_weight=actual_w,
+        vol_weight=vol_w,
+        chargeable=chargeable,
+    )
+
+
+# ── Atlantic lookup ───────────────────────────────────────────────────────────
+
+_ATLANTIC_BRACKETS = [
+    (26.0, 5),
+    (21.0, 4),
+    (16.0, 3),
+    (11.0, 2),
+    (8.0,  1),
+    (6.0,  0),
+]
+
+def _atlantic_rate(country_key: str, chargeable: float) -> Optional[float]:
+    if chargeable < ATLANTIC_MIN_WEIGHT_KG:
+        return None
+    rates = ATLANTIC_RATES.get(country_key)
+    if rates is None:
+        return None
+    bracket_idx = 0  # default 6+
+    for min_wt, idx in _ATLANTIC_BRACKETS:
+        if chargeable >= min_wt:
+            bracket_idx = idx
+            break
+    per_kg = rates[bracket_idx]
+    return round(per_kg * math.ceil(chargeable), 2)
+
+
+def _atlantic_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+    freight = _atlantic_rate(country_key, chargeable)
+    if freight is None:
+        return None
+    return _build_option(
+        courier_name="Atlantic",
+        service_name=ATLANTIC_SERVICE_NAME,
+        estimated_days=ATLANTIC_ESTIMATED_DAYS,
+        freight=freight,
+        fuel_surcharge=0.0,   # all-in per-kg rate
+        actual_weight=actual_w,
+        vol_weight=vol_w,
+        chargeable=chargeable,
+    )
+
+
+# ── Main entry point ──────────────────────────────────────────────────────────
 
 def calculate_pricing(req: PricingRequest) -> PricingResponse:
-    # Volumetric weight
+    # 1. Chargeable weight
     vol_weight = 0.0
     if req.length and req.width and req.height:
-        vol_weight = (req.length * req.width * req.height) / 5000
+        vol_weight = (req.length * req.width * req.height) / 5000.0
     chargeable = max(req.actual_weight, vol_weight)
 
-    # Zone multipliers by destination
-    zone_multipliers = {
-        'United States': 1.0, 'United Kingdom': 1.05, 'United Arab Emirates': 0.85,
-        'Canada': 1.1, 'Australia': 1.15, 'Singapore': 0.9, 'Germany': 1.1,
-        'France': 1.1, 'Japan': 1.2, 'China': 0.95, 'Malaysia': 0.9,
-        'Netherlands': 1.1,
-    }
-    zone_mult = zone_multipliers.get(req.destination_country, 1.0)
+    country_key = _normalise(req.destination_country)
 
-    # Base rate per kg (INR)
-    base_per_kg = 750 * zone_mult
-    base = base_per_kg * chargeable
+    # 2. Query all three couriers
+    options: List[CourierOption] = []
 
-    plans = [
-        {
-            "plan_name": "Basic",
-            "plan_label": "ECONOMY",
-            "courier_name": "Aramex / Atlantic",
-            "service_name": "Economy Express",
-            "estimated_days": "5-7 working days",
-            "multiplier": 0.85,
-            "features": [
-                {"text": "Free Doorstep Pickup", "included": True},
-                {"text": "Basic Tracking", "included": True},
-                {"text": "Standard Packaging", "included": True},
-                {"text": "Professional Packing", "included": False},
-                {"text": "Priority Clearance", "included": False},
-            ],
-            "is_popular": False,
-            "badge_color": "gray",
-        },
-        {
-            "plan_name": "Standard",
-            "plan_label": "STANDARD",
-            "courier_name": "UPS / Pacific",
-            "service_name": "Standard Express",
-            "estimated_days": "3-5 working days",
-            "multiplier": 1.0,
-            "features": [
-                {"text": "Free Doorstep Pickup", "included": True},
-                {"text": "Live Tracking", "included": True},
-                {"text": "Professional Packing", "included": True},
-                {"text": "Customs Support", "included": True},
-                {"text": "Priority Clearance", "included": False},
-            ],
-            "is_popular": True,
-            "badge_color": "green",
-        },
-        {
-            "plan_name": "Premium",
-            "plan_label": "PREMIUM",
-            "courier_name": "DHL Express / FedEx",
-            "service_name": "Priority Express",
-            "estimated_days": "2-3 working days",
-            "multiplier": 1.25,
-            "features": [
-                {"text": "Priority Doorstep Pickup", "included": True},
-                {"text": "Real-Time GPS Tracking", "included": True},
-                {"text": "Premium Packaging", "included": True},
-                {"text": "Priority Customs Clearance", "included": True},
-                {"text": "Dedicated Manager", "included": True},
-            ],
-            "is_popular": False,
-            "badge_color": "dark",
-        },
-    ]
+    dhl = _dhl_option(country_key, chargeable, req.actual_weight, vol_weight)
+    if dhl:
+        options.append(dhl)
 
-    result_plans = []
-    for p in plans:
-        freight = base * p["multiplier"]
-        fuel = freight * 0.18
-        subtotal = freight + fuel
-        gst = subtotal * 0.18
-        total = subtotal + gst
-        result_plans.append(PlanOption(
-            plan_name=p["plan_name"],
-            plan_label=p["plan_label"],
-            courier_name=p["courier_name"],
-            service_name=p["service_name"],
-            estimated_days=p["estimated_days"],
-            actual_weight=req.actual_weight,
-            volumetric_weight=round(vol_weight, 2),
-            chargeable_weight=round(chargeable, 2),
-            base_rate=round(freight, 2),
-            fuel_surcharge=round(fuel, 2),
-            total_before_gst=round(subtotal, 2),
-            gst=round(gst, 2),
-            total=round(total, 2),
-            currency="INR",
-            features=p["features"],
-            is_popular=p["is_popular"],
-            badge_color=p["badge_color"],
-        ))
+    fedex = _fedex_option(country_key, chargeable, req.actual_weight, vol_weight)
+    if fedex:
+        options.append(fedex)
+
+    atlantic = _atlantic_option(country_key, chargeable, req.actual_weight, vol_weight)
+    if atlantic:
+        options.append(atlantic)
+
+    # 3. Sort cheapest first
+    options.sort(key=lambda o: o.total)
 
     return PricingResponse(
         destination_country=req.destination_country,
         actual_weight=req.actual_weight,
-        volumetric_weight=round(vol_weight, 2),
-        chargeable_weight=round(chargeable, 2),
-        plans=result_plans,
+        volumetric_weight=round(vol_weight, 3),
+        chargeable_weight=round(chargeable, 3),
+        options=options,
     )

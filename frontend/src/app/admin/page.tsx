@@ -205,7 +205,7 @@ function StatCard({
       <div className="min-w-0">
         <div className="text-2xl font-bold text-gray-900 truncate">{value}</div>
         <div className="text-xs text-gray-500 mt-0.5">{label}</div>
-        {sub && <div className="text-xs text-[#125A33] font-medium mt-0.5">{sub}</div>}
+        {sub && <div className="text-xs text-[#2C6E35] font-medium mt-0.5">{sub}</div>}
       </div>
     </div>
   );
@@ -295,7 +295,7 @@ function AddTrackingModal({
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
           <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]">
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]">
             <option value="">Select status…</option>
             {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
           </select>
@@ -304,18 +304,18 @@ function AddTrackingModal({
           <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
           <input type="text" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
             placeholder="e.g. Mumbai Hub"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
           <textarea rows={3} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             placeholder="Optional notes…"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33] resize-none" />
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] resize-none" />
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
           <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#125A33] hover:bg-[#0F4728] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
             <span>{saving ? 'Saving…' : 'Add Event'}</span>
           </button>
@@ -359,18 +359,18 @@ function SetAWBModal({
           <label className="block text-sm font-medium text-gray-700 mb-1">AWB Number *</label>
           <input type="text" value={form.awb_number} onChange={(e) => setForm((f) => ({ ...f, awb_number: e.target.value }))}
             placeholder="e.g. 1234567890"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Courier Name</label>
           <input type="text" value={form.courier_name} onChange={(e) => setForm((f) => ({ ...f, courier_name: e.target.value }))}
             placeholder="e.g. DHL, FedEx"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
           <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#125A33] hover:bg-[#0F4728] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
             <span>{saving ? 'Saving…' : 'Save AWB'}</span>
           </button>
@@ -420,18 +420,18 @@ function AssignPickupModal({
           <label className="block text-sm font-medium text-gray-700 mb-1">Pickup Executive Name *</label>
           <input type="text" value={form.executive_name} onChange={(e) => setForm((f) => ({ ...f, executive_name: e.target.value }))}
             placeholder="e.g. Rajesh Kumar"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
           <textarea rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
             placeholder="Optional pickup instructions…"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33] resize-none" />
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] resize-none" />
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
           <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#125A33] hover:bg-[#0F4728] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <UserCheck size={14} />}
             <span>{saving ? 'Assigning…' : 'Assign Pickup'}</span>
           </button>
@@ -475,39 +475,39 @@ function CreateStaffModal({
           <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
           <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             placeholder="staff@uniex.in"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
           <input type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             placeholder="Min 6 characters"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
             <input type="text" value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
               placeholder="Full name"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
             <input type="text" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
               placeholder="+91 98765 43210"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
           </div>
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
           <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]">
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]">
             {STAFF_ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
           </select>
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
           <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#125A33] hover:bg-[#0F4728] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
             <span>{saving ? 'Creating…' : 'Create Staff'}</span>
           </button>
@@ -549,30 +549,30 @@ function EditStaffModal({
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
             <input type="text" value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
             <input type="text" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]" />
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
           </div>
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
           <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 focus:border-[#125A33]">
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]">
             {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
           </select>
         </div>
         <div className="flex items-center space-x-3">
           <input type="checkbox" id="is_active" checked={form.is_active} onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-            className="w-4 h-4 text-[#125A33] border-gray-300 rounded focus:ring-[#125A33]" />
+            className="w-4 h-4 text-[#2C6E35] border-gray-300 rounded focus:ring-[#2C6E35]" />
           <label htmlFor="is_active" className="text-sm font-medium text-gray-700">Account Active</label>
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
           <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#125A33] hover:bg-[#0F4728] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
             <span>{saving ? 'Saving…' : 'Save Changes'}</span>
           </button>
@@ -605,9 +605,9 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
 
   return (
     <>
-      <tr className="hover:bg-[#125A33]/5 transition-colors even:bg-gray-50/50">
+      <tr className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/50">
         <td className="px-4 py-3 whitespace-nowrap">
-          <span className="font-mono text-xs font-semibold text-[#125A33]">{shipment.booking_number}</span>
+          <span className="font-mono text-xs font-semibold text-[#2C6E35]">{shipment.booking_number}</span>
         </td>
         <td className="px-4 py-3 text-xs text-gray-600 max-w-[140px] truncate">{shipment.user_email ?? `#${shipment.customer_id}`}</td>
         <td className="px-4 py-3 text-xs text-gray-700 whitespace-nowrap">{shipment.sender_city ?? '—'} → {shipment.receiver_country}</td>
@@ -622,14 +622,14 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
           <div className="flex items-center space-x-1.5">
             <div className="relative">
               <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
-                className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#125A33]/30">
+                className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
                 {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
               </select>
               <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>
             {selectedStatus !== shipment.status && (
               <button onClick={handleStatusSave} disabled={savingStatus}
-                className="bg-[#125A33] hover:bg-[#0F4728] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
+                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
                 {savingStatus ? <RefreshCw size={10} className="animate-spin" /> : <Save size={10} />}
                 <span>Save</span>
               </button>
@@ -680,7 +680,7 @@ function DashboardSection({ userRole }: { userRole: string }) {
 
   if (loading) return (
     <div className="flex items-center justify-center h-48">
-      <RefreshCw size={24} className="text-[#125A33] animate-spin" />
+      <RefreshCw size={24} className="text-[#2C6E35] animate-spin" />
     </div>
   );
 
@@ -710,7 +710,7 @@ function DashboardSection({ userRole }: { userRole: string }) {
         <StatCard icon={<Clock size={22} className="text-yellow-600" />} label="Pending" value={pending} color="bg-yellow-50" />
         <StatCard icon={<Truck size={22} className="text-indigo-600" />} label="In Transit" value={inTransit} color="bg-indigo-50" />
         <StatCard icon={<CheckCircle size={22} className="text-green-600" />} label="Delivered" value={delivered} color="bg-green-50" />
-        <StatCard icon={<DollarSign size={22} className="text-[#125A33]" />} label="Total Revenue"
+        <StatCard icon={<DollarSign size={22} className="text-[#2C6E35]" />} label="Total Revenue"
           value={`₹${totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
           sub={monthlyRevenue !== undefined ? `₹${monthlyRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })} this month` : undefined}
           color="bg-emerald-50" />
@@ -721,7 +721,7 @@ function DashboardSection({ userRole }: { userRole: string }) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
             <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center space-x-2">
-              <Globe size={16} className="text-[#125A33]" /><span>Top Destination Countries</span>
+              <Globe size={16} className="text-[#2C6E35]" /><span>Top Destination Countries</span>
             </h3>
             <div className="space-y-3">
               {overview.top_countries.length === 0 ? (
@@ -737,7 +737,7 @@ function DashboardSection({ userRole }: { userRole: string }) {
                         <span className="text-gray-500">{c.count} shipments</span>
                       </div>
                       <div className="w-full bg-gray-100 rounded-full h-2">
-                        <div className="h-2 rounded-full bg-[#125A33]" style={{ width: `${pct}%` }} />
+                        <div className="h-2 rounded-full bg-[#2C6E35]" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   );
@@ -748,7 +748,7 @@ function DashboardSection({ userRole }: { userRole: string }) {
 
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
             <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center space-x-2">
-              <BarChart3 size={16} className="text-[#125A33]" /><span>Shipment Status Breakdown</span>
+              <BarChart3 size={16} className="text-[#2C6E35]" /><span>Shipment Status Breakdown</span>
             </h3>
             <div className="space-y-2">
               {[
@@ -811,10 +811,10 @@ function ShipmentsSection({ userRole }: { userRole: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <input type="text" value={searchQ} onChange={(e) => setSearchQ(e.target.value)}
             placeholder="Search booking, email…"
-            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#125A33]/30 w-48" />
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 w-48" />
           <div className="relative">
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#125A33]/30">
+              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
               <option value="">All statuses</option>
               {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
             </select>
@@ -834,7 +834,7 @@ function ShipmentsSection({ userRole }: { userRole: string }) {
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#125A33] animate-spin" /></div>
+          <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
             <Package size={36} className="mb-3 text-gray-300" />
@@ -910,7 +910,7 @@ function PickupSection() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#125A33] animate-spin" /></div>
+        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
       ) : shipments.length === 0 ? (
         <div className="bg-green-50 border border-green-100 rounded-xl p-10 text-center">
           <CheckCircle size={36} className="text-green-400 mx-auto mb-3" />
@@ -920,9 +920,9 @@ function PickupSection() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {shipments.map((s) => (
-            <div key={s.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 hover:border-[#125A33]/30 transition-colors">
+            <div key={s.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 hover:border-[#2C6E35]/30 transition-colors">
               <div className="flex items-start justify-between mb-3">
-                <span className="font-mono text-xs font-semibold text-[#125A33] bg-[#125A33]/5 px-2 py-1 rounded">
+                <span className="font-mono text-xs font-semibold text-[#2C6E35] bg-[#2C6E35]/5 px-2 py-1 rounded">
                   {s.booking_number}
                 </span>
                 <StatusBadge status={s.status} />
@@ -947,7 +947,7 @@ function PickupSection() {
                   {new Date(s.created_at).toLocaleDateString('en-IN')}
                 </div>
                 <button onClick={() => setAssigning(s)}
-                  className="flex items-center space-x-1.5 bg-[#125A33] hover:bg-[#0F4728] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+                  className="flex items-center space-x-1.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
                   <UserCheck size={13} /><span>Assign Pickup</span>
                 </button>
               </div>
@@ -997,7 +997,7 @@ function ReportsSection() {
         <div className="flex items-center gap-2">
           <div className="relative">
             <select value={period} onChange={(e) => setPeriod(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#125A33]/30">
+              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
               <option value="7d">Last 7 days</option>
               <option value="30d">Last 30 days</option>
               <option value="90d">Last 90 days</option>
@@ -1018,7 +1018,7 @@ function ReportsSection() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#125A33] animate-spin" /></div>
+        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
       ) : (
         <div className="space-y-5">
           {/* Revenue KPIs */}
@@ -1030,7 +1030,7 @@ function ReportsSection() {
               </div>
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
                 <div className="text-xs text-gray-500 mb-1">This Month</div>
-                <div className="text-2xl font-bold text-[#125A33]">{fmtCurr(overview.monthly_revenue)}</div>
+                <div className="text-2xl font-bold text-[#2C6E35]">{fmtCurr(overview.monthly_revenue)}</div>
               </div>
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
                 <div className="text-xs text-gray-500 mb-1">Total Shipments</div>
@@ -1038,7 +1038,7 @@ function ReportsSection() {
               </div>
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
                 <div className="text-xs text-gray-500 mb-1">This Month</div>
-                <div className="text-2xl font-bold text-[#125A33]">{overview.monthly_shipments}</div>
+                <div className="text-2xl font-bold text-[#2C6E35]">{overview.monthly_shipments}</div>
               </div>
             </div>
           )}
@@ -1050,7 +1050,7 @@ function ReportsSection() {
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="px-5 py-4 border-b border-gray-50">
                   <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
-                    <Globe size={15} className="text-[#125A33]" /><span>By Destination Country</span>
+                    <Globe size={15} className="text-[#2C6E35]" /><span>By Destination Country</span>
                   </h3>
                 </div>
                 {shipmentReport.by_country.length === 0 ? (
@@ -1079,7 +1079,7 @@ function ReportsSection() {
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="px-5 py-4 border-b border-gray-50">
                   <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
-                    <Truck size={15} className="text-[#125A33]" /><span>By Courier</span>
+                    <Truck size={15} className="text-[#2C6E35]" /><span>By Courier</span>
                   </h3>
                 </div>
                 {shipmentReport.by_courier.length === 0 ? (
@@ -1111,7 +1111,7 @@ function ReportsSection() {
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-50">
                 <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
-                  <BarChart3 size={15} className="text-[#125A33]" /><span>Status Breakdown (Selected Period)</span>
+                  <BarChart3 size={15} className="text-[#2C6E35]" /><span>Status Breakdown (Selected Period)</span>
                 </h3>
               </div>
               <div className="p-5">
@@ -1166,7 +1166,7 @@ function StaffSection() {
         <div className="flex items-center gap-2">
           <div className="relative">
             <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#125A33]/30">
+              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
               <option value="">All roles</option>
               {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
             </select>
@@ -1176,7 +1176,7 @@ function StaffSection() {
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><span>Refresh</span>
           </button>
           <button onClick={() => setShowCreate(true)}
-            className="flex items-center space-x-1.5 bg-[#125A33] hover:bg-[#0F4728] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
+            className="flex items-center space-x-1.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
             <Plus size={14} /><span>Add Staff</span>
           </button>
         </div>
@@ -1189,14 +1189,14 @@ function StaffSection() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#125A33] animate-spin" /></div>
+        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
       ) : (
         <div className="space-y-5">
           {/* Staff table */}
           {(roleFilter === '' || roleFilter !== 'customer') && (
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-50 flex items-center space-x-2">
-                <Shield size={15} className="text-[#125A33]" />
+                <Shield size={15} className="text-[#2C6E35]" />
                 <h3 className="text-sm font-bold text-gray-700">Organisation Staff ({staffOnly.length})</h3>
               </div>
               {staffOnly.length === 0 ? (
@@ -1218,7 +1218,7 @@ function StaffSection() {
                     </tr></thead>
                     <tbody className="divide-y divide-gray-50">
                       {staffOnly.map((u) => (
-                        <tr key={u.id} className="hover:bg-[#125A33]/5 transition-colors even:bg-gray-50/30">
+                        <tr key={u.id} className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/30">
                           <td className="px-5 py-3 font-medium text-gray-900">{u.email}</td>
                           <td className="px-5 py-3 text-gray-600">{u.full_name ?? '—'}</td>
                           <td className="px-5 py-3 text-gray-600">{u.phone ?? '—'}</td>
@@ -1232,7 +1232,7 @@ function StaffSection() {
                           <td className="px-5 py-3 text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
                           <td className="px-5 py-3">
                             <button onClick={() => setEditUser(u)}
-                              className="text-xs text-[#125A33] hover:underline font-medium">Edit</button>
+                              className="text-xs text-[#2C6E35] hover:underline font-medium">Edit</button>
                           </td>
                         </tr>
                       ))}
@@ -1273,7 +1273,7 @@ function StaffSection() {
                         </td>
                         <td className="px-5 py-3 text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
                         <td className="px-5 py-3">
-                          <button onClick={() => setEditUser(u)} className="text-xs text-[#125A33] hover:underline font-medium">Edit</button>
+                          <button onClick={() => setEditUser(u)} className="text-xs text-[#2C6E35] hover:underline font-medium">Edit</button>
                         </td>
                       </tr>
                     ))}
@@ -1328,7 +1328,7 @@ function CustomersSection() {
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#125A33] animate-spin" /></div>
+          <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
         ) : users.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
             <Users size={36} className="mb-3 text-gray-300" />
@@ -1347,7 +1347,7 @@ function CustomersSection() {
               </tr></thead>
               <tbody className="divide-y divide-gray-50">
                 {users.map((u, idx) => (
-                  <tr key={u.id} className="hover:bg-[#125A33]/5 transition-colors even:bg-gray-50/30">
+                  <tr key={u.id} className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/30">
                     <td className="px-6 py-3 text-xs text-gray-400">{idx + 1}</td>
                     <td className="px-6 py-3 font-medium text-gray-900">{u.email}</td>
                     <td className="px-6 py-3 text-gray-600">{u.full_name ?? '—'}</td>
@@ -1428,7 +1428,7 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="flex flex-col items-center space-y-3">
-          <RefreshCw size={28} className="text-[#125A33] animate-spin" />
+          <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
           <p className="text-gray-500 text-sm">Loading…</p>
         </div>
       </div>
@@ -1443,7 +1443,7 @@ export default function AdminPage() {
           <h2 className="text-xl font-bold text-gray-900 mb-1">Access Denied</h2>
           <p className="text-gray-500 text-sm">You do not have permission to view this page.</p>
           <button onClick={() => router.replace('/')}
-            className="mt-4 bg-[#125A33] text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-[#0F4728] transition-colors">
+            className="mt-4 bg-[#2C6E35] text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-[#1A4A22] transition-colors">
             Go Home
           </button>
         </div>
@@ -1465,7 +1465,7 @@ export default function AdminPage() {
       )}
 
       {/* Sidebar */}
-      <aside className={`fixed top-0 left-0 h-full z-40 w-64 bg-[#125A33] flex flex-col transition-transform duration-200 ease-in-out
+      <aside className={`fixed top-0 left-0 h-full z-40 w-64 bg-[#2C6E35] flex flex-col transition-transform duration-200 ease-in-out
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 lg:static lg:flex`}>
         {/* Brand */}
         <div className="px-5 py-5 border-b border-white/10">
@@ -1533,7 +1533,7 @@ export default function AdminPage() {
               <div className="text-sm font-medium text-gray-700">{user?.full_name ?? user?.email}</div>
               <div className="text-xs text-gray-400 capitalize">{roleTitle}</div>
             </div>
-            <div className="w-9 h-9 bg-[#125A33] rounded-full flex items-center justify-center text-white text-sm font-bold">
+            <div className="w-9 h-9 bg-[#2C6E35] rounded-full flex items-center justify-center text-white text-sm font-bold">
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
           </div>

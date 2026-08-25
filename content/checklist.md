@@ -125,16 +125,83 @@ Last updated: 2026-08-25
 
 ---
 
+## ✅ COMPLETED (Session 6 additions)
+
+### Security & Middleware
+- [x] Rate limiting on `/api/auth/*` endpoints (SlowAPI, 5–10/min per IP)
+- [x] Account lockout after 5 failed logins (15-min cooldown, per-email, in-memory)
+- [x] Security response headers (X-Frame-Options, X-Content-Type-Options, etc.)
+- [x] Structured JSON audit log on every request (icms.audit logger, X-Request-ID)
+- [x] CORS tightened — explicit `ALLOWED_ORIGINS` list (no more wildcard `"*"`)
+- [x] JWT tokens now include `iat` + `jti` claims (for future revocation)
+- [x] JWT expiry reduced 30 days → 8 hours
+- [x] Password strength policy (min 8 chars, uppercase, digit) — configurable via .env
+- [x] `validate_password_strength` enforced on register AND change-password
+- [x] Login audit logs: `LOGIN_OK`, `LOGIN_FAIL`, `LOGIN_BLOCKED` with IP
+- [x] `GET /api/health` endpoint for uptime monitors
+- [x] `bcrypt>=4.0.0` pinned directly; `passlib` removed from requirements.txt
+- [x] `slowapi` + `limits` added to requirements.txt
+
+### Frontend (Session 6)
+- [x] Login page — show/hide password toggle, input icons, animated spinner, lockout state
+- [x] Login page — attempt counter warning (after 3 failures), forgot-password placeholder
+- [x] Register page — password strength meter (4-level bar with labels/colours)
+- [x] Register page — confirm password field with real-time match/mismatch indicator
+- [x] Register page — terms & privacy checkbox (gates submit button)
+- [x] Register page — show/hide toggles on both password fields
+- [x] Both pages — green header strip, security notice footer, proper autoComplete attributes
+
+---
+
+## ✅ COMPLETED (Session 7 additions)
+
+### Global Design System
+- [x] CSS custom property design tokens (brand, bg, text, border)
+- [x] Plus Jakarta Sans font (400/500/600/700/800) replacing Inter/Arial
+- [x] Unified `.btn-primary` / `.btn-outline` / `.card` / `.skeleton` / `.hover-lift` utility classes
+- [x] `:focus-visible` ring in brand green across all inputs
+- [x] Custom scrollbar matching brand palette
+- [x] Brand color unified: `#2C6E35` primary, `#1A4A22` hover, `#EAF5EB` tint across ALL pages
+
+### New Shared Components
+- [x] `Footer.tsx` — 5-column dark footer with services/company/support links + "All systems operational" status
+- [x] `WhatsAppButton.tsx` — extracted floating WhatsApp button as reusable shared component (was duplicated 8x inline)
+
+### Redesigned Pages (full rewrites)
+- [x] `NavbarClient.tsx` — "Book Now" CTA, border-bottom active links, cleaner avatar controls
+- [x] Home `/` — trust badge pill, trust stats strip, improved calculator, clickable plan cards with delivery chip, green CTA banner, `Footer`
+- [x] Dashboard `/dashboard` — time-based greeting, hover-lift stat cards, shipment search bar, `MapPin` route column
+- [x] Track `/track` — premium vertical timeline with green glow dot, redesigned progress bar with micro-labels, WhatsApp card
+- [x] Book `/book` — `StepBar` 3-step indicator with ring + check, `SectionCard` icon headers, unified `INPUT`/`LABEL` constants, delivery assurance checklist
+
+### Global Color Update (sed — all other pages)
+- [x] `/profile` — brand color updated
+- [x] `/about` — brand color updated
+- [x] `/contact` — brand color updated
+- [x] `/faq` — brand color updated
+- [x] `/services` — brand color updated
+- [x] `/confirmation` — brand color updated
+- [x] `/customise` — brand color updated
+- [x] `/receipt` — brand color updated
+- [x] `/pricing` — brand color updated
+- [x] `/admin` — brand color updated
+- [x] `/dashboard/shipments/[id]` — brand color updated
+
+### Build Verification
+- [x] `npm run build` — ✅ clean after all Session 7 UI changes (20/20 routes, 0 TypeScript errors)
+
+---
+
 ## 🔲 REMAINING
 
 ### Backend
-- [ ] `POST /api/auth/change-password` endpoint (for profile page password change)
 - [ ] Email notifications (pickup confirmation, AWB assigned)
 - [ ] Alembic migrations (currently auto-create via `Base.metadata.create_all`)
-- [ ] Rate limiting on `/api/auth/*` endpoints
 - [ ] Redis caching for pricing endpoint
 - [ ] PostgreSQL migration (currently SQLite for dev)
-- [ ] **Backend restart required** to activate all new endpoints added in sessions 3–5
+- [ ] Redis-backed lockout store (current in-memory store resets on restart)
+- [ ] Refresh token mechanism (re-login required after 8h)
+- [ ] Forgot-password / email reset flow (placeholder in login UI exists)
 
 ### Deployment (SKIPPED per user request)
 - [ ] Production `.env` (SECRET_KEY, DATABASE_URL, etc.)

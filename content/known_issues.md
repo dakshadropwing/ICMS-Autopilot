@@ -72,12 +72,13 @@ Expiry: 30 days. No refresh token mechanism — users must log in again after ex
 |---|---|
 | Email notifications | Pickup confirmation, AWB assigned, delivery notification |
 | Alembic migrations | Currently using `Base.metadata.create_all` (auto-create) |
-| Rate limiting | No rate limiting on `/api/auth/*` endpoints |
+| ~~Rate limiting~~ | ✅ **DONE (session 6)** — SlowAPI, 5–10/min per IP on auth endpoints |
 | Redis caching | Pricing endpoint hits DB on every call |
 | PostgreSQL | Dev uses SQLite; prod should use PostgreSQL via `docker-compose.yml` |
-| Refresh tokens | JWT is 30 days, no refresh mechanism |
-| Password reset | No "forgot password" / email reset flow |
+| Refresh tokens | JWT now 8h (was 30 days); no refresh mechanism yet |
+| Password reset | Placeholder link in login UI; backend not yet built |
 | Shipment cancellation | No cancel endpoint (status `cancelled` can be set manually via admin) |
+| Redis-backed lockout | In-memory lockout store resets on restart; use Redis for HA |
 
 ---
 

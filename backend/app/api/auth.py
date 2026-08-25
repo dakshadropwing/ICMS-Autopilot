@@ -1,8 +1,20 @@
+"""
+Authentication endpoints.
+
+Session-6 additions:
+  - Rate limiting on /login and /register (slowapi)
+  - Password strength enforcement on /register and /change-password
+  - Client IP forwarded to login_user for audit logs
+  - Stronger minimum password length on change-password (8 chars, not 6)
+"""
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+
 from app.core.deps import get_db, get_current_user
+from app.core.security import validate_password_strength, PasswordStrengthError
+from app.middleware.rate_limiter import limiter
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
 from app.schemas.user import UserOut
 from app.services.auth_service import register_user, login_user
@@ -17,33 +29,65 @@ class ChangePasswordRequest(BaseModel):
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-def register(req: RegisterRequest, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")          # max 5 registrations per IP per minute
+def register(request: Request, req: RegisterRequest, db: Session = Depends(get_db)):
+    """Register a new customer account.
+
+    Rate limit: 5/minute per IP.
+    Password is validated against the strength policy before any DB writes.
+    """
     return register_user(db, req)
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(req: LoginRequest, db: Session = Depends(get_db)):
-    return login_user(db, req)
+@limiter.limit("10/minute")         # max 10 login attempts per IP per minute
+def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
+    """Authenticate with email + password.
+
+    Rate limit: 10/minute per IP (independent of account lockout).
+    Failed attempts are also counted per-email; after MAX_LOGIN_ATTEMPTS
+    (default 5) the account is locked for LOCKOUT_MINUTES (default 15 min).
+    """
+    client_ip = (
+        request.headers.get("x-forwarded-for")
+        or (request.client.host if request.client else "unknown")
+    )
+    return login_user(db, req, client_ip=client_ip)
 
 
 @router.get("/me", response_model=UserOut)
-def me(current_user=Depends(get_current_user)):
+def me(current_user: User = Depends(get_current_user)):
+    """Return the currently authenticated user's profile."""
     return current_user
 
 
 @router.post("/change-password", status_code=204)
+@limiter.limit("5/minute")
 def change_password(
+    request: Request,
     body: ChangePasswordRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Allow authenticated users to change their own password."""
-    if len(body.new_password) < 6:
-        raise HTTPException(status_code=400, detail="New password must be at least 6 characters")
+    """Change the authenticated user's password.
+
+    Enforces the same strength policy as registration.
+    """
+    # Enforce password strength policy on the NEW password
+    try:
+        validate_password_strength(body.new_password)
+    except PasswordStrengthError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
     # Verify current password
-    if not bcrypt.checkpw(body.current_password.encode(), current_user.hashed_password.encode()):
+    if not bcrypt.checkpw(
+        body.current_password.encode(), current_user.hashed_password.encode()
+    ):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
-    # Hash new password
-    current_user.hashed_password = bcrypt.hashpw(body.new_password.encode(), bcrypt.gensalt()).decode()
+
+    # Hash new password with 12 rounds
+    current_user.hashed_password = bcrypt.hashpw(
+        body.new_password.encode(), bcrypt.gensalt(rounds=12)
+    ).decode()
     db.commit()
     return None

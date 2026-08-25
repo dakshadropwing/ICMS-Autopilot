@@ -11,14 +11,7 @@ class PricingRequest(BaseModel):
     category: Optional[str] = None
 
 
-class PlanFeature(BaseModel):
-    text: str
-    included: bool
-
-
-class PlanOption(BaseModel):
-    plan_name: str
-    plan_label: str
+class CourierOption(BaseModel):
     courier_name: str
     service_name: str
     estimated_days: str
@@ -31,9 +24,6 @@ class PlanOption(BaseModel):
     gst: float
     total: float
     currency: str
-    features: List[PlanFeature]
-    is_popular: bool
-    badge_color: str
 
 
 class PricingResponse(BaseModel):
@@ -41,4 +31,4 @@ class PricingResponse(BaseModel):
     actual_weight: float
     volumetric_weight: float
     chargeable_weight: float
-    plans: List[PlanOption]
+    options: List[CourierOption]

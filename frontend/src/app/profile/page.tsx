@@ -133,8 +133,8 @@ export default function ProfilePage() {
 
   if (loading || fetching) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <RefreshCw size={28} className="text-[#125A33] animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAF8]">
+        <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
       </div>
     );
   }
@@ -142,10 +142,10 @@ export default function ProfilePage() {
   const memberSince = profile ? new Date(profile.created_at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : '';
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4">
+    <div className="min-h-screen bg-[#F8FAF8] py-12 px-4">
       <div className="max-w-2xl mx-auto">
         {/* Header card */}
-        <div className="bg-[#125A33] rounded-2xl p-6 text-white mb-6 flex items-center space-x-5">
+        <div className="bg-[#2C6E35] rounded-2xl p-6 text-white mb-6 flex items-center space-x-5">
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-3xl font-bold flex-shrink-0">
             {(profile?.full_name ?? profile?.email ?? 'U')[0].toUpperCase()}
           </div>
@@ -162,15 +162,15 @@ export default function ProfilePage() {
         </div>
 
         {/* Profile form */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-5">
+        <div className="bg-white rounded-2xl border border-[#E5E8E5] shadow-sm p-6 mb-5">
           <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center space-x-2">
-            <User size={18} className="text-[#125A33]" />
+            <User size={18} className="text-[#2C6E35]" />
             <span>Personal Information</span>
           </h2>
           <form onSubmit={handleProfileSave} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Email address</label>
-              <div className="flex items-center border border-gray-200 rounded-xl px-4 py-3 bg-gray-50">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 bg-[#F8FAF8]">
                 <Mail size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <span className="text-sm text-gray-500">{profile?.email}</span>
                 <span className="ml-auto text-xs text-gray-400 bg-gray-200 rounded-full px-2 py-0.5">Cannot change</span>
@@ -178,7 +178,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Full name</label>
-              <div className="flex items-center border border-gray-200 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#125A33]/30 focus-within:border-[#125A33] transition-all">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
                 <User size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input
                   type="text"
@@ -191,7 +191,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone number</label>
-              <div className="flex items-center border border-gray-200 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#125A33]/30 focus-within:border-[#125A33] transition-all">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
                 <Phone size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input
                   type="tel"
@@ -217,7 +217,7 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={savingProfile}
-              className="w-full bg-[#125A33] hover:bg-[#0F4728] text-white py-3 rounded-xl font-semibold text-sm transition-colors disabled:opacity-60 flex items-center justify-center space-x-2"
+              className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-3 rounded-xl font-semibold text-sm transition-colors disabled:opacity-60 flex items-center justify-center space-x-2"
             >
               {savingProfile ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
               <span>{savingProfile ? 'Saving…' : 'Save Changes'}</span>
@@ -226,15 +226,15 @@ export default function ProfilePage() {
         </div>
 
         {/* Password form */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-5">
+        <div className="bg-white rounded-2xl border border-[#E5E8E5] shadow-sm p-6 mb-5">
           <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center space-x-2">
-            <Lock size={18} className="text-[#125A33]" />
+            <Lock size={18} className="text-[#2C6E35]" />
             <span>Change Password</span>
           </h2>
           <form onSubmit={handlePasswordChange} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Current password</label>
-              <div className="flex items-center border border-gray-200 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#125A33]/30 focus-within:border-[#125A33] transition-all">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input type={showCurrent ? 'text' : 'password'} value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
@@ -247,7 +247,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">New password</label>
-              <div className="flex items-center border border-gray-200 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#125A33]/30 focus-within:border-[#125A33] transition-all">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input type={showNew ? 'text' : 'password'} value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -260,8 +260,8 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Confirm new password</label>
-              <div className={`flex items-center border rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#125A33]/30 transition-all ${
-                confirmPassword && confirmPassword !== newPassword ? 'border-red-300 bg-red-50/30' : 'border-gray-200 focus-within:border-[#125A33]'}`}>
+              <div className={`flex items-center border rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 transition-all ${
+                confirmPassword && confirmPassword !== newPassword ? 'border-red-300 bg-red-50/30' : 'border-[#E5E8E5] focus-within:border-[#2C6E35]'}`}>
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input type="password" value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -293,7 +293,7 @@ export default function ProfilePage() {
         </div>
 
         {/* Account info card */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+        <div className="bg-white rounded-2xl border border-[#E5E8E5] shadow-sm p-6">
           <h2 className="text-base font-bold text-gray-900 mb-4">Account Details</h2>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>

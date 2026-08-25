@@ -84,7 +84,7 @@ function ReceiptContent() {
 
   if (loading) return (
     <div className="flex items-center justify-center min-h-screen">
-      <RefreshCw size={28} className="text-[#125A33] animate-spin" />
+      <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
     </div>
   );
 
@@ -93,7 +93,7 @@ function ReceiptContent() {
       <AlertCircle size={40} className="text-red-400 mb-4" />
       <h2 className="text-xl font-bold text-gray-800 mb-2">Receipt Not Found</h2>
       <p className="text-gray-500 text-sm mb-6">{error || 'Shipment not found'}</p>
-      <Link href="/dashboard" className="bg-[#125A33] text-white px-6 py-2.5 rounded-lg font-semibold text-sm hover:bg-[#0F4728] transition-colors">
+      <Link href="/dashboard" className="bg-[#2C6E35] text-white px-6 py-2.5 rounded-lg font-semibold text-sm hover:bg-[#1A4A22] transition-colors">
         Back to Dashboard
       </Link>
     </div>
@@ -123,7 +123,7 @@ function ReceiptContent() {
             <span>Print</span>
           </button>
           <button onClick={handlePrint}
-            className="flex items-center space-x-2 bg-[#125A33] hover:bg-[#0F4728] text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+            className="flex items-center space-x-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
             <Download size={15} />
             <span>Download PDF</span>
           </button>
@@ -133,7 +133,7 @@ function ReceiptContent() {
       {/* Receipt card */}
       <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden print:shadow-none print:rounded-none print:max-w-full">
         {/* Header */}
-        <div className="bg-[#125A33] text-white px-8 py-6">
+        <div className="bg-[#2C6E35] text-white px-8 py-6">
           <div className="flex items-start justify-between">
             <div>
               <div className="flex items-center space-x-2 mb-1">
@@ -271,7 +271,7 @@ function ReceiptContent() {
               )}
               <div className="flex justify-between text-base font-bold border-t border-gray-100 pt-3 mt-2">
                 <span className="text-gray-900">Total Amount</span>
-                <span className="text-[#125A33]">{fmt(total)}</span>
+                <span className="text-[#2C6E35]">{fmt(total)}</span>
               </div>
             </div>
           </div>
@@ -312,7 +312,7 @@ export default function ReceiptPage() {
   return (
     <Suspense fallback={
       <div className="flex items-center justify-center min-h-screen">
-        <RefreshCw size={28} className="text-[#125A33] animate-spin" />
+        <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
       </div>
     }>
       <ReceiptContent />

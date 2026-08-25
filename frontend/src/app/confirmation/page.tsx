@@ -3,7 +3,7 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { CheckCircle, Package, ArrowRight, MessageCircle, Home } from 'lucide-react';
+import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList } from 'lucide-react';
 
 const WA_BUTTON = (
   <a href="https://wa.me/919600879666" target="_blank" rel="noopener noreferrer"
@@ -33,7 +33,7 @@ function ConfirmationContent() {
       <div className="flex items-center justify-center px-4 py-16">
         <div className="bg-white rounded-2xl shadow-xl border border-gray-100 w-full max-w-lg p-10 text-center">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle size={44} className="text-[#125A33]" />
+            <CheckCircle size={44} className="text-[#2C6E35]" />
           </div>
           <h1 className="text-3xl font-black text-gray-900 mb-2">Booking Confirmed!</h1>
           <p className="text-gray-500 mb-6">
@@ -43,7 +43,7 @@ function ConfirmationContent() {
           {booking && (
             <div className="bg-green-50 border border-green-200 rounded-xl p-5 mb-6">
               <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Booking Number</div>
-              <div className="text-2xl font-black font-mono text-[#125A33]">{booking}</div>
+              <div className="text-2xl font-black font-mono text-[#2C6E35]">{booking}</div>
               <div className="text-xs text-gray-500 mt-1">Save this number to track your shipment</div>
             </div>
           )}
@@ -52,13 +52,16 @@ function ConfirmationContent() {
             <div className="bg-gray-50 rounded-xl p-4 mb-6 text-left space-y-2">
               {courier && <div className="flex justify-between text-sm"><span className="text-gray-500">Courier</span><span className="font-semibold text-gray-900">{courier}</span></div>}
               {country && <div className="flex justify-between text-sm"><span className="text-gray-500">Destination</span><span className="font-semibold text-gray-900">{country}</span></div>}
-              {total && <div className="flex justify-between text-sm"><span className="text-gray-500">Amount Paid</span><span className="font-bold text-[#125A33] text-base">₹{total}</span></div>}
+              {total && <div className="flex justify-between text-sm"><span className="text-gray-500">Amount Paid</span><span className="font-bold text-[#2C6E35] text-base">₹{total}</span></div>}
             </div>
           )}
 
           {/* Next steps */}
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6 text-left">
-            <div className="font-bold text-gray-800 text-sm mb-2">📋 What happens next?</div>
+          <div className="bg-[#F8FAF8] border border-[#E5E8E5] rounded-xl p-4 mb-6 text-left">
+            <div className="flex items-center gap-2 font-semibold text-[#171A17] text-sm mb-3">
+              <ClipboardList size={15} className="text-[#2C6E35]" />
+              What happens next?
+            </div>
             <ol className="space-y-1.5 text-xs text-gray-600">
               <li>1. Our team will call you within 2 hours to confirm pickup timing</li>
               <li>2. Package will be picked up from your address</li>
@@ -68,7 +71,7 @@ function ConfirmationContent() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <Link href={`/track?q=${booking}`} className="flex items-center justify-center gap-2 bg-[#125A33] hover:bg-[#0F4728] text-white px-5 py-3.5 rounded-xl font-bold transition-colors">
+            <Link href={`/track?q=${booking}`} className="flex items-center justify-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-3.5 rounded-xl font-bold transition-colors">
               <Package size={18} />
               <span>Track Shipment</span>
             </Link>
