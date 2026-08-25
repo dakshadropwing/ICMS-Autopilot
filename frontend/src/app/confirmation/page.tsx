@@ -35,7 +35,7 @@ function ConfirmationContent() {
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle size={44} className="text-[#2C6E35]" />
           </div>
-          <h1 className="text-3xl font-black text-gray-900 mb-2">Booking Confirmed!</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Booking Confirmed!</h1>
           <p className="text-gray-500 mb-6">
             Your shipment has been successfully booked. We'll contact you shortly to schedule pickup.
           </p>
@@ -43,7 +43,7 @@ function ConfirmationContent() {
           {booking && (
             <div className="bg-green-50 border border-green-200 rounded-xl p-5 mb-6">
               <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Booking Number</div>
-              <div className="text-2xl font-black font-mono text-[#2C6E35]">{booking}</div>
+              <div className="text-2xl font-bold font-mono text-[#2C6E35]">{booking}</div>
               <div className="text-xs text-gray-500 mt-1">Save this number to track your shipment</div>
             </div>
           )}
@@ -96,7 +96,7 @@ function ConfirmationContent() {
 
       {/* Footer */}
       <footer className="bg-gray-900 text-gray-300 py-8 px-6 text-center">
-        <div className="text-sm font-black text-white mb-1">UniEx Courier</div>
+        <div className="text-sm font-bold text-white mb-1">UniEx Courier</div>
         <p className="text-xs text-gray-400">uniex international courier and Freight Services Pvt Ltd · uniexam@gmail.com · +91 96008 79666</p>
       </footer>
     </div>

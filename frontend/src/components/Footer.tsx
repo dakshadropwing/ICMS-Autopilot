@@ -25,7 +25,7 @@ const FOOTER_LINKS = {
 
 export default function Footer() {
   return (
-    <footer className="bg-[#111814] text-gray-400 mt-auto">
+    <footer className="bg-[#0F2B13] text-emerald-100/70 mt-auto border-t border-[#17451E]">
       <div className="max-w-7xl mx-auto px-6 lg:px-8 pt-16 pb-8">
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10 mb-12">
@@ -58,11 +58,11 @@ export default function Footer() {
 
           {/* Services */}
           <div>
-            <h4 className="text-white text-xs font-bold uppercase tracking-widest mb-4">Services</h4>
-            <ul className="space-y-2.5 text-sm">
+            <h4 className="text-white text-sm font-bold uppercase tracking-widest mb-6">Services</h4>
+            <ul className="space-y-3 text-sm">
               {FOOTER_LINKS.services.map(l => (
                 <li key={l.label}>
-                  <Link href={l.href} className="hover:text-white transition-colors">{l.label}</Link>
+                  <Link href={l.href} className="hover:text-emerald-300 transition-colors">{l.label}</Link>
                 </li>
               ))}
             </ul>
@@ -70,11 +70,11 @@ export default function Footer() {
 
           {/* Company */}
           <div>
-            <h4 className="text-white text-xs font-bold uppercase tracking-widest mb-4">Company</h4>
-            <ul className="space-y-2.5 text-sm">
+            <h4 className="text-white text-sm font-bold uppercase tracking-widest mb-6">Company</h4>
+            <ul className="space-y-3 text-sm">
               {FOOTER_LINKS.company.map(l => (
                 <li key={l.label}>
-                  <Link href={l.href} className="hover:text-white transition-colors">{l.label}</Link>
+                  <Link href={l.href} className="hover:text-emerald-300 transition-colors">{l.label}</Link>
                 </li>
               ))}
             </ul>
@@ -82,11 +82,11 @@ export default function Footer() {
 
           {/* Support */}
           <div>
-            <h4 className="text-white text-xs font-bold uppercase tracking-widest mb-4">Support</h4>
-            <ul className="space-y-2.5 text-sm">
+            <h4 className="text-white text-sm font-bold uppercase tracking-widest mb-6">Support</h4>
+            <ul className="space-y-3 text-sm">
               {FOOTER_LINKS.support.map(l => (
                 <li key={l.label}>
-                  <Link href={l.href} className="hover:text-white transition-colors">{l.label}</Link>
+                  <Link href={l.href} className="hover:text-emerald-300 transition-colors">{l.label}</Link>
                 </li>
               ))}
             </ul>
@@ -94,11 +94,11 @@ export default function Footer() {
         </div>
 
         {/* Bottom bar */}
-        <div className="border-t border-gray-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-600">
+        <div className="border-t border-[#17451E] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-emerald-100/50">
           <p>© {new Date().getFullYear()} UniEx International Courier & Freight Services Pvt Ltd. All rights reserved.</p>
-          <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-            <span>All systems operational</span>
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+            <span className="font-semibold text-emerald-100/70">All systems operational</span>
           </div>
         </div>
       </div>

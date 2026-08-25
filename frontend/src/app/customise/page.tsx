@@ -63,7 +63,7 @@ function CustomiseContent() {
 
       {/* Page header */}
       <div className="max-w-5xl mx-auto px-4 pt-8 pb-4">
-        <h1 className="text-2xl font-black text-gray-900 mb-1">Customise your shipment</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-1">Customise your shipment</h1>
         <p className="text-sm text-gray-500">Fine-tune the details — your rate updates as you go.</p>
       </div>
 
@@ -178,7 +178,7 @@ function CustomiseContent() {
               {/* Selected total */}
               <div className="mb-4">
                 <p className="text-xs text-gray-400 uppercase font-bold tracking-widest mb-1">Worldwide</p>
-                <p className="text-3xl font-black text-gray-900">
+                <p className="text-3xl font-bold text-gray-900">
                   ₹{Math.round(selectedC.contact ? 0 : courierTotal).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   {selectedC.contact && <span className="text-base font-normal text-gray-500">Contact for price</span>}
                 </p>
@@ -201,7 +201,7 @@ function CustomiseContent() {
                   >
                     {/* Badge */}
                     <span
-                      className="text-[10px] font-black px-2 py-1 rounded text-white shrink-0"
+                      className="text-[10px] font-bold px-2 py-1 rounded text-white shrink-0"
                       style={{ backgroundColor: c.badgeColor }}
                     >
                       {c.badge}

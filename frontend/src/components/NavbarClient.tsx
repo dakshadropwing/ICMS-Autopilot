@@ -35,10 +35,15 @@ export default function NavbarClient() {
 
   const isAdmin = ADMIN_ROLES.includes(user?.role ?? '');
 
+  // Hide the global Navbar on admin pages since they have their own dedicated layout
+  if (pathname.startsWith('/admin')) {
+    return null;
+  }
+
   return (
     <>
       {/* ── Topbar ──────────────────────────────────────────────────────── */}
-      <div className="bg-[#1A4A22] text-white text-xs py-2 px-6">
+      <div className="bg-[#0F2B13] text-emerald-100/90 text-xs py-2.5 px-6 border-b border-white/5">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-5">
             <a
@@ -69,7 +74,7 @@ export default function NavbarClient() {
       </div>
 
       {/* ── Main Navbar ─────────────────────────────────────────────────── */}
-      <nav className="bg-white border-b border-[#E5E8E5] sticky top-0 z-50 shadow-sm">
+      <nav className="bg-white/80 backdrop-blur-xl border-b border-gray-100 sticky top-0 z-50 shadow-[var(--shadow-card)] transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-[66px]">
 
@@ -129,7 +134,7 @@ export default function NavbarClient() {
               {/* Book Now CTA — desktop */}
               <Link
                 href="/book"
-                className="hidden md:inline-flex items-center gap-1.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors whitespace-nowrap"
+                className="hidden md:inline-flex items-center gap-1.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 whitespace-nowrap"
               >
                 <Package size={14} strokeWidth={2} />
                 Book Now

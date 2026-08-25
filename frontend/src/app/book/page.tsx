@@ -17,8 +17,8 @@ const TIME_SLOTS = [
 ];
 
 // ─── Shared Styles ────────────────────────────────────────────────────────
-const INPUT = "w-full border-2 border-[#CBD2CB] rounded-xl px-4 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all";
-const LABEL = "block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-2";
+const INPUT = "w-full border-2 border-[#CBD2CB] rounded-2xl px-5 py-4 text-base font-bold text-[#171A17] bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all shadow-sm";
+const LABEL = "block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2.5";
 
 // ─── Order Summary Sidebar ─────────────────────────────────────────────────────
 
@@ -26,13 +26,13 @@ function OrderSummary({ country, courier, itemType, total, days }: {
   country: string; courier: string; itemType: string; total: number; days: string;
 }) {
   return (
-    <div className="bg-white rounded-3xl p-6 shadow-2xl border border-gray-100 sticky top-24">
-      <h3 className="text-[11px] font-extrabold text-[#9CA39C] uppercase tracking-widest mb-6">Booking Summary</h3>
+    <div className="bg-white rounded-3xl p-8 shadow-[var(--shadow-elevated)] border border-gray-100 sticky top-24">
+      <h3 className="text-[11px] font-semibold text-[#9CA39C] uppercase tracking-widest mb-6">Booking Summary</h3>
 
       <div className="flex items-center gap-3 mb-2">
-        <span className="text-base font-black text-[#171A17]">India</span>
+        <span className="text-base font-bold text-[#171A17]">India</span>
         <ChevronRight size={16} className="text-[#9CA39C]" strokeWidth={3} />
-        <span className="text-base font-black text-[#171A17]">{country}</span>
+        <span className="text-base font-bold text-[#171A17]">{country}</span>
       </div>
       
       {(itemType || courier) && (
@@ -44,7 +44,7 @@ function OrderSummary({ country, courier, itemType, total, days }: {
       {days && (
         <div className="flex items-center gap-2 bg-[#EAF5EB] rounded-xl px-4 py-2.5 mb-6">
           <Clock size={16} className="text-[#2C6E35]" strokeWidth={2.5} />
-          <span className="text-xs font-extrabold text-[#2C6E35]">Estimated: {days}</span>
+          <span className="text-xs font-semibold text-[#2C6E35]">Estimated: {days}</span>
         </div>
       )}
 
@@ -56,8 +56,8 @@ function OrderSummary({ country, courier, itemType, total, days }: {
           </span>
         </div>
         <div className="flex justify-between items-center pt-3 border-t-2 border-dashed border-gray-100">
-          <span className="text-sm font-black text-[#171A17] uppercase tracking-wider">Total Payable</span>
-          <span className="text-2xl font-black text-[#2C6E35]">
+          <span className="text-sm font-bold text-[#171A17] uppercase tracking-wider">Total Payable</span>
+          <span className="text-2xl font-bold text-[#2C6E35]">
             ₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </span>
         </div>
@@ -89,7 +89,7 @@ const STEPS = [
 
 function StepBar({ currentStep }: { currentStep: number }) {
   return (
-    <div className="bg-white border-b border-gray-100 pt-8 pb-4 sticky top-[66px] z-40 shadow-sm">
+    <div className="bg-white/90 backdrop-blur-md border-b border-gray-100 pt-8 pb-4 sticky top-[66px] z-40 shadow-sm">
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
         <div className="flex items-center justify-between sm:justify-start">
           {STEPS.map((step, i) => {
@@ -106,13 +106,13 @@ function StepBar({ currentStep }: { currentStep: number }) {
                       backgroundColor: done ? '#2C6E35' : active ? '#1A4A22' : '#F9FBF9',
                       borderColor: done || active ? 'transparent' : '#CBD2CB'
                     }}
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black transition-all border-2 ${
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center text-base font-bold transition-all border-2 ${
                       done || active ? 'text-white' : 'text-gray-400'
                     } ${active ? 'shadow-lg shadow-green-900/20' : ''}`}
                   >
-                    {done ? <Check size={18} strokeWidth={3} /> : num}
+                    {done ? <Check size={20} strokeWidth={3} /> : num}
                   </motion.div>
-                  <span className={`text-sm font-black tracking-wide hidden sm:block ${
+                  <span className={`text-base font-bold tracking-wide hidden sm:block ${
                     active ? 'text-[#171A17]' : done ? 'text-[#2C6E35]' : 'text-gray-400'
                   }`}>
                     {step.label}
@@ -149,7 +149,7 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
           <Icon size={24} className="text-[#2C6E35]" strokeWidth={2} />
         </div>
         <div>
-          <h2 className="font-black text-[#171A17] text-lg tracking-tight">{title}</h2>
+          <h2 className="font-bold text-[#171A17] text-lg tracking-wide">{title}</h2>
           <p className="text-xs font-semibold text-[#565C56] mt-0.5">{subtitle}</p>
         </div>
       </div>
@@ -242,7 +242,7 @@ function BookContent() {
     <button
       onClick={handlePayAndBook}
       disabled={submitting}
-      className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-4 rounded-xl font-black text-base flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl mt-4"
+      className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl mt-4"
     >
       {submitting ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
       {submitting ? 'Processing Secure Payment…' : `Confirm & Pay ₹${totalParam.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
@@ -262,7 +262,7 @@ function BookContent() {
             <div>
               <p className="font-bold text-sm">Action Required: Authentication</p>
               <p className="text-sm font-medium mt-1">
-                You need to <Link href="/login" className="font-black underline decoration-2 underline-offset-2">sign in</Link> or <Link href="/register" className="font-black underline decoration-2 underline-offset-2">create a free account</Link> to complete this booking securely.
+                You need to <Link href="/login" className="font-bold underline decoration-2 underline-offset-2">sign in</Link> or <Link href="/register" className="font-bold underline decoration-2 underline-offset-2">create a free account</Link> to complete this booking securely.
               </p>
             </div>
           </motion.div>
@@ -292,7 +292,7 @@ function BookContent() {
                         <div>
                           <label className={LABEL}>Mobile Number *</label>
                           <div className="flex shadow-sm rounded-xl">
-                            <span className="border-2 border-r-0 border-[#CBD2CB] bg-[#EAF5EB] px-4 py-3.5 text-sm rounded-l-xl text-[#2C6E35] font-black">+91</span>
+                            <span className="border-2 border-r-0 border-[#CBD2CB] bg-[#EAF5EB] px-4 py-3.5 text-sm rounded-l-xl text-[#2C6E35] font-bold">+91</span>
                             <input required value={sender.phone} onChange={e => setS('phone', e.target.value)} className="flex-1 border-2 border-[#CBD2CB] rounded-r-xl px-4 py-3.5 text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35]" placeholder="10-digit mobile" />
                           </div>
                         </div>
@@ -345,7 +345,7 @@ function BookContent() {
                               <button
                                 key={slot.label} type="button"
                                 onClick={() => setS('pickup_slot', slot.label)}
-                                className={`flex-1 py-3 rounded-xl text-xs font-black border-2 transition-all ${
+                                className={`flex-1 py-3 rounded-xl text-xs font-bold border-2 transition-all ${
                                   sender.pickup_slot === slot.label
                                     ? 'border-[#2C6E35] bg-[#2C6E35] text-white shadow-md'
                                     : 'border-[#CBD2CB] text-[#565C56] hover:border-[#2C6E35] bg-[#F9FBF9]'
@@ -365,7 +365,7 @@ function BookContent() {
                     <Link href="/customise" className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
                       <ArrowLeft size={16} strokeWidth={2.5} /> Back to Calculator
                     </Link>
-                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-black text-sm transition-all shadow-lg hover:shadow-xl">
+                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl">
                       Next Step <ChevronRight size={18} strokeWidth={3} />
                     </button>
                   </div>
@@ -426,7 +426,7 @@ function BookContent() {
                     <button type="button" onClick={() => setStep(1)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
                       <ArrowLeft size={16} strokeWidth={2.5} /> Previous Step
                     </button>
-                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-black text-sm transition-all shadow-lg hover:shadow-xl">
+                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl">
                       Proceed to Payment <ChevronRight size={18} strokeWidth={3} />
                     </button>
                   </div>
@@ -447,7 +447,7 @@ function BookContent() {
                         <button
                           key={m.id}
                           onClick={() => setPaymentMethod(m.id)}
-                          className={`flex-1 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                          className={`flex-1 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all ${
                             paymentMethod === m.id
                               ? 'bg-white text-[#2C6E35] shadow-sm border border-gray-100'
                               : 'text-gray-500 hover:bg-gray-100'

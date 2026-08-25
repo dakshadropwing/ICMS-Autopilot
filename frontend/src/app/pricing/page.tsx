@@ -36,7 +36,7 @@ const FAQ = [
 
 // ─── Shared Styles ────────────────────────────────────────────────────────
 const INPUT = "w-full border-2 border-[#CBD2CB] rounded-xl px-4 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all shadow-sm";
-const LABEL = "block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-2";
+const LABEL = "block text-[11px] font-semibold text-[#565C56] uppercase tracking-wider mb-2";
 
 export default function PricingPage() {
   const [form, setForm] = useState({
@@ -104,9 +104,9 @@ export default function PricingPage() {
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
             <motion.div variants={staggerItem} className="inline-flex items-center gap-2 bg-white border border-green-100 shadow-sm px-4 py-1.5 rounded-full mb-6">
               <span className="w-2 h-2 rounded-full bg-[#2C6E35] animate-pulse" />
-              <span className="text-[10px] font-black text-[#2C6E35] uppercase tracking-widest">Live Courier APIs Connected</span>
+              <span className="text-[10px] font-bold text-[#2C6E35] uppercase tracking-widest">Live Courier APIs Connected</span>
             </motion.div>
-            <motion.h1 variants={staggerItem} className="text-4xl md:text-6xl font-black text-[#171A17] tracking-tight leading-[1.1] mb-6">
+            <motion.h1 variants={staggerItem} className="text-4xl md:text-6xl font-bold text-[#171A17] tracking-wide leading-[1.1] mb-6">
               Compare &amp; Book in <br className="hidden sm:block" />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#2C6E35] to-[#1A4A22]">under 3 minutes.</span>
             </motion.h1>
@@ -134,7 +134,7 @@ export default function PricingPage() {
                     <Calculator size={24} className="text-[#2C6E35]" strokeWidth={2.5} />
                   </div>
                   <div>
-                    <h2 className="font-black text-[#171A17] text-xl">Rate Calculator</h2>
+                    <h2 className="font-bold text-[#171A17] text-xl">Rate Calculator</h2>
                     <p className="text-xs font-bold text-gray-400 mt-0.5">Instant quotes to 220+ countries</p>
                   </div>
                 </div>
@@ -155,7 +155,7 @@ export default function PricingPage() {
                           key={country}
                           type="button"
                           onClick={() => set('destination_country', country)}
-                          className={`text-[10px] px-3 py-1.5 rounded-lg border font-black uppercase tracking-wider transition-all shadow-sm ${
+                          className={`text-[10px] px-3 py-1.5 rounded-lg border font-bold uppercase tracking-wider transition-all shadow-sm ${
                             form.destination_country === country
                               ? 'bg-[#171A17] text-white border-[#171A17] shadow-md'
                               : 'bg-white text-gray-500 border-gray-200 hover:border-gray-400 hover:text-[#171A17]'
@@ -187,7 +187,7 @@ export default function PricingPage() {
                           key={c}
                           type="button"
                           onClick={() => set('category', c)}
-                          className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all shadow-sm ${
+                          className={`px-4 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-wider border transition-all shadow-sm ${
                             form.category === c
                               ? 'bg-[#2C6E35] text-white border-[#2C6E35] shadow-md'
                               : 'bg-white text-gray-500 border-gray-200 hover:border-[#2C6E35] hover:text-[#2C6E35]'
@@ -222,7 +222,7 @@ export default function PricingPage() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     disabled={loading}
-                    className="w-full bg-[#171A17] hover:bg-[#2C6E35] disabled:opacity-60 text-white py-4 rounded-xl font-black text-sm transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2 mt-2"
+                    className="w-full bg-[#171A17] hover:bg-[#2C6E35] disabled:opacity-60 text-white py-4 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2 mt-2"
                   >
                     {loading ? <><Loader2 size={18} className="animate-spin" /> Calculating Rates…</> : <><Calculator size={18} /> Reveal Lowest Rates</>}
                   </motion.button>
@@ -240,7 +240,7 @@ export default function PricingPage() {
                     <div className="w-20 h-20 bg-[#F9FBF9] border border-gray-100 rounded-3xl flex items-center justify-center mb-6 shadow-sm">
                       <Globe size={32} className="text-gray-300" strokeWidth={2} />
                     </div>
-                    <h3 className="font-black text-[#171A17] text-xl mb-2">Awaiting Details</h3>
+                    <h3 className="font-bold text-[#171A17] text-xl mb-2">Awaiting Details</h3>
                     <p className="text-[#565C56] font-medium text-sm max-w-sm">
                       Fill out your shipment details on the left and hit calculate to instantly compare rates across our global carrier network.
                     </p>
@@ -250,7 +250,7 @@ export default function PricingPage() {
                 {loading && (
                   <div className="flex-1 flex flex-col items-center justify-center text-center py-20 lg:py-0 space-y-6">
                      <div className="w-16 h-16 border-4 border-[#2C6E35] border-t-transparent rounded-full animate-spin shadow-lg" />
-                     <div className="font-black text-[#171A17] text-lg uppercase tracking-wider animate-pulse">Querying Live APIs…</div>
+                     <div className="font-bold text-[#171A17] text-lg uppercase tracking-wider animate-pulse">Querying Live APIs…</div>
                   </div>
                 )}
 
@@ -259,7 +259,7 @@ export default function PricingPage() {
                   <motion.div variants={fadeUp} initial="hidden" animate="show" className="mt-5 flex items-start gap-4 bg-red-50 border-2 border-red-200 rounded-2xl p-6 text-sm text-red-800">
                     <AlertCircle size={24} className="mt-0.5 shrink-0 text-red-600" />
                     <div>
-                      <div className="font-black text-base mb-1">Could not fetch rates</div>
+                      <div className="font-bold text-base mb-1">Could not fetch rates</div>
                       <div className="text-red-700 font-medium">{error}</div>
                     </div>
                   </motion.div>
@@ -269,7 +269,7 @@ export default function PricingPage() {
                 {results && results.length > 0 && (
                   <motion.div className="space-y-4" variants={fastStagger} initial="hidden" animate="show">
                     <div className="flex items-center justify-between mb-6 bg-[#F9FBF9] p-4 rounded-xl border border-gray-100">
-                      <div className="text-[11px] font-black text-[#2C6E35] uppercase tracking-widest">
+                      <div className="text-[11px] font-bold text-[#2C6E35] uppercase tracking-widest">
                         {results.length} Carrier Option{results.length > 1 ? 's' : ''} Found
                       </div>
                       {results[0] && (
@@ -296,11 +296,11 @@ export default function PricingPage() {
                             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                               <div className="flex-1">
                                 <div className="flex items-center gap-3 mb-2">
-                                  <span className={`text-[10px] font-black px-3 py-1.5 rounded-lg border uppercase tracking-wider ${style.badge}`}>
+                                  <span className={`text-[10px] font-bold px-3 py-1.5 rounded-lg border uppercase tracking-wider ${style.badge}`}>
                                     {opt.courier_name}
                                   </span>
                                   <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest">{opt.service_name}</span>
-                                  {isBest && <span className="text-[10px] font-black text-white bg-[#2C6E35] px-3 py-1.5 rounded-lg uppercase tracking-wider shadow-sm">Best Value</span>}
+                                  {isBest && <span className="text-[10px] font-bold text-white bg-[#2C6E35] px-3 py-1.5 rounded-lg uppercase tracking-wider shadow-sm">Best Value</span>}
                                 </div>
                                 <div className="flex items-center gap-2 text-xs font-bold text-[#565C56] mt-3">
                                   <Clock size={14} className="text-[#2C6E35]" />
@@ -308,21 +308,21 @@ export default function PricingPage() {
                                 </div>
                               </div>
                               <div className="text-left sm:text-right shrink-0 bg-[#F9FBF9] sm:bg-transparent p-3 sm:p-0 rounded-xl border sm:border-none border-gray-100 mt-2 sm:mt-0">
-                                <div className="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1">Total Payable</div>
-                                <div className="text-3xl font-black text-[#171A17] tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
+                                <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Total Payable</div>
+                                <div className="text-3xl font-bold text-[#171A17] tracking-wide">₹{opt.total.toLocaleString('en-IN')}</div>
                                 <div className="text-[10px] font-bold text-[#2C6E35] mt-1 bg-[#EAF5EB] inline-block px-2 py-0.5 rounded">All-inclusive (Inc. GST)</div>
                               </div>
                             </div>
                             
                             <div className="mt-5 grid grid-cols-3 gap-3 text-xs text-[#565C56] border-t-2 border-dashed border-gray-100 pt-4">
-                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-black text-[#171A17] text-sm block mb-0.5">₹{opt.base_rate.toLocaleString('en-IN')}</span>Base rate</div>
-                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-black text-[#171A17] text-sm block mb-0.5">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>Fuel surcharge</div>
-                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-black text-[#171A17] text-sm block mb-0.5">₹{opt.gst.toLocaleString('en-IN')}</span>18% GST</div>
+                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-bold text-[#171A17] text-sm block mb-0.5">₹{opt.base_rate.toLocaleString('en-IN')}</span>Base rate</div>
+                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-bold text-[#171A17] text-sm block mb-0.5">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>Fuel surcharge</div>
+                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-bold text-[#171A17] text-sm block mb-0.5">₹{opt.gst.toLocaleString('en-IN')}</span>18% GST</div>
                             </div>
                             
                             <Link
-                              href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}`}
-                              className={`mt-5 block w-full text-center py-3.5 rounded-xl font-black text-sm transition-all shadow-md ${isBest ? 'bg-[#2C6E35] text-white hover:bg-[#1A4A22] hover:shadow-lg' : 'bg-[#171A17] text-white hover:bg-gray-800'}`}
+                              href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}`}
+                              className={`mt-5 block w-full text-center py-3.5 rounded-xl font-bold text-sm transition-all shadow-md ${isBest ? 'bg-[#2C6E35] text-white hover:bg-[#1A4A22] hover:shadow-lg' : 'bg-[#171A17] text-white hover:bg-gray-800'}`}
                             >
                               Book with {opt.courier_name} <ArrowRight size={16} strokeWidth={3} className="inline ml-1" />
                             </Link>
@@ -336,9 +336,9 @@ export default function PricingPage() {
                 {results && results.length === 0 && (
                   <div className="mt-5 text-center py-12 bg-[#F9FBF9] rounded-2xl border border-gray-100">
                     <Globe size={32} className="text-gray-300 mx-auto mb-4" />
-                    <div className="text-[#171A17] font-black text-lg mb-2">No Routes Found</div>
+                    <div className="text-[#171A17] font-bold text-lg mb-2">No Routes Found</div>
                     <div className="text-[#565C56] text-sm font-medium mb-4 max-w-xs mx-auto">No live rates available for this specific route and weight configuration.</div>
-                    <Link href="/contact" className="inline-flex items-center gap-2 bg-[#171A17] text-white font-black text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow-sm hover:bg-[#2C6E35] transition-colors">
+                    <Link href="/contact" className="inline-flex items-center gap-2 bg-[#171A17] text-white font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow-sm hover:bg-[#2C6E35] transition-colors">
                       Request Custom Quote
                     </Link>
                   </div>
@@ -357,7 +357,7 @@ export default function PricingPage() {
         
         <div className="max-w-6xl mx-auto relative z-10">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight mb-4">Included in every shipment.</h2>
+            <h2 className="text-3xl md:text-4xl font-bold text-white tracking-wide mb-4">Included in every shipment.</h2>
             <p className="text-gray-400 font-medium text-lg max-w-xl mx-auto">No hidden extras. Every courier option comes with our premium service guarantee by default.</p>
           </motion.div>
           <motion.div
@@ -374,7 +374,7 @@ export default function PricingPage() {
                 <div className="w-14 h-14 bg-[#2C6E35] rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-green-900/20">
                   <Icon size={24} className="text-white" strokeWidth={2} />
                 </div>
-                <h3 className="font-black text-white text-lg tracking-tight mb-3">{label}</h3>
+                <h3 className="font-bold text-white text-lg tracking-wide mb-3">{label}</h3>
                 <p className="text-sm font-medium text-gray-400 leading-relaxed">{desc}</p>
               </motion.div>
             ))}
@@ -388,8 +388,8 @@ export default function PricingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
             <div className="lg:col-span-5">
               <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
-                <div className="text-[11px] font-black text-[#2C6E35] uppercase tracking-widest mb-3">Transparency Guaranteed</div>
-                <h2 className="text-3xl md:text-5xl font-black text-[#171A17] tracking-tight mb-6 leading-tight">How our pricing model works.</h2>
+                <div className="text-[11px] font-bold text-[#2C6E35] uppercase tracking-widest mb-3">Transparency Guaranteed</div>
+                <h2 className="text-3xl md:text-5xl font-bold text-[#171A17] tracking-wide mb-6 leading-tight">How our pricing model works.</h2>
                 <p className="text-[#565C56] font-medium text-lg leading-relaxed mb-8">
                   We leverage our bulk shipping volumes to pass on heavily discounted direct courier rates to you. No hidden markups, absolute transparency.
                 </p>
@@ -411,9 +411,9 @@ export default function PricingPage() {
                   { step: '4', title: 'GST (18%) Added', body: 'Goods and Services Tax mandated by the Government of India. Applied to the total. Already included in the final rate you see.' },
                 ].map(({ step, title, body }) => (
                   <motion.div key={step} variants={staggerItem} className="flex gap-6 items-start p-6 sm:p-8 bg-[#F9FBF9] rounded-3xl border border-gray-100 hover:shadow-lg hover:border-[#2C6E35]/30 transition-all">
-                    <div className="w-12 h-12 bg-[#2C6E35] rounded-2xl shadow-lg shadow-green-900/20 text-white text-xl font-black flex items-center justify-center shrink-0">{step}</div>
+                    <div className="w-12 h-12 bg-[#2C6E35] rounded-2xl shadow-lg shadow-green-900/20 text-white text-xl font-bold flex items-center justify-center shrink-0">{step}</div>
                     <div>
-                      <div className="font-black text-[#171A17] mb-2 text-lg tracking-tight">{title}</div>
+                      <div className="font-bold text-[#171A17] mb-2 text-lg tracking-wide">{title}</div>
                       <div className="text-sm font-medium text-[#565C56] leading-relaxed">{body}</div>
                     </div>
                   </motion.div>
@@ -428,14 +428,14 @@ export default function PricingPage() {
       <section className="py-24 px-4 bg-[#F9FBF9] border-t border-gray-100">
         <div className="max-w-3xl mx-auto">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="text-center mb-12">
-            <h2 className="text-3xl font-black text-[#171A17] tracking-tight mb-4">Pricing FAQ</h2>
+            <h2 className="text-3xl font-bold text-[#171A17] tracking-wide mb-4">Pricing FAQ</h2>
             <p className="text-[#565C56] font-medium text-lg">Everything you need to know about billing and quotes.</p>
           </motion.div>
           <div className="space-y-4">
             {FAQ.map((faq, i) => (
               <motion.div key={i} variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="bg-white rounded-3xl border border-gray-100 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
                 <button onClick={() => setOpenFaq(openFaq === i ? null : i)} className="w-full flex items-center justify-between p-6 text-left">
-                  <span className="font-black text-[#171A17] text-base">{faq.q}</span>
+                  <span className="font-bold text-[#171A17] text-base">{faq.q}</span>
                   <motion.div animate={{ rotate: openFaq === i ? 180 : 0 }} transition={{ duration: 0.3 }} className="w-8 h-8 rounded-full bg-[#F9FBF9] flex items-center justify-center border border-gray-100 shrink-0">
                     <ChevronDown size={16} className="text-[#171A17]" strokeWidth={3} />
                   </motion.div>
@@ -472,13 +472,13 @@ export default function PricingPage() {
            />
         </div>
         <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="relative z-10 max-w-2xl mx-auto">
-          <h2 className="text-4xl md:text-5xl font-black mb-6 tracking-tight">Ready to start shipping?</h2>
+          <h2 className="text-4xl md:text-5xl font-bold mb-6 tracking-wide">Ready to start shipping?</h2>
           <p className="text-emerald-100 font-medium text-lg md:text-xl mb-10">Calculate rates, secure your booking, and schedule a free pickup entirely online.</p>
           <div className="flex flex-col sm:flex-row justify-center gap-4">
-            <Link href="/book" className="inline-flex justify-center items-center gap-2 bg-white text-[#171A17] font-black px-8 py-4 rounded-2xl hover:bg-gray-100 transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1 text-sm uppercase tracking-widest">
+            <Link href="/book" className="inline-flex justify-center items-center gap-2 bg-white text-[#171A17] font-bold px-8 py-4 rounded-2xl hover:bg-gray-100 transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1 text-sm uppercase tracking-widest">
               Book a Shipment <ArrowRight size={18} strokeWidth={3} />
             </Link>
-            <Link href="/contact" className="inline-flex justify-center items-center gap-2 border-2 border-white/30 text-white font-black px-8 py-4 rounded-2xl hover:bg-white/10 transition-all text-sm uppercase tracking-widest">
+            <Link href="/contact" className="inline-flex justify-center items-center gap-2 border-2 border-white/30 text-white font-bold px-8 py-4 rounded-2xl hover:bg-white/10 transition-all text-sm uppercase tracking-widest">
               Contact Sales
             </Link>
           </div>

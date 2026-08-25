@@ -180,7 +180,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                       <CheckCircle size={30} className={shipment.status === 'delivered' ? 'text-green-600' : 'text-[#125A33]'} />
                     </div>
                     <div>
-                      <h1 className="text-xl font-extrabold text-gray-900">
+                      <h1 className="text-xl font-semibold text-gray-900">
                         {shipment.status === 'delivered' ? 'Shipment Delivered' : 'Booking Confirmed'}
                       </h1>
                       <p className="text-gray-500 text-sm mt-0.5">
@@ -197,7 +197,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 <div className="flex flex-wrap gap-6">
                   <div>
                     <span className="text-xs text-gray-400 uppercase tracking-wider font-medium block mb-0.5">Booking Number</span>
-                    <span className="font-mono text-lg font-black text-[#125A33]">{shipment.booking_number}</span>
+                    <span className="font-mono text-lg font-bold text-[#125A33]">{shipment.booking_number}</span>
                   </div>
                   {shipment.awb_number && (
                     <div>
@@ -264,7 +264,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                   <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between">
                     <span className="text-sm font-semibold text-gray-600">Total Amount</span>
                     <div className="text-right">
-                      <span className="text-xl font-black text-[#125A33]">₹{shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                      <span className="text-xl font-bold text-[#125A33]">₹{shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                       <p className="text-xs text-gray-400">incl. GST</p>
                     </div>
                   </div>

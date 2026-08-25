@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Outfit } from "next/font/google";
+import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import NavbarClient from "@/components/NavbarClient";
 import { AuthProvider } from "@/contexts/AuthContext";
 
-const jakartaSans = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-jakarta",
+  variable: "--font-inter",
   display: "swap",
 });
 
-const outfit = Outfit({
+const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800", "900"],
-  variable: "--font-outfit",
+  weight: ["500", "600", "700"],
+  variable: "--font-space",
   display: "swap",
 });
 
@@ -28,10 +28,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${jakartaSans.variable} ${outfit.variable}`}>
+    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body
         className="bg-white text-[#171A17] antialiased"
-        style={{ fontFamily: "var(--font-jakarta), 'Plus Jakarta Sans', 'Outfit', 'Inter', system-ui, sans-serif" }}
+        style={{ fontFamily: "var(--font-inter), 'Inter', system-ui, sans-serif" }}
       >
         <AuthProvider>
           <NavbarClient />

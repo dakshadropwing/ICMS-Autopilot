@@ -46,13 +46,13 @@ export default function ContactPage() {
             {/* Left */}
             <motion.div className="lg:col-span-7" variants={staggerContainer} initial="hidden" animate="show">
               <motion.div variants={staggerItem}>
-                <span className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-extrabold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5 shadow-inner">
+                <span className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5 shadow-inner">
                   <Award size={14} className="text-amber-300" />
                   24/7 Dedicated Support
                 </span>
               </motion.div>
 
-              <motion.h1 variants={staggerItem} className="text-4xl sm:text-5xl lg:text-[3.5rem] font-black leading-[1.06] tracking-tight mb-5 text-white">
+              <motion.h1 variants={staggerItem} className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.06] tracking-wide mb-5 text-white">
                 Let&apos;s Get Your<br />
                 <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
                   Shipment Moving.
@@ -68,7 +68,7 @@ export default function ContactPage() {
                   href="https://wa.me/919600879666"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white font-extrabold px-6 py-3.5 rounded-2xl text-sm transition-all shadow-md hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white font-semibold px-6 py-3.5 rounded-2xl text-sm transition-all shadow-md hover:-translate-y-0.5"
                 >
                   <MessageCircle size={16} />
                   Chat on WhatsApp
@@ -107,7 +107,7 @@ export default function ContactPage() {
 
             {/* Left — info */}
             <div>
-              <h2 className="text-3xl font-black text-[#171A17] mb-3 tracking-tight">Direct Contact Details</h2>
+              <h2 className="text-3xl font-bold text-[#171A17] mb-3 tracking-wide">Direct Contact Details</h2>
               <p className="text-xs text-[#565C56] leading-relaxed mb-8 font-normal">
                 Reach out to us via phone, email, or visit our head office in Chennai.
               </p>
@@ -121,9 +121,9 @@ export default function ContactPage() {
                     <div>
                       <p className="text-[11px] font-bold uppercase tracking-wider text-[#565C56]">{label}</p>
                       {href ? (
-                        <a href={href} className="text-sm font-extrabold text-[#171A17] hover:text-[#2C6E35] transition-colors">{val}</a>
+                        <a href={href} className="text-sm font-semibold text-[#171A17] hover:text-[#2C6E35] transition-colors">{val}</a>
                       ) : (
-                        <p className="text-sm font-extrabold text-[#171A17]">{val}</p>
+                        <p className="text-sm font-semibold text-[#171A17]">{val}</p>
                       )}
                     </div>
                   </div>
@@ -133,13 +133,13 @@ export default function ContactPage() {
 
             {/* Right — form */}
             <div className="bg-white p-8 rounded-3xl border border-[#CBD2CB] shadow-sm">
-              <h3 className="text-xl font-black text-[#171A17] mb-2 tracking-tight">Send Us a Message</h3>
+              <h3 className="text-xl font-bold text-[#171A17] mb-2 tracking-wide">Send Us a Message</h3>
               <p className="text-xs text-[#565C56] mb-6">Fill in the details below — we will get back to you within 2 hours.</p>
 
               {sent ? (
                 <div className="bg-[#EAF5EB] border border-[#C6E6C9] p-6 rounded-2xl text-center">
                   <CheckCircle size={32} className="text-[#2C6E35] mx-auto mb-2" />
-                  <p className="text-base font-black text-[#171A17]">Thank you!</p>
+                  <p className="text-base font-bold text-[#171A17]">Thank you!</p>
                   <p className="text-xs text-[#565C56] mt-1">Your message has been received. Our team will contact you shortly.</p>
                 </div>
               ) : (
@@ -191,7 +191,7 @@ export default function ContactPage() {
                   </div>
                   <button
                     type="submit"
-                    className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-extrabold py-3.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-xs"
+                    className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-semibold py-3.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-xs"
                   >
                     <Send size={14} /> Send Message
                   </button>

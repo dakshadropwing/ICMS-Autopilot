@@ -28,6 +28,7 @@ import {
   MapPin,
   ArrowRight,
   FileText,
+  LogOut,
 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -198,14 +199,14 @@ function StatCard({
   color: string;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-start space-x-4">
-      <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}>
+    <div className="bg-white rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.03)] p-6 flex items-start space-x-4 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-1 transition-all duration-300">
+      <div className={`w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 bg-gradient-to-br ${color} shadow-inner`}>
         {icon}
       </div>
-      <div className="min-w-0">
-        <div className="text-2xl font-bold text-gray-900 truncate">{value}</div>
-        <div className="text-xs text-gray-500 mt-0.5">{label}</div>
-        {sub && <div className="text-xs text-[#2C6E35] font-medium mt-0.5">{sub}</div>}
+      <div className="min-w-0 pt-1">
+        <div className="text-3xl font-bold text-[#171A17] tracking-tight truncate">{value}</div>
+        <div className="text-[11px] uppercase tracking-widest text-gray-500 font-bold mt-1">{label}</div>
+        {sub && <div className="text-xs text-[#2C6E35] font-semibold mt-1">{sub}</div>}
       </div>
     </div>
   );
@@ -214,7 +215,7 @@ function StatCard({
 function StatusBadge({ status }: { status: string }) {
   const cls = STATUS_COLORS[status] ?? 'bg-gray-100 text-gray-600 border-gray-200';
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize ${cls}`}>
+    <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border ${cls}`}>
       {status.replace(/_/g, ' ')}
     </span>
   );
@@ -223,7 +224,7 @@ function StatusBadge({ status }: { status: string }) {
 function RoleBadge({ role }: { role: string }) {
   const cls = ROLE_COLORS[role] ?? 'bg-gray-100 text-gray-600 border-gray-200';
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize ${cls}`}>
+    <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold border ${cls}`}>
       {role.replace(/_/g, ' ')}
     </span>
   );
@@ -242,10 +243,10 @@ function Modal({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative bg-white rounded-2xl shadow-2xl w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-6 max-h-[90vh] overflow-y-auto`}>
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="text-lg font-bold text-gray-900">{title}</h3>
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className={`relative bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8 max-h-[90vh] overflow-y-auto`}>
+        <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+          <h3 className="text-xl font-bold text-[#171A17] tracking-tight">{title}</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
             <X size={20} />
           </button>
@@ -701,8 +702,6 @@ function DashboardSection({ userRole }: { userRole: string }) {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-bold text-gray-900">Dashboard</h2>
-
       {/* KPI cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         <StatCard icon={<Package size={22} className="text-blue-600" />} label="Total Shipments" value={total}
@@ -806,8 +805,7 @@ function ShipmentsSection({ userRole }: { userRole: string }) {
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
-        <h2 className="text-xl font-bold text-gray-900">All Shipments</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-end mb-5 gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <input type="text" value={searchQ} onChange={(e) => setSearchQ(e.target.value)}
             placeholder="Search booking, email…"
@@ -832,7 +830,7 @@ function ShipmentsSection({ userRole }: { userRole: string }) {
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
         ) : filtered.length === 0 ? (
@@ -844,7 +842,7 @@ function ShipmentsSection({ userRole }: { userRole: string }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wider border-b border-gray-100">
+                <tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
                   <th className="px-4 py-3 text-left font-semibold">Booking #</th>
                   <th className="px-4 py-3 text-left font-semibold">Customer</th>
                   <th className="px-4 py-3 text-left font-semibold">Route</th>
@@ -989,11 +987,7 @@ function ReportsSection() {
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Reports & Analytics</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Revenue and shipment analytics</p>
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-end mb-5 gap-3">
         <div className="flex items-center gap-2">
           <div className="relative">
             <select value={period} onChange={(e) => setPeriod(e.target.value)}
@@ -1047,7 +1041,7 @@ function ReportsSection() {
           {shipmentReport && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* By Country */}
-              <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
                 <div className="px-5 py-4 border-b border-gray-50">
                   <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
                     <Globe size={15} className="text-[#2C6E35]" /><span>By Destination Country</span>
@@ -1057,14 +1051,14 @@ function ReportsSection() {
                   <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
                   <table className="w-full text-sm">
-                    <thead><tr className="bg-gray-50 text-xs text-gray-500 uppercase">
+                    <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
                       <th className="px-5 py-2 text-left">Country</th>
                       <th className="px-5 py-2 text-right">Shipments</th>
                       <th className="px-5 py-2 text-right">Revenue</th>
                     </tr></thead>
                     <tbody className="divide-y divide-gray-50">
                       {shipmentReport.by_country.slice(0, 10).map((r) => (
-                        <tr key={r.country} className="hover:bg-gray-50/50">
+                        <tr key={r.country} className="hover:bg-[#2C6E35]/5 transition-colors duration-300">
                           <td className="px-5 py-2.5 font-medium text-gray-800">{r.country}</td>
                           <td className="px-5 py-2.5 text-right text-gray-600">{r.count}</td>
                           <td className="px-5 py-2.5 text-right font-semibold text-gray-900">{fmtCurr(r.revenue)}</td>
@@ -1076,7 +1070,7 @@ function ReportsSection() {
               </div>
 
               {/* By Courier */}
-              <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
                 <div className="px-5 py-4 border-b border-gray-50">
                   <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
                     <Truck size={15} className="text-[#2C6E35]" /><span>By Courier</span>
@@ -1086,14 +1080,14 @@ function ReportsSection() {
                   <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
                   <table className="w-full text-sm">
-                    <thead><tr className="bg-gray-50 text-xs text-gray-500 uppercase">
+                    <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
                       <th className="px-5 py-2 text-left">Courier</th>
                       <th className="px-5 py-2 text-right">Shipments</th>
                       <th className="px-5 py-2 text-right">Revenue</th>
                     </tr></thead>
                     <tbody className="divide-y divide-gray-50">
                       {shipmentReport.by_courier.map((r) => (
-                        <tr key={r.courier} className="hover:bg-gray-50/50">
+                        <tr key={r.courier} className="hover:bg-[#2C6E35]/5 transition-colors duration-300">
                           <td className="px-5 py-2.5 font-medium text-gray-800">{r.courier}</td>
                           <td className="px-5 py-2.5 text-right text-gray-600">{r.count}</td>
                           <td className="px-5 py-2.5 text-right font-semibold text-gray-900">{fmtCurr(r.revenue)}</td>
@@ -1108,7 +1102,7 @@ function ReportsSection() {
 
           {/* Status breakdown */}
           {shipmentReport && shipmentReport.by_status.length > 0 && (
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-50">
                 <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
                   <BarChart3 size={15} className="text-[#2C6E35]" /><span>Status Breakdown (Selected Period)</span>
@@ -1194,7 +1188,7 @@ function StaffSection() {
         <div className="space-y-5">
           {/* Staff table */}
           {(roleFilter === '' || roleFilter !== 'customer') && (
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-50 flex items-center space-x-2">
                 <Shield size={15} className="text-[#2C6E35]" />
                 <h3 className="text-sm font-bold text-gray-700">Organisation Staff ({staffOnly.length})</h3>
@@ -1207,7 +1201,7 @@ function StaffSection() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead><tr className="bg-gray-50 text-xs text-gray-500 uppercase border-b border-gray-100">
+                    <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
                       <th className="px-5 py-3 text-left">Email</th>
                       <th className="px-5 py-3 text-left">Name</th>
                       <th className="px-5 py-3 text-left">Phone</th>
@@ -1245,14 +1239,14 @@ function StaffSection() {
 
           {/* Customer accounts */}
           {(roleFilter === '' || roleFilter === 'customer') && customers.length > 0 && (
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-50 flex items-center space-x-2">
                 <Users size={15} className="text-gray-500" />
                 <h3 className="text-sm font-bold text-gray-700">Customer Accounts ({customers.length})</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead><tr className="bg-gray-50 text-xs text-gray-500 uppercase border-b border-gray-100">
+                  <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
                     <th className="px-5 py-3 text-left">Email</th>
                     <th className="px-5 py-3 text-left">Name</th>
                     <th className="px-5 py-3 text-left">Phone</th>
@@ -1262,7 +1256,7 @@ function StaffSection() {
                   </tr></thead>
                   <tbody className="divide-y divide-gray-50">
                     {customers.map((u) => (
-                      <tr key={u.id} className="hover:bg-gray-50/50 even:bg-gray-50/20">
+                      <tr key={u.id} className="hover:bg-[#2C6E35]/5 transition-colors duration-300 even:bg-gray-50/20">
                         <td className="px-5 py-3 text-gray-900">{u.email}</td>
                         <td className="px-5 py-3 text-gray-600">{u.full_name ?? '—'}</td>
                         <td className="px-5 py-3 text-gray-600">{u.phone ?? '—'}</td>
@@ -1326,7 +1320,7 @@ function CustomersSection() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
         ) : users.length === 0 ? (
@@ -1337,7 +1331,7 @@ function CustomersSection() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wider border-b border-gray-100">
+              <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
                 <th className="px-6 py-3 text-left font-semibold">#</th>
                 <th className="px-6 py-3 text-left font-semibold">Email</th>
                 <th className="px-6 py-3 text-left font-semibold">Name</th>
@@ -1465,35 +1459,36 @@ export default function AdminPage() {
       )}
 
       {/* Sidebar */}
-      <aside className={`fixed top-0 left-0 h-full z-40 w-72 bg-[#171A17] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] shadow-2xl
-        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 lg:static lg:flex`}>
+      <aside className={`fixed top-0 left-0 h-full z-40 w-80 bg-white flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] shadow-[4px_0_24px_rgba(0,0,0,0.02)] border-r border-gray-200
+        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:flex relative overflow-hidden`}>
+
         {/* Brand */}
-        <div className="px-6 py-6 border-b border-white/5">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-[#2C6E35] to-[#1A4A22] rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-green-900/20">
-              <Package size={20} className="text-white" strokeWidth={2.5} />
+        <div className="px-6 py-8 border-b border-gray-100 relative z-10">
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 bg-[#2C6E35] rounded-2xl flex items-center justify-center flex-shrink-0 shadow-[0_8px_16px_rgba(44,110,53,0.3)]">
+              <Package size={22} className="text-white" strokeWidth={2.5} />
             </div>
             <div>
-              <div className="text-white font-black text-base tracking-wide leading-none">UniEx Portal</div>
-              <div className="text-[#84E184] font-bold text-[10px] mt-1 uppercase tracking-widest">{roleTitle} Panel</div>
+              <div className="text-gray-900 font-bold text-lg tracking-tight leading-none">UniEx Admin</div>
+              <div className="text-[#2C6E35] font-bold text-[10px] mt-1.5 uppercase tracking-[0.2em]">{roleTitle}</div>
             </div>
           </div>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto custom-scrollbar">
+        <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto custom-scrollbar relative z-10">
           {visibleNavItems.map((item) => (
             <button key={item.id} onClick={() => { setActiveSection(item.id); setSidebarOpen(false); }}
-              className={`w-full flex items-center space-x-4 px-4 py-3 rounded-xl text-sm transition-all text-left group
+              className={`w-full flex items-center space-x-4 px-4 py-3.5 rounded-2xl text-sm transition-all duration-300 text-left group
                 ${activeSection === item.id 
-                  ? 'bg-white/10 text-white shadow-sm ring-1 ring-white/10' 
-                  : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}>
-              <div className={`${activeSection === item.id ? 'text-[#84E184]' : 'text-gray-500 group-hover:text-gray-300'} transition-colors`}>
+                  ? 'bg-[#EAF5EB] shadow-sm border border-[#2C6E35]/10' 
+                  : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}>
+              <div className={`p-2 rounded-xl transition-colors ${activeSection === item.id ? 'bg-[#2C6E35] text-white shadow-md shadow-green-900/20' : 'bg-transparent text-gray-400 group-hover:bg-gray-200 group-hover:text-gray-700'}`}>
                  {item.icon}
               </div>
-              <div>
-                <div className="font-black tracking-wide">{item.label}</div>
-                <div className={`text-[10px] uppercase tracking-wider font-bold mt-0.5 ${activeSection === item.id ? 'text-gray-300' : 'text-gray-600'}`}>
+              <div className="flex-1">
+                <div className={`font-bold tracking-wide ${activeSection === item.id ? 'text-[#1A4A22]' : 'text-gray-600 group-hover:text-gray-900'}`}>{item.label}</div>
+                <div className={`text-[10px] uppercase tracking-widest font-bold mt-0.5 ${activeSection === item.id ? 'text-[#2C6E35]' : 'text-gray-400'}`}>
                   {item.description}
                 </div>
               </div>
@@ -1502,36 +1497,36 @@ export default function AdminPage() {
         </nav>
 
         {/* User + logout */}
-        <div className="px-6 py-6 border-t border-white/5">
+        <div className="px-6 py-6 border-t border-gray-100 bg-gray-50/50">
           <div className="flex items-center space-x-3 mb-4">
-            <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center text-white text-sm font-black flex-shrink-0 shadow-inner">
+            <div className="w-10 h-10 bg-[#171A17] rounded-xl flex items-center justify-center text-white text-sm font-bold flex-shrink-0 shadow-inner">
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
-            <div className="min-w-0">
-              <div className="text-white text-sm font-black truncate">{user?.full_name ?? user?.email}</div>
-              <div className="text-gray-400 text-[10px] uppercase tracking-wider font-bold truncate">{user?.email}</div>
+            <div className="min-w-0 flex-1">
+              <div className="text-gray-900 text-sm font-bold truncate">{user?.full_name ?? user?.email}</div>
+              <div className="text-[#2C6E35] text-[10px] uppercase tracking-widest font-bold truncate">{user?.role}</div>
             </div>
           </div>
-          <div className="flex items-center justify-between">
-            <RoleBadge role={user?.role ?? ''} />
-            <button onClick={logout} className="text-gray-400 hover:text-white text-xs font-bold uppercase tracking-wider px-2 py-1 rounded transition-colors">Sign out</button>
-          </div>
+          <button onClick={logout} className="w-full flex items-center justify-center space-x-2 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold uppercase tracking-widest py-3 rounded-xl transition-colors border border-gray-200 shadow-sm">
+            <LogOut size={14} />
+            <span>Sign Out</span>
+          </button>
         </div>
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0 bg-[#F9FBF9]">
+      <div className="flex-1 flex flex-col min-w-0 bg-gray-50/80">
         {/* Top bar */}
-        <header className="bg-white border-b border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.02)] px-6 lg:px-10 py-5 flex items-center justify-between sticky top-0 z-20">
+        <header className="bg-white border-b border-gray-200 shadow-sm px-6 lg:px-10 py-5 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center space-x-4">
-            <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-500 hover:text-[#171A17] transition-colors">
+            <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-500 hover:text-[#171A17] transition-colors bg-gray-50 p-2 rounded-xl">
               <Menu size={24} />
             </button>
             <div>
-              <h1 className="text-2xl font-black text-[#171A17] tracking-tight">
+              <h1 className="text-2xl font-bold text-[#171A17] tracking-tight">
                 {ALL_NAV_ITEMS.find((n) => n.id === activeSection)?.label}
               </h1>
-              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest hidden sm:block mt-0.5">UniEx Secure Portal — {roleTitle}</p>
+              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest hidden sm:block mt-1">UniEx Secure Portal</p>
             </div>
           </div>
           <div className="flex items-center space-x-3">

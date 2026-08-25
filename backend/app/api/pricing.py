@@ -8,3 +8,4 @@ router = APIRouter(prefix="/pricing", tags=["pricing"])
 @router.post("/calculate", response_model=PricingResponse)
 def calculate_rate(req: PricingRequest):
     return calculate_pricing(req)
+

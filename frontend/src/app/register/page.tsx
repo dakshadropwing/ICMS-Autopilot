@@ -42,7 +42,7 @@ function PasswordStrengthBar({ password }: { password: string }) {
         ))}
       </div>
       <p
-        className="text-[10px] mt-1.5 font-extrabold transition-colors uppercase tracking-wider"
+        className="text-[10px] mt-1.5 font-semibold transition-colors uppercase tracking-wider"
         style={{ color: score > 0 ? STRENGTH_COLORS[score] : undefined }}
       >
         {STRENGTH_LABELS[score]}
@@ -126,12 +126,12 @@ export default function RegisterPage() {
             <Link href="/" className="inline-flex items-center justify-center w-12 h-12 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 mb-3 shadow-xl">
               <ShieldCheck size={24} className="text-amber-300" />
             </Link>
-            <h1 className="text-3xl font-black text-white tracking-tight mb-2">Create Account</h1>
+            <h1 className="text-3xl font-bold text-white tracking-wide mb-2">Create Account</h1>
             <p className="text-emerald-100/80 text-xs font-medium">Join UniEx to start shipping globally with 220+ countries.</p>
           </div>
 
           {/* Form Card */}
-          <div className="bg-white rounded-3xl shadow-2xl p-6 sm:p-8 border border-white/20 relative">
+          <div className="bg-white rounded-3xl shadow-[var(--shadow-elevated)] p-6 sm:p-8 border border-gray-100 relative">
             
             {error && (
               <div className="mb-5 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-bold flex items-start gap-2">
@@ -144,14 +144,14 @@ export default function RegisterPage() {
               
               {/* Full Name */}
               <div>
-                <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Full Name *</label>
+                <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2">Full Name *</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><User size={18} /></span>
                   <input
                     type="text" required autoComplete="name"
                     value={form.full_name}
                     onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
-                    className="w-full pl-11 pr-4 py-3 border border-[#CBD2CB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-sm font-bold text-[#171A17] bg-[#F9FBF9]"
+                    className="w-full pl-12 pr-4 py-3.5 border-2 border-[#CBD2CB] rounded-2xl focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] text-base font-bold text-[#171A17] bg-[#F9FBF9] hover:bg-white focus:bg-white transition-all placeholder-gray-400"
                     placeholder="e.g. John Doe"
                   />
                 </div>
@@ -160,27 +160,27 @@ export default function RegisterPage() {
               {/* Email & Phone Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Email *</label>
+                  <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2">Email *</label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><Mail size={14} /></span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><Mail size={16} /></span>
                     <input
                       type="email" required autoComplete="email"
                       value={form.email}
                       onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                      className="w-full pl-9 pr-3 py-3 border border-[#CBD2CB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-sm font-bold text-[#171A17] bg-[#F9FBF9]"
+                      className="w-full pl-11 pr-3 py-3.5 border-2 border-[#CBD2CB] rounded-2xl focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] text-base font-bold text-[#171A17] bg-[#F9FBF9] hover:bg-white focus:bg-white transition-all placeholder-gray-400"
                       placeholder="you@email.com"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Phone</label>
+                  <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2">Phone</label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><Phone size={14} /></span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><Phone size={16} /></span>
                     <input
                       type="tel" autoComplete="tel"
                       value={form.phone}
                       onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-                      className="w-full pl-9 pr-3 py-3 border border-[#CBD2CB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-sm font-bold text-[#171A17] bg-[#F9FBF9]"
+                      className="w-full pl-11 pr-3 py-3.5 border-2 border-[#CBD2CB] rounded-2xl focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] text-base font-bold text-[#171A17] bg-[#F9FBF9] hover:bg-white focus:bg-white transition-all placeholder-gray-400"
                       placeholder="+91 98765 43210"
                     />
                   </div>
@@ -189,18 +189,18 @@ export default function RegisterPage() {
 
               {/* Password */}
               <div>
-                <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Password *</label>
+                <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2">Password *</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={16} /></span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={18} /></span>
                   <input
                     type={showPw ? 'text' : 'password'} required autoComplete="new-password" minLength={8}
                     value={form.password}
                     onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                    className="w-full pl-11 pr-11 py-3 border border-[#CBD2CB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-sm font-bold text-[#171A17] bg-[#F9FBF9]"
+                    className="w-full pl-12 pr-12 py-3.5 border-2 border-[#CBD2CB] rounded-2xl focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] text-base font-bold text-[#171A17] bg-[#F9FBF9] hover:bg-white focus:bg-white transition-all placeholder-gray-400"
                     placeholder="Min. 8 characters"
                   />
                   <button type="button" onClick={() => setShowPw(s => !s)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#2C6E35]">
-                    {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
                 <PasswordStrengthBar password={form.password} />
@@ -208,35 +208,35 @@ export default function RegisterPage() {
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Confirm Password *</label>
+                <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2">Confirm Password *</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={16} /></span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={18} /></span>
                   <input
                     type={showCPw ? 'text' : 'password'} required autoComplete="new-password"
                     value={form.confirm_password}
                     onChange={e => setForm(f => ({ ...f, confirm_password: e.target.value }))}
-                    className={`w-full pl-11 pr-11 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:border-transparent text-sm font-bold bg-[#F9FBF9] transition-colors ${
-                      passwordsMatch === false ? 'border-red-300 focus:ring-red-400 text-red-900'
-                      : passwordsMatch === true ? 'border-[#C6E6C9] focus:ring-[#2C6E35] text-[#2C6E35]'
-                      : 'border-[#CBD2CB] focus:ring-[#2C6E35] text-[#171A17]'
+                    className={`w-full pl-12 pr-12 py-3.5 border-2 rounded-2xl focus:outline-none focus:ring-4 text-base font-bold transition-all bg-[#F9FBF9] hover:bg-white focus:bg-white placeholder-gray-400 ${
+                      passwordsMatch === false ? 'border-red-300 focus:ring-red-50 text-red-900'
+                      : passwordsMatch === true ? 'border-[#C6E6C9] focus:ring-[#EAF5EB] text-[#2C6E35]'
+                      : 'border-[#CBD2CB] focus:ring-[#EAF5EB] text-[#171A17]'
                     }`}
                     placeholder="Re-enter password"
                   />
                   <button type="button" onClick={() => setShowCPw(s => !s)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#2C6E35]">
-                    {showCPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showCPw ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
 
               {/* Terms checkbox */}
-              <label className="flex items-start gap-2 cursor-pointer select-none mt-2">
+              <label className="flex items-start gap-2 cursor-pointer select-none mt-3">
                 <input
                   type="checkbox" required
                   checked={agreed} onChange={e => setAgreed(e.target.checked)}
-                  className="mt-1 accent-[#2C6E35] w-3.5 h-3.5 rounded"
+                  className="mt-1 accent-[#2C6E35] w-4 h-4 rounded"
                 />
-                <span className="text-[11px] text-[#565C56] font-medium leading-relaxed">
-                  I agree to the <Link href="/terms" className="text-[#2C6E35] font-extrabold hover:underline">Terms of Service</Link> and <Link href="/privacy" className="text-[#2C6E35] font-extrabold hover:underline">Privacy Policy</Link>.
+                <span className="text-xs text-[#565C56] font-medium leading-relaxed">
+                  I agree to the <Link href="/terms" className="text-[#2C6E35] font-semibold hover:underline">Terms of Service</Link> and <Link href="/privacy" className="text-[#2C6E35] font-semibold hover:underline">Privacy Policy</Link>.
                 </span>
               </label>
 
@@ -244,7 +244,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading || !agreed || passwordsMatch === false}
-                className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 rounded-xl font-extrabold transition-all text-sm flex items-center justify-center gap-2 mt-4 shadow-md"
+                className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-4 rounded-2xl font-bold transition-all text-base flex items-center justify-center gap-2 mt-4 shadow-lg hover:shadow-xl hover:-translate-y-1"
               >
                 {loading ? <Loader2 size={16} className="animate-spin" /> : null}
                 {loading ? 'Creating account…' : 'Create Secure Account'}
@@ -253,7 +253,7 @@ export default function RegisterPage() {
 
             <p className="text-center text-xs text-[#565C56] mt-6 font-medium">
               Already have an account?{' '}
-              <Link href="/login" className="text-[#2C6E35] font-extrabold hover:underline">
+              <Link href="/login" className="text-[#2C6E35] font-semibold hover:underline">
                 Sign in <ArrowRight size={12} className="inline -mt-0.5" />
               </Link>
             </p>

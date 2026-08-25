@@ -1,16 +1,29 @@
 @import "tailwindcss";
 
+@theme {
+  /* Bump up the default text scale by 1 step for all pages */
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-base: 1.125rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.875rem;
+  --text-3xl: 2.25rem;
+  --text-4xl: 3rem;
+  --text-5xl: 3.75rem;
+  --text-6xl: 4.5rem;
+}
 /* ── Design Tokens ───────────────────────────────────────────────────────── */
 :root {
   /* Brand */
-  --brand-primary:      #2C6E35;   /* primary green */
-  --brand-dark:         #1A4A22;   /* hover / dark green */
-  --brand-light:        #EAF5EB;   /* tint background */
-  --brand-accent:       #4CAF45;   /* bright accent */
+  --brand-primary:      #4ce460;   /* primary green */
+  --brand-dark:         #127222;   /* hover / dark green */
+  --brand-light:        #e1fee7;   /* tint background */
+  --brand-accent:       #16ed06;   /* bright accent */
 
   /* Surface */
-  --bg-page:            #FFFFFF;
-  --bg-secondary:       #F8FAF8;
+  --bg-page:            #eaf5eb;
+  --bg-secondary:       #F2F6F2;
   --bg-card:            #FFFFFF;
 
   /* Text */
@@ -22,10 +35,10 @@
   --border-default:     #CBD2CB;
   --border-strong:      #B5BEB5;
 
-  /* Shadow */
-  --shadow-card:        0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.04);
-  --shadow-card-hover:  0 6px 16px 0 rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.05);
-  --shadow-elevated:    0 12px 32px 0 rgb(0 0 0 / 0.12);
+  /* Shadow - Soft, premium drop shadows */
+  --shadow-card:        0 4px 20px -2px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.02);
+  --shadow-card-hover:  0 20px 35px -5px rgb(0 0 0 / 0.08), 0 10px 15px -6px rgb(0 0 0 / 0.04);
+  --shadow-elevated:    0 25px 50px -12px rgb(0 0 0 / 0.15);
 
   /* Radius */
   --radius-sm:  6px;
@@ -51,17 +64,43 @@ html {
   scroll-behavior: smooth;
 }
 
+@keyframes meshGradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
 body {
-  background: var(--bg-page);
+  background-color: var(--bg-page);
+  /* Premium animated mesh gradient */
+  background-image: 
+    radial-gradient(circle at 0% 0%, hsla(134,30%,96%,1) 0px, transparent 50%),
+    radial-gradient(circle at 100% 0%, hsla(134,100%,99%,1) 0px, transparent 50%),
+    radial-gradient(circle at 100% 100%, hsla(134,20%,95%,1) 0px, transparent 50%),
+    radial-gradient(circle at 0% 100%, hsla(134,40%,98%,1) 0px, transparent 50%);
+  background-size: 200% 200%;
+  animation: meshGradient 20s ease infinite;
+  background-attachment: fixed;
   color: var(--text-primary);
-  font-family: var(--font-jakarta), 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
   line-height: 1.6;
   letter-spacing: -0.01em;
 }
 
+/* Subtle premium grain/noise effect */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.4;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-outfit), var(--font-jakarta), 'Outfit', 'Plus Jakarta Sans', sans-serif;
-  letter-spacing: -0.025em;
+  font-family: var(--font-space), 'Space Grotesk', sans-serif;
+  letter-spacing: -0.035em;
 }
 
 /* ── Custom Scrollbar ────────────────────────────────────────────────────── */

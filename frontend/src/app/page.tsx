@@ -7,7 +7,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ChevronDown, Loader2, Check, ArrowRight, Zap, Shield, Clock, 
   Package, Award, MapPin, CheckCircle2, Star, Calculator, AlertCircle, RefreshCw,
-  ChevronLeft, ChevronRight, Plane, Truck, Globe, FileText
+  ChevronLeft, ChevronRight, Plane, Truck, Globe, FileText,
+  GraduationCap, Smartphone, ShieldCheck, Search
 } from 'lucide-react';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -38,11 +39,11 @@ const COURIER_BADGES: Record<string, { bg: string; text: string; border: string 
 };
 
 const TICKER_ITEMS = [
-  '✈️ DAILY AIR FREIGHT DEPARTURES ACTIVE FROM CHENNAI (MAA), MUMBAI (BOM) & DELHI (DEL)',
-  '🎓 STUDENT SPECIAL: EXTRA 45% OFF ON UNIVERSITY TRANSCRIPTS & EXTRA BAGGAGE TO USA/UK',
-  '📦 COMPLIMENTARY VACUUM COMPRESSION PACKAGING FOR CLOTHES & FOOD PRODUCTS',
-  '🛡️ 100% CUSTOMS DUTY CLEARANCE GUARANTEE WITH AUTOMATED CSB-V E-COMMERCE FILING',
-  '📱 REAL-TIME WHATSAPP MILESTONE NOTIFICATIONS DIRECT TO SENDER & RECIPIENT',
+  { text: 'DAILY AIR FREIGHT DEPARTURES ACTIVE FROM CHENNAI (MAA), MUMBAI (BOM) & DELHI (DEL)', Icon: Plane },
+  { text: 'STUDENT SPECIAL: EXTRA 45% OFF ON UNIVERSITY TRANSCRIPTS & EXTRA BAGGAGE TO USA/UK', Icon: GraduationCap },
+  { text: 'COMPLIMENTARY VACUUM COMPRESSION PACKAGING FOR CLOTHES & FOOD PRODUCTS', Icon: Package },
+  { text: '100% CUSTOMS DUTY CLEARANCE GUARANTEE WITH AUTOMATED CSB-V E-COMMERCE FILING', Icon: ShieldCheck },
+  { text: 'REAL-TIME WHATSAPP MILESTONE NOTIFICATIONS DIRECT TO SENDER & RECIPIENT', Icon: Smartphone },
 ];
 
 const LOGISTICS_SERVICES = [
@@ -212,9 +213,10 @@ export default function Home() {
       <div className="bg-[#0B230F] text-emerald-300 text-xs font-semibold py-2.5 overflow-hidden border-b border-emerald-900/80 shadow-md">
         <div className="animate-marquee whitespace-nowrap flex items-center gap-12">
           {TICKER_ITEMS.concat(TICKER_ITEMS).map((item, idx) => (
-            <span key={idx} className="flex items-center gap-3 shrink-0 text-emerald-100 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-              <span>{item}</span>
+            <span key={idx} className="flex items-center gap-2.5 shrink-0 text-emerald-100 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1" />
+              <item.Icon size={16} className="text-amber-400" strokeWidth={2.5} />
+              <span>{item.text}</span>
             </span>
           ))}
         </div>
@@ -248,7 +250,7 @@ export default function Home() {
               animate="show"
             >
               <motion.div variants={staggerItem}>
-                <div className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-extrabold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5 shadow-inner">
+                <div className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5 shadow-inner">
                   <Award size={14} className="text-amber-300" />
                   Official Master Rate Cards · July 2026 Tariffs
                 </div>
@@ -256,7 +258,7 @@ export default function Home() {
 
               <motion.h1 
                 variants={staggerItem}
-                className="text-4xl sm:text-5xl lg:text-[3.5rem] font-black leading-[1.05] tracking-tight mb-5 text-white"
+                className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.05] tracking-wide mb-5 text-white"
               >
                 Ship Internationally.<br />
                 <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
@@ -271,18 +273,43 @@ export default function Home() {
                 Compare live rates from <strong>DHL Express</strong>, <strong>FedEx South WH</strong>, <strong>UPS Saver</strong>, <strong>Aramex</strong>, and <strong>Atlantic Economy</strong>. Free doorstep pickup &amp; vacuum packaging included.
               </motion.p>
 
+              {/* Quick Track Input */}
+              <motion.div variants={staggerItem} className="mb-10">
+                <form 
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const form = e.target as HTMLFormElement;
+                    const awb = (form.elements.namedItem('awb') as HTMLInputElement).value;
+                    if (awb) window.location.href = `/track?awb=${encodeURIComponent(awb)}`;
+                  }}
+                  className="flex items-center bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-2 max-w-lg shadow-[var(--shadow-card)] focus-within:bg-white/15 focus-within:border-emerald-400/50 transition-all hover:shadow-[var(--shadow-card-hover)]"
+                >
+                  <Search className="text-emerald-200 ml-3 mr-2 shrink-0" size={20} />
+                  <input 
+                    type="text" 
+                    name="awb"
+                    placeholder="Enter Tracking or AWB Number..." 
+                    className="bg-transparent text-white placeholder-emerald-100/60 font-medium text-base w-full focus:outline-none px-2 h-full"
+                    required
+                  />
+                  <button type="submit" className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-6 py-3.5 rounded-xl font-bold transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5">
+                    Track
+                  </button>
+                </form>
+              </motion.div>
+
               {/* Floating Glassmorphism Badges */}
               <motion.div variants={staggerItem} className="grid grid-cols-3 gap-3 border-t border-emerald-800/60 pt-6">
                 <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
-                  <p className="text-xl font-black text-amber-300">18+ Yrs</p>
+                  <p className="text-xl font-bold text-amber-300">18+ Yrs</p>
                   <p className="text-[11px] text-emerald-200/80">Chennai Hub since 2006</p>
                 </div>
                 <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
-                  <p className="text-xl font-black text-emerald-300">50,000+</p>
+                  <p className="text-xl font-bold text-emerald-300">50,000+</p>
                   <p className="text-[11px] text-emerald-200/80">Delivered Globally</p>
                 </div>
                 <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
-                  <p className="text-xl font-black text-white">220+</p>
+                  <p className="text-xl font-bold text-white">220+</p>
                   <p className="text-[11px] text-emerald-200/80">Active Air Routes</p>
                 </div>
               </motion.div>
@@ -303,11 +330,11 @@ export default function Home() {
                       <Calculator size={19} />
                     </div>
                     <div>
-                      <h2 className="text-lg font-black text-[#171A17] tracking-tight">Live Rate Calculator</h2>
+                      <h2 className="text-lg font-bold text-[#171A17] tracking-wide">Live Rate Calculator</h2>
                       <p className="text-[11px] text-[#565C56] font-medium">Instant quotes derived from official tariffs</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full border border-[#C6E6C9]">
+                  <span className="text-[10px] font-semibold uppercase tracking-widest text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full border border-[#C6E6C9]">
                     July 2026 Tariffs
                   </span>
                 </div>
@@ -316,7 +343,7 @@ export default function Home() {
                   
                   {/* Destination Country */}
                   <div>
-                    <label className="block text-[11px] font-extrabold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                    <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
                       Destination Country *
                     </label>
                     <div className="relative">
@@ -355,7 +382,7 @@ export default function Home() {
                     
                     {/* Actual Weight */}
                     <div>
-                      <label className="block text-[11px] font-extrabold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                      <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
                         Weight (kg) *
                       </label>
                       <div className="flex items-center border border-[#CBD2CB] rounded-xl overflow-hidden bg-white">
@@ -368,7 +395,7 @@ export default function Home() {
                           type="number" step="0.1" min="0.1" required
                           value={weight}
                           onChange={e => setWeight(Math.max(0.1, parseFloat(e.target.value) || 0.5))}
-                          className="w-full text-center text-sm font-black text-[#171A17] focus:outline-none"
+                          className="w-full text-center text-sm font-bold text-[#171A17] focus:outline-none"
                         />
                         <button 
                           type="button"
@@ -380,7 +407,7 @@ export default function Home() {
 
                     {/* Category */}
                     <div>
-                      <label className="block text-[11px] font-extrabold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                      <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
                         Shipment Type
                       </label>
                       <div className="relative">
@@ -399,7 +426,7 @@ export default function Home() {
 
                   {/* Optional Dimensions */}
                   <div className="border-t border-gray-100 pt-3">
-                    <p className="text-[11px] font-extrabold text-[#565C56] mb-2 uppercase tracking-wider">
+                    <p className="text-[11px] font-semibold text-[#565C56] mb-2 uppercase tracking-wider">
                       Dimensions (cm) <span className="font-normal text-gray-500 normal-case">— optional, for volumetric check</span>
                     </p>
                     <div className="grid grid-cols-3 gap-2">
@@ -427,7 +454,7 @@ export default function Home() {
                     disabled={loading}
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
-                    className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white py-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
+                    className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white py-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
                   >
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Fetching Live Rates…</> : <><Calculator size={16} /> Calculate Live Rates</>}
                   </motion.button>
@@ -456,7 +483,7 @@ export default function Home() {
             
             <div className="flex items-center justify-between flex-wrap gap-3 bg-white p-5 rounded-2xl border border-[#CBD2CB] mb-8 shadow-xs">
               <div className="flex items-center gap-3 text-sm flex-wrap">
-                <span className="font-black text-[#171A17]">Route: India → {result.destination_country}</span>
+                <span className="font-bold text-[#171A17]">Route: India → {result.destination_country}</span>
                 <span className="text-[#6B716B]">|</span>
                 <span className="text-[#565C56]">Actual: <strong>{result.actual_weight} kg</strong></span>
                 <span className="text-[#6B716B]">|</span>
@@ -469,7 +496,7 @@ export default function Home() {
               </div>
               <button 
                 onClick={() => setResult(null)} 
-                className="text-xs font-extrabold text-[#2C6E35] hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-[#2C6E35] hover:underline flex items-center gap-1"
               >
                 <RefreshCw size={12} /> Modify Search
               </button>
@@ -493,12 +520,12 @@ export default function Home() {
                       
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>
+                          <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>
                             {opt.courier_name}
                           </span>
                           <span className="text-xs text-[#565C56] font-semibold">{opt.service_name}</span>
                           {isCheapest && (
-                            <span className="bg-[#2C6E35] text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                            <span className="bg-[#2C6E35] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                               Best Value
                             </span>
                           )}
@@ -509,7 +536,7 @@ export default function Home() {
                       </div>
 
                       <div className="text-right sm:text-right shrink-0">
-                        <div className="text-3xl font-black text-[#171A17] tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
+                        <div className="text-3xl font-bold text-[#171A17] tracking-wide">₹{opt.total.toLocaleString('en-IN')}</div>
                         <p className="text-[10px] text-gray-500 font-medium mt-0.5">All-Inclusive with 18% GST</p>
                       </div>
 
@@ -529,8 +556,8 @@ export default function Home() {
                       </div>
 
                       <Link
-                        href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${opt.chargeable_weight}`}
-                        className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-extrabold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5"
+                        href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(itemType)}`}
+                        className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5"
                       >
                         Book with {opt.courier_name} <ArrowRight size={14} />
                       </Link>
@@ -556,10 +583,10 @@ export default function Home() {
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <span className="text-[11px] font-extrabold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
+            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
               Visual Courier Journey
             </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-black text-[#171A17] mt-3 mb-2 tracking-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
               Real-World Operations Gallery
             </h2>
             <p className="text-[#565C56] text-sm">
@@ -594,7 +621,7 @@ export default function Home() {
                 </AnimatePresence>
 
                 {/* Stage Tag Overlay */}
-                <div className="absolute top-5 left-5 bg-black/60 backdrop-blur-md text-amber-300 text-xs font-extrabold px-3.5 py-1.5 rounded-full border border-white/20">
+                <div className="absolute top-5 left-5 bg-black/60 backdrop-blur-md text-amber-300 text-xs font-semibold px-3.5 py-1.5 rounded-full border border-white/20">
                   {CAROUSEL_SLIDES[currentSlide].tag}
                 </div>
               </div>
@@ -605,7 +632,7 @@ export default function Home() {
                   <p className="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-2">
                     {CAROUSEL_SLIDES[currentSlide].stage}
                   </p>
-                  <h3 className="text-2xl sm:text-3xl font-black text-white mb-4 leading-tight">
+                  <h3 className="text-2xl sm:text-3xl font-bold text-white mb-4 leading-tight">
                     {CAROUSEL_SLIDES[currentSlide].title}
                   </h3>
                   <p className="text-emerald-100/80 text-sm leading-relaxed font-normal mb-6">
@@ -662,10 +689,10 @@ export default function Home() {
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full mb-3 border border-[#C6E6C9]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full mb-3 border border-[#C6E6C9]">
               Specialized Shipping Solutions
             </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-black text-[#171A17] tracking-tight mb-3 leading-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] tracking-wide mb-3 leading-tight">
               Tailored for Students, Families &amp; Exporters
             </h2>
             <p className="text-[#565C56] text-base leading-relaxed">
@@ -693,13 +720,13 @@ export default function Home() {
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    <span className="absolute bottom-3 left-3 text-[10px] font-extrabold uppercase tracking-wider text-white bg-[#2C6E35] px-2.5 py-1 rounded-md">
+                    <span className="absolute bottom-3 left-3 text-[10px] font-semibold uppercase tracking-wider text-white bg-[#2C6E35] px-2.5 py-1 rounded-md">
                       {service.tag}
                     </span>
                   </div>
 
                   <div className="p-5">
-                    <h3 className="text-base font-extrabold text-[#171A17] mb-2 group-hover:text-[#2C6E35] transition-colors">
+                    <h3 className="text-base font-semibold text-[#171A17] mb-2 group-hover:text-[#2C6E35] transition-colors">
                       {service.title}
                     </h3>
                     <p className="text-xs text-[#565C56] leading-relaxed mb-4 font-normal">
@@ -744,10 +771,10 @@ export default function Home() {
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <span className="text-[11px] font-extrabold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
+            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
               Global Destinations Guide
             </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-black text-[#171A17] mt-3 mb-2 tracking-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
               Popular Shipping Routes &amp; Customs Rules
             </h2>
             <p className="text-[#565C56] text-sm">
@@ -776,7 +803,7 @@ export default function Home() {
                       <p className="text-[11px] font-medium text-[#565C56]">Transit: {hub.transit}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-black">From {hub.starting}</span>
+                  <span className="text-xs font-bold">From {hub.starting}</span>
                 </button>
               ))}
             </div>
@@ -791,19 +818,19 @@ export default function Home() {
                       <div className="flex items-center gap-3">
                         <span className="text-4xl">{hub.flag}</span>
                         <div>
-                          <h3 className="text-2xl font-black text-[#171A17] tracking-tight">{hub.country} Express Route</h3>
+                          <h3 className="text-2xl font-bold text-[#171A17] tracking-wide">{hub.country} Express Route</h3>
                           <p className="text-xs text-[#565C56] font-medium">Direct carriers: {hub.carrier}</p>
                         </div>
                       </div>
                       <div className="text-right">
                         <span className="text-xs text-[#565C56] font-medium">Starting Rate</span>
-                        <p className="text-2xl font-black text-[#2C6E35]">{hub.starting}</p>
+                        <p className="text-2xl font-bold text-[#2C6E35]">{hub.starting}</p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
                       <div className="bg-white p-5 rounded-2xl border border-[#CBD2CB]">
-                        <h4 className="text-xs font-extrabold text-[#2C6E35] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <h4 className="text-xs font-semibold text-[#2C6E35] uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <CheckCircle2 size={14} /> Permitted Items
                         </h4>
                         <p className="text-xs text-[#565C56] leading-relaxed font-medium">
@@ -812,7 +839,7 @@ export default function Home() {
                       </div>
 
                       <div className="bg-white p-5 rounded-2xl border border-[#CBD2CB]">
-                        <h4 className="text-xs font-extrabold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <h4 className="text-xs font-semibold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <Shield size={14} /> Customs Requirements
                         </h4>
                         <p className="text-xs text-[#565C56] leading-relaxed font-medium">
@@ -830,7 +857,7 @@ export default function Home() {
                           setCountry(hub.country);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-extrabold px-4 py-2 rounded-lg transition-colors inline-flex items-center gap-1"
+                        className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors inline-flex items-center gap-1"
                       >
                         Calculate {hub.country} Rate <ArrowRight size={12} />
                       </button>
@@ -850,10 +877,10 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           
           <div className="text-center mb-12">
-            <span className="text-[11px] font-extrabold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
+            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
               Customer Feedback
             </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-black text-[#171A17] mt-3 mb-2 tracking-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
               Trusted by 50,000+ Shippers
             </h2>
           </div>
@@ -890,7 +917,7 @@ export default function Home() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           
           <div className="text-center mb-10">
-            <h2 className="text-3xl sm:text-4xl font-black text-[#171A17] mb-2 tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-bold text-[#171A17] mb-2 tracking-wide">
               Frequently Asked Questions
             </h2>
             <p className="text-[#565C56] text-sm">Everything you need to know about tariffs, pickup, and customs.</p>

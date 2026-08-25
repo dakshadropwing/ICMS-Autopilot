@@ -34,7 +34,7 @@ function StatusBadge({ status }: { status: string }) {
     cls: 'bg-gray-100 text-gray-800',
   };
   return (
-    <span className={`inline-flex items-center px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${cfg.cls}`}>
+    <span className={`inline-flex items-center px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${cfg.cls}`}>
       {cfg.label}
     </span>
   );
@@ -143,17 +143,17 @@ export default function DashboardPage() {
       <WhatsAppButton />
       
       {/* Top Background Gradient */}
-      <div className="absolute top-0 left-0 right-0 h-96 bg-gradient-to-b from-[#F9FBF9] to-white z-0 pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-96 bg-gradient-to-b from-[#EAF5EB]/40 to-transparent z-0 pointer-events-none" />
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-12 relative z-10">
 
         {/* ── Header ──────────────────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-6">
           <div>
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-2 text-xs font-black text-[#2C6E35] uppercase tracking-widest mb-2">
+            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-2 text-xs font-bold text-[#2C6E35] uppercase tracking-widest mb-2">
               <ShieldCheck size={16} /> Secure Portal
             </motion.div>
-            <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-4xl sm:text-5xl font-black text-[#171A17] tracking-tight">
+            <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-4xl sm:text-5xl font-bold text-[#171A17] tracking-wide">
               {getGreeting()}, <span className="text-[#2C6E35]">{firstName}</span>.
             </motion.h1>
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="text-base text-[#565C56] mt-2 font-medium">
@@ -165,7 +165,7 @@ export default function DashboardPage() {
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
             <Link
               href="/book"
-              className="inline-flex items-center justify-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-4 rounded-2xl font-black text-sm transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1"
+              className="inline-flex items-center justify-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-4 rounded-2xl font-bold text-base transition-all shadow-lg hover:shadow-2xl hover:-translate-y-1"
             >
               <Plus size={18} strokeWidth={3} />
               New Shipment
@@ -187,15 +187,15 @@ export default function DashboardPage() {
                   key={label}
                   variants={staggerItem}
                   whileHover={{ y: -5, scale: 1.02 }}
-                  className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm hover:shadow-xl transition-all"
+                  className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] transition-all duration-300"
                 >
                   <div className="flex items-center gap-5">
                     <div className={`w-14 h-14 ${iconBg} rounded-2xl flex items-center justify-center shrink-0`}>
                       <Icon size={24} className={iconCl} strokeWidth={2.5} />
                     </div>
                     <div>
-                      <div className="text-3xl font-black text-[#171A17] tracking-tighter leading-none">{value}</div>
-                      <div className="text-[11px] text-[#565C56] mt-1.5 font-extrabold uppercase tracking-wider">{label}</div>
+                      <div className="text-3xl font-bold text-[#171A17] tracking-wide leading-none">{value}</div>
+                      <div className="text-[11px] text-[#565C56] mt-1.5 font-semibold uppercase tracking-wider">{label}</div>
                     </div>
                   </div>
                 </motion.div>
@@ -204,7 +204,7 @@ export default function DashboardPage() {
 
         {/* ── Shipments table card ─────────────────────────────────────────── */}
         <motion.div
-          className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 overflow-hidden"
+          className="bg-white rounded-3xl shadow-[var(--shadow-elevated)] border border-gray-100 overflow-hidden"
           variants={fadeUp}
           initial="hidden"
           animate="show"
@@ -213,9 +213,9 @@ export default function DashboardPage() {
           {/* Card header */}
           <div className="px-8 py-6 bg-[#F9FBF9] border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <h2 className="font-black text-[#171A17] text-xl">Recent Shipments</h2>
+              <h2 className="font-bold text-[#171A17] text-xl">Recent Shipments</h2>
               {!fetching && total > 0 && (
-                <span className="text-[10px] text-[#565C56] bg-white shadow-sm border border-gray-200 px-3 py-1 rounded-full font-black uppercase tracking-wider">
+                <span className="text-[10px] text-[#565C56] bg-white shadow-sm border border-gray-200 px-3 py-1 rounded-full font-bold uppercase tracking-wider">
                   {total} Record{total !== 1 ? 's' : ''}
                 </span>
               )}
@@ -228,7 +228,7 @@ export default function DashboardPage() {
                   placeholder="Search bookings, AWBs, countries…"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 text-sm border border-gray-200 rounded-xl bg-white text-[#171A17] font-bold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] transition-all shadow-sm"
+                  className="w-full pl-12 pr-4 py-3 border-2 border-gray-100 rounded-2xl bg-[#F9FBF9] hover:bg-white focus:bg-white text-base text-[#171A17] font-bold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] transition-all"
                 />
               </div>
             )}
@@ -240,11 +240,11 @@ export default function DashboardPage() {
               <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mx-auto mb-5">
                 <AlertCircle size={28} className="text-red-500" />
               </div>
-              <p className="text-[#171A17] font-black text-lg mb-2">Failed to load shipments</p>
+              <p className="text-[#171A17] font-bold text-lg mb-2">Failed to load shipments</p>
               <p className="text-[#565C56] font-medium text-sm mb-6">{fetchError}</p>
               <button
                 onClick={() => { setFetching(true); setFetchError(''); shipmentsApi.list().then(setShipments).catch((e: Error) => setFetchError(e.message)).finally(() => setFetching(false)); }}
-                className="text-sm font-black text-white bg-[#171A17] px-6 py-3 rounded-xl hover:bg-[#2C6E35] transition-colors"
+                className="text-sm font-bold text-white bg-[#171A17] px-6 py-3 rounded-xl hover:bg-[#2C6E35] transition-colors"
               >
                 Retry Connection
               </button>
@@ -255,7 +255,7 @@ export default function DashboardPage() {
                 <thead>
                   <tr className="border-b border-gray-100 bg-white">
                     {['Booking #', 'Route', 'Courier', 'Weight', 'Total', 'Status', 'Date', ''].map(h => (
-                      <th key={h} className="px-8 py-5 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">{h}</th>
+                      <th key={h} className="px-8 py-5 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -267,13 +267,13 @@ export default function DashboardPage() {
               <div className="w-20 h-20 bg-[#F9FBF9] border border-gray-100 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm">
                 <Package size={32} className="text-[#2C6E35]" strokeWidth={2} />
               </div>
-              <p className="text-[#171A17] font-black text-2xl tracking-tight mb-2">No shipments yet</p>
+              <p className="text-[#171A17] font-bold text-2xl tracking-wide mb-2">No shipments yet</p>
               <p className="text-[#565C56] font-medium text-sm mb-8 max-w-sm mx-auto">
                 Create your first shipment to start managing global deliveries directly from your dashboard.
               </p>
               <Link
                 href="/#rate-calculator"
-                className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-8 py-4 rounded-xl font-black text-sm transition-all shadow-lg hover:shadow-xl hover:-translate-y-1"
+                className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-8 py-4 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl hover:-translate-y-1"
               >
                 Get a quote <ArrowRight size={16} strokeWidth={3} />
               </Link>
@@ -281,7 +281,7 @@ export default function DashboardPage() {
           ) : filtered.length === 0 ? (
             <div className="py-20 text-center bg-white">
               <Search size={32} className="text-gray-300 mx-auto mb-4" />
-              <p className="text-[#171A17] font-black text-lg">No results found for &ldquo;{search}&rdquo;</p>
+              <p className="text-[#171A17] font-bold text-lg">No results found for &ldquo;{search}&rdquo;</p>
               <p className="text-gray-500 font-medium text-sm mt-1">Try searching by tracking number or country.</p>
             </div>
           ) : (
@@ -290,7 +290,7 @@ export default function DashboardPage() {
                 <thead>
                   <tr className="border-b border-gray-100 bg-white">
                     {['Booking #', 'Route', 'Courier', 'Weight', 'Total', 'Status', 'Date', ''].map(h => (
-                      <th key={h} className="px-8 py-5 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">{h}</th>
+                      <th key={h} className="px-8 py-5 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -299,7 +299,7 @@ export default function DashboardPage() {
                     const fromCity = s.sender_city ?? 'India';
                     const toCountry = s.receiver_country;
                     return (
-                      <tr key={s.id} className="hover:bg-[#F9FBF9] transition-colors group">
+                      <tr key={s.id} className="hover:bg-[#FAFCFA] transition-all group hover:shadow-[var(--shadow-card)] relative z-10 hover:z-20">
                         <td className="px-8 py-5">
                           <span className="font-mono text-[11px] font-bold text-[#171A17] bg-gray-100 px-3 py-1.5 rounded-lg">
                             {s.booking_number}
@@ -310,7 +310,7 @@ export default function DashboardPage() {
                             <MapPin size={14} className="text-[#2C6E35] shrink-0" />
                             <span className="font-medium text-gray-500">{fromCity}</span>
                             <ChevronRight size={14} className="text-gray-300" strokeWidth={3} />
-                            <span className="font-black">{toCountry}</span>
+                            <span className="font-bold">{toCountry}</span>
                           </div>
                         </td>
                         <td className="px-8 py-5">
@@ -321,7 +321,7 @@ export default function DashboardPage() {
                         <td className="px-8 py-5 font-bold text-gray-600 text-sm whitespace-nowrap">
                           {s.actual_weight} kg
                         </td>
-                        <td className="px-8 py-5 font-black text-[#2C6E35] text-sm whitespace-nowrap">
+                        <td className="px-8 py-5 font-bold text-[#2C6E35] text-sm whitespace-nowrap">
                           {s.total_price != null
                             ? `₹${s.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
                             : <span className="text-gray-300 font-normal">—</span>}
@@ -373,7 +373,7 @@ export default function DashboardPage() {
                 <div className="w-12 h-12 bg-[#F9FBF9] border border-gray-100 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-[#171A17] group-hover:border-[#171A17] transition-colors">
                   <Icon size={20} className="text-[#2C6E35] group-hover:text-white transition-colors" strokeWidth={2.5} />
                 </div>
-                <div className="font-black text-[#171A17] text-base">{label}</div>
+                <div className="font-bold text-[#171A17] text-base">{label}</div>
                 <div className="text-xs font-bold text-gray-400 mt-1 uppercase tracking-wider truncate">{sub}</div>
               </Link>
             </motion.div>
@@ -389,7 +389,7 @@ export default function DashboardPage() {
             Contact Support
           </Link>
           <span className="text-gray-200">|</span>
-          <span className="normal-case tracking-normal font-medium">Signed in as <span className="font-black text-[#171A17] ml-1">{displayName}</span></span>
+          <span className="normal-case tracking-normal font-medium">Signed in as <span className="font-bold text-[#171A17] ml-1">{displayName}</span></span>
         </div>
       </div>
     </div>

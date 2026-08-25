@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, Suspense, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Loader2, Search, Package, MapPin, Calendar, Weight, CheckCircle2, ArrowRight, ShieldCheck, Clock } from 'lucide-react';
@@ -72,7 +72,7 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
 
 function TrackContent() {
   const params  = useSearchParams();
-  const initial = params.get('q') ?? params.get('id') ?? '';
+  const initial = params.get('q') ?? params.get('id') ?? params.get('awb') ?? '';
 
   const [trackingId, setTrackingId] = useState(initial);
   const [loading, setLoading]       = useState(false);
@@ -98,6 +98,13 @@ function TrackContent() {
     }
   };
 
+  useEffect(() => {
+    if (initial && !result && !loading && !error) {
+      handleTrack(initial);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
+
   const currentStep = result ? statusToStepIndex(result.status) : 0;
   const statusCfg   = result
     ? (STATUS_MAP[result.status] ?? { label: result.status.replace(/_/g, ' '), cls: 'bg-gray-100 text-gray-700' })
@@ -108,39 +115,46 @@ function TrackContent() {
       <WhatsAppButton message={result ? `Hi, I want updates for UniEx booking: ${result.booking_number}` : undefined} />
 
       {/* ── HERO TRACKING SEARCH SECTION ───────────────────────────────────── */}
-      <section className="bg-gradient-to-b from-[#0F2B13] via-[#163D1C] to-[#1D4F24] py-16 text-white border-b border-[#E1E6E1] relative overflow-hidden">
+      <section className="relative py-24 text-white overflow-hidden bg-[#0A1F0D]">
+        {/* Animated Mesh & Grain */}
+        <div className="absolute inset-0 z-0 opacity-40">
+          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-[#2C6E35] rounded-full blur-[100px] animate-pulse-slow"></div>
+          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-[#1A4A22] rounded-full blur-[120px] animate-pulse-slow delay-1000"></div>
+          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay"></div>
+        </div>
+
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center relative z-10">
           
-          <div className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-extrabold uppercase tracking-widest px-4 py-1.5 rounded-full mb-4 shadow-inner">
+          <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/20 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6 shadow-xl">
             <ShieldCheck size={14} className="text-amber-300" /> Live Air Courier Tracking
           </div>
 
-          <h1 className="text-4xl sm:text-5xl font-black text-white leading-tight tracking-tight mb-3">
-            Track Your Shipment Live
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight tracking-tight mb-4">
+            Track Your Shipment
           </h1>
-          <p className="text-emerald-100/80 text-sm sm:text-base max-w-lg mx-auto mb-8 font-normal">
+          <p className="text-emerald-100/70 text-sm sm:text-base max-w-lg mx-auto mb-10 font-medium">
             Enter your UniEx booking reference (e.g. <span className="font-mono font-bold text-amber-300">ICMS-20260825-0001</span>) or carrier AWB number to get real-time flight updates.
           </p>
 
           {/* Search bar */}
-          <div className="flex flex-col sm:flex-row rounded-2xl overflow-hidden border-2 border-white/30 shadow-2xl bg-white p-2 max-w-xl mx-auto gap-2">
-            <div className="flex-1 flex items-center px-3 bg-white">
-              <Search size={18} className="text-gray-400 shrink-0 mr-2" />
+          <div className="flex flex-col sm:flex-row rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-xl p-2 max-w-xl mx-auto gap-2">
+            <div className="flex-1 flex items-center px-4">
+              <Search size={20} className="text-emerald-200 shrink-0 mr-3" />
               <input
                 type="text"
                 value={trackingId}
                 onChange={e => setTrackingId(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleTrack()}
                 placeholder="Enter booking number or AWB…"
-                className="w-full py-3 text-sm text-[#171A17] font-bold focus:outline-none placeholder-gray-400"
+                className="w-full py-3 text-base text-white font-bold bg-transparent focus:outline-none placeholder-emerald-100/50 tracking-wide"
               />
             </div>
             <button
               onClick={() => handleTrack()}
               disabled={loading}
-              className="bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white px-7 py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-md shrink-0"
+              className="bg-white hover:bg-emerald-50 disabled:opacity-60 text-[#0A1F0D] px-8 py-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-lg shrink-0 tracking-wide"
             >
-              {loading ? <Loader2 size={16} className="animate-spin" /> : null}
+              {loading ? <Loader2 size={18} className="animate-spin text-[#2C6E35]" /> : null}
               {loading ? 'Locating…' : 'Track Now'}
             </button>
           </div>
@@ -156,18 +170,20 @@ function TrackContent() {
 
       {/* ── SHIPMENT RESULT CARD ───────────────────────────────────────────── */}
       {result && (
-        <section className="py-12 bg-[#F9FBF9] border-b border-[#E1E6E1] flex-1">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6">
+        <section className="py-16 bg-[#F9FBF9] border-b border-[#E1E6E1] flex-1 relative">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
 
             {/* Summary card */}
-            <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 mb-8 shadow-md">
-              <div className="flex items-start justify-between flex-wrap gap-4 mb-6 border-b border-gray-100 pb-5">
+            <div className="bg-white rounded-[2rem] border border-[#E1E6E1] p-6 sm:p-10 mb-8 shadow-2xl shadow-emerald-900/5 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#2C6E35] to-[#84E184]" />
+              
+              <div className="flex items-start justify-between flex-wrap gap-4 mb-8 border-b border-gray-100 pb-6">
                 <div>
-                  <p className="text-[10px] font-extrabold text-[#565C56] uppercase tracking-widest mb-1">Booking Number</p>
-                  <p className="font-mono font-black text-[#2C6E35] text-2xl">{result.booking_number}</p>
+                  <p className="text-[11px] font-semibold text-[#565C56] uppercase tracking-[0.2em] mb-1.5">Booking Number</p>
+                  <p className="font-mono font-bold text-[#171A17] text-3xl tracking-tight">{result.booking_number}</p>
                 </div>
                 {statusCfg && (
-                  <span className={`px-4 py-1.5 rounded-full text-xs font-extrabold ${statusCfg.cls}`}>
+                  <span className={`px-4 py-1.5 rounded-full text-xs font-semibold ${statusCfg.cls}`}>
                     {statusCfg.label}
                   </span>
                 )}
@@ -175,7 +191,7 @@ function TrackContent() {
 
               {/* Progress Milestones */}
               <div className="mb-8 pt-2">
-                <p className="text-xs font-extrabold text-[#171A17] uppercase tracking-wider mb-6">Delivery Milestone Timeline</p>
+                <p className="text-xs font-semibold text-[#171A17] uppercase tracking-wider mb-6">Delivery Milestone Timeline</p>
                 <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                   {STEPS.map((st, i) => {
                     const isDone   = i < currentStep;
@@ -185,7 +201,7 @@ function TrackContent() {
                         key={st.label}
                         className={`p-3 rounded-xl border text-center transition-all ${
                           isCurrent
-                            ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-extrabold shadow-xs'
+                            ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-semibold shadow-xs'
                             : isDone
                             ? 'border-[#CBD2CB] bg-gray-50 text-[#171A17] font-semibold'
                             : 'border-gray-200 text-gray-400 font-normal opacity-60'
@@ -209,7 +225,7 @@ function TrackContent() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-gray-100 text-xs">
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">Carrier</p>
-                  <p className="font-extrabold text-[#171A17]">{result.courier_name ?? 'UniEx Direct Express'}</p>
+                  <p className="font-semibold text-[#171A17]">{result.courier_name ?? 'UniEx Direct Express'}</p>
                 </div>
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">AWB Tracking Code</p>
@@ -229,7 +245,7 @@ function TrackContent() {
             {/* Detailed Tracking Logs */}
             {result.tracking_events && result.tracking_events.length > 0 && (
               <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 shadow-sm">
-                <h3 className="text-base font-black text-[#171A17] mb-6 tracking-tight flex items-center gap-2">
+                <h3 className="text-base font-bold text-[#171A17] mb-6 tracking-wide flex items-center gap-2">
                   <Clock size={18} className="text-[#2C6E35]" /> Tracking Events History
                 </h3>
                 <div className="space-y-4">
@@ -240,7 +256,7 @@ function TrackContent() {
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-                          <p className="text-xs font-black text-[#171A17]">{evt.status.replace(/_/g, ' ').toUpperCase()}</p>
+                          <p className="text-xs font-bold text-[#171A17]">{evt.status.replace(/_/g, ' ').toUpperCase()}</p>
                           <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>
                         </div>
                         {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5">📍 Location: {evt.location}</p>}
