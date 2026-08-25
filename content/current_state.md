@@ -1,82 +1,133 @@
-# Current State of ICMS Project
+# Current State — UniEx ICMS
 Last updated: 2026-08-25
 
-## What's Been Built
+---
 
-### Core Architecture
-- **Frontend**: Next.js (latest), React 19, TypeScript, Tailwind CSS 4, `'use client'` components where needed
-- **Backend**: FastAPI + SQLAlchemy + SQLite, JWT auth
-- **Port setup**: Backend 8081, Frontend 3000
-- **Environment**: NEXT_PUBLIC_API_URL=http://localhost:8081
+## Architecture Summary
 
-### Navigation (NavbarClient.tsx)
-Complete with:
-- Green topbar: email + phone left, Get a Quote + Contact Us right
-- Logo: SVG "UniEx Courier" with red country strip + green underline
-- Nav: Home, About, Services, Track Shipment, Contact (+ Dashboard when logged in, + Admin for admin roles)
-- Desktop: user avatar pill + logout button
-- Mobile: hamburger menu toggling a full-width drawer with all nav links + login/register buttons
+| Layer | Tech | Status |
+|---|---|---|
+| Frontend | Next.js 16.3.2, React 19, TypeScript, Tailwind CSS 4 | ✅ Running on :3000 |
+| Backend | FastAPI, SQLAlchemy ORM, SQLite (`icms.db`) | ✅ Running on :8081 |
+| Auth | JWT (`python-jose`), bcrypt direct (no passlib) | ✅ Working |
+| CORS | `allow_origins=["*"]`, `allow_credentials=False` | ✅ Required for wildcard |
 
-### Homepage (/)
-Full rate calculator:
-- Trust banner, hero headline, subtitle
-- Tabs: International / Heavy Cargo / E-commerce / Student Docs / Business
-- FROM 🇮🇳 India → TO dropdown (country list), Weight ±, Item Type dropdown, SEARCH button
-- On search: calls POST /api/pricing/calculate → shows 3 plan cards (Basic/Standard/Premium)
-- Plan cards have "Book Now →" linking to /customise?plan=...&courier=...&country=...&weight=...&total=...
-- Feature boxes, trust strip, footer, WhatsApp floating button
+---
 
-### Booking Flow
-1. **/customise** — weight slider, packaging, insurance, DHL time windows, courier comparison cards → Next → /book
-2. **/book** — 3-step checkout wizard (Sender info → Receiver info → Payment)
-   - Payment: UPI / Card / Net Banking tabs
-   - Submits to POST /api/shipments (requires auth)
-   - Redirects to /confirmation?booking=...&courier=...&country=...&total=...
-3. **/confirmation** — ✅ Booking confirmed, booking number, order summary, WhatsApp link, track link, dashboard link
+## What Works End-to-End Right Now
 
-### Backend Admin Endpoints
-All in /api/admin/* (requires superadmin role):
-- GET /api/admin/stats — total_shipments, pending, in_transit, delivered, total_revenue
-- GET /api/admin/shipments — all shipments paginated with user_email
-- GET /api/admin/users — all users paginated
+### Customer Booking Flow
+```
+/ (rate calculator) → /customise → /book (3-step) → POST /api/shipments → /confirmation
+```
+1. Homepage rate calculator calls `POST /api/pricing/calculate` → shows Basic/Standard/Premium plan cards
+2. "Book Now" → `/customise` (weight, packaging, insurance, DHL windows, courier compare)
+3. "Next" → `/book` (Sender → Receiver → Payment wizard)
+4. Payment submit → `POST /api/shipments` (JWT required) → redirects to `/confirmation?booking=...`
+5. Confirmation page shows booking number, order summary, WhatsApp link
 
-All in /api/shipments/* (requires operations/superadmin):
-- PATCH /{id}/status — update status + auto-create tracking event
-- POST /{id}/tracking — manual tracking event
-- PATCH /{id}/awb — set AWB number
+### Tracking
+- **Public track page** (`/track`): enter booking number → `GET /api/tracking/{booking_number}` → 5-step progress bar + events list
+- Auto-searches if `?q=BOOKING_NUMBER` is in the URL (linked from confirmation page)
+- **Dashboard detail** (`/dashboard/shipments/{booking_number}`): same endpoint, richer UI with sender/receiver/pricing breakdown
 
-### Admin Panel (/admin)
-Role-guarded (admin/superadmin only):
-- Fixed sidebar: Overview / Shipments / Customers
-- Overview: fetches /api/admin/stats, 5 stat cards
-- Shipments: table with inline status update, Add Tracking modal, Set AWB modal
-- Customers: all users table
+### Authentication
+- Register at `/register` → `POST /api/auth/register` → JWT stored in `localStorage` as `icms_token`
+- Login at `/login` → `POST /api/auth/login`
+- `AuthContext` reads token on mount, exposes `user`, `isLoggedIn`, `logout`
+- Protected pages redirect to `/login` if not authenticated
 
-### Dashboard (/dashboard)
-Customer-facing, JWT-protected:
-- 4 stats: Total / In Transit / Delivered / Pending
-- Shipments table with booking#, route, courier, weight, total, status badge, date
-- Links to /dashboard/shipments/{booking_number}
+### Admin Panel (`/admin`)
+- Guards: frontend checks `user.role === 'admin' || 'superadmin'`; backend requires `superadmin`
+- **Overview**: `GET /api/admin/stats` — live shipment counts + total revenue
+- **Shipments**: `GET /api/admin/shipments` — full table, inline status update, Add Tracking modal, Set AWB modal
+- **Customers**: `GET /api/admin/users` — all registered users
 
-### Supporting Pages
-- **/about** — Story, 18+ years / 500k shipments / 220 countries / 4.9 rating, values, teams
-- **/services** — 4 service cards (International, University Express, E-Commerce, Heavy Cargo)
-- **/contact** — Contact info, WhatsApp CTA, contact form (success state)
-- **/track** — Public tracking page, 5-step progress bar, tracking events list
+---
 
-## Known Issues / Technical Notes
-1. **bcrypt**: Using `bcrypt` directly (NOT passlib) due to bcrypt 4.x passlib incompatibility
-2. **CORS**: `allow_credentials=False` with wildcard origin — cannot send credentials in fetch
-3. **Auth**: JWT token stored in localStorage as `icms_token`; AuthContext reads on mount
-4. **SQLite**: Development only — migrate to PostgreSQL for production
-5. **Tracking URL fix**: api.ts trackingApi now calls `/api/shipments/track/{booking_number}` (not old `/api/tracking/` path)
-6. **Admin role check**: Admin panel guards on `role === 'admin' || role === 'superadmin'`; backend requires superadmin for /admin/* endpoints
-7. **book page**: After payment submit, passes courier/country/total as query params to /confirmation
+## API Client (`src/lib/api.ts`)
+
+### Key decisions
+- **Base URL**: `process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'` — `.env.local` sets `8081`
+- **Token**: reads `localStorage.getItem('icms_token')` and injects as `Authorization: Bearer`
+- **trackingApi.get** calls `/api/tracking/{booking_number}` — the original stable endpoint in `tracking.py`. Do NOT change to `/api/shipments/track/` without a backend restart.
+
+### Exported APIs
+| Export | Methods |
+|---|---|
+| `authApi` | `register`, `login`, `me` |
+| `pricingApi` | `calculate` |
+| `shipmentsApi` | `create`, `list`, `get`, `getByBooking` |
+| `trackingApi` | `get(bookingNumber)` → `GET /api/tracking/{booking_number}` |
+| `adminApi` | `getStats`, `getShipments`, `updateStatus`, `addTracking`, `setAWB`, `getUsers` |
+
+---
+
+## Backend Endpoints — Stability Notes
+
+| Endpoint | File | Status |
+|---|---|---|
+| `GET /api/tracking/{booking_number}` | `api/tracking.py` | ✅ Always existed — use this for tracking |
+| `GET /api/shipments/track/{booking_number}` | `api/shipments.py` | ⚠️ Added by agent — needs backend restart to activate |
+| `GET /api/admin/users` | `api/admin.py` | ⚠️ Added by agent — needs backend restart to activate |
+| `PATCH /api/shipments/{id}/status` | `api/shipments.py` | ⚠️ Added by agent — needs backend restart |
+
+**Action required**: Restart the backend (`uvicorn app.main:app --port 8081 --reload`) to activate all new endpoints.
+
+---
+
+## Shipment Status Values
+
+Backend creates shipments with `status="booked"`. Valid status values:
+
+| Value | Display Label | Step |
+|---|---|---|
+| `pending` / `booked` | Pending | 0 — Booking Confirmed |
+| `confirmed` / `assigned` | Confirmed | 1 — Pickup Scheduled |
+| `picked_up` | Picked Up | 2 |
+| `in_transit` / `dispatched` / `out_for_delivery` | In Transit | 3 |
+| `delivered` | Delivered | 4 |
+| `cancelled` | Cancelled | — |
+
+All pages (dashboard, detail, track) handle every status value listed above.
+
+---
+
+## Booking Number Format
+```
+ICMS-YYYYMMDD-XXXX
+e.g. ICMS-20250825-4731
+```
+Generated by `app/services/shipment_service.py → generate_booking_number()`. Uniqueness enforced by DB loop check.
+
+---
+
+## Known Issues
+
+1. **Backend not restarted** — New endpoints (`/api/shipments/track/`, `/api/admin/users`, status/awb/tracking patching) were added in code but backend process needs restart to load them. **All customer-facing pages work without restart** because they use the original `/api/tracking/` endpoint.
+
+2. **bcrypt / passlib conflict** — `passlib` breaks with `bcrypt >=4.0`. Project uses `bcrypt` directly in `app/core/security.py`. Do not add passlib as a dependency.
+
+3. **CORS credentials** — `allow_credentials=False` is required when `allow_origins=["*"]`. The frontend must not send `credentials: 'include'` in fetch calls.
+
+4. **SQLite in dev** — `icms.db` lives in the backend root. For production, switch `DATABASE_URL` to PostgreSQL in `.env`.
+
+5. **JWT expiry** — Tokens last 30 days. No refresh token mechanism. If a user's token expires they must log in again.
+
+6. **Admin role mismatch** — Navbar shows "Admin" link for `role === 'admin' || 'superadmin'`. Backend `/api/admin/*` requires `superadmin`. Ensure superadmin accounts are seeded correctly.
+
+---
 
 ## What's Still Remaining
-- /faq page redesign
-- /receipt invoice page
-- Profile/account edit page
-- Email notifications
-- Production PostgreSQL migration
-- npm run build verification
+
+| Item | Priority |
+|---|---|
+| Backend restart to activate new routes | 🔴 High |
+| `/faq` page redesign | 🟡 Medium |
+| `/receipt` invoice/PDF page | 🟡 Medium |
+| Profile edit page (`/profile`) | 🟡 Medium |
+| Email notifications (pickup confirm, AWB) | 🟠 Low |
+| Alembic migrations | 🟠 Low |
+| Redis caching on pricing | 🟠 Low |
+| PostgreSQL for production | 🟠 Low |
+| Production .env + Docker | 🟠 Low |

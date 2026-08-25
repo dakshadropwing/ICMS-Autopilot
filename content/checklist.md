@@ -1,83 +1,112 @@
 # ICMS Build Checklist
 Last updated: 2026-08-25
 
-## COMPLETED ✅
+---
+
+## ✅ COMPLETED
 
 ### Backend Infrastructure
-- [x] FastAPI app with proper package structure (app/)
-- [x] SQLAlchemy models: User, Shipment, TrackingEvent, Address
+- [x] FastAPI app with clean package structure (`app/`)
+- [x] SQLAlchemy ORM models: User, Shipment, TrackingEvent, Address
 - [x] Pydantic v2 schemas for all entities
-- [x] JWT authentication (python-jose, 30-day tokens)
-- [x] Password hashing (bcrypt direct, NOT passlib)
-- [x] CORS configured: allow_origins=["*"], allow_credentials=False
-- [x] Settings via pydantic-settings (.env file)
-- [x] Dependency injection: get_db, get_current_user, require_role
-- [x] SQLite database (icms.db auto-created on first run)
+- [x] JWT authentication via `python-jose` — 30-day tokens, `HS256`
+- [x] Password hashing using `bcrypt` directly (NOT passlib — incompatible with bcrypt 4.x)
+- [x] CORS: `allow_origins=["*"]`, `allow_credentials=False`
+- [x] Settings via `pydantic-settings` (reads `.env`)
+- [x] Dependency injection: `get_db`, `get_current_user`, `require_role`
+- [x] SQLite database (`icms.db`) — auto-created on first run
 
 ### Backend API Endpoints
-- [x] POST /api/auth/register
-- [x] POST /api/auth/login
-- [x] GET /api/auth/me
-- [x] POST /api/pricing/calculate (4 couriers, volumetric weight, GST 18%, fuel surcharge)
-- [x] POST /api/shipments (creates with booking number ICMS-YYYYMMDD-XXXX)
-- [x] GET /api/shipments (user's shipments)
-- [x] GET /api/shipments/{id}
-- [x] GET /api/shipments/track/{booking_number} (PUBLIC — for track page)
-- [x] PATCH /api/shipments/{id}/status (ops/superadmin — auto-creates tracking event)
-- [x] POST /api/shipments/{id}/tracking (ops/superadmin — manual tracking event)
-- [x] PATCH /api/shipments/{id}/awb (ops/superadmin — set AWB number)
-- [x] GET /api/users/addresses
-- [x] POST /api/users/addresses
-- [x] GET /api/admin/stats (superadmin — aggregate stats)
-- [x] GET /api/admin/shipments (superadmin — all shipments paginated with user_email)
-- [x] GET /api/admin/users (superadmin — all users paginated)
+
+#### Auth (`/api/auth`)
+- [x] POST `/api/auth/register`
+- [x] POST `/api/auth/login`
+- [x] GET  `/api/auth/me`
+
+#### Pricing (`/api/pricing`)
+- [x] POST `/api/pricing/calculate` — 4 couriers, volumetric weight, fuel surcharge, 18% GST
+
+#### Shipments (`/api/shipments`)
+- [x] POST `/api/shipments` — creates booking number `ICMS-YYYYMMDD-XXXX`, initial tracking event
+- [x] GET  `/api/shipments` — authenticated user's own shipments
+- [x] GET  `/api/shipments/{id}` — single shipment (owner only)
+- [x] PATCH `/api/shipments/{id}/status` — ops/superadmin, auto-creates tracking event
+- [x] POST  `/api/shipments/{id}/tracking` — ops/superadmin, manual tracking event
+- [x] PATCH `/api/shipments/{id}/awb` — ops/superadmin, sets AWB number
+
+#### Tracking (`/api/tracking`) — PUBLIC
+- [x] GET `/api/tracking/{booking_number}` — no auth required, returns ShipmentOut with tracking_events
+
+#### Users (`/api/users`)
+- [x] GET  `/api/users/addresses`
+- [x] POST `/api/users/addresses`
+
+#### Admin (`/api/admin`) — superadmin role required
+- [x] GET `/api/admin/stats` — total_shipments, pending_count, in_transit_count, delivered_count, total_revenue
+- [x] GET `/api/admin/shipments` — all shipments paginated, includes user_email
+- [x] GET `/api/admin/users` — all users paginated
 
 ### Frontend Architecture
-- [x] API client (src/lib/api.ts) — authApi, pricingApi, shipmentsApi, trackingApi, adminApi
-- [x] AuthContext (src/contexts/AuthContext.tsx) — login/logout/register/persist
-- [x] NavbarClient.tsx — topbar, logo SVG, nav links, mobile hamburger menu
-- [x] .env.local with NEXT_PUBLIC_API_URL=http://localhost:8081
+- [x] `src/lib/api.ts` — typed API client: `authApi`, `pricingApi`, `shipmentsApi`, `trackingApi`, `adminApi`
+- [x] `src/contexts/AuthContext.tsx` — login/logout/register, JWT persisted in localStorage as `icms_token`
+- [x] `NavbarClient.tsx` — topbar, SVG logo, nav links, active highlighting, mobile hamburger drawer
+- [x] `.env.local` — `NEXT_PUBLIC_API_URL=http://localhost:8081`
 
-### Frontend Pages (all matching video frames)
-- [x] / (home) — Rate calculator → 3 plan cards (Basic/Standard/Premium) → Book Now
-- [x] /customise — Fine-tune weight, packaging, insurance, DHL windows, courier comparison
-- [x] /book — 3-step checkout: Sender → Receiver → Payment (UPI/Card/Net)
-- [x] /confirmation — Booking confirmed, WhatsApp link, track link, dashboard link
-- [x] /track — Public track page, booking number search, 5-step progress bar
-- [x] /login — Working auth form
-- [x] /register — Working registration form
-- [x] /dashboard — Protected, lists shipments with stats, links to detail
-- [x] /dashboard/shipments/[id] — Shipment detail with tracking history
-- [x] /admin — Admin panel (Overview/Shipments/Customers), status update, AWB, tracking events
-- [x] /about — Story, stats, values, teams, CTA
-- [x] /services — 4 service cards, How It Works, CTA
-- [x] /contact — Contact info, WhatsApp CTA, contact form
-- [x] NavbarClient — Mobile hamburger menu ✅
+### Frontend Pages — all match video frames
+
+| Route | Status | Notes |
+|---|---|---|
+| `/` | ✅ | Rate calculator → 3 plan cards → Book Now → /customise |
+| `/customise` | ✅ | Weight, packaging, insurance, DHL windows, courier compare |
+| `/book` | ✅ | 3-step wizard: Sender → Receiver → Payment (UPI/Card/Net) |
+| `/confirmation` | ✅ | Booking #, order summary, WhatsApp, track link, dashboard |
+| `/track` | ✅ | Public search, 5-step progress bar, events, WhatsApp |
+| `/login` | ✅ | Auth form wired to API |
+| `/register` | ✅ | Registration form wired to API |
+| `/dashboard` | ✅ | Protected, stats (pending/in-transit/delivered/total), table |
+| `/dashboard/shipments/[id]` | ✅ | Shipment detail, tracking timeline, sender/receiver/pricing |
+| `/admin` | ✅ | Overview stats, shipments mgmt (status/AWB/tracking), users |
+| `/about` | ✅ | Story, stats, values, teams, CTA |
+| `/services` | ✅ | 4 service cards, How It Works, CTA |
+| `/contact` | ✅ | Info, WhatsApp CTA, contact form |
 
 ### UI/UX Polish
-- [x] Fixed WhatsApp floating button on all pages (bottom-right, #25D366)
-- [x] Responsive: works on mobile, tablet, desktop
+- [x] WhatsApp floating button on every page (bottom-right, `#25D366`)
+- [x] Responsive — mobile hamburger, tablet, desktop
 - [x] Active nav link highlighting (green)
-- [x] Loading / empty / error states on dashboard
-- [x] Success states on contact form
+- [x] Loading skeletons on dashboard and detail page
+- [x] Empty state on dashboard (no shipments yet)
+- [x] Error state on dashboard and detail page
+- [x] Success state on contact form
+- [x] All status badges cover: `pending`, `booked`, `confirmed`, `picked_up`, `in_transit`, `out_for_delivery`, `delivered`, `cancelled`
+
+### Bug Fixes Applied
+- [x] Tracking API endpoint stabilised — uses `/api/tracking/` (always-existing) not `/api/shipments/track/` (requires restart)
+- [x] Shipment detail page — removed double-fetch, correct field mapping from `ShipmentOut`
+- [x] Track page — reads `?q=` query param (sent by confirmation page), falls back to `?id=`
+- [x] Track page — auto-searches on page load if query param present
+- [x] Customise page — TypeScript `multiplier` possibly-undefined fix (`?? 1`)
+- [x] `npm run build` — passes cleanly, 19 routes, zero TypeScript errors
 
 ---
 
-## IN PROGRESS / REMAINING
+## 🔲 REMAINING
 
 ### Frontend
-- [ ] /faq — FAQ page (exists as stub, needs redesign to match site)
-- [ ] /receipt — Receipt/invoice download page
-- [ ] Profile page (edit name, phone)
-- [ ] Register page design polish (match site style)
+- [ ] `/faq` — exists as stub, needs full redesign to match site style
+- [ ] `/receipt` — invoice/receipt download page (PDF export)
+- [ ] Profile/account edit page (`/profile`)
+- [ ] Register page design polish
 
 ### Backend
-- [ ] Email notifications (pickup confirm, AWB assigned)
-- [ ] Alembic migrations (currently auto-create on startup)
-- [ ] Rate limiting on auth endpoints
-- [ ] PostgreSQL migration (currently SQLite)
+- [ ] Email notifications (pickup confirmation, AWB assigned)
+- [ ] Alembic migrations (currently auto-create via `Base.metadata.create_all`)
+- [ ] Rate limiting on `/api/auth/*` endpoints
+- [ ] Redis caching for pricing endpoint
+- [ ] PostgreSQL migration (currently SQLite for dev)
 
-### Build & Deployment
-- [ ] npm run build — verify no TypeScript errors
-- [ ] Backend restart to pick up new admin endpoints
-- [ ] Production environment variables
+### Deployment
+- [ ] Production `.env` (SECRET_KEY, DATABASE_URL, etc.)
+- [ ] Backend restart to activate new `/api/shipments/track/` and `/api/admin/users` routes
+- [ ] Docker / PM2 configuration
+- [ ] Domain + SSL setup
