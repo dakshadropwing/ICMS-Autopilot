@@ -3,73 +3,74 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, Package, Clock, AlertTriangle } from 'lucide-react';
+import { Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, Package, Clock, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8081';
 
 const TIME_SLOTS = [
-  { label: '9 AM – 12 PM',  tag: 'Morning' },
+  { label: '9 AM – 12 PM', tag: 'Morning' },
   { label: '12 PM – 3 PM', tag: 'Afternoon' },
   { label: '3 PM – 6 PM',  tag: 'Evening' },
 ];
 
-// ─── Shared input style ────────────────────────────────────────────────────────
+// ─── Shared Styles ────────────────────────────────────────────────────────
+const INPUT = "w-full border-2 border-[#CBD2CB] rounded-xl px-4 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all";
+const LABEL = "block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-2";
 
-const INPUT = "w-full border border-[#E5E8E5] rounded-xl px-4 py-3 text-sm text-[#171A17] bg-[#F8FAF8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent placeholder-[#9CA39C] transition-colors";
-const LABEL = "block text-xs font-bold text-[#6B716B] uppercase tracking-wider mb-1.5";
-
-// ─── Order Summary sidebar ─────────────────────────────────────────────────────
+// ─── Order Summary Sidebar ─────────────────────────────────────────────────────
 
 function OrderSummary({ country, courier, itemType, total, days }: {
   country: string; courier: string; itemType: string; total: number; days: string;
 }) {
   return (
-    <div className="bg-white border border-[#E5E8E5] rounded-2xl p-5 sticky top-24 shadow-sm">
-      <h3 className="text-[10px] font-bold text-[#9CA39C] uppercase tracking-widest mb-4">Order Summary</h3>
+    <div className="bg-white rounded-3xl p-6 shadow-2xl border border-gray-100 sticky top-24">
+      <h3 className="text-[11px] font-extrabold text-[#9CA39C] uppercase tracking-widest mb-6">Booking Summary</h3>
 
-      {/* Route */}
-      <div className="flex items-center gap-2 mb-1">
-        <span className="text-sm font-bold text-[#171A17]">India</span>
-        <ChevronRight size={14} className="text-[#9CA39C]" />
-        <span className="text-sm font-bold text-[#171A17]">{country}</span>
+      <div className="flex items-center gap-3 mb-2">
+        <span className="text-base font-black text-[#171A17]">India</span>
+        <ChevronRight size={16} className="text-[#9CA39C]" strokeWidth={3} />
+        <span className="text-base font-black text-[#171A17]">{country}</span>
       </div>
+      
       {(itemType || courier) && (
-        <p className="text-xs text-[#9CA39C] mb-4">
+        <p className="text-sm font-semibold text-[#565C56] mb-5">
           {itemType}{itemType && courier ? ' · ' : ''}{courier}
         </p>
       )}
 
-      {/* Delivery estimate */}
       {days && (
-        <div className="flex items-center gap-2 bg-[#EAF5EB] rounded-xl px-3 py-2 mb-4">
-          <Clock size={13} className="text-[#2C6E35]" />
-          <span className="text-xs font-semibold text-[#2C6E35]">{days}</span>
+        <div className="flex items-center gap-2 bg-[#EAF5EB] rounded-xl px-4 py-2.5 mb-6">
+          <Clock size={16} className="text-[#2C6E35]" strokeWidth={2.5} />
+          <span className="text-xs font-extrabold text-[#2C6E35]">Estimated: {days}</span>
         </div>
       )}
 
-      {/* Pricing */}
-      <div className="border-t border-[#F0F2F0] pt-4 space-y-2">
-        <div className="flex justify-between text-sm text-[#6B716B]">
+      <div className="border-t-2 border-dashed border-gray-100 pt-5 space-y-3">
+        <div className="flex justify-between text-sm font-bold text-[#6B716B]">
           <span>Shipping charge</span>
-          <span className="font-semibold text-[#171A17]">
+          <span className="text-[#171A17]">
             ₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </span>
         </div>
-        <div className="flex justify-between items-center pt-2 border-t border-[#F0F2F0]">
-          <span className="text-sm font-bold text-[#171A17]">Total payable</span>
-          <span className="text-xl font-extrabold text-[#2C6E35]">
+        <div className="flex justify-between items-center pt-3 border-t-2 border-dashed border-gray-100">
+          <span className="text-sm font-black text-[#171A17] uppercase tracking-wider">Total Payable</span>
+          <span className="text-2xl font-black text-[#2C6E35]">
             ₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </span>
         </div>
       </div>
 
-      {/* Assurance */}
-      <div className="mt-4 pt-4 border-t border-[#F0F2F0] space-y-2">
-        {['Secure & encrypted payment', 'Real-time tracking included', 'Door-to-door pickup'].map(t => (
-          <div key={t} className="flex items-center gap-2 text-xs text-[#9CA39C]">
-            <Check size={11} className="text-[#2C6E35] shrink-0" strokeWidth={2.5} />
+      <div className="mt-6 pt-5 border-t border-gray-100 space-y-2.5">
+        {[
+          '100% Secure & Encrypted Payment', 
+          'Real-time Live Tracking', 
+          'Free Door-to-Door Pickup'
+        ].map(t => (
+          <div key={t} className="flex items-center gap-2.5 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">
+            <ShieldCheck size={14} className="text-[#2C6E35] shrink-0" strokeWidth={2.5} />
             {t}
           </div>
         ))}
@@ -78,41 +79,49 @@ function OrderSummary({ country, courier, itemType, total, days }: {
   );
 }
 
-// ─── Step indicator ────────────────────────────────────────────────────────────
+// ─── Step Indicator ────────────────────────────────────────────────────────────
 
 const STEPS = [
-  { label: 'Sender',   Icon: User },
+  { label: 'Sender', Icon: User },
   { label: 'Receiver', Icon: MapPin },
-  { label: 'Payment',  Icon: CreditCard },
+  { label: 'Payment', Icon: CreditCard },
 ];
 
 function StepBar({ currentStep }: { currentStep: number }) {
   return (
-    <div className="bg-white border-b border-[#E5E8E5]">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4">
-        <div className="flex items-center">
+    <div className="bg-white border-b border-gray-100 pt-8 pb-4 sticky top-[66px] z-40 shadow-sm">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between sm:justify-start">
           {STEPS.map((step, i) => {
-            const num     = i + 1;
-            const done    = num < currentStep;
-            const active  = num === currentStep;
+            const num = i + 1;
+            const done = num < currentStep;
+            const active = num === currentStep;
             return (
               <React.Fragment key={step.label}>
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
-                    done   ? 'bg-[#2C6E35] text-white' :
-                    active ? 'bg-[#1A4A22] text-white ring-4 ring-[#EAF5EB]' :
-                             'bg-[#F8FAF8] border border-[#E5E8E5] text-[#9CA39C]'
-                  }`}>
-                    {done ? <Check size={14} strokeWidth={2.5} /> : num}
-                  </div>
-                  <span className={`text-sm font-semibold hidden sm:block ${
-                    active ? 'text-[#171A17]' : done ? 'text-[#2C6E35]' : 'text-[#9CA39C]'
+                <div className="flex items-center gap-3">
+                  <motion.div 
+                    initial={false}
+                    animate={{ 
+                      scale: active ? 1.1 : 1,
+                      backgroundColor: done ? '#2C6E35' : active ? '#1A4A22' : '#F9FBF9',
+                      borderColor: done || active ? 'transparent' : '#CBD2CB'
+                    }}
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black transition-all border-2 ${
+                      done || active ? 'text-white' : 'text-gray-400'
+                    } ${active ? 'shadow-lg shadow-green-900/20' : ''}`}
+                  >
+                    {done ? <Check size={18} strokeWidth={3} /> : num}
+                  </motion.div>
+                  <span className={`text-sm font-black tracking-wide hidden sm:block ${
+                    active ? 'text-[#171A17]' : done ? 'text-[#2C6E35]' : 'text-gray-400'
                   }`}>
                     {step.label}
                   </span>
                 </div>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-0.5 mx-3 ${i + 1 < currentStep ? 'bg-[#2C6E35]' : 'bg-[#E5E8E5]'}`} />
+                  <div className={`flex-1 h-1 mx-4 sm:mx-6 rounded-full transition-colors ${
+                    i + 1 < currentStep ? 'bg-[#2C6E35]' : 'bg-gray-100'
+                  }`} />
                 )}
               </React.Fragment>
             );
@@ -123,48 +132,53 @@ function StepBar({ currentStep }: { currentStep: number }) {
   );
 }
 
-// ─── Section card wrapper ──────────────────────────────────────────────────────
+// ─── Section Card Wrapper ──────────────────────────────────────────────────────
 
 function SectionCard({ title, subtitle, icon: Icon, children }: {
   title: string; subtitle: string; icon: React.ElementType; children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-[#E5E8E5] shadow-sm mb-6">
-      <div className="px-6 py-5 border-b border-[#F0F2F0] flex items-center gap-3">
-        <div className="w-9 h-9 bg-[#EAF5EB] rounded-xl flex items-center justify-center shrink-0">
-          <Icon size={18} className="text-[#2C6E35]" strokeWidth={1.8} />
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -10 }}
+      className="bg-white rounded-3xl shadow-xl border border-gray-100 mb-8 overflow-hidden"
+    >
+      <div className="px-6 sm:px-8 py-6 bg-[#F9FBF9] border-b border-gray-100 flex items-center gap-4">
+        <div className="w-12 h-12 bg-white shadow-sm border border-gray-100 rounded-xl flex items-center justify-center shrink-0">
+          <Icon size={24} className="text-[#2C6E35]" strokeWidth={2} />
         </div>
         <div>
-          <h2 className="font-bold text-[#171A17] text-sm">{title}</h2>
-          <p className="text-xs text-[#9CA39C]">{subtitle}</p>
+          <h2 className="font-black text-[#171A17] text-lg tracking-tight">{title}</h2>
+          <p className="text-xs font-semibold text-[#565C56] mt-0.5">{subtitle}</p>
         </div>
       </div>
-      <div className="p-6">
+      <div className="p-6 sm:p-8">
         {children}
       </div>
-    </div>
+    </motion.div>
   );
 }
 
-// ─── Main book content ─────────────────────────────────────────────────────────
+// ─── Main Book Content ─────────────────────────────────────────────────────────
 
 function BookContent() {
-  const params    = useSearchParams();
-  const router    = useRouter();
+  const params = useSearchParams();
+  const router = useRouter();
   const { isLoggedIn } = useAuth();
 
-  const planParam     = params.get('plan') ?? '';
-  const courierParam  = params.get('courier') ?? 'DHL Express';
-  const serviceParam  = params.get('service') ?? '';
-  const countryParam  = params.get('country') ?? 'United States';
-  const weightParam   = parseFloat(params.get('weight') ?? '2');
-  const totalParam    = parseFloat(params.get('total') ?? '0');
-  const daysParam     = params.get('days') ?? '';
+  const planParam = params.get('plan') ?? '';
+  const courierParam = params.get('courier') ?? 'DHL Express';
+  const serviceParam = params.get('service') ?? '';
+  const countryParam = params.get('country') ?? 'United States';
+  const weightParam = parseFloat(params.get('weight') ?? '2');
+  const totalParam = parseFloat(params.get('total') ?? '0');
+  const daysParam = params.get('days') ?? '';
   const itemTypeParam = params.get('itemType') ?? '';
 
-  const [step, setStep]           = useState(1);
+  const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError]         = useState('');
+  const [error, setError] = useState('');
 
   const [sender, setSender] = useState({
     full_name: '', phone: '', email: '', pincode: '', address1: '',
@@ -228,288 +242,283 @@ function BookContent() {
     <button
       onClick={handlePayAndBook}
       disabled={submitting}
-      className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
+      className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-4 rounded-xl font-black text-base flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl mt-4"
     >
-      {submitting ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
-      {submitting ? 'Processing…' : `Confirm & Pay ₹${totalParam.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+      {submitting ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
+      {submitting ? 'Processing Secure Payment…' : `Confirm & Pay ₹${totalParam.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
     </button>
   );
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8]">
+    <div className="min-h-screen bg-white">
       <WhatsAppButton />
       <StepBar currentStep={step} />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
 
-        {/* Auth / error banners */}
         {!isLoggedIn && (
-          <div className="mb-6 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm flex items-start gap-3">
-            <AlertTriangle size={16} className="mt-0.5 shrink-0" strokeWidth={2} />
-            <p>
-              You need to{' '}
-              <Link href="/login" className="font-bold underline">sign in</Link>
-              {' '}or{' '}
-              <Link href="/register" className="font-bold underline">create a free account</Link>
-              {' '}to complete your booking.
-            </p>
-          </div>
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 bg-amber-50 border-2 border-amber-200 text-amber-900 rounded-2xl p-5 flex items-start gap-3 shadow-sm">
+            <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-600" strokeWidth={2.5} />
+            <div>
+              <p className="font-bold text-sm">Action Required: Authentication</p>
+              <p className="text-sm font-medium mt-1">
+                You need to <Link href="/login" className="font-black underline decoration-2 underline-offset-2">sign in</Link> or <Link href="/register" className="font-black underline decoration-2 underline-offset-2">create a free account</Link> to complete this booking securely.
+              </p>
+            </div>
+          </motion.div>
         )}
+
         {error && (
-          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 text-sm">
+          <div className="mb-8 bg-red-50 border-2 border-red-200 text-red-800 rounded-2xl p-5 text-sm font-bold flex items-start gap-3">
+            <ShieldCheck size={20} className="text-red-600 shrink-0 mt-0.5" />
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12">
           <div className="lg:col-span-2">
+            
+            <AnimatePresence mode="wait">
+              {/* ── STEP 1: SENDER ──────────────────────────────────────────── */}
+              {step === 1 && (
+                <form key="step1" onSubmit={handleSenderNext}>
+                  <SectionCard title="Sender Details" subtitle="Where should we pick up your package?" icon={User}>
+                    <div className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <label className={LABEL}>Full Name *</label>
+                          <input required value={sender.full_name} onChange={e => setS('full_name', e.target.value)} className={INPUT} placeholder="Your full name" />
+                        </div>
+                        <div>
+                          <label className={LABEL}>Mobile Number *</label>
+                          <div className="flex shadow-sm rounded-xl">
+                            <span className="border-2 border-r-0 border-[#CBD2CB] bg-[#EAF5EB] px-4 py-3.5 text-sm rounded-l-xl text-[#2C6E35] font-black">+91</span>
+                            <input required value={sender.phone} onChange={e => setS('phone', e.target.value)} className="flex-1 border-2 border-[#CBD2CB] rounded-r-xl px-4 py-3.5 text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35]" placeholder="10-digit mobile" />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <label className={LABEL}>Email <span className="text-gray-400 font-semibold normal-case tracking-normal">(optional)</span></label>
+                          <input type="email" value={sender.email} onChange={e => setS('email', e.target.value)} className={INPUT} placeholder="email@example.com" />
+                        </div>
+                        <div>
+                          <label className={LABEL}>Pickup Pincode *</label>
+                          <input required value={sender.pincode} onChange={e => setS('pincode', e.target.value)} className={INPUT} placeholder="6-digit pincode" maxLength={6} />
+                        </div>
+                      </div>
+                      <div>
+                        <label className={LABEL}>Address Line 1 *</label>
+                        <input required value={sender.address1} onChange={e => setS('address1', e.target.value)} className={INPUT} placeholder="House no., Building, Street" />
+                      </div>
+                      <div>
+                        <label className={LABEL}>Address Line 2 <span className="text-gray-400 font-semibold normal-case tracking-normal">(optional)</span></label>
+                        <input value={sender.address2} onChange={e => setS('address2', e.target.value)} className={INPUT} placeholder="Area, Locality" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-6">
+                        <div>
+                          <label className={LABEL}>City *</label>
+                          <input required value={sender.city} onChange={e => setS('city', e.target.value)} className={INPUT} placeholder="e.g. Chennai" />
+                        </div>
+                        <div>
+                          <label className={LABEL}>State *</label>
+                          <input required value={sender.state} onChange={e => setS('state', e.target.value)} className={INPUT} placeholder="e.g. Tamil Nadu" />
+                        </div>
+                      </div>
 
-            {/* ── STEP 1: SENDER ──────────────────────────────────────────── */}
-            {step === 1 && (
-              <form onSubmit={handleSenderNext}>
-                <SectionCard title="Sender Details" subtitle="Where should we pick up your package?" icon={User}>
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Pickup Schedule */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t-2 border-dashed border-gray-100 mt-2">
+                        <div>
+                          <label className={LABEL}>Pickup Date *</label>
+                          <input
+                            required type="date"
+                            value={sender.pickup_date}
+                            min={new Date().toISOString().split('T')[0]}
+                            onChange={e => setS('pickup_date', e.target.value)}
+                            className={INPUT}
+                          />
+                        </div>
+                        <div>
+                          <label className={LABEL}>Preferred Time Slot *</label>
+                          <div className="flex gap-2">
+                            {TIME_SLOTS.map(slot => (
+                              <button
+                                key={slot.label} type="button"
+                                onClick={() => setS('pickup_slot', slot.label)}
+                                className={`flex-1 py-3 rounded-xl text-xs font-black border-2 transition-all ${
+                                  sender.pickup_slot === slot.label
+                                    ? 'border-[#2C6E35] bg-[#2C6E35] text-white shadow-md'
+                                    : 'border-[#CBD2CB] text-[#565C56] hover:border-[#2C6E35] bg-[#F9FBF9]'
+                                }`}
+                              >
+                                {slot.tag}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="text-[10px] font-bold text-gray-400 mt-2 uppercase tracking-wider">{sender.pickup_slot}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </SectionCard>
+
+                  <div className="flex justify-between items-center">
+                    <Link href="/customise" className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
+                      <ArrowLeft size={16} strokeWidth={2.5} /> Back to Calculator
+                    </Link>
+                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-black text-sm transition-all shadow-lg hover:shadow-xl">
+                      Next Step <ChevronRight size={18} strokeWidth={3} />
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* ── STEP 2: RECEIVER ────────────────────────────────────────── */}
+              {step === 2 && (
+                <form key="step2" onSubmit={handleReceiverNext}>
+                  <SectionCard title="Receiver Details" subtitle="Where should we deliver your package?" icon={MapPin}>
+                    <div className="space-y-6">
                       <div>
                         <label className={LABEL}>Full Name *</label>
-                        <input required value={sender.full_name} onChange={e => setS('full_name', e.target.value)} className={INPUT} placeholder="Your full name" />
+                        <input required value={receiver.full_name} onChange={e => setR('full_name', e.target.value)} className={INPUT} placeholder="Receiver's full name" />
                       </div>
-                      <div>
-                        <label className={LABEL}>Mobile Number *</label>
-                        <div className="flex">
-                          <span className="border border-r-0 border-[#E5E8E5] bg-[#F8FAF8] px-3 py-3 text-sm rounded-l-xl text-[#6B716B] font-medium">+91</span>
-                          <input required value={sender.phone} onChange={e => setS('phone', e.target.value)} className="flex-1 border border-[#E5E8E5] rounded-r-xl px-4 py-3 text-sm bg-[#F8FAF8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-[#171A17] placeholder-[#9CA39C]" placeholder="10-digit mobile" />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className={LABEL}>Email <span className="text-[#9CA39C] font-normal normal-case">(optional)</span></label>
-                        <input type="email" value={sender.email} onChange={e => setS('email', e.target.value)} className={INPUT} placeholder="email@example.com" />
-                      </div>
-                      <div>
-                        <label className={LABEL}>Pickup Pincode *</label>
-                        <input required value={sender.pincode} onChange={e => setS('pincode', e.target.value)} className={INPUT} placeholder="6-digit pincode" maxLength={6} />
-                      </div>
-                    </div>
-                    <div>
-                      <label className={LABEL}>Address Line 1 *</label>
-                      <input required value={sender.address1} onChange={e => setS('address1', e.target.value)} className={INPUT} placeholder="House no., Building, Street" />
-                    </div>
-                    <div>
-                      <label className={LABEL}>Address Line 2 <span className="text-[#9CA39C] font-normal normal-case">(optional)</span></label>
-                      <input value={sender.address2} onChange={e => setS('address2', e.target.value)} className={INPUT} placeholder="Area, Locality" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className={LABEL}>City</label>
-                        <input value={sender.city} onChange={e => setS('city', e.target.value)} className={INPUT} placeholder="Chennai" />
-                      </div>
-                      <div>
-                        <label className={LABEL}>State</label>
-                        <input value={sender.state} onChange={e => setS('state', e.target.value)} className={INPUT} placeholder="Tamil Nadu" />
-                      </div>
-                    </div>
-
-                    {/* Pickup schedule */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#F0F2F0]">
-                      <div>
-                        <label className={LABEL}>Pickup Date *</label>
-                        <input
-                          required type="date"
-                          value={sender.pickup_date}
-                          min={new Date().toISOString().split('T')[0]}
-                          onChange={e => setS('pickup_date', e.target.value)}
-                          className={INPUT}
-                        />
-                      </div>
-                      <div>
-                        <label className={LABEL}>Preferred Time Slot *</label>
-                        <div className="flex gap-2">
-                          {TIME_SLOTS.map(slot => (
-                            <button
-                              key={slot.label} type="button"
-                              onClick={() => setS('pickup_slot', slot.label)}
-                              className={`flex-1 py-2.5 rounded-xl text-xs font-semibold border-2 transition-all ${
-                                sender.pickup_slot === slot.label
-                                  ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35]'
-                                  : 'border-[#E5E8E5] text-[#6B716B] hover:border-[#D0D5D0]'
-                              }`}
-                            >
-                              {slot.tag}
-                            </button>
-                          ))}
-                        </div>
-                        <p className="text-[10px] text-[#9CA39C] mt-1.5">{sender.pickup_slot}</p>
-                      </div>
-                    </div>
-                  </div>
-                </SectionCard>
-
-                <div className="flex justify-between items-center">
-                  <Link href="/customise" className="flex items-center gap-1.5 text-sm text-[#6B716B] hover:text-[#171A17] transition-colors">
-                    <ArrowLeft size={14} /> Back to customise
-                  </Link>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-8 py-3 rounded-xl font-semibold text-sm transition-colors shadow-sm"
-                  >
-                    Continue <ChevronRight size={16} />
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* ── STEP 2: RECEIVER ────────────────────────────────────────── */}
-            {step === 2 && (
-              <form onSubmit={handleReceiverNext}>
-                <SectionCard title="Receiver Details" subtitle="Where should we deliver your package?" icon={MapPin}>
-                  <div className="space-y-4">
-                    <div>
-                      <label className={LABEL}>Full Name *</label>
-                      <input required value={receiver.full_name} onChange={e => setR('full_name', e.target.value)} className={INPUT} placeholder="Receiver's full name" />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className={LABEL}>Mobile Number *</label>
-                        <input required value={receiver.phone} onChange={e => setR('phone', e.target.value)} className={INPUT} placeholder="International format" />
-                      </div>
-                      <div>
-                        <label className={LABEL}>Email <span className="text-[#9CA39C] font-normal normal-case">(optional)</span></label>
-                        <input type="email" value={receiver.email} onChange={e => setR('email', e.target.value)} className={INPUT} placeholder="receiver@example.com" />
-                      </div>
-                    </div>
-                    <div>
-                      <label className={LABEL}>Delivery Address *</label>
-                      <textarea
-                        required value={receiver.address}
-                        onChange={e => setR('address', e.target.value)}
-                        rows={3}
-                        className="w-full border border-[#E5E8E5] rounded-xl px-4 py-3 text-sm text-[#171A17] bg-[#F8FAF8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent placeholder-[#9CA39C] resize-none transition-colors"
-                        placeholder="Full delivery address — apartment, street, area"
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div>
-                        <label className={LABEL}>City *</label>
-                        <input required value={receiver.city} onChange={e => setR('city', e.target.value)} className={INPUT} placeholder="City" />
-                      </div>
-                      <div>
-                        <label className={LABEL}>State / Province *</label>
-                        <input required value={receiver.state} onChange={e => setR('state', e.target.value)} className={INPUT} placeholder="State or Province" />
-                      </div>
-                      <div>
-                        <label className={LABEL}>Postal / ZIP Code *</label>
-                        <input required value={receiver.postal_code} onChange={e => setR('postal_code', e.target.value)} className={INPUT} placeholder="ZIP Code" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 bg-[#F8FAF8] border border-[#E5E8E5] rounded-xl p-3 text-xs text-[#6B716B]">
-                      <Package size={14} className="text-[#9CA39C] shrink-0" />
-                      Shipping to <span className="font-semibold text-[#171A17] ml-1">{countryParam}</span>
-                    </div>
-                  </div>
-                </SectionCard>
-
-                <div className="flex justify-between items-center">
-                  <button type="button" onClick={() => setStep(1)} className="flex items-center gap-1.5 text-sm text-[#6B716B] hover:text-[#171A17] transition-colors">
-                    <ArrowLeft size={14} /> Previous step
-                  </button>
-                  <button type="submit" className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-8 py-3 rounded-xl font-semibold text-sm transition-colors shadow-sm">
-                    Continue <ChevronRight size={16} />
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* ── STEP 3: PAYMENT ─────────────────────────────────────────── */}
-            {step === 3 && (
-              <div>
-                <SectionCard title="Payment Method" subtitle="Your payment is 100% secure and encrypted." icon={CreditCard}>
-                  {/* Payment method tabs */}
-                  <div className="flex gap-2 mb-6">
-                    {[
-                      { id: 'UPI',  label: 'UPI' },
-                      { id: 'CARD', label: 'Credit / Debit Card' },
-                      { id: 'NET',  label: 'Net Banking' },
-                    ].map(m => (
-                      <button
-                        key={m.id}
-                        onClick={() => setPaymentMethod(m.id)}
-                        className={`px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all ${
-                          paymentMethod === m.id
-                            ? 'border-[#2C6E35] text-[#2C6E35] bg-[#EAF5EB]'
-                            : 'border-[#E5E8E5] text-[#6B716B] hover:border-[#D0D5D0]'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* UPI */}
-                  {paymentMethod === 'UPI' && (
-                    <div className="max-w-sm space-y-4">
-                      <div>
-                        <label className={LABEL}>UPI ID *</label>
-                        <input
-                          value={upiId}
-                          onChange={e => setUpiId(e.target.value)}
-                          placeholder="yourname@upi"
-                          className={INPUT}
-                        />
-                      </div>
-                      {payBtn}
-                    </div>
-                  )}
-
-                  {/* Card */}
-                  {paymentMethod === 'CARD' && (
-                    <div className="max-w-sm space-y-4">
-                      <div>
-                        <label className={LABEL}>Card Number</label>
-                        <input placeholder="1234 5678 9012 3456" className={INPUT} />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                          <label className={LABEL}>Expiry</label>
-                          <input placeholder="MM / YY" className={INPUT} />
+                          <label className={LABEL}>Mobile Number *</label>
+                          <input required value={receiver.phone} onChange={e => setR('phone', e.target.value)} className={INPUT} placeholder="International format e.g. +1..." />
                         </div>
                         <div>
-                          <label className={LABEL}>CVV</label>
-                          <input placeholder="•••" className={INPUT} />
+                          <label className={LABEL}>Email <span className="text-gray-400 font-semibold normal-case tracking-normal">(optional)</span></label>
+                          <input type="email" value={receiver.email} onChange={e => setR('email', e.target.value)} className={INPUT} placeholder="receiver@example.com" />
                         </div>
                       </div>
-                      {payBtn}
-                    </div>
-                  )}
-
-                  {/* Net Banking */}
-                  {paymentMethod === 'NET' && (
-                    <div className="max-w-sm space-y-4">
                       <div>
-                        <label className={LABEL}>Select Bank</label>
-                        <select className={INPUT}>
-                          <option value="">Choose your bank</option>
-                          {['SBI', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra'].map(b => (
-                            <option key={b}>{b}</option>
-                          ))}
-                        </select>
+                        <label className={LABEL}>Delivery Address *</label>
+                        <textarea
+                          required value={receiver.address}
+                          onChange={e => setR('address', e.target.value)}
+                          rows={3}
+                          className="w-full border-2 border-[#CBD2CB] rounded-xl px-4 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all resize-none"
+                          placeholder="Full delivery address — apartment, street, area"
+                        />
                       </div>
-                      {payBtn}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                          <label className={LABEL}>City *</label>
+                          <input required value={receiver.city} onChange={e => setR('city', e.target.value)} className={INPUT} placeholder="City" />
+                        </div>
+                        <div>
+                          <label className={LABEL}>State / Province *</label>
+                          <input required value={receiver.state} onChange={e => setR('state', e.target.value)} className={INPUT} placeholder="State or Province" />
+                        </div>
+                        <div>
+                          <label className={LABEL}>Postal / ZIP Code *</label>
+                          <input required value={receiver.postal_code} onChange={e => setR('postal_code', e.target.value)} className={INPUT} placeholder="ZIP Code" />
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-center gap-3 bg-[#171A17] text-white rounded-xl p-4 text-sm font-bold shadow-md">
+                        <Package size={18} className="text-[#84E184]" />
+                        Shipping destination: <span className="text-[#84E184]">{countryParam}</span>
+                      </div>
                     </div>
-                  )}
-                </SectionCard>
+                  </SectionCard>
 
-                <div className="flex justify-between items-center">
-                  <button onClick={() => setStep(2)} className="flex items-center gap-1.5 text-sm text-[#6B716B] hover:text-[#171A17] transition-colors">
-                    <ArrowLeft size={14} /> Previous step
-                  </button>
+                  <div className="flex justify-between items-center">
+                    <button type="button" onClick={() => setStep(1)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
+                      <ArrowLeft size={16} strokeWidth={2.5} /> Previous Step
+                    </button>
+                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-black text-sm transition-all shadow-lg hover:shadow-xl">
+                      Proceed to Payment <ChevronRight size={18} strokeWidth={3} />
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* ── STEP 3: PAYMENT ─────────────────────────────────────────── */}
+              {step === 3 && (
+                <div key="step3">
+                  <SectionCard title="Secure Checkout" subtitle="Your payment is 256-bit encrypted and completely secure." icon={CreditCard}>
+                    
+                    <div className="flex gap-3 mb-8 bg-[#F9FBF9] p-2 rounded-2xl border border-gray-100">
+                      {[
+                        { id: 'UPI',  label: 'UPI' },
+                        { id: 'CARD', label: 'Card' },
+                        { id: 'NET',  label: 'Net Banking' },
+                      ].map(m => (
+                        <button
+                          key={m.id}
+                          onClick={() => setPaymentMethod(m.id)}
+                          className={`flex-1 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                            paymentMethod === m.id
+                              ? 'bg-white text-[#2C6E35] shadow-sm border border-gray-100'
+                              : 'text-gray-500 hover:bg-gray-100'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {paymentMethod === 'UPI' && (
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+                        <div>
+                          <label className={LABEL}>UPI ID *</label>
+                          <input
+                            value={upiId}
+                            onChange={e => setUpiId(e.target.value)}
+                            placeholder="yourname@upi"
+                            className={INPUT}
+                          />
+                        </div>
+                        {payBtn}
+                      </motion.div>
+                    )}
+
+                    {paymentMethod === 'CARD' && (
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-5">
+                        <div>
+                          <label className={LABEL}>Card Number *</label>
+                          <input placeholder="1234 5678 9012 3456" className={INPUT} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-5">
+                          <div>
+                            <label className={LABEL}>Expiry (MM/YY) *</label>
+                            <input placeholder="MM / YY" className={INPUT} />
+                          </div>
+                          <div>
+                            <label className={LABEL}>CVV *</label>
+                            <input placeholder="•••" type="password" maxLength={4} className={INPUT} />
+                          </div>
+                        </div>
+                        {payBtn}
+                      </motion.div>
+                    )}
+
+                    {paymentMethod === 'NET' && (
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+                        <div>
+                          <label className={LABEL}>Select Bank *</label>
+                          <select className={INPUT}>
+                            <option value="">Choose your bank</option>
+                            {['SBI', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra'].map(b => (
+                              <option key={b} value={b}>{b}</option>
+                            ))}
+                          </select>
+                        </div>
+                        {payBtn}
+                      </motion.div>
+                    )}
+                  </SectionCard>
+
+                  <div className="flex justify-between items-center">
+                    <button onClick={() => setStep(2)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
+                      <ArrowLeft size={16} strokeWidth={2.5} /> Previous Step
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </AnimatePresence>
           </div>
 
-          {/* Sidebar */}
           <div className="lg:col-span-1">
             <OrderSummary
               country={countryParam}
@@ -528,8 +537,8 @@ function BookContent() {
 export default function BookPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAF8]">
-        <Loader2 size={24} className="animate-spin text-[#2C6E35]" />
+      <div className="min-h-screen flex items-center justify-center bg-white">
+        <Loader2 size={32} className="animate-spin text-[#2C6E35]" />
       </div>
     }>
       <BookContent />

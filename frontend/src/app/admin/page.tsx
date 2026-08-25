@@ -1465,67 +1465,73 @@ export default function AdminPage() {
       )}
 
       {/* Sidebar */}
-      <aside className={`fixed top-0 left-0 h-full z-40 w-64 bg-[#2C6E35] flex flex-col transition-transform duration-200 ease-in-out
+      <aside className={`fixed top-0 left-0 h-full z-40 w-72 bg-[#171A17] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] shadow-2xl
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 lg:static lg:flex`}>
         {/* Brand */}
-        <div className="px-5 py-5 border-b border-white/10">
+        <div className="px-6 py-6 border-b border-white/5">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
-              <Package size={18} className="text-white" />
+            <div className="w-10 h-10 bg-gradient-to-br from-[#2C6E35] to-[#1A4A22] rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-green-900/20">
+              <Package size={20} className="text-white" strokeWidth={2.5} />
             </div>
             <div>
-              <div className="text-white font-bold text-sm leading-none">UniEx Admin</div>
-              <div className="text-white/50 text-xs mt-0.5">{roleTitle} Panel</div>
+              <div className="text-white font-black text-base tracking-wide leading-none">UniEx Portal</div>
+              <div className="text-[#84E184] font-bold text-[10px] mt-1 uppercase tracking-widest">{roleTitle} Panel</div>
             </div>
           </div>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto custom-scrollbar">
           {visibleNavItems.map((item) => (
             <button key={item.id} onClick={() => { setActiveSection(item.id); setSidebarOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left
-                ${activeSection === item.id ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>
-              {item.icon}
+              className={`w-full flex items-center space-x-4 px-4 py-3 rounded-xl text-sm transition-all text-left group
+                ${activeSection === item.id 
+                  ? 'bg-white/10 text-white shadow-sm ring-1 ring-white/10' 
+                  : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}>
+              <div className={`${activeSection === item.id ? 'text-[#84E184]' : 'text-gray-500 group-hover:text-gray-300'} transition-colors`}>
+                 {item.icon}
+              </div>
               <div>
-                <div>{item.label}</div>
-                <div className="text-xs text-white/40">{item.description}</div>
+                <div className="font-black tracking-wide">{item.label}</div>
+                <div className={`text-[10px] uppercase tracking-wider font-bold mt-0.5 ${activeSection === item.id ? 'text-gray-300' : 'text-gray-600'}`}>
+                  {item.description}
+                </div>
               </div>
             </button>
           ))}
         </nav>
 
         {/* User + logout */}
-        <div className="px-4 py-4 border-t border-white/10">
-          <div className="flex items-center space-x-3 mb-3">
-            <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+        <div className="px-6 py-6 border-t border-white/5">
+          <div className="flex items-center space-x-3 mb-4">
+            <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center text-white text-sm font-black flex-shrink-0 shadow-inner">
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
             <div className="min-w-0">
-              <div className="text-white text-xs font-semibold truncate">{user?.full_name ?? user?.email}</div>
-              <div className="text-white/50 text-xs truncate">{user?.email}</div>
+              <div className="text-white text-sm font-black truncate">{user?.full_name ?? user?.email}</div>
+              <div className="text-gray-400 text-[10px] uppercase tracking-wider font-bold truncate">{user?.email}</div>
             </div>
           </div>
           <div className="flex items-center justify-between">
             <RoleBadge role={user?.role ?? ''} />
-            <button onClick={logout} className="text-white/60 hover:text-white text-xs px-2 py-1 rounded transition-colors">Sign out</button>
+            <button onClick={logout} className="text-gray-400 hover:text-white text-xs font-bold uppercase tracking-wider px-2 py-1 rounded transition-colors">Sign out</button>
           </div>
         </div>
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 bg-[#F9FBF9]">
         {/* Top bar */}
-        <header className="bg-white border-b border-gray-100 shadow-sm px-4 sm:px-6 py-4 flex items-center justify-between sticky top-0 z-20">
-          <div className="flex items-center space-x-3">
-            <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-500 hover:text-gray-700 transition-colors">
-              <Menu size={22} />
+        <header className="bg-white border-b border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.02)] px-6 lg:px-10 py-5 flex items-center justify-between sticky top-0 z-20">
+          <div className="flex items-center space-x-4">
+            <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-500 hover:text-[#171A17] transition-colors">
+              <Menu size={24} />
             </button>
             <div>
-              <h1 className="text-lg font-bold text-gray-900">
+              <h1 className="text-2xl font-black text-[#171A17] tracking-tight">
                 {ALL_NAV_ITEMS.find((n) => n.id === activeSection)?.label}
               </h1>
-              <p className="text-xs text-gray-400 hidden sm:block">UniEx ICMS — {roleTitle}</p>
+              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest hidden sm:block mt-0.5">UniEx Secure Portal — {roleTitle}</p>
             </div>
           </div>
           <div className="flex items-center space-x-3">

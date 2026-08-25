@@ -13,6 +13,10 @@ from app.services.pricing_data import (
     FEDEX_PER_KG, FEDEX_FUEL_SURCHARGE_RATE,
     ATLANTIC_RATES, ATLANTIC_SERVICE_NAME, ATLANTIC_ESTIMATED_DAYS,
     ATLANTIC_MIN_WEIGHT_KG,
+    UPS_SERVICE_NAME, UPS_ESTIMATED_DAYS, UPS_FUEL_SURCHARGE_RATE,
+    UPS_ZONE_MAP, UPS_PACKAGE_RATES, UPS_PER_KG_ABOVE_20,
+    ARAMEX_SERVICE_NAME, ARAMEX_ESTIMATED_DAYS, ARAMEX_FUEL_SURCHARGE_RATE,
+    ARAMEX_ZONE_MAP, ARAMEX_PACKAGE_RATES, ARAMEX_PER_KG_ABOVE_20,
 )
 
 GST_RATE = 0.18
@@ -194,6 +198,81 @@ def _atlantic_option(country_key: str, chargeable: float, actual_w: float, vol_w
     )
 
 
+# ── UPS lookup ────────────────────────────────────────────────────────────────
+
+def _ups_rate(country_key: str, chargeable: float) -> Optional[float]:
+    zone = UPS_ZONE_MAP.get(country_key)
+    if zone is None:
+        return None
+    zi = zone - 1
+    if chargeable <= 20.0:
+        keys = sorted(UPS_PACKAGE_RATES.keys())
+        billed = min(k for k in keys if k >= chargeable) if chargeable <= 20.0 else 20.0
+        row = UPS_PACKAGE_RATES.get(billed)
+        if row is None:
+            return None
+        return row[zi]
+    else:
+        base_20 = UPS_PACKAGE_RATES[20.0][zi]
+        extra_kg = math.ceil(chargeable) - 20
+        return base_20 + extra_kg * UPS_PER_KG_ABOVE_20[zi]
+
+
+def _ups_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+    base = _ups_rate(country_key, chargeable)
+    if base is None:
+        return None
+    fuel = round(base * UPS_FUEL_SURCHARGE_RATE, 2)
+    return _build_option(
+        courier_name="UPS",
+        service_name=UPS_SERVICE_NAME,
+        estimated_days=UPS_ESTIMATED_DAYS,
+        freight=base,
+        fuel_surcharge=fuel,
+        actual_weight=actual_w,
+        vol_weight=vol_w,
+        chargeable=chargeable,
+    )
+
+
+# ── Aramex lookup ──────────────────────────────────────────────────────────────
+
+def _aramex_rate(country_key: str, chargeable: float) -> Optional[float]:
+    zone = ARAMEX_ZONE_MAP.get(country_key)
+    if zone is None:
+        return None
+    zi = zone - 1
+    if chargeable <= 20.0:
+        keys = sorted(ARAMEX_PACKAGE_RATES.keys())
+        billed = min(k for k in keys if k >= chargeable) if chargeable <= 20.0 else 20.0
+        row = ARAMEX_PACKAGE_RATES.get(billed)
+        if row is None:
+            return None
+        return row[zi]
+    else:
+        base_20 = ARAMEX_PACKAGE_RATES[20.0][zi]
+        extra_kg = math.ceil(chargeable) - 20
+        return base_20 + extra_kg * ARAMEX_PER_KG_ABOVE_20[zi]
+
+
+def _aramex_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+    base = _aramex_rate(country_key, chargeable)
+    if base is None:
+        return None
+    fuel = round(base * ARAMEX_FUEL_SURCHARGE_RATE, 2)
+    return _build_option(
+        courier_name="Aramex",
+        service_name=ARAMEX_SERVICE_NAME,
+        estimated_days=ARAMEX_ESTIMATED_DAYS,
+        freight=base,
+        fuel_surcharge=fuel,
+        actual_weight=actual_w,
+        vol_weight=vol_w,
+        chargeable=chargeable,
+    )
+
+
+
 # ── Main entry point ──────────────────────────────────────────────────────────
 
 def calculate_pricing(req: PricingRequest) -> PricingResponse:
@@ -215,6 +294,14 @@ def calculate_pricing(req: PricingRequest) -> PricingResponse:
     fedex = _fedex_option(country_key, chargeable, req.actual_weight, vol_weight)
     if fedex:
         options.append(fedex)
+
+    ups = _ups_option(country_key, chargeable, req.actual_weight, vol_weight)
+    if ups:
+        options.append(ups)
+
+    aramex = _aramex_option(country_key, chargeable, req.actual_weight, vol_weight)
+    if aramex:
+        options.append(aramex)
 
     atlantic = _atlantic_option(country_key, chargeable, req.actual_weight, vol_weight)
     if atlantic:

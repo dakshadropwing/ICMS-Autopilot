@@ -406,3 +406,66 @@ ATLANTIC_RATES = {
 ATLANTIC_SERVICE_NAME = "Atlantic Economy"
 ATLANTIC_ESTIMATED_DAYS = "5–10 working days"
 ATLANTIC_MIN_WEIGHT_KG = 6.0
+
+# ─────────────────────────────────────────────────────────────────────────────
+# UPS Express Saver — Base Rates & Zone Maps
+# ─────────────────────────────────────────────────────────────────────────────
+
+UPS_SERVICE_NAME = "UPS Express Saver"
+UPS_ESTIMATED_DAYS = "3–5 working days"
+UPS_FUEL_SURCHARGE_RATE = 0.22  # 22% fuel surcharge
+
+UPS_ZONE_MAP = {
+    'united states': 1, 'usa': 1, 'canada': 1,
+    'united kingdom': 2, 'uk': 2, 'germany': 2, 'france': 2, 'italy': 2, 'netherlands': 2,
+    'uae': 3, 'united arab emirates': 3, 'saudi arabia': 3, 'qatar': 3, 'kuwait': 3, 'oman': 3, 'bahrain': 3,
+    'singapore': 4, 'malaysia': 4, 'thailand': 4, 'australia': 4, 'japan': 4,
+}
+
+UPS_PACKAGE_RATES = {
+    # weight : [Zone 1 (US/CA), Zone 2 (EU), Zone 3 (ME), Zone 4 (APAC)]
+    0.5:  [1850, 1950, 1650, 1750],
+    1.0:  [2200, 2350, 1950, 2100],
+    1.5:  [2550, 2750, 2250, 2450],
+    2.0:  [2900, 3150, 2550, 2800],
+    2.5:  [3300, 3550, 2850, 3150],
+    3.0:  [3650, 3950, 3150, 3500],
+    4.0:  [4350, 4750, 3750, 4200],
+    5.0:  [5050, 5550, 4350, 4900],
+    10.0: [8500, 9500, 7200, 8300],
+    15.0: [11800, 13200, 9800, 11500],
+    20.0: [15000, 16800, 12400, 14700],
+}
+UPS_PER_KG_ABOVE_20 = [650, 720, 520, 620]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Aramex Express — Base Rates & Zone Maps
+# ─────────────────────────────────────────────────────────────────────────────
+
+ARAMEX_SERVICE_NAME = "Aramex Parcel Express"
+ARAMEX_ESTIMATED_DAYS = "4–7 working days"
+ARAMEX_FUEL_SURCHARGE_RATE = 0.18  # 18% fuel surcharge
+
+ARAMEX_ZONE_MAP = {
+    'uae': 1, 'united arab emirates': 1, 'saudi arabia': 1, 'qatar': 1, 'kuwait': 1, 'oman': 1, 'bahrain': 1,
+    'united kingdom': 2, 'uk': 2, 'germany': 2, 'france': 2, 'netherlands': 2,
+    'united states': 3, 'usa': 3, 'canada': 3,
+    'singapore': 4, 'malaysia': 4, 'australia': 4, 'sri lanka': 4, 'bangladesh': 4,
+}
+
+ARAMEX_PACKAGE_RATES = {
+    # weight : [Zone 1 (ME), Zone 2 (EU), Zone 3 (US/CA), Zone 4 (APAC)]
+    0.5:  [1450, 1850, 1900, 1600],
+    1.0:  [1750, 2200, 2300, 1900],
+    1.5:  [2050, 2550, 2700, 2200],
+    2.0:  [2350, 2900, 3100, 2500],
+    2.5:  [2650, 3250, 3500, 2800],
+    3.0:  [2950, 3600, 3900, 3100],
+    4.0:  [3500, 4300, 4700, 3700],
+    5.0:  [4050, 5000, 5500, 4300],
+    10.0: [6800, 8500, 9200, 7200],
+    15.0: [9500, 11800, 12800, 10100],
+    20.0: [12000, 15000, 16200, 12800],
+}
+ARAMEX_PER_KG_ABOVE_20 = [480, 620, 680, 530]
+

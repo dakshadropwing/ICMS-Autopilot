@@ -4,8 +4,10 @@ import { useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-
-// ─── Password strength meter ─────────────────────────────────────────────────
+import Image from 'next/image';
+import { motion } from 'framer-motion';
+import { Eye, EyeOff, Loader2, ArrowRight, ShieldCheck, Mail, Lock, User, Phone } from 'lucide-react';
+import { fadeUp } from '@/lib/motion';
 
 type StrengthLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -21,8 +23,8 @@ function scorePassword(pw: string): StrengthLevel {
 }
 
 const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Good', 'Strong'];
-const STRENGTH_COLORS = ['', '#dc2626', '#f59e0b', '#3b82f6', '#16a34a'];
-const STRENGTH_BG     = ['', 'bg-red-500', 'bg-amber-400', 'bg-blue-500', 'bg-green-600'];
+const STRENGTH_COLORS = ['', '#ef4444', '#f59e0b', '#3b82f6', '#10b981'];
+const STRENGTH_BG     = ['', 'bg-red-500', 'bg-amber-400', 'bg-blue-500', 'bg-[#2C6E35]'];
 
 function PasswordStrengthBar({ password }: { password: string }) {
   const score = scorePassword(password);
@@ -40,12 +42,12 @@ function PasswordStrengthBar({ password }: { password: string }) {
         ))}
       </div>
       <p
-        className="text-xs mt-1 font-medium transition-colors"
+        className="text-[10px] mt-1.5 font-extrabold transition-colors uppercase tracking-wider"
         style={{ color: score > 0 ? STRENGTH_COLORS[score] : undefined }}
       >
         {STRENGTH_LABELS[score]}
         {score < 3 && password && (
-          <span className="text-gray-400 font-normal ml-1">
+          <span className="text-gray-400 font-medium normal-case tracking-normal ml-1">
             — add {score < 2 ? 'uppercase & numbers' : 'special characters'} to strengthen
           </span>
         )}
@@ -53,25 +55,6 @@ function PasswordStrengthBar({ password }: { password: string }) {
     </div>
   );
 }
-
-// ─── Eye icon ─────────────────────────────────────────────────────────────────
-
-function EyeIcon({ open }: { open: boolean }) {
-  return open ? (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-      <line x1="1" y1="1" x2="23" y2="23"/>
-    </svg>
-  ) : (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-      <circle cx="12" cy="12" r="3"/>
-    </svg>
-  );
-}
-
-// ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -93,13 +76,12 @@ export default function RegisterPage() {
   const passwordScore = useMemo(() => scorePassword(form.password), [form.password]);
   const passwordsMatch = form.confirm_password
     ? form.password === form.confirm_password
-    : null;   // null = not entered yet
+    : null;
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    // Client-side guards
     if (form.password !== form.confirm_password) {
       setError('Passwords do not match.');
       return;
@@ -111,7 +93,6 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { confirm_password, ...payload } = form;
       await register(payload);
       router.push('/dashboard');
@@ -123,197 +104,139 @@ export default function RegisterPage() {
   }, [form, passwordScore, register, router]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-emerald-50 flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-white font-sans selection:bg-[#2C6E35] selection:text-white flex items-center justify-center relative overflow-hidden py-10">
+      
+      {/* ── BACKGROUND REAL-WORLD IMAGERY ─────────────────────────────── */}
+      <div className="absolute inset-0 z-0">
+        <Image
+          src="https://images.unsplash.com/photo-1578575437130-527eed3abbec?w=1600&q=85&auto=format&fit=crop"
+          alt="Global Logistics Air Cargo"
+          fill
+          className="object-cover object-center opacity-40 scale-105 blur-[2px]"
+          priority
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/90 to-[#061408]/95" />
+      </div>
 
-        {/* Card */}
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+      <div className="w-full max-w-md px-4 sm:px-6 relative z-10">
+        <motion.div variants={fadeUp} initial="hidden" animate="show">
 
-          {/* Header strip */}
-          <div className="bg-[#125A33] px-8 py-6 text-center">
-            <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center mx-auto mb-3">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
-              </svg>
-            </div>
-            <h1 className="text-xl font-bold text-white">Create your account</h1>
-            <p className="text-green-200 text-sm mt-1">Start shipping globally with UniEx</p>
+          {/* Header Title */}
+          <div className="text-center mb-6">
+            <Link href="/" className="inline-flex items-center justify-center w-12 h-12 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 mb-3 shadow-xl">
+              <ShieldCheck size={24} className="text-amber-300" />
+            </Link>
+            <h1 className="text-3xl font-black text-white tracking-tight mb-2">Create Account</h1>
+            <p className="text-emerald-100/80 text-xs font-medium">Join UniEx to start shipping globally with 220+ countries.</p>
           </div>
 
-          {/* Body */}
-          <div className="p-8">
-
-            {/* Error banner */}
+          {/* Form Card */}
+          <div className="bg-white rounded-3xl shadow-2xl p-6 sm:p-8 border border-white/20 relative">
+            
             {error && (
-              <div className="mb-5 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-start gap-2">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mt-0.5 shrink-0">
-                  <circle cx="12" cy="12" r="10"/>
-                  <line x1="12" y1="8" x2="12" y2="12"/>
-                  <line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
+              <div className="mb-5 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-bold flex items-start gap-2">
+                <ShieldCheck size={16} className="mt-0.5 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-
-              {/* Full name */}
+              
+              {/* Full Name */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Full Name</label>
+                <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Full Name *</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-                    </svg>
-                  </span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></span>
                   <input
-                    type="text"
-                    required
-                    autoComplete="name"
+                    type="text" required autoComplete="name"
                     value={form.full_name}
                     onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
-                    className="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#125A33] focus:border-transparent text-sm"
-                    placeholder="John Doe"
+                    className="w-full pl-11 pr-4 py-3 border border-[#CBD2CB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-sm font-bold text-[#171A17] bg-[#F9FBF9]"
+                    placeholder="e.g. John Doe"
                   />
                 </div>
               </div>
 
-              {/* Email */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Email address</label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                      <polyline points="22,6 12,13 2,6"/>
-                    </svg>
-                  </span>
-                  <input
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={form.email}
-                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                    className="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#125A33] focus:border-transparent text-sm"
-                    placeholder="you@example.com"
-                  />
+              {/* Email & Phone Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Email *</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><Mail size={14} /></span>
+                    <input
+                      type="email" required autoComplete="email"
+                      value={form.email}
+                      onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                      className="w-full pl-9 pr-3 py-3 border border-[#CBD2CB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-sm font-bold text-[#171A17] bg-[#F9FBF9]"
+                      placeholder="you@email.com"
+                    />
+                  </div>
                 </div>
-              </div>
-
-              {/* Phone */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                  Phone <span className="text-gray-400 font-normal">(optional)</span>
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.35 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.6a16 16 0 0 0 6.29 6.29l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
-                    </svg>
-                  </span>
-                  <input
-                    type="tel"
-                    autoComplete="tel"
-                    value={form.phone}
-                    onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-                    className="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#125A33] focus:border-transparent text-sm"
-                    placeholder="+91 98765 43210"
-                  />
+                <div>
+                  <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Phone</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><Phone size={14} /></span>
+                    <input
+                      type="tel" autoComplete="tel"
+                      value={form.phone}
+                      onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                      className="w-full pl-9 pr-3 py-3 border border-[#CBD2CB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-sm font-bold text-[#171A17] bg-[#F9FBF9]"
+                      placeholder="+91 98765 43210"
+                    />
+                  </div>
                 </div>
               </div>
 
               {/* Password */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Password</label>
+                <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Password *</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                    </svg>
-                  </span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={16} /></span>
                   <input
-                    type={showPw ? 'text' : 'password'}
-                    required
-                    autoComplete="new-password"
-                    minLength={8}
+                    type={showPw ? 'text' : 'password'} required autoComplete="new-password" minLength={8}
                     value={form.password}
                     onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                    className="w-full pl-9 pr-10 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#125A33] focus:border-transparent text-sm"
+                    className="w-full pl-11 pr-11 py-3 border border-[#CBD2CB] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent text-sm font-bold text-[#171A17] bg-[#F9FBF9]"
                     placeholder="Min. 8 characters"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw(s => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    aria-label={showPw ? 'Hide password' : 'Show password'}
-                  >
-                    <EyeIcon open={showPw} />
+                  <button type="button" onClick={() => setShowPw(s => !s)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#2C6E35]">
+                    {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
                 <PasswordStrengthBar password={form.password} />
               </div>
 
-              {/* Confirm password */}
+              {/* Confirm Password */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Confirm Password</label>
+                <label className="block text-[11px] font-extrabold text-[#565C56] uppercase tracking-wider mb-1.5">Confirm Password *</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                    </svg>
-                  </span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={16} /></span>
                   <input
-                    type={showCPw ? 'text' : 'password'}
-                    required
-                    autoComplete="new-password"
+                    type={showCPw ? 'text' : 'password'} required autoComplete="new-password"
                     value={form.confirm_password}
                     onChange={e => setForm(f => ({ ...f, confirm_password: e.target.value }))}
-                    className={`w-full pl-9 pr-10 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:border-transparent text-sm transition-colors ${
-                      passwordsMatch === false
-                        ? 'border-red-300 focus:ring-red-400'
-                        : passwordsMatch === true
-                        ? 'border-green-300 focus:ring-green-500'
-                        : 'border-gray-200 focus:ring-[#125A33]'
+                    className={`w-full pl-11 pr-11 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:border-transparent text-sm font-bold bg-[#F9FBF9] transition-colors ${
+                      passwordsMatch === false ? 'border-red-300 focus:ring-red-400 text-red-900'
+                      : passwordsMatch === true ? 'border-[#C6E6C9] focus:ring-[#2C6E35] text-[#2C6E35]'
+                      : 'border-[#CBD2CB] focus:ring-[#2C6E35] text-[#171A17]'
                     }`}
                     placeholder="Re-enter password"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowCPw(s => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    aria-label={showCPw ? 'Hide password' : 'Show password'}
-                  >
-                    <EyeIcon open={showCPw} />
+                  <button type="button" onClick={() => setShowCPw(s => !s)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#2C6E35]">
+                    {showCPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-                {passwordsMatch === false && (
-                  <p className="text-xs text-red-600 mt-1">Passwords do not match</p>
-                )}
-                {passwordsMatch === true && (
-                  <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                      <polyline points="20 6 9 17 4 12"/>
-                    </svg>
-                    Passwords match
-                  </p>
-                )}
               </div>
 
               {/* Terms checkbox */}
-              <label className="flex items-start gap-2 cursor-pointer select-none">
+              <label className="flex items-start gap-2 cursor-pointer select-none mt-2">
                 <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={e => setAgreed(e.target.checked)}
-                  className="mt-0.5 accent-[#125A33]"
-                  required
+                  type="checkbox" required
+                  checked={agreed} onChange={e => setAgreed(e.target.checked)}
+                  className="mt-1 accent-[#2C6E35] w-3.5 h-3.5 rounded"
                 />
-                <span className="text-xs text-gray-500 leading-relaxed">
-                  I agree to the{' '}
-                  <span className="text-[#125A33] font-medium">Terms of Service</span>
-                  {' '}and{' '}
-                  <span className="text-[#125A33] font-medium">Privacy Policy</span>
+                <span className="text-[11px] text-[#565C56] font-medium leading-relaxed">
+                  I agree to the <Link href="/terms" className="text-[#2C6E35] font-extrabold hover:underline">Terms of Service</Link> and <Link href="/privacy" className="text-[#2C6E35] font-extrabold hover:underline">Privacy Policy</Link>.
                 </span>
               </label>
 
@@ -321,37 +244,22 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading || !agreed || passwordsMatch === false}
-                className="w-full bg-[#125A33] hover:bg-[#0F4728] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3 rounded-lg font-semibold transition-all text-sm flex items-center justify-center gap-2 mt-1"
+                className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 rounded-xl font-extrabold transition-all text-sm flex items-center justify-center gap-2 mt-4 shadow-md"
               >
-                {loading ? (
-                  <>
-                    <svg className="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
-                      <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-                    </svg>
-                    Creating account…
-                  </>
-                ) : (
-                  'Create Account'
-                )}
+                {loading ? <Loader2 size={16} className="animate-spin" /> : null}
+                {loading ? 'Creating account…' : 'Create Secure Account'}
               </button>
             </form>
 
-            <p className="text-center text-sm text-gray-500 mt-6">
+            <p className="text-center text-xs text-[#565C56] mt-6 font-medium">
               Already have an account?{' '}
-              <Link href="/login" className="text-[#125A33] font-semibold hover:underline">
-                Sign in
+              <Link href="/login" className="text-[#2C6E35] font-extrabold hover:underline">
+                Sign in <ArrowRight size={12} className="inline -mt-0.5" />
               </Link>
             </p>
           </div>
-        </div>
-
-        {/* Security notice */}
-        <p className="text-center text-xs text-gray-400 mt-4 flex items-center justify-center gap-1">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          </svg>
-          256-bit encrypted · Your data is never sold or shared.
-        </p>
+          
+        </motion.div>
       </div>
     </div>
   );

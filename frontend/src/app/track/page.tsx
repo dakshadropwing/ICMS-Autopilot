@@ -1,17 +1,15 @@
 'use client';
 
-import React, { useState, Suspense, useEffect } from 'react';
+import React, { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Loader2, Search, Package, MapPin, Calendar, Weight, CheckCircle2 } from 'lucide-react';
+import { Loader2, Search, Package, MapPin, Calendar, Weight, CheckCircle2, ArrowRight, ShieldCheck, Clock } from 'lucide-react';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { staggerContainer, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8081';
-
-// ─── Types ─────────────────────────────────────────────────────────────────────
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 interface TrackingEvent {
   id: number;
@@ -33,8 +31,6 @@ interface ShipmentOut {
   created_at: string;
   tracking_events: TrackingEvent[];
 }
-
-// ─── Progress steps ────────────────────────────────────────────────────────────
 
 const STEPS = [
   { label: 'Booking Confirmed', statuses: ['pending', 'booked'] },
@@ -61,28 +57,18 @@ function fmtDate(ts: string) {
   } catch { return ts; }
 }
 
-function fmtDateShort(ts: string) {
-  try {
-    return new Date(ts).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-  } catch { return ts; }
-}
-
-// ─── Status badge ──────────────────────────────────────────────────────────────
-
 const STATUS_MAP: Record<string, { label: string; cls: string }> = {
-  booked:           { label: 'Booking Confirmed', cls: 'bg-amber-50 text-amber-700' },
-  pending:          { label: 'Pending',           cls: 'bg-amber-50 text-amber-700' },
-  confirmed:        { label: 'Confirmed',         cls: 'bg-blue-50 text-blue-700' },
-  assigned:         { label: 'Assigned',          cls: 'bg-blue-50 text-blue-700' },
-  picked_up:        { label: 'Picked Up',         cls: 'bg-violet-50 text-violet-700' },
-  dispatched:       { label: 'Dispatched',        cls: 'bg-orange-50 text-orange-700' },
-  in_transit:       { label: 'In Transit',        cls: 'bg-orange-50 text-orange-700' },
-  out_for_delivery: { label: 'Out for Delivery',  cls: 'bg-sky-50 text-sky-700' },
-  delivered:        { label: 'Delivered',         cls: 'bg-[#EAF5EB] text-[#2C6E35]' },
-  cancelled:        { label: 'Cancelled',         cls: 'bg-red-50 text-red-700' },
+  booked:           { label: 'Booking Confirmed', cls: 'bg-[#EAF5EB] text-[#2C6E35] border border-[#C6E6C9]' },
+  pending:          { label: 'Pending Processing', cls: 'bg-amber-50 text-amber-800 border border-amber-200' },
+  confirmed:        { label: 'Confirmed',         cls: 'bg-blue-50 text-blue-800 border border-blue-200' },
+  assigned:         { label: 'Pickup Assigned',   cls: 'bg-blue-50 text-blue-800 border border-blue-200' },
+  picked_up:        { label: 'Picked Up',         cls: 'bg-purple-50 text-purple-800 border border-purple-200' },
+  dispatched:       { label: 'Dispatched to Airport', cls: 'bg-orange-50 text-orange-800 border border-orange-200' },
+  in_transit:       { label: 'In International Transit', cls: 'bg-orange-50 text-orange-800 border border-orange-200' },
+  out_for_delivery: { label: 'Out for Doorstep Delivery', cls: 'bg-sky-50 text-sky-800 border border-sky-200' },
+  delivered:        { label: 'Delivered Successfully', cls: 'bg-[#EAF5EB] text-[#2C6E35] border border-[#C6E6C9]' },
+  cancelled:        { label: 'Cancelled',         cls: 'bg-red-50 text-red-800 border border-red-200' },
 };
-
-// ─── Main content ──────────────────────────────────────────────────────────────
 
 function TrackContent() {
   const params  = useSearchParams();
@@ -95,290 +81,179 @@ function TrackContent() {
 
   const handleTrack = async (query?: string) => {
     const q = (query ?? trackingId).trim();
-    if (!q) { setError('Please enter your booking number.'); return; }
+    if (!q) { setError('Please enter your UniEx booking number or AWB code.'); return; }
     setLoading(true); setError(''); setResult(null);
     try {
-      const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`);
-      if (res.status === 404) throw new Error('Booking number not found. Please check and try again.');
-      if (!res.ok) throw new Error(`Server error (${res.status}). Please try again later.`);
-      setResult(await res.json());
+      const res = await fetch(`${API_URL}/api/shipments/track/${encodeURIComponent(q)}`);
+      if (res.status === 404) {
+        throw new Error(`Shipment "${q}" not found. Please check your booking reference.`);
+      }
+      if (!res.ok) throw new Error(`Server error (${res.status})`);
+      const data: ShipmentOut = await res.json();
+      setResult(data);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not retrieve tracking info.');
-    } finally { setLoading(false); }
+      setError(e instanceof Error ? e.message : 'Unknown error occurred.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => {
-    if (initial) handleTrack(initial);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const stepIndex = result ? statusToStepIndex(result.status) : -1;
-  const isCancelled = result?.status === 'cancelled';
-
-  const events = result?.tracking_events
-    ? [...result.tracking_events].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    : [];
-
-  const statusCfg = result
-    ? (STATUS_MAP[result.status] ?? { label: result.status.replace(/_/g, ' '), cls: 'bg-gray-100 text-gray-600' })
+  const currentStep = result ? statusToStepIndex(result.status) : 0;
+  const statusCfg   = result
+    ? (STATUS_MAP[result.status] ?? { label: result.status.replace(/_/g, ' '), cls: 'bg-gray-100 text-gray-700' })
     : null;
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8] flex flex-col">
-      <WhatsAppButton message={result ? `Hi, I want updates for booking: ${result.booking_number}` : undefined} />
+    <div className="min-h-screen bg-white flex flex-col font-sans">
+      <WhatsAppButton message={result ? `Hi, I want updates for UniEx booking: ${result.booking_number}` : undefined} />
 
-      {/* ── Hero / search section ──────────────────────────────────────────── */}
-      <section className="bg-white border-b border-[#E5E8E5] py-14">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
-          <div className="w-12 h-12 bg-[#EAF5EB] rounded-2xl flex items-center justify-center mx-auto mb-5">
-            <Package size={24} className="text-[#2C6E35]" strokeWidth={1.75} />
+      {/* ── HERO TRACKING SEARCH SECTION ───────────────────────────────────── */}
+      <section className="bg-gradient-to-b from-[#0F2B13] via-[#163D1C] to-[#1D4F24] py-16 text-white border-b border-[#E1E6E1] relative overflow-hidden">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center relative z-10">
+          
+          <div className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-extrabold uppercase tracking-widest px-4 py-1.5 rounded-full mb-4 shadow-inner">
+            <ShieldCheck size={14} className="text-amber-300" /> Live Air Courier Tracking
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#171A17] mb-3">
-            Track Your Shipment
+
+          <h1 className="text-4xl sm:text-5xl font-black text-white leading-tight tracking-tight mb-3">
+            Track Your Shipment Live
           </h1>
-          <p className="text-[#6B716B] text-sm mb-8 max-w-md mx-auto">
-            Enter your UniEx booking number (e.g.{' '}
-            <span className="font-mono font-semibold text-[#171A17]">ICMS-20250825-0001</span>)
-            to get live updates.
+          <p className="text-emerald-100/80 text-sm sm:text-base max-w-lg mx-auto mb-8 font-normal">
+            Enter your UniEx booking reference (e.g. <span className="font-mono font-bold text-amber-300">ICMS-20260825-0001</span>) or carrier AWB number to get real-time flight updates.
           </p>
 
           {/* Search bar */}
-          <div className="flex rounded-xl overflow-hidden border border-[#E5E8E5] shadow-sm bg-white max-w-xl mx-auto">
-            <div className="pl-4 flex items-center text-[#9CA39C]">
-              <Search size={16} />
+          <div className="flex flex-col sm:flex-row rounded-2xl overflow-hidden border-2 border-white/30 shadow-2xl bg-white p-2 max-w-xl mx-auto gap-2">
+            <div className="flex-1 flex items-center px-3 bg-white">
+              <Search size={18} className="text-gray-400 shrink-0 mr-2" />
+              <input
+                type="text"
+                value={trackingId}
+                onChange={e => setTrackingId(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && handleTrack()}
+                placeholder="Enter booking number or AWB…"
+                className="w-full py-3 text-sm text-[#171A17] font-bold focus:outline-none placeholder-gray-400"
+              />
             </div>
-            <input
-              type="text"
-              value={trackingId}
-              onChange={e => setTrackingId(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleTrack()}
-              placeholder="Enter booking number…"
-              className="flex-1 px-3 py-4 text-sm text-[#171A17] bg-white focus:outline-none placeholder-[#9CA39C]"
-            />
             <button
               onClick={() => handleTrack()}
               disabled={loading}
-              className="bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white px-7 py-4 font-semibold text-sm flex items-center gap-2 transition-colors whitespace-nowrap"
+              className="bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white px-7 py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-md shrink-0"
             >
-              {loading ? <Loader2 size={15} className="animate-spin" /> : null}
-              {loading ? 'Tracking…' : 'Track Now'}
+              {loading ? <Loader2 size={16} className="animate-spin" /> : null}
+              {loading ? 'Locating…' : 'Track Now'}
             </button>
           </div>
 
           {error && (
-            <div className="mt-4 max-w-xl mx-auto bg-red-50 border border-red-100 rounded-xl px-5 py-3 text-red-600 text-sm">
+            <div className="mt-4 max-w-xl mx-auto bg-red-500/20 border border-red-400/40 rounded-xl px-5 py-3 text-red-200 text-xs font-bold">
               {error}
             </div>
           )}
+
         </div>
       </section>
 
-      {/* ── Result ────────────────────────────────────────────────────────── */}
+      {/* ── SHIPMENT RESULT CARD ───────────────────────────────────────────── */}
       {result && (
-        <section className="py-10 flex-1">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6">
+        <section className="py-12 bg-[#F9FBF9] border-b border-[#E1E6E1] flex-1">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6">
 
             {/* Summary card */}
-            <div className="bg-white rounded-2xl border border-[#E5E8E5] p-6 mb-6 shadow-sm">
-              <div className="flex items-start justify-between flex-wrap gap-4 mb-5">
+            <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 mb-8 shadow-md">
+              <div className="flex items-start justify-between flex-wrap gap-4 mb-6 border-b border-gray-100 pb-5">
                 <div>
-                  <p className="text-[10px] font-bold text-[#9CA39C] uppercase tracking-widest mb-1">Booking Number</p>
-                  <p className="font-mono font-extrabold text-[#2C6E35] text-xl">{result.booking_number}</p>
+                  <p className="text-[10px] font-extrabold text-[#565C56] uppercase tracking-widest mb-1">Booking Number</p>
+                  <p className="font-mono font-black text-[#2C6E35] text-2xl">{result.booking_number}</p>
                 </div>
                 {statusCfg && (
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${statusCfg.cls}`}>
+                  <span className={`px-4 py-1.5 rounded-full text-xs font-extrabold ${statusCfg.cls}`}>
                     {statusCfg.label}
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[#F0F2F0]">
-                {result.courier_name && (
-                  <div>
-                    <p className="text-[10px] text-[#9CA39C] mb-0.5">Courier</p>
-                    <p className="text-sm font-semibold text-[#171A17]">{result.courier_name}</p>
-                  </div>
-                )}
-                {result.receiver_country && (
-                  <div className="flex items-start gap-1.5">
-                    <MapPin size={12} className="text-[#9CA39C] mt-1 shrink-0" />
-                    <div>
-                      <p className="text-[10px] text-[#9CA39C] mb-0.5">Destination</p>
-                      <p className="text-sm font-semibold text-[#171A17]">{result.receiver_country}</p>
-                    </div>
-                  </div>
-                )}
-                {result.awb_number && (
-                  <div>
-                    <p className="text-[10px] text-[#9CA39C] mb-0.5">AWB Number</p>
-                    <p className="text-sm font-mono font-semibold text-[#171A17]">{result.awb_number}</p>
-                  </div>
-                )}
-                <div className="flex items-start gap-1.5">
-                  <Weight size={12} className="text-[#9CA39C] mt-1 shrink-0" />
-                  <div>
-                    <p className="text-[10px] text-[#9CA39C] mb-0.5">Weight</p>
-                    <p className="text-sm font-semibold text-[#171A17]">{result.actual_weight} kg</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Progress bar (horizontal — 5 steps) */}
-            {!isCancelled && (
-              <div className="bg-white rounded-2xl border border-[#E5E8E5] p-6 mb-6 shadow-sm">
-                <h3 className="text-sm font-bold text-[#171A17] mb-6">Shipment Progress</h3>
-                <div className="relative flex items-start justify-between">
-                  {/* Track line */}
-                  <div className="absolute top-5 left-5 right-5 h-0.5 bg-[#E5E8E5] z-0" />
-                  <div
-                    className="absolute top-5 left-5 h-0.5 bg-[#2C6E35] z-0 transition-all duration-700"
-                    style={{ width: stepIndex >= 0 ? `${(stepIndex / (STEPS.length - 1)) * (100 - (10 / STEPS.length))}%` : '0%' }}
-                  />
-                  {STEPS.map((step, i) => {
-                    const done    = i < stepIndex;
-                    const active  = i === stepIndex;
-                    const pending = i > stepIndex;
+              {/* Progress Milestones */}
+              <div className="mb-8 pt-2">
+                <p className="text-xs font-extrabold text-[#171A17] uppercase tracking-wider mb-6">Delivery Milestone Timeline</p>
+                <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                  {STEPS.map((st, i) => {
+                    const isDone   = i < currentStep;
+                    const isCurrent= i === currentStep;
                     return (
-                      <div key={step.label} className="flex flex-col items-center relative z-10 flex-1">
-                        <div className={`w-10 h-10 rounded-full border-2 flex items-center justify-center mb-2.5 transition-all ${
-                          done   ? 'bg-[#2C6E35] border-[#2C6E35]' :
-                          active ? 'bg-white border-[#2C6E35] shadow-md shadow-green-100' :
-                                   'bg-white border-[#E5E8E5]'
-                        }`}>
-                          {done ? (
-                            <CheckCircle2 size={16} className="text-white" strokeWidth={2.5} />
-                          ) : active ? (
-                            <div className="w-3 h-3 rounded-full bg-[#2C6E35]" />
+                      <div
+                        key={st.label}
+                        className={`p-3 rounded-xl border text-center transition-all ${
+                          isCurrent
+                            ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-extrabold shadow-xs'
+                            : isDone
+                            ? 'border-[#CBD2CB] bg-gray-50 text-[#171A17] font-semibold'
+                            : 'border-gray-200 text-gray-400 font-normal opacity-60'
+                        }`}
+                      >
+                        <div className="flex justify-center mb-1">
+                          {isDone ? (
+                            <CheckCircle2 size={16} className="text-[#2C6E35]" />
                           ) : (
-                            <span className="text-[11px] font-bold text-[#D0D5D0]">{i + 1}</span>
+                            <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white' : 'border-gray-300'}`} />
                           )}
                         </div>
-                        <span className={`text-[10px] font-semibold text-center leading-tight max-w-[68px] ${
-                          done || active ? 'text-[#171A17]' : 'text-[#9CA39C]'
-                        }`}>
-                          {step.label}
-                        </span>
-                        {active && (
-                          <span className="text-[9px] text-[#2C6E35] font-semibold mt-0.5">Current</span>
-                        )}
-                        {pending && i < STEPS.length - 1 && (
-                          <span className="text-[9px] text-[#D0D5D0] mt-0.5">Upcoming</span>
-                        )}
+                        <p className="text-[11px] leading-tight">{st.label}</p>
                       </div>
                     );
                   })}
                 </div>
               </div>
+
+              {/* Detail fields */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-gray-100 text-xs">
+                <div>
+                  <p className="text-gray-400 font-medium mb-0.5">Carrier</p>
+                  <p className="font-extrabold text-[#171A17]">{result.courier_name ?? 'UniEx Direct Express'}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-medium mb-0.5">AWB Tracking Code</p>
+                  <p className="font-mono font-bold text-[#2C6E35]">{result.awb_number ?? 'Generating AWB…'}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-medium mb-0.5">Destination Country</p>
+                  <p className="font-bold text-[#171A17]">{result.receiver_country}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-medium mb-0.5">Billed Weight</p>
+                  <p className="font-bold text-[#171A17]">{result.actual_weight} kg</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Detailed Tracking Logs */}
+            {result.tracking_events && result.tracking_events.length > 0 && (
+              <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 shadow-sm">
+                <h3 className="text-base font-black text-[#171A17] mb-6 tracking-tight flex items-center gap-2">
+                  <Clock size={18} className="text-[#2C6E35]" /> Tracking Events History
+                </h3>
+                <div className="space-y-4">
+                  {result.tracking_events.map((evt, idx) => (
+                    <div key={evt.id ?? idx} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
+                      <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-bold text-xs">
+                        {result.tracking_events.length - idx}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+                          <p className="text-xs font-black text-[#171A17]">{evt.status.replace(/_/g, ' ').toUpperCase()}</p>
+                          <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>
+                        </div>
+                        {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5">📍 Location: {evt.location}</p>}
+                        {evt.description && <p className="text-xs text-[#565C56] font-normal">{evt.description}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
 
-            {/* Tracking timeline */}
-            <div className="bg-white rounded-2xl border border-[#E5E8E5] p-6 shadow-sm">
-              <div className="flex items-center justify-between mb-5">
-                <h3 className="text-sm font-bold text-[#171A17]">Tracking History</h3>
-                {result.created_at && (
-                  <div className="flex items-center gap-1.5 text-xs text-[#9CA39C]">
-                    <Calendar size={12} />
-                    Booked {fmtDateShort(result.created_at)}
-                  </div>
-                )}
-              </div>
-
-              {events.length > 0 ? (
-                <motion.div
-                  className="space-y-0"
-                  variants={fastStagger}
-                  initial="hidden"
-                  animate="show"
-                >
-                  {events.map((event, i) => {
-                    const isLatest = i === 0;
-                    return (
-                      <motion.div key={event.id ?? i} variants={staggerItem} className="flex gap-4">
-                        {/* Timeline column */}
-                        <div className="flex flex-col items-center shrink-0 pt-0.5">
-                          <div className={`w-3.5 h-3.5 rounded-full shrink-0 transition-colors ${
-                            isLatest
-                              ? 'bg-[#2C6E35] ring-4 ring-[#EAF5EB]'
-                              : 'bg-[#E5E8E5]'
-                          }`} />
-                          {i < events.length - 1 && (
-                            <div className="w-px flex-1 bg-[#E5E8E5] mt-1.5 min-h-[32px]" />
-                          )}
-                        </div>
-                        {/* Content */}
-                        <div className="pb-6 flex-1 min-w-0">
-                          <p className={`text-sm font-semibold leading-snug ${isLatest ? 'text-[#171A17]' : 'text-[#6B716B]'}`}>
-                            {event.description
-                              ?? event.status.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                          </p>
-                          <div className="flex items-center gap-2 mt-1 text-xs text-[#9CA39C]">
-                            {event.location && (
-                              <>
-                                <MapPin size={11} className="shrink-0" />
-                                <span>{event.location}</span>
-                                <span>·</span>
-                              </>
-                            )}
-                            <span>{fmtDate(event.timestamp)}</span>
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </motion.div>
-              ) : (
-                <div className="py-8 text-center bg-[#F8FAF8] rounded-xl">
-                  <Package size={24} className="text-[#D0D5D0] mx-auto mb-2" />
-                  <p className="text-[#9CA39C] text-sm">
-                    No tracking events yet. Your booking is confirmed — check back after pickup.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* WhatsApp updates */}
-            <div className="mt-5 bg-[#EAF5EB] border border-green-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <p className="font-semibold text-[#171A17] text-sm">Get live updates on WhatsApp</p>
-                <p className="text-xs text-[#6B716B] mt-0.5">
-                  Message us your booking number for instant status notifications.
-                </p>
-              </div>
-              <a
-                href={`https://wa.me/919600879666?text=${encodeURIComponent(`Hi, I want tracking updates for booking: ${result.booking_number}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 bg-[#25D366] hover:bg-[#1ebe58] text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors whitespace-nowrap"
-              >
-                WhatsApp →
-              </a>
-            </div>
-
-            {/* Login prompt for guests */}
-            <div className="mt-4 text-center text-xs text-[#9CA39C]">
-              Want to manage all your shipments?{' '}
-              <Link href="/dashboard" className="text-[#2C6E35] font-semibold hover:underline">
-                Go to Dashboard →
-              </Link>
-            </div>
           </div>
         </section>
-      )}
-
-      {/* Empty state — no search yet */}
-      {!result && !loading && !error && !initial && (
-        <div className="flex-1 flex items-center justify-center py-16">
-          <div className="text-center max-w-xs">
-            <div className="w-16 h-16 bg-[#EAF5EB] rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <Package size={28} className="text-[#2C6E35]" strokeWidth={1.5} />
-            </div>
-            <p className="text-[#171A17] font-semibold mb-1">Enter your booking number</p>
-            <p className="text-[#9CA39C] text-sm">
-              Track any UniEx shipment using the search box above.
-            </p>
-          </div>
-        </div>
       )}
 
       <Footer />
@@ -389,8 +264,8 @@ function TrackContent() {
 export default function TrackPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAF8]">
-        <Loader2 size={24} className="animate-spin text-[#2C6E35]" />
+      <div className="min-h-screen flex items-center justify-center text-xs text-gray-500 font-bold">
+        <Loader2 size={24} className="animate-spin text-[#2C6E35] mr-2" /> Loading UniEx Live Tracking…
       </div>
     }>
       <TrackContent />
