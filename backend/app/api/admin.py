@@ -1,17 +1,29 @@
-from fastapi import APIRouter, Depends, Query
+import datetime
+import bcrypt
+
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import List, Optional
+
 from app.core.deps import get_db, require_role
 from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
 from app.models.user import User
-from app.schemas.shipment import ShipmentAdminOut
-from app.schemas.user import UserOut
+from app.schemas.shipment import ShipmentAdminOut, ShipmentOut
+from app.schemas.user import UserOut, StaffCreate, StaffUpdate
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 ADMIN_ROLES = ("superadmin",)
+OPS_ROLES = ("superadmin", "operations")
+FINANCE_ROLES = ("superadmin", "finance")
+STATS_ROLES = ("superadmin", "operations", "finance")
 
+
+# ---------------------------------------------------------------------------
+# Shipments
+# ---------------------------------------------------------------------------
 
 @router.get("/shipments", response_model=List[ShipmentAdminOut])
 def list_all_shipments(
@@ -37,10 +49,82 @@ def list_all_shipments(
     return results
 
 
+@router.get("/shipments/pending-pickups", response_model=List[ShipmentAdminOut])
+def list_pending_pickups(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+):
+    """Return shipments with status booked or pending that need pickup assignment."""
+    shipments = (
+        db.query(Shipment)
+        .filter(Shipment.status.in_(["booked", "pending"]))
+        .order_by(Shipment.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    results = []
+    for s in shipments:
+        data = ShipmentAdminOut.model_validate(s)
+        if s.customer:
+            data.user_email = s.customer.email
+        results.append(data)
+    return results
+
+
+class AssignPickupBody(object):
+    pass
+
+
+from pydantic import BaseModel as _BaseModel
+
+
+class AssignPickupIn(_BaseModel):
+    executive_name: str
+    notes: Optional[str] = None
+
+
+@router.patch("/shipments/{shipment_id}/assign-pickup", response_model=ShipmentOut)
+def assign_pickup(
+    shipment_id: int,
+    body: AssignPickupIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+):
+    """Set shipment status to confirmed and add a tracking event for pickup assignment."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    shipment.status = "confirmed"
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    note_text = f"Pickup assigned to {body.executive_name}"
+    if body.notes:
+        note_text += f". Notes: {body.notes}"
+
+    event = TrackingEvent(
+        shipment_id=shipment.id,
+        status="confirmed",
+        description=note_text,
+        timestamp=datetime.datetime.utcnow(),
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(shipment)
+    return shipment
+
+
+# ---------------------------------------------------------------------------
+# Stats (legacy)
+# ---------------------------------------------------------------------------
+
 @router.get("/stats")
 def get_stats(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    current_user: User = Depends(require_role(*STATS_ROLES)),
 ):
     """Return aggregate shipment statistics."""
     total_shipments = db.query(func.count(Shipment.id)).scalar() or 0
@@ -72,6 +156,10 @@ def get_stats(
     }
 
 
+# ---------------------------------------------------------------------------
+# Users
+# ---------------------------------------------------------------------------
+
 @router.get("/users", response_model=List[UserOut])
 def list_all_users(
     skip: int = Query(default=0, ge=0),
@@ -87,3 +175,204 @@ def list_all_users(
         .limit(limit)
         .all()
     )
+
+
+@router.post("/users", response_model=UserOut, status_code=201)
+def create_staff_user(
+    body: StaffCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+):
+    """Create a staff account with an admin-specified role."""
+    existing = db.query(User).filter(User.email == body.email).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    hashed_password = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
+
+    user = User(
+        email=body.email,
+        hashed_password=hashed_password,
+        full_name=body.full_name,
+        phone=body.phone,
+        role=body.role,
+        is_active=True,
+        is_verified=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.patch("/users/{user_id}", response_model=UserOut)
+def update_user(
+    user_id: int,
+    body: StaffUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+):
+    """Update role, name, phone, or is_active of any user."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if body.full_name is not None:
+        user.full_name = body.full_name
+    if body.phone is not None:
+        user.phone = body.phone
+    if body.role is not None:
+        user.role = body.role
+    if body.is_active is not None:
+        user.is_active = body.is_active
+
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+# ---------------------------------------------------------------------------
+# Reports
+# ---------------------------------------------------------------------------
+
+def _period_cutoff(period: str) -> Optional[datetime.datetime]:
+    days_map = {"7d": 7, "30d": 30, "90d": 90}
+    if period in days_map:
+        return datetime.datetime.utcnow() - datetime.timedelta(days=days_map[period])
+    return None  # "all"
+
+
+@router.get("/reports/overview")
+def reports_overview(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+):
+    """Return high-level KPIs for the admin dashboard."""
+    now = datetime.datetime.utcnow()
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    total_revenue = db.query(func.sum(Shipment.total_price)).scalar() or 0.0
+    monthly_revenue = (
+        db.query(func.sum(Shipment.total_price))
+        .filter(Shipment.created_at >= month_start)
+        .scalar()
+        or 0.0
+    )
+
+    total_shipments = db.query(func.count(Shipment.id)).scalar() or 0
+    monthly_shipments = (
+        db.query(func.count(Shipment.id))
+        .filter(Shipment.created_at >= month_start)
+        .scalar()
+        or 0
+    )
+
+    status_counts = (
+        db.query(Shipment.status, func.count(Shipment.id))
+        .group_by(Shipment.status)
+        .all()
+    )
+    counts_by_status = {s: c for s, c in status_counts}
+
+    pending_count = counts_by_status.get("pending", 0) + counts_by_status.get("booked", 0)
+    in_transit_count = (
+        counts_by_status.get("in_transit", 0)
+        + counts_by_status.get("picked_up", 0)
+        + counts_by_status.get("out_for_delivery", 0)
+        + counts_by_status.get("confirmed", 0)
+    )
+    delivered_count = counts_by_status.get("delivered", 0)
+    cancelled_count = counts_by_status.get("cancelled", 0)
+
+    top_countries_rows = (
+        db.query(Shipment.receiver_country, func.count(Shipment.id))
+        .group_by(Shipment.receiver_country)
+        .order_by(func.count(Shipment.id).desc())
+        .limit(5)
+        .all()
+    )
+    top_countries = [{"country": c, "count": n} for c, n in top_countries_rows]
+
+    revenue_by_status_rows = (
+        db.query(Shipment.status, func.sum(Shipment.total_price))
+        .group_by(Shipment.status)
+        .all()
+    )
+    revenue_by_status = [
+        {"status": s, "revenue": round(float(r or 0.0), 2)}
+        for s, r in revenue_by_status_rows
+    ]
+
+    return {
+        "total_revenue": round(float(total_revenue), 2),
+        "monthly_revenue": round(float(monthly_revenue), 2),
+        "total_shipments": total_shipments,
+        "monthly_shipments": monthly_shipments,
+        "pending_count": pending_count,
+        "in_transit_count": in_transit_count,
+        "delivered_count": delivered_count,
+        "cancelled_count": cancelled_count,
+        "top_countries": top_countries,
+        "revenue_by_status": revenue_by_status,
+    }
+
+
+@router.get("/reports/shipments")
+def reports_shipments(
+    period: str = Query(default="30d", pattern="^(7d|30d|90d|all)$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+):
+    """Return per-country, per-courier, and per-status aggregates for a time period."""
+    cutoff = _period_cutoff(period)
+
+    base_q = db.query(Shipment)
+    if cutoff:
+        base_q = base_q.filter(Shipment.created_at >= cutoff)
+
+    by_country_rows = (
+        base_q.with_entities(
+            Shipment.receiver_country,
+            func.count(Shipment.id),
+            func.sum(Shipment.total_price),
+        )
+        .group_by(Shipment.receiver_country)
+        .order_by(func.count(Shipment.id).desc())
+        .all()
+    )
+    by_country = [
+        {"country": c, "count": n, "revenue": round(float(r or 0.0), 2)}
+        for c, n, r in by_country_rows
+    ]
+
+    by_courier_rows = (
+        base_q.with_entities(
+            Shipment.courier_name,
+            func.count(Shipment.id),
+            func.sum(Shipment.total_price),
+        )
+        .group_by(Shipment.courier_name)
+        .order_by(func.count(Shipment.id).desc())
+        .all()
+    )
+    by_courier = [
+        {"courier": c or "Unknown", "count": n, "revenue": round(float(r or 0.0), 2)}
+        for c, n, r in by_courier_rows
+    ]
+
+    by_status_rows = (
+        base_q.with_entities(
+            Shipment.status,
+            func.count(Shipment.id),
+        )
+        .group_by(Shipment.status)
+        .all()
+    )
+    by_status = [{"status": s, "count": n} for s, n in by_status_rows]
+
+    return {
+        "by_country": by_country,
+        "by_courier": by_courier,
+        "by_status": by_status,
+        "period": period,
+    }

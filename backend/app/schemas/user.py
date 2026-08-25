@@ -16,6 +16,21 @@ class UserOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class StaffCreate(BaseModel):
+    email: EmailStr
+    password: str
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    role: str  # operations, finance, crm, pickup_executive, driver, vendor, superadmin
+
+
+class StaffUpdate(BaseModel):
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    role: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
 class AddressCreate(BaseModel):
     label: Optional[str] = None
     full_name: str

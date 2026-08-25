@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
+from pydantic import BaseModel
 from app.core.deps import get_db, get_current_user
 from app.models.user import User
 from app.models.address import Address
@@ -9,8 +10,29 @@ from app.schemas.user import AddressCreate, AddressOut, UserOut
 router = APIRouter(prefix="/users", tags=["users"])
 
 
+class ProfileUpdate(BaseModel):
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+
+
 @router.get("/me", response_model=UserOut)
 def get_profile(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_profile(
+    body: ProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Allow any authenticated user to update their own name and phone."""
+    if body.full_name is not None:
+        current_user.full_name = body.full_name
+    if body.phone is not None:
+        current_user.phone = body.phone
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 

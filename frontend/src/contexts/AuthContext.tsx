@@ -1,0 +1,70 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { authApi, TokenResponse, RegisterPayload, LoginPayload, UserOut } from '@/lib/api';
+
+interface AuthState {
+  user: UserOut | null;
+  token: string | null;
+  loading: boolean;
+}
+
+interface AuthContextValue extends AuthState {
+  login: (data: LoginPayload) => Promise<void>;
+  register: (data: RegisterPayload) => Promise<void>;
+  logout: () => void;
+  isLoggedIn: boolean;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<AuthState>({ user: null, token: null, loading: true });
+
+  const applyToken = useCallback(async (token: string) => {
+    localStorage.setItem('icms_token', token);
+    try {
+      const user = await authApi.me();
+      setState({ user, token, loading: false });
+    } catch {
+      localStorage.removeItem('icms_token');
+      setState({ user: null, token: null, loading: false });
+    }
+  }, []);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('icms_token');
+    if (saved) {
+      applyToken(saved);
+    } else {
+      setState(s => ({ ...s, loading: false }));
+    }
+  }, [applyToken]);
+
+  const login = async (data: LoginPayload) => {
+    const res: TokenResponse = await authApi.login(data);
+    await applyToken(res.access_token);
+  };
+
+  const register = async (data: RegisterPayload) => {
+    const res: TokenResponse = await authApi.register(data);
+    await applyToken(res.access_token);
+  };
+
+  const logout = () => {
+    localStorage.removeItem('icms_token');
+    setState({ user: null, token: null, loading: false });
+  };
+
+  return (
+    <AuthContext.Provider value={{ ...state, login, register, logout, isLoggedIn: !!state.user }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
