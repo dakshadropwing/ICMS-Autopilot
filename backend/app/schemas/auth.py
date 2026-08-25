@@ -21,3 +21,23 @@ class TokenResponse(BaseModel):
     email: str
     full_name: Optional[str] = None
     role: str
+
+
+class OTPSendRequest(BaseModel):
+    email: EmailStr
+
+
+class OTPSendResponse(BaseModel):
+    message: str
+    # otp is included ONLY in dev mode — remove in production
+    otp: Optional[str] = None
+
+
+class OTPVerifyRequest(BaseModel):
+    email: EmailStr
+    otp: str
+
+
+class OTPVerifyResponse(BaseModel):
+    message: str
+    is_verified: bool

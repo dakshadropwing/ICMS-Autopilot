@@ -15,9 +15,14 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_db, get_current_user
 from app.core.security import validate_password_strength, PasswordStrengthError
 from app.middleware.rate_limiter import limiter
-from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
+from app.schemas.auth import (
+    RegisterRequest, LoginRequest, TokenResponse,
+    OTPSendRequest, OTPSendResponse,
+    OTPVerifyRequest, OTPVerifyResponse,
+)
 from app.schemas.user import UserOut
 from app.services.auth_service import register_user, login_user
+from app.services.otp_service import generate_and_store_otp, verify_otp_and_activate
 from app.models.user import User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -91,3 +96,40 @@ def change_password(
     ).decode()
     db.commit()
     return None
+
+
+# ---------------------------------------------------------------------------
+# OTP — email verification
+# ---------------------------------------------------------------------------
+
+@router.post("/otp/send", response_model=OTPSendResponse)
+@limiter.limit("5/minute")
+def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db)):
+    """Send a 6-digit OTP to the given email for account verification.
+
+    Rate limit: 5/minute per IP.
+    In development the OTP is returned in the response body.
+    In production, wire generate_and_store_otp() to your SMS/email provider
+    and remove the 'otp' field from the response.
+    """
+    otp = generate_and_store_otp(req.email, db)
+    return OTPSendResponse(
+        message="OTP sent successfully. Valid for 5 minutes.",
+        otp=otp,   # TODO: remove in production — deliver via SMS/email instead
+    )
+
+
+@router.post("/otp/verify", response_model=OTPVerifyResponse)
+@limiter.limit("10/minute")
+def otp_verify(request: Request, req: OTPVerifyRequest, db: Session = Depends(get_db)):
+    """Verify the OTP and mark the user account as verified.
+
+    Rate limit: 10/minute per IP.
+    Consumes the OTP on success (one-time use).
+    Returns 400 if the OTP is invalid or expired.
+    """
+    user = verify_otp_and_activate(req.email, req.otp, db)
+    return OTPVerifyResponse(
+        message="Email verified successfully. Your account is now active.",
+        is_verified=user.is_verified,
+    )
