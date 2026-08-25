@@ -11,11 +11,15 @@ Customers can:
 - Get instant international shipping rates from DHL, FedEx, UPS, Aramex
 - Book shipments with doorstep pickup across India
 - Track shipments live using a booking number
-- Manage their shipment history via a dashboard
+- Manage their shipment history via a personal dashboard
+- Download tax invoices (GST receipts) for each booking
 
-Operators/admins can:
+Staff and admins can:
 - View all shipments, update status, set AWB numbers, add tracking events
-- See aggregate revenue and operational stats
+- Assign pickup executives to pending shipments
+- Create and manage staff accounts with role-based access
+- View revenue reports, country/courier analytics
+- Manage customer accounts
 
 ---
 
@@ -46,7 +50,7 @@ Operators/admins can:
 - **Pydantic v2** for request/response schemas
 - **python-jose** for JWT (`HS256`, 30-day expiry)
 - **bcrypt** direct for password hashing (NOT passlib — incompatible with bcrypt ≥ 4.0)
-- Port: **8081** (8000 conflicts with existing PHP server)
+- Port: **8081** (8000 was occupied by old PHP site, now deleted)
 
 ### Environment Variables
 ```
@@ -66,24 +70,26 @@ DATABASE_URL=sqlite:///./icms.db
 uniex.in/
 ├── frontend/           Next.js app
 │   └── src/
-│       ├── app/        Pages (App Router)
-│       ├── components/ NavbarClient, etc.
+│       ├── app/        Pages (App Router) — 20 routes
+│       ├── components/ NavbarClient
 │       ├── contexts/   AuthContext
 │       └── lib/        api.ts (typed API client)
 ├── backend/            FastAPI app
 │   └── app/
-│       ├── api/        Routers: auth, pricing, shipments, tracking, users, admin
-│       ├── models/     SQLAlchemy models
+│       ├── api/        auth, pricing, shipments, tracking, users, admin, operations
+│       ├── models/     SQLAlchemy models (User, Shipment, TrackingEvent, Address)
 │       ├── schemas/    Pydantic schemas
-│       ├── services/   Business logic
+│       ├── services/   auth_service, shipment_service
 │       └── core/       deps.py, security.py, config.py
-└── content/            Project memory (this folder)
-    ├── project_context.md    ← you are here
-    ├── current_state.md      ← live state + known issues
-    ├── checklist.md          ← task completion tracking
-    ├── completed_tasks.md    ← chronological work log
-    └── api_contract.md       ← API reference (if maintained)
+├── content/            Project memory (read before coding)
+├── prd.pdf / prd.txt   Product Requirements Document
+├── ICMS_10Day_Sprint_Plan.docx
+├── Pricing_Architecture.md
+├── docker-compose.yml  PostgreSQL + Redis for production
+└── README.md           Full project documentation
 ```
+
+Note: The old PHP/CodeIgniter site (`application/`, `system/`, `old/`, `php/`, `webnew/`) was deleted — 3,900+ files removed.
 
 ---
 
@@ -96,29 +102,41 @@ uniex.in/
 | `allow_credentials=False` | Required when `allow_origins=["*"]`; JWT sent in Authorization header, not cookie |
 | JWT in localStorage | Simpler than httpOnly cookies for this SPA pattern |
 | `/api/tracking/` not `/api/shipments/track/` | Original endpoint always existed; new one requires backend restart |
-| Port 8081 | 8000 is occupied by existing PHP site |
-| Booking numbers `ICMS-YYYYMMDD-XXXX` | Human-readable, date-prefixed, 4-digit random suffix with uniqueness check |
+| Port 8081 | 8000 was occupied by old PHP site (now removed) |
+| Booking numbers `ICMS-YYYYMMDD-XXXX` | Human-readable, date-prefixed, 4-digit random suffix |
 
 ---
 
-## User Roles
+## User Roles (RBAC)
 
 | Role | Access |
 |---|---|
-| `customer` (default) | Own shipments only |
-| `operations` | Can update shipment status, add tracking events, set AWB |
-| `superadmin` | Full access including `/api/admin/*` endpoints |
+| `customer` (default) | Own shipments only, dashboard, profile, receipt |
+| `operations` | Shipments view/update, pickup management, tracking events, AWB |
+| `finance` | Revenue reports, KPI dashboard |
+| `crm` | Customer accounts view |
+| `pickup_executive` | Field pickup staff (future feature) |
+| `driver` | Delivery driver (future feature) |
+| `vendor` | Partner vendor (future feature) |
+| `superadmin` | Full access to all endpoints and admin sections |
+
+Admin panel sections per role:
+- **superadmin**: Dashboard + Shipments + Staff Management + Pickup + Reports + Customers
+- **operations**: Dashboard + Shipments + Pickup Management
+- **finance**: Dashboard + Reports
+- **crm**: Dashboard + Customers
 
 ---
 
 ## Pricing Model
 
 ```
-base_rate = per_kg_rate × chargeable_weight × zone_multiplier
-fuel_surcharge = base_rate × 0.18
-total_before_gst = base_rate + fuel_surcharge
-gst = total_before_gst × 0.18
-total = total_before_gst + gst
+chargeable_weight  = max(actual_weight, L × W × H ÷ 5000)
+base_rate          = chargeable_weight × per_kg_rate × zone_multiplier
+fuel_surcharge     = base_rate × 0.18
+subtotal           = base_rate + fuel_surcharge
+gst                = subtotal × 0.18
+total              = subtotal + gst
 ```
 
 Plan tiers shown to customer:
@@ -138,3 +156,5 @@ Plan tiers shown to customer:
 | Error red | `#cc2200` |
 | Font | System sans-serif (Tailwind default) |
 | Logo font | Georgia, serif (SVG text) |
+
+WhatsApp floating button appears on every page (bottom-right, fixed position).
