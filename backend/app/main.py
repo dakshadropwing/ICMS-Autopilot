@@ -40,10 +40,7 @@ logging.basicConfig(
 # Silence noisy SQLAlchemy engine logs in dev (set to DEBUG to see queries)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
-# ---------------------------------------------------------------------------
-# Database bootstrap
-# ---------------------------------------------------------------------------
-Base.metadata.create_all(bind=engine)
+# NOTE: Schema is managed by Alembic migrations — do NOT call create_all() here.
 
 # ---------------------------------------------------------------------------
 # App

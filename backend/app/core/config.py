@@ -3,7 +3,7 @@ from typing import List
 
 
 class Settings(BaseSettings):
-    DATABASE_URL: str = "sqlite:///./icms.db"
+    DATABASE_URL: str = "postgresql://uniex:changeme@localhost:15432/uniex?sslmode=require"
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
     # Reduced from 30 days → 8 hours for tighter session security.
