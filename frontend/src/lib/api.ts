@@ -1,0 +1,242 @@
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
+function getToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('icms_token');
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const token = getToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string>),
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const err = await res.json();
+      detail = err.detail || JSON.stringify(err);
+    } catch {}
+    throw new Error(detail);
+  }
+
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+// ---- Auth ----
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  user_id: number;
+  email: string;
+  full_name: string | null;
+  role: string;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+  full_name?: string;
+  phone?: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export const authApi = {
+  register: (data: RegisterPayload) =>
+    request<TokenResponse>('/api/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  login: (data: LoginPayload) =>
+    request<TokenResponse>('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  me: () => request<UserOut>('/api/auth/me'),
+};
+
+// ---- Users ----
+export interface UserOut {
+  id: number;
+  email: string;
+  full_name: string | null;
+  phone: string | null;
+  role: string;
+  is_active: boolean;
+  is_verified: boolean;
+  created_at: string;
+}
+
+// ---- Pricing ----
+export interface PricingRequest {
+  destination_country: string;
+  actual_weight: number;
+  length?: number;
+  width?: number;
+  height?: number;
+  category?: string;
+}
+
+export interface CourierOption {
+  courier_name: string;
+  service_name: string;
+  estimated_days: string;
+  actual_weight: number;
+  volumetric_weight: number;
+  chargeable_weight: number;
+  base_rate: number;
+  fuel_surcharge: number;
+  total_before_gst: number;
+  gst: number;
+  total: number;
+  currency: string;
+}
+
+export interface PricingResponse {
+  destination_country: string;
+  actual_weight: number;
+  volumetric_weight: number;
+  chargeable_weight: number;
+  options: CourierOption[];
+}
+
+export const pricingApi = {
+  calculate: (data: PricingRequest) =>
+    request<PricingResponse>('/api/pricing/calculate', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+// ---- Shipments ----
+export interface ShipmentCreate {
+  sender_name: string;
+  sender_phone?: string;
+  sender_email?: string;
+  sender_address?: string;
+  sender_pincode?: string;
+  sender_city?: string;
+  sender_state?: string;
+  receiver_name: string;
+  receiver_phone?: string;
+  receiver_address?: string;
+  receiver_city?: string;
+  receiver_country: string;
+  actual_weight: number;
+  length?: number;
+  width?: number;
+  height?: number;
+  category?: string;
+  courier_name?: string;
+  service_name?: string;
+  total_price?: number;
+  pickup_date?: string;
+  pickup_slot?: string;
+}
+
+export interface TrackingEvent {
+  id: number;
+  status: string;
+  location: string | null;
+  description: string | null;
+  timestamp: string;
+}
+
+export interface ShipmentOut {
+  id: number;
+  booking_number: string;
+  customer_id: number;
+  sender_name: string;
+  sender_phone: string | null;
+  sender_email: string | null;
+  sender_address: string | null;
+  sender_pincode: string | null;
+  sender_city: string | null;
+  sender_state: string | null;
+  receiver_name: string;
+  receiver_phone: string | null;
+  receiver_address: string | null;
+  receiver_city: string | null;
+  receiver_country: string;
+  actual_weight: number;
+  volumetric_weight: number | null;
+  chargeable_weight: number | null;
+  category: string | null;
+  courier_name: string | null;
+  service_name: string | null;
+  total_price: number | null;
+  currency: string;
+  status: string;
+  awb_number: string | null;
+  pickup_date: string | null;
+  pickup_slot: string | null;
+  created_at: string;
+  updated_at: string;
+  tracking_events: TrackingEvent[];
+}
+
+export const shipmentsApi = {
+  create: (data: ShipmentCreate) =>
+    request<ShipmentOut>('/api/shipments', { method: 'POST', body: JSON.stringify(data) }),
+  list: () => request<ShipmentOut[]>('/api/shipments'),
+  get: (id: number) => request<ShipmentOut>(`/api/shipments/${id}`),
+  getByBooking: (bookingNumber: string) =>
+    request<ShipmentOut>(`/api/shipments/by-booking/${encodeURIComponent(bookingNumber)}`),
+};
+
+export const trackingApi = {
+  // /api/tracking/ has existed from day-1 — use it everywhere
+  get: (bookingNumber: string) =>
+    request<ShipmentOut>(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
+};
+
+// ---- Admin ----
+export interface AdminStats {
+  total_shipments: number;
+  pending_count: number;
+  in_transit_count: number;
+  delivered_count: number;
+  total_revenue: number;
+}
+
+export interface ShipmentAdminOut extends ShipmentOut {
+  user_email: string | null;
+}
+
+export interface StatusUpdate {
+  status: string;
+  description?: string;
+  location?: string;
+}
+
+export interface TrackingEventCreate {
+  status: string;
+  location?: string;
+  description?: string;
+}
+
+export interface AWBUpdate {
+  awb_number: string;
+}
+
+export const adminApi = {
+  getStats: () => request<AdminStats>('/api/admin/stats'),
+  getShipments: (skip = 0, limit = 50) =>
+    request<ShipmentAdminOut[]>(`/api/admin/shipments?skip=${skip}&limit=${limit}`),
+  updateStatus: (id: number, data: StatusUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${id}/status`, { method: 'PATCH', body: JSON.stringify(data) }),
+  addTracking: (id: number, data: TrackingEventCreate) =>
+    request<TrackingEvent>(`/api/shipments/${id}/tracking`, { method: 'POST', body: JSON.stringify(data) }),
+  setAWB: (id: number, data: AWBUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${id}/awb`, { method: 'PATCH', body: JSON.stringify(data) }),
+  getUsers: (skip = 0, limit = 50) =>
+    request<UserOut[]>(`/api/admin/users?skip=${skip}&limit=${limit}`),
+};

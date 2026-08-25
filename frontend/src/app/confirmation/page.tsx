@@ -1,0 +1,109 @@
+'use client';
+
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { CheckCircle, Package, ArrowRight, MessageCircle, Home } from 'lucide-react';
+
+const WA_BUTTON = (
+  <a href="https://wa.me/919600879666" target="_blank" rel="noopener noreferrer"
+    className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-[#25D366] hover:bg-[#20b558] rounded-full flex items-center justify-center shadow-xl transition-transform hover:scale-110">
+    <svg width="28" height="28" viewBox="0 0 32 32" fill="white">
+      <path d="M16 2C8.28 2 2 8.28 2 16c0 2.46.67 4.86 1.93 6.96L2 30l7.27-1.9A13.94 13.94 0 0016 30c7.72 0 14-6.28 14-14S23.72 2 16 2zm0 25.6a11.58 11.58 0 01-5.89-1.61l-.42-.25-4.32 1.13 1.15-4.2-.27-.44A11.6 11.6 0 014.4 16C4.4 9.6 9.6 4.4 16 4.4S27.6 9.6 27.6 16 22.4 27.6 16 27.6zm6.37-8.6c-.35-.18-2.07-1.02-2.39-1.14-.32-.12-.55-.18-.78.18-.23.35-.9 1.14-1.1 1.37-.2.23-.41.26-.76.09-.35-.18-1.48-.55-2.82-1.74-1.04-.93-1.74-2.08-1.95-2.43-.2-.35-.02-.54.15-.71.16-.16.35-.41.53-.62.18-.2.23-.35.35-.59.12-.23.06-.44-.03-.62-.09-.18-.78-1.88-1.07-2.57-.28-.67-.57-.58-.78-.59-.2-.01-.44-.01-.67-.01s-.62.09-.94.44c-.32.35-1.22 1.19-1.22 2.9s1.25 3.36 1.42 3.59c.18.23 2.46 3.76 5.96 5.27.83.36 1.48.57 1.99.73.84.27 1.6.23 2.2.14.67-.1 2.07-.85 2.36-1.67.29-.82.29-1.52.2-1.67-.09-.15-.32-.23-.67-.41z"/>
+    </svg>
+  </a>
+);
+
+function ConfirmationContent() {
+  const params = useSearchParams();
+  const booking = params.get('booking') ?? '';
+  const courier = params.get('courier') ?? '';
+  const country = params.get('country') ?? '';
+  const total = params.get('total') ?? '';
+
+  const waMsg = booking
+    ? `https://wa.me/919600879666?text=${encodeURIComponent(`Hi, I just booked a shipment. Booking Number: ${booking}. Please confirm the pickup details.`)}`
+    : 'https://wa.me/919600879666';
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white">
+      {WA_BUTTON}
+
+      {/* Main */}
+      <div className="flex items-center justify-center px-4 py-16">
+        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 w-full max-w-lg p-10 text-center">
+          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle size={44} className="text-[#125A33]" />
+          </div>
+          <h1 className="text-3xl font-black text-gray-900 mb-2">Booking Confirmed!</h1>
+          <p className="text-gray-500 mb-6">
+            Your shipment has been successfully booked. We'll contact you shortly to schedule pickup.
+          </p>
+
+          {booking && (
+            <div className="bg-green-50 border border-green-200 rounded-xl p-5 mb-6">
+              <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Booking Number</div>
+              <div className="text-2xl font-black font-mono text-[#125A33]">{booking}</div>
+              <div className="text-xs text-gray-500 mt-1">Save this number to track your shipment</div>
+            </div>
+          )}
+
+          {(courier || country || total) && (
+            <div className="bg-gray-50 rounded-xl p-4 mb-6 text-left space-y-2">
+              {courier && <div className="flex justify-between text-sm"><span className="text-gray-500">Courier</span><span className="font-semibold text-gray-900">{courier}</span></div>}
+              {country && <div className="flex justify-between text-sm"><span className="text-gray-500">Destination</span><span className="font-semibold text-gray-900">{country}</span></div>}
+              {total && <div className="flex justify-between text-sm"><span className="text-gray-500">Amount Paid</span><span className="font-bold text-[#125A33] text-base">₹{total}</span></div>}
+            </div>
+          )}
+
+          {/* Next steps */}
+          <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6 text-left">
+            <div className="font-bold text-gray-800 text-sm mb-2">📋 What happens next?</div>
+            <ol className="space-y-1.5 text-xs text-gray-600">
+              <li>1. Our team will call you within 2 hours to confirm pickup timing</li>
+              <li>2. Package will be picked up from your address</li>
+              <li>3. AWB number will be sent to you via WhatsApp / SMS</li>
+              <li>4. Track your shipment anytime using the booking number above</li>
+            </ol>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <Link href={`/track?q=${booking}`} className="flex items-center justify-center gap-2 bg-[#125A33] hover:bg-[#0F4728] text-white px-5 py-3.5 rounded-xl font-bold transition-colors">
+              <Package size={18} />
+              <span>Track Shipment</span>
+            </Link>
+            <a href={waMsg} target="_blank" rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white px-5 py-3.5 rounded-xl font-bold transition-colors">
+              <MessageCircle size={18} />
+              <span>WhatsApp Us</span>
+            </a>
+            <div className="flex gap-3">
+              <Link href="/dashboard" className="flex-1 flex items-center justify-center gap-2 border border-gray-200 text-gray-700 hover:bg-gray-50 px-5 py-3 rounded-xl font-semibold transition-colors text-sm">
+                <span>Dashboard</span>
+                <ArrowRight size={16} />
+              </Link>
+              <Link href="/" className="flex-1 flex items-center justify-center gap-2 border border-gray-200 text-gray-700 hover:bg-gray-50 px-5 py-3 rounded-xl font-semibold transition-colors text-sm">
+                <Home size={16} />
+                <span>Home</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <footer className="bg-gray-900 text-gray-300 py-8 px-6 text-center">
+        <div className="text-sm font-black text-white mb-1">UniEx Courier</div>
+        <p className="text-xs text-gray-400">uniex international courier and Freight Services Pvt Ltd · uniexam@gmail.com · +91 96008 79666</p>
+      </footer>
+    </div>
+  );
+}
+
+export default function ConfirmationPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-400">Loading...</div>}>
+      <ConfirmationContent />
+    </Suspense>
+  );
+}

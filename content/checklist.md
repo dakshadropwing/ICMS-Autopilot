@@ -38,18 +38,39 @@ Last updated: 2026-08-25
 - [x] GET `/api/tracking/{booking_number}` — no auth required, returns ShipmentOut with tracking_events
 
 #### Users (`/api/users`)
+- [x] GET  `/api/users/me` — authenticated user profile
+- [x] PATCH `/api/users/me` — update own name/phone (any role)
 - [x] GET  `/api/users/addresses`
 - [x] POST `/api/users/addresses`
 
-#### Admin (`/api/admin`) — superadmin role required
-- [x] GET `/api/admin/stats` — total_shipments, pending_count, in_transit_count, delivered_count, total_revenue
-- [x] GET `/api/admin/shipments` — all shipments paginated, includes user_email
-- [x] GET `/api/admin/users` — all users paginated
+#### Admin (`/api/admin`) — superadmin role required (except where noted)
+- [x] GET `/api/admin/stats` — basic KPIs (superadmin + operations + finance)
+- [x] GET `/api/admin/shipments` — all shipments paginated (superadmin only)
+- [x] GET `/api/admin/shipments/pending-pickups` — booked/pending shipments (ops/superadmin)
+- [x] PATCH `/api/admin/shipments/{id}/assign-pickup` — assign executive, set confirmed (ops/superadmin)
+- [x] GET `/api/admin/users` — all users paginated (superadmin only)
+- [x] POST `/api/admin/users` — create staff account with role (superadmin only)
+- [x] PATCH `/api/admin/users/{id}` — update staff role/name/phone/is_active (superadmin only)
+- [x] GET `/api/admin/reports/overview` — full KPI stats with top countries (superadmin + finance)
+- [x] GET `/api/admin/reports/shipments` — per-country/courier/status aggregates (superadmin + finance)
+
+#### Operations (`/api/operations`)
+- [x] GET `/api/operations/shipments` — all shipments with status filter (ops/superadmin)
+
+### RBAC Role System
+- [x] `superadmin` — full access: all /api/admin/* endpoints, all sections
+- [x] `operations` — shipments view/update, pickup management, /api/operations/shipments
+- [x] `finance` — reports/overview and reports/shipments endpoints
+- [x] `crm` — customers section (frontend only, reads /api/admin/users)
+- [x] `customer` (default) — own shipments only
+- [x] `require_role(*roles)` helper in `deps.py`
 
 ### Frontend Architecture
 - [x] `src/lib/api.ts` — typed API client: `authApi`, `pricingApi`, `shipmentsApi`, `trackingApi`, `adminApi`
 - [x] `src/contexts/AuthContext.tsx` — login/logout/register, JWT persisted in localStorage as `icms_token`
 - [x] `NavbarClient.tsx` — topbar, SVG logo, nav links, active highlighting, mobile hamburger drawer
+- [x] Role-based "Admin Panel" nav link for superadmin/admin/operations/finance/crm
+- [x] Profile avatar links to /profile page
 - [x] `.env.local` — `NEXT_PUBLIC_API_URL=http://localhost:8081`
 
 ### Frontend Pages — all match video frames
@@ -64,11 +85,25 @@ Last updated: 2026-08-25
 | `/login` | ✅ | Auth form wired to API |
 | `/register` | ✅ | Registration form wired to API |
 | `/dashboard` | ✅ | Protected, stats (pending/in-transit/delivered/total), table |
-| `/dashboard/shipments/[id]` | ✅ | Shipment detail, tracking timeline, sender/receiver/pricing |
-| `/admin` | ✅ | Overview stats, shipments mgmt (status/AWB/tracking), users |
+| `/dashboard/shipments/[id]` | ✅ | Shipment detail, tracking timeline, sender/receiver/pricing, receipt link |
+| `/admin` | ✅ | **Full RBAC panel**: Dashboard, Shipments, Staff Management, Pickup, Reports, Customers — role-filtered sidebar |
+| `/faq` | ✅ | 18 FAQs across 4 categories, search, category filter, accordion, WhatsApp CTA |
+| `/profile` | ✅ | Edit name/phone, change password, account details |
+| `/receipt` | ✅ | Tax invoice with breakdown, print/PDF download |
 | `/about` | ✅ | Story, stats, values, teams, CTA |
 | `/services` | ✅ | 4 service cards, How It Works, CTA |
 | `/contact` | ✅ | Info, WhatsApp CTA, contact form |
+
+### Admin Panel — RBAC Sections
+
+| Section | Roles | Endpoint(s) |
+|---|---|---|
+| Dashboard | all admin roles | /api/admin/reports/overview (with stats fallback) |
+| Shipments | superadmin, operations | /api/admin/shipments (SA) / /api/operations/shipments (ops) |
+| Staff Management | superadmin only | /api/admin/users GET/POST/PATCH |
+| Pickup Management | superadmin, operations | /api/admin/shipments/pending-pickups + assign-pickup |
+| Reports | superadmin, finance | /api/admin/reports/overview + reports/shipments |
+| Customers | superadmin, crm | /api/admin/users (customer filter) |
 
 ### UI/UX Polish
 - [x] WhatsApp floating button on every page (bottom-right, `#25D366`)
@@ -86,27 +121,22 @@ Last updated: 2026-08-25
 - [x] Track page — reads `?q=` query param (sent by confirmation page), falls back to `?id=`
 - [x] Track page — auto-searches on page load if query param present
 - [x] Customise page — TypeScript `multiplier` possibly-undefined fix (`?? 1`)
-- [x] `npm run build` — passes cleanly, 19 routes, zero TypeScript errors
+- [x] `npm run build` — passes cleanly, 20 routes, zero TypeScript errors
 
 ---
 
 ## 🔲 REMAINING
 
-### Frontend
-- [ ] `/faq` — exists as stub, needs full redesign to match site style
-- [ ] `/receipt` — invoice/receipt download page (PDF export)
-- [ ] Profile/account edit page (`/profile`)
-- [ ] Register page design polish
-
 ### Backend
+- [ ] `POST /api/auth/change-password` endpoint (for profile page password change)
 - [ ] Email notifications (pickup confirmation, AWB assigned)
 - [ ] Alembic migrations (currently auto-create via `Base.metadata.create_all`)
 - [ ] Rate limiting on `/api/auth/*` endpoints
 - [ ] Redis caching for pricing endpoint
 - [ ] PostgreSQL migration (currently SQLite for dev)
+- [ ] **Backend restart required** to activate all new endpoints added in sessions 3–5
 
-### Deployment
+### Deployment (SKIPPED per user request)
 - [ ] Production `.env` (SECRET_KEY, DATABASE_URL, etc.)
-- [ ] Backend restart to activate new `/api/shipments/track/` and `/api/admin/users` routes
 - [ ] Docker / PM2 configuration
 - [ ] Domain + SSL setup
