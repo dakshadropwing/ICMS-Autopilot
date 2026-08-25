@@ -1,4 +1,0 @@
-[27-Nov-2018 11:41:01 Europe/Berlin] PHP Notice:  Undefined variable: res in /home/uniex/public_html/admin/index.php on line 123
-[27-Nov-2018 11:41:09 Europe/Berlin] PHP Fatal error:  Call to undefined function mysql_connect() in /home/uniex/public_html/connection.php on line 25
-[27-Nov-2018 11:41:10 Europe/Berlin] PHP Fatal error:  Call to undefined function mysql_connect() in /home/uniex/public_html/connection.php on line 25
-[27-Nov-2018 11:44:25 Europe/Berlin] PHP Fatal error:  Call to undefined function mysql_connect() in /home/uniex/public_html/connection.php on line 25
