@@ -1,4 +1,4 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const BASE_URL = 'https://api.santhoshv.xyz';
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;

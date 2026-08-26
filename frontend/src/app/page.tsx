@@ -14,7 +14,7 @@ import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { fadeUp, fadeIn, staggerContainer, staggerItem, VIEW_ONCE, fastStagger } from '@/lib/motion';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_URL = 'https://api.santhoshv.xyz';
 
 const COUNTRIES = [
   'United States', 'United Kingdom', 'United Arab Emirates', 'Canada', 'Australia',
