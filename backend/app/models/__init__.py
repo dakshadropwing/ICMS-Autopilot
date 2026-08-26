@@ -4,6 +4,8 @@ from app.models.tracking import TrackingEvent
 from app.models.address import Address
 from app.models.kyc import KYCDocument
 from app.models.support import SupportTicket, SupportTicketReply
+from app.models.pricing_rule import PricingConfig, CountryRateOverride
+from app.models.coupon import Coupon
 
 __all__ = [
     "User",
@@ -13,4 +15,7 @@ __all__ = [
     "KYCDocument",
     "SupportTicket",
     "SupportTicketReply",
+    "PricingConfig",
+    "CountryRateOverride",
+    "Coupon",
 ]

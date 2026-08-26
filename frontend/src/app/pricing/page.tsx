@@ -91,10 +91,10 @@ export default function PricingPage() {
       <section className="relative pt-24 pb-32 overflow-hidden bg-[#F9FBF9]">
         <div className="absolute inset-0 z-0">
           <Image
-            src="https://images.unsplash.com/photo-1586528116311-ad8ed7c83a77?w=1600&q=85&auto=format&fit=crop"
+            src="/images/uniex_hero_main_banner.png"
             alt="Logistics Warehouse Pricing"
             fill
-            className="object-cover object-center opacity-10 scale-105 blur-[2px]"
+            className="object-cover object-center opacity-15"
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#F9FBF9]/90 via-[#F9FBF9]/95 to-white" />

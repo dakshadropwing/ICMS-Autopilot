@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { kycApi, KYCDoc, supportApi, SupportTicket } from '@/lib/api';
+import { kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
 import {
   LayoutDashboard,
   Package,
@@ -36,6 +36,8 @@ import {
   Check,
   ExternalLink,
   AlertTriangle,
+  Tag,
+  Percent,
 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -156,10 +158,10 @@ const STAFF_ROLES = ['superadmin', 'operations', 'finance', 'crm', 'pickup_execu
 
 // Sections accessible by role
 const ROLE_SECTIONS: Record<string, string[]> = {
-  superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers'],
+  superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers', 'pricing', 'coupons'],
   operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support'],
-  finance: ['dashboard', 'reports'],
-  crm: ['dashboard', 'customers', 'support'],
+  finance: ['dashboard', 'reports', 'pricing'],
+  crm: ['dashboard', 'customers', 'support', 'coupons'],
 };
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
@@ -1806,9 +1808,500 @@ function SupportSection() {
   );
 }
 
+// ─── Pricing & Rate Matrix Admin Section ────────────────────────────────────────
+
+function PricingAdminSection() {
+  const [config, setConfig] = useState<PricingConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [gst, setGst] = useState(18.0);
+  const [fuel, setFuel] = useState(18.0);
+  const [dhlMult, setDhlMult] = useState(1.0);
+  const [fedexMult, setFedexMult] = useState(1.05);
+  const [upsMult, setUpsMult] = useState(0.95);
+  const [aramexMult, setAramexMult] = useState(0.88);
+
+  const [countryName, setCountryName] = useState('');
+  const [perKgRate, setPerKgRate] = useState(500);
+  const [addingOverride, setAddingOverride] = useState(false);
+
+  const loadConfig = useCallback(() => {
+    setLoading(true);
+    pricingAdminApi.getConfig()
+      .then(data => {
+        setConfig(data);
+        setGst(data.gst_percentage);
+        setFuel(data.fuel_surcharge_percentage);
+        setDhlMult(data.dhl_multiplier);
+        setFedexMult(data.fedex_multiplier);
+        setUpsMult(data.ups_multiplier);
+        setAramexMult(data.aramex_multiplier);
+      })
+      .catch(e => setMsg({ type: 'error', text: e.message }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadConfig();
+  }, [loadConfig]);
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setMsg(null);
+    try {
+      await pricingAdminApi.updateConfig({
+        gst_percentage: Number(gst),
+        fuel_surcharge_percentage: Number(fuel),
+        dhl_multiplier: Number(dhlMult),
+        fedex_multiplier: Number(fedexMult),
+        ups_multiplier: Number(upsMult),
+        aramex_multiplier: Number(aramexMult),
+      });
+      setMsg({ type: 'success', text: 'Global pricing rules updated successfully!' });
+      loadConfig();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Failed to update pricing rules.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddOverride = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!countryName.trim()) return;
+    setAddingOverride(true);
+    setMsg(null);
+    try {
+      await pricingAdminApi.createOverride({
+        country_name: countryName.trim(),
+        per_kg_rate: Number(perKgRate),
+      });
+      setMsg({ type: 'success', text: `Rate override for ${countryName} saved!` });
+      setCountryName('');
+      setPerKgRate(500);
+      loadConfig();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Failed to save rate override.' });
+    } finally {
+      setAddingOverride(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Pricing & Rate Matrix Manager</h2>
+          <p className="text-xs text-gray-500 mt-1">Configure global GST tax rates, fuel surcharges, courier multipliers, and per-country rate rules.</p>
+        </div>
+        <button onClick={loadConfig} className="p-2 hover:bg-gray-100 rounded-xl text-gray-600">
+          <RefreshCw size={16} />
+        </button>
+      </div>
+
+      {msg && (
+        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+          {msg.text}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="p-8 text-center text-gray-500">Loading pricing rules...</div>
+      ) : (
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+            <h3 className="font-bold text-gray-900 text-base border-b border-gray-100 pb-3 flex items-center gap-2">
+              <Percent size={18} className="text-[#2C6E35]" /> Global Taxes & Multipliers
+            </h3>
+
+            <form onSubmit={handleSaveConfig} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">GST Tax Rate (%)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={gst}
+                    onChange={e => setGst(Number(e.target.value))}
+                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Fuel Surcharge (%)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={fuel}
+                    onChange={e => setFuel(Number(e.target.value))}
+                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-gray-100">
+                <p className="text-xs font-bold text-gray-500 uppercase mb-3">Courier Rate Multipliers</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-gray-600">DHL Express Multiplier</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={dhlMult}
+                      onChange={e => setDhlMult(Number(e.target.value))}
+                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600">FedEx Priority Multiplier</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={fedexMult}
+                      onChange={e => setFedexMult(Number(e.target.value))}
+                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600">UPS Multiplier</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={upsMult}
+                      onChange={e => setUpsMult(Number(e.target.value))}
+                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600">Aramex Multiplier</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={aramexMult}
+                      onChange={e => setAramexMult(Number(e.target.value))}
+                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold py-3 rounded-xl text-sm transition-all"
+              >
+                {saving ? 'Saving...' : 'Save Global Pricing Rules'}
+              </button>
+            </form>
+          </div>
+
+          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+            <h3 className="font-bold text-gray-900 text-base border-b border-gray-100 pb-3 flex items-center gap-2">
+              <Globe size={18} className="text-[#2C6E35]" /> Per-Country Rate Overrides
+            </h3>
+
+            <form onSubmit={handleAddOverride} className="flex gap-3">
+              <input
+                type="text"
+                placeholder="Country Name (e.g. United States)"
+                value={countryName}
+                onChange={e => setCountryName(e.target.value)}
+                className="flex-1 border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                required
+              />
+              <input
+                type="number"
+                placeholder="Base Rate ₹/kg"
+                value={perKgRate}
+                onChange={e => setPerKgRate(Number(e.target.value))}
+                className="w-32 border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                required
+              />
+              <button
+                type="submit"
+                disabled={addingOverride}
+                className="px-4 py-2.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold rounded-xl text-xs whitespace-nowrap"
+              >
+                {addingOverride ? 'Saving...' : '+ Set Rate'}
+              </button>
+            </form>
+
+            <div className="divide-y divide-gray-100 max-h-80 overflow-y-auto pr-1">
+              {config?.country_overrides && config.country_overrides.length > 0 ? (
+                config.country_overrides.map(o => (
+                  <div key={o.id} className="py-3 flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-sm text-gray-900">{o.country_name}</p>
+                      <p className="text-xs text-gray-500">{o.estimated_days}</p>
+                    </div>
+                    <span className="font-bold text-sm text-[#2C6E35]">₹{o.per_kg_rate} / kg</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-gray-400 py-6 text-center">No custom country rate overrides set. Standard carrier rate tables active.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Coupons & Marketing Admin Section ────────────────────────────────────────
+
+function CouponsAdminSection() {
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [code, setCode] = useState('');
+  const [description, setDescription] = useState('');
+  const [discountType, setDiscountType] = useState('percentage');
+  const [discountValue, setDiscountValue] = useState(10);
+  const [minOrder, setMinOrder] = useState(0);
+  const [maxDiscount, setMaxDiscount] = useState<number | ''>('');
+  const [creating, setCreating] = useState(false);
+
+  const loadCoupons = useCallback(() => {
+    setLoading(true);
+    couponsApi.adminList()
+      .then(data => setCoupons(data))
+      .catch(e => setMsg({ type: 'error', text: e.message }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadCoupons();
+  }, [loadCoupons]);
+
+  const handleCreateCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim() || discountValue <= 0) return;
+    setCreating(true);
+    setMsg(null);
+    try {
+      await couponsApi.adminCreate({
+        code: code.trim().toUpperCase(),
+        description,
+        discount_type: discountType,
+        discount_value: Number(discountValue),
+        min_order_amount: Number(minOrder),
+        max_discount_amount: maxDiscount !== '' ? Number(maxDiscount) : undefined,
+      });
+      setMsg({ type: 'success', text: `Promo code ${code.toUpperCase()} created successfully!` });
+      setShowModal(false);
+      setCode('');
+      setDescription('');
+      loadCoupons();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Failed to create coupon.' });
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleToggleActive = async (coupon: Coupon) => {
+    try {
+      await couponsApi.adminUpdate(coupon.id, { is_active: !coupon.is_active });
+      loadCoupons();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('Are you sure you want to delete this promo code?')) return;
+    try {
+      await couponsApi.adminDelete(id);
+      loadCoupons();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Coupons & Promo Codes Manager</h2>
+          <p className="text-xs text-gray-500 mt-1">Manage promotional discount codes for marketing campaigns and referral offers.</p>
+        </div>
+        <button
+          onClick={() => setShowModal(true)}
+          className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
+        >
+          <Plus size={16} /> Create Promo Code
+        </button>
+      </div>
+
+      {msg && (
+        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+          {msg.text}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="p-8 text-center text-gray-500">Loading coupons...</div>
+      ) : coupons.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
+          <Tag size={32} className="mx-auto text-gray-300 mb-3" />
+          <h3 className="font-bold text-gray-900 text-base">No active promo codes</h3>
+          <p className="text-xs text-gray-500 mt-1">Create discount codes to offer special rates for first-time customers or seasonal sales.</p>
+          <button
+            onClick={() => setShowModal(true)}
+            className="mt-4 px-4 py-2 bg-[#2C6E35] text-white text-xs font-bold rounded-xl"
+          >
+            Create first promo code
+          </button>
+        </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {coupons.map(c => (
+            <div key={c.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-mono font-bold text-base text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-lg">
+                    {c.code}
+                  </span>
+                  <button
+                    onClick={() => handleToggleActive(c)}
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${c.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}
+                  >
+                    {c.is_active ? 'Active' : 'Disabled'}
+                  </button>
+                </div>
+                {c.description && <p className="text-xs text-gray-600 mt-1">{c.description}</p>}
+                <div className="mt-3 text-xs space-y-1 text-gray-500">
+                  <p><strong>Discount:</strong> {c.discount_type === 'percentage' ? `${c.discount_value}% OFF` : `₹${c.discount_value} OFF`}</p>
+                  {c.min_order_amount > 0 && <p><strong>Min Order:</strong> ₹{c.min_order_amount}</p>}
+                  {c.max_discount_amount && <p><strong>Max Cap:</strong> ₹{c.max_discount_amount}</p>}
+                  <p><strong>Total Uses:</strong> {c.usage_count} times</p>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end">
+                <button
+                  onClick={() => handleDelete(c.id)}
+                  className="text-xs text-red-600 font-semibold hover:underline"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
+            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+              <X size={18} />
+            </button>
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Create Promo Code</h3>
+            <p className="text-xs text-gray-500 mb-5">Set discount terms for marketing campaigns.</p>
+
+            <form onSubmit={handleCreateCoupon} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Coupon Code *</label>
+                <input
+                  type="text"
+                  placeholder="e.g. UNIEX10 or FREESHIP"
+                  value={code}
+                  onChange={e => setCode(e.target.value.toUpperCase())}
+                  className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-mono font-bold"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Description</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 10% discount for first booking"
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Type</label>
+                  <select
+                    value={discountType}
+                    onChange={e => setDiscountType(e.target.value)}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  >
+                    <option value="percentage">Percentage (%)</option>
+                    <option value="fixed">Fixed Amount (₹)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Discount Value *</label>
+                  <input
+                    type="number"
+                    value={discountValue}
+                    onChange={e => setDiscountValue(Number(e.target.value))}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Min Order (₹)</label>
+                  <input
+                    type="number"
+                    value={minOrder}
+                    onChange={e => setMinOrder(Number(e.target.value))}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Max Cap (₹)</label>
+                  <input
+                    type="number"
+                    placeholder="Optional"
+                    value={maxDiscount}
+                    onChange={e => setMaxDiscount(e.target.value ? Number(e.target.value) : '')}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 flex gap-3">
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold py-3 rounded-xl text-sm"
+                >
+                  {creating ? 'Creating...' : 'Create Promo Code'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="px-4 py-3 bg-gray-100 text-gray-600 font-semibold text-sm rounded-xl"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Nav config ───────────────────────────────────────────────────────────────
 
-type SectionKey = 'dashboard' | 'shipments' | 'staff' | 'pickup' | 'kyc' | 'support' | 'reports' | 'customers';
+type SectionKey = 'dashboard' | 'shipments' | 'staff' | 'pickup' | 'kyc' | 'support' | 'reports' | 'customers' | 'pricing' | 'coupons';
 
 interface NavItem {
   id: SectionKey;
@@ -1823,6 +2316,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { id: 'pickup', label: 'Pickup', icon: <Truck size={18} />, description: 'Assign pickups' },
   { id: 'kyc', label: 'KYC Reviews', icon: <ShieldCheck size={18} />, description: 'ID verification' },
   { id: 'support', label: 'Helpdesk', icon: <MessageSquare size={18} />, description: 'Support tickets' },
+  { id: 'pricing', label: 'Pricing & Rates', icon: <Percent size={18} />, description: 'Rate rules & GST' },
+  { id: 'coupons', label: 'Coupons & Promo', icon: <Tag size={18} />, description: 'Discounts & promo codes' },
   { id: 'staff', label: 'Staff', icon: <UserCog size={18} />, description: 'Manage team' },
   { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} />, description: 'Analytics' },
   { id: 'customers', label: 'Customers', icon: <Users size={18} />, description: 'Customer accounts' },
@@ -1989,6 +2484,8 @@ export default function AdminPage() {
           {activeSection === 'pickup' && <PickupSection />}
           {activeSection === 'kyc' && <KYCSection />}
           {activeSection === 'support' && <SupportSection />}
+          {activeSection === 'pricing' && <PricingAdminSection />}
+          {activeSection === 'coupons' && <CouponsAdminSection />}
           {activeSection === 'staff' && accessibleSections.includes('staff') && <StaffSection />}
           {activeSection === 'reports' && <ReportsSection />}
           {activeSection === 'customers' && <CustomersSection />}

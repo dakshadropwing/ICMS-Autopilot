@@ -136,10 +136,10 @@ export default function FAQPage() {
       <section className="relative pt-24 pb-32 overflow-hidden bg-[#F9FBF9] border-b border-gray-100">
         <div className="absolute inset-0 z-0">
           <Image
-            src="https://images.unsplash.com/photo-1552664730-d307ca884978?w=1600&q=85"
+            src="/images/contact_support_team.jpg"
             alt="Customer Support"
             fill
-            className="object-cover object-center opacity-[0.03] grayscale"
+            className="object-cover object-center opacity-[0.05] grayscale"
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#F9FBF9]/90 to-white" />

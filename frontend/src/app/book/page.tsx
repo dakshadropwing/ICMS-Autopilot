@@ -7,7 +7,8 @@ import { Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, Pack
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { motion, AnimatePresence } from 'framer-motion';
-import { addressesApi, AddressOut } from '@/lib/api';
+import { addressesApi, AddressOut, couponsApi, CouponValidateResponse } from '@/lib/api';
+import { Tag } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -26,6 +27,36 @@ const LABEL = "block text-xs font-semibold text-[#565C56] uppercase tracking-wid
 function OrderSummary({ country, courier, itemType, total, days }: {
   country: string; courier: string; itemType: string; total: number; days: string;
 }) {
+  const [promoCode, setPromoCode] = useState('');
+  const [validating, setValidating] = useState(false);
+  const [discountInfo, setDiscountInfo] = useState<CouponValidateResponse | null>(null);
+  const [promoError, setPromoError] = useState('');
+
+  const handleApplyPromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!promoCode.trim()) return;
+    setValidating(true);
+    setPromoError('');
+    try {
+      const res = await couponsApi.validate({
+        code: promoCode.trim(),
+        order_amount: total,
+      });
+      if (res.valid) {
+        setDiscountInfo(res);
+      } else {
+        setDiscountInfo(null);
+        setPromoError(res.message);
+      }
+    } catch (err: any) {
+      setPromoError(err.message || 'Failed to validate promo code.');
+    } finally {
+      setValidating(false);
+    }
+  };
+
+  const payable = discountInfo?.valid ? discountInfo.final_amount : total;
+
   return (
     <div className="bg-white rounded-3xl p-8 shadow-[var(--shadow-elevated)] border border-gray-100 sticky top-24">
       <h3 className="text-[11px] font-semibold text-[#9CA39C] uppercase tracking-widest mb-6">Booking Summary</h3>
@@ -49,6 +80,39 @@ function OrderSummary({ country, courier, itemType, total, days }: {
         </div>
       )}
 
+      {/* Promo Code Input */}
+      <div className="mb-6 pt-4 border-t border-gray-100">
+        <form onSubmit={handleApplyPromo} className="flex gap-2">
+          <div className="relative flex-1">
+            <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Promo Code"
+              value={promoCode}
+              onChange={e => setPromoCode(e.target.value.toUpperCase())}
+              className="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold uppercase focus:border-[#2C6E35] focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={validating || !promoCode.trim()}
+            className="px-3 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all"
+          >
+            {validating ? '...' : 'Apply'}
+          </button>
+        </form>
+        {discountInfo?.valid && (
+          <p className="text-xs text-[#2C6E35] font-semibold mt-2">
+            ✓ {discountInfo.message}
+          </p>
+        )}
+        {promoError && (
+          <p className="text-xs text-red-600 font-semibold mt-2">
+            ✕ {promoError}
+          </p>
+        )}
+      </div>
+
       <div className="border-t-2 border-dashed border-gray-100 pt-5 space-y-3">
         <div className="flex justify-between text-sm font-bold text-[#6B716B]">
           <span>Shipping charge</span>
@@ -56,10 +120,16 @@ function OrderSummary({ country, courier, itemType, total, days }: {
             ₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </span>
         </div>
+        {discountInfo?.valid && (
+          <div className="flex justify-between text-sm font-bold text-[#2C6E35]">
+            <span>Promo Discount ({discountInfo.code})</span>
+            <span>- ₹{discountInfo.discount_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+          </div>
+        )}
         <div className="flex justify-between items-center pt-3 border-t-2 border-dashed border-gray-100">
           <span className="text-sm font-bold text-[#171A17] uppercase tracking-wider">Total Payable</span>
           <span className="text-2xl font-bold text-[#2C6E35]">
-            ₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            ₹{payable.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </span>
         </div>
       </div>

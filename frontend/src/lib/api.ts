@@ -204,28 +204,31 @@ export const trackingApi = {
 // ---- Addresses ----
 export interface SavedAddress {
   id: number;
-  label: string;
+  user_id?: number;
+  label?: string | null;
   full_name: string;
-  phone: string | null;
+  phone?: string | null;
   address_line1: string;
   city: string;
-  state: string | null;
-  pincode: string | null;
+  state?: string | null;
+  pincode?: string | null;
   country: string;
   is_default: boolean;
 }
+export type AddressOut = SavedAddress;
 
 export interface SavedAddressCreate {
-  label: string;
+  label?: string;
   full_name: string;
   phone?: string;
   address_line1: string;
   city: string;
   state?: string;
   pincode?: string;
-  country: string;
+  country?: string;
   is_default?: boolean;
 }
+export type AddressCreate = SavedAddressCreate;
 
 export const addressesApi = {
   list: () => request<SavedAddress[]>('/api/users/addresses'),
@@ -313,41 +316,6 @@ export const documentsApi = {
   invoiceUrl: (shipmentId: number) => `${BASE_URL}/api/shipments/${shipmentId}/invoice`,
 };
 
-// ---- Addresses ----
-export interface AddressOut {
-  id: number;
-  user_id: number;
-  label?: string | null;
-  full_name: string;
-  phone?: string | null;
-  address_line1: string;
-  city: string;
-  state?: string | null;
-  pincode?: string | null;
-  country: string;
-  is_default: boolean;
-}
-
-export interface AddressCreate {
-  label?: string;
-  full_name: string;
-  phone?: string;
-  address_line1: string;
-  city: string;
-  state?: string;
-  pincode?: string;
-  country?: string;
-  is_default?: boolean;
-}
-
-export const addressesApi = {
-  list: () => request<AddressOut[]>('/api/users/addresses'),
-  create: (data: AddressCreate) =>
-    request<AddressOut>('/api/users/addresses', { method: 'POST', body: JSON.stringify(data) }),
-  delete: (id: number) =>
-    request<void>(`/api/users/addresses/${id}`, { method: 'DELETE' }),
-};
-
 // ---- KYC ----
 export interface KYCDoc {
   id: number;
@@ -420,6 +388,87 @@ export const supportApi = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+};
+
+// ---- Coupons ----
+export interface CouponValidateRequest {
+  code: string;
+  order_amount: number;
+}
+
+export interface CouponValidateResponse {
+  valid: boolean;
+  code: string;
+  discount_type: string;
+  discount_value: number;
+  discount_amount: number;
+  final_amount: number;
+  message: string;
+}
+
+export interface Coupon {
+  id: number;
+  code: string;
+  description?: string | null;
+  discount_type: string;
+  discount_value: number;
+  min_order_amount: number;
+  max_discount_amount?: number | null;
+  is_active: boolean;
+  usage_count: number;
+  max_uses?: number | null;
+  valid_until?: string | null;
+  created_at: string;
+}
+
+export interface CouponCreate {
+  code: string;
+  description?: string;
+  discount_type?: string;
+  discount_value: number;
+  min_order_amount?: number;
+  max_discount_amount?: number;
+  is_active?: boolean;
+  max_uses?: number;
+  valid_until?: string;
+}
+
+export const couponsApi = {
+  validate: (data: CouponValidateRequest) =>
+    request<CouponValidateResponse>('/api/coupons/validate', { method: 'POST', body: JSON.stringify(data) }),
+  adminList: () => request<Coupon[]>('/api/coupons/admin'),
+  adminCreate: (data: CouponCreate) =>
+    request<Coupon>('/api/coupons/admin', { method: 'POST', body: JSON.stringify(data) }),
+  adminUpdate: (id: number, data: Partial<CouponCreate>) =>
+    request<Coupon>(`/api/coupons/admin/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  adminDelete: (id: number) =>
+    request<void>(`/api/coupons/admin/${id}`, { method: 'DELETE' }),
+};
+
+// ---- Pricing Admin ----
+export interface PricingConfig {
+  gst_percentage: number;
+  fuel_surcharge_percentage: number;
+  dhl_multiplier: number;
+  fedex_multiplier: number;
+  ups_multiplier: number;
+  aramex_multiplier: number;
+  country_overrides: Array<{
+    id: number;
+    country_name: string;
+    per_kg_rate: number;
+    documents_base_rate: number;
+    estimated_days: string;
+    is_active: boolean;
+  }>;
+}
+
+export const pricingAdminApi = {
+  getConfig: () => request<PricingConfig>('/api/pricing/config'),
+  updateConfig: (data: Partial<PricingConfig>) =>
+    request<PricingConfig>('/api/pricing/config', { method: 'PATCH', body: JSON.stringify(data) }),
+  createOverride: (data: { country_name: string; per_kg_rate: number; documents_base_rate?: number; estimated_days?: string; is_active?: boolean }) =>
+    request<any>('/api/pricing/rate-override', { method: 'POST', body: JSON.stringify(data) }),
 };
 
 

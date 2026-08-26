@@ -43,7 +43,7 @@ export default function LoginPage() {
       {/* ── BACKGROUND REAL-WORLD IMAGERY ─────────────────────────────── */}
       <div className="absolute inset-0 z-0">
         <Image
-          src="https://images.unsplash.com/photo-1519003722824-194d4455a60c?w=1600&q=85&auto=format&fit=crop"
+          src="/images/about_logistics_hub.jpg"
           alt="Global Logistics Air Cargo"
           fill
           className="object-cover object-center opacity-40 scale-105 blur-[2px]"
