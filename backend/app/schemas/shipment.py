@@ -67,6 +67,7 @@ class ShipmentCreate(BaseModel):
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
     total_price: Optional[float] = None
+    estimated_days: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
 
@@ -104,6 +105,7 @@ class ShipmentOut(BaseModel):
     fuel_surcharge: Optional[float] = None
     gst: Optional[float] = None
     total_price: Optional[float] = None
+    estimated_days: Optional[str] = None
     currency: str = "INR"
 
     status: str

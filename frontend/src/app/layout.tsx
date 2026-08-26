@@ -22,6 +22,15 @@ export const metadata: Metadata = {
   title: "UniEx Express — International Courier & Freight",
   description: "Ship worldwide from India with real-time rates, live tracking, and door-to-door pickup. DHL, FedEx, Aramex & UPS in 30 seconds.",
   keywords: "international courier, shipping from India, DHL, FedEx, Aramex, UPS, parcel tracking",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "UniEx",
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
+  },
 };
 
 export default function RootLayout({
@@ -29,6 +38,10 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
+      <head>
+        <meta name="theme-color" content="#2C6E35" />
+        <link rel="apple-touch-icon" href="/images/icon-192.png" />
+      </head>
       <body
         className="bg-white text-[#171A17] antialiased"
         style={{ fontFamily: "var(--font-inter), 'Inter', system-ui, sans-serif" }}

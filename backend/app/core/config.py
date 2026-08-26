@@ -21,6 +21,14 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
     ]
 
+    # --- Email (optional — set EMAIL_ENABLED=true + SMTP creds to activate) ---
+    EMAIL_ENABLED: bool = False
+    EMAIL_HOST: str = "smtp.gmail.com"
+    EMAIL_PORT: int = 587
+    EMAIL_USER: str = ""
+    EMAIL_PASS: str = ""
+    EMAIL_FROM: str = "UniEx <noreply@uniex.in>"
+
     # --- Rate limiting (auth endpoints) ---
     # Format: "<count>/<period>" — e.g. "10/minute"
     AUTH_RATE_LIMIT: str = "10/minute"

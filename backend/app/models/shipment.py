@@ -45,8 +45,11 @@ class Shipment(Base):
     total_price = Column(Float, nullable=True)
     currency = Column(String, default="INR")
 
+    # Estimated delivery
+    estimated_days = Column(String, nullable=True)  # e.g. "3-5 business days"
+
     # Status & tracking
-    status = Column(String, default="booked")  # booked, assigned, picked_up, dispatched, in_transit, delivered
+    status = Column(String, default="booked")
     awb_number = Column(String, nullable=True)
     pickup_date = Column(String, nullable=True)
     pickup_slot = Column(String, nullable=True)

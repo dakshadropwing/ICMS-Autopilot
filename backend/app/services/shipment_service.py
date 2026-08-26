@@ -55,6 +55,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         courier_name=req.courier_name,
         service_name=req.service_name,
         total_price=req.total_price,
+        estimated_days=req.estimated_days,
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
         status="booked",

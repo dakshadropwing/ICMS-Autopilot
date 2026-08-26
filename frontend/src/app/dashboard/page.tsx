@@ -4,12 +4,13 @@ import { useEffect, useState, useCallback, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { shipmentsApi, ShipmentOut } from '@/lib/api';
 import {
   Package, ArrowRight, Search, ChevronRight,
   Phone, HelpCircle, AlertCircle, CheckCircle2,
   Truck, PackageSearch, RefreshCw, Send, MessageSquare,
+  X, Clock, Sparkles,
 } from 'lucide-react';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
@@ -190,6 +191,16 @@ function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
         <ShipmentProgress status={shipment.status} />
       </div>
 
+      {/* ETA badge */}
+      {shipment.estimated_days && (
+        <div className="px-5 pb-3 flex items-center gap-1.5">
+          <Clock size={12} className="text-[#2C6E35]" strokeWidth={2.5} />
+          <span className="text-xs text-[#565C56] font-medium">
+            Estimated delivery: <strong className="text-[#2C6E35]">{shipment.estimated_days}</strong>
+          </span>
+        </div>
+      )}
+
       {/* Footer */}
       <div className="border-t border-gray-50 px-5 py-3.5 flex items-center justify-between gap-4">
         <p className="text-xs text-[#9CA39C] font-medium truncate">
@@ -215,42 +226,146 @@ function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
   const to    = shipment.receiver_country;
   const human = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
   const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600';
+  const isCompleted = shipment.status === 'delivered' || shipment.status === 'cancelled';
+
+  // Build "Send again" prefill URL
+  const sendAgainParams = new URLSearchParams({
+    receiver_country: shipment.receiver_country,
+    receiver_name: shipment.receiver_name,
+    receiver_city: shipment.receiver_city ?? '',
+  });
 
   return (
-    <Link
-      href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
-      className="group flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-white hover:shadow-[var(--shadow-card)] transition-all -mx-1"
-    >
-      <div className="w-8 h-8 bg-[#F9FBF9] rounded-xl flex items-center justify-center shrink-0 border border-gray-100 group-hover:border-[#EAF5EB] transition-colors">
-        <Package size={14} className="text-[#2C6E35]" strokeWidth={2} />
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1 text-[#171A17] font-semibold text-sm leading-tight">
-          <span className="truncate">{from}</span>
-          <ChevronRight size={11} className="text-gray-300 shrink-0" strokeWidth={3} />
-          <span className="truncate">{to}</span>
+    <div className="group flex items-center gap-3 px-4 py-3.5 rounded-2xl hover:bg-white hover:shadow-[var(--shadow-card)] transition-all -mx-1">
+      <Link
+        href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
+        className="flex items-center gap-3 flex-1 min-w-0"
+      >
+        <div className="w-8 h-8 bg-[#F9FBF9] rounded-xl flex items-center justify-center shrink-0 border border-gray-100 group-hover:border-[#EAF5EB] transition-colors">
+          <Package size={14} className="text-[#2C6E35]" strokeWidth={2} />
         </div>
-        <div className="flex items-center gap-1.5 mt-0.5">
-          {shipment.courier_name && (
-            <span className="text-xs text-[#9CA39C]">{shipment.courier_name}</span>
-          )}
-          {shipment.courier_name && <span className="text-gray-200 text-xs">·</span>}
-          <span className="text-xs text-[#9CA39C]">{fmtDate(shipment.created_at)}</span>
-        </div>
-      </div>
 
-      <div className="flex items-center gap-3 shrink-0">
-        <span className={`hidden sm:inline text-xs font-medium px-2.5 py-1 rounded-full ${pill}`}>
-          {human}
-        </span>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1 text-[#171A17] font-semibold text-sm leading-tight">
+            <span className="truncate">{from}</span>
+            <ChevronRight size={11} className="text-gray-300 shrink-0" strokeWidth={3} />
+            <span className="truncate">{to}</span>
+          </div>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            {shipment.courier_name && (
+              <span className="text-xs text-[#9CA39C]">{shipment.courier_name}</span>
+            )}
+            {shipment.courier_name && <span className="text-gray-200 text-xs">·</span>}
+            <span className="text-xs text-[#9CA39C]">{fmtDate(shipment.created_at)}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <span className={`hidden sm:inline text-xs font-medium px-2.5 py-1 rounded-full ${pill}`}>
+            {human}
+          </span>
+        </div>
+      </Link>
+
+      {isCompleted ? (
+        <Link
+          href={`/book?${sendAgainParams.toString()}`}
+          className="shrink-0 flex items-center gap-1 text-xs font-bold text-[#2C6E35] border border-[#EAF5EB] bg-[#EAF5EB] hover:bg-[#2C6E35] hover:text-white px-2.5 py-1.5 rounded-xl transition-all"
+          title="Send again to same destination"
+        >
+          <RefreshCw size={11} strokeWidth={2.5} /> Again
+        </Link>
+      ) : (
         <ArrowRight
           size={14}
-          className="text-gray-300 group-hover:text-[#2C6E35] transition-colors"
+          className="shrink-0 text-gray-300 group-hover:text-[#2C6E35] transition-colors"
           strokeWidth={2}
         />
-      </div>
-    </Link>
+      )}
+    </div>
+  );
+}
+
+// ─── First-time onboarding modal ───────────────────────────────────────────────
+
+function OnboardingModal({ onClose }: { onClose: () => void }) {
+  return (
+    <AnimatePresence>
+      <motion.div
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 sm:p-6"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+      >
+        {/* Backdrop */}
+        <div
+          className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+          onClick={onClose}
+        />
+
+        <motion.div
+          className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden"
+          initial={{ opacity: 0, y: 40, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 20, scale: 0.95 }}
+          transition={{ type: 'spring', damping: 24, stiffness: 300 }}
+        >
+          {/* Header */}
+          <div className="bg-gradient-to-br from-[#2C6E35] to-[#1A4A22] px-6 pt-8 pb-6 text-white">
+            <div className="w-12 h-12 bg-white/15 rounded-2xl flex items-center justify-center mb-4">
+              <Sparkles size={22} strokeWidth={2} />
+            </div>
+            <h2 className="text-2xl font-bold leading-tight">Welcome to UniEx!</h2>
+            <p className="text-white/80 text-sm mt-1 font-medium">
+              International shipping, made simple.
+            </p>
+          </div>
+
+          {/* Steps */}
+          <div className="px-6 py-5 space-y-4">
+            {[
+              { icon: '📦', title: 'Book a shipment', desc: 'Get an instant quote and arrange pickup in minutes.' },
+              { icon: '📍', title: 'Track in real time', desc: 'Follow your package from pickup to delivery.' },
+              { icon: '💬', title: 'We\'re here to help', desc: 'WhatsApp or call us — always a real person.' },
+            ].map((step, i) => (
+              <div key={i} className="flex items-start gap-3">
+                <span className="text-xl shrink-0">{step.icon}</span>
+                <div>
+                  <p className="text-sm font-bold text-[#171A17]">{step.title}</p>
+                  <p className="text-xs text-[#9CA39C] mt-0.5 font-medium">{step.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* CTA */}
+          <div className="px-6 pb-6 flex gap-3">
+            <Link
+              href="/book"
+              className="flex-1 flex items-center justify-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-sm font-bold py-3 rounded-2xl transition-all"
+              onClick={onClose}
+            >
+              Send your first package <ArrowRight size={14} strokeWidth={2.5} />
+            </Link>
+            <button
+              onClick={onClose}
+              className="shrink-0 px-4 py-3 bg-gray-50 hover:bg-gray-100 text-[#565C56] text-sm font-semibold rounded-2xl transition-all"
+            >
+              Later
+            </button>
+          </div>
+
+          {/* Close */}
+          <button
+            onClick={onClose}
+            className="absolute top-4 right-4 w-8 h-8 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center text-white transition-colors"
+            aria-label="Close"
+          >
+            <X size={14} strokeWidth={2.5} />
+          </button>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   );
 }
 
@@ -302,6 +417,7 @@ export default function DashboardPage() {
   const [shipments,  setShipments]  = useState<ShipmentOut[]>([]);
   const [fetching,   setFetching]   = useState(true);
   const [fetchError, setFetchError] = useState('');
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
     if (!loading && !isLoggedIn) router.replace('/login');
@@ -313,9 +429,15 @@ export default function DashboardPage() {
     shipmentsApi.list()
       .then(data => {
         // Sort: newest first
-        setShipments([...data].sort(
+        const sorted = [...data].sort(
           (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        ));
+        );
+        setShipments(sorted);
+        // Show onboarding modal if first-time user (no shipments, not dismissed before)
+        if (sorted.length === 0 && typeof window !== 'undefined') {
+          const dismissed = localStorage.getItem('uniex_onboarding_dismissed');
+          if (!dismissed) setShowOnboarding(true);
+        }
       })
       .catch((e: Error) => setFetchError(e.message))
       .finally(() => setFetching(false));
@@ -345,8 +467,16 @@ export default function DashboardPage() {
   const recentShipments = shipments.slice(0, 5);
   const hasShipments    = shipments.length > 0;
 
+  const dismissOnboarding = () => {
+    setShowOnboarding(false);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('uniex_onboarding_dismissed', '1');
+    }
+  };
+
   return (
     <div className="min-h-screen">
+      {showOnboarding && <OnboardingModal onClose={dismissOnboarding} />}
       <WhatsAppButton />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14">
@@ -515,9 +645,9 @@ export default function DashboardPage() {
               <h2 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest">
                 Recent shipments
               </h2>
-              {hasShipments && shipments.length > 5 && (
+              {hasShipments && (
                 <Link
-                  href="/track"
+                  href="/dashboard/shipments"
                   className="text-xs font-bold text-[#2C6E35] hover:text-[#1A4A22] transition-colors flex items-center gap-1"
                 >
                   View all <ArrowRight size={11} strokeWidth={2.5} />

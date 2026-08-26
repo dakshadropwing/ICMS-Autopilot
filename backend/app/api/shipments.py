@@ -15,6 +15,7 @@ from app.schemas.shipment import (
     AWBUpdate,
 )
 from app.services.shipment_service import create_shipment, get_user_shipments, get_shipment_by_id
+from app.services.email_service import send_booking_confirmation, send_status_update
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
 
@@ -46,7 +47,21 @@ def book_shipment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return create_shipment(db, req, current_user.id)
+    shipment = create_shipment(db, req, current_user.id)
+    # Send confirmation email (no-op if EMAIL_ENABLED=false)
+    if current_user.email:
+        send_booking_confirmation(
+            to_email=current_user.email,
+            customer_name=current_user.full_name or current_user.email,
+            booking_number=shipment.booking_number,
+            receiver_name=shipment.receiver_name,
+            receiver_country=shipment.receiver_country,
+            courier_name=shipment.courier_name,
+            estimated_days=shipment.estimated_days,
+            total_price=shipment.total_price,
+            pickup_date=shipment.pickup_date,
+        )
+    return shipment
 
 
 @router.get("", response_model=List[ShipmentOut])
@@ -103,6 +118,19 @@ def update_shipment_status(
     db.add(event)
     db.commit()
     db.refresh(shipment)
+
+    # Notify customer by email (no-op if EMAIL_ENABLED=false)
+    customer = db.query(User).filter(User.id == shipment.customer_id).first()
+    if customer and customer.email:
+        send_status_update(
+            to_email=customer.email,
+            customer_name=customer.full_name or customer.email,
+            booking_number=shipment.booking_number,
+            new_status=body.status.value,
+            receiver_name=shipment.receiver_name,
+            receiver_country=shipment.receiver_country,
+        )
+
     return ShipmentOut.model_validate(shipment)
 
 
