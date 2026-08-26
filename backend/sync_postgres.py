@@ -8,7 +8,7 @@ import sys
 import os
 import psycopg2
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -85,6 +85,24 @@ def sync():
     # Create tables on PostgreSQL
     Base.metadata.create_all(bind=pg_engine)
     print("[+] Created PostgreSQL schema tables.")
+
+    # Check and add any missing columns across existing PostgreSQL tables
+    with pg_engine.begin() as conn:
+        for table_name, table in Base.metadata.tables.items():
+            try:
+                result = conn.execute(
+                    text(f"SELECT column_name FROM information_schema.columns WHERE table_name='{table_name}'")
+                )
+                existing_cols = {row[0] for row in result.fetchall()}
+                if not existing_cols:
+                    continue
+                for col in table.columns:
+                    if col.name not in existing_cols:
+                        col_type = col.type.compile(pg_engine.dialect)
+                        conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col.name} {col_type}"))
+                        print(f"  [+] Added missing column '{col.name}' ({col_type}) to PostgreSQL table '{table_name}'")
+            except Exception as ex:
+                print(f"  [-] Column migration check notice for {table_name}: {ex}")
 
     PGSession = sessionmaker(bind=pg_engine)
     pg_db = PGSession()
