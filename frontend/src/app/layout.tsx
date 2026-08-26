@@ -40,7 +40,6 @@ export default function RootLayout({
     <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <head>
         <meta name="theme-color" content="#2C6E35" />
-        <link rel="apple-touch-icon" href="/images/icon-192.png" />
       </head>
       <body
         className="bg-white text-[#171A17] antialiased"
