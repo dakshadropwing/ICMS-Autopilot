@@ -34,7 +34,10 @@ Base = declarative_base()
 # Ensure local tables and columns exist
 if db_url.startswith("sqlite"):
     try:
-        from app.models import User, Shipment, TrackingEvent, Address, KYCDocument, SupportTicket, SupportTicketReply  # noqa: F401
+        from app.models import (
+            User, Shipment, TrackingEvent, Address, KYCDocument,
+            SupportTicket, SupportTicketReply, PricingConfig, CountryRateOverride, Coupon
+        )  # noqa: F401
         Base.metadata.create_all(bind=engine)
         import sqlite3
         raw_db_path = db_url.replace("sqlite:///", "").split("?")[0]
