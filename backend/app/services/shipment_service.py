@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.schemas.shipment import ShipmentCreate, ShipmentOut
+from app.services import notification_service
 from typing import List
 
 
@@ -52,12 +53,20 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         volumetric_weight=vol_weight,
         chargeable_weight=chargeable_weight,
         category=req.category,
+        description=getattr(req, 'description', None),
+        special_instructions=getattr(req, 'special_instructions', None),
+        insurance=getattr(req, 'insurance', False),
+        insurance_value=getattr(req, 'insurance_value', None),
         courier_name=req.courier_name,
         service_name=req.service_name,
+        base_price=getattr(req, 'base_price', None),
+        fuel_surcharge=getattr(req, 'fuel_surcharge', None),
+        gst=getattr(req, 'gst', None),
         total_price=req.total_price,
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
         status="booked",
+        payment_status="pending",
     )
     db.add(shipment)
     db.flush()
@@ -73,6 +82,19 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
     db.add(event)
     db.commit()
     db.refresh(shipment)
+
+    # Trigger booking confirmation notification (non-blocking — stub/live)
+    try:
+        notification_service.send_booking_confirmation(
+            phone=req.sender_phone,
+            booking_number=shipment.booking_number,
+            courier_name=shipment.courier_name or "TBD",
+            total_price=shipment.total_price or 0.0,
+            receiver_country=shipment.receiver_country,
+        )
+    except Exception:  # never let notification failure break booking
+        pass
+
     return ShipmentOut.model_validate(shipment)
 
 

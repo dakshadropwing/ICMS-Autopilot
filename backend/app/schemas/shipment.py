@@ -62,10 +62,17 @@ class ShipmentCreate(BaseModel):
     width: Optional[float] = None
     height: Optional[float] = None
     category: Optional[str] = None
+    description: Optional[str] = None
+    special_instructions: Optional[str] = None
+    insurance: bool = False
+    insurance_value: Optional[float] = None
 
     # Courier choice
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
+    base_price: Optional[float] = None
+    fuel_surcharge: Optional[float] = None
+    gst: Optional[float] = None
     total_price: Optional[float] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
@@ -97,6 +104,10 @@ class ShipmentOut(BaseModel):
     volumetric_weight: Optional[float] = None
     chargeable_weight: Optional[float] = None
     category: Optional[str] = None
+    description: Optional[str] = None
+    special_instructions: Optional[str] = None
+    insurance: Optional[bool] = None
+    insurance_value: Optional[float] = None
 
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
@@ -110,6 +121,9 @@ class ShipmentOut(BaseModel):
     awb_number: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
+    payment_status: Optional[str] = "pending"
+    payment_id: Optional[str] = None
+    razorpay_order_id: Optional[str] = None
 
     created_at: datetime.datetime
     updated_at: datetime.datetime

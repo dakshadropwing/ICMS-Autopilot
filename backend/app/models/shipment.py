@@ -1,5 +1,5 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Text
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -35,6 +35,10 @@ class Shipment(Base):
     volumetric_weight = Column(Float, nullable=True)
     chargeable_weight = Column(Float, nullable=True)
     category = Column(String, nullable=True)
+    description = Column(String, nullable=True)       # parcel contents description
+    special_instructions = Column(Text, nullable=True)
+    insurance = Column(Boolean, default=False)
+    insurance_value = Column(Float, nullable=True)
 
     # Pricing
     courier_name = Column(String, nullable=True)
@@ -51,8 +55,14 @@ class Shipment(Base):
     pickup_date = Column(String, nullable=True)
     pickup_slot = Column(String, nullable=True)
 
+    # Payment
+    payment_status = Column(String, default="pending")  # pending, paid, failed, refunded
+    payment_id = Column(String, nullable=True)           # Razorpay payment_id after capture
+    razorpay_order_id = Column(String, nullable=True)    # Razorpay order_id created on our side
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
     customer = relationship("User", back_populates="shipments")
     tracking_events = relationship("TrackingEvent", back_populates="shipment")
+    support_tickets = relationship("SupportTicket", back_populates="shipment")

@@ -1,0 +1,155 @@
+"""
+Support ticket API endpoints.
+
+POST /api/support/tickets           — create a support ticket
+GET  /api/support/tickets           — list current user's tickets
+GET  /api/support/tickets/{id}      — get ticket detail with replies
+POST /api/support/tickets/{id}/reply — add a reply to a ticket
+"""
+import datetime
+import random
+import string
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from typing import List, Optional
+
+from app.core.deps import get_db, get_current_user
+from app.models.support import SupportTicket, SupportTicketReply
+from app.models.user import User
+
+router = APIRouter(prefix="/support", tags=["support"])
+
+
+# --- Schemas ---
+
+class TicketCreate(BaseModel):
+    subject: str
+    message: str
+    shipment_id: Optional[int] = None
+    category: str = "general"
+    priority: str = "normal"
+
+
+class ReplyCreate(BaseModel):
+    message: str
+
+
+class ReplyOut(BaseModel):
+    id: int
+    message: str
+    is_staff_reply: int
+    created_at: datetime.datetime
+    model_config = {"from_attributes": True}
+
+
+class TicketOut(BaseModel):
+    id: int
+    ticket_number: str
+    subject: str
+    message: str
+    status: str
+    priority: str
+    category: str
+    shipment_id: Optional[int] = None
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+    replies: List[ReplyOut] = []
+    model_config = {"from_attributes": True}
+
+
+# --- Helpers ---
+
+def _generate_ticket_number() -> str:
+    suffix = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
+    return f"TKT-{suffix}"
+
+
+# --- Endpoints ---
+
+@router.post("/tickets", response_model=TicketOut, status_code=201)
+def create_ticket(
+    req: TicketCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Create a new support ticket."""
+    ticket_number = _generate_ticket_number()
+    while db.query(SupportTicket).filter(SupportTicket.ticket_number == ticket_number).first():
+        ticket_number = _generate_ticket_number()
+
+    ticket = SupportTicket(
+        ticket_number=ticket_number,
+        user_id=current_user.id,
+        shipment_id=req.shipment_id,
+        subject=req.subject,
+        message=req.message,
+        category=req.category,
+        priority=req.priority,
+    )
+    db.add(ticket)
+    db.commit()
+    db.refresh(ticket)
+    return ticket
+
+
+@router.get("/tickets", response_model=List[TicketOut])
+def list_tickets(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List all support tickets for the current user."""
+    return (
+        db.query(SupportTicket)
+        .filter(SupportTicket.user_id == current_user.id)
+        .order_by(SupportTicket.created_at.desc())
+        .all()
+    )
+
+
+@router.get("/tickets/{ticket_id}", response_model=TicketOut)
+def get_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Get a specific support ticket with replies."""
+    ticket = db.query(SupportTicket).filter(
+        SupportTicket.id == ticket_id,
+        SupportTicket.user_id == current_user.id,
+    ).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    return ticket
+
+
+@router.post("/tickets/{ticket_id}/reply", response_model=ReplyOut, status_code=201)
+def add_reply(
+    ticket_id: int,
+    req: ReplyCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Add a reply to a support ticket."""
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    # Only ticket owner or staff can reply
+    is_staff = current_user.role in ("superadmin", "operations", "finance", "crm")
+    if ticket.user_id != current_user.id and not is_staff:
+        raise HTTPException(status_code=403, detail="Not authorised")
+
+    reply = SupportTicketReply(
+        ticket_id=ticket_id,
+        user_id=current_user.id,
+        message=req.message,
+        is_staff_reply=1 if is_staff else 0,
+    )
+    ticket.updated_at = datetime.datetime.utcnow()
+    if is_staff and ticket.status == "open":
+        ticket.status = "in_progress"
+    db.add(reply)
+    db.commit()
+    db.refresh(reply)
+    return reply

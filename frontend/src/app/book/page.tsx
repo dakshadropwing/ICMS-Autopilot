@@ -214,6 +214,10 @@ function BookContent() {
     setSubmitting(true); setError('');
     try {
       const token = localStorage.getItem('icms_token');
+      const basePriceParam = parseFloat(params.get('base_price') ?? '0') || undefined;
+      const fuelParam = parseFloat(params.get('fuel') ?? '0') || undefined;
+      const gstParam = parseFloat(params.get('gst') ?? '0') || undefined;
+
       const res = await fetch(`${API_URL}/api/shipments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
@@ -227,12 +231,14 @@ function BookContent() {
           receiver_city: receiver.city, receiver_country: countryParam,
           actual_weight: weightParam, category: itemTypeParam || 'Document & Parcels',
           courier_name: courierParam, service_name: serviceParam,
+          base_price: basePriceParam, fuel_surcharge: fuelParam, gst: gstParam,
           total_price: totalParam, pickup_date: sender.pickup_date, pickup_slot: sender.pickup_slot,
         }),
       });
       if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Booking failed'); }
       const data = await res.json();
-      router.push(`/confirmation?booking=${data.booking_number}`);
+      // Redirect to payment page — Razorpay checkout (or mock in dev)
+      router.push(`/pay/${data.id}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Booking failed');
     } finally { setSubmitting(false); }

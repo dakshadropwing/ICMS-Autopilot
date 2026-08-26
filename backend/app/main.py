@@ -26,7 +26,7 @@ from app.middleware import (
 )
 
 # Import all models so SQLAlchemy can create tables
-from app.models import User, Shipment, TrackingEvent, Address  # noqa: F401
+from app.models import User, Shipment, TrackingEvent, Address, KYCDocument, SupportTicket, SupportTicketReply  # noqa: F401
 
 # ---------------------------------------------------------------------------
 # Logging setup

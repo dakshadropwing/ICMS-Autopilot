@@ -19,3 +19,5 @@ class User(Base):
 
     shipments = relationship("Shipment", back_populates="customer")
     addresses = relationship("Address", back_populates="user")
+    kyc_documents = relationship("KYCDocument", back_populates="user")
+    support_tickets = relationship("SupportTicket", back_populates="user")

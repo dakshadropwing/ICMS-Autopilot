@@ -3,6 +3,10 @@ node_modules/
 php/
 *.zip
 php-8.*
+application/
+old/
+public/
+system/
 
 # Python
 __pycache__/
@@ -11,6 +15,9 @@ __pycache__/
 
 # Environment & secrets — NEVER commit
 .env
+.env.*
+**/.env
+**/.env.*
 .env.local
 .env.*.local
 

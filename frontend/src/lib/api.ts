@@ -241,3 +241,89 @@ export const adminApi = {
   getUsers: (skip = 0, limit = 50) =>
     request<UserOut[]>(`/api/admin/users?skip=${skip}&limit=${limit}`),
 };
+
+// ---- Payments ----
+export interface CreateOrderResponse {
+  order_id: string;
+  amount: number;
+  currency: string;
+  key_id: string;
+  booking_number: string;
+  mock: boolean;
+}
+
+export interface VerifyPaymentPayload {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export const paymentsApi = {
+  createOrder: (shipment_id: number) =>
+    request<CreateOrderResponse>('/api/payments/create-order', {
+      method: 'POST',
+      body: JSON.stringify({ shipment_id }),
+    }),
+  verify: (data: VerifyPaymentPayload) =>
+    request<{ message: string; booking_number: string; payment_status: string; payment_id: string }>(
+      '/api/payments/verify',
+      { method: 'POST', body: JSON.stringify(data) }
+    ),
+};
+
+// ---- Documents ----
+export const documentsApi = {
+  awbUrl: (shipmentId: number) => `${BASE_URL}/api/shipments/${shipmentId}/awb`,
+  invoiceUrl: (shipmentId: number) => `${BASE_URL}/api/shipments/${shipmentId}/invoice`,
+};
+
+// ---- KYC ----
+export interface KYCDoc {
+  id: number;
+  doc_type: string;
+  file_url: string;
+  file_name: string | null;
+  status: string;
+  rejection_reason: string | null;
+  created_at: string;
+}
+
+export const kycApi = {
+  upload: (data: { doc_type: string; file_url: string; file_name?: string }) =>
+    request<KYCDoc>('/api/kyc/upload', { method: 'POST', body: JSON.stringify(data) }),
+  list: () => request<KYCDoc[]>('/api/kyc/'),
+  status: () => request<{ all_approved: boolean; documents: KYCDoc[] }>('/api/kyc/status'),
+};
+
+// ---- Support Tickets ----
+export interface SupportTicket {
+  id: number;
+  ticket_number: string;
+  subject: string;
+  message: string;
+  status: string;
+  priority: string;
+  category: string;
+  shipment_id: number | null;
+  created_at: string;
+  updated_at: string;
+  replies: Array<{
+    id: number;
+    message: string;
+    is_staff_reply: number;
+    created_at: string;
+  }>;
+}
+
+export const supportApi = {
+  createTicket: (data: { subject: string; message: string; shipment_id?: number; category?: string; priority?: string }) =>
+    request<SupportTicket>('/api/support/tickets', { method: 'POST', body: JSON.stringify(data) }),
+  listTickets: () => request<SupportTicket[]>('/api/support/tickets'),
+  getTicket: (id: number) => request<SupportTicket>(`/api/support/tickets/${id}`),
+  reply: (id: number, message: string) =>
+    request<{ id: number; message: string; is_staff_reply: number; created_at: string }>(
+      `/api/support/tickets/${id}/reply`,
+      { method: 'POST', body: JSON.stringify({ message }) }
+    ),
+};
+

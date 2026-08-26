@@ -321,7 +321,7 @@ export default function PricingPage() {
                             </div>
                             
                             <Link
-                              href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}`}
+                              href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}&base_price=${opt.base_rate}&fuel=${opt.fuel_surcharge}&gst=${opt.gst}`}
                               className={`mt-5 block w-full text-center py-3.5 rounded-xl font-bold text-sm transition-all shadow-md ${isBest ? 'bg-[#2C6E35] text-white hover:bg-[#1A4A22] hover:shadow-lg' : 'bg-[#171A17] text-white hover:bg-gray-800'}`}
                             >
                               Book with {opt.courier_name} <ArrowRight size={16} strokeWidth={3} className="inline ml-1" />
