@@ -1,14 +1,17 @@
 """
 Notification service — WhatsApp, SMS, and Email triggers.
 
-Currently a STUB implementation:
-  - Logs all notifications to the console (development/demo mode).
-  - Structure is ready to plug in Twilio / MSG91 / Interakt credentials.
+Supports:
+  - WhatsApp via Twilio
+  - SMS via 2Factor (2factor.in) or MSG91
+  - STUB mode for local development/testing
 
 To enable real WhatsApp via Twilio:
   Set env vars:  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM
+To enable real SMS via 2Factor:
+  Set env vars:  TWOFACTOR_API_KEY, TWOFACTOR_SENDER_ID
 To enable real SMS via MSG91:
-  Set env vars:  MSG91_API_KEY, MSG91_SENDER_ID, MSG91_TEMPLATE_ID
+  Set env vars:  MSG91_API_KEY, MSG91_SENDER_ID, MSG91_TEMPLATE_BOOKING
 """
 import logging
 import os
@@ -23,18 +26,24 @@ TWILIO_SID = os.getenv("TWILIO_ACCOUNT_SID", "")
 TWILIO_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
 TWILIO_WA_FROM = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886")  # sandbox default
 
+# --- 2Factor SMS ---
+TWOFACTOR_KEY = os.getenv("TWOFACTOR_API_KEY", "")
+TWOFACTOR_SENDER = os.getenv("TWOFACTOR_SENDER_ID", "UNIEX")
+
 # --- MSG91 SMS ---
 MSG91_KEY = os.getenv("MSG91_API_KEY", "")
 MSG91_SENDER = os.getenv("MSG91_SENDER_ID", "UNIEX")
 MSG91_TEMPLATE_BOOKING = os.getenv("MSG91_TEMPLATE_BOOKING", "")
 
 WHATSAPP_ENABLED = bool(TWILIO_SID and TWILIO_TOKEN)
-SMS_ENABLED = bool(MSG91_KEY)
+TWOFACTOR_ENABLED = bool(TWOFACTOR_KEY)
+MSG91_ENABLED = bool(MSG91_KEY)
+SMS_ENABLED = TWOFACTOR_ENABLED or MSG91_ENABLED
 
 if not WHATSAPP_ENABLED:
     logger.warning("WhatsApp notifications disabled — TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN not set.")
 if not SMS_ENABLED:
-    logger.warning("SMS notifications disabled — MSG91_API_KEY not set.")
+    logger.warning("SMS notifications disabled — TWOFACTOR_API_KEY / MSG91_API_KEY not set.")
 
 
 # ---------------------------------------------------------------------------
@@ -59,9 +68,36 @@ def _send_twilio_whatsapp(to_phone: str, message: str) -> bool:
         return False
 
 
+def _send_twofactor_sms(to_phone: str, message: str) -> bool:
+    """Send a Transactional SMS via 2Factor.in. Returns True on success."""
+    phone = to_phone.strip().lstrip("+").replace(" ", "").replace("-", "")
+    if len(phone) == 10:
+        phone = "91" + phone
+
+    url = f"https://2factor.in/API/V1/{TWOFACTOR_KEY}/ADDON_SERVICES/SEND/TSMS"
+    payload = {
+        "From": TWOFACTOR_SENDER,
+        "To": phone,
+        "Msg": message,
+    }
+    try:
+        with httpx.Client(timeout=10) as client:
+            resp = client.post(url, data=payload)
+            resp.raise_for_status()
+            res_data = resp.json()
+            if res_data.get("Status") == "Success":
+                logger.info(f"2Factor SMS sent to {phone}: sessionId={res_data.get('Details')}")
+                return True
+            else:
+                logger.error(f"2Factor SMS response error for {phone}: {res_data.get('Details')}")
+                return False
+    except Exception as exc:
+        logger.error(f"2Factor SMS send failed to {phone}: {exc}")
+        return False
+
+
 def _send_msg91_sms(to_phone: str, message: str) -> bool:
     """Send an SMS via MSG91. Returns True on success."""
-    # Ensure phone has country code
     phone = to_phone.strip().lstrip("+").replace(" ", "")
     if not phone.startswith("91"):
         phone = "91" + phone
@@ -77,10 +113,21 @@ def _send_msg91_sms(to_phone: str, message: str) -> bool:
                 },
             )
             resp.raise_for_status()
-            logger.info(f"SMS sent to {phone}")
+            logger.info(f"MSG91 SMS sent to {phone}")
             return True
     except Exception as exc:
-        logger.error(f"SMS send failed to {phone}: {exc}")
+        logger.error(f"MSG91 SMS send failed to {phone}: {exc}")
+        return False
+
+
+def send_sms(to_phone: str, message: str) -> bool:
+    """Send SMS using 2Factor if configured, falling back to MSG91 if set, or stub log."""
+    if TWOFACTOR_ENABLED:
+        return _send_twofactor_sms(to_phone, message)
+    elif MSG91_ENABLED:
+        return _send_msg91_sms(to_phone, message)
+    else:
+        logger.info(f"[SMS STUB] Would send to {to_phone}: {message}")
         return False
 
 
@@ -123,10 +170,7 @@ def send_booking_confirmation(
         f"Courier: {courier_name}. Total: Rs.{total_price:.0f}. "
         f"Track: uniex.in/track/{booking_number}"
     )
-    if SMS_ENABLED:
-        _send_msg91_sms(phone, sms_message)
-    else:
-        logger.info(f"[SMS STUB] Would send to {phone}: {sms_message}")
+    send_sms(phone, sms_message)
 
 
 def send_payment_confirmation(
@@ -151,6 +195,12 @@ def send_payment_confirmation(
         _send_twilio_whatsapp(phone, message)
     else:
         logger.info(f"[WHATSAPP STUB] Payment confirmation to {phone}: Booking {booking_number}, Amount: Rs.{amount:,.2f}")
+
+    sms_message = (
+        f"UniEx: Payment of Rs.{amount:.0f} received for booking {booking_number}. "
+        f"Payment ID: {payment_id}."
+    )
+    send_sms(phone, sms_message)
 
 
 def send_status_update(
@@ -183,3 +233,10 @@ def send_status_update(
         _send_twilio_whatsapp(phone, message)
     else:
         logger.info(f"[WHATSAPP STUB] Status update to {phone}: {new_status}")
+
+    sms_message = (
+        f"UniEx Update: Booking {booking_number} status is now {new_status.replace('_', ' ').title()}."
+        f"{' Location: ' + location if location else ''} Track at uniex.in/track/{booking_number}"
+    )
+    send_sms(phone, sms_message)
+
