@@ -408,6 +408,34 @@ function TrackForm() {
   );
 }
 
+function openDocInNewTab(fileUrl: string, fileName: string) {
+  if (!fileUrl) return;
+  if (fileUrl.startsWith('data:')) {
+    try {
+      const parts = fileUrl.split(';base64,');
+      const contentType = parts[0].split(':')[1];
+      const raw = window.atob(parts[1]);
+      const rawLength = raw.length;
+      const uInt8Array = new Uint8Array(rawLength);
+      for (let i = 0; i < rawLength; ++i) {
+        uInt8Array[i] = raw.charCodeAt(i);
+      }
+      const blob = new Blob([uInt8Array], { type: contentType });
+      const blobUrl = URL.createObjectURL(blob);
+      const win = window.open(blobUrl, '_blank');
+      if (win) win.focus();
+    } catch (e) {
+      console.error('Failed to parse base64 data URL', e);
+      const win = window.open();
+      if (win) {
+        win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);
+      }
+    }
+  } else {
+    window.open(fileUrl, '_blank');
+  }
+}
+
 // ─── KYC Verification Hub Section ──────────────────────────────────────────────
 
 function KYCSection() {
@@ -600,7 +628,18 @@ function KYCSection() {
                   <FileUp size={18} className="text-[#2C6E35]" />
                   <div>
                     <p className="text-sm font-bold text-[#171A17] capitalize">{d.doc_type.replace('_', ' ')}</p>
-                    <p className="text-xs text-[#9CA39C]">{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</p>
+                    <p className="text-xs text-[#9CA39C] flex items-center gap-2">
+                      <span>{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
+                      {d.file_url && (
+                        <button
+                          type="button"
+                          onClick={() => openDocInNewTab(d.file_url, d.file_name || 'KYC_Doc')}
+                          className="text-[#2C6E35] font-bold hover:underline"
+                        >
+                          View File ↗
+                        </button>
+                      )}
+                    </p>
                   </div>
                 </div>
                 <span className={`text-xs font-bold px-3 py-1 rounded-full ${
@@ -982,8 +1021,14 @@ export default function DashboardPage() {
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
-    if (!loading && !isLoggedIn) router.replace('/login');
-  }, [loading, isLoggedIn, router]);
+    if (!loading && !isLoggedIn) {
+      router.replace('/login');
+      return;
+    }
+    if (!loading && isLoggedIn && user?.role && ['superadmin', 'admin', 'operations', 'finance', 'crm'].includes(user.role)) {
+      router.replace('/admin');
+    }
+  }, [loading, isLoggedIn, user, router]);
 
   const loadShipments = useCallback(() => {
     setFetching(true);

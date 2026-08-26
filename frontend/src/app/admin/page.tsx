@@ -1377,6 +1377,34 @@ function CustomersSection() {
 
 // ─── KYC Section ─────────────────────────────────────────────────────────────
 
+function openDocInNewTab(fileUrl: string, fileName: string) {
+  if (!fileUrl) return;
+  if (fileUrl.startsWith('data:')) {
+    try {
+      const parts = fileUrl.split(';base64,');
+      const contentType = parts[0].split(':')[1];
+      const raw = window.atob(parts[1]);
+      const rawLength = raw.length;
+      const uInt8Array = new Uint8Array(rawLength);
+      for (let i = 0; i < rawLength; ++i) {
+        uInt8Array[i] = raw.charCodeAt(i);
+      }
+      const blob = new Blob([uInt8Array], { type: contentType });
+      const blobUrl = URL.createObjectURL(blob);
+      const win = window.open(blobUrl, '_blank');
+      if (win) win.focus();
+    } catch (e) {
+      console.error('Failed to parse base64 data URL', e);
+      const win = window.open();
+      if (win) {
+        win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);
+      }
+    }
+  } else {
+    window.open(fileUrl, '_blank');
+  }
+}
+
 function KYCSection() {
   const [docs, setDocs] = useState<KYCDoc[]>([]);
   const [filter, setFilter] = useState<string>('pending');
@@ -1487,9 +1515,13 @@ function KYCSection() {
                     <td className="px-6 py-4 uppercase font-bold text-xs text-[#2C6E35]">{doc.doc_type}</td>
                     <td className="px-6 py-4 text-xs font-mono text-gray-600">
                       {doc.file_url ? (
-                        <a href={doc.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#2C6E35] hover:underline">
+                        <button
+                          type="button"
+                          onClick={() => openDocInNewTab(doc.file_url, doc.file_name || 'KYC_Document')}
+                          className="inline-flex items-center gap-1 text-[#2C6E35] hover:underline font-bold"
+                        >
                           {doc.file_name || 'View File'} <ExternalLink size={12} />
-                        </a>
+                        </button>
                       ) : (
                         doc.file_name || '—'
                       )}
@@ -1526,17 +1558,43 @@ function KYCSection() {
               <div className="text-xs font-bold uppercase text-gray-400 tracking-wider">Document Type</div>
               <div className="text-base font-bold text-gray-900 uppercase mt-0.5">{selectedDoc.doc_type}</div>
             </div>
+
             <div>
-              <div className="text-xs font-bold uppercase text-gray-400 tracking-wider">File Reference</div>
-              <div className="mt-1">
-                {selectedDoc.file_url ? (
-                  <a href={selectedDoc.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-xs font-bold text-[#2C6E35] hover:bg-gray-100">
-                    <ExternalLink size={14} /> Open Document File: {selectedDoc.file_name || 'Attachment'}
-                  </a>
-                ) : (
-                  <span className="text-xs text-gray-500 italic">No direct URL provided</span>
-                )}
-              </div>
+              <div className="text-xs font-bold uppercase text-gray-400 tracking-wider mb-2">Uploaded Document Preview</div>
+              {selectedDoc.file_url ? (
+                <div className="space-y-3">
+                  <div className="bg-gray-900/5 p-3 rounded-2xl border border-gray-200 flex flex-col items-center justify-center min-h-[220px]">
+                    {selectedDoc.file_url.startsWith('data:image') || selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp)$/i) || selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp)$/i) ? (
+                      <img
+                        src={selectedDoc.file_url}
+                        alt={selectedDoc.file_name || 'KYC Document'}
+                        className="max-h-80 w-auto object-contain rounded-xl shadow-md"
+                      />
+                    ) : selectedDoc.file_url.startsWith('data:application/pdf') || selectedDoc.file_name?.endsWith('.pdf') ? (
+                      <iframe
+                        src={selectedDoc.file_url}
+                        title={selectedDoc.file_name || 'PDF Document'}
+                        className="w-full h-80 rounded-xl border border-gray-200"
+                      />
+                    ) : (
+                      <div className="text-center p-6 text-xs text-gray-500">
+                        <FileText size={40} className="mx-auto text-gray-400 mb-2" />
+                        <p className="font-bold text-gray-700">{selectedDoc.file_name || 'Attached File'}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
+                    className="w-full inline-flex items-center justify-center gap-1.5 bg-[#EAF5EB] border border-[#2C6E35]/20 px-4 py-2.5 rounded-xl text-xs font-bold text-[#2C6E35] hover:bg-[#2C6E35] hover:text-white transition-all shadow-sm"
+                  >
+                    <ExternalLink size={14} /> Open Full Size in New Tab: {selectedDoc.file_name || 'Attachment'}
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs text-gray-500 italic">No document file provided</span>
+              )}
             </div>
 
             <div>
