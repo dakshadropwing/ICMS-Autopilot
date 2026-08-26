@@ -11,7 +11,7 @@ PATCH /api/kyc/admin/{id}  — approve or reject a KYC doc
 """
 import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -27,12 +27,15 @@ router = APIRouter(prefix="/kyc", tags=["kyc"])
 
 class KYCUpload(BaseModel):
     doc_type: str       # passport, aadhaar, pan, driving_license
-    file_url: str       # URL to the uploaded file (S3 / local path)
+    file_url: str       # URL or base64 representation of the uploaded file
     file_name: Optional[str] = None
 
 
 class KYCOut(BaseModel):
     id: int
+    user_id: int
+    user_email: Optional[str] = None
+    user_name: Optional[str] = None
     doc_type: str
     file_url: str
     file_name: Optional[str] = None
@@ -50,6 +53,16 @@ class KYCStatusOut(BaseModel):
 class KYCAdminUpdate(BaseModel):
     status: str             # approved | rejected
     rejection_reason: Optional[str] = None
+
+
+# --- Helpers ---
+
+def _format_kyc(doc: KYCDocument) -> KYCOut:
+    out = KYCOut.model_validate(doc)
+    if doc.user:
+        out.user_email = doc.user.email
+        out.user_name = doc.user.full_name
+    return out
 
 
 # --- Endpoints ---
@@ -71,7 +84,7 @@ def upload_kyc(
     db.add(doc)
     db.commit()
     db.refresh(doc)
-    return doc
+    return _format_kyc(doc)
 
 
 @router.get("/", response_model=List[KYCOut])
@@ -80,7 +93,8 @@ def list_kyc_docs(
     current_user: User = Depends(get_current_user),
 ):
     """List all KYC documents submitted by the current user."""
-    return db.query(KYCDocument).filter(KYCDocument.user_id == current_user.id).all()
+    docs = db.query(KYCDocument).filter(KYCDocument.user_id == current_user.id).all()
+    return [_format_kyc(d) for d in docs]
 
 
 @router.get("/status", response_model=KYCStatusOut)
@@ -91,7 +105,7 @@ def kyc_status(
     """Quick check: whether all submitted docs are approved."""
     docs = db.query(KYCDocument).filter(KYCDocument.user_id == current_user.id).all()
     all_approved = bool(docs) and all(d.status == "approved" for d in docs)
-    return KYCStatusOut(all_approved=all_approved, documents=docs)
+    return KYCStatusOut(all_approved=all_approved, documents=[_format_kyc(d) for d in docs])
 
 
 # --- Admin ---
@@ -102,7 +116,22 @@ def list_pending_kyc(
     current_user: User = Depends(require_role("superadmin", "operations")),
 ):
     """Admin: list all pending KYC documents."""
-    return db.query(KYCDocument).filter(KYCDocument.status == "pending").all()
+    docs = db.query(KYCDocument).filter(KYCDocument.status == "pending").order_by(KYCDocument.created_at.desc()).all()
+    return [_format_kyc(d) for d in docs]
+
+
+@router.get("/admin/all", response_model=List[KYCOut])
+def list_all_kyc(
+    status: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "operations")),
+):
+    """Admin: list all KYC documents with optional status filter."""
+    query = db.query(KYCDocument)
+    if status:
+        query = query.filter(KYCDocument.status == status)
+    docs = query.order_by(KYCDocument.created_at.desc()).all()
+    return [_format_kyc(d) for d in docs]
 
 
 @router.patch("/admin/{doc_id}", response_model=KYCOut)
@@ -123,4 +152,4 @@ def review_kyc(
     doc.updated_at = datetime.datetime.utcnow()
     db.commit()
     db.refresh(doc)
-    return doc
+    return _format_kyc(doc)

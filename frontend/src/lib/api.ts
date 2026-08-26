@@ -277,9 +277,47 @@ export const documentsApi = {
   invoiceUrl: (shipmentId: number) => `${BASE_URL}/api/shipments/${shipmentId}/invoice`,
 };
 
+// ---- Addresses ----
+export interface AddressOut {
+  id: number;
+  user_id: number;
+  label?: string | null;
+  full_name: string;
+  phone?: string | null;
+  address_line1: string;
+  city: string;
+  state?: string | null;
+  pincode?: string | null;
+  country: string;
+  is_default: boolean;
+}
+
+export interface AddressCreate {
+  label?: string;
+  full_name: string;
+  phone?: string;
+  address_line1: string;
+  city: string;
+  state?: string;
+  pincode?: string;
+  country?: string;
+  is_default?: boolean;
+}
+
+export const addressesApi = {
+  list: () => request<AddressOut[]>('/api/users/addresses'),
+  create: (data: AddressCreate) =>
+    request<AddressOut>('/api/users/addresses', { method: 'POST', body: JSON.stringify(data) }),
+  delete: (id: number) =>
+    request<void>(`/api/users/addresses/${id}`, { method: 'DELETE' }),
+};
+
 // ---- KYC ----
 export interface KYCDoc {
   id: number;
+  user_id: number;
+  user_email?: string | null;
+  user_name?: string | null;
   doc_type: string;
   file_url: string;
   file_name: string | null;
@@ -293,12 +331,20 @@ export const kycApi = {
     request<KYCDoc>('/api/kyc/upload', { method: 'POST', body: JSON.stringify(data) }),
   list: () => request<KYCDoc[]>('/api/kyc/'),
   status: () => request<{ all_approved: boolean; documents: KYCDoc[] }>('/api/kyc/status'),
+  adminPending: () => request<KYCDoc[]>('/api/kyc/admin/pending'),
+  adminAll: (status?: string) =>
+    request<KYCDoc[]>(`/api/kyc/admin/all${status ? `?status=${status}` : ''}`),
+  adminReview: (id: number, data: { status: string; rejection_reason?: string }) =>
+    request<KYCDoc>(`/api/kyc/admin/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
 // ---- Support Tickets ----
 export interface SupportTicket {
   id: number;
   ticket_number: string;
+  user_id: number;
+  user_email?: string | null;
+  user_name?: string | null;
   subject: string;
   message: string;
   status: string;
@@ -325,5 +371,19 @@ export const supportApi = {
       `/api/support/tickets/${id}/reply`,
       { method: 'POST', body: JSON.stringify({ message }) }
     ),
+  adminAll: (status?: string, category?: string, priority?: string) => {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (category) params.set('category', category);
+    if (priority) params.set('priority', priority);
+    const qs = params.toString();
+    return request<SupportTicket[]>(`/api/support/admin/all${qs ? `?${qs}` : ''}`);
+  },
+  adminUpdateStatus: (id: number, status: string) =>
+    request<SupportTicket>(`/api/support/admin/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
 };
+
 

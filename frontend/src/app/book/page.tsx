@@ -7,8 +7,9 @@ import { Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, Pack
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { motion, AnimatePresence } from 'framer-motion';
+import { addressesApi, AddressOut } from '@/lib/api';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8081';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 const TIME_SLOTS = [
   { label: '9 AM – 12 PM', tag: 'Morning' },
@@ -138,25 +139,18 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
   title: string; subtitle: string; icon: React.ElementType; children: React.ReactNode;
 }) {
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      className="bg-white rounded-3xl shadow-xl border border-gray-100 mb-8 overflow-hidden"
-    >
-      <div className="px-6 sm:px-8 py-6 bg-[#F9FBF9] border-b border-gray-100 flex items-center gap-4">
-        <div className="w-12 h-12 bg-white shadow-sm border border-gray-100 rounded-xl flex items-center justify-center shrink-0">
-          <Icon size={24} className="text-[#2C6E35]" strokeWidth={2} />
+    <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-[var(--shadow-card)] mb-6">
+      <div className="flex items-center gap-3.5 mb-6 pb-4 border-b border-gray-100">
+        <div className="w-10 h-10 rounded-xl bg-[#EAF5EB] flex items-center justify-center text-[#2C6E35] shrink-0">
+          <Icon size={20} strokeWidth={2.5} />
         </div>
         <div>
-          <h2 className="font-bold text-[#171A17] text-lg tracking-wide">{title}</h2>
-          <p className="text-xs font-semibold text-[#565C56] mt-0.5">{subtitle}</p>
+          <h2 className="text-xl font-bold text-[#171A17]">{title}</h2>
+          <p className="text-xs text-[#6B716B] mt-0.5">{subtitle}</p>
         </div>
       </div>
-      <div className="p-6 sm:p-8">
-        {children}
-      </div>
-    </motion.div>
+      {children}
+    </div>
   );
 }
 
@@ -165,7 +159,7 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
 function BookContent() {
   const params = useSearchParams();
   const router = useRouter();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user } = useAuth();
 
   const planParam = params.get('plan') ?? '';
   const courierParam = params.get('courier') ?? 'DHL Express';
@@ -180,9 +174,18 @@ function BookContent() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  // Saved addresses list
+  const [savedAddresses, setSavedAddresses] = useState<AddressOut[]>([]);
+
   const [sender, setSender] = useState({
-    full_name: '', phone: '', email: '', pincode: '', address1: '',
-    address2: '', city: '', state: '',
+    full_name: user?.full_name || '',
+    phone: user?.phone || '',
+    email: user?.email || '',
+    pincode: '',
+    address1: '',
+    address2: '',
+    city: 'Chennai',
+    state: 'Tamil Nadu',
     pickup_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
     pickup_slot: TIME_SLOTS[0].label,
   });
@@ -290,6 +293,39 @@ function BookContent() {
                 <form key="step1" onSubmit={handleSenderNext}>
                   <SectionCard title="Sender Details" subtitle="Where should we pick up your package?" icon={User}>
                     <div className="space-y-6">
+
+                      {/* Saved Addresses quick-selector */}
+                      {savedAddresses.length > 0 && (
+                        <div className="bg-[#EAF5EB]/50 border border-[#2C6E35]/20 rounded-2xl p-4">
+                          <label className="block text-[11px] font-bold text-[#2C6E35] uppercase tracking-wider mb-2">
+                            Quick-Fill from Saved Addresses
+                          </label>
+                          <div className="flex flex-wrap gap-2">
+                            {savedAddresses.map(addr => (
+                              <button
+                                key={addr.id}
+                                type="button"
+                                onClick={() => {
+                                  setSender(s => ({
+                                    ...s,
+                                    full_name: addr.full_name,
+                                    phone: addr.phone || s.phone,
+                                    address1: addr.address_line1,
+                                    city: addr.city,
+                                    state: addr.state || s.state,
+                                    pincode: addr.pincode || s.pincode,
+                                  }));
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#171A17] hover:bg-[#2C6E35] hover:text-white border border-gray-200 transition-all shadow-sm"
+                              >
+                                <MapPin size={13} className="text-[#2C6E35]" />
+                                {addr.label || addr.city} ({addr.full_name})
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                           <label className={LABEL}>Full Name *</label>

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
+import { kycApi, KYCDoc, supportApi, SupportTicket } from '@/lib/api';
 import {
   LayoutDashboard,
   Package,
@@ -23,12 +24,18 @@ import {
   Menu,
   Globe,
   Shield,
+  ShieldCheck,
   UserCheck,
   Ban,
   MapPin,
   ArrowRight,
   FileText,
   LogOut,
+  MessageSquare,
+  Send,
+  Check,
+  ExternalLink,
+  AlertTriangle,
 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -149,10 +156,10 @@ const STAFF_ROLES = ['superadmin', 'operations', 'finance', 'crm', 'pickup_execu
 
 // Sections accessible by role
 const ROLE_SECTIONS: Record<string, string[]> = {
-  superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'reports', 'customers'],
-  operations: ['dashboard', 'shipments', 'pickup'],
+  superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers'],
+  operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support'],
   finance: ['dashboard', 'reports'],
-  crm: ['dashboard', 'customers'],
+  crm: ['dashboard', 'customers', 'support'],
 };
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
@@ -1366,9 +1373,442 @@ function CustomersSection() {
   );
 }
 
+// ─── KYC Section ─────────────────────────────────────────────────────────────
+
+function KYCSection() {
+  const [docs, setDocs] = useState<KYCDoc[]>([]);
+  const [filter, setFilter] = useState<string>('pending');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedDoc, setSelectedDoc] = useState<KYCDoc | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [processing, setProcessing] = useState(false);
+
+  const fetchDocs = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await kycApi.adminAll(filter === 'all' ? undefined : filter);
+      setDocs(data);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load KYC records');
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
+
+  useEffect(() => {
+    fetchDocs();
+  }, [fetchDocs]);
+
+  const handleReview = async (status: 'approved' | 'rejected') => {
+    if (!selectedDoc) return;
+    if (status === 'rejected' && !rejectionReason.trim()) {
+      alert('Please specify a rejection reason for the customer.');
+      return;
+    }
+    setProcessing(true);
+    try {
+      await kycApi.adminReview(selectedDoc.id, {
+        status,
+        rejection_reason: status === 'rejected' ? rejectionReason.trim() : undefined,
+      });
+      setSelectedDoc(null);
+      setRejectionReason('');
+      fetchDocs();
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to update KYC status');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 tracking-tight">KYC Document Verification</h2>
+          <p className="text-xs text-gray-500 mt-1">Review government ID proofs submitted by customers for export clearance.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {['pending', 'approved', 'rejected', 'all'].map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
+                filter === f
+                  ? 'bg-[#2C6E35] text-white shadow-sm'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {f}
+            </button>
+          ))}
+          <button onClick={fetchDocs} className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center">
+            <RefreshCw size={24} className="animate-spin text-[#2C6E35] mx-auto mb-2" />
+            <p className="text-xs text-gray-400 font-bold uppercase">Loading KYC Submissions…</p>
+          </div>
+        ) : error ? (
+          <div className="p-8 text-center text-red-500 text-sm">{error}</div>
+        ) : docs.length === 0 ? (
+          <div className="p-12 text-center text-gray-400 text-sm">
+            No {filter !== 'all' ? filter : ''} KYC records found.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr className="bg-gray-50/50 border-b border-gray-100 text-[10px] uppercase tracking-wider font-bold text-gray-400">
+                  <th className="px-6 py-4">Customer</th>
+                  <th className="px-6 py-4">Doc Type</th>
+                  <th className="px-6 py-4">File Name / Link</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Submitted</th>
+                  <th className="px-6 py-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {docs.map((doc) => (
+                  <tr key={doc.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-6 py-4">
+                      <div className="font-bold text-gray-900">{doc.user_name || 'Customer'}</div>
+                      <div className="text-xs text-gray-500">{doc.user_email || `User #${doc.user_id}`}</div>
+                    </td>
+                    <td className="px-6 py-4 uppercase font-bold text-xs text-[#2C6E35]">{doc.doc_type}</td>
+                    <td className="px-6 py-4 text-xs font-mono text-gray-600">
+                      {doc.file_url ? (
+                        <a href={doc.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#2C6E35] hover:underline">
+                          {doc.file_name || 'View File'} <ExternalLink size={12} />
+                        </a>
+                      ) : (
+                        doc.file_name || '—'
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        doc.status === 'approved' ? 'bg-green-100 text-green-800' : doc.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {doc.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-xs text-gray-400">{new Date(doc.created_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); }}
+                        className="bg-[#171A17] hover:bg-[#2C6E35] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors"
+                      >
+                        Review
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Review Modal */}
+      {selectedDoc && (
+        <Modal title={`Review KYC — ${selectedDoc.user_email || `User #${selectedDoc.user_id}`}`} onClose={() => setSelectedDoc(null)}>
+          <div className="space-y-4">
+            <div>
+              <div className="text-xs font-bold uppercase text-gray-400 tracking-wider">Document Type</div>
+              <div className="text-base font-bold text-gray-900 uppercase mt-0.5">{selectedDoc.doc_type}</div>
+            </div>
+            <div>
+              <div className="text-xs font-bold uppercase text-gray-400 tracking-wider">File Reference</div>
+              <div className="mt-1">
+                {selectedDoc.file_url ? (
+                  <a href={selectedDoc.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-xs font-bold text-[#2C6E35] hover:bg-gray-100">
+                    <ExternalLink size={14} /> Open Document File: {selectedDoc.file_name || 'Attachment'}
+                  </a>
+                ) : (
+                  <span className="text-xs text-gray-500 italic">No direct URL provided</span>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-500 tracking-wider mb-1">Rejection Reason (if rejecting)</label>
+              <textarea
+                rows={3}
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="e.g. Image blurry / Name mismatch with booking..."
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+              />
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => handleReview('rejected')}
+                className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
+              >
+                <X size={14} /> Reject Document
+              </button>
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => handleReview('approved')}
+                className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2.5 rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-1 shadow-md"
+              >
+                <Check size={14} /> Approve Document
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ─── Support Helpdesk Section ──────────────────────────────────────────────────
+
+function SupportSection() {
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [filterStatus, setFilterStatus] = useState<string>('open');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
+  const [staffReply, setStaffReply] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const fetchTickets = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await supportApi.adminAll(filterStatus === 'all' ? undefined : filterStatus);
+      setTickets(data);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load tickets');
+    } finally {
+      setLoading(false);
+    }
+  }, [filterStatus]);
+
+  useEffect(() => {
+    fetchTickets();
+  }, [fetchTickets]);
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTicket || !staffReply.trim()) return;
+    setSendingReply(true);
+    try {
+      await supportApi.reply(activeTicket.id, staffReply.trim());
+      setStaffReply('');
+      const updated = await supportApi.getTicket(activeTicket.id);
+      setActiveTicket(updated);
+      fetchTickets();
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to send reply');
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!activeTicket) return;
+    setUpdatingStatus(true);
+    try {
+      const updated = await supportApi.adminUpdateStatus(activeTicket.id, newStatus);
+      setActiveTicket(updated);
+      fetchTickets();
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to update status');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 tracking-tight">Customer Support Helpdesk</h2>
+          <p className="text-xs text-gray-500 mt-1">Manage inquiries, claims, pickup issues, and reply to customers.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {['open', 'in_progress', 'resolved', 'closed', 'all'].map((s) => (
+            <button
+              key={s}
+              onClick={() => setFilterStatus(s)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
+                filterStatus === s
+                  ? 'bg-[#2C6E35] text-white shadow-sm'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {s.replace(/_/g, ' ')}
+            </button>
+          ))}
+          <button onClick={fetchTickets} className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center">
+            <RefreshCw size={24} className="animate-spin text-[#2C6E35] mx-auto mb-2" />
+            <p className="text-xs text-gray-400 font-bold uppercase">Loading Support Tickets…</p>
+          </div>
+        ) : error ? (
+          <div className="p-8 text-center text-red-500 text-sm">{error}</div>
+        ) : tickets.length === 0 ? (
+          <div className="p-12 text-center text-gray-400 text-sm">
+            No {filterStatus !== 'all' ? filterStatus.replace(/_/g, ' ') : ''} tickets found.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr className="bg-gray-50/50 border-b border-gray-100 text-[10px] uppercase tracking-wider font-bold text-gray-400">
+                  <th className="px-6 py-4">Ticket #</th>
+                  <th className="px-6 py-4">Customer</th>
+                  <th className="px-6 py-4">Subject</th>
+                  <th className="px-6 py-4">Category</th>
+                  <th className="px-6 py-4">Priority</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Updated</th>
+                  <th className="px-6 py-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {tickets.map((t) => (
+                  <tr key={t.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-6 py-4 font-mono font-bold text-[#2C6E35]">{t.ticket_number}</td>
+                    <td className="px-6 py-4">
+                      <div className="font-bold text-gray-900">{t.user_name || 'Customer'}</div>
+                      <div className="text-xs text-gray-500">{t.user_email || `#${t.user_id}`}</div>
+                    </td>
+                    <td className="px-6 py-4 font-medium text-gray-800 max-w-xs truncate">{t.subject}</td>
+                    <td className="px-6 py-4 text-xs uppercase font-bold text-gray-500">{t.category}</td>
+                    <td className="px-6 py-4">
+                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' ? 'text-red-600' : t.priority === 'high' ? 'text-orange-500' : 'text-gray-600'}`}>
+                        {t.priority}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        t.status === 'resolved' || t.status === 'closed' ? 'bg-green-100 text-green-800' : t.status === 'in_progress' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {t.status.replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-xs text-gray-400">{new Date(t.updated_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        onClick={() => setActiveTicket(t)}
+                        className="bg-[#171A17] hover:bg-[#2C6E35] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors"
+                      >
+                        Respond ({t.replies.length})
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Ticket Reply Modal */}
+      {activeTicket && (
+        <Modal wide title={`Support Desk — ${activeTicket.ticket_number}`} onClose={() => setActiveTicket(null)}>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div>
+                <div className="text-xs text-gray-400 font-bold uppercase">Customer: {activeTicket.user_email || `#${activeTicket.user_id}`}</div>
+                <h4 className="text-base font-bold text-gray-900 mt-0.5">{activeTicket.subject}</h4>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  disabled={updatingStatus}
+                  value={activeTicket.status}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                  className="text-xs border border-gray-200 rounded-xl px-2.5 py-1.5 bg-white font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                >
+                  <option value="open">Open</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+              <div className="text-[10px] font-bold uppercase text-gray-400 mb-1">Customer Inquiry:</div>
+              <p className="text-xs text-gray-800 leading-relaxed">{activeTicket.message}</p>
+            </div>
+
+            {/* Reply thread */}
+            <div className="space-y-2.5 max-h-56 overflow-y-auto">
+              <div className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Responses ({activeTicket.replies.length})</div>
+              {activeTicket.replies.length === 0 ? (
+                <p className="text-xs text-gray-400 italic">No responses recorded yet.</p>
+              ) : (
+                activeTicket.replies.map((r: any) => (
+                  <div
+                    key={r.id}
+                    className={`p-3 rounded-xl text-xs ${
+                      r.is_staff_reply
+                        ? 'bg-[#EAF5EB] text-[#171A17] ml-6 border border-[#2C6E35]/20'
+                        : 'bg-gray-100 text-gray-800 mr-6'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold mb-1">
+                      <span>{r.is_staff_reply ? 'UniEx Staff Desk' : 'Customer'}</span>
+                      <span className="text-[10px] font-normal text-gray-500">{new Date(r.created_at).toLocaleString('en-IN')}</span>
+                    </div>
+                    <p className="leading-relaxed">{r.message}</p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Staff Reply Box */}
+            <form onSubmit={handleSendReply} className="pt-3 border-t border-gray-100 flex gap-2">
+              <input
+                type="text"
+                required
+                value={staffReply}
+                onChange={(e) => setStaffReply(e.target.value)}
+                placeholder="Type response to customer…"
+                className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+              />
+              <button
+                type="submit"
+                disabled={sendingReply || !staffReply.trim()}
+                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <Send size={14} />
+                <span>Send Reply</span>
+              </button>
+            </form>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 // ─── Nav config ───────────────────────────────────────────────────────────────
 
-type SectionKey = 'dashboard' | 'shipments' | 'staff' | 'pickup' | 'reports' | 'customers';
+type SectionKey = 'dashboard' | 'shipments' | 'staff' | 'pickup' | 'kyc' | 'support' | 'reports' | 'customers';
 
 interface NavItem {
   id: SectionKey;
@@ -1380,8 +1820,10 @@ interface NavItem {
 const ALL_NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} />, description: 'KPIs and stats' },
   { id: 'shipments', label: 'Shipments', icon: <Package size={18} />, description: 'All shipments' },
-  { id: 'staff', label: 'Staff', icon: <UserCog size={18} />, description: 'Manage team' },
   { id: 'pickup', label: 'Pickup', icon: <Truck size={18} />, description: 'Assign pickups' },
+  { id: 'kyc', label: 'KYC Reviews', icon: <ShieldCheck size={18} />, description: 'ID verification' },
+  { id: 'support', label: 'Helpdesk', icon: <MessageSquare size={18} />, description: 'Support tickets' },
+  { id: 'staff', label: 'Staff', icon: <UserCog size={18} />, description: 'Manage team' },
   { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} />, description: 'Analytics' },
   { id: 'customers', label: 'Customers', icon: <Users size={18} />, description: 'Customer accounts' },
 ];
@@ -1544,8 +1986,10 @@ export default function AdminPage() {
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-auto">
           {activeSection === 'dashboard' && <DashboardSection userRole={user?.role ?? ''} />}
           {activeSection === 'shipments' && <ShipmentsSection userRole={user?.role ?? ''} />}
-          {activeSection === 'staff' && accessibleSections.includes('staff') && <StaffSection />}
           {activeSection === 'pickup' && <PickupSection />}
+          {activeSection === 'kyc' && <KYCSection />}
+          {activeSection === 'support' && <SupportSection />}
+          {activeSection === 'staff' && accessibleSections.includes('staff') && <StaffSection />}
           {activeSection === 'reports' && <ReportsSection />}
           {activeSection === 'customers' && <CustomersSection />}
         </main>

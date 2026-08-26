@@ -150,7 +150,7 @@ def send_payment_confirmation(
     if WHATSAPP_ENABLED:
         _send_twilio_whatsapp(phone, message)
     else:
-        logger.info(f"[WHATSAPP STUB] Payment confirmation to {phone}:\n{message}")
+        logger.info(f"[WHATSAPP STUB] Payment confirmation to {phone}: Booking {booking_number}, Amount: Rs.{amount:,.2f}")
 
 
 def send_status_update(

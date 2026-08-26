@@ -66,21 +66,28 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 # Middleware  (applied bottom-to-top; outermost = last added)
 # ---------------------------------------------------------------------------
 
-# 1. CORS — tightened to explicit allowed origins
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
-    allow_credentials=False,   # MUST remain False when not using cookies
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-    expose_headers=["X-Request-ID"],
-)
+# 1. Structured audit logging — wraps everything, adds X-Request-ID
+app.add_middleware(AuditLogMiddleware)
 
-# 2. Security response headers (added after CORS so they apply to all responses)
+# 2. Security response headers
 app.add_middleware(SecurityHeadersMiddleware)
 
-# 3. Structured audit logging — wraps everything, adds X-Request-ID
-app.add_middleware(AuditLogMiddleware)
+# 3. CORS — outermost so all responses (including errors) receive CORS headers
+allowed_origins = list(set(settings.ALLOWED_ORIGINS + [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+]))
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["*"],
+)
 
 # ---------------------------------------------------------------------------
 # Routes

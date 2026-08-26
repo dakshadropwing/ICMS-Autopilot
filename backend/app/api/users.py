@@ -57,3 +57,19 @@ def save_address(
     db.commit()
     db.refresh(address)
     return address
+
+
+@router.delete("/addresses/{address_id}", status_code=204)
+def delete_address(
+    address_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from fastapi import HTTPException
+    addr = db.query(Address).filter(Address.id == address_id, Address.user_id == current_user.id).first()
+    if not addr:
+        raise HTTPException(status_code=404, detail="Address not found")
+    db.delete(addr)
+    db.commit()
+    return None
+

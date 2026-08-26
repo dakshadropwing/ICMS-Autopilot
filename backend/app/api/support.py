@@ -10,12 +10,12 @@ import datetime
 import random
 import string
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
-from app.core.deps import get_db, get_current_user
+from app.core.deps import get_db, get_current_user, require_role
 from app.models.support import SupportTicket, SupportTicketReply
 from app.models.user import User
 
@@ -36,6 +36,10 @@ class ReplyCreate(BaseModel):
     message: str
 
 
+class StatusUpdate(BaseModel):
+    status: str  # open, in_progress, resolved, closed
+
+
 class ReplyOut(BaseModel):
     id: int
     message: str
@@ -47,6 +51,9 @@ class ReplyOut(BaseModel):
 class TicketOut(BaseModel):
     id: int
     ticket_number: str
+    user_id: int
+    user_email: Optional[str] = None
+    user_name: Optional[str] = None
     subject: str
     message: str
     status: str
@@ -64,6 +71,14 @@ class TicketOut(BaseModel):
 def _generate_ticket_number() -> str:
     suffix = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
     return f"TKT-{suffix}"
+
+
+def _format_ticket(ticket: SupportTicket) -> TicketOut:
+    out = TicketOut.model_validate(ticket)
+    if ticket.user:
+        out.user_email = ticket.user.email
+        out.user_name = ticket.user.full_name
+    return out
 
 
 # --- Endpoints ---
@@ -91,7 +106,7 @@ def create_ticket(
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
-    return ticket
+    return _format_ticket(ticket)
 
 
 @router.get("/tickets", response_model=List[TicketOut])
@@ -100,12 +115,13 @@ def list_tickets(
     current_user: User = Depends(get_current_user),
 ):
     """List all support tickets for the current user."""
-    return (
+    tickets = (
         db.query(SupportTicket)
         .filter(SupportTicket.user_id == current_user.id)
         .order_by(SupportTicket.created_at.desc())
         .all()
     )
+    return [_format_ticket(t) for t in tickets]
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketOut)
@@ -115,13 +131,15 @@ def get_ticket(
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific support ticket with replies."""
-    ticket = db.query(SupportTicket).filter(
-        SupportTicket.id == ticket_id,
-        SupportTicket.user_id == current_user.id,
-    ).first()
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    return ticket
+    
+    is_staff = current_user.role in ("superadmin", "operations", "finance", "crm")
+    if ticket.user_id != current_user.id and not is_staff:
+        raise HTTPException(status_code=403, detail="Not authorised")
+
+    return _format_ticket(ticket)
 
 
 @router.post("/tickets/{ticket_id}/reply", response_model=ReplyOut, status_code=201)
@@ -153,3 +171,45 @@ def add_reply(
     db.commit()
     db.refresh(reply)
     return reply
+
+
+# --- Admin Endpoints ---
+
+@router.get("/admin/all", response_model=List[TicketOut])
+def list_all_tickets_admin(
+    status: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    priority: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "operations", "crm")),
+):
+    """Admin: list all customer support tickets with filters."""
+    query = db.query(SupportTicket)
+    if status:
+        query = query.filter(SupportTicket.status == status)
+    if category:
+        query = query.filter(SupportTicket.category == category)
+    if priority:
+        query = query.filter(SupportTicket.priority == priority)
+    
+    tickets = query.order_by(SupportTicket.updated_at.desc()).all()
+    return [_format_ticket(t) for t in tickets]
+
+
+@router.patch("/admin/{ticket_id}/status", response_model=TicketOut)
+def update_ticket_status_admin(
+    ticket_id: int,
+    body: StatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "operations", "crm")),
+):
+    """Admin: update status of a support ticket (open, in_progress, resolved, closed)."""
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    ticket.status = body.status
+    ticket.updated_at = datetime.datetime.utcnow()
+    db.commit()
+    db.refresh(ticket)
+    return _format_ticket(ticket)
