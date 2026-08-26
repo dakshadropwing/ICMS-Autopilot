@@ -2440,7 +2440,7 @@ export default function AdminPage() {
     );
   }
 
-  const roleTitle = user?.role === 'superadmin' ? 'Super Admin'
+  const roleTitle = user?.role === 'superadmin' ? 'Admin'
     : user?.role === 'operations' ? 'Operations'
     : user?.role === 'finance' ? 'Finance'
     : user?.role === 'crm' ? 'CRM'

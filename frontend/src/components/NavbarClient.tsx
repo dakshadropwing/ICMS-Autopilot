@@ -153,7 +153,7 @@ export default function NavbarClient() {
                         {user?.full_name?.charAt(0)?.toUpperCase() ?? user?.email?.charAt(0)?.toUpperCase() ?? 'A'}
                       </div>
                       <span className="text-sm font-medium text-[#171A17] max-w-[100px] truncate">
-                        {user?.role === 'superadmin' ? 'Super Admin' : (user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0])}
+                        {user?.role === 'superadmin' ? 'Admin' : (user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0])}
                       </span>
                     </Link>
                     <button
