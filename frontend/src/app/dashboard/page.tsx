@@ -1,79 +1,62 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { shipmentsApi, ShipmentOut } from '@/lib/api';
 import {
-  Package, Plus, Clock, CheckCircle2, Truck, ArrowRight,
-  AlertCircle, Search, MapPin, Navigation, FileText, User, ShieldCheck, ChevronRight
+  Package, ArrowRight, Search, ChevronRight,
+  Phone, HelpCircle, AlertCircle, CheckCircle2,
+  Truck, PackageSearch, RefreshCw, Send, MessageSquare,
 } from 'lucide-react';
 import WhatsAppButton from '@/components/WhatsAppButton';
-import { fastStagger, staggerItem, fadeUp, VIEW_ONCE } from '@/lib/motion';
+import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
 
-// ─── Status Badge ──────────────────────────────────────────────────────────────
+// ─── Constants ─────────────────────────────────────────────────────────────────
 
-const STATUS_CONFIG: Record<string, { label: string; cls: string }> = {
-  pending:          { label: 'Pending',          cls: 'bg-amber-100 text-amber-800' },
-  booked:           { label: 'Booked',           cls: 'bg-amber-100 text-amber-800' },
-  confirmed:        { label: 'Confirmed',        cls: 'bg-blue-100 text-blue-800' },
-  assigned:         { label: 'Assigned',         cls: 'bg-blue-100 text-blue-800' },
-  picked_up:        { label: 'Picked Up',        cls: 'bg-violet-100 text-violet-800' },
-  dispatched:       { label: 'Dispatched',       cls: 'bg-orange-100 text-orange-800' },
-  in_transit:       { label: 'In Transit',       cls: 'bg-orange-100 text-orange-800' },
-  out_for_delivery: { label: 'Out for Delivery', cls: 'bg-sky-100 text-sky-800' },
-  delivered:        { label: 'Delivered',        cls: 'bg-[#EAF5EB] text-[#2C6E35]' },
-  cancelled:        { label: 'Cancelled',        cls: 'bg-red-100 text-red-800' },
+const ACTIVE_STATUSES = [
+  'pending', 'booked', 'confirmed', 'assigned',
+  'picked_up', 'dispatched', 'in_transit', 'out_for_delivery',
+];
+
+const JOURNEY_STEPS = [
+  { label: 'Booking confirmed', statuses: ['pending', 'booked'] },
+  { label: 'Pickup scheduled',  statuses: ['confirmed', 'assigned'] },
+  { label: 'Picked up',         statuses: ['picked_up'] },
+  { label: 'On the way',        statuses: ['in_transit', 'dispatched'] },
+  { label: 'Out for delivery',  statuses: ['out_for_delivery'] },
+  { label: 'Delivered',         statuses: ['delivered'] },
+];
+
+const STATUS_HUMAN: Record<string, string> = {
+  pending:          'Waiting for pickup',
+  booked:           'Booking confirmed',
+  confirmed:        'Pickup scheduled',
+  assigned:         'Pickup assigned',
+  picked_up:        'Package picked up',
+  dispatched:       'Heading to the airport',
+  in_transit:       'Your package is on the way',
+  out_for_delivery: 'Out for delivery — arriving soon',
+  delivered:        'Successfully delivered  ✓',
+  cancelled:        'Shipment cancelled',
 };
 
-function StatusBadge({ status }: { status: string }) {
-  const cfg = STATUS_CONFIG[status] ?? {
-    label: status.replace(/_/g, ' '),
-    cls: 'bg-gray-100 text-gray-800',
-  };
-  return (
-    <span className={`inline-flex items-center px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${cfg.cls}`}>
-      {cfg.label}
-    </span>
-  );
-}
+const STATUS_PILL: Record<string, string> = {
+  pending:          'bg-amber-50   text-amber-700',
+  booked:           'bg-blue-50    text-blue-700',
+  confirmed:        'bg-blue-50    text-blue-700',
+  assigned:         'bg-blue-50    text-blue-700',
+  picked_up:        'bg-violet-50  text-violet-700',
+  dispatched:       'bg-orange-50  text-orange-700',
+  in_transit:       'bg-orange-50  text-orange-700',
+  out_for_delivery: 'bg-sky-50     text-sky-700',
+  delivered:        'bg-[#EAF5EB]  text-[#2C6E35]',
+  cancelled:        'bg-red-50     text-red-700',
+};
 
-// ─── Skeletons ─────────────────────────────────────────────────────────────────
-
-function StatSkeleton() {
-  return (
-    <div className="bg-white rounded-3xl border border-gray-100 p-6 animate-pulse shadow-sm">
-      <div className="flex items-center gap-4">
-        <div className="w-14 h-14 bg-gray-100 rounded-2xl" />
-        <div className="space-y-3">
-          <div className="h-8 w-12 bg-gray-100 rounded-lg" />
-          <div className="h-3 w-20 bg-gray-100 rounded-md" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TableSkeleton() {
-  return (
-    <>
-      {Array.from({ length: 5 }).map((_, i) => (
-        <tr key={i} className="animate-pulse border-b border-gray-50">
-          {[100, 140, 90, 60, 80, 80, 70].map((w, j) => (
-            <td key={j} className="px-6 py-5">
-              <div className="h-4 bg-gray-100 rounded-md" style={{ width: w }} />
-            </td>
-          ))}
-          <td className="px-6 py-5"><div className="h-4 w-16 bg-gray-100 rounded-md" /></td>
-        </tr>
-      ))}
-    </>
-  );
-}
-
-// ─── Greeting ──────────────────────────────────────────────────────────────────
+// ─── Helpers ───────────────────────────────────────────────────────────────────
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -82,315 +65,561 @@ function getGreeting() {
   return 'Good evening';
 }
 
-// ─── Main page ─────────────────────────────────────────────────────────────────
+function statusToStepIndex(status: string): number {
+  const s = status?.toLowerCase() ?? '';
+  for (let i = JOURNEY_STEPS.length - 1; i >= 0; i--) {
+    if (JOURNEY_STEPS[i].statuses.includes(s)) return i;
+  }
+  return 0;
+}
+
+function fmtDate(ts: string) {
+  try {
+    return new Date(ts).toLocaleDateString('en-IN', {
+      day: 'numeric', month: 'short', year: 'numeric',
+    });
+  } catch { return ''; }
+}
+
+// ─── Shipment progress bar ─────────────────────────────────────────────────────
+
+function ShipmentProgress({ status }: { status: string }) {
+  if (status === 'cancelled') {
+    return (
+      <div className="flex items-center gap-2 text-red-500 text-sm font-medium">
+        <AlertCircle size={15} /> This shipment was cancelled
+      </div>
+    );
+  }
+
+  const currentIdx = statusToStepIndex(status);
+
+  return (
+    <div>
+      {/* Progress rail */}
+      <div className="flex items-center">
+        {JOURNEY_STEPS.map((step, i) => {
+          const done    = i < currentIdx;
+          const current = i === currentIdx;
+          return (
+            <div key={i} className="flex items-center flex-1 last:flex-none">
+              {/* Dot */}
+              <div
+                className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
+                  done    ? 'bg-[#2C6E35]' :
+                  current ? 'bg-[#2C6E35] ring-[3px] ring-[#EAF5EB]' :
+                            'bg-gray-100'
+                }`}
+              >
+                {done ? (
+                  <CheckCircle2 size={12} className="text-white" strokeWidth={3} />
+                ) : current ? (
+                  <div className="w-2 h-2 bg-white rounded-full" />
+                ) : null}
+              </div>
+              {/* Connector */}
+              {i < JOURNEY_STEPS.length - 1 && (
+                <div className={`flex-1 h-0.5 transition-colors ${done ? 'bg-[#2C6E35]' : 'bg-gray-100'}`} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Labels — desktop */}
+      <div className="hidden sm:flex mt-2">
+        {JOURNEY_STEPS.map((step, i) => {
+          const done    = i < currentIdx;
+          const current = i === currentIdx;
+          return (
+            <div key={i} className="flex-1 last:flex-none text-center">
+              <span className={`text-[10px] leading-tight font-medium ${
+                current ? 'text-[#2C6E35] font-semibold' :
+                done    ? 'text-gray-400' :
+                          'text-gray-300'
+              }`}>
+                {step.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Current label — mobile only */}
+      <p className="sm:hidden text-xs text-[#2C6E35] font-semibold mt-2 text-center">
+        {JOURNEY_STEPS[currentIdx]?.label ?? ''}
+      </p>
+    </div>
+  );
+}
+
+// ─── Active shipment card ──────────────────────────────────────────────────────
+
+function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
+  const from = shipment.sender_city ?? 'India';
+  const to   = shipment.receiver_country;
+  const human = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
+  const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600';
+
+  return (
+    <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] overflow-hidden">
+      {/* Top row */}
+      <div className="px-5 pt-5 pb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 bg-[#EAF5EB] rounded-xl flex items-center justify-center shrink-0">
+            <Truck size={17} className="text-[#2C6E35]" strokeWidth={2} />
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5 font-bold text-[#171A17] text-base leading-tight">
+              <span>{from}</span>
+              <ChevronRight size={13} className="text-gray-300 shrink-0" strokeWidth={3} />
+              <span>{to}</span>
+            </div>
+            <p className="text-xs text-[#9CA39C] font-medium mt-0.5">
+              {[shipment.courier_name, `#${shipment.booking_number}`].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        </div>
+        <span className={`text-xs font-semibold px-3 py-1 rounded-full shrink-0 ${pill}`}>
+          {human}
+        </span>
+      </div>
+
+      {/* Progress */}
+      <div className="px-5 pb-4">
+        <ShipmentProgress status={shipment.status} />
+      </div>
+
+      {/* Footer */}
+      <div className="border-t border-gray-50 px-5 py-3.5 flex items-center justify-between gap-4">
+        <p className="text-xs text-[#9CA39C] font-medium truncate">
+          {shipment.awb_number
+            ? <>AWB: <span className="font-mono text-[#565C56]">{shipment.awb_number}</span></>
+            : <span className="italic">Tracking number not yet assigned</span>}
+        </p>
+        <Link
+          href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
+          className="shrink-0 inline-flex items-center gap-1.5 text-sm font-bold text-[#2C6E35] hover:text-[#1A4A22] transition-colors"
+        >
+          Track shipment <ArrowRight size={13} strokeWidth={2.5} />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// ─── Recent shipment row ────────────────────────────────────────────────────────
+
+function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
+  const from  = shipment.sender_city ?? 'India';
+  const to    = shipment.receiver_country;
+  const human = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
+  const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600';
+
+  return (
+    <Link
+      href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
+      className="group flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-white hover:shadow-[var(--shadow-card)] transition-all -mx-1"
+    >
+      <div className="w-8 h-8 bg-[#F9FBF9] rounded-xl flex items-center justify-center shrink-0 border border-gray-100 group-hover:border-[#EAF5EB] transition-colors">
+        <Package size={14} className="text-[#2C6E35]" strokeWidth={2} />
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1 text-[#171A17] font-semibold text-sm leading-tight">
+          <span className="truncate">{from}</span>
+          <ChevronRight size={11} className="text-gray-300 shrink-0" strokeWidth={3} />
+          <span className="truncate">{to}</span>
+        </div>
+        <div className="flex items-center gap-1.5 mt-0.5">
+          {shipment.courier_name && (
+            <span className="text-xs text-[#9CA39C]">{shipment.courier_name}</span>
+          )}
+          {shipment.courier_name && <span className="text-gray-200 text-xs">·</span>}
+          <span className="text-xs text-[#9CA39C]">{fmtDate(shipment.created_at)}</span>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 shrink-0">
+        <span className={`hidden sm:inline text-xs font-medium px-2.5 py-1 rounded-full ${pill}`}>
+          {human}
+        </span>
+        <ArrowRight
+          size={14}
+          className="text-gray-300 group-hover:text-[#2C6E35] transition-colors"
+          strokeWidth={2}
+        />
+      </div>
+    </Link>
+  );
+}
+
+// ─── Inline track form ─────────────────────────────────────────────────────────
+
+function TrackForm() {
+  const router = useRouter();
+  const [val, setVal] = useState('');
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = val.trim();
+    if (q) router.push(`/track?q=${encodeURIComponent(q)}`);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex gap-2 mt-4">
+      <div className="relative flex-1">
+        <Search
+          size={15}
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+        />
+        <input
+          type="text"
+          value={val}
+          onChange={e => setVal(e.target.value)}
+          placeholder="Tracking number or AWB"
+          aria-label="Enter your tracking number or AWB"
+          className="w-full pl-10 pr-3 py-3 border-2 border-gray-100 rounded-xl bg-[#F9FBF9] focus:bg-white text-sm font-medium text-[#171A17] placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] transition-all"
+        />
+      </div>
+      <button
+        type="submit"
+        disabled={!val.trim()}
+        className="shrink-0 px-5 py-3 bg-[#171A17] hover:bg-[#2C6E35] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold rounded-xl transition-all"
+      >
+        Track
+      </button>
+    </form>
+  );
+}
+
+// ─── Main ──────────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
   const { isLoggedIn, loading, user } = useAuth();
   const router = useRouter();
-  const [shipments, setShipments]   = useState<ShipmentOut[]>([]);
-  const [fetching, setFetching]     = useState(true);
+
+  const [shipments,  setShipments]  = useState<ShipmentOut[]>([]);
+  const [fetching,   setFetching]   = useState(true);
   const [fetchError, setFetchError] = useState('');
-  const [search, setSearch]         = useState('');
 
   useEffect(() => {
     if (!loading && !isLoggedIn) router.replace('/login');
   }, [loading, isLoggedIn, router]);
 
-  useEffect(() => {
-    if (!isLoggedIn) return;
+  const loadShipments = useCallback(() => {
+    setFetching(true);
+    setFetchError('');
     shipmentsApi.list()
-      .then(setShipments)
+      .then(data => {
+        // Sort: newest first
+        setShipments([...data].sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        ));
+      })
       .catch((e: Error) => setFetchError(e.message))
       .finally(() => setFetching(false));
-  }, [isLoggedIn]);
+  }, []);
 
-  if (loading || !isLoggedIn) {
+  useEffect(() => {
+    if (isLoggedIn) loadShipments();
+  }, [isLoggedIn, loadShipments]);
+
+  // ── Auth guard ──────────────────────────────────────────────────────────────
+  if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="flex flex-col items-center gap-4 text-[#2C6E35]">
-          <div className="w-12 h-12 border-4 border-[#2C6E35] border-t-transparent rounded-full animate-spin shadow-lg" />
-          <span className="text-sm font-bold tracking-widest uppercase">Loading Secure Dashboard…</span>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-9 h-9 border-[3px] border-[#2C6E35] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-[#9CA39C] font-medium">Just a moment…</p>
         </div>
       </div>
     );
   }
 
-  const total     = shipments.length;
-  const inTransit = shipments.filter(s => ['in_transit','dispatched','picked_up','out_for_delivery'].includes(s.status)).length;
-  const delivered = shipments.filter(s => s.status === 'delivered').length;
-  const pending   = shipments.filter(s => ['booked','pending','assigned','confirmed'].includes(s.status)).length;
+  if (!isLoggedIn) return null;
 
-  const stats = [
-    { label: 'Total Shipments', value: total,     Icon: Package,     iconBg: 'bg-blue-50/50',   iconCl: 'text-blue-600' },
-    { label: 'In Transit',      value: inTransit, Icon: Truck,       iconBg: 'bg-orange-50/50', iconCl: 'text-orange-500' },
-    { label: 'Delivered',       value: delivered, Icon: CheckCircle2,iconBg: 'bg-[#EAF5EB]', iconCl: 'text-[#2C6E35]' },
-    { label: 'Pending',         value: pending,   Icon: Clock,       iconBg: 'bg-amber-50/50',  iconCl: 'text-amber-600' },
-  ];
-
-  const firstName   = user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there';
-  const displayName = user?.full_name ?? user?.email ?? 'there';
-
-  const filtered = search.trim()
-    ? shipments.filter(s =>
-        s.booking_number.toLowerCase().includes(search.toLowerCase()) ||
-        (s.receiver_country ?? '').toLowerCase().includes(search.toLowerCase()) ||
-        (s.courier_name ?? '').toLowerCase().includes(search.toLowerCase())
-      )
-    : shipments;
+  // ── Derived data ────────────────────────────────────────────────────────────
+  const firstName      = user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there';
+  const activeShipments = shipments.filter(s => ACTIVE_STATUSES.includes(s.status));
+  const recentShipments = shipments.slice(0, 5);
+  const hasShipments    = shipments.length > 0;
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen">
       <WhatsAppButton />
-      
-      {/* Top Background Gradient */}
-      <div className="absolute top-0 left-0 right-0 h-96 bg-gradient-to-b from-[#EAF5EB]/40 to-transparent z-0 pointer-events-none" />
 
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-12 relative z-10">
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
 
-        {/* ── Header ──────────────────────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-6">
-          <div>
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-2 text-xs font-bold text-[#2C6E35] uppercase tracking-widest mb-2">
-              <ShieldCheck size={16} /> Secure Portal
-            </motion.div>
-            <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-4xl sm:text-5xl font-bold text-[#171A17] tracking-wide">
-              {getGreeting()}, <span className="text-[#2C6E35]">{firstName}</span>.
-            </motion.h1>
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} className="text-base text-[#565C56] mt-2 font-medium">
-              {total > 0
-                ? `You have ${total} shipment${total !== 1 ? 's' : ''} on record. ${inTransit > 0 ? `${inTransit} currently in transit.` : ''}`
-                : 'Ship your first parcel in minutes and track it globally.'}
-            </motion.p>
-          </div>
-          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
-            <Link
-              href="/book"
-              className="inline-flex items-center justify-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-4 rounded-2xl font-bold text-base transition-all shadow-lg hover:shadow-2xl hover:-translate-y-1"
-            >
-              <Plus size={18} strokeWidth={3} />
-              New Shipment
-            </Link>
-          </motion.div>
-        </div>
+        {/* ══════════════════════════════════════════════════════════════════
+            1. WELCOME
+        ══════════════════════════════════════════════════════════════════ */}
+        <motion.section
+          className="mb-10"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.25, 0.1, 0.25, 1] }}
+        >
+          <p className="text-sm font-semibold text-[#2C6E35] mb-1">
+            {getGreeting()} 👋
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-bold text-[#171A17] tracking-tight leading-tight">
+            {firstName !== 'there' ? (
+              <>Welcome back, <span className="text-[#2C6E35]">{firstName}</span>.</>
+            ) : (
+              'Welcome back.'
+            )}
+          </h1>
+          <p className="text-[#565C56] mt-2 text-base font-medium">
+            What would you like to do today?
+          </p>
+        </motion.section>
 
-        {/* ── Stat cards ──────────────────────────────────────────────────── */}
-        <motion.div
-          className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-12"
+        {/* ══════════════════════════════════════════════════════════════════
+            2. PRIMARY ACTIONS
+        ══════════════════════════════════════════════════════════════════ */}
+        <motion.section
+          className="mb-10"
           variants={fastStagger}
           initial="hidden"
           animate="show"
         >
-          {fetching
-            ? Array.from({ length: 4 }).map((_, i) => <StatSkeleton key={i} />)
-            : stats.map(({ label, value, Icon, iconBg, iconCl }) => (
-                <motion.div
-                  key={label}
-                  variants={staggerItem}
-                  whileHover={{ y: -5, scale: 1.02 }}
-                  className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] transition-all duration-300"
-                >
-                  <div className="flex items-center gap-5">
-                    <div className={`w-14 h-14 ${iconBg} rounded-2xl flex items-center justify-center shrink-0`}>
-                      <Icon size={24} className={iconCl} strokeWidth={2.5} />
-                    </div>
-                    <div>
-                      <div className="text-3xl font-bold text-[#171A17] tracking-wide leading-none">{value}</div>
-                      <div className="text-[11px] text-[#565C56] mt-1.5 font-semibold uppercase tracking-wider">{label}</div>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-        </motion.div>
+          <div className="grid sm:grid-cols-2 gap-4">
 
-        {/* ── Shipments table card ─────────────────────────────────────────── */}
-        <motion.div
-          className="bg-white rounded-3xl shadow-[var(--shadow-elevated)] border border-gray-100 overflow-hidden"
-          variants={fadeUp}
-          initial="hidden"
-          animate="show"
-        >
-
-          {/* Card header */}
-          <div className="px-8 py-6 bg-[#F9FBF9] border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <h2 className="font-bold text-[#171A17] text-xl">Recent Shipments</h2>
-              {!fetching && total > 0 && (
-                <span className="text-[10px] text-[#565C56] bg-white shadow-sm border border-gray-200 px-3 py-1 rounded-full font-bold uppercase tracking-wider">
-                  {total} Record{total !== 1 ? 's' : ''}
-                </span>
-              )}
-            </div>
-            {!fetching && total > 0 && (
-              <div className="relative max-w-sm w-full sm:w-80">
-                <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search bookings, AWBs, countries…"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-12 pr-4 py-3 border-2 border-gray-100 rounded-2xl bg-[#F9FBF9] hover:bg-white focus:bg-white text-base text-[#171A17] font-bold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] transition-all"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Content */}
-          {fetchError ? (
-            <div className="p-16 text-center">
-              <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mx-auto mb-5">
-                <AlertCircle size={28} className="text-red-500" />
-              </div>
-              <p className="text-[#171A17] font-bold text-lg mb-2">Failed to load shipments</p>
-              <p className="text-[#565C56] font-medium text-sm mb-6">{fetchError}</p>
-              <button
-                onClick={() => { setFetching(true); setFetchError(''); shipmentsApi.list().then(setShipments).catch((e: Error) => setFetchError(e.message)).finally(() => setFetching(false)); }}
-                className="text-sm font-bold text-white bg-[#171A17] px-6 py-3 rounded-xl hover:bg-[#2C6E35] transition-colors"
+            {/* Send a package */}
+            <motion.div variants={staggerItem}>
+              <Link
+                href="/book"
+                className="group flex flex-col h-full bg-[#171A17] hover:bg-[#2C6E35] text-white rounded-3xl p-6 shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5"
               >
-                Retry Connection
+                <div className="w-11 h-11 bg-white/10 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-white/15 transition-colors">
+                  <Send size={20} strokeWidth={2} />
+                </div>
+                <p className="font-bold text-xl mb-1 leading-tight">Send a package</p>
+                <p className="text-white/70 text-sm font-medium leading-snug">
+                  Get a quote and arrange pickup — takes just a few minutes.
+                </p>
+                <div className="mt-4 flex items-center gap-1.5 text-sm font-bold text-white/80 group-hover:text-white transition-colors">
+                  Get started <ArrowRight size={14} strokeWidth={2.5} />
+                </div>
+              </Link>
+            </motion.div>
+
+            {/* Track a shipment */}
+            <motion.div variants={staggerItem}>
+              <div className="flex flex-col h-full bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)]">
+                <div className="w-11 h-11 bg-[#EAF5EB] rounded-2xl flex items-center justify-center mb-4">
+                  <PackageSearch size={20} className="text-[#2C6E35]" strokeWidth={2} />
+                </div>
+                <p className="font-bold text-xl text-[#171A17] mb-1 leading-tight">Track a shipment</p>
+                <p className="text-[#565C56] text-sm font-medium leading-snug">
+                  Enter your tracking number to see live updates.
+                </p>
+                <TrackForm />
+              </div>
+            </motion.div>
+          </div>
+        </motion.section>
+
+        {/* ══════════════════════════════════════════════════════════════════
+            3. ACTIVE SHIPMENTS  (only when real data exists)
+        ══════════════════════════════════════════════════════════════════ */}
+        {fetching ? (
+          <motion.section
+            className="mb-10"
+            variants={fadeUp}
+            initial="hidden"
+            animate="show"
+          >
+            <div className="h-5 w-44 bg-gray-100 rounded-lg animate-pulse mb-4" />
+            <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] p-5 space-y-4 animate-pulse">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 bg-gray-100 rounded-xl" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-40 bg-gray-100 rounded-lg" />
+                  <div className="h-3 w-28 bg-gray-100 rounded-lg" />
+                </div>
+                <div className="h-6 w-24 bg-gray-100 rounded-full" />
+              </div>
+              <div className="flex items-center gap-1">
+                {[...Array(6)].map((_, i) => (
+                  <div key={i} className="flex items-center flex-1 last:flex-none">
+                    <div className="w-5 h-5 bg-gray-100 rounded-full shrink-0" />
+                    {i < 5 && <div className="flex-1 h-0.5 bg-gray-100" />}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </motion.section>
+        ) : fetchError ? (
+          <motion.section
+            className="mb-10"
+            variants={fadeUp}
+            initial="hidden"
+            animate="show"
+          >
+            <div className="bg-white rounded-3xl border border-red-100 p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <div className="w-10 h-10 bg-red-50 rounded-2xl flex items-center justify-center shrink-0">
+                <AlertCircle size={18} className="text-red-500" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-[#171A17] text-sm">
+                  We couldn&apos;t load your shipments right now.
+                </p>
+                <p className="text-xs text-[#9CA39C] mt-0.5">
+                  Check your connection and try again.
+                </p>
+              </div>
+              <button
+                onClick={loadShipments}
+                className="shrink-0 flex items-center gap-1.5 text-sm font-bold text-[#2C6E35] hover:text-[#1A4A22] transition-colors"
+              >
+                <RefreshCw size={14} strokeWidth={2.5} /> Try again
               </button>
             </div>
-          ) : fetching ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-gray-100 bg-white">
-                    {['Booking #', 'Route', 'Courier', 'Weight', 'Total', 'Status', 'Date', ''].map(h => (
-                      <th key={h} className="px-8 py-5 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody><TableSkeleton /></tbody>
-              </table>
+          </motion.section>
+        ) : activeShipments.length > 0 ? (
+          <motion.section
+            className="mb-10"
+            variants={fadeUp}
+            initial="hidden"
+            animate="show"
+          >
+            <h2 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest mb-4">
+              {activeShipments.length === 1 ? 'Active shipment' : `Active shipments (${activeShipments.length})`}
+            </h2>
+            <div className="space-y-4">
+              {activeShipments.map(s => (
+                <ActiveShipmentCard key={s.id} shipment={s} />
+              ))}
             </div>
-          ) : total === 0 ? (
-            <div className="py-24 text-center px-4 bg-white">
-              <div className="w-20 h-20 bg-[#F9FBF9] border border-gray-100 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm">
-                <Package size={32} className="text-[#2C6E35]" strokeWidth={2} />
-              </div>
-              <p className="text-[#171A17] font-bold text-2xl tracking-wide mb-2">No shipments yet</p>
-              <p className="text-[#565C56] font-medium text-sm mb-8 max-w-sm mx-auto">
-                Create your first shipment to start managing global deliveries directly from your dashboard.
-              </p>
-              <Link
-                href="/#rate-calculator"
-                className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-8 py-4 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl hover:-translate-y-1"
-              >
-                Get a quote <ArrowRight size={16} strokeWidth={3} />
-              </Link>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="py-20 text-center bg-white">
-              <Search size={32} className="text-gray-300 mx-auto mb-4" />
-              <p className="text-[#171A17] font-bold text-lg">No results found for &ldquo;{search}&rdquo;</p>
-              <p className="text-gray-500 font-medium text-sm mt-1">Try searching by tracking number or country.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-gray-100 bg-white">
-                    {['Booking #', 'Route', 'Courier', 'Weight', 'Total', 'Status', 'Date', ''].map(h => (
-                      <th key={h} className="px-8 py-5 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50 bg-white">
-                  {filtered.map(s => {
-                    const fromCity = s.sender_city ?? 'India';
-                    const toCountry = s.receiver_country;
-                    return (
-                      <tr key={s.id} className="hover:bg-[#FAFCFA] transition-all group hover:shadow-[var(--shadow-card)] relative z-10 hover:z-20">
-                        <td className="px-8 py-5">
-                          <span className="font-mono text-[11px] font-bold text-[#171A17] bg-gray-100 px-3 py-1.5 rounded-lg">
-                            {s.booking_number}
-                          </span>
-                        </td>
-                        <td className="px-8 py-5">
-                          <div className="flex items-center gap-2 text-[#171A17] text-sm whitespace-nowrap">
-                            <MapPin size={14} className="text-[#2C6E35] shrink-0" />
-                            <span className="font-medium text-gray-500">{fromCity}</span>
-                            <ChevronRight size={14} className="text-gray-300" strokeWidth={3} />
-                            <span className="font-bold">{toCountry}</span>
-                          </div>
-                        </td>
-                        <td className="px-8 py-5">
-                          <span className="font-bold text-[#171A17] bg-gray-50 px-3 py-1.5 rounded-lg text-[11px] uppercase tracking-wider border border-gray-100">
-                            {s.courier_name ?? <span className="text-gray-300">—</span>}
-                          </span>
-                        </td>
-                        <td className="px-8 py-5 font-bold text-gray-600 text-sm whitespace-nowrap">
-                          {s.actual_weight} kg
-                        </td>
-                        <td className="px-8 py-5 font-bold text-[#2C6E35] text-sm whitespace-nowrap">
-                          {s.total_price != null
-                            ? `₹${s.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
-                            : <span className="text-gray-300 font-normal">—</span>}
-                        </td>
-                        <td className="px-8 py-5">
-                          <StatusBadge status={s.status} />
-                        </td>
-                        <td className="px-8 py-5 font-bold text-gray-500 text-[11px] uppercase tracking-wider whitespace-nowrap">
-                          {new Date(s.created_at).toLocaleDateString('en-IN', {
-                            day: '2-digit', month: 'short', year: 'numeric',
-                          })}
-                        </td>
-                        <td className="px-8 py-5">
-                          <Link
-                            href={`/dashboard/shipments/${encodeURIComponent(s.booking_number)}`}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white border border-gray-200 text-[#171A17] hover:bg-[#171A17] hover:text-white hover:border-[#171A17] transition-all shadow-sm"
-                          >
-                            <ArrowRight size={14} strokeWidth={2.5} />
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </motion.div>
+          </motion.section>
+        ) : null}
 
-        {/* Quick Actions */}
-        <motion.div
-          className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6"
-          variants={fastStagger}
+        {/* ══════════════════════════════════════════════════════════════════
+            4. RECENT SHIPMENTS
+        ══════════════════════════════════════════════════════════════════ */}
+        {!fetching && !fetchError && (
+          <motion.section
+            className="mb-10"
+            variants={fadeUp}
+            initial="hidden"
+            whileInView="show"
+            viewport={VIEW_ONCE}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest">
+                Recent shipments
+              </h2>
+              {hasShipments && shipments.length > 5 && (
+                <Link
+                  href="/track"
+                  className="text-xs font-bold text-[#2C6E35] hover:text-[#1A4A22] transition-colors flex items-center gap-1"
+                >
+                  View all <ArrowRight size={11} strokeWidth={2.5} />
+                </Link>
+              )}
+            </div>
+
+            {hasShipments ? (
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] px-3 py-2">
+                <div className="divide-y divide-gray-50">
+                  {recentShipments.map(s => (
+                    <RecentShipmentRow key={s.id} shipment={s} />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              /* ── Empty state ──────────────────────────────────────────── */
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] p-10 flex flex-col items-center text-center">
+                <div className="w-16 h-16 bg-[#EAF5EB] rounded-3xl flex items-center justify-center mb-5">
+                  <Package size={28} className="text-[#2C6E35]" strokeWidth={1.5} />
+                </div>
+                <p className="font-bold text-[#171A17] text-lg mb-1">
+                  No shipments yet
+                </p>
+                <p className="text-[#9CA39C] text-sm font-medium max-w-xs leading-relaxed mb-6">
+                  Ready to send your first package? It takes just a few minutes to get a quote and book a pickup.
+                </p>
+                <Link
+                  href="/book"
+                  className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-sm font-bold px-6 py-3 rounded-2xl transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5"
+                >
+                  Send your first package <ArrowRight size={14} strokeWidth={2.5} />
+                </Link>
+              </div>
+            )}
+          </motion.section>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════════
+            5. HELP & SUPPORT
+        ══════════════════════════════════════════════════════════════════ */}
+        <motion.section
+          variants={fadeUp}
           initial="hidden"
           whileInView="show"
           viewport={VIEW_ONCE}
         >
-          {[
-            { href: '/#rate-calculator', Icon: Package, label: 'Get a Quote', sub: 'Instant rates in 30s' },
-            { href: '/book', Icon: Plus, label: 'Book Shipment', sub: 'New booking' },
-            { href: '/track', Icon: Navigation, label: 'Track Parcel', sub: 'Live tracking' },
-            { href: '/profile', Icon: User, label: 'My Profile', sub: displayName },
-          ].map(({ href, Icon, label, sub }) => (
-            <motion.div key={label} variants={staggerItem} whileHover={{ y: -5 }}>
-              <Link
-                href={href}
-                className="flex flex-col bg-white rounded-3xl border border-gray-100 p-6 shadow-sm hover:shadow-xl transition-all group h-full"
-              >
-                <div className="w-12 h-12 bg-[#F9FBF9] border border-gray-100 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-[#171A17] group-hover:border-[#171A17] transition-colors">
-                  <Icon size={20} className="text-[#2C6E35] group-hover:text-white transition-colors" strokeWidth={2.5} />
-                </div>
-                <div className="font-bold text-[#171A17] text-base">{label}</div>
-                <div className="text-xs font-bold text-gray-400 mt-1 uppercase tracking-wider truncate">{sub}</div>
-              </Link>
-            </motion.div>
-          ))}
-        </motion.div>
+          <h2 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest mb-4">
+            Need help?
+          </h2>
+          <div className="grid grid-cols-3 gap-3">
+            <a
+              href="https://wa.me/919600879666?text=Hi%20UniEx!%20I%20need%20help%20with%20a%20shipment."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center"
+              aria-label="Chat on WhatsApp"
+            >
+              <div className="w-10 h-10 bg-[#E9FEF0] rounded-xl flex items-center justify-center group-hover:bg-[#25D366] transition-colors">
+                <MessageSquare size={18} className="text-[#25D366] group-hover:text-white transition-colors" strokeWidth={2} />
+              </div>
+              <span className="text-xs font-bold text-[#171A17]">WhatsApp</span>
+            </a>
 
-        {/* Help strip */}
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-bold text-gray-400 uppercase tracking-wider">
-          <Link href="/faq" className="hover:text-[#2C6E35] transition-colors flex items-center gap-1.5">
-            <FileText size={14} /> FAQ
-          </Link>
-          <Link href="/contact" className="hover:text-[#2C6E35] transition-colors">
-            Contact Support
-          </Link>
-          <span className="text-gray-200">|</span>
-          <span className="normal-case tracking-normal font-medium">Signed in as <span className="font-bold text-[#171A17] ml-1">{displayName}</span></span>
-        </div>
+            <a
+              href="tel:+919600879666"
+              className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center"
+              aria-label="Call us"
+            >
+              <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center group-hover:bg-blue-500 transition-colors">
+                <Phone size={18} className="text-blue-500 group-hover:text-white transition-colors" strokeWidth={2} />
+              </div>
+              <span className="text-xs font-bold text-[#171A17]">Call us</span>
+            </a>
+
+            <Link
+              href="/faq"
+              className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center"
+              aria-label="Help centre"
+            >
+              <div className="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center group-hover:bg-amber-400 transition-colors">
+                <HelpCircle size={18} className="text-amber-500 group-hover:text-white transition-colors" strokeWidth={2} />
+              </div>
+              <span className="text-xs font-bold text-[#171A17]">Help centre</span>
+            </Link>
+          </div>
+
+          {/* Footer line */}
+          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#9CA39C] font-medium">
+            <Link href="/contact" className="hover:text-[#2C6E35] transition-colors">
+              Contact support
+            </Link>
+            <span className="text-gray-200">·</span>
+            <Link href="/track" className="hover:text-[#2C6E35] transition-colors">
+              Track a shipment
+            </Link>
+            <span className="text-gray-200">·</span>
+            <Link href="/profile" className="hover:text-[#2C6E35] transition-colors">
+              My profile
+            </Link>
+            <span className="hidden sm:inline text-gray-200">·</span>
+            <span className="hidden sm:inline text-[#9CA39C]">
+              Signed in as <span className="font-semibold text-[#565C56]">{user?.email}</span>
+            </span>
+          </div>
+        </motion.section>
       </div>
     </div>
   );
