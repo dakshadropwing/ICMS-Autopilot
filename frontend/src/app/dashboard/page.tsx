@@ -349,7 +349,7 @@ export default function DashboardPage() {
     <div className="min-h-screen">
       <WhatsAppButton />
 
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14">
 
         {/* ══════════════════════════════════════════════════════════════════
             1. WELCOME
@@ -384,7 +384,7 @@ export default function DashboardPage() {
           initial="hidden"
           animate="show"
         >
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid sm:grid-cols-2 gap-4 lg:gap-6">
 
             {/* Send a package */}
             <motion.div variants={staggerItem}>
@@ -422,8 +422,10 @@ export default function DashboardPage() {
         </motion.section>
 
         {/* ══════════════════════════════════════════════════════════════════
-            3. ACTIVE SHIPMENTS  (only when real data exists)
+            3 + 4. ACTIVE SHIPMENTS + RECENT — side by side on large screens
         ══════════════════════════════════════════════════════════════════ */}
+        <div className="lg:grid lg:grid-cols-[1fr_380px] lg:gap-8 lg:items-start">
+        <div>{/* left column */}
         {fetching ? (
           <motion.section
             className="mb-10"
@@ -496,6 +498,8 @@ export default function DashboardPage() {
           </motion.section>
         ) : null}
 
+        </div>{/* end left column */}
+        <div>{/* right column */}
         {/* ══════════════════════════════════════════════════════════════════
             4. RECENT SHIPMENTS
         ══════════════════════════════════════════════════════════════════ */}
@@ -551,6 +555,9 @@ export default function DashboardPage() {
             )}
           </motion.section>
         )}
+
+        </div>{/* end right column */}
+        </div>{/* end lg:grid */}
 
         {/* ══════════════════════════════════════════════════════════════════
             5. HELP & SUPPORT
