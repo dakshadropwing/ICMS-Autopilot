@@ -106,7 +106,7 @@ export default function ServicesPage() {
             <motion.div variants={slideRight} initial="hidden" animate="show" className="lg:col-span-5 hidden lg:block">
               <div className="rounded-3xl overflow-hidden shadow-2xl border-2 border-white/20 relative h-[380px]">
                 <Image
-                  src="https://images.unsplash.com/photo-1578575437130-527eed3abbec?w=800&q=80&auto=format&fit=crop"
+                  src="/images/services_cargo_fleet.jpg"
                   alt="International Cargo Plane Transit"
                   fill
                   className="object-cover"

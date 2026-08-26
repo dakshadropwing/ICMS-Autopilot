@@ -85,7 +85,7 @@ export default function AboutPage() {
             <motion.div variants={slideRight} initial="hidden" animate="show" className="lg:col-span-5 hidden lg:block">
               <div className="rounded-3xl overflow-hidden shadow-2xl border-2 border-white/20 relative h-[400px]">
                 <Image
-                  src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&q=80&auto=format&fit=crop"
+                  src="/images/about_logistics_hub.jpg"
                   alt="International Logistics Hub Operations"
                   fill
                   className="object-cover"

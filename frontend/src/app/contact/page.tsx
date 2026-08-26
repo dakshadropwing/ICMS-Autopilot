@@ -87,7 +87,7 @@ export default function ContactPage() {
             <motion.div variants={slideRight} initial="hidden" animate="show" className="lg:col-span-5 hidden lg:block">
               <div className="rounded-3xl overflow-hidden shadow-2xl border-2 border-white/20 relative h-[380px]">
                 <Image
-                  src="https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800&q=80&auto=format&fit=crop"
+                  src="/images/contact_support_team.jpg"
                   alt="UniEx Support Team"
                   fill
                   className="object-cover"
