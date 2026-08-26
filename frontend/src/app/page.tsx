@@ -157,6 +157,46 @@ interface PricingResult {
   chargeable_weight: number; options?: PricingOption[];
 }
 
+// ── Tracking types ──────────────────────────────────────────────────────────
+interface TrackingEvent { id: number; status: string; location: string | null; description: string | null; timestamp: string; }
+interface ShipmentOut {
+  booking_number: string; awb_number: string | null; status: string;
+  sender_city: string | null; receiver_country: string; receiver_name: string;
+  courier_name: string | null; estimated_days: string | null;
+  created_at: string; tracking_events: TrackingEvent[];
+  id: number;
+}
+
+const TRACK_STATUSES: Record<string,string> = {
+  pending:'Waiting for pickup', booked:'Booking confirmed', confirmed:'Pickup scheduled',
+  assigned:'Pickup assigned', picked_up:'Package picked up', dispatched:'Heading to airport',
+  in_transit:'On the way', out_for_delivery:'Out for delivery — arriving soon',
+  delivered:'Delivered ✓', cancelled:'Shipment cancelled',
+};
+const TRACK_PILL: Record<string,string> = {
+  pending:'bg-amber-100 text-amber-800', booked:'bg-blue-100 text-blue-800',
+  confirmed:'bg-blue-100 text-blue-800', assigned:'bg-blue-100 text-blue-800',
+  picked_up:'bg-violet-100 text-violet-800', dispatched:'bg-orange-100 text-orange-800',
+  in_transit:'bg-orange-100 text-orange-800', out_for_delivery:'bg-sky-100 text-sky-800',
+  delivered:'bg-emerald-100 text-emerald-800', cancelled:'bg-red-100 text-red-800',
+};
+const TRACK_STEPS = [
+  { label:'Booked',     statuses:['pending','booked'] },
+  { label:'Pickup',     statuses:['confirmed','assigned'] },
+  { label:'Picked up',  statuses:['picked_up'] },
+  { label:'On the way', statuses:['in_transit','dispatched','out_for_delivery'] },
+  { label:'Delivered',  statuses:['delivered'] },
+];
+function trackStepIdx(status: string) {
+  for (let i = TRACK_STEPS.length - 1; i >= 0; i--)
+    if (TRACK_STEPS[i].statuses.includes(status)) return i;
+  return 0;
+}
+function fmtTs(ts: string) {
+  try { return new Date(ts).toLocaleString('en-IN', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true }); }
+  catch { return ts; }
+}
+
 export default function Home() {
   const [country, setCountry] = useState('United States');
   const [weight, setWeight] = useState(2.5);
@@ -170,6 +210,28 @@ export default function Home() {
   const [activeHubIndex, setActiveHubIndex] = useState(0);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  // Inline tracking state
+  const [trackQuery, setTrackQuery]   = useState('');
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackResult, setTrackResult]  = useState<ShipmentOut | null>(null);
+  const [trackError, setTrackError]   = useState('');
+
+  const handleTrack = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = trackQuery.trim();
+    if (!q) return;
+    setTrackLoading(true); setTrackError(''); setTrackResult(null);
+    try {
+      const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`);
+      if (res.status === 404) throw new Error('No shipment found for that number. Double-check and try again.');
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+      const data: ShipmentOut = await res.json();
+      setTrackResult(data);
+    } catch (err: unknown) {
+      setTrackError(err instanceof Error ? err.message : 'Could not fetch tracking info.');
+    } finally { setTrackLoading(false); }
+  };
 
   // Carousel auto-slide timer
   useEffect(() => {
@@ -273,29 +335,158 @@ export default function Home() {
                 Compare live rates from <strong>DHL Express</strong>, <strong>FedEx South WH</strong>, <strong>UPS Saver</strong>, <strong>Aramex</strong>, and <strong>Atlantic Economy</strong>. Free doorstep pickup &amp; vacuum packaging included.
               </motion.p>
 
-              {/* Quick Track Input */}
+              {/* Quick Track Input — inline result, no page navigation */}
               <motion.div variants={staggerItem} className="mb-10">
-                <form 
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const form = e.target as HTMLFormElement;
-                    const awb = (form.elements.namedItem('awb') as HTMLInputElement).value;
-                    if (awb) window.location.href = `/track?awb=${encodeURIComponent(awb)}`;
-                  }}
-                  className="flex items-center bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-2 max-w-lg shadow-[var(--shadow-card)] focus-within:bg-white/15 focus-within:border-emerald-400/50 transition-all hover:shadow-[var(--shadow-card-hover)]"
+                <form
+                  onSubmit={handleTrack}
+                  className="flex items-center bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-2 max-w-lg shadow-[var(--shadow-card)] focus-within:bg-white/15 focus-within:border-emerald-400/50 transition-all"
                 >
                   <Search className="text-emerald-200 ml-3 mr-2 shrink-0" size={20} />
-                  <input 
-                    type="text" 
-                    name="awb"
-                    placeholder="Enter Tracking or AWB Number..." 
-                    className="bg-transparent text-white placeholder-emerald-100/60 font-medium text-base w-full focus:outline-none px-2 h-full"
+                  <input
+                    type="text"
+                    value={trackQuery}
+                    onChange={e => { setTrackQuery(e.target.value); setTrackResult(null); setTrackError(''); }}
+                    placeholder="Enter Tracking or AWB Number..."
+                    className="bg-transparent text-white placeholder-emerald-100/60 font-medium text-base w-full focus:outline-none px-2 py-1"
                     required
                   />
-                  <button type="submit" className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-6 py-3.5 rounded-xl font-bold transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5">
+                  <button
+                    type="submit"
+                    disabled={trackLoading || !trackQuery.trim()}
+                    className="bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-50 text-white px-6 py-3.5 rounded-xl font-bold transition-all shadow-md flex items-center gap-2 shrink-0"
+                  >
+                    {trackLoading ? <Loader2 size={16} className="animate-spin" /> : null}
                     Track
                   </button>
                 </form>
+
+                {/* Inline tracking result */}
+                <AnimatePresence>
+                  {(trackResult || trackError) && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                      transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+                      className="mt-3 max-w-lg"
+                    >
+                      {trackError ? (
+                        <div className="bg-red-900/60 backdrop-blur-md border border-red-500/40 rounded-2xl px-4 py-3.5 flex items-start gap-3">
+                          <AlertCircle size={16} className="text-red-300 shrink-0 mt-0.5" />
+                          <p className="text-red-200 text-sm font-medium">{trackError}</p>
+                        </div>
+                      ) : trackResult ? (() => {
+                        const s = trackResult;
+                        const stepIdx = trackStepIdx(s.status);
+                        const humanStatus = TRACK_STATUSES[s.status] ?? s.status.replace(/_/g,'');
+                        const pill = TRACK_PILL[s.status] ?? 'bg-gray-100 text-gray-700';
+                        const lastEvent = [...(s.tracking_events ?? [])].sort(
+                          (a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+                        )[0];
+                        return (
+                          <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl overflow-hidden">
+                            {/* Status header */}
+                            <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-3">
+                              <div>
+                                <div className="flex items-center gap-2 text-white font-bold text-base">
+                                  <span>{s.sender_city ?? 'India'}</span>
+                                  <ChevronRight size={14} className="text-emerald-400" strokeWidth={3} />
+                                  <span>{s.receiver_country}</span>
+                                </div>
+                                <p className="text-emerald-200/80 text-xs mt-0.5">to {s.receiver_name}</p>
+                              </div>
+                              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${pill}`}>
+                                {humanStatus}
+                              </span>
+                            </div>
+
+                            {/* Progress bar */}
+                            <div className="px-5 pb-3">
+                              <div className="flex items-center">
+                                {TRACK_STEPS.map((step, i) => {
+                                  const done = i < stepIdx, cur = i === stepIdx;
+                                  return (
+                                    <div key={i} className="flex items-center flex-1 last:flex-none">
+                                      <div className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center ${
+                                        done ? 'bg-emerald-400' : cur ? 'bg-emerald-400 ring-2 ring-emerald-400/30' : 'bg-white/20'
+                                      }`}>
+                                        {done && <CheckCircle2 size={10} className="text-white" strokeWidth={3} />}
+                                        {cur && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
+                                      </div>
+                                      {i < TRACK_STEPS.length - 1 && (
+                                        <div className={`flex-1 h-px ${done ? 'bg-emerald-400' : 'bg-white/20'}`} />
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              <div className="flex mt-1">
+                                {TRACK_STEPS.map((step, i) => (
+                                  <div key={i} className="flex-1 last:flex-none text-center">
+                                    <span className={`text-[9px] font-semibold leading-none ${i === stepIdx ? 'text-emerald-300' : i < stepIdx ? 'text-white/50' : 'text-white/25'}`}>
+                                      {step.label}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Details row */}
+                            <div className="border-t border-white/10 px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                              <span className="text-xs text-emerald-200/70 font-medium">
+                                <span className="text-white/50">Booking </span>
+                                <span className="font-mono text-emerald-300">{s.booking_number}</span>
+                              </span>
+                              {s.awb_number && (
+                                <span className="text-xs text-emerald-200/70 font-medium">
+                                  <span className="text-white/50">AWB </span>
+                                  <span className="font-mono text-emerald-300">{s.awb_number}</span>
+                                </span>
+                              )}
+                              {s.courier_name && (
+                                <span className="text-xs text-white/60">{s.courier_name}</span>
+                              )}
+                              {s.estimated_days && (
+                                <span className="text-xs text-amber-300 font-semibold">ETA: {s.estimated_days}</span>
+                              )}
+                            </div>
+
+                            {/* Latest event */}
+                            {lastEvent && (
+                              <div className="border-t border-white/10 px-5 py-2.5 flex items-start gap-2">
+                                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
+                                <div>
+                                  <p className="text-xs text-white font-medium leading-snug">
+                                    {lastEvent.description ?? lastEvent.status.replace(/_/g,' ')}
+                                  </p>
+                                  <p className="text-[10px] text-white/50 mt-0.5">
+                                    {lastEvent.location && `${lastEvent.location} · `}{fmtTs(lastEvent.timestamp)}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Footer CTA */}
+                            <div className="border-t border-white/10 px-5 py-2.5 flex items-center justify-between">
+                              <button
+                                onClick={() => { setTrackResult(null); setTrackQuery(''); }}
+                                className="text-xs text-white/50 hover:text-white/80 transition-colors font-medium"
+                              >
+                                Clear
+                              </button>
+                              <Link
+                                href={`/track?q=${encodeURIComponent(s.booking_number)}`}
+                                className="text-xs font-bold text-emerald-300 hover:text-emerald-200 flex items-center gap-1 transition-colors"
+                              >
+                                Full tracking details <ChevronRight size={12} strokeWidth={3} />
+                              </Link>
+                            </div>
+                          </div>
+                        );
+                      })() : null}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
 
               {/* Floating Glassmorphism Badges */}

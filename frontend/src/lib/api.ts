@@ -138,6 +138,7 @@ export interface ShipmentCreate {
   courier_name?: string;
   service_name?: string;
   total_price?: number;
+  estimated_days?: string;
   pickup_date?: string;
   pickup_slot?: string;
 }
@@ -173,6 +174,7 @@ export interface ShipmentOut {
   courier_name: string | null;
   service_name: string | null;
   total_price: number | null;
+  estimated_days: string | null;
   currency: string;
   status: string;
   awb_number: string | null;
@@ -197,6 +199,40 @@ export const trackingApi = {
   // /api/tracking/ has existed from day-1 — use it everywhere
   get: (bookingNumber: string) =>
     request<ShipmentOut>(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
+};
+
+// ---- Addresses ----
+export interface SavedAddress {
+  id: number;
+  label: string;
+  full_name: string;
+  phone: string | null;
+  address_line1: string;
+  city: string;
+  state: string | null;
+  pincode: string | null;
+  country: string;
+  is_default: boolean;
+}
+
+export interface SavedAddressCreate {
+  label: string;
+  full_name: string;
+  phone?: string;
+  address_line1: string;
+  city: string;
+  state?: string;
+  pincode?: string;
+  country: string;
+  is_default?: boolean;
+}
+
+export const addressesApi = {
+  list: () => request<SavedAddress[]>('/api/users/addresses'),
+  create: (data: SavedAddressCreate) =>
+    request<SavedAddress>('/api/users/addresses', { method: 'POST', body: JSON.stringify(data) }),
+  delete: (id: number) =>
+    request<void>(`/api/users/addresses/${id}`, { method: 'DELETE' }),
 };
 
 // ---- Admin ----

@@ -1,0 +1,28 @@
+name: Deploy to Pi
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    name: SSH deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host:        ${{ secrets.PI_HOST }}
+          username:    ${{ secrets.PI_USER }}
+          key:         ${{ secrets.PI_SSH_KEY }}
+          port:        ${{ secrets.PI_PORT || 22 }}
+          script: |
+            set -euo pipefail
+            DEPLOY_DIR="$HOME/DropwingGroups/Clients/uniex/uniex-pi-deploy"
+            cd "$DEPLOY_DIR"
+            echo "▶ Pulling latest code…"
+            git pull origin main
+            echo "▶ Running deploy script…"
+            ./deploy.sh

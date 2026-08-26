@@ -63,6 +63,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         fuel_surcharge=getattr(req, 'fuel_surcharge', None),
         gst=getattr(req, 'gst', None),
         total_price=req.total_price,
+        estimated_days=req.estimated_days,
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
         status="booked",
