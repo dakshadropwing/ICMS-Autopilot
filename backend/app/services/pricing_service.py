@@ -1,5 +1,5 @@
 """
-Pricing service — uses real rate tables from DHL, FedEx, and Atlantic.
+Pricing service — uses real rate tables from DHL, FedEx, Atlantic, UPS, and Aramex.
 See pricing_data.py for source documentation and rate tables.
 """
 
@@ -21,6 +21,9 @@ from app.services.pricing_data import (
 
 GST_RATE = 0.18
 ZONE_INDEX = {z: i for i, z in enumerate(FEDEX_ZONES)}  # A→0, B→1, ... N→13
+
+COMMERCIAL_CSB_V_SURCHARGE = 1500.0   # Customs CSB-V filing fee (INR)
+FOOD_HERBAL_SURCHARGE = 850.0          # Phytosanitary / special clearance (INR)
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -48,8 +51,9 @@ def _build_option(
     actual_weight: float,
     vol_weight: float,
     chargeable: float,
+    surcharges: float = 0.0,
 ) -> CourierOption:
-    total_before_gst = round(freight + fuel_surcharge, 2)
+    total_before_gst = round(freight + fuel_surcharge + surcharges, 2)
     gst = round(total_before_gst * GST_RATE, 2)
     total = round(total_before_gst + gst, 2)
     return CourierOption(
@@ -61,6 +65,7 @@ def _build_option(
         chargeable_weight=round(chargeable, 2),
         base_rate=round(freight, 2),
         fuel_surcharge=round(fuel_surcharge, 2),
+        surcharges=round(surcharges, 2),
         total_before_gst=total_before_gst,
         gst=gst,
         total=total,
@@ -82,20 +87,18 @@ def _dhl_rate(country_key: str, chargeable: float) -> Optional[float]:
         billed = min(billed, 30.0)
         row = DHL_RATES.get(billed)
         if row is None:
-            # Fallback: find nearest key
             keys = sorted(DHL_RATES.keys())
             billed = min(k for k in keys if k >= chargeable)
             row = DHL_RATES[billed]
         return row[zi]
     else:
-        # Extrapolate above 30 kg using per-kg rate derived from last bracket
         base_30 = DHL_RATES[30.0][zi]
         per_kg = DHL_PER_KG_ABOVE_30[zi]
         extra_kg = math.ceil(chargeable) - 30
         return base_30 + extra_kg * per_kg
 
 
-def _dhl_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+def _dhl_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
     freight = _dhl_rate(country_key, chargeable)
     if freight is None:
         return None
@@ -108,6 +111,7 @@ def _dhl_option(country_key: str, chargeable: float, actual_w: float, vol_w: flo
         actual_weight=actual_w,
         vol_weight=vol_w,
         chargeable=chargeable,
+        surcharges=surcharges,
     )
 
 
@@ -130,16 +134,14 @@ def _fedex_rate(country_key: str, chargeable: float) -> Optional[float]:
             row = FEDEX_PACKAGE_RATES[billed]
         return row[zi]
     else:
-        # Per-kg rate applied to full chargeable weight
         w = chargeable
         for (lo, hi), rates in FEDEX_PER_KG.items():
             if lo < w <= hi:
                 return rates[zi] * math.ceil(w)
-        # Above 99 kg: use 71-99 slab
         return FEDEX_PER_KG[(71, 99)][zi] * math.ceil(w)
 
 
-def _fedex_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+def _fedex_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
     base = _fedex_rate(country_key, chargeable)
     if base is None:
         return None
@@ -153,6 +155,7 @@ def _fedex_option(country_key: str, chargeable: float, actual_w: float, vol_w: f
         actual_weight=actual_w,
         vol_weight=vol_w,
         chargeable=chargeable,
+        surcharges=surcharges,
     )
 
 
@@ -182,7 +185,7 @@ def _atlantic_rate(country_key: str, chargeable: float) -> Optional[float]:
     return round(per_kg * math.ceil(chargeable), 2)
 
 
-def _atlantic_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+def _atlantic_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
     freight = _atlantic_rate(country_key, chargeable)
     if freight is None:
         return None
@@ -195,6 +198,7 @@ def _atlantic_option(country_key: str, chargeable: float, actual_w: float, vol_w
         actual_weight=actual_w,
         vol_weight=vol_w,
         chargeable=chargeable,
+        surcharges=surcharges,
     )
 
 
@@ -218,7 +222,7 @@ def _ups_rate(country_key: str, chargeable: float) -> Optional[float]:
         return base_20 + extra_kg * UPS_PER_KG_ABOVE_20[zi]
 
 
-def _ups_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+def _ups_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
     base = _ups_rate(country_key, chargeable)
     if base is None:
         return None
@@ -232,6 +236,7 @@ def _ups_option(country_key: str, chargeable: float, actual_w: float, vol_w: flo
         actual_weight=actual_w,
         vol_weight=vol_w,
         chargeable=chargeable,
+        surcharges=surcharges,
     )
 
 
@@ -255,7 +260,7 @@ def _aramex_rate(country_key: str, chargeable: float) -> Optional[float]:
         return base_20 + extra_kg * ARAMEX_PER_KG_ABOVE_20[zi]
 
 
-def _aramex_option(country_key: str, chargeable: float, actual_w: float, vol_w: float) -> Optional[CourierOption]:
+def _aramex_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
     base = _aramex_rate(country_key, chargeable)
     if base is None:
         return None
@@ -269,8 +274,8 @@ def _aramex_option(country_key: str, chargeable: float, actual_w: float, vol_w: 
         actual_weight=actual_w,
         vol_weight=vol_w,
         chargeable=chargeable,
+        surcharges=surcharges,
     )
-
 
 
 # ── Main entry point ──────────────────────────────────────────────────────────
@@ -284,26 +289,35 @@ def calculate_pricing(req: PricingRequest) -> PricingResponse:
 
     country_key = _normalise(req.destination_country)
 
-    # 2. Query all three couriers
+    # Calculate surcharges
+    surcharges = 0.0
+    if req.is_commercial:
+        surcharges += COMMERCIAL_CSB_V_SURCHARGE
+    if req.is_food_herbal or (
+        req.category and any(kw in req.category.lower() for kw in ("food", "herbal", "ayurved", "medicine", "spice"))
+    ):
+        surcharges += FOOD_HERBAL_SURCHARGE
+
+    # 2. Query all couriers
     options: List[CourierOption] = []
 
-    dhl = _dhl_option(country_key, chargeable, req.actual_weight, vol_weight)
+    dhl = _dhl_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
     if dhl:
         options.append(dhl)
 
-    fedex = _fedex_option(country_key, chargeable, req.actual_weight, vol_weight)
+    fedex = _fedex_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
     if fedex:
         options.append(fedex)
 
-    ups = _ups_option(country_key, chargeable, req.actual_weight, vol_weight)
+    ups = _ups_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
     if ups:
         options.append(ups)
 
-    aramex = _aramex_option(country_key, chargeable, req.actual_weight, vol_weight)
+    aramex = _aramex_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
     if aramex:
         options.append(aramex)
 
-    atlantic = _atlantic_option(country_key, chargeable, req.actual_weight, vol_weight)
+    atlantic = _atlantic_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
     if atlantic:
         options.append(atlantic)
 

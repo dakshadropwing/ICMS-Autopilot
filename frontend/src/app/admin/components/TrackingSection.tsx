@@ -1,0 +1,124 @@
+'use client';
+
+import React, { useState } from 'react';
+import { trackingApi, ShipmentOut } from '@/lib/api';
+import { Search, Loader2, MapPin, Package, CheckCircle, AlertTriangle } from 'lucide-react';
+
+export default function TrackingSection() {
+  const [awb, setAwb] = useState('');
+  const [shipment, setShipment] = useState<ShipmentOut | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!awb.trim()) return;
+    setLoading(true);
+    setError('');
+    setShipment(null);
+    try {
+      const data = await trackingApi.get(awb.trim());
+      setShipment(data);
+    } catch (err: any) {
+      setError(err.message || 'Tracking information not found.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div className="text-center mb-8">
+        <h2 className="text-3xl font-bold text-gray-900">Track Shipment</h2>
+        <p className="text-gray-500 mt-2">Enter AWB or Booking Number</p>
+      </div>
+
+      <form onSubmit={handleSearch} className="relative max-w-2xl mx-auto">
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+        <input 
+          type="text"
+          value={awb}
+          onChange={e => setAwb(e.target.value)}
+          placeholder="e.g. ICMS-2026..."
+          className="w-full pl-12 pr-32 py-4 text-lg border-2 border-gray-200 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-50 outline-none transition-all shadow-sm"
+        />
+        <button 
+          type="submit"
+          disabled={loading || !awb.trim()}
+          className="absolute right-2 top-1/2 -translate-y-1/2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl transition-colors disabled:opacity-50 flex items-center gap-2"
+        >
+          {loading ? <Loader2 size={18} className="animate-spin" /> : 'Track'}
+        </button>
+      </form>
+
+      {error && (
+        <div className="p-4 bg-red-50 text-red-600 rounded-xl font-medium text-center border border-red-100">
+          {error}
+        </div>
+      )}
+
+      {shipment && (
+        <div className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden mt-8">
+          <div className="bg-gray-50 p-6 border-b border-gray-200 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-1">Booking Number</div>
+              <div className="text-2xl font-bold text-blue-600">{shipment.booking_number}</div>
+            </div>
+            {shipment.awb_number && (
+              <div className="text-right">
+                <div className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-1">AWB Number</div>
+                <div className="text-xl font-bold text-gray-900">{shipment.awb_number}</div>
+              </div>
+            )}
+          </div>
+
+          <div className="p-8">
+            <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
+              <Package className="text-gray-400" /> Tracking Timeline
+            </h3>
+
+            {shipment.tracking_events.length === 0 ? (
+              <p className="text-gray-500 italic">No tracking events recorded yet.</p>
+            ) : (
+              <div className="space-y-8 relative before:absolute before:inset-0 before:ml-[1.4rem] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
+                {shipment.tracking_events.map((event, index) => {
+                  const isLatest = index === shipment.tracking_events.length - 1;
+                  return (
+                    <div key={event.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                      <div className={`flex items-center justify-center w-12 h-12 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-md ${isLatest ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                        {event.status === 'delivered' ? <CheckCircle size={20} /> :
+                         event.status === 'exception' ? <AlertTriangle size={20} /> :
+                         <MapPin size={20} />}
+                      </div>
+                      
+                      <div className="w-[calc(100%-4rem)] md:w-[calc(50%-3rem)] p-4 rounded-xl border border-gray-100 shadow-sm bg-white">
+                        <div className="flex items-center justify-between mb-1">
+                          <div className={`font-bold capitalize ${isLatest ? 'text-blue-600' : 'text-gray-700'}`}>
+                            {event.status.replace('_', ' ')}
+                          </div>
+                          <time className="text-xs font-semibold text-gray-400">
+                            {new Date(event.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                          </time>
+                        </div>
+                        {event.location && (
+                          <div className="text-sm font-semibold text-gray-600 mb-1 flex items-center gap-1.5">
+                            <MapPin size={14} className="text-gray-400" /> {event.location}
+                          </div>
+                        )}
+                        {event.description && (
+                          <div className="text-sm text-gray-500 mt-2 bg-gray-50 p-2.5 rounded-lg border border-gray-100">
+                            {event.description}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

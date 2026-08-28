@@ -5,6 +5,7 @@ from typing import List
 from app.core.deps import get_db, get_current_user, require_role
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
+from app.models.notification import Notification
 from app.models.user import User
 from app.schemas.shipment import (
     ShipmentCreate,
@@ -13,6 +14,7 @@ from app.schemas.shipment import (
     TrackingEventCreate,
     TrackingEventOut,
     AWBUpdate,
+    ShipmentStatus,
 )
 from app.services.shipment_service import create_shipment, get_user_shipments, get_shipment_by_id
 from app.services.email_service import send_booking_confirmation, send_status_update
@@ -21,14 +23,27 @@ router = APIRouter(prefix="/shipments", tags=["shipments"])
 
 ADMIN_OPS_ROLES = ("superadmin", "operations")
 
-STATUS_DESCRIPTIONS = {
-    "pending": "Shipment is pending confirmation.",
-    "confirmed": "Shipment has been confirmed.",
-    "picked_up": "Shipment has been picked up.",
-    "in_transit": "Shipment is in transit.",
-    "out_for_delivery": "Shipment is out for delivery.",
-    "delivered": "Shipment has been delivered.",
-    "cancelled": "Shipment has been cancelled.",
+STATUS_INFO = {
+    "booked": ("Booking Confirmed", "Shipment booked successfully. Awaiting pickup."),
+    "pickup_assigned": ("Pickup Assigned", "Pickup executive assigned to collect package."),
+    "picked_up": ("Shipment Picked Up", "Package successfully picked up from sender."),
+    "received_hub": ("Received at Operations Hub", "Package received at central operations hub in Chennai."),
+    "weight_verified": ("Weight & Dimensions Verified", "Package weight and volumetric dimensions verified."),
+    "awb_generated": ("AWB Generated", "Air Waybill generated and label applied to shipment."),
+    "vendor_allocated": ("Carrier Allocated", "Assigned to partner courier carrier for international linehaul."),
+    "manifested": ("Manifested for Flight", "Shipment added to flight manifest."),
+    "dispatched": ("Dispatched to Airport Hub", "Package handed over to air cargo departure terminal."),
+    "in_transit": ("In Transit", "Shipment is in transit on international flight."),
+    "arrived_destination": ("Arrived in Destination Country", "Aircraft landed and shipment received at port of entry."),
+    "customs_cleared": ("Customs Cleared", "Customs duty assessment complete and cleared for import."),
+    "out_for_delivery": ("Out for Delivery", "Shipment is out with courier executive for final delivery."),
+    "delivered": ("Delivered", "Shipment successfully delivered to recipient."),
+    "ndr": ("Delivery Attempt Failed (NDR)", "Non-delivery report logged. Rescheduling next delivery attempt."),
+    "return_to_origin": ("Return to Origin (RTO)", "Shipment is being returned to origin hub."),
+    "on_hold": ("Shipment On Hold", "Shipment held for compliance review or address confirmation."),
+    "cancelled": ("Shipment Cancelled", "Shipment has been cancelled."),
+    "pending": ("Pending Confirmation", "Shipment is pending confirmation."),
+    "confirmed": ("Confirmed", "Shipment confirmed."),
 }
 
 
@@ -103,30 +118,54 @@ def update_shipment_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
 ):
-    """Update shipment status and auto-create a tracking event."""
+    """Update shipment status and auto-create a rich tracking event."""
     shipment = _get_shipment_or_404(db, shipment_id)
-    shipment.status = body.status.value
+    
+    # Extract string status value
+    status_str = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
+    shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
-    description = STATUS_DESCRIPTIONS.get(body.status.value, f"Status updated to {body.status.value}.")
+    default_title, default_desc = STATUS_INFO.get(
+        status_str, (status_str.replace("_", " ").title(), f"Status updated to {status_str}.")
+    )
+    title = body.title or default_title
+    description = body.description or default_desc
+    location = body.location or ("Chennai Hub" if "hub" in status_str else shipment.receiver_country)
+    source = body.source or "Operations"
+
     event = TrackingEvent(
         shipment_id=shipment.id,
-        status=body.status.value,
+        status=status_str,
+        title=title,
+        source=source,
+        location=location,
         description=description,
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
+
+    # In-app notification for the customer
+    notif = Notification(
+        user_id=shipment.customer_id,
+        title=f"Shipment {title}",
+        message=f"{shipment.booking_number}: {description}",
+        type="shipment",
+        reference_id=shipment.booking_number,
+    )
+    db.add(notif)
+
     db.commit()
     db.refresh(shipment)
 
     # Notify customer by email (no-op if EMAIL_ENABLED=false)
     customer = db.query(User).filter(User.id == shipment.customer_id).first()
-    if customer and customer.email:
+    if customer and customer.email and getattr(customer, 'tracking_alerts', True):
         send_status_update(
             to_email=customer.email,
             customer_name=customer.full_name or customer.email,
             booking_number=shipment.booking_number,
-            new_status=body.status.value,
+            new_status=status_str,
             receiver_name=shipment.receiver_name,
             receiver_country=shipment.receiver_country,
         )
@@ -142,15 +181,34 @@ def add_tracking_event(
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
 ):
     """Manually add a tracking event to a shipment."""
-    _get_shipment_or_404(db, shipment_id)
+    shipment = _get_shipment_or_404(db, shipment_id)
+    default_title, default_desc = STATUS_INFO.get(
+        body.status, (body.status.replace("_", " ").title(), body.description or f"Status: {body.status}")
+    )
+    title = body.title or default_title
+    description = body.description or default_desc
+
     event = TrackingEvent(
         shipment_id=shipment_id,
         status=body.status,
+        title=title,
+        source=body.source or "Operations",
         location=body.location,
-        description=body.description,
+        description=description,
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
+
+    # Add in-app notification
+    notif = Notification(
+        user_id=shipment.customer_id,
+        title=f"Shipment Update: {title}",
+        message=f"{shipment.booking_number}: {description}",
+        type="shipment",
+        reference_id=shipment.booking_number,
+    )
+    db.add(notif)
+
     db.commit()
     db.refresh(event)
     return TrackingEventOut.model_validate(event)

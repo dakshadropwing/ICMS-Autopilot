@@ -17,6 +17,7 @@ from typing import List, Optional
 
 from app.core.deps import get_db, get_current_user, require_role
 from app.models.support import SupportTicket, SupportTicketReply
+from app.models.notification import Notification
 from app.models.user import User
 
 router = APIRouter(prefix="/support", tags=["support"])
@@ -104,6 +105,16 @@ def create_ticket(
         priority=req.priority,
     )
     db.add(ticket)
+
+    notif = Notification(
+        user_id=current_user.id,
+        title="Support Ticket Raised",
+        message=f"Ticket {ticket.ticket_number} ('{ticket.subject}') has been submitted. Our team will respond shortly.",
+        type="support",
+        reference_id=ticket.ticket_number,
+    )
+    db.add(notif)
+
     db.commit()
     db.refresh(ticket)
     return _format_ticket(ticket)
@@ -167,6 +178,18 @@ def add_reply(
     ticket.updated_at = datetime.datetime.utcnow()
     if is_staff and ticket.status == "open":
         ticket.status = "in_progress"
+
+    # If staff replied, notify the customer
+    if is_staff and ticket.user_id != current_user.id:
+        notif = Notification(
+            user_id=ticket.user_id,
+            title=f"Support Update on {ticket.ticket_number}",
+            message=f"Staff replied to your ticket '{ticket.subject}': {req.message[:80]}...",
+            type="support",
+            reference_id=ticket.ticket_number,
+        )
+        db.add(notif)
+
     db.add(reply)
     db.commit()
     db.refresh(reply)
@@ -210,6 +233,16 @@ def update_ticket_status_admin(
     
     ticket.status = body.status
     ticket.updated_at = datetime.datetime.utcnow()
+
+    notif = Notification(
+        user_id=ticket.user_id,
+        title=f"Ticket {ticket.ticket_number} {body.status.title()}",
+        message=f"Your support ticket '{ticket.subject}' status was updated to {body.status}.",
+        type="support",
+        reference_id=ticket.ticket_number,
+    )
+    db.add(notif)
+
     db.commit()
     db.refresh(ticket)
     return _format_ticket(ticket)

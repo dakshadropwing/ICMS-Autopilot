@@ -11,7 +11,8 @@ from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.user import User
 from app.schemas.shipment import ShipmentAdminOut, ShipmentOut
-from app.schemas.user import UserOut, StaffCreate, StaffUpdate
+from app.schemas.user import UserOut, StaffCreate, StaffUpdate, AddressOut
+from app.models.address import Address
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -229,6 +230,23 @@ def update_user(
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.get("/addresses", response_model=List[AddressOut])
+def list_all_addresses(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+):
+    """Return all saved addresses across all users."""
+    return (
+        db.query(Address)
+        .order_by(Address.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 
 # ---------------------------------------------------------------------------

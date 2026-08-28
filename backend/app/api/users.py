@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel
 from app.core.deps import get_db, get_current_user
 from app.models.user import User
 from app.models.address import Address
-from app.schemas.user import AddressCreate, AddressOut, UserOut
+from app.schemas.user import AddressCreate, AddressUpdate, AddressOut, UserOut
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -13,6 +13,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 class ProfileUpdate(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
+    tracking_alerts: Optional[bool] = None
 
 
 @router.get("/me", response_model=UserOut)
@@ -26,11 +27,13 @@ def update_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Allow any authenticated user to update their own name and phone."""
+    """Allow any authenticated user to update their own name, phone, and notification preferences."""
     if body.full_name is not None:
         current_user.full_name = body.full_name
     if body.phone is not None:
         current_user.phone = body.phone
+    if body.tracking_alerts is not None:
+        current_user.tracking_alerts = body.tracking_alerts
     db.commit()
     db.refresh(current_user)
     return current_user
@@ -59,17 +62,39 @@ def save_address(
     return address
 
 
+@router.patch("/addresses/{address_id}", response_model=AddressOut)
+def update_address(
+    address_id: int,
+    req: AddressUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Update an existing saved address."""
+    addr = db.query(Address).filter(Address.id == address_id, Address.user_id == current_user.id).first()
+    if not addr:
+        raise HTTPException(status_code=404, detail="Address not found")
+
+    update_data = req.model_dump(exclude_unset=True)
+    if update_data.get("is_default"):
+        db.query(Address).filter(Address.user_id == current_user.id).update({"is_default": False})
+
+    for field, val in update_data.items():
+        setattr(addr, field, val)
+
+    db.commit()
+    db.refresh(addr)
+    return addr
+
+
 @router.delete("/addresses/{address_id}", status_code=204)
 def delete_address(
     address_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from fastapi import HTTPException
     addr = db.query(Address).filter(Address.id == address_id, Address.user_id == current_user.id).first()
     if not addr:
         raise HTTPException(status_code=404, detail="Address not found")
     db.delete(addr)
     db.commit()
     return None
-

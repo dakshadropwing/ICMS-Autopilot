@@ -15,9 +15,12 @@ class User(Base):
     role = Column(String, default="customer")  # superadmin, operations, finance, crm, pickup_executive, driver, vendor, customer
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
+    tracking_alerts = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     shipments = relationship("Shipment", back_populates="customer")
     addresses = relationship("Address", back_populates="user")
     kyc_documents = relationship("KYCDocument", back_populates="user")
     support_tickets = relationship("SupportTicket", back_populates="user")
+    notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
+

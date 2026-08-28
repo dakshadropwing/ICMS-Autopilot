@@ -1,22 +1,51 @@
-from pydantic import BaseModel
-from typing import Optional, List
+from pydantic import BaseModel, field_validator
+from typing import Optional, List, Any, Union
 from enum import Enum
 import datetime
+import json
 
 
 class ShipmentStatus(str, Enum):
-    pending = "pending"
-    confirmed = "confirmed"
+    # Full 18-status lifecycle
+    booked = "booked"
+    pickup_assigned = "pickup_assigned"
     picked_up = "picked_up"
+    received_hub = "received_hub"
+    weight_verified = "weight_verified"
+    awb_generated = "awb_generated"
+    vendor_allocated = "vendor_allocated"
+    manifested = "manifested"
+    dispatched = "dispatched"
     in_transit = "in_transit"
+    arrived_destination = "arrived_destination"
+    customs_cleared = "customs_cleared"
     out_for_delivery = "out_for_delivery"
     delivered = "delivered"
+    ndr = "ndr"
+    return_to_origin = "return_to_origin"
+    on_hold = "on_hold"
     cancelled = "cancelled"
+
+    # Backward compatibility aliases
+    pending = "pending"
+    confirmed = "confirmed"
+
+    @classmethod
+    def _missing_(cls, value: object):
+        # Support camelCase inputs like 'pickupAssigned' or 'outForDelivery'
+        if isinstance(value, str):
+            normalized = "".join(["_" + c.lower() if c.isupper() else c.lower() for c in value]).lstrip("_")
+            for member in cls:
+                if member.value == normalized or member.name == normalized:
+                    return member
+        return None
 
 
 class TrackingEventOut(BaseModel):
     id: int
     status: str
+    title: Optional[str] = None
+    source: Optional[str] = "System"
     location: Optional[str] = None
     description: Optional[str] = None
     timestamp: datetime.datetime
@@ -26,12 +55,18 @@ class TrackingEventOut(BaseModel):
 
 class TrackingEventCreate(BaseModel):
     status: str
+    title: Optional[str] = None
+    source: Optional[str] = "System"
     location: Optional[str] = None
     description: Optional[str] = None
 
 
 class StatusUpdate(BaseModel):
     status: ShipmentStatus
+    title: Optional[str] = None
+    description: Optional[str] = None
+    location: Optional[str] = None
+    source: Optional[str] = "Operations"
 
 
 class AWBUpdate(BaseModel):
@@ -40,7 +75,7 @@ class AWBUpdate(BaseModel):
 
 
 class ShipmentCreate(BaseModel):
-    # Sender
+    # Sender info
     sender_name: str
     sender_phone: Optional[str] = None
     sender_email: Optional[str] = None
@@ -48,24 +83,34 @@ class ShipmentCreate(BaseModel):
     sender_pincode: Optional[str] = None
     sender_city: Optional[str] = None
     sender_state: Optional[str] = None
+    sender_lat: Optional[float] = None
+    sender_lng: Optional[float] = None
 
-    # Receiver
+    # Receiver info
     receiver_name: str
     receiver_phone: Optional[str] = None
+    receiver_email: Optional[str] = None
     receiver_address: Optional[str] = None
     receiver_city: Optional[str] = None
+    receiver_state: Optional[str] = None
+    receiver_pincode: Optional[str] = None
     receiver_country: str
+    receiver_lat: Optional[float] = None
+    receiver_lng: Optional[float] = None
 
-    # Package
+    # Package details
     actual_weight: float
     length: Optional[float] = None
     width: Optional[float] = None
     height: Optional[float] = None
     category: Optional[str] = None
     description: Optional[str] = None
+    item_description: Optional[str] = None
+    declared_value: Optional[float] = None
     special_instructions: Optional[str] = None
     insurance: bool = False
     insurance_value: Optional[float] = None
+    boxes_detail: Optional[str] = None
 
     # Courier choice
     courier_name: Optional[str] = None
@@ -77,6 +122,12 @@ class ShipmentCreate(BaseModel):
     estimated_days: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
+
+    # Payment
+    payment_mode: Optional[str] = "prepaid_online"
+    payment_status: Optional[str] = "pending"
+    payment_reference: Optional[str] = None
+    payment_id: Optional[str] = None
 
 
 class ShipmentOut(BaseModel):
@@ -91,12 +142,19 @@ class ShipmentOut(BaseModel):
     sender_pincode: Optional[str] = None
     sender_city: Optional[str] = None
     sender_state: Optional[str] = None
+    sender_lat: Optional[float] = None
+    sender_lng: Optional[float] = None
 
     receiver_name: str
     receiver_phone: Optional[str] = None
+    receiver_email: Optional[str] = None
     receiver_address: Optional[str] = None
     receiver_city: Optional[str] = None
+    receiver_state: Optional[str] = None
+    receiver_pincode: Optional[str] = None
     receiver_country: str
+    receiver_lat: Optional[float] = None
+    receiver_lng: Optional[float] = None
 
     actual_weight: float
     length: Optional[float] = None
@@ -106,9 +164,12 @@ class ShipmentOut(BaseModel):
     chargeable_weight: Optional[float] = None
     category: Optional[str] = None
     description: Optional[str] = None
+    item_description: Optional[str] = None
+    declared_value: Optional[float] = None
     special_instructions: Optional[str] = None
     insurance: Optional[bool] = None
     insurance_value: Optional[float] = None
+    boxes_detail: Optional[str] = None
 
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
@@ -118,13 +179,16 @@ class ShipmentOut(BaseModel):
     total_price: Optional[float] = None
     estimated_days: Optional[str] = None
     currency: str = "INR"
+    invoice_number: Optional[str] = None
 
     status: str
     awb_number: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
+    payment_mode: Optional[str] = "prepaid_online"
     payment_status: Optional[str] = "pending"
     payment_id: Optional[str] = None
+    payment_reference: Optional[str] = None
     razorpay_order_id: Optional[str] = None
 
     created_at: datetime.datetime

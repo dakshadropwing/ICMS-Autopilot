@@ -1,10 +1,12 @@
 import datetime
+import json
 import random
 import string
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
+from app.models.notification import Notification
 from app.schemas.shipment import ShipmentCreate, ShipmentOut
 from app.services import notification_service
 from typing import List
@@ -14,6 +16,12 @@ def generate_booking_number() -> str:
     today = datetime.date.today().strftime("%Y%m%d")
     suffix = "".join(random.choices(string.digits, k=4))
     return f"ICMS-{today}-{suffix}"
+
+
+def generate_invoice_number() -> str:
+    year = datetime.date.today().year
+    suffix = "".join(random.choices(string.digits, k=5))
+    return f"INV-{year}-{suffix}"
 
 
 def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> ShipmentOut:
@@ -27,9 +35,21 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         chargeable_weight = req.actual_weight
 
     booking_number = generate_booking_number()
-    # Ensure uniqueness
     while db.query(Shipment).filter(Shipment.booking_number == booking_number).first():
         booking_number = generate_booking_number()
+
+    invoice_num = generate_invoice_number()
+
+    # Normalize boxes detail
+    boxes_json = req.boxes_detail
+    req_boxes = getattr(req, 'boxes', None)
+    if not boxes_json and req_boxes:
+        if isinstance(req_boxes, list):
+            boxes_json = json.dumps(req_boxes)
+        elif isinstance(req_boxes, str):
+            boxes_json = req_boxes
+
+    item_desc = req.item_description or req.description
 
     shipment = Shipment(
         booking_number=booking_number,
@@ -41,11 +61,18 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         sender_pincode=req.sender_pincode,
         sender_city=req.sender_city,
         sender_state=req.sender_state,
+        sender_lat=req.sender_lat,
+        sender_lng=req.sender_lng,
         receiver_name=req.receiver_name,
         receiver_phone=req.receiver_phone,
+        receiver_email=req.receiver_email,
         receiver_address=req.receiver_address,
         receiver_city=req.receiver_city,
+        receiver_state=req.receiver_state,
+        receiver_pincode=req.receiver_pincode,
         receiver_country=req.receiver_country,
+        receiver_lat=req.receiver_lat,
+        receiver_lng=req.receiver_lng,
         actual_weight=req.actual_weight,
         length=req.length,
         width=req.width,
@@ -53,21 +80,28 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         volumetric_weight=vol_weight,
         chargeable_weight=chargeable_weight,
         category=req.category,
-        description=getattr(req, 'description', None),
-        special_instructions=getattr(req, 'special_instructions', None),
-        insurance=getattr(req, 'insurance', False),
-        insurance_value=getattr(req, 'insurance_value', None),
+        description=req.description or item_desc,
+        item_description=item_desc,
+        declared_value=req.declared_value,
+        special_instructions=req.special_instructions,
+        insurance=req.insurance,
+        insurance_value=req.insurance_value,
+        boxes_detail=boxes_json,
         courier_name=req.courier_name,
         service_name=req.service_name,
-        base_price=getattr(req, 'base_price', None),
-        fuel_surcharge=getattr(req, 'fuel_surcharge', None),
-        gst=getattr(req, 'gst', None),
+        base_price=req.base_price,
+        fuel_surcharge=req.fuel_surcharge,
+        gst=req.gst,
         total_price=req.total_price,
         estimated_days=req.estimated_days,
+        invoice_number=invoice_num,
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
         status="booked",
-        payment_status="pending",
+        payment_mode=req.payment_mode or "prepaid_online",
+        payment_status=req.payment_status or "pending",
+        payment_id=req.payment_id,
+        payment_reference=req.payment_reference,
     )
     db.add(shipment)
     db.flush()
@@ -76,15 +110,28 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
     event = TrackingEvent(
         shipment_id=shipment.id,
         status="booked",
+        title="Booking Confirmed",
+        source="Customer App",
         location="India",
-        description="Shipment booked successfully. Awaiting pickup.",
+        description="Shipment booked successfully. Awaiting pickup scheduled.",
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
+
+    # In-app notification
+    notif = Notification(
+        user_id=customer_id,
+        title="Shipment Booked",
+        message=f"Your booking {shipment.booking_number} to {shipment.receiver_country} was created successfully.",
+        type="shipment",
+        reference_id=shipment.booking_number,
+    )
+    db.add(notif)
+
     db.commit()
     db.refresh(shipment)
 
-    # Trigger booking confirmation notification (non-blocking — stub/live)
+    # Trigger booking confirmation notification (non-blocking — SMS/WhatsApp)
     try:
         notification_service.send_booking_confirmation(
             phone=req.sender_phone,
@@ -93,7 +140,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
             total_price=shipment.total_price or 0.0,
             receiver_country=shipment.receiver_country,
         )
-    except Exception:  # never let notification failure break booking
+    except Exception:
         pass
 
     return ShipmentOut.model_validate(shipment)

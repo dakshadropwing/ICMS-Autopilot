@@ -11,6 +11,7 @@ class UserOut(BaseModel):
     role: str
     is_active: bool
     is_verified: bool
+    tracking_alerts: Optional[bool] = True
     created_at: datetime.datetime
 
     model_config = {"from_attributes": True}
@@ -40,7 +41,23 @@ class AddressCreate(BaseModel):
     state: Optional[str] = None
     pincode: Optional[str] = None
     country: str = "India"
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     is_default: bool = False
+
+
+class AddressUpdate(BaseModel):
+    label: Optional[str] = None
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    address_line1: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    pincode: Optional[str] = None
+    country: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    is_default: Optional[bool] = None
 
 
 class AddressOut(AddressCreate):

@@ -35,8 +35,8 @@ Base = declarative_base()
 if db_url.startswith("sqlite"):
     try:
         from app.models import (
-            User, Shipment, TrackingEvent, Address, KYCDocument,
-            SupportTicket, SupportTicketReply, PricingConfig, CountryRateOverride, Coupon
+            User, Shipment, TrackingEvent, Address, KYCDocument, ShipmentDocument,
+            SupportTicket, SupportTicketReply, PricingConfig, CountryRateOverride, Coupon, Notification
         )  # noqa: F401
         Base.metadata.create_all(bind=engine)
         import sqlite3

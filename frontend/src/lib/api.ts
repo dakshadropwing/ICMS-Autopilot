@@ -279,6 +279,10 @@ export const adminApi = {
     request<ShipmentOut>(`/api/shipments/${id}/awb`, { method: 'PATCH', body: JSON.stringify(data) }),
   getUsers: (skip = 0, limit = 50) =>
     request<UserOut[]>(`/api/admin/users?skip=${skip}&limit=${limit}`),
+  getAddresses: (skip = 0, limit = 100) =>
+    request<SavedAddress[]>(`/api/admin/addresses?skip=${skip}&limit=${limit}`),
+  getReportsOverview: () => 
+    request<any>('/api/admin/reports/overview'),
 };
 
 // ---- Payments ----

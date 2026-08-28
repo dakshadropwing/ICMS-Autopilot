@@ -9,6 +9,8 @@ class PricingRequest(BaseModel):
     width: Optional[float] = None
     height: Optional[float] = None
     category: Optional[str] = None
+    is_commercial: bool = False     # CSB-V commercial filing surcharge (+₹1,500)
+    is_food_herbal: bool = False    # Food / Herbal phytosanitary clearance (+₹850)
 
 
 class CourierOption(BaseModel):
@@ -20,10 +22,11 @@ class CourierOption(BaseModel):
     chargeable_weight: float
     base_rate: float
     fuel_surcharge: float
+    surcharges: float = 0.0         # Add-ons: commercial filing, food/herbal clearance, etc.
     total_before_gst: float
     gst: float
     total: float
-    currency: str
+    currency: str = "INR"
 
 
 class PricingResponse(BaseModel):
