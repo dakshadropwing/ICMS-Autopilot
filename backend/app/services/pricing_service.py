@@ -1,333 +1,297 @@
-"""
-Pricing service — uses real rate tables from DHL, FedEx, Atlantic, UPS, and Aramex.
-See pricing_data.py for source documentation and rate tables.
-"""
+"""UNIEX pricing engine.
 
-import math
-from typing import Optional, List
+Implements the Protected Price rule from project-details.pdf 7.2:
 
-from app.schemas.pricing import PricingRequest, PricingResponse, CourierOption
-from app.services.pricing_data import (
-    DHL_RATES, DHL_ZONE_MAP, DHL_PER_KG_ABOVE_30,
-    FEDEX_PACKAGE_RATES, FEDEX_ZONE_MAP, FEDEX_ZONES,
-    FEDEX_PER_KG, FEDEX_FUEL_SURCHARGE_RATE,
-    ATLANTIC_RATES, ATLANTIC_SERVICE_NAME, ATLANTIC_ESTIMATED_DAYS,
-    ATLANTIC_MIN_WEIGHT_KG,
-    UPS_SERVICE_NAME, UPS_ESTIMATED_DAYS, UPS_FUEL_SURCHARGE_RATE,
-    UPS_ZONE_MAP, UPS_PACKAGE_RATES, UPS_PER_KG_ABOVE_20,
-    ARAMEX_SERVICE_NAME, ARAMEX_ESTIMATED_DAYS, ARAMEX_FUEL_SURCHARGE_RATE,
-    ARAMEX_ZONE_MAP, ARAMEX_PACKAGE_RATES, ARAMEX_PER_KG_ABOVE_20,
+    Protected Price = max( Base + 22%,
+                           Base + INR 1,200,
+                           Base + INR 150 x Chargeable KG )
+
+    Base Cost -> Protected Price -> Approved Discount -> Final Selling Price
+    -> Margin Check.  If final margin < 3%: CEO/Management approval required.
+
+Everything numeric is read from the `pricing_configs` row rather than being a
+Python constant, because the spec says "Protected Price must be configurable"
+and because the volumetric divisor, the mismatch threshold and the surcharge
+amounts are all still open questions with the client.
+
+Base vendor rates come from the `lane_rates` table, seeded from the EX MUM
+workbook by import_rate_cards.py. The previous engine used hardcoded DHL /
+FedEx / UPS / Aramex tables and applied no margin at all: it sold at carrier
+cost plus fuel plus a flat surcharge, so UNIEX earned nothing on any shipment.
+"""
+import logging
+from typing import List, Optional, Tuple
+
+from sqlalchemy.orm import Session
+
+from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
+from app.models.pricing_rule import PricingConfig
+from app.schemas.pricing import (
+    BoxBreakdown,
+    CourierOption,
+    PricingRequest,
+    PricingResponse,
 )
 
-GST_RATE = 0.18
-ZONE_INDEX = {z: i for i, z in enumerate(FEDEX_ZONES)}  # A→0, B→1, ... N→13
-
-COMMERCIAL_CSB_V_SURCHARGE = 1500.0   # Customs CSB-V filing fee (INR)
-FOOD_HERBAL_SURCHARGE = 850.0          # Phytosanitary / special clearance (INR)
+logger = logging.getLogger("icms.pricing")
 
 
-# ── helpers ──────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
 
-def _normalise(country: str) -> str:
-    return country.strip().lower()
+def get_pricing_config(db: Session) -> PricingConfig:
+    """Return the singleton pricing config, creating it with defaults if absent."""
+    config = db.query(PricingConfig).first()
+    if config is None:
+        config = PricingConfig()
+        db.add(config)
+        db.commit()
+        db.refresh(config)
+    return config
 
 
-def _round_up_half(weight: float) -> float:
-    """Round up to next 0.5 kg (FedEx billing unit)."""
-    return math.ceil(weight * 2) / 2
+def _f(value, fallback: float) -> float:
+    """Coalesce a possibly-NULL config column to a sane default."""
+    return float(value) if value is not None else float(fallback)
 
 
-def _round_up_half_dhl(weight: float) -> float:
-    """DHL: round up to next 0.5 kg for ≤ 30 kg."""
-    return math.ceil(weight * 2) / 2
+# ---------------------------------------------------------------------------
+# Weight
+# ---------------------------------------------------------------------------
+
+def compute_weights(req: PricingRequest, divisor: float, min_chargeable: float):
+    """Chargeable weight = sum over boxes of max(actual, volumetric).
+
+    The max is taken per box, not on the totals - a light bulky box and a heavy
+    small box must each be charged on whichever of their own weights is greater.
+    """
+    breakdown: List[BoxBreakdown] = []
+    total_actual = total_volumetric = total_chargeable = 0.0
+
+    for box in req.resolved_boxes():
+        actual = float(box.actual_weight or 0.0)
+        if box.length and box.width and box.height:
+            volumetric = round(
+                (box.length * box.width * box.height) / divisor, 3)
+        else:
+            volumetric = 0.0
+        chargeable = round(max(actual, volumetric), 3)
+
+        breakdown.append(BoxBreakdown(
+            length=box.length, width=box.width, height=box.height,
+            actual_weight=round(actual, 3),
+            volumetric_weight=volumetric,
+            chargeable_weight=chargeable,
+        ))
+        total_actual += actual
+        total_volumetric += volumetric
+        total_chargeable += chargeable
+
+    total_chargeable = round(max(total_chargeable, min_chargeable), 3)
+    return (round(total_actual, 3), round(total_volumetric, 3),
+            total_chargeable, breakdown)
 
 
-def _build_option(
-    courier_name: str,
-    service_name: str,
-    estimated_days: str,
-    freight: float,          # all-in freight (excl. GST)
-    fuel_surcharge: float,   # displayed separately (may be 0 if already in freight)
-    actual_weight: float,
-    vol_weight: float,
-    chargeable: float,
-    surcharges: float = 0.0,
-) -> CourierOption:
-    total_before_gst = round(freight + fuel_surcharge + surcharges, 2)
-    gst = round(total_before_gst * GST_RATE, 2)
-    total = round(total_before_gst + gst, 2)
-    return CourierOption(
-        courier_name=courier_name,
-        service_name=service_name,
-        estimated_days=estimated_days,
-        actual_weight=round(actual_weight, 2),
-        volumetric_weight=round(vol_weight, 2),
-        chargeable_weight=round(chargeable, 2),
-        base_rate=round(freight, 2),
-        fuel_surcharge=round(fuel_surcharge, 2),
-        surcharges=round(surcharges, 2),
-        total_before_gst=total_before_gst,
-        gst=gst,
-        total=total,
-        currency="INR",
+# ---------------------------------------------------------------------------
+# Lane and rate lookup
+# ---------------------------------------------------------------------------
+
+def resolve_lane(db: Session, country: str) -> Optional[DestinationLane]:
+    if not country:
+        return None
+    mapping = (
+        db.query(LaneCountry)
+        .filter(LaneCountry.country_name == country.lower().strip())
+        .first()
+    )
+    if not mapping:
+        return None
+    return (
+        db.query(DestinationLane)
+        .filter(DestinationLane.code == mapping.lane_code,
+                DestinationLane.is_active.is_(True))
+        .first()
     )
 
 
-# ── DHL lookup ────────────────────────────────────────────────────────────────
-
-def _dhl_rate(country_key: str, chargeable: float) -> Optional[float]:
-    zone = DHL_ZONE_MAP.get(country_key)
-    if zone is None:
-        return None
-    zi = zone - 1  # 0-indexed
-
-    if chargeable <= 30.0:
-        billed = _round_up_half_dhl(chargeable)
-        billed = max(billed, 0.5)
-        billed = min(billed, 30.0)
-        row = DHL_RATES.get(billed)
-        if row is None:
-            keys = sorted(DHL_RATES.keys())
-            billed = min(k for k in keys if k >= chargeable)
-            row = DHL_RATES[billed]
-        return row[zi]
-    else:
-        base_30 = DHL_RATES[30.0][zi]
-        per_kg = DHL_PER_KG_ABOVE_30[zi]
-        extra_kg = math.ceil(chargeable) - 30
-        return base_30 + extra_kg * per_kg
-
-
-def _dhl_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
-    freight = _dhl_rate(country_key, chargeable)
-    if freight is None:
-        return None
-    return _build_option(
-        courier_name="DHL",
-        service_name="DHL Express Worldwide",
-        estimated_days="2–4 working days",
-        freight=freight,
-        fuel_surcharge=0.0,   # already included in "ALL IN" rate
-        actual_weight=actual_w,
-        vol_weight=vol_w,
-        chargeable=chargeable,
-        surcharges=surcharges,
+def lookup_rate_per_kg(db: Session, lane_code: str, zone: str,
+                       chargeable: float) -> Optional[float]:
+    """Smallest slab that covers `chargeable`; the heaviest slab covers above."""
+    slabs = (
+        db.query(LaneRate)
+        .filter(LaneRate.lane_code == lane_code,
+                LaneRate.zone == zone,
+                LaneRate.is_active.is_(True))
+        .order_by(LaneRate.upto_weight_kg.asc())
+        .all()
     )
-
-
-# ── FedEx lookup ──────────────────────────────────────────────────────────────
-
-def _fedex_rate(country_key: str, chargeable: float) -> Optional[float]:
-    zone_letter = FEDEX_ZONE_MAP.get(country_key)
-    if zone_letter is None:
+    if not slabs:
         return None
-    zi = ZONE_INDEX[zone_letter]
-
-    if chargeable <= 20.0:
-        billed = _round_up_half(chargeable)
-        billed = max(billed, 0.5)
-        billed = min(billed, 20.0)
-        row = FEDEX_PACKAGE_RATES.get(billed)
-        if row is None:
-            keys = sorted(FEDEX_PACKAGE_RATES.keys())
-            billed = min(k for k in keys if k >= chargeable)
-            row = FEDEX_PACKAGE_RATES[billed]
-        return row[zi]
-    else:
-        w = chargeable
-        for (lo, hi), rates in FEDEX_PER_KG.items():
-            if lo < w <= hi:
-                return rates[zi] * math.ceil(w)
-        return FEDEX_PER_KG[(71, 99)][zi] * math.ceil(w)
+    for slab in slabs:
+        if chargeable <= slab.upto_weight_kg:
+            return float(slab.rate_per_kg)
+    return float(slabs[-1].rate_per_kg)
 
 
-def _fedex_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
-    base = _fedex_rate(country_key, chargeable)
-    if base is None:
-        return None
-    fuel = round(base * FEDEX_FUEL_SURCHARGE_RATE, 2)
-    return _build_option(
-        courier_name="FedEx",
-        service_name="FedEx International Priority",
-        estimated_days="2–5 working days",
-        freight=base,
-        fuel_surcharge=fuel,
-        actual_weight=actual_w,
-        vol_weight=vol_w,
-        chargeable=chargeable,
-        surcharges=surcharges,
-    )
+# ---------------------------------------------------------------------------
+# Protected Price
+# ---------------------------------------------------------------------------
+
+def protected_price(base: float, chargeable: float,
+                    config: PricingConfig) -> Tuple[float, int, str]:
+    """max(Base + x%, Base + flat, Base + per_kg * kg) and which rule won."""
+    pct = _f(config.margin_percentage, 22.0)
+    flat = _f(config.margin_flat_inr, 1200.0)
+    per_kg = _f(config.margin_per_kg_inr, 150.0)
+
+    option_1 = base * (1.0 + pct / 100.0)
+    option_2 = base + flat
+    option_3 = base + (per_kg * chargeable)
+
+    # Tie-break favours the flat adder, matching the customer app's ordering.
+    if option_2 >= option_1 and option_2 >= option_3:
+        return round(option_2, 2), 2, (
+            "Base Cost + INR {0:,.0f} Flat Margin (max protection applied)"
+            .format(flat))
+    if option_1 >= option_2 and option_1 >= option_3:
+        return round(option_1, 2), 1, (
+            "Base Cost + {0:.0f}% Margin (max protection applied)".format(pct))
+    return round(option_3, 2), 3, (
+        "Base Cost + INR {0:,.0f}/KG Weight Margin (max protection applied)"
+        .format(per_kg))
 
 
-# ── Atlantic lookup ───────────────────────────────────────────────────────────
-
-_ATLANTIC_BRACKETS = [
-    (26.0, 5),
-    (21.0, 4),
-    (16.0, 3),
-    (11.0, 2),
-    (8.0,  1),
-    (6.0,  0),
-]
-
-def _atlantic_rate(country_key: str, chargeable: float) -> Optional[float]:
-    if chargeable < ATLANTIC_MIN_WEIGHT_KG:
-        return None
-    rates = ATLANTIC_RATES.get(country_key)
-    if rates is None:
-        return None
-    bracket_idx = 0  # default 6+
-    for min_wt, idx in _ATLANTIC_BRACKETS:
-        if chargeable >= min_wt:
-            bracket_idx = idx
-            break
-    per_kg = rates[bracket_idx]
-    return round(per_kg * math.ceil(chargeable), 2)
+def _is_food_herbal(req: PricingRequest) -> bool:
+    if req.is_food_herbal:
+        return True
+    category = (req.category or "").lower()
+    return any(k in category for k in
+               ("food", "herbal", "ayurved", "medicine", "spice"))
 
 
-def _atlantic_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
-    freight = _atlantic_rate(country_key, chargeable)
-    if freight is None:
-        return None
-    return _build_option(
-        courier_name="Atlantic",
-        service_name=ATLANTIC_SERVICE_NAME,
-        estimated_days=ATLANTIC_ESTIMATED_DAYS,
-        freight=freight,
-        fuel_surcharge=0.0,   # all-in per-kg rate
-        actual_weight=actual_w,
-        vol_weight=vol_w,
-        chargeable=chargeable,
-        surcharges=surcharges,
-    )
+def _is_commercial(req: PricingRequest) -> bool:
+    return req.is_commercial or (req.category or "").lower() == "commercial"
 
 
-# ── UPS lookup ────────────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------------
+# Main entry point
+# ---------------------------------------------------------------------------
 
-def _ups_rate(country_key: str, chargeable: float) -> Optional[float]:
-    zone = UPS_ZONE_MAP.get(country_key)
-    if zone is None:
-        return None
-    zi = zone - 1
-    if chargeable <= 20.0:
-        keys = sorted(UPS_PACKAGE_RATES.keys())
-        billed = min(k for k in keys if k >= chargeable) if chargeable <= 20.0 else 20.0
-        row = UPS_PACKAGE_RATES.get(billed)
-        if row is None:
-            return None
-        return row[zi]
-    else:
-        base_20 = UPS_PACKAGE_RATES[20.0][zi]
-        extra_kg = math.ceil(chargeable) - 20
-        return base_20 + extra_kg * UPS_PER_KG_ABOVE_20[zi]
+def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
+    config = get_pricing_config(db)
 
+    divisor = _f(config.volumetric_divisor, 5000.0)
+    min_chargeable = _f(config.min_chargeable_weight_kg, 0.5)
 
-def _ups_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
-    base = _ups_rate(country_key, chargeable)
-    if base is None:
-        return None
-    fuel = round(base * UPS_FUEL_SURCHARGE_RATE, 2)
-    return _build_option(
-        courier_name="UPS",
-        service_name=UPS_SERVICE_NAME,
-        estimated_days=UPS_ESTIMATED_DAYS,
-        freight=base,
-        fuel_surcharge=fuel,
-        actual_weight=actual_w,
-        vol_weight=vol_w,
-        chargeable=chargeable,
-        surcharges=surcharges,
-    )
+    actual, volumetric, chargeable, boxes = compute_weights(
+        req, divisor, min_chargeable)
 
-
-# ── Aramex lookup ──────────────────────────────────────────────────────────────
-
-def _aramex_rate(country_key: str, chargeable: float) -> Optional[float]:
-    zone = ARAMEX_ZONE_MAP.get(country_key)
-    if zone is None:
-        return None
-    zi = zone - 1
-    if chargeable <= 20.0:
-        keys = sorted(ARAMEX_PACKAGE_RATES.keys())
-        billed = min(k for k in keys if k >= chargeable) if chargeable <= 20.0 else 20.0
-        row = ARAMEX_PACKAGE_RATES.get(billed)
-        if row is None:
-            return None
-        return row[zi]
-    else:
-        base_20 = ARAMEX_PACKAGE_RATES[20.0][zi]
-        extra_kg = math.ceil(chargeable) - 20
-        return base_20 + extra_kg * ARAMEX_PER_KG_ABOVE_20[zi]
-
-
-def _aramex_option(country_key: str, chargeable: float, actual_w: float, vol_w: float, surcharges: float = 0.0) -> Optional[CourierOption]:
-    base = _aramex_rate(country_key, chargeable)
-    if base is None:
-        return None
-    fuel = round(base * ARAMEX_FUEL_SURCHARGE_RATE, 2)
-    return _build_option(
-        courier_name="Aramex",
-        service_name=ARAMEX_SERVICE_NAME,
-        estimated_days=ARAMEX_ESTIMATED_DAYS,
-        freight=base,
-        fuel_surcharge=fuel,
-        actual_weight=actual_w,
-        vol_weight=vol_w,
-        chargeable=chargeable,
-        surcharges=surcharges,
-    )
-
-
-# ── Main entry point ──────────────────────────────────────────────────────────
-
-def calculate_pricing(req: PricingRequest) -> PricingResponse:
-    # 1. Chargeable weight
-    vol_weight = 0.0
-    if req.length and req.width and req.height:
-        vol_weight = (req.length * req.width * req.height) / 5000.0
-    chargeable = max(req.actual_weight, vol_weight)
-
-    country_key = _normalise(req.destination_country)
-
-    # Calculate surcharges
-    surcharges = 0.0
-    if req.is_commercial:
-        surcharges += COMMERCIAL_CSB_V_SURCHARGE
-    if req.is_food_herbal or (
-        req.category and any(kw in req.category.lower() for kw in ("food", "herbal", "ayurved", "medicine", "spice"))
-    ):
-        surcharges += FOOD_HERBAL_SURCHARGE
-
-    # 2. Query all couriers
-    options: List[CourierOption] = []
-
-    dhl = _dhl_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
-    if dhl:
-        options.append(dhl)
-
-    fedex = _fedex_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
-    if fedex:
-        options.append(fedex)
-
-    ups = _ups_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
-    if ups:
-        options.append(ups)
-
-    aramex = _aramex_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
-    if aramex:
-        options.append(aramex)
-
-    atlantic = _atlantic_option(country_key, chargeable, req.actual_weight, vol_weight, surcharges)
-    if atlantic:
-        options.append(atlantic)
-
-    # 3. Sort cheapest first
-    options.sort(key=lambda o: o.total)
-
-    return PricingResponse(
+    response = PricingResponse(
         destination_country=req.destination_country,
-        actual_weight=req.actual_weight,
-        volumetric_weight=round(vol_weight, 3),
-        chargeable_weight=round(chargeable, 3),
-        options=options,
+        actual_weight=actual,
+        volumetric_weight=volumetric,
+        chargeable_weight=chargeable,
+        volumetric_divisor=divisor,
+        boxes=boxes,
+        options=[],
     )
+
+    lane = resolve_lane(db, req.destination_country)
+    if lane is None:
+        logger.info("No lane configured for destination %r",
+                    req.destination_country)
+        return response
+
+    zone = lane.default_zone or "DEFAULT"
+    rate_per_kg = lookup_rate_per_kg(db, lane.code, zone, chargeable)
+    if rate_per_kg is None:
+        logger.warning("Lane %s zone %s has no rate slabs", lane.code, zone)
+        return response
+
+    response.lane_code = lane.code
+    response.zone = zone
+
+    base = round(rate_per_kg * chargeable, 2)
+    protected, winner, explanation = protected_price(base, chargeable, config)
+
+    # --- add-ons ---------------------------------------------------------
+    commercial = 0.0
+    if _is_commercial(req):
+        commercial = round(min(
+            chargeable * _f(config.commercial_per_kg_inr, 25.0),
+            _f(config.commercial_cap_inr, 1500.0),
+        ), 2)
+
+    food_herbal = round(_f(config.food_herbal_flat_inr, 450.0), 2) \
+        if _is_food_herbal(req) else 0.0
+
+    insurance = 0.0
+    if req.declared_value and req.declared_value > 0:
+        insurance = round(
+            req.declared_value * _f(config.insurance_percentage, 1.5) / 100.0, 2)
+
+    subtotal = round(protected + commercial + food_herbal + insurance, 2)
+    discount = round(subtotal * (max(req.discount_percentage, 0.0) / 100.0), 2)
+    final_price = round(subtotal - discount, 2)
+
+    # --- tax --------------------------------------------------------------
+    # The rate cards are labelled GST-inclusive, so by default GST is broken
+    # OUT of the final price rather than added on top. Adding 18% again would
+    # charge the customer tax twice. Configurable pending a client ruling.
+    gst_rate = _f(config.gst_percentage, 18.0) / 100.0
+    gst_mode = (config.gst_mode or "inclusive").lower()
+
+    if gst_mode == "exclusive":
+        taxable = final_price
+        gst_amount = round(taxable * gst_rate, 2)
+        total = round(taxable + gst_amount, 2)
+    else:
+        total = final_price
+        taxable = round(total / (1.0 + gst_rate), 2)
+        gst_amount = round(total - taxable, 2)
+
+    # --- margin -----------------------------------------------------------
+    margin_amount = round(final_price - base, 2)
+    margin_pct = round((margin_amount / final_price) * 100.0, 2) \
+        if final_price > 0 else 0.0
+    floor = _f(config.min_margin_floor_pct, 3.0)
+    needs_approval = margin_pct < floor
+
+    response.options = [CourierOption(
+        courier_name=lane.carrier or lane.name,
+        service_name=lane.service_name or lane.name,
+        estimated_days=lane.transit_days or "",
+        actual_weight=actual,
+        volumetric_weight=volumetric,
+        chargeable_weight=chargeable,
+        rate_per_kg=round(rate_per_kg, 2),
+        base_rate=base,
+        fuel_surcharge=0.0,   # EX MUM rates are all-inclusive of fuel
+        protected_price=protected,
+        selected_formula_winner=winner,
+        formula_explanation=explanation,
+        commercial_surcharge=commercial,
+        food_herbal_surcharge=food_herbal,
+        insurance_fee=insurance,
+        surcharges=round(commercial + food_herbal + insurance, 2),
+        discount_amount=discount,
+        taxable_amount=taxable,
+        total_before_gst=final_price if gst_mode == "exclusive" else taxable,
+        gst=gst_amount,
+        gst_mode=gst_mode,
+        total=total,
+        gross_margin_amount=margin_amount,
+        gross_margin_percentage=margin_pct,
+        requires_ceo_approval=needs_approval,
+        margin_health_badge="RED_MARGIN_RISK" if needs_approval else "GREEN_SAFE",
+    )]
+
+    if needs_approval:
+        logger.warning(
+            "MARGIN_BELOW_FLOOR lane=%s chargeable=%.2f base=%.2f final=%.2f "
+            "margin=%.2f%% floor=%.2f%%",
+            lane.code, chargeable, base, final_price, margin_pct, floor,
+        )
+
+    return response

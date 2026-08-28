@@ -6,6 +6,7 @@ Creates missing PostgreSQL tables, schemas, and default values.
 """
 import sys
 import os
+import re
 import psycopg2
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 from sqlalchemy import create_engine, text
@@ -21,6 +22,11 @@ from app.models import (
 )
 
 SQLITE_URL = "sqlite:///./icms.db"
+
+
+def _redact(url: str) -> str:
+    """Strip the password from a DB URL before printing it."""
+    return re.sub(r"://([^:/@]+):[^@]*@", r"://:***@", url or "")
 
 def try_create_postgres_db(pg_url: str):
     """Ensure destination PostgreSQL database exists."""
@@ -41,7 +47,7 @@ def try_create_postgres_db(pg_url: str):
 
 def sync():
     pg_url = settings.DATABASE_URL
-    print(f"Target PostgreSQL URL: {pg_url}")
+    print(f"Target PostgreSQL URL: {_redact(pg_url)}")
     print(f"Source SQLite URL:     {SQLITE_URL}")
 
     # Connect to SQLite
@@ -57,21 +63,23 @@ def sync():
             print("[+] Successfully connected to primary PostgreSQL server!")
             pg_engine = temp_engine
     except Exception as e:
-        print(f"[-] Could not connect to primary PostgreSQL at {pg_url}")
+        print(f"[-] Could not connect to primary PostgreSQL at {_redact(pg_url)}")
         
-        # Try local fallback ports
+        # Optional local fallback, supplied via env only — never hardcode
+        # credentials here. Set SYNC_FALLBACK_DATABASE_URLS to a comma-separated
+        # list of connection strings if you need local fallbacks.
         fallback_urls = [
-            "postgresql://postgres:Dropwing%40UniexDB%242861@localhost:5432/uniex",
-            "postgresql://postgres:postgres@localhost:5432/uniex",
-            "postgresql://uniex:Dropwing%40UniexDB%242861@localhost:5432/uniex",
+            u.strip()
+            for u in os.getenv("SYNC_FALLBACK_DATABASE_URLS", "").split(",")
+            if u.strip()
         ]
         for furl in fallback_urls:
-            print(f"Trying fallback PostgreSQL connection: {furl} ...")
+            print(f"Trying fallback PostgreSQL connection: {_redact(furl)} ...")
             try:
                 try_create_postgres_db(furl)
                 temp_engine = create_engine(furl, pool_pre_ping=True)
                 with temp_engine.connect() as conn:
-                    print(f"[+] Connected to local PostgreSQL at {furl}!")
+                    print(f"[+] Connected to local PostgreSQL at {_redact(furl)}!")
                     pg_engine = temp_engine
                     break
             except Exception:

@@ -8,31 +8,27 @@ POST  /api/shipments/{id}/documents/upload— upload document for a shipment
 PATCH /api/shipments/documents/{id}/review— admin review (approve/reject)
 """
 import datetime
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import (
+    APIRouter, Depends, File, Form, HTTPException, UploadFile,
+)
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.core.deps import get_db, get_current_user, require_role
+from app.core.storage import get_storage
 from app.models.shipment import Shipment
 from app.models.shipment_document import ShipmentDocument
 from app.models.notification import Notification
 from app.models.user import User
+from app.services import audit_service
 from app.services.document_service import generate_awb_pdf, generate_invoice_pdf
 
 router = APIRouter(prefix="/shipments", tags=["documents"])
 
 
 # --- Schemas ---
-
-class ShipmentDocUpload(BaseModel):
-    doc_type: str        # passport, aadhaar, commercial_invoice, packing_list, prescription, other
-    title: Optional[str] = None
-    file_url: str        # URL or base64 data string
-    file_name: Optional[str] = None
-    is_mandatory: bool = False
-
 
 class ShipmentDocOut(BaseModel):
     id: int
@@ -42,6 +38,8 @@ class ShipmentDocOut(BaseModel):
     title: Optional[str] = None
     file_url: str
     file_name: Optional[str] = None
+    mime_type: Optional[str] = None
+    size_bytes: Optional[int] = None
     status: str
     rejection_reason: Optional[str] = None
     is_mandatory: bool
@@ -117,22 +115,35 @@ def list_shipment_documents(
 @router.post("/{shipment_id}/documents/upload", response_model=ShipmentDocOut, status_code=201)
 def upload_shipment_document(
     shipment_id: int,
-    req: ShipmentDocUpload,
+    doc_type: str = Form(...),
+    file: UploadFile = File(...),
+    title: Optional[str] = Form(None),
+    is_mandatory: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Upload a compliance / export document (invoice, passport, packing list) for a shipment."""
+    """Upload a compliance / export document for a shipment (multipart/form-data).
+
+    Previously accepted a `file_url` string (URL or base64) with no storage,
+    size cap or content-type check.
+    """
     shipment = _get_shipment(shipment_id, current_user, db)
-    doc_title = req.title or req.doc_type.replace("_", " ").title()
+    doc_title = title or doc_type.replace("_", " ").title()
+
+    stored = get_storage().save(file, "shipments/{0}".format(shipment.id))
 
     doc = ShipmentDocument(
         shipment_id=shipment.id,
         user_id=current_user.id,
-        doc_type=req.doc_type,
+        doc_type=doc_type,
         title=doc_title,
-        file_url=req.file_url,
-        file_name=req.file_name,
-        is_mandatory=req.is_mandatory,
+        file_url=stored.url,
+        file_name=stored.file_name,
+        storage_path=stored.storage_path,
+        mime_type=stored.content_type,
+        size_bytes=stored.size_bytes,
+        checksum=stored.checksum,
+        is_mandatory=is_mandatory,
         status="pending",
     )
     db.add(doc)
@@ -167,7 +178,18 @@ def review_shipment_document(
 
     doc.status = "verified" if body.status in ("verified", "approved") else "rejected"
     doc.rejection_reason = body.rejection_reason
-    doc.updated_at = datetime.datetime.utcnow()
+    # Record who decided, so a compliance decision is attributable.
+    doc.reviewed_by_id = current_user.id
+    doc.reviewed_at = datetime.datetime.utcnow()
+    doc.updated_at = doc.reviewed_at
+
+    audit_service.record(
+        db, action="shipment_document.review", actor=current_user,
+        entity_type="shipment_document", entity_id=doc.id,
+        new_value={"status": doc.status,
+                   "rejection_reason": doc.rejection_reason},
+        reason=doc.rejection_reason,
+    )
 
     # Notify customer of outcome
     notif = Notification(

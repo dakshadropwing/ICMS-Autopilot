@@ -9,10 +9,15 @@ from alembic import context
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.config import settings
-from app.database import Base
+from app.base_class import Base
 
-# Import all models so Alembic autogenerate can detect them
-from app.models import user, shipment, address, tracking, kyc, support  # noqa: F401
+# Import the models package so Alembic autogenerate sees EVERY model.
+# This previously listed modules by hand and omitted notification,
+# shipment_document, coupon and pricing_rule — which is why those four tables
+# were never captured in a migration and the schema silently drifted.
+# Import the package (app/models/__init__.py imports all models) rather than
+# enumerating modules, so a new model can never be missed again.
+import app.models  # noqa: F401
 
 # Alembic Config object
 config = context.config

@@ -1,99 +1,155 @@
-"""
-OTP service — in-memory store (replace with Redis for production).
+"""OTP service — database-backed email verification codes.
 
-Generates a 6-digit OTP, stores it with expiry, and verifies it.
-On successful verify: marks user.is_verified = True.
+Security properties this module is responsible for:
+  * The code is NEVER returned to the caller or written to a normal log.
+    It previously came back in the HTTP response body, which meant anyone
+    who knew an email address could obtain that account's OTP.
+  * Requesting a code does not reveal whether an account exists. The previous
+    404 ("No account found with this email address") was an enumeration oracle.
+  * Codes are generated with `secrets`, not `random`.
+  * Only a keyed hash of the code is stored.
+  * Verification attempts are capped, so a 6-digit code cannot be brute-forced
+    within its 5-minute lifetime.
 """
+import datetime
+import hashlib
+import hmac
 import logging
-import random
-import threading
-import time
-from typing import Dict, Tuple
+import secrets
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.models.email_otp import EmailOTP
 from app.models.user import User
 
 logger = logging.getLogger("icms.otp")
 
-# ---------------------------------------------------------------------------
-# In-memory OTP store  {email: (otp_code, expires_at_epoch)}
-# ---------------------------------------------------------------------------
-_lock = threading.Lock()
-_otp_store: Dict[str, Tuple[str, float]] = {}
-
 OTP_EXPIRY_SECONDS = 300   # 5 minutes
 OTP_LENGTH = 6
+MAX_VERIFY_ATTEMPTS = 5
 
 
-def _generate_otp() -> str:
-    return str(random.randint(10 ** (OTP_LENGTH - 1), 10**OTP_LENGTH - 1))
+def _normalize(email: str) -> str:
+    return email.lower().strip()
 
 
-def generate_and_store_otp(email: str, db: Session) -> str:
-    """Generate OTP for the given email. Raises 404 if user not found."""
-    user = db.query(User).filter(User.email == email.lower().strip()).first()
+def _generate_code() -> str:
+    """Cryptographically secure zero-padded numeric code."""
+    upper = 10 ** OTP_LENGTH
+    return str(secrets.randbelow(upper)).zfill(OTP_LENGTH)
+
+
+def _hash_code(code: str) -> str:
+    """Keyed hash so a database read does not yield usable codes."""
+    return hmac.new(
+        settings.JWT_SECRET.encode("utf-8"),
+        code.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _deliver(email: str, code: str) -> None:
+    """Send the code to the user.
+
+    Email delivery is a no-op while EMAIL_ENABLED is false. To keep local
+    development workable the code is logged, but ONLY when explicitly enabled
+    and never in production.
+    """
+    if settings.EMAIL_ENABLED:
+        try:
+            from app.services import email_service
+            sender = getattr(email_service, "send_otp", None)
+            if sender is not None:
+                sender(email, code)
+                return
+        except Exception:
+            logger.exception("OTP email delivery failed for %s", email)
+
+    if settings.OTP_DEBUG_LOG and not settings.is_production:
+        logger.warning("OTP_DEV email=%s code=%s (OTP_DEBUG_LOG is on)", email, code)
+    else:
+        logger.info("OTP issued for %s (delivery channel not configured)", email)
+
+
+def generate_and_store_otp(email: str, db: Session) -> None:
+    """Issue an OTP for `email`.
+
+    Returns nothing — the code reaches the user out of band. Unknown addresses
+    are a silent no-op so this endpoint cannot be used to enumerate accounts.
+    """
+    key = _normalize(email)
+    user = db.query(User).filter(User.email == key).first()
+
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No account found with this email address.",
-        )
+        logger.info("OTP requested for unknown address (no-op)")
+        return
 
-    otp = _generate_otp()
-    expires_at = time.time() + OTP_EXPIRY_SECONDS
+    # Invalidate any outstanding codes for this address.
+    now = datetime.datetime.utcnow()
+    db.query(EmailOTP).filter(
+        EmailOTP.email == key,
+        EmailOTP.consumed_at.is_(None),
+    ).update({EmailOTP.consumed_at: now}, synchronize_session=False)
 
-    with _lock:
-        _otp_store[email.lower().strip()] = (otp, expires_at)
+    code = _generate_code()
+    db.add(EmailOTP(
+        email=key,
+        code_hash=_hash_code(code),
+        expires_at=now + datetime.timedelta(seconds=OTP_EXPIRY_SECONDS),
+        attempts=0,
+    ))
+    db.commit()
 
-    logger.info("OTP_GENERATED email=%s otp=%s (dev-only log)", email, otp)
-
-    # TODO: Replace the return value with an SMS/Email send call in production.
-    # For now the OTP is returned in the response body for development.
-    return otp
+    _deliver(key, code)
 
 
 def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
-    """Verify OTP and mark user as verified. Raises on failure."""
-    key = email.lower().strip()
+    """Verify `otp` for `email`, consume it, and mark the user verified."""
+    key = _normalize(email)
+    now = datetime.datetime.utcnow()
 
-    with _lock:
-        entry = _otp_store.get(key)
+    generic_failure = HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Invalid or expired OTP. Please request a new one.",
+    )
 
-    if not entry:
+    challenge = (
+        db.query(EmailOTP)
+        .filter(EmailOTP.email == key, EmailOTP.consumed_at.is_(None))
+        .order_by(EmailOTP.id.desc())
+        .first()
+    )
+
+    if challenge is None or challenge.expires_at < now:
+        raise generic_failure
+
+    if challenge.attempts >= MAX_VERIFY_ATTEMPTS:
+        challenge.consumed_at = now
+        db.commit()
+        logger.warning("OTP_LOCKED email=%s (attempt cap reached)", key)
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No OTP found for this email. Please request a new one.",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many incorrect attempts. Please request a new code.",
         )
 
-    stored_otp, expires_at = entry
+    # Count the attempt before comparing, so a crash cannot grant a free retry.
+    challenge.attempts += 1
+    db.commit()
 
-    if time.time() > expires_at:
-        with _lock:
-            _otp_store.pop(key, None)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="OTP has expired. Please request a new one.",
-        )
-
-    if otp.strip() != stored_otp:
-        logger.warning("OTP_FAIL email=%s", email)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid OTP. Please check and try again.",
-        )
-
-    # Valid — consume OTP and activate user
-    with _lock:
-        _otp_store.pop(key, None)
+    if not hmac.compare_digest(challenge.code_hash, _hash_code(otp.strip())):
+        logger.warning("OTP_FAIL email=%s attempt=%d", key, challenge.attempts)
+        raise generic_failure
 
     user = db.query(User).filter(User.email == key).first()
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+        raise generic_failure
 
+    challenge.consumed_at = now
     user.is_verified = True
     db.commit()
     db.refresh(user)
 
-    logger.info("OTP_VERIFIED email=%s user_id=%d", email, user.id)
+    logger.info("OTP_VERIFIED email=%s user_id=%d", key, user.id)
     return user

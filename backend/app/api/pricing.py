@@ -8,13 +8,34 @@ from app.schemas.pricing import PricingRequest, PricingResponse
 from app.services.pricing_service import calculate_pricing
 from app.models.pricing_rule import PricingConfig, CountryRateOverride
 from app.models.user import User
+from app.services import audit_service
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
 
 
 class PricingConfigUpdate(BaseModel):
     gst_percentage: Optional[float] = None
+    gst_mode: Optional[str] = None
     fuel_surcharge_percentage: Optional[float] = None
+
+    # Weight
+    volumetric_divisor: Optional[float] = None
+    min_chargeable_weight_kg: Optional[float] = None
+    weight_mismatch_threshold_pct: Optional[float] = None
+
+    # Protected Price
+    margin_percentage: Optional[float] = None
+    margin_flat_inr: Optional[float] = None
+    margin_per_kg_inr: Optional[float] = None
+    min_margin_floor_pct: Optional[float] = None
+
+    # Surcharges
+    commercial_per_kg_inr: Optional[float] = None
+    commercial_cap_inr: Optional[float] = None
+    food_herbal_flat_inr: Optional[float] = None
+    insurance_percentage: Optional[float] = None
+
+    # Legacy carrier multipliers
     dhl_multiplier: Optional[float] = None
     fedex_multiplier: Optional[float] = None
     ups_multiplier: Optional[float] = None
@@ -30,8 +51,9 @@ class CountryRateCreate(BaseModel):
 
 
 @router.post("/calculate", response_model=PricingResponse)
-def calculate_rate(req: PricingRequest):
-    return calculate_pricing(req)
+def calculate_rate(req: PricingRequest, db: Session = Depends(get_db)):
+    """Protected Price quote. Rates and margin rules come from the database."""
+    return calculate_pricing(req, db)
 
 
 @router.get("/config")
@@ -45,15 +67,20 @@ def get_pricing_config(db: Session = Depends(get_db)):
         db.refresh(cfg)
     
     rates = db.query(CountryRateOverride).filter(CountryRateOverride.is_active == True).all()
-    return {
-        "gst_percentage": cfg.gst_percentage,
-        "fuel_surcharge_percentage": cfg.fuel_surcharge_percentage,
-        "dhl_multiplier": cfg.dhl_multiplier,
-        "fedex_multiplier": cfg.fedex_multiplier,
-        "ups_multiplier": cfg.ups_multiplier,
-        "aramex_multiplier": cfg.aramex_multiplier,
-        "country_overrides": rates,
-    }
+    fields = [
+        "gst_percentage", "gst_mode", "fuel_surcharge_percentage",
+        "volumetric_divisor", "min_chargeable_weight_kg",
+        "weight_mismatch_threshold_pct",
+        "margin_percentage", "margin_flat_inr", "margin_per_kg_inr",
+        "min_margin_floor_pct",
+        "commercial_per_kg_inr", "commercial_cap_inr",
+        "food_herbal_flat_inr", "insurance_percentage",
+        "dhl_multiplier", "fedex_multiplier", "ups_multiplier",
+        "aramex_multiplier",
+    ]
+    payload = {name: getattr(cfg, name) for name in fields}
+    payload["country_overrides"] = rates
+    return payload
 
 
 @router.patch("/config")
@@ -68,8 +95,18 @@ def update_pricing_config(
         cfg = PricingConfig()
         db.add(cfg)
 
-    for field, val in req.model_dump(exclude_unset=True).items():
+    changes = req.model_dump(exclude_unset=True)
+    before = {field: getattr(cfg, field, None) for field in changes}
+
+    for field, val in changes.items():
         setattr(cfg, field, val)
+
+    # Spec 7.2: pricing changes must record user, old value, new value, time.
+    audit_service.record(
+        db, action="pricing_config.update", actor=current_user,
+        entity_type="pricing_config", entity_id=cfg.id,
+        old_value=before, new_value=changes,
+    )
 
     db.commit()
     db.refresh(cfg)

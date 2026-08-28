@@ -16,6 +16,9 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    # Present on login and registration; exchange it at /auth/refresh when the
+    # access token expires instead of asking the user to sign in again.
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
     user_id: int
     email: str
@@ -23,14 +26,24 @@ class TokenResponse(BaseModel):
     role: str
 
 
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class RefreshResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+
 class OTPSendRequest(BaseModel):
     email: EmailStr
 
 
 class OTPSendResponse(BaseModel):
+    # Deliberately carries no `otp` field. The code is delivered out of
+    # band; returning it here let anyone obtain any account's OTP.
     message: str
-    # otp is included ONLY in dev mode — remove in production
-    otp: Optional[str] = None
 
 
 class OTPVerifyRequest(BaseModel):

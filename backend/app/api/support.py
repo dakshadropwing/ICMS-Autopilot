@@ -19,6 +19,9 @@ from app.core.deps import get_db, get_current_user, require_role
 from app.models.support import SupportTicket, SupportTicketReply
 from app.models.notification import Notification
 from app.models.user import User
+from app.schemas.enums import (
+    SLA_HOURS, TicketCategory, TicketPriority, TicketStatus,
+)
 
 router = APIRouter(prefix="/support", tags=["support"])
 
@@ -29,8 +32,8 @@ class TicketCreate(BaseModel):
     subject: str
     message: str
     shipment_id: Optional[int] = None
-    category: str = "general"
-    priority: str = "normal"
+    category: TicketCategory = TicketCategory.GENERAL
+    priority: TicketPriority = TicketPriority.NORMAL
 
 
 class ReplyCreate(BaseModel):
@@ -38,7 +41,10 @@ class ReplyCreate(BaseModel):
 
 
 class StatusUpdate(BaseModel):
-    status: str  # open, in_progress, resolved, closed
+    # Constrained to the eight statuses in spec section 6; this
+    # previously accepted any string at all.
+    status: TicketStatus
+    resolution_summary: Optional[str] = None
 
 
 class ReplyOut(BaseModel):
@@ -60,6 +66,10 @@ class TicketOut(BaseModel):
     status: str
     priority: str
     category: str
+    assigned_to_id: Optional[int] = None
+    sla_deadline: Optional[datetime.datetime] = None
+    resolved_at: Optional[datetime.datetime] = None
+    is_sla_breached: bool = False
     shipment_id: Optional[int] = None
     created_at: datetime.datetime
     updated_at: datetime.datetime
@@ -101,8 +111,10 @@ def create_ticket(
         shipment_id=req.shipment_id,
         subject=req.subject,
         message=req.message,
-        category=req.category,
-        priority=req.priority,
+        category=req.category.value,
+        priority=req.priority.value,
+        sla_deadline=(datetime.datetime.utcnow()
+                      + datetime.timedelta(hours=SLA_HOURS[req.priority])),
     )
     db.add(ticket)
 
@@ -176,8 +188,11 @@ def add_reply(
         is_staff_reply=1 if is_staff else 0,
     )
     ticket.updated_at = datetime.datetime.utcnow()
-    if is_staff and ticket.status == "open":
-        ticket.status = "in_progress"
+    if is_staff:
+        if ticket.first_response_at is None:
+            ticket.first_response_at = datetime.datetime.utcnow()
+        if ticket.status == "open":
+            ticket.status = TicketStatus.IN_PROGRESS.value
 
     # If staff replied, notify the customer
     if is_staff and ticket.user_id != current_user.id:
@@ -231,13 +246,24 @@ def update_ticket_status_admin(
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
     
-    ticket.status = body.status
+    label = body.status.value.replace("_", " ")
+    ticket.status = body.status.value
     ticket.updated_at = datetime.datetime.utcnow()
+    if body.resolution_summary:
+        ticket.resolution_summary = body.resolution_summary
+    if body.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
+        if ticket.resolved_at is None:
+            ticket.resolved_at = ticket.updated_at
+    else:
+        ticket.resolved_at = None
+    if body.status == TicketStatus.ASSIGNED and ticket.assigned_to_id is None:
+        ticket.assigned_to_id = current_user.id
+        ticket.assigned_at = ticket.updated_at
 
     notif = Notification(
         user_id=ticket.user_id,
-        title=f"Ticket {ticket.ticket_number} {body.status.title()}",
-        message=f"Your support ticket '{ticket.subject}' status was updated to {body.status}.",
+        title=f"Ticket {ticket.ticket_number} {label.title()}",
+        message=f"Your support ticket '{ticket.subject}' status was updated to {label}.",
         type="support",
         reference_id=ticket.ticket_number,
     )

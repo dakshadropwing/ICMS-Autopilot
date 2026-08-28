@@ -1,14 +1,34 @@
 from pydantic_settings import BaseSettings
+from pydantic import model_validator
 from typing import List
 
 
+# Values that ship in version control and must never reach production.
+_INSECURE_DEFAULTS = {
+    "JWT_SECRET": "icms-secret-key-change-in-production-2024",
+}
+
+
 class Settings(BaseSettings):
+    # Deployment environment: "development" | "staging" | "production".
+    # Production enables hard startup guards (see _guard_production below).
+    ENV: str = "development"
+
     DATABASE_URL: str = "postgresql://uniex:changeme@localhost:15432/uniex?sslmode=require"
+
+    # Development convenience: if DATABASE_URL is unreachable, fall back to a
+    # local SQLite file. Forced off in production — a silent fallback there
+    # would write live data to a throwaway file.
+    ALLOW_SQLITE_FALLBACK: bool = True
+    SQLITE_FALLBACK_URL: str = "sqlite:///./icms.db"
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
     # Reduced from 30 days → 8 hours for tighter session security.
     # Staff / ops sessions should not persist for a month.
     JWT_EXPIRE_MINUTES: int = 480
+    # Refresh tokens let the 8-hour access token stay short without forcing
+    # a mobile user to sign in again every working day.
+    REFRESH_TOKEN_DAYS: int = 30
 
     FRONTEND_URL: str = "http://localhost:3000"
 
@@ -29,11 +49,54 @@ class Settings(BaseSettings):
     EMAIL_PASS: str = ""
     EMAIL_FROM: str = "UniEx <noreply@uniex.in>"
 
+    # --- Uploads ---
+    UPLOAD_DIR: str = "./uploads"
+    MAX_UPLOAD_MB: float = 10.0
+    # Serve uploaded files from the app. Turn off when a CDN/S3 fronts them.
+    SERVE_UPLOADS: bool = True
+
+    # --- Payments ---
+    # Opt-in ONLY. When on (and Razorpay keys are absent) payments are
+    # marked paid without signature verification. Refused in production.
+    PAYMENT_MOCK_MODE: bool = False
+    # Read through Settings so .env is honoured; these were os.getenv at
+    # module import, which ignored the .env file unless the variable was
+    # also exported into the real process environment.
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+
+    # --- Carrier webhooks ---
+    # JSON map of carrier code -> shared secret, e.g.
+    #   CARRIER_WEBHOOK_SECRETS='{"fedex":"s1","dhl":"s2"}'
+    # A carrier with no secret configured cannot post checkpoints.
+    CARRIER_WEBHOOK_SECRETS: str = "{}"
+
+    # --- Cash on pickup ---
+    # The spec says only "OTP / Customer Confirmation where supported" and
+    # never states a length; the "4-digit" figure comes from a plan draft.
+    CASH_OTP_LENGTH: int = 4
+    CASH_OTP_TTL_HOURS: int = 48
+
+    # --- OTP ---
+    # Log the OTP code for local development. Ignored in production; the
+    # code must never be logged or returned to the caller there.
+    OTP_DEBUG_LOG: bool = False
+
     # --- Rate limiting (auth endpoints) ---
     # Format: "<count>/<period>" — e.g. "10/minute"
     AUTH_RATE_LIMIT: str = "10/minute"
     PRICING_RATE_LIMIT: str = "30/minute"
     API_RATE_LIMIT: str = "120/minute"
+    # Rate limiting is keyed by client IP; an automated test suite is a
+    # single IP and would throttle itself. Never disable in production.
+    RATE_LIMITS_ENABLED: bool = True
+    # These were declared but never referenced; endpoints hardcoded literals.
+    AUTH_STRICT_RATE_LIMIT: str = "5/minute"   # register, OTP, password change
+    TRACKING_RATE_LIMIT: str = "20/minute"
+    WEBHOOK_RATE_LIMIT: str = "120/minute"
+
+    # Expose /docs and /redoc. Off in production by default.
+    ENABLE_DOCS: bool = True
 
     # --- Account lockout after repeated failed logins ---
     MAX_LOGIN_ATTEMPTS: int = 5
@@ -43,6 +106,32 @@ class Settings(BaseSettings):
     MIN_PASSWORD_LENGTH: int = 8
     REQUIRE_UPPERCASE: bool = True
     REQUIRE_DIGIT: bool = True
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENV.strip().lower() == "production"
+
+    @model_validator(mode="after")
+    def _guard_production(self):
+        """Refuse to boot in production with committed placeholder secrets."""
+        if not self.is_production:
+            return self
+
+        problems = []
+        for field, insecure in _INSECURE_DEFAULTS.items():
+            if getattr(self, field, None) == insecure:
+                problems.append(f"{field} is still the committed default value")
+        if "changeme" in self.DATABASE_URL:
+            problems.append("DATABASE_URL still contains the placeholder password")
+        if len(self.JWT_SECRET) < 32:
+            problems.append("JWT_SECRET must be at least 32 characters")
+
+        if problems:
+            sep = chr(10) + "  - "
+            raise ValueError(
+                "Refusing to start in production:" + sep + sep.join(problems)
+            )
+        return self
 
     class Config:
         env_file = ".env"

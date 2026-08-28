@@ -44,7 +44,7 @@ def create_order(
     current_user: User = Depends(get_current_user),
 ):
     """Create a Razorpay order for the given shipment. Returns order details for the frontend checkout."""
-    return payment_service.create_order(req.shipment_id, db)
+    return payment_service.create_order(req.shipment_id, db, current_user.id)
 
 
 @router.post("/verify")
@@ -59,6 +59,7 @@ def verify_payment(
         razorpay_payment_id=req.razorpay_payment_id,
         razorpay_signature=req.razorpay_signature,
         db=db,
+        customer_id=current_user.id,
     )
     # Send payment confirmation notification
     try:

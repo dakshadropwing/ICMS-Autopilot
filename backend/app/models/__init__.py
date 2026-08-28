@@ -8,6 +8,13 @@ from app.models.support import SupportTicket, SupportTicketReply
 from app.models.pricing_rule import PricingConfig, CountryRateOverride
 from app.models.coupon import Coupon
 from app.models.notification import Notification
+from app.models.email_otp import EmailOTP
+from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
+from app.models.audit_log import AuditLog
+from app.models.release_gate import ReleaseGate
+from app.models.delivery import ProofOfDelivery, NonDeliveryReport, NdrReason, NdrAction
+from app.models.cash import CashTransaction, Exception_
+from app.models.refresh_token import RefreshToken
 
 __all__ = [
     "User",
@@ -22,5 +29,18 @@ __all__ = [
     "CountryRateOverride",
     "Coupon",
     "Notification",
+    "EmailOTP",
+    "DestinationLane",
+    "LaneCountry",
+    "LaneRate",
+    "AuditLog",
+    "ReleaseGate",
+    "ProofOfDelivery",
+    "NonDeliveryReport",
+    "NdrReason",
+    "NdrAction",
+    "CashTransaction",
+    "Exception_",
+    "RefreshToken",
 ]
 

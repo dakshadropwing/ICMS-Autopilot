@@ -5,7 +5,7 @@ Stores uploaded identity / address proof documents for each user.
 import datetime
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.base_class import Base
 
 
 class KYCDocument(Base):
@@ -18,10 +18,23 @@ class KYCDocument(Base):
     doc_type = Column(String, nullable=False)    # passport, aadhaar, pan, driving_license
     file_url = Column(String, nullable=False)    # S3 / local upload path
     file_name = Column(String, nullable=True)
+    # Real upload metadata. `file_url` used to hold either a URL or a
+    # base64 blob because there was no storage backend.
+    storage_path = Column(String, nullable=True)
+    mime_type = Column(String, nullable=True)
+    size_bytes = Column(Integer, nullable=True)
+    checksum = Column(String, nullable=True)
+    reviewed_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+
     status = Column(String, default="pending")  # pending, approved, rejected
     rejection_reason = Column(String, nullable=True)
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
-    user = relationship("User", back_populates="kyc_documents")
+    # Two FKs to users now exist (user_id, reviewed_by_id), so the join
+    # column must be stated explicitly.
+    user = relationship("User", back_populates="kyc_documents",
+                        foreign_keys=[user_id])
+    reviewed_by = relationship("User", foreign_keys=[reviewed_by_id])

@@ -4,7 +4,7 @@ Supports percentage discounts or fixed amount off with min order & max cap const
 """
 import datetime
 from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime
-from app.database import Base
+from app.base_class import Base
 
 
 class Coupon(Base):

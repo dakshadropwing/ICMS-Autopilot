@@ -1,7 +1,7 @@
 import datetime
 from sqlalchemy import Column, Integer, String, Boolean, DateTime
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.base_class import Base
 
 
 class User(Base):
@@ -20,7 +20,9 @@ class User(Base):
 
     shipments = relationship("Shipment", back_populates="customer")
     addresses = relationship("Address", back_populates="user")
-    kyc_documents = relationship("KYCDocument", back_populates="user")
-    support_tickets = relationship("SupportTicket", back_populates="user")
+    kyc_documents = relationship("KYCDocument", back_populates="user",
+                                 foreign_keys="KYCDocument.user_id")
+    support_tickets = relationship("SupportTicket", back_populates="user",
+                                   foreign_keys="SupportTicket.user_id")
     notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
 

@@ -1,7 +1,7 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, Date, DateTime, Boolean, Text
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.base_class import Base
 
 
 class Shipment(Base):
@@ -58,14 +58,19 @@ class Shipment(Base):
     gst = Column(Float, nullable=True)
     total_price = Column(Float, nullable=True)
     currency = Column(String, default="INR")
-    invoice_number = Column(String, nullable=True)
+    invoice_number = Column(String, unique=True, index=True, nullable=True)
 
     # Estimated delivery
     estimated_days = Column(String, nullable=True)  # e.g. "3-5 business days"
+    # A real date. `estimated_days` is free text ("2-4 working days") and
+    # cannot be sorted, filtered or used for SLA reporting.
+    estimated_delivery_date = Column(Date, nullable=True)
 
     # Status & tracking
     status = Column(String, default="booked")
-    awb_number = Column(String, nullable=True)
+    # Spec: "Every AWB must be unique. Duplicate AWB must be blocked and
+    # enforced at database level." NULL stays allowed (not yet allocated).
+    awb_number = Column(String, unique=True, index=True, nullable=True)
     pickup_date = Column(String, nullable=True)
     pickup_slot = Column(String, nullable=True)
 
@@ -74,6 +79,17 @@ class Shipment(Base):
     payment_status = Column(String, default="pending")       # pending, paid, failed, refunded
     payment_id = Column(String, nullable=True)               # Gateway payment_id after capture
     payment_reference = Column(String, nullable=True)        # External reference / UTR
+
+    # Which coupon was redeemed, if any. Discounts were previously validated
+    # but never recorded against the booking and never consumed.
+    coupon_code = Column(String, nullable=True)
+    discount_amount = Column(Float, nullable=True)
+
+    # Cash-on-pickup customer confirmation code (spec 7.3, "OTP / Customer
+    # Confirmation where supported"). Stored hashed, never in clear.
+    cash_otp_hash = Column(String, nullable=True)
+    cash_otp_expires_at = Column(DateTime, nullable=True)
+    cash_otp_attempts = Column(Integer, default=0)
     razorpay_order_id = Column(String, nullable=True)        # Razorpay order_id created on our side
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
@@ -83,4 +99,15 @@ class Shipment(Base):
     tracking_events = relationship("TrackingEvent", back_populates="shipment", cascade="all, delete-orphan")
     support_tickets = relationship("SupportTicket", back_populates="shipment")
     documents = relationship("ShipmentDocument", back_populates="shipment", cascade="all, delete-orphan")
+    release_gate = relationship("ReleaseGate", back_populates="shipment",
+                                uselist=False, cascade="all, delete-orphan")
+    pod = relationship("ProofOfDelivery", back_populates="shipment",
+                       uselist=False, cascade="all, delete-orphan")
+    ndr_reports = relationship("NonDeliveryReport", back_populates="shipment",
+                               cascade="all, delete-orphan",
+                               order_by="NonDeliveryReport.logged_at")
+    cash_transactions = relationship("CashTransaction", back_populates="shipment",
+                                     cascade="all, delete-orphan")
+    exceptions = relationship("Exception_", back_populates="shipment",
+                              cascade="all, delete-orphan")
 

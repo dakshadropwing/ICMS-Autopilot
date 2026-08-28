@@ -190,7 +190,7 @@ def generate_invoice_pdf(shipment: Shipment) -> bytes:
     # --- Invoice meta ---
     now = datetime.datetime.utcnow()
     meta_data = [
-        [_label_para("Invoice Number"), _value_para(f"INV-{shipment.booking_number}")],
+        [_label_para("Invoice Number"), _value_para(shipment.invoice_number or f"INV-{shipment.booking_number}")],
         [_label_para("Booking Number"), _value_para(shipment.booking_number)],
         [_label_para("Invoice Date"), _value_para(now.strftime("%d %b %Y"))],
         [_label_para("Payment Status"), _value_para((shipment.payment_status or "pending").upper(), bold=True)],

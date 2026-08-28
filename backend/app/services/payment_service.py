@@ -23,18 +23,36 @@ import razorpay
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.shipment import Shipment
 
 logger = logging.getLogger(__name__)
 
-RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
-RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
-MOCK_MODE = not (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
+RAZORPAY_KEY_ID = settings.RAZORPAY_KEY_ID
+RAZORPAY_KEY_SECRET = settings.RAZORPAY_KEY_SECRET
+
+# Mock mode marks shipments paid without verifying anything. It used to switch
+# itself on merely because the keys were blank — which is the default in
+# .env.example — so the shipped configuration silently accepted forged
+# payments. It is now opt-in, and refused outright in production.
+_keys_present = bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
+MOCK_MODE = settings.PAYMENT_MOCK_MODE and not _keys_present
+
+if settings.is_production and not _keys_present:
+    raise RuntimeError(
+        "Refusing to start in production without RAZORPAY_KEY_ID and "
+        "RAZORPAY_KEY_SECRET. Payments cannot be verified without them."
+    )
 
 if MOCK_MODE:
     logger.warning(
-        "RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET not set — running in MOCK payment mode. "
-        "Set these env vars with your Razorpay test credentials to enable live checkout."
+        "PAYMENT MOCK MODE IS ON — payments are marked paid WITHOUT signature "
+        "verification. Never enable this outside local development."
+    )
+elif not _keys_present:
+    logger.warning(
+        "RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET not set and PAYMENT_MOCK_MODE is "
+        "off — payment endpoints will refuse requests."
     )
 
 
@@ -42,12 +60,30 @@ def _client() -> razorpay.Client:
     return razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
 
 
-def create_order(shipment_id: int, db: Session) -> dict:
+def _require_configured() -> None:
+    if not MOCK_MODE and not _keys_present:
+        raise HTTPException(
+            status_code=503,
+            detail="Payment gateway is not configured.",
+        )
+
+
+def create_order(shipment_id: int, db: Session, customer_id: int) -> dict:
     """
     Create a Razorpay order for the given shipment.
     Returns a dict with order_id, amount, currency, key_id for the frontend.
+
+    Scoped to `customer_id`: this previously looked the shipment up by id
+    alone, so any authenticated user could open an order against anyone's
+    shipment.
     """
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    _require_configured()
+
+    shipment = (
+        db.query(Shipment)
+        .filter(Shipment.id == shipment_id, Shipment.customer_id == customer_id)
+        .first()
+    )
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
     if shipment.payment_status == "paid":
@@ -100,16 +136,26 @@ def verify_and_capture(
     razorpay_payment_id: str,
     razorpay_signature: str,
     db: Session,
+    customer_id: int,
 ) -> Shipment:
     """
-    Verify the Razorpay webhook/callback signature and mark the shipment as paid.
-    Called from the frontend after successful payment.
+    Verify the Razorpay callback signature and mark the shipment as paid.
+
+    Scoped to `customer_id`: the lookup was previously by order id alone, so a
+    caller who learned or guessed another customer's razorpay_order_id could
+    mark that shipment paid — trivially so in mock mode, which skips the
+    signature check entirely.
     """
+    _require_configured()
+
     if MOCK_MODE:
         # In mock mode, trust whatever is sent and mark paid
         shipment = (
             db.query(Shipment)
-            .filter(Shipment.razorpay_order_id == razorpay_order_id)
+            .filter(
+                Shipment.razorpay_order_id == razorpay_order_id,
+                Shipment.customer_id == customer_id,
+            )
             .first()
         )
         if not shipment:
@@ -133,7 +179,10 @@ def verify_and_capture(
 
     shipment = (
         db.query(Shipment)
-        .filter(Shipment.razorpay_order_id == razorpay_order_id)
+        .filter(
+            Shipment.razorpay_order_id == razorpay_order_id,
+            Shipment.customer_id == customer_id,
+        )
         .first()
     )
     if not shipment:

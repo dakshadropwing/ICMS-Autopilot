@@ -5,7 +5,7 @@ Stores notifications for users (shipment updates, support replies, compliance al
 import datetime
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, Text
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.base_class import Base
 
 
 class Notification(Base):

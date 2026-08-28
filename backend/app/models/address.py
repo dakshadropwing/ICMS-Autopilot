@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.base_class import Base
 
 
 class Address(Base):

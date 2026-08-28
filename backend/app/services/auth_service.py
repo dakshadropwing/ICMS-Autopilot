@@ -24,6 +24,7 @@ from app.core.security import (
     PasswordStrengthError,
 )
 from app.models.user import User
+from app.services import refresh_service
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
 
 logger = logging.getLogger("icms.auth")
@@ -94,11 +95,15 @@ def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
         validate_password_strength(req.password)
     except PasswordStrengthError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=str(exc),
         )
 
-    existing = db.query(User).filter(User.email == req.email).first()
+    # Normalise on write. login_user() looks up `email.lower().strip()`, so an
+    # address stored with different casing could never be logged into again.
+    email = req.email.lower().strip()
+
+    existing = db.query(User).filter(User.email == email).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -107,7 +112,7 @@ def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
 
     hashed = get_password_hash(req.password)
     user = User(
-        email=req.email,
+        email=email,
         hashed_password=hashed,
         full_name=req.full_name,
         phone=req.phone,
@@ -124,6 +129,7 @@ def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
     token = create_access_token({"sub": str(user.id), "role": user.role})
     return TokenResponse(
         access_token=token,
+        refresh_token=refresh_service.issue(db, user),
         user_id=user.id,
         email=user.email,
         full_name=user.full_name,
@@ -195,6 +201,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown") -> To
     token = create_access_token({"sub": str(user.id), "role": user.role})
     return TokenResponse(
         access_token=token,
+        refresh_token=refresh_service.issue(db, user),
         user_id=user.id,
         email=user.email,
         full_name=user.full_name,

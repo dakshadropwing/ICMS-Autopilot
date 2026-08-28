@@ -1,5 +1,4 @@
 import datetime
-import bcrypt
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
@@ -7,14 +6,27 @@ from sqlalchemy import func
 from typing import List, Optional
 
 from app.core.deps import get_db, require_role
+from app.core.security import (
+    get_password_hash,
+    validate_password_strength,
+    PasswordStrengthError,
+)
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.user import User
 from app.schemas.shipment import ShipmentAdminOut, ShipmentOut
 from app.schemas.user import UserOut, StaffCreate, StaffUpdate, AddressOut
 from app.models.address import Address
+from app.services import audit_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+# The role column is free text and was never validated, so a typo (or a
+# deliberate value) could lock an account out of every endpoint silently.
+VALID_ROLES = {
+    "superadmin", "operations", "finance", "crm",
+    "pickup_executive", "driver", "vendor", "customer",
+}
 
 ADMIN_ROLES = ("superadmin",)
 OPS_ROLES = ("superadmin", "operations")
@@ -185,14 +197,32 @@ def create_staff_user(
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
 ):
     """Create a staff account with an admin-specified role."""
-    existing = db.query(User).filter(User.email == body.email).first()
+    # Normalise to match login_user()'s lookup, which lowercases.
+    email = body.email.lower().strip()
+
+    existing = db.query(User).filter(User.email == email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
 
-    hashed_password = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
+    # Staff accounts were exempt from the password policy and were hashed with
+    # bcrypt's default cost instead of the project's 12 rounds. Use the same
+    # helpers as customer registration so there is one policy, not two.
+    try:
+        validate_password_strength(body.password)
+    except PasswordStrengthError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    if body.role not in VALID_ROLES:
+        raise HTTPException(
+            status_code=422,
+            detail="Unknown role '{0}'. Allowed: {1}.".format(
+                body.role, ", ".join(sorted(VALID_ROLES))),
+        )
+
+    hashed_password = get_password_hash(body.password)
 
     user = User(
-        email=body.email,
+        email=email,
         hashed_password=hashed_password,
         full_name=body.full_name,
         phone=body.phone,
@@ -201,6 +231,12 @@ def create_staff_user(
         is_verified=True,
     )
     db.add(user)
+    db.flush()
+    audit_service.record(
+        db, action="user.create", actor=current_user,
+        entity_type="user", entity_id=user.id,
+        new_value={"email": user.email, "role": user.role},
+    )
     db.commit()
     db.refresh(user)
     return user
@@ -218,6 +254,15 @@ def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    if body.role is not None and body.role not in VALID_ROLES:
+        raise HTTPException(
+            status_code=422,
+            detail="Unknown role '{0}'. Allowed: {1}.".format(
+                body.role, ", ".join(sorted(VALID_ROLES))),
+        )
+
+    before = audit_service.snapshot(user, ("full_name", "phone", "role", "is_active"))
+
     if body.full_name is not None:
         user.full_name = body.full_name
     if body.phone is not None:
@@ -226,6 +271,14 @@ def update_user(
         user.role = body.role
     if body.is_active is not None:
         user.is_active = body.is_active
+
+    after = audit_service.snapshot(user, ("full_name", "phone", "role", "is_active"))
+    if before != after:
+        audit_service.record(
+            db, action="user.update", actor=current_user,
+            entity_type="user", entity_id=user.id,
+            old_value=before, new_value=after,
+        )
 
     db.commit()
     db.refresh(user)

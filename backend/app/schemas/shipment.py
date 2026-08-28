@@ -1,5 +1,7 @@
 from pydantic import BaseModel, field_validator
 from typing import Optional, List, Any, Union
+
+from app.schemas.pricing import BoxDim
 from enum import Enum
 import datetime
 import json
@@ -70,7 +72,8 @@ class StatusUpdate(BaseModel):
 
 
 class AWBUpdate(BaseModel):
-    awb_number: str
+    # Omit to have the server allocate one.
+    awb_number: Optional[str] = None
     courier_name: Optional[str] = None
 
 
@@ -111,23 +114,28 @@ class ShipmentCreate(BaseModel):
     insurance: bool = False
     insurance_value: Optional[float] = None
     boxes_detail: Optional[str] = None
+    # Typed multi-box input; folded into boxes_detail on save and
+    # used by the pricing engine for per-box volumetric weight.
+    boxes: Optional[List[BoxDim]] = None
 
-    # Courier choice
+    # Courier choice.
+    # The client picks WHICH courier it wants; it does not get to say what that
+    # costs. base_price / fuel_surcharge / gst / total_price / estimated_days
+    # were previously accepted here and written to the database verbatim, so a
+    # customer could book any shipment at any price, including zero. They are
+    # now computed server-side by pricing_service and are not accepted as input.
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
-    base_price: Optional[float] = None
-    fuel_surcharge: Optional[float] = None
-    gst: Optional[float] = None
-    total_price: Optional[float] = None
-    estimated_days: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
 
-    # Payment
+    # Optional promo code, validated and consumed server-side.
+    coupon_code: Optional[str] = None
+
+    # Payment.
+    # payment_status is NOT accepted from the client — it was settable to
+    # "paid" at booking time. It is owned by the payment flow.
     payment_mode: Optional[str] = "prepaid_online"
-    payment_status: Optional[str] = "pending"
-    payment_reference: Optional[str] = None
-    payment_id: Optional[str] = None
 
 
 class ShipmentOut(BaseModel):
@@ -180,6 +188,9 @@ class ShipmentOut(BaseModel):
     estimated_days: Optional[str] = None
     currency: str = "INR"
     invoice_number: Optional[str] = None
+    estimated_delivery_date: Optional[datetime.date] = None
+    coupon_code: Optional[str] = None
+    discount_amount: Optional[float] = None
 
     status: str
     awb_number: Optional[str] = None

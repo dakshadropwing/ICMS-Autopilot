@@ -1,8 +1,10 @@
 import datetime
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from typing import List
+from app.core.config import settings
 from app.core.deps import get_db, get_current_user, require_role
+from app.middleware import limiter
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
@@ -16,7 +18,14 @@ from app.schemas.shipment import (
     AWBUpdate,
     ShipmentStatus,
 )
-from app.services.shipment_service import create_shipment, get_user_shipments, get_shipment_by_id
+from app.schemas.tracking import PublicTrackingOut
+from app.services.shipment_service import (
+    create_shipment,
+    get_user_shipments,
+    get_shipment_by_id,
+    get_public_tracking,
+    allocate_awb,
+)
 from app.services.email_service import send_booking_confirmation, send_status_update
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
@@ -88,16 +97,21 @@ def list_shipments(
 
 
 # Public tracking endpoint — must be defined before /{shipment_id} to avoid clash
-@router.get("/track/{booking_number}", response_model=ShipmentOut, tags=["tracking"])
+@router.get("/track/{booking_number}", response_model=PublicTrackingOut, tags=["tracking"])
+@limiter.limit(settings.TRACKING_RATE_LIMIT)
 def track_by_booking_number(
+    request: Request,
     booking_number: str,
     db: Session = Depends(get_db),
 ):
-    """Public endpoint: returns shipment + tracking events for a booking number."""
-    shipment = db.query(Shipment).filter(Shipment.booking_number == booking_number).first()
-    if not shipment:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
-    return ShipmentOut.model_validate(shipment)
+    """Public endpoint: status and route for a booking number.
+
+    Returns the same reduced payload as GET /api/tracking/{booking_number}.
+    It previously returned the full ShipmentOut, exposing both parties' contact
+    details, the declared value, prices and payment identifiers to anyone who
+    could guess a booking number.
+    """
+    return get_public_tracking(db, booking_number)
 
 
 @router.get("/{shipment_id}", response_model=ShipmentOut)
@@ -221,9 +235,31 @@ def update_awb(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
 ):
-    """Update AWB number and courier name for a shipment."""
+    """Set or auto-generate the AWB number for a shipment.
+
+    Omit `awb_number` to have one allocated. The spec requires AWB uniqueness
+    to be enforced at database level; a duplicate is rejected here so the
+    caller gets a clear 409 rather than an integrity error.
+    """
     shipment = _get_shipment_or_404(db, shipment_id)
-    shipment.awb_number = body.awb_number
+
+    awb = (body.awb_number or "").strip()
+    if not awb:
+        awb = allocate_awb(db)
+    else:
+        clash = (
+            db.query(Shipment)
+            .filter(Shipment.awb_number == awb, Shipment.id != shipment.id)
+            .first()
+        )
+        if clash:
+            raise HTTPException(
+                status_code=409,
+                detail="AWB {0} is already assigned to booking {1}.".format(
+                    awb, clash.booking_number),
+            )
+
+    shipment.awb_number = awb
     if body.courier_name is not None:
         shipment.courier_name = body.courier_name
     shipment.updated_at = datetime.datetime.utcnow()

@@ -1,12 +1,91 @@
-from fastapi import APIRouter, Depends
+import datetime
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
+
+from app.core.config import settings
 from app.core.deps import get_db
-from app.schemas.shipment import ShipmentOut
-from app.services.shipment_service import get_shipment_by_booking_number
+from app.middleware import limiter
+from app.schemas.tracking import PublicTrackingOut
+from app.services.carrier_sync_service import (
+    carrier_secret,
+    ingest_checkpoint,
+    verify_signature,
+)
+from app.services.shipment_service import get_public_tracking
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
 
 
-@router.get("/{booking_number}", response_model=ShipmentOut)
-def track_shipment(booking_number: str, db: Session = Depends(get_db)):
-    return get_shipment_by_booking_number(db, booking_number)
+@router.get("/{query}", response_model=PublicTrackingOut)
+@limiter.limit(settings.TRACKING_RATE_LIMIT)
+def track_shipment(
+    request: Request,
+    query: str,
+    db: Session = Depends(get_db),
+):
+    """Public tracking by booking number, AWB, invoice number or id.
+
+    Returns status and route only — no PII, no pricing.
+
+    Rate limited because booking numbers are guessable (ICMS-YYYYMMDD-NNNN,
+    10,000 combinations per day) and this endpoint needs no authentication.
+    """
+    return get_public_tracking(db, query)
+
+
+# ---------------------------------------------------------------------------
+# Carrier webhook ingestion
+# ---------------------------------------------------------------------------
+
+class CarrierCheckpoint(BaseModel):
+    awb: str
+    status: str
+    occurred_at: Optional[datetime.datetime] = None
+    location: Optional[str] = None
+    description: Optional[str] = None
+
+
+class CarrierWebhookIn(BaseModel):
+    checkpoints: List[CarrierCheckpoint]
+
+
+@router.post("/webhook/{carrier}")
+@limiter.limit(settings.WEBHOOK_RATE_LIMIT)
+async def carrier_webhook(
+    request: Request,
+    carrier: str,
+    x_uniex_signature: str = Header(None),
+    db: Session = Depends(get_db),
+):
+    """Receive tracking checkpoints from a carrier.
+
+    Requires an `X-Uniex-Signature` header: HMAC-SHA256 of the raw request
+    body using that carrier's shared secret. Checkpoints are deduplicated by
+    hash, so carrier retries are safe.
+    """
+    raw = await request.body()
+
+    if not carrier_secret(carrier):
+        raise HTTPException(status_code=404, detail="Unknown carrier.")
+    if not verify_signature(carrier, raw, x_uniex_signature):
+        raise HTTPException(status_code=401, detail="Invalid webhook signature.")
+
+    try:
+        payload = CarrierWebhookIn.model_validate_json(raw)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Malformed webhook payload.")
+
+    results = {"accepted": 0, "duplicate": 0, "unknown_awb": 0}
+    for checkpoint in payload.checkpoints:
+        outcome, _ = ingest_checkpoint(
+            db, carrier, checkpoint.awb, checkpoint.status,
+            occurred_at=checkpoint.occurred_at,
+            location=checkpoint.location,
+            description=checkpoint.description,
+        )
+        results[outcome] = results.get(outcome, 0) + 1
+
+    return results

@@ -1,7 +1,7 @@
 """
 KYC document upload endpoints.
 
-POST /api/kyc/upload        — upload a KYC document (base64 or file URL for now)
+POST /api/kyc/upload        — upload a KYC document (multipart/form-data)
 GET  /api/kyc/              — list current user's KYC documents
 GET  /api/kyc/status        — quick check: are all docs approved?
 
@@ -11,25 +11,23 @@ PATCH /api/kyc/admin/{id}  — approve or reject a KYC doc
 """
 import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import (
+    APIRouter, Depends, File, Form, HTTPException, Query, UploadFile,
+)
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.core.deps import get_db, get_current_user, require_role
+from app.core.storage import get_storage
 from app.models.kyc import KYCDocument
 from app.models.user import User
+from app.services import audit_service
 
 router = APIRouter(prefix="/kyc", tags=["kyc"])
 
 
 # --- Schemas ---
-
-class KYCUpload(BaseModel):
-    doc_type: str       # passport, aadhaar, pan, driving_license
-    file_url: str       # URL or base64 representation of the uploaded file
-    file_name: Optional[str] = None
-
 
 class KYCOut(BaseModel):
     id: int
@@ -39,6 +37,8 @@ class KYCOut(BaseModel):
     doc_type: str
     file_url: str
     file_name: Optional[str] = None
+    mime_type: Optional[str] = None
+    size_bytes: Optional[int] = None
     status: str
     rejection_reason: Optional[str] = None
     created_at: datetime.datetime
@@ -67,18 +67,44 @@ def _format_kyc(doc: KYCDocument) -> KYCOut:
 
 # --- Endpoints ---
 
+ALLOWED_KYC_TYPES = {
+    "passport", "aadhaar", "pan", "driving_license", "voter_id",
+    "gst_certificate", "address_proof", "other",
+}
+
+
 @router.post("/upload", response_model=KYCOut, status_code=201)
 def upload_kyc(
-    req: KYCUpload,
+    doc_type: str = Form(...),
+    file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Upload a KYC document for verification."""
+    """Upload a KYC document (multipart/form-data).
+
+    This used to take a `file_url` string -- a URL or a base64 blob -- straight
+    into a text column, with no size or type checking and nowhere to serve the
+    file back from. It now streams to the configured storage backend.
+    """
+    kind = (doc_type or "").strip().lower()
+    if kind not in ALLOWED_KYC_TYPES:
+        raise HTTPException(
+            status_code=422,
+            detail="Unknown doc_type '{0}'. Allowed: {1}.".format(
+                doc_type, ", ".join(sorted(ALLOWED_KYC_TYPES))),
+        )
+
+    stored = get_storage().save(file, "kyc/{0}".format(current_user.id))
+
     doc = KYCDocument(
         user_id=current_user.id,
-        doc_type=req.doc_type,
-        file_url=req.file_url,
-        file_name=req.file_name,
+        doc_type=kind,
+        file_url=stored.url,
+        file_name=stored.file_name,
+        storage_path=stored.storage_path,
+        mime_type=stored.content_type,
+        size_bytes=stored.size_bytes,
+        checksum=stored.checksum,
         status="pending",
     )
     db.add(doc)
@@ -149,7 +175,18 @@ def review_kyc(
         raise HTTPException(status_code=400, detail="status must be 'approved' or 'rejected'")
     doc.status = body.status
     doc.rejection_reason = body.rejection_reason
-    doc.updated_at = datetime.datetime.utcnow()
+    # Record who decided, so a compliance decision is attributable.
+    doc.reviewed_by_id = current_user.id
+    doc.reviewed_at = datetime.datetime.utcnow()
+    doc.updated_at = doc.reviewed_at
+
+    audit_service.record(
+        db, action="kyc_document.review", actor=current_user,
+        entity_type="kyc_document", entity_id=doc.id,
+        new_value={"status": doc.status,
+                   "rejection_reason": doc.rejection_reason},
+        reason=doc.rejection_reason,
+    )
     db.commit()
     db.refresh(doc)
     return _format_kyc(doc)

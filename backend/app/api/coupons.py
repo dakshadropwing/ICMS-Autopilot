@@ -143,7 +143,8 @@ def list_coupons_admin(
     return db.query(Coupon).order_by(Coupon.created_at.desc()).all()
 
 
-@router.post("/admin", response_model=CouponOut, status_code=210)
+# 210 is not a real HTTP status code; created resources return 201.
+@router.post("/admin", response_model=CouponOut, status_code=201)
 def create_coupon_admin(
     req: CouponCreate,
     db: Session = Depends(get_db),

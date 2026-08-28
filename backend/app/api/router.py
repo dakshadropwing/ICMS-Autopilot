@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from app.api import admin, auth, pricing, shipments, tracking, users, operations
 from app.api import payments, documents, support, kyc, coupons, notifications
+from app.api import fulfilment
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -16,3 +17,6 @@ api_router.include_router(support.router)
 api_router.include_router(kyc.router)
 api_router.include_router(coupons.router)
 api_router.include_router(notifications.router)
+# Release gate, POD, NDR and cash-on-pickup.
+api_router.include_router(fulfilment.router)
+api_router.include_router(fulfilment.cash_router)

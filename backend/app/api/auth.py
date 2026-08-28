@@ -12,17 +12,25 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.deps import get_db, get_current_user
-from app.core.security import validate_password_strength, PasswordStrengthError
+from app.core.security import (
+    create_access_token,
+    validate_password_strength,
+    PasswordStrengthError,
+)
 from app.middleware.rate_limiter import limiter
 from app.schemas.auth import (
     RegisterRequest, LoginRequest, TokenResponse,
     OTPSendRequest, OTPSendResponse,
     OTPVerifyRequest, OTPVerifyResponse,
+    RefreshRequest,
+    RefreshResponse,
 )
 from app.schemas.user import UserOut
 from app.services.auth_service import register_user, login_user
 from app.services.otp_service import generate_and_store_otp, verify_otp_and_activate
+from app.services import refresh_service
 from app.models.user import User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -34,7 +42,7 @@ class ChangePasswordRequest(BaseModel):
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-@limiter.limit("5/minute")          # max 5 registrations per IP per minute
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)          # max 5 registrations per IP per minute
 def register(request: Request, req: RegisterRequest, db: Session = Depends(get_db)):
     """Register a new customer account.
 
@@ -45,7 +53,7 @@ def register(request: Request, req: RegisterRequest, db: Session = Depends(get_d
 
 
 @router.post("/login", response_model=TokenResponse)
-@limiter.limit("10/minute")         # max 10 login attempts per IP per minute
+@limiter.limit(settings.AUTH_RATE_LIMIT)         # max 10 login attempts per IP per minute
 def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     """Authenticate with email + password.
 
@@ -67,7 +75,7 @@ def me(current_user: User = Depends(get_current_user)):
 
 
 @router.post("/change-password", status_code=204)
-@limiter.limit("5/minute")
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def change_password(
     request: Request,
     body: ChangePasswordRequest,
@@ -103,24 +111,24 @@ def change_password(
 # ---------------------------------------------------------------------------
 
 @router.post("/otp/send", response_model=OTPSendResponse)
-@limiter.limit("5/minute")
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db)):
     """Send a 6-digit OTP to the given email for account verification.
 
     Rate limit: 5/minute per IP.
-    In development the OTP is returned in the response body.
-    In production, wire generate_and_store_otp() to your SMS/email provider
-    and remove the 'otp' field from the response.
+
+    Always reports success, whether or not an account exists, so this endpoint
+    cannot be used to discover which addresses are registered. The code is
+    delivered out of band and is never present in this response.
     """
-    otp = generate_and_store_otp(req.email, db)
+    generate_and_store_otp(req.email, db)
     return OTPSendResponse(
-        message="OTP sent successfully. Valid for 5 minutes.",
-        otp=otp,   # TODO: remove in production — deliver via SMS/email instead
+        message="If an account exists for that address, an OTP has been sent. Valid for 5 minutes.",
     )
 
 
 @router.post("/otp/verify", response_model=OTPVerifyResponse)
-@limiter.limit("10/minute")
+@limiter.limit(settings.AUTH_RATE_LIMIT)
 def otp_verify(request: Request, req: OTPVerifyRequest, db: Session = Depends(get_db)):
     """Verify the OTP and mark the user account as verified.
 
@@ -133,3 +141,51 @@ def otp_verify(request: Request, req: OTPVerifyRequest, db: Session = Depends(ge
         message="Email verified successfully. Your account is now active.",
         is_verified=user.is_verified,
     )
+
+
+# ---------------------------------------------------------------------------
+# Refresh / logout
+# ---------------------------------------------------------------------------
+
+@router.post("/refresh", response_model=RefreshResponse)
+@limiter.limit(settings.AUTH_RATE_LIMIT)
+def refresh_token(
+    request: Request,
+    body: RefreshRequest,
+    db: Session = Depends(get_db),
+):
+    """Exchange a refresh token for a new access token.
+
+    The refresh token is rotated on every use; presenting a token that has
+    already been exchanged revokes the entire family, on the assumption it was
+    captured.
+    """
+    user, new_refresh = refresh_service.rotate(
+        db, body.refresh_token,
+        user_agent=request.headers.get("user-agent"),
+        ip_address=getattr(request.client, "host", None),
+    )
+    return RefreshResponse(
+        access_token=create_access_token({"sub": str(user.id), "role": user.role}),
+        refresh_token=new_refresh,
+    )
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    body: RefreshRequest,
+    db: Session = Depends(get_db),
+):
+    """Revoke a refresh token. The access token remains valid until it expires."""
+    refresh_service.revoke(db, body.refresh_token)
+    return None
+
+
+@router.post("/logout-all", status_code=204)
+def logout_all(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Revoke every refresh token for the current user (all devices)."""
+    refresh_service.revoke_all_for_user(db, current_user.id)
+    return None
