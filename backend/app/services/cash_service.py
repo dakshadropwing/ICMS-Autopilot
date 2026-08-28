@@ -179,3 +179,53 @@ def raise_exceptions_for_unreconciled(db: Session, older_than_hours: int = 24) -
         db.commit()
         logger.warning("CASH_UNRECONCILED_EXCEPTIONS created=%d", created)
     return created
+
+
+def get_rider_cash_transactions(
+    db: Session,
+    collector_id: int,
+    collected_on: datetime.date = None,
+    reconciled: bool = None,
+):
+    """Retrieve cash transactions collected by a specific rider/collector."""
+    query = db.query(CashTransaction).filter(CashTransaction.collector_id == collector_id)
+    if reconciled is not None:
+        query = query.filter(CashTransaction.is_reconciled.is_(reconciled))
+    if collected_on is not None:
+        start = datetime.datetime.combine(collected_on, datetime.time.min)
+        end = datetime.datetime.combine(collected_on, datetime.time.max)
+        query = query.filter(CashTransaction.collected_at >= start, CashTransaction.collected_at <= end)
+    return query.order_by(CashTransaction.collected_at.desc()).all()
+
+
+def handover_rider_cash(
+    db: Session,
+    collector_id: int,
+    transaction_ids: list,
+    hub_manager_name: str,
+    note: str = None,
+) -> dict:
+    """Record rider shift cash handover to hub manager."""
+    txns = (
+        db.query(CashTransaction)
+        .filter(
+            CashTransaction.collector_id == collector_id,
+            CashTransaction.id.in_(transaction_ids),
+        )
+        .all()
+    )
+    handover_note = f"Handover to {hub_manager_name}" + (f": {note}" if note else "")
+    for t in txns:
+        t.remarks = ((t.remarks or "") + " | " + handover_note).strip(" |")
+    db.commit()
+
+    pending = (
+        db.query(CashTransaction)
+        .filter(
+            CashTransaction.collector_id == collector_id,
+            CashTransaction.is_reconciled.is_(False),
+        )
+        .count()
+    )
+    return {"handed_over": len(txns), "pending_reconciliation": pending}
+

@@ -212,3 +212,39 @@ class ShipmentOut(BaseModel):
 
 class ShipmentAdminOut(ShipmentOut):
     user_email: Optional[str] = None
+    assigned_rider_id: Optional[int] = None
+    assigned_at: Optional[datetime.datetime] = None
+    assigned_rider_name: Optional[str] = None
+
+
+class BoxDimensionIn(BaseModel):
+    length: float
+    width: float
+    height: float
+    actual_weight: float
+
+
+class ShipmentMeasurementIn(BaseModel):
+    actual_weight: float
+    volumetric_weight: Optional[float] = None
+    chargeable_weight: Optional[float] = None
+    boxes: Optional[List[BoxDimensionIn]] = None
+    measured_at: Optional[datetime.datetime] = None
+    notes: Optional[str] = None
+
+
+class RiderAssignmentIn(BaseModel):
+    rider_id: int
+    pickup_date: Optional[datetime.date] = None
+    slot: Optional[str] = None
+
+
+class DeliveryOtpIssueOut(BaseModel):
+    booking_number: str
+    otp: str
+    expires_at: Optional[datetime.datetime] = None
+
+
+class DeliveryOtpVerifyIn(BaseModel):
+    otp: str
+

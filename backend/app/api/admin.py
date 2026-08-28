@@ -1,9 +1,11 @@
 import datetime
 
 from fastapi import APIRouter, Depends, Query, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import List, Optional
+
 
 from app.core.deps import get_db, require_role
 from app.core.timeutils import ist_day_bounds
@@ -96,40 +98,72 @@ class AssignPickupBody(object):
 from pydantic import BaseModel as _BaseModel
 
 
-class AssignPickupIn(_BaseModel):
-    executive_name: str
+class AssignPickupIn(BaseModel):
+    rider_id: Optional[int] = None
+    executive_name: Optional[str] = None
     notes: Optional[str] = None
+    pickup_date: Optional[datetime.date] = None
+    slot: Optional[str] = None
 
 
-@router.patch("/shipments/{shipment_id}/assign-pickup", response_model=ShipmentOut)
+@router.patch("/shipments/{shipment_id}/assign-pickup", response_model=ShipmentAdminOut)
 def assign_pickup(
     shipment_id: int,
     body: AssignPickupIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*OPS_ROLES)),
 ):
-    """Set shipment status to confirmed and add a tracking event for pickup assignment."""
+    """Set shipment status to pickup_assigned and assign a rider."""
     shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
-    shipment.status = "confirmed"
+    rider_user = None
+    if body.rider_id:
+        rider_user = db.query(User).filter(User.id == body.rider_id).first()
+        if not rider_user:
+            raise HTTPException(status_code=404, detail=f"Rider with ID {body.rider_id} not found.")
+        shipment.assigned_rider_id = rider_user.id
+        shipment.assigned_at = datetime.datetime.utcnow()
+
+    exec_name = (
+        (rider_user.full_name or rider_user.email)
+        if rider_user
+        else (body.executive_name or "Pickup Executive")
+    )
+
+    shipment.status = "pickup_assigned"
+    if body.pickup_date:
+        shipment.pickup_date = body.pickup_date.strftime("%Y-%m-%d")
+    if body.slot:
+        shipment.pickup_slot = body.slot
+
     shipment.updated_at = datetime.datetime.utcnow()
 
-    note_text = f"Pickup assigned to {body.executive_name}"
+    note_text = f"Pickup assigned to {exec_name}"
     if body.notes:
         note_text += f". Notes: {body.notes}"
 
     event = TrackingEvent(
         shipment_id=shipment.id,
-        status="confirmed",
+        status="pickup_assigned",
+        title="Pickup Executive Assigned",
+        source="Operations",
+        location=shipment.sender_city or "Origin",
         description=note_text,
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
     db.commit()
     db.refresh(shipment)
-    return shipment
+
+    out = ShipmentAdminOut.model_validate(shipment)
+    if shipment.customer:
+        out.user_email = shipment.customer.email
+    if shipment.assigned_rider:
+        out.assigned_rider_name = shipment.assigned_rider.full_name or shipment.assigned_rider.email
+    return out
+
 
 
 # ---------------------------------------------------------------------------
@@ -541,3 +575,5 @@ def reports_shipments(
         "by_status": by_status,
         "period": period,
     }
+
+

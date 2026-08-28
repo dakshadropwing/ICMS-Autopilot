@@ -6,11 +6,15 @@ and 7.3 (cash control).
 import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.deps import get_db, get_current_user, require_role
+
+from app.core.storage import get_storage
+from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.models.cash import CashTransaction, Exception_
 from app.models.delivery import NdrAction, NdrReason, NonDeliveryReport, ProofOfDelivery
 from app.models.notification import Notification
@@ -62,6 +66,8 @@ class PodIn(BaseModel):
     longitude: Optional[float] = None
     vendor_name: Optional[str] = None
     remarks: Optional[str] = None
+    delivery_otp: Optional[str] = None
+
 
 
 class PodOut(BaseModel):
@@ -118,7 +124,12 @@ class CashTxnOut(BaseModel):
     transaction_ref: str
     shipment_id: int
     booking_number: Optional[str] = None
+    awb_number: Optional[str] = None
     amount: float
+    collector_id: Optional[int] = None
+    branch: Optional[str] = None
+    receipt_number: Optional[str] = None
+    remarks: Optional[str] = None
     is_otp_verified: bool
     is_reconciled: bool
     collected_at: datetime.datetime
@@ -126,9 +137,16 @@ class CashTxnOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class CashHandoverIn(BaseModel):
+    transaction_ids: List[int]
+    hub_manager_name: str
+    note: Optional[str] = None
+
+
 class ReconcileIn(BaseModel):
     transaction_ids: List[int]
     note: Optional[str] = None
+
 
 
 # --------------------------------------------------------------------------
@@ -204,18 +222,80 @@ def override_gate(
 # Proof of delivery (spec 5.8)
 # --------------------------------------------------------------------------
 
+# --------------------------------------------------------------------------
+# Proof of delivery & POD Assets (spec 5.8)
+# --------------------------------------------------------------------------
+
+@router.post("/{shipment_id}/pod/assets")
+def upload_pod_asset(
+    shipment_id: int,
+    file: UploadFile = File(...),
+    kind: str = Form("signature"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Upload signature or parcel photo asset for Proof of Delivery."""
+    _shipment_or_404(db, shipment_id)
+    storage = get_storage()
+    stored = storage.save(file, subdir=f"pod/{shipment_id}")
+    return {"url": stored.url, "kind": kind, "file_name": stored.file_name, "size_bytes": stored.size_bytes}
+
+
+@router.post("/{shipment_id}/delivery-otp")
+def issue_delivery_otp(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Issue a customer confirmation OTP for final delivery."""
+    shipment = _shipment_or_404(db, shipment_id)
+    length = int(getattr(settings, "CASH_OTP_LENGTH", 4))
+    code = cash_service._generate(length)
+    shipment.delivery_otp_hash = cash_service._hash(code)
+    shipment.delivery_otp_expires_at = datetime.datetime.utcnow() + datetime.timedelta(hours=24)
+    shipment.delivery_otp_attempts = 0
+    db.commit()
+    return {
+        "booking_number": shipment.booking_number,
+        "otp": code,
+        "expires_at": shipment.delivery_otp_expires_at,
+    }
+
+
 @router.post("/{shipment_id}/pod", response_model=PodOut, status_code=201)
 def record_pod(
     shipment_id: int,
     body: PodIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Record proof of delivery and move the shipment to delivered."""
+    endpoint = f"POST /shipments/{shipment_id}/pod"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
     shipment = _shipment_or_404(db, shipment_id)
     if shipment.pod:
-        raise HTTPException(status_code=409,
-                            detail="POD already recorded for this shipment.")
+        raise HTTPException(status_code=409, detail="POD already recorded for this shipment.")
+
+    # Validate delivery OTP if one was issued for this shipment
+    if shipment.delivery_otp_hash:
+        if not body.delivery_otp:
+            raise HTTPException(status_code=400, detail="Delivery OTP required for this shipment.")
+        if (shipment.delivery_otp_attempts or 0) >= 5:
+            raise HTTPException(status_code=429, detail="Too many incorrect delivery OTP attempts.")
+        shipment.delivery_otp_attempts = (shipment.delivery_otp_attempts or 0) + 1
+        db.commit()
+        if not cash_service.hmac.compare_digest(
+            shipment.delivery_otp_hash, cash_service._hash(body.delivery_otp.strip())
+        ):
+            raise HTTPException(status_code=400, detail="Incorrect Delivery OTP.")
+        shipment.delivery_otp_hash = None
+        shipment.delivery_otp_expires_at = None
 
     has_gps = body.latitude is not None and body.longitude is not None
     now = datetime.datetime.utcnow()
@@ -230,8 +310,6 @@ def record_pod(
         photo_url=body.photo_url,
         latitude=body.latitude,
         longitude=body.longitude,
-        # Delivery is never blocked on GPS being unavailable; the fallback is
-        # recorded rather than silently treated as a captured fix.
         gps_status="CAPTURED_GPS" if has_gps else "FALLBACK_MANUAL",
         delivered_at=now,
         delivered_by_id=current_user.id,
@@ -242,9 +320,7 @@ def record_pod(
 
     shipment.status = "delivered"
     shipment.updated_at = now
-    # Tracking events are exposed on the PUBLIC tracking endpoint, so the
-    # receiver's name is masked here. Writing it in clear would undo the
-    # PII scrubbing done on that endpoint.
+
     db.add(TrackingEvent(
         shipment_id=shipment.id, status="delivered", title="Delivered",
         source="Rider App",
@@ -266,7 +342,10 @@ def record_pod(
 
     db.commit()
     db.refresh(pod)
-    return pod
+
+    out_data = PodOut.model_validate(pod)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
+    return out_data
 
 
 @router.get("/{shipment_id}/pod", response_model=PodOut)
@@ -293,12 +372,16 @@ def log_ndr(
     body: NdrIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
-    """Log a failed delivery attempt.
+    """Log a failed delivery attempt."""
+    endpoint = f"POST /shipments/{shipment_id}/ndr"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
 
-    `reason` and `action_taken` are constrained to the eight reasons and six
-    actions named in the specification.
-    """
     shipment = _shipment_or_404(db, shipment_id)
     now = datetime.datetime.utcnow()
 
@@ -338,7 +421,6 @@ def log_ndr(
             body.action_taken.value.replace("_", " ").title()),
         timestamp=now,
     ))
-    # Spec 5.7: "Automatically notify customer and create follow-up tasks."
     db.add(Notification(
         user_id=shipment.customer_id, title="Delivery Attempt Failed",
         message="We could not deliver booking {0}: {1}. Next step: {2}.".format(
@@ -358,7 +440,10 @@ def log_ndr(
 
     db.commit()
     db.refresh(ndr)
-    return ndr
+
+    out_data = NdrOut.model_validate(ndr)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
+    return out_data
 
 
 @router.get("/{shipment_id}/ndr", response_model=List[NdrOut])
@@ -383,11 +468,7 @@ def issue_cash_otp(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*OPS_ROLES)),
 ):
-    """Issue the customer confirmation code for a cash pickup.
-
-    The code is returned here so operations can pass it to the CUSTOMER; the
-    rider must obtain it from the customer, not from this response.
-    """
+    """Issue the customer confirmation code for a cash pickup."""
     shipment = _shipment_or_404(db, shipment_id)
     if (shipment.payment_mode or "").lower() not in cash_service.CASH_MODES:
         raise HTTPException(
@@ -404,8 +485,16 @@ def verify_cash_otp(
     body: CashOtpVerifyIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Rider confirms the customer's code and records the cash collected."""
+    endpoint = f"POST /shipments/{shipment_id}/verify-cash-otp"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
     shipment = _shipment_or_404(db, shipment_id)
     txn = cash_service.verify_cash_otp(
         db, shipment, body.otp, current_user,
@@ -418,12 +507,52 @@ def verify_cash_otp(
         new_value={"transaction_ref": txn.transaction_ref, "amount": txn.amount},
         commit=True,
     )
-    # Payment now satisfied -> refresh the release gate.
     evaluate_release_gate(db, shipment)
-    return txn
+    out_data = CashTxnOut.model_validate(txn)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
+    return out_data
 
 
 cash_router = APIRouter(prefix="/cash", tags=["cash"])
+
+
+@cash_router.get("/my-transactions", response_model=List[CashTxnOut])
+def get_my_cash_transactions(
+    collected_on: Optional[datetime.date] = None,
+    reconciled: Optional[bool] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Retrieve cash transactions collected by the current rider."""
+    return cash_service.get_rider_cash_transactions(
+        db=db,
+        collector_id=current_user.id,
+        collected_on=collected_on,
+        reconciled=reconciled,
+    )
+
+
+@cash_router.post("/handover")
+def handover_cash(
+    body: CashHandoverIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Hand over collected cash to a hub manager."""
+    res = cash_service.handover_rider_cash(
+        db=db,
+        collector_id=current_user.id,
+        transaction_ids=body.transaction_ids,
+        hub_manager_name=body.hub_manager_name,
+        note=body.note,
+    )
+    audit_service.record(
+        db, action="cash.handover", actor=current_user,
+        entity_type="cash_transaction",
+        new_value={"ids": body.transaction_ids, "hub_manager": body.hub_manager_name},
+        reason=body.note, commit=True,
+    )
+    return res
 
 
 @cash_router.get("/transactions", response_model=List[CashTxnOut])
@@ -461,9 +590,7 @@ def sweep_unreconciled(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES)),
 ):
-    """Spec 7.3: "Unreconciled cash automatically creates an Exception."
-
-    Exposed as an endpoint so it can be driven by a scheduler.
-    """
+    """Spec 7.3: "Unreconciled cash automatically creates an Exception." """
     created = cash_service.raise_exceptions_for_unreconciled(db, older_than_hours)
     return {"exceptions_created": created}
+

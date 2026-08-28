@@ -18,7 +18,7 @@ class User(Base):
     tracking_alerts = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
-    shipments = relationship("Shipment", back_populates="customer")
+    shipments = relationship("Shipment", back_populates="customer", foreign_keys="Shipment.customer_id")
     addresses = relationship("Address", back_populates="user")
     kyc_documents = relationship("KYCDocument", back_populates="user",
                                  foreign_keys="KYCDocument.user_id")

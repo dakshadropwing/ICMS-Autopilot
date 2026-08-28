@@ -85,17 +85,28 @@ class Shipment(Base):
     coupon_code = Column(String, nullable=True)
     discount_amount = Column(Float, nullable=True)
 
+    # Rider assignment
+    assigned_rider_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    assigned_at = Column(DateTime, nullable=True)
+
     # Cash-on-pickup customer confirmation code (spec 7.3, "OTP / Customer
     # Confirmation where supported"). Stored hashed, never in clear.
     cash_otp_hash = Column(String, nullable=True)
     cash_otp_expires_at = Column(DateTime, nullable=True)
     cash_otp_attempts = Column(Integer, default=0)
+
+    # Delivery OTP confirmation code
+    delivery_otp_hash = Column(String, nullable=True)
+    delivery_otp_expires_at = Column(DateTime, nullable=True)
+    delivery_otp_attempts = Column(Integer, default=0)
+
     razorpay_order_id = Column(String, nullable=True)        # Razorpay order_id created on our side
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
-    customer = relationship("User", back_populates="shipments")
+    customer = relationship("User", foreign_keys=[customer_id], back_populates="shipments")
+    assigned_rider = relationship("User", foreign_keys=[assigned_rider_id])
     tracking_events = relationship("TrackingEvent", back_populates="shipment", cascade="all, delete-orphan")
     support_tickets = relationship("SupportTicket", back_populates="shipment")
     documents = relationship("ShipmentDocument", back_populates="shipment", cascade="all, delete-orphan")
@@ -110,4 +121,5 @@ class Shipment(Base):
                                      cascade="all, delete-orphan")
     exceptions = relationship("Exception_", back_populates="shipment",
                               cascade="all, delete-orphan")
+
 

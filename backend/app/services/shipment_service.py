@@ -420,3 +420,78 @@ def get_shipment_by_booking_number(db: Session, booking_number: str) -> Shipment
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
     return ShipmentOut.model_validate(shipment)
+
+
+def update_shipment_measurements(db: Session, shipment: Shipment, data, user) -> Shipment:
+    """Update shipment weight and dimensions, recalculate chargeable weight, and flag weight mismatches."""
+    from app.models.cash import Exception_
+    from app.services.release_service import evaluate_release_gate
+
+    booked_weight = shipment.chargeable_weight or shipment.actual_weight or 0.0
+
+    shipment.actual_weight = data.actual_weight
+
+    computed_volumetric = data.volumetric_weight
+    if data.boxes and len(data.boxes) > 0:
+        box_vol = 0.0
+        boxes_list = []
+        for box in data.boxes:
+            b_vol = (box.length * box.width * box.height) / 5000.0
+            box_vol += b_vol
+            boxes_list.append({
+                "length": box.length,
+                "width": box.width,
+                "height": box.height,
+                "actual_weight": box.actual_weight,
+                "volumetric_weight": round(b_vol, 2),
+            })
+        if computed_volumetric is None or computed_volumetric <= 0:
+            computed_volumetric = round(box_vol, 2)
+        shipment.boxes_detail = json.dumps(boxes_list)
+    elif computed_volumetric is None:
+        if shipment.length and shipment.width and shipment.height:
+            computed_volumetric = round((shipment.length * shipment.width * shipment.height) / 5000.0, 2)
+        else:
+            computed_volumetric = 0.0
+
+    shipment.volumetric_weight = computed_volumetric
+
+    chargeable = data.chargeable_weight
+    if chargeable is None or chargeable <= 0:
+        chargeable = max(shipment.actual_weight, shipment.volumetric_weight or 0.0)
+
+    shipment.chargeable_weight = chargeable
+    now = data.measured_at or datetime.datetime.utcnow()
+
+    # Mismatch detection (threshold: 10%)
+    if booked_weight > 0 and (chargeable > booked_weight * 1.10):
+        db.add(Exception_(
+            exception_type="weight_mismatch",
+            severity="medium",
+            shipment_id=shipment.id,
+            title=f"Weight Mismatch on {shipment.booking_number}",
+            detail=f"Measured chargeable weight ({chargeable:.2f} kg) exceeds booked weight ({booked_weight:.2f} kg) by >10%. Notes: {data.notes or 'N/A'}",
+        ))
+
+    shipment.status = "weight_verified"
+    shipment.updated_at = now
+
+    desc = f"Verified at pickup — actual {shipment.actual_weight:.2f} kg, volumetric {shipment.volumetric_weight or 0:.2f} kg, chargeable {shipment.chargeable_weight:.2f} kg (booked {booked_weight:.2f} kg)."
+    if data.notes:
+        desc += f" Notes: {data.notes}"
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="weight_verified",
+        title="Weight & Dimensions Verified",
+        source="Rider App",
+        location="Pickup Location",
+        description=desc,
+        timestamp=now,
+    ))
+
+    db.commit()
+    evaluate_release_gate(db, shipment)
+    db.refresh(shipment)
+    return shipment
+
