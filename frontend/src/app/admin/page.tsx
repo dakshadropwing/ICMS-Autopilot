@@ -967,6 +967,7 @@ function ReportsSection() {
                 {shipmentReport.by_country.length === 0 ? (
                   <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
                       <th className="px-5 py-2 text-left">Country</th>
@@ -983,6 +984,7 @@ function ReportsSection() {
                       ))}
                     </tbody>
                   </table>
+                </div>
                 )}
               </div>
 
@@ -996,6 +998,7 @@ function ReportsSection() {
                 {shipmentReport.by_courier.length === 0 ? (
                   <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
                       <th className="px-5 py-2 text-left">Courier</th>
@@ -1012,6 +1015,7 @@ function ReportsSection() {
                       ))}
                     </tbody>
                   </table>
+                </div>
                 )}
               </div>
             </div>
@@ -2329,6 +2333,15 @@ export default function AdminPage() {
   const [activeSection, setActiveSection] = useState<SectionKey>('dashboard');
   
   const [stats, setStats] = useState<AdminStats | null>(null);
+  // Below lg the sidebar becomes an off-canvas drawer. At 375px the fixed
+  // w-64 rail left 119px for the entire content area and pushed 231px off
+  // screen, so the panel was unusable on anything smaller than a laptop.
+  const [navOpen, setNavOpen] = useState(false);
+
+  // The header search was a bare input with no state or handler. It now routes
+  // to the Tracking section, which is what the placeholder always promised.
+  const [searchInput, setSearchInput] = useState('');
+  const [trackQuery, setTrackQuery] = useState('');
 
   useEffect(() => {
     if (loading) return;
@@ -2345,9 +2358,23 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] flex font-sans">
-      
-      {/* Sidebar - Dark Theme */}
-      <aside className="w-64 bg-[#131720] text-gray-300 flex flex-col h-screen sticky top-0 flex-shrink-0">
+
+      {/* Backdrop for the mobile drawer */}
+      {navOpen && (
+        <div
+          onClick={() => setNavOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          aria-hidden
+        />
+      )}
+
+      {/* Sidebar - Dark Theme. Off-canvas below lg, static from lg up. */}
+      <aside
+        className={`${navOpen ? 'flex' : 'hidden'} lg:flex
+          w-64 bg-[#131720] text-gray-300 flex-col h-screen flex-shrink-0
+          fixed top-0 left-0 z-50
+          lg:sticky lg:top-0`}
+      >
         
         {/* Brand */}
         <div className="px-6 py-6 border-b border-gray-800">
@@ -2373,7 +2400,7 @@ export default function AdminPage() {
                   return (
                     <button 
                       key={item.id} 
-                      onClick={() => setActiveSection(item.id)}
+                      onClick={() => { setActiveSection(item.id); setNavOpen(false); }}
                       className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-colors text-left
                         ${isActive 
                           ? 'bg-blue-600 text-white font-bold shadow-[0_2px_8px_rgba(37,99,235,0.25)]' 
@@ -2392,9 +2419,9 @@ export default function AdminPage() {
         </nav>
 
         {/* User Footer */}
-        <div className="px-6 py-5 bg-[#0F1219] flex justify-between items-center mt-auto border-t border-gray-800">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-inner">
+        <div className="px-6 py-5 bg-[#0F1219] flex justify-between items-center gap-3 mt-auto border-t border-gray-800">
+          <div className="flex items-center space-x-3 min-w-0 flex-1">
+            <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-inner flex-shrink-0">
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
@@ -2402,47 +2429,68 @@ export default function AdminPage() {
               <div className="text-gray-500 text-[10px] font-medium truncate">{roleTitle}</div>
             </div>
           </div>
-          <button onClick={logout} className="text-gray-500 hover:text-white transition-colors">
+          <button onClick={logout} aria-label="Log out" className="text-gray-500 hover:text-white transition-colors flex-shrink-0">
             <LogOut size={16} />
           </button>
         </div>
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 w-full">
         
         {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-8 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-sm">
-          <div className="flex items-center space-x-4 flex-1">
-             <div className="font-bold text-[#171A17] text-lg w-48">
+        <header className="bg-white border-b border-gray-200 px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-sm gap-2">
+          <div className="flex items-center space-x-3 sm:space-x-4 flex-1 min-w-0">
+             <button
+               onClick={() => setNavOpen(true)}
+               aria-label="Open navigation"
+               className="lg:hidden p-2 -ml-2 text-gray-500 hover:text-gray-900 transition-colors flex-shrink-0"
+             >
+               <Menu size={20} />
+             </button>
+             <div className="font-bold text-[#171A17] text-lg lg:w-48 flex-shrink-0 truncate">
                {NAV_CATEGORIES.flatMap(c => c.items).find(i => i.id === activeSection)?.label}
              </div>
              
              {/* Search */}
-             <div className="relative max-w-md w-full ml-4">
+             <form
+               className="relative max-w-md w-full hidden sm:block sm:ml-4"
+               onSubmit={(e) => {
+                 e.preventDefault();
+                 const q = searchInput.trim();
+                 if (!q) return;
+                 setTrackQuery(q);
+                 setActiveSection('tracking');
+               }}
+             >
                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
-               <input 
-                 type="text" 
-                 placeholder="Track AWB / Booking #..." 
+               <input
+                 type="text"
+                 value={searchInput}
+                 onChange={(e) => setSearchInput(e.target.value)}
+                 placeholder="Track AWB / Booking #..."
+                 aria-label="Track by AWB or booking number"
                  className="w-full pl-10 pr-4 py-2 bg-[#F4F6F8] border border-transparent rounded-xl text-sm font-medium focus:bg-white focus:border-blue-500 outline-none transition-all"
                />
-             </div>
+             </form>
           </div>
 
           <div className="flex items-center space-x-4">
              {/* Top tags */}
-             <div className="hidden md:flex items-center space-x-3">
+             <div className="hidden xl:flex items-center space-x-3">
+               {/* Until stats load these rendered a confident "0", which reads
+                   identically to a real zero. Show a dash instead. */}
                <div className="flex items-center space-x-2 bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-blue-100">
                  <Package size={14} />
-                 <span>Total {stats?.total_shipments || 0}</span>
+                 <span>Total {stats ? stats.total_shipments : '—'}</span>
                </div>
                <div className="flex items-center space-x-2 bg-orange-50 text-orange-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-orange-100">
                  <Package size={14} />
-                 <span>Pending {stats?.pending_count || 0}</span>
+                 <span>Pending {stats ? stats.pending_count : '—'}</span>
                </div>
                <div className="flex items-center space-x-2 bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-green-100">
                  <Package size={14} />
-                 <span>Revenue ₹{((stats?.total_revenue || 0) / 1000).toFixed(1)}k</span>
+                 <span>Revenue {stats ? `₹${(stats.total_revenue / 1000).toFixed(1)}k` : '—'}</span>
                </div>
              </div>
              
@@ -2455,7 +2503,7 @@ export default function AdminPage() {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 p-8 overflow-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
           {activeSection === 'dashboard' && <DashboardSection />}
           {activeSection === 'shipments' && <ShipmentsSection userRole={user?.role ?? ''} />}
           {activeSection === 'pickup' && <PickupSection />}
@@ -2469,7 +2517,7 @@ export default function AdminPage() {
           {activeSection === 'customers' && <CustomersSection />}
           {/* Placeholders for others */}
           {activeSection === 'create_booking' && <CreateBookingSection />}
-          {activeSection === 'tracking' && <TrackingSection />}
+          {activeSection === 'tracking' && <TrackingSection initialQuery={trackQuery} />}
           {activeSection === 'ops_console' && <OpsConsoleSection />}
           {activeSection === 'rate_calculator' && <RateCalculatorSection />}
           {activeSection === 'invoices' && <InvoicesSection />}

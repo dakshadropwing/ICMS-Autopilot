@@ -73,12 +73,12 @@ export default function PaymentsSection() {
                   const isPaid = s.payment_status === 'paid' || s.payment_status === 'success' || (!['pending', 'cancelled'].includes(s.status) && s.payment_status !== 'failed');
                   return (
                     <tr key={s.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 font-bold text-blue-600">{s.booking_number}</td>
+                      <td className="px-6 py-4 font-bold text-blue-600 whitespace-nowrap">{s.booking_number}</td>
                       <td className="px-6 py-4">
                         <div className="font-bold text-gray-900">{s.sender_name}</div>
                         <div className="text-xs text-gray-500">{s.user_email || 'Guest'}</div>
                       </td>
-                      <td className="px-6 py-4 text-gray-500 text-xs font-medium">
+                      <td className="px-6 py-4 text-gray-500 text-xs font-medium whitespace-nowrap">
                         {new Date(s.created_at).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-4 text-xs font-mono text-gray-600">

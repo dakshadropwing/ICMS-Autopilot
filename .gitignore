@@ -56,3 +56,9 @@ Thumbs.db
 # Uploads / generated artefacts
 backend/uploads/
 backend/app/services/tariffs.json
+
+# Local secrets & tooling
+rzp-key*.csv
+*.csv
+.claude/
+

@@ -1,24 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { adminApi, ShipmentAdminOut } from '@/lib/api';
+import { adminApi, ReportsOverview, ShipmentAdminOut } from '@/lib/api';
 import { Package, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, ArrowUp, RefreshCw, AlertCircle } from 'lucide-react';
-
-// Using the same types that were in page.tsx
-interface ReportsOverview {
-  total_revenue: number;
-  monthly_revenue: number;
-  total_shipments: number;
-  monthly_shipments: number;
-  pending_count: number;
-  in_transit_count: number;
-  delivered_count: number;
-  cancelled_count: number;
-  top_countries: { country: string; count: number }[];
-  revenue_by_status: { status: string; revenue: number }[];
-  total_users?: number;
-  active_users?: number;
-}
 
 export default function DashboardSection() {
   const [overview, setOverview] = useState<ReportsOverview | null>(null);
@@ -30,50 +14,55 @@ export default function DashboardSection() {
     fetchDashboardData();
   }, []);
 
+  // A failing request must surface as an error. This previously fell back to
+  // hardcoded figures (₹17,926 revenue, 4 shipments) that rendered identically
+  // to real data, so an admin could act on numbers that were never in the
+  // database and had no way to tell.
   const fetchDashboardData = async () => {
     setLoading(true);
+    setError('');
     try {
-      // Mocking API call for overview if not available yet, or using actual
-      try {
-        const overviewData = await adminApi.getReportsOverview();
-        setOverview(overviewData);
-      } catch (err) {
-        // Fallback mock data if API fails
-        setOverview({
-          total_revenue: 17926,
-          monthly_revenue: 0,
-          total_shipments: 4,
-          monthly_shipments: 0,
-          pending_count: 1,
-          in_transit_count: 2,
-          delivered_count: 1,
-          cancelled_count: 0,
-          top_countries: [],
-          revenue_by_status: [],
-          total_users: 0,
-          active_users: 0
-        });
-      }
-
-      // Fetch recent shipments
-      const shipmentsData = await adminApi.getShipments(0, 5);
+      const [overviewData, shipmentsData] = await Promise.all([
+        adminApi.getReportsOverview(),
+        adminApi.getShipments(0, 5),
+      ]);
+      setOverview(overviewData);
       setRecentShipments(shipmentsData);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load dashboard');
     } finally {
       setLoading(false);
     }
   };
 
+  // A spinner on an otherwise blank page gives no sense of what is arriving.
+  // Mirror the real layout so the page does not jump when data lands.
   if (loading) return (
-    <div className="flex items-center justify-center h-[60vh]">
-      <RefreshCw size={32} className="text-[#2563EB] animate-spin" />
+    <div className="max-w-[1400px] mx-auto space-y-6 animate-pulse">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className="bg-white rounded-[20px] border border-gray-100 h-[118px]" />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div className="bg-white rounded-[24px] border border-gray-100 h-[260px]" />
+        <div className="bg-white rounded-[24px] border border-gray-100 h-[260px]" />
+      </div>
+      <div className="bg-white rounded-[24px] border border-gray-100 h-[320px]" />
     </div>
   );
 
   if (error) return (
-    <div className="bg-red-50 border border-red-200 rounded-2xl p-5 text-red-600 flex items-center space-x-2 font-bold max-w-2xl mx-auto mt-12">
-      <AlertCircle size={20} /><span>{error}</span>
+    <div className="bg-red-50 border border-red-200 rounded-2xl p-5 max-w-2xl mx-auto mt-12">
+      <div className="text-red-600 flex items-center space-x-2 font-bold">
+        <AlertCircle size={20} /><span>{error}</span>
+      </div>
+      <button
+        onClick={fetchDashboardData}
+        className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 rounded-xl text-sm font-bold hover:bg-red-100 transition-colors"
+      >
+        <RefreshCw size={14} /> Retry
+      </button>
     </div>
   );
 
@@ -115,8 +104,8 @@ export default function DashboardSection() {
     <div className="max-w-[1400px] mx-auto space-y-6">
       
       {/* 4 Top Cards */}
-      <div className="grid grid-cols-4 gap-6">
-        <div className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+        <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
           <div>
             <div className="text-[13px] font-bold text-gray-500 tracking-wide mb-3">Total Shipments</div>
             <div className="text-3xl font-extrabold text-[#171A17] mb-1">{total}</div>
@@ -127,7 +116,7 @@ export default function DashboardSection() {
           </div>
         </div>
 
-        <div className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
+        <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
           <div>
             <div className="text-[13px] font-bold text-gray-500 tracking-wide mb-3">In Transit</div>
             <div className="text-3xl font-extrabold text-[#171A17] mb-1">{inTransit}</div>
@@ -138,7 +127,7 @@ export default function DashboardSection() {
           </div>
         </div>
 
-        <div className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
+        <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
           <div>
             <div className="text-[13px] font-bold text-gray-500 tracking-wide mb-3">Total Revenue</div>
             <div className="text-3xl font-extrabold text-[#171A17] mb-1">₹{totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
@@ -149,7 +138,7 @@ export default function DashboardSection() {
           </div>
         </div>
 
-        <div className="bg-white rounded-[20px] p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
+        <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
           <div>
             <div className="text-[13px] font-bold text-gray-500 tracking-wide mb-3">Pending</div>
             <div className="text-3xl font-extrabold text-[#171A17] mb-1">{pending}</div>
@@ -162,13 +151,13 @@ export default function DashboardSection() {
       </div>
 
       {/* Charts & Overview */}
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         
         {/* Shipment Status Donut */}
-        <div className="bg-white rounded-[24px] p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100">
+        <div className="bg-white rounded-[24px] p-6 sm:p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100">
           <h3 className="text-[15px] font-extrabold text-[#171A17] mb-8">Shipment Status</h3>
-          <div className="flex items-center gap-12">
-            <div className="relative w-32 h-32">
+          <div className="flex items-center gap-6 sm:gap-12 flex-wrap">
+            <div className="relative w-32 h-32 flex-shrink-0">
               <svg width="100%" height="100%" viewBox="0 0 42 42" className="transform -rotate-90">
                 {/* Background Ring */}
                 <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#F1F5F9" strokeWidth="8"></circle>
@@ -191,17 +180,17 @@ export default function DashboardSection() {
             <div className="space-y-4">
               <div className="flex items-center gap-3">
                 <div className="w-3 h-3 rounded-full bg-orange-500"></div>
-                <div className="text-sm font-semibold text-gray-500 w-24">Pending</div>
+                <div className="text-sm font-semibold text-gray-500 w-24 flex-shrink-0">Pending</div>
                 <div className="text-sm font-extrabold text-gray-900">{pending}</div>
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-                <div className="text-sm font-semibold text-gray-500 w-24">In Transit</div>
+                <div className="text-sm font-semibold text-gray-500 w-24 flex-shrink-0">In Transit</div>
                 <div className="text-sm font-extrabold text-gray-900">{inTransit}</div>
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                <div className="text-sm font-semibold text-gray-500 w-24">Delivered</div>
+                <div className="text-sm font-semibold text-gray-500 w-24 flex-shrink-0">Delivered</div>
                 <div className="text-sm font-extrabold text-gray-900">{delivered}</div>
               </div>
             </div>
@@ -209,9 +198,9 @@ export default function DashboardSection() {
         </div>
 
         {/* Performance Overview Grid */}
-        <div className="bg-white rounded-[24px] p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100">
+        <div className="bg-white rounded-[24px] p-6 sm:p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100">
           <h3 className="text-[15px] font-extrabold text-[#171A17] mb-6">Performance Overview</h3>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             
             <div className="bg-[#F0FDF4] rounded-2xl p-5 flex items-center justify-between border border-[#DCFCE7]">
               <div>
@@ -280,18 +269,22 @@ export default function DashboardSection() {
             <tbody className="divide-y divide-gray-100">
               {recentShipments.map(s => (
                 <tr key={s.id} className="hover:bg-gray-50/50 transition-colors">
-                  <td className="px-6 py-5 text-sm font-bold text-[#2563EB]">{s.booking_number}</td>
+                  <td className="px-6 py-5 text-sm font-bold text-[#2563EB] whitespace-nowrap">{s.booking_number}</td>
                   <td className="px-6 py-5 text-sm font-semibold text-gray-700">{s.user_email || s.sender_name}</td>
                   <td className="px-6 py-5 text-sm font-semibold text-gray-500">
                     {s.sender_city} <span className="text-gray-300 mx-1">→</span> {s.receiver_city || s.receiver_country}
                   </td>
-                  <td className="px-6 py-5 text-sm font-semibold text-gray-500">—</td>
+                  <td className="px-6 py-5 text-sm font-semibold text-gray-500">
+                    {s.chargeable_weight ?? s.actual_weight
+                      ? `${(s.chargeable_weight ?? s.actual_weight).toFixed(2)} kg`
+                      : '—'}
+                  </td>
                   <td className="px-6 py-5">
                     <span className={`inline-flex px-3 py-1 text-[11px] font-bold rounded-full capitalize tracking-wide ${getStatusColor(s.status)}`}>
                       {s.status.replace('_', ' ')}
                     </span>
                   </td>
-                  <td className="px-6 py-5 text-sm font-semibold text-gray-500">
+                  <td className="px-6 py-5 text-sm font-semibold text-gray-500 whitespace-nowrap">
                     {new Date(s.created_at).toLocaleDateString('en-GB')}
                   </td>
                 </tr>

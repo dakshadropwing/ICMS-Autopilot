@@ -1,43 +1,26 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { adminApi } from '@/lib/api';
-import { Calendar, RefreshCw, Printer, Package, Truck, TrendingUp, CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { adminApi, DayEndReport } from '@/lib/api';
+import { Calendar, RefreshCw, Printer, Package, Truck, TrendingUp, CheckCircle2, Clock, XCircle, AlertCircle, AlertTriangle, Banknote } from 'lucide-react';
 
 export default function DayEndReportSection() {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]); // YYYY-MM-DD
   const [loading, setLoading] = useState(false);
-  const [report, setReport] = useState({
-    total_bookings: 0,
-    picked_up: 0,
-    in_transit: 0,
-    delivered: 0,
-    pending: 0,
-    cancelled: 0,
-    total_revenue: 0,
-  });
+  const [error, setError] = useState('');
+  const [report, setReport] = useState<DayEndReport | null>(null);
 
+  // The date picker used to re-fetch the ALL-TIME overview endpoint, so every
+  // date rendered identical figures under a "Total Revenue for <date>" label,
+  // and `picked_up` was hardcoded to 0. This asks for the selected day.
   const fetchReport = async () => {
     setLoading(true);
+    setError('');
     try {
-      // For now we simulate fetching specific date data. 
-      // Replace with actual API call if you have a specific date-filtered endpoint:
-      // const data = await adminApi.getDayEndReport(date);
-      
-      const data = await adminApi.getReportsOverview(); // using overview as a fallback mock
-      
-      // We'll mock the data for visual purposes if they are 0, or just show 0 as the image
-      setReport({
-        total_bookings: data.total_shipments || 0,
-        picked_up: 0, // Mocked
-        in_transit: data.in_transit_count || 0,
-        delivered: data.delivered_count || 0,
-        pending: data.pending_count || 0,
-        cancelled: data.cancelled_count || 0,
-        total_revenue: data.total_revenue || 0,
-      });
+      setReport(await adminApi.getDayEndReport(date));
     } catch (err) {
-      console.error("Failed to load report", err);
+      setReport(null);
+      setError(err instanceof Error ? err.message : 'Failed to load the report.');
     } finally {
       setLoading(false);
     }
@@ -91,7 +74,22 @@ export default function DayEndReportSection() {
         </div>
       </div>
 
+      {error && (
+        <div className="print:hidden bg-red-50 border border-red-200 rounded-2xl p-5">
+          <div className="flex items-center gap-2 text-red-600 font-bold">
+            <AlertCircle size={20} /> {error}
+          </div>
+          <button
+            onClick={fetchReport}
+            className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 rounded-xl text-sm font-bold hover:bg-red-100 transition-colors"
+          >
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      )}
+
       {/* Main Report Card */}
+      {report && (
       <div className="bg-white rounded-2xl shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] border border-gray-100 overflow-hidden print:shadow-none print:border-none">
         {/* Card Header */}
         <div className="p-8 pb-6 flex items-center justify-between">
@@ -176,10 +174,49 @@ export default function DayEndReportSection() {
           </div>
         </div>
 
+        {/* Cash reconciliation (spec 7.3: cash must be reconciled daily) */}
+        <div className="grid grid-cols-3 border-b border-gray-100">
+          <div className="p-8 border-r border-gray-100 flex items-center gap-4">
+            <div className="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center text-orange-500">
+              <AlertTriangle size={20} strokeWidth={2.5} />
+            </div>
+            <div>
+              <div className="text-3xl font-extrabold text-[#171A17]">{report.ndr}</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Failed Attempts</div>
+            </div>
+          </div>
+          <div className="p-8 border-r border-gray-100 flex items-center gap-4">
+            <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center text-green-600">
+              <Banknote size={20} strokeWidth={2.5} />
+            </div>
+            <div>
+              <div className="text-3xl font-extrabold text-[#171A17]">
+                ₹{report.cash_collected.toLocaleString('en-IN')}
+              </div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Cash Collected</div>
+            </div>
+          </div>
+          <div className="p-8 flex items-center gap-4">
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+              report.cash_unreconciled > 0 ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-400'
+            }`}>
+              <Clock size={20} strokeWidth={2.5} />
+            </div>
+            <div>
+              <div className={`text-3xl font-extrabold ${
+                report.cash_unreconciled > 0 ? 'text-red-600' : 'text-[#171A17]'
+              }`}>
+                ₹{report.cash_unreconciled.toLocaleString('en-IN')}
+              </div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Unreconciled</div>
+            </div>
+          </div>
+        </div>
+
         {/* Revenue Banner */}
         <div className="bg-[#EEF2FF] px-8 py-5 flex items-center justify-between border-b border-gray-100">
           <div className="text-sm font-bold text-[#2563EB]">
-            Total Revenue for {date}
+            Booked Revenue for {date}
           </div>
           <div className="text-2xl font-extrabold text-[#2563EB]">
             ₹{report.total_revenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -201,6 +238,7 @@ export default function DayEndReportSection() {
           <div>Confidential — Internal Use Only</div>
         </div>
       </div>
+      )}
     </div>
   );
 }

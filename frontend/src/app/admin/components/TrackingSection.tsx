@@ -1,29 +1,40 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { trackingApi, ShipmentOut } from '@/lib/api';
 import { Search, Loader2, MapPin, Package, CheckCircle, AlertTriangle } from 'lucide-react';
 
-export default function TrackingSection() {
-  const [awb, setAwb] = useState('');
+export default function TrackingSection({ initialQuery = '' }: { initialQuery?: string }) {
+  const [awb, setAwb] = useState(initialQuery);
   const [shipment, setShipment] = useState<ShipmentOut | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!awb.trim()) return;
+  const runSearch = useCallback(async (query: string) => {
+    if (!query.trim()) return;
     setLoading(true);
     setError('');
     setShipment(null);
     try {
-      const data = await trackingApi.get(awb.trim());
-      setShipment(data);
-    } catch (err: any) {
-      setError(err.message || 'Tracking information not found.');
+      setShipment(await trackingApi.get(query.trim()));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Tracking information not found.');
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  // The admin header has a search box that routes here; run its query on
+  // arrival so the user does not have to retype what they just entered.
+  useEffect(() => {
+    if (!initialQuery) return;
+    setAwb(initialQuery);
+    runSearch(initialQuery);
+  }, [initialQuery, runSearch]);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    runSearch(awb);
   };
 
   return (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -9,9 +9,16 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Loader2, ArrowRight, ShieldCheck, Mail, Lock } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 
+// Field staff have no place in /dashboard (customer view) or /admin (which
+// gates them out), so they land on the rider portal instead.
+const FIELD_ROLES = ['pickup_executive', 'driver'];
+
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const router = useRouter();
+  // Only redirect off the back of THIS page's submit -- an already-signed-in
+  // visitor should still see the form, as before.
+  const justLoggedIn = useRef(false);
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
@@ -25,7 +32,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(form);
-      router.push('/dashboard');
+      justLoggedIn.current = true;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Login failed';
       setError(msg);
@@ -34,6 +41,13 @@ export default function LoginPage() {
       setLoading(false);
     }
   }, [form, login, router]);
+
+  // `user` is only populated once AuthContext has fetched the profile, which
+  // is after handleSubmit's closure has already run -- hence the effect.
+  useEffect(() => {
+    if (!justLoggedIn.current || !user) return;
+    router.push(FIELD_ROLES.includes(user.role) ? '/delivery' : '/dashboard');
+  }, [user, router]);
 
   const isLocked = error.toLowerCase().includes('locked') || error.toLowerCase().includes('429');
 

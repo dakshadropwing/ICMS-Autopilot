@@ -36,7 +36,8 @@ export default function NavbarClient() {
   const isAdmin = ADMIN_ROLES.includes(user?.role ?? '');
 
   // Hide the global Navbar on admin pages since they have their own dedicated layout
-  if (pathname.startsWith('/admin')) {
+  // The field portal likewise has its own header and bottom tab bar.
+  if (pathname.startsWith('/admin') || pathname.startsWith('/delivery')) {
     return null;
   }
 

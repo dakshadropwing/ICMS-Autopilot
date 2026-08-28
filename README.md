@@ -92,13 +92,32 @@ Log in at **http://localhost:3000/login** using `admin@uniex.in` / `admin123` to
 
 ---
 
-### 5. Run the End-to-End Verification Demo
-To simulate and test the complete 9-stage shipment lifecycle programmatically:
+### 5. Run the Test Suite
 ```bash
-cd backend
-python demo_e2e_flow.py
+cd backend && python -m pytest tests/ -q
 ```
-*Outputs a live test booking (`#ICMS-...`), allocates an AWB (`AWB-...`), creates a Razorpay order, renders both PDF documents, records all 11 milestone tracking events, and calculates the final P&L margin.*
+Each test gets its own throwaway SQLite database built from the real Alembic
+migrations, so the suite also proves the migration chain works.
+`tests/test_e2e_workflow.py` drives the whole lifecycle **over HTTP as each
+persona** — rate, book, pay, AWB, ops pipeline, run sheet, cash OTP, POD, NDR,
+release gate, day-end report — and asserts RBAC on every field endpoint.
+
+> `test_pricing.py` and `test_security.py` **skip** (39 tests) unless the
+> "EX MUM" rate workbook is present locally. `test_e2e_workflow.py` seeds its own
+> deterministic lane and always runs.
+
+### 6. Run the Narrated Lifecycle Demo
+```bash
+cd backend && DATABASE_URL="sqlite:///./demo.db" python demo_e2e_flow.py
+```
+*Prints a live test booking (`#ICMS-...`), allocates an AWB, creates a Razorpay
+order, renders both PDFs, records 11 milestones and computes the P&L margin.*
+
+> This calls the **service layer directly** — no routing, request validation or
+> RBAC is exercised, and its "POD VERIFICATION" step only counts tracking events:
+> it sets `status = "delivered"` by hand rather than calling the POD endpoint.
+> Use it as a readable walkthrough; use the test suite for verification.
+> **Set `DATABASE_URL`** or it writes into whatever database is configured.
 
 ---
 
@@ -174,13 +193,30 @@ flowchart LR
 
 ---
 
-## 🛵 Pickup Executive & Field Operations Portal
+## 🛵 Delivery Executive Portal (`/delivery`)
 
-Field riders and pickup executives (`pickup_executive`, `driver` roles) have dedicated operational workflows:
-- **Route Run Sheet**: View assigned pending pickups with sender contact, one-click phone call, WhatsApp trigger, and Google Maps location links.
-- **Cash-on-Pickup OTP Verification**: Secure cash collection by validating customer SMS/WhatsApp OTP (`POST /api/shipments/{id}/verify-cash-otp`).
-- **On-site NDR Exception Logging**: Record failed pickup reasons and set customer re-attempt dates.
-- **Central Hub Handover**: Inward scan upon return to the central sorting hub (`received_hub`).
+Mobile-first field portal for `pickup_executive` and `driver` roles. Signing in
+with either role routes straight to `/delivery`; `operations` and `superadmin`
+may also open it to see exactly what riders see.
+
+- **Route Run Sheet**: Three tabs — Pickups, Hub Handover, Deliveries — with
+  one-tap call, WhatsApp and Google Maps per job. Contact details flip to the
+  consignee on the delivery leg.
+- **Cash-on-Pickup OTP Verification**: `POST /api/shipments/{id}/verify-cash-otp`.
+  An uncollected cash booking **blocks** "Mark picked up" until the money is
+  taken, so cash cannot enter the network unaccounted (spec 7.3).
+- **Proof of Delivery**: Receiver name/phone/relationship, drawn signature,
+  camera photo and a GPS fix. Location is best-effort — a device that refuses
+  permission records `FALLBACK_MANUAL` and delivery is never blocked.
+- **On-site NDR Exception Logging**: The eight reasons and six actions from
+  spec 5.7. A failed *pickup* stays on the pickup leg; only a shipment that was
+  actually collected moves to the delivery leg.
+- **Central Hub Handover**: Inward scan on return to the hub (`received_hub`).
+
+> **Run sheet scope.** `shipments` has no `assigned_executive_id` column, so the
+> run sheet is **branch-wide** — every field user sees the same shared pool.
+> Per-rider filtering requires that column first. Cash *collected* is per-rider
+> (`CashTransaction.collector_id`).
 
 ---
 
@@ -193,7 +229,7 @@ Field riders and pickup executives (`pickup_executive`, `driver` roles) have ded
 | **`operations`** | Shipments status updates, AWB generation, Pickup management, Hub inward scan, Carrier allocations, Support tickets. |
 | **`finance`** | Razorpay transactions, Payment reference audit, Day-end cash reconciliation, Revenue & Margin reports. |
 | **`crm`** | Customer directory, KYC verification, Customer support ticket resolution. |
-| **`pickup_executive`** / **`driver`** | Assigned pickup run sheets, Cash OTP verification, On-site NDR logging, POD recording. |
+| **`pickup_executive`** / **`driver`** | `/delivery` field portal: run sheet (pickup / handover / delivery), Cash OTP verification, On-site NDR logging, POD capture with signature + GPS. |
 
 ---
 
@@ -213,6 +249,8 @@ Uniex/
 │       │   ├── dashboard/        /dashboard — Customer shipments & KYC upload
 │       │   ├── admin/            /admin — Role-based operations & executive suite
 │       │   │   └── components/   Section components (Payments, Invoices, Tracking, etc.)
+│       │   ├── delivery/         /delivery — Mobile-first delivery executive portal
+│       │   │   └── components/   RunSheetSection, PodSheet, ExceptionSheet
 │       │   ├── login/            /login — JWT authentication
 │       │   ├── register/         /register — Account creation with OTP verification
 │       │   ├── faq/              /faq — Searchable FAQ accordion
@@ -232,16 +270,19 @@ Uniex/
 │   │   │   ├── payments.py       Razorpay order creation & signature verification
 │   │   │   ├── documents.py      PDF streaming endpoints (AWB & Invoice)
 │   │   │   ├── fulfilment.py     POD, NDR exception logging & Cash-on-Pickup OTP
+│   │   │   ├── field.py          Delivery executive run sheet & day counters
 │   │   │   ├── kyc.py            Multipart KYC file uploads & compliance approval
 │   │   │   ├── support.py        Customer support tickets & staff response threads
 │   │   │   ├── coupons.py        Promo code validation & redemption engine
 │   │   │   └── admin.py          Staff management, stats, pickup assignment
-│   │   ├── core/                 Security, JWT configuration, dependency injection
+│   │   ├── core/                 Security, JWT config, dependency injection, IST day boundaries
 │   │   ├── models/               SQLAlchemy ORM models
 │   │   ├── schemas/              Pydantic v2 DTO schemas
 │   │   └── services/             Pricing engine, Document PDF service, Payment service, Notifications
 │   ├── import_rate_cards.py      Seeder for 9 destination lanes & 44 country rate slabs
-│   ├── demo_e2e_flow.py          Complete end-to-end trial verification demo script
+│   ├── demo_e2e_flow.py          Narrated demo of the lifecycle (service layer, not HTTP)
+│   ├── tests/
+│   │   └── test_e2e_workflow.py  E2E lifecycle over HTTP incl. field portal & RBAC
 │   └── sync_sqlite.py            Schema migration & column synchronizer for SQLite
 │
 ├── README.md                     Full project technical and operational documentation
@@ -279,9 +320,20 @@ Uniex/
 - `POST /api/kyc/upload`: Upload multipart identity/business verification documents.
 
 ### 🚚 Fulfillment, POD & Cash (`/api/shipments`)
+- `POST /api/shipments/{id}/cash-otp`: **Operations** issues the confirmation code to the *customer*. The rider must obtain it from them — it is never shown in the rider app.
 - `POST /api/shipments/{id}/verify-cash-otp`: Verify customer cash OTP and record collected cash.
-- `POST /api/shipments/{id}/ndr`: Log failed pickup/delivery report with reason and reschedule date.
-- `POST /api/shipments/{id}/pod`: Record proof of delivery with receiver signature and timestamp.
+- `POST /api/shipments/{id}/ndr`: Log a failed attempt — eight reasons, six actions (spec 5.7).
+- `POST /api/shipments/{id}/pod`: Record proof of delivery with receiver signature, GPS and timestamp. Write-once; a second POST returns `409`.
+- `GET /api/shipments/{id}/release-gate`: Six-condition release status.
+
+### 🛵 Field Executive Run Sheet (`/api/field`)
+Roles: `pickup_executive`, `driver`, `operations`, `superadmin`.
+- `GET /api/field/run-sheet`: Branch-wide jobs bucketed into `pickups`, `handovers` and `deliveries`, each flattened with the contact details **for that leg**, cash status, POD status and NDR history.
+- `GET /api/field/summary`: Day counters — pending jobs, cash to collect, cash collected by the signed-in rider, delivered today, NDRs open.
+
+### 📊 Admin Reports (`/api/admin/reports`)
+- `GET /api/admin/reports/overview`: Dashboard KPIs, including `total_users` / `active_users`.
+- `GET /api/admin/reports/day-end?date=YYYY-MM-DD`: Summary for **one IST calendar day**. `total_bookings` / `total_revenue` count shipments *created* that day; `picked_up` / `in_transit` / `delivered` / `cancelled` / `ndr` count shipments that *entered* that status that day; plus `cash_collected` and `cash_unreconciled` for the daily cash reconciliation spec 7.3 requires.
 
 ---
 

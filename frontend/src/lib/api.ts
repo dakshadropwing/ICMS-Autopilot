@@ -76,6 +76,23 @@ export const authApi = {
   login: (data: LoginPayload) =>
     request<TokenResponse>('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   me: () => request<UserOut>('/api/auth/me'),
+  changePassword: (data: { current_password: string; new_password: string }) =>
+    request<void>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+};
+
+export interface ProfileUpdate {
+  full_name?: string | null;
+  phone?: string | null;
+  tracking_alerts?: boolean;
+}
+
+export const usersApi = {
+  me: () => request<UserOut>('/api/users/me'),
+  updateMe: (data: ProfileUpdate) =>
+    request<UserOut>('/api/users/me', { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
 // ---- Users ----
@@ -87,6 +104,7 @@ export interface UserOut {
   role: string;
   is_active: boolean;
   is_verified: boolean;
+  tracking_alerts?: boolean;
   created_at: string;
 }
 
@@ -192,6 +210,15 @@ export interface ShipmentOut {
   awb_number: string | null;
   pickup_date: string | null;
   pickup_slot: string | null;
+
+  // The API has always returned these (backend ShipmentOut); the interface
+  // just never declared them, which broke `next build` on PaymentsSection.
+  payment_mode: string | null;
+  payment_status: string | null;
+  payment_id: string | null;
+  payment_reference: string | null;
+  razorpay_order_id: string | null;
+
   created_at: string;
   updated_at: string;
   tracking_events: TrackingEvent[];
@@ -293,9 +320,43 @@ export const adminApi = {
     request<UserOut[]>(`/api/admin/users?skip=${skip}&limit=${limit}`),
   getAddresses: (skip = 0, limit = 100) =>
     request<SavedAddress[]>(`/api/admin/addresses?skip=${skip}&limit=${limit}`),
-  getReportsOverview: () => 
-    request<any>('/api/admin/reports/overview'),
+  getReportsOverview: () =>
+    request<ReportsOverview>('/api/admin/reports/overview'),
+  getDayEndReport: (date: string) =>
+    request<DayEndReport>(`/api/admin/reports/day-end?date=${encodeURIComponent(date)}`),
 };
+
+export interface ReportsOverview {
+  total_revenue: number;
+  monthly_revenue: number;
+  total_shipments: number;
+  monthly_shipments: number;
+  pending_count: number;
+  in_transit_count: number;
+  delivered_count: number;
+  cancelled_count: number;
+  total_users: number;
+  active_users: number;
+  top_countries: { country: string; count: number }[];
+  revenue_by_status: { status: string; revenue: number }[];
+}
+
+/** One IST calendar day. Bookings/revenue are shipments CREATED that day;
+ *  the movement counts are shipments that ENTERED that status that day. */
+export interface DayEndReport {
+  date: string;
+  total_bookings: number;
+  /** Of that day's bookings, how many are still uncollected (as of now). */
+  pending: number;
+  total_revenue: number;
+  picked_up: number;
+  in_transit: number;
+  delivered: number;
+  cancelled: number;
+  ndr: number;
+  cash_collected: number;
+  cash_unreconciled: number;
+}
 
 // ---- Payments ----
 export interface CreateOrderResponse {
@@ -554,3 +615,198 @@ export const pricingAdminApi = {
 };
 
 
+
+// ---- Field Executive (delivery executive portal) ----
+
+export type RunSheetLeg = 'pickup' | 'handover' | 'delivery';
+
+export interface RunSheetJob {
+  id: number;
+  booking_number: string;
+  awb_number: string | null;
+  status: string;
+  leg: RunSheetLeg;
+
+  contact_name: string;
+  contact_phone: string | null;
+  address: string | null;
+  city: string | null;
+  pincode: string | null;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  counterparty_name: string | null;
+
+  pickup_date: string | null;
+  pickup_slot: string | null;
+  actual_weight: number | null;
+  chargeable_weight: number | null;
+  category: string | null;
+  special_instructions: string | null;
+
+  is_cash: boolean;
+  amount_due: number | null;
+  is_cash_collected: boolean;
+  currency: string;
+
+  payment_mode: string | null;
+  payment_status: string | null;
+
+  is_pod_recorded: boolean;
+  ndr_attempts: number;
+  last_ndr_reason: string | null;
+  rescheduled_date: string | null;
+
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface RunSheet {
+  pickups: RunSheetJob[];
+  handovers: RunSheetJob[];
+  deliveries: RunSheetJob[];
+  generated_at: string;
+}
+
+export interface FieldSummary {
+  pending_pickups: number;
+  awaiting_handover: number;
+  pending_deliveries: number;
+  cash_to_collect: number;
+  cash_collected_today: number;
+  delivered_today: number;
+  ndr_open: number;
+}
+
+export interface PodPayload {
+  receiver_name: string;
+  receiver_phone?: string | null;
+  receiver_relationship?: string | null;
+  signature_url?: string | null;
+  photo_url?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  vendor_name?: string | null;
+  remarks?: string | null;
+}
+
+export interface PodOut {
+  shipment_id: number;
+  awb_number: string | null;
+  receiver_name: string;
+  receiver_phone: string | null;
+  receiver_relationship: string | null;
+  signature_url: string | null;
+  photo_url: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  gps_status: string;
+  remarks: string | null;
+  delivered_at: string;
+}
+
+// Mirrors NdrReason in backend/app/models/delivery.py — the eight reasons in spec 5.7.
+export const NDR_REASONS = [
+  'customer_unavailable',
+  'wrong_address',
+  'phone_unreachable',
+  'customer_refused',
+  'payment_issue',
+  'customs_issue',
+  'restricted_item',
+  'other',
+] as const;
+export type NdrReason = (typeof NDR_REASONS)[number];
+
+// Mirrors NdrAction — the six actions in spec 5.7.
+export const NDR_ACTIONS = [
+  'retry_delivery',
+  'contact_customer',
+  'reschedule',
+  'hold',
+  'return_to_origin',
+  'escalate',
+] as const;
+export type NdrAction = (typeof NDR_ACTIONS)[number];
+
+export interface NdrPayload {
+  reason: NdrReason;
+  action_taken: NdrAction;
+  location?: string | null;
+  rider_remarks?: string | null;
+  vendor_name?: string | null;
+  rescheduled_date?: string | null;
+}
+
+export interface NdrOut {
+  id: number;
+  shipment_id: number;
+  awb_number: string | null;
+  attempt_number: number;
+  reason: string;
+  action_taken: string;
+  location: string | null;
+  rider_remarks: string | null;
+  rescheduled_date: string | null;
+  logged_at: string;
+}
+
+export interface CashOtpPayload {
+  otp: string;
+  amount?: number | null;
+  branch?: string | null;
+  receipt_number?: string | null;
+  remarks?: string | null;
+}
+
+export interface CashTxnOut {
+  id: number;
+  transaction_ref: string;
+  shipment_id: number;
+  booking_number: string | null;
+  amount: number;
+  is_otp_verified: boolean;
+  is_reconciled: boolean;
+  collected_at: string;
+}
+
+// The shared StatusUpdate omits title/source, which the backend StatusUpdate
+// schema does accept and which the portal uses to stamp events as rider-sourced.
+export interface FieldStatusUpdate {
+  status: string;
+  title?: string;
+  description?: string;
+  location?: string;
+  source?: string;
+}
+
+export const fieldApi = {
+  runSheet: (limit = 100) => request<RunSheet>(`/api/field/run-sheet?limit=${limit}`),
+  summary: () => request<FieldSummary>('/api/field/summary'),
+
+  setStatus: (id: number, data: FieldStatusUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  recordPod: (id: number, data: PodPayload) =>
+    request<PodOut>(`/api/shipments/${id}/pod`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getPod: (id: number) => request<PodOut>(`/api/shipments/${id}/pod`),
+
+  logNdr: (id: number, data: NdrPayload) =>
+    request<NdrOut>(`/api/shipments/${id}/ndr`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  listNdr: (id: number) => request<NdrOut[]>(`/api/shipments/${id}/ndr`),
+
+  verifyCashOtp: (id: number, data: CashOtpPayload) =>
+    request<CashTxnOut>(`/api/shipments/${id}/verify-cash-otp`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+};

@@ -13,6 +13,8 @@ interface AuthContextValue extends AuthState {
   login: (data: LoginPayload) => Promise<void>;
   register: (data: RegisterPayload) => Promise<void>;
   logout: () => void;
+  /** Re-fetch the signed-in user, e.g. after they edit their own profile. */
+  refreshUser: () => Promise<void>;
   isLoggedIn: boolean;
 }
 
@@ -51,13 +53,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await applyToken(res.access_token);
   };
 
+  const refreshUser = useCallback(async () => {
+    if (!localStorage.getItem('icms_token')) return;
+    try {
+      const user = await authApi.me();
+      setState(s => ({ ...s, user }));
+    } catch {
+      // A failed refresh should not sign the user out mid-edit; the next
+      // authenticated request will surface the real problem.
+    }
+  }, []);
+
   const logout = () => {
     localStorage.removeItem('icms_token');
     setState({ user: null, token: null, loading: false });
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, login, register, logout, isLoggedIn: !!state.user }}>
+    <AuthContext.Provider value={{ ...state, login, register, logout, refreshUser, isLoggedIn: !!state.user }}>
       {children}
     </AuthContext.Provider>
   );

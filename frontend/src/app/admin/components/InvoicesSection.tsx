@@ -82,7 +82,7 @@ export default function InvoicesSection() {
               <tbody className="divide-y divide-gray-100">
                 {filtered.map(s => (
                   <tr key={s.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 font-bold text-blue-600">{s.booking_number}</td>
+                    <td className="px-6 py-4 font-bold text-blue-600 whitespace-nowrap">{s.booking_number}</td>
                     <td className="px-6 py-4">
                       <div className="font-bold text-gray-900">{s.sender_name}</div>
                       <div className="text-xs text-gray-500">{s.user_email || 'Guest'}</div>
