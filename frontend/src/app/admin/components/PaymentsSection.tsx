@@ -62,13 +62,15 @@ export default function PaymentsSection() {
                   <th className="px-6 py-4">Booking #</th>
                   <th className="px-6 py-4">Customer</th>
                   <th className="px-6 py-4">Date</th>
+                  <th className="px-6 py-4">Transaction / Ref</th>
+                  <th className="px-6 py-4">Mode</th>
                   <th className="px-6 py-4">Amount</th>
                   <th className="px-6 py-4">Payment Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filtered.map(s => {
-                  const isPaid = !['pending', 'cancelled'].includes(s.status);
+                  const isPaid = s.payment_status === 'paid' || s.payment_status === 'success' || (!['pending', 'cancelled'].includes(s.status) && s.payment_status !== 'failed');
                   return (
                     <tr key={s.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 font-bold text-blue-600">{s.booking_number}</td>
@@ -79,6 +81,12 @@ export default function PaymentsSection() {
                       <td className="px-6 py-4 text-gray-500 text-xs font-medium">
                         {new Date(s.created_at).toLocaleDateString()}
                       </td>
+                      <td className="px-6 py-4 text-xs font-mono text-gray-600">
+                        {s.payment_id || s.razorpay_order_id || s.payment_reference || '—'}
+                      </td>
+                      <td className="px-6 py-4 text-xs font-medium uppercase text-gray-500">
+                        {s.payment_mode ? s.payment_mode.replace('_', ' ') : 'Online'}
+                      </td>
                       <td className="px-6 py-4 font-bold text-gray-900">
                         ₹{(s.total_price || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </td>
@@ -87,7 +95,7 @@ export default function PaymentsSection() {
                           isPaid ? 'bg-green-50 text-green-700' : 'bg-orange-50 text-orange-700'
                         }`}>
                           {isPaid ? <CheckCircle size={14} /> : <Clock size={14} />}
-                          {isPaid ? 'Paid' : 'Pending'}
+                          {isPaid ? 'Paid' : (s.payment_status ? s.payment_status.toUpperCase() : 'Pending')}
                         </div>
                       </td>
                     </tr>
@@ -95,7 +103,7 @@ export default function PaymentsSection() {
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-gray-500">No payments found</td>
+                    <td colSpan={7} className="px-6 py-8 text-center text-gray-500">No payments found</td>
                   </tr>
                 )}
               </tbody>

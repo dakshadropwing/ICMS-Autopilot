@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, Suspense, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, Package, Clock, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { motion, AnimatePresence } from 'framer-motion';
-import { addressesApi, AddressOut, couponsApi, CouponValidateResponse } from '@/lib/api';
+import { addressesApi, AddressOut, couponsApi, CouponValidateResponse, shipmentsApi, pricingApi } from '@/lib/api';
 import { Tag } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -98,39 +98,31 @@ function OrderSummary({ country, courier, itemType, total, days }: {
             disabled={validating || !promoCode.trim()}
             className="px-3 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all"
           >
-            {validating ? '...' : 'Apply'}
+            {validating ? <Loader2 size={14} className="animate-spin" /> : 'Apply'}
           </button>
         </form>
+        {promoError && <p className="text-xs text-red-600 font-semibold mt-2">{promoError}</p>}
         {discountInfo?.valid && (
           <p className="text-xs text-[#2C6E35] font-semibold mt-2">
-            ✓ {discountInfo.message}
-          </p>
-        )}
-        {promoError && (
-          <p className="text-xs text-red-600 font-semibold mt-2">
-            ✕ {promoError}
+            🎉 {discountInfo.message} (-₹{discountInfo.discount_amount.toLocaleString('en-IN')})
           </p>
         )}
       </div>
 
-      <div className="border-t-2 border-dashed border-gray-100 pt-5 space-y-3">
-        <div className="flex justify-between text-sm font-bold text-[#6B716B]">
-          <span>Shipping charge</span>
-          <span className="text-[#171A17]">
-            ₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-          </span>
+      <div className="space-y-3 pt-2">
+        <div className="flex justify-between text-sm">
+          <span className="text-[#565C56]">Shipping charge</span>
+          <span className="font-bold text-[#171A17]">₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
         </div>
         {discountInfo?.valid && (
-          <div className="flex justify-between text-sm font-bold text-[#2C6E35]">
-            <span>Promo Discount ({discountInfo.code})</span>
-            <span>- ₹{discountInfo.discount_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+          <div className="flex justify-between text-sm text-[#2C6E35] font-semibold">
+            <span>Discount ({discountInfo.code})</span>
+            <span>-₹{discountInfo.discount_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
           </div>
         )}
-        <div className="flex justify-between items-center pt-3 border-t-2 border-dashed border-gray-100">
-          <span className="text-sm font-bold text-[#171A17] uppercase tracking-wider">Total Payable</span>
-          <span className="text-2xl font-bold text-[#2C6E35]">
-            ₹{payable.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-          </span>
+        <div className="flex justify-between text-lg font-bold border-t border-gray-100 pt-4">
+          <span className="text-[#171A17]">TOTAL PAYABLE</span>
+          <span className="text-[#2C6E35]">₹{payable.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
         </div>
       </div>
 
@@ -243,9 +235,31 @@ function BookContent() {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [totalPrice, setTotalPrice] = useState<number>(totalParam);
+  const [days, setDays] = useState<string>(daysParam);
 
   // Saved addresses list
   const [savedAddresses, setSavedAddresses] = useState<AddressOut[]>([]);
+
+  useEffect(() => {
+    if (totalParam > 0) {
+      setTotalPrice(totalParam);
+      setDays(daysParam);
+      return;
+    }
+    // Calculate live quote if price was not passed in URL
+    pricingApi.calculate({
+      destination_country: countryParam,
+      actual_weight: weightParam || 2,
+      category: itemTypeParam || 'Document & Parcels',
+    }).then(res => {
+      if (res.options && res.options.length > 0) {
+        const found = res.options.find(o => o.courier_name.toLowerCase() === courierParam.toLowerCase()) || res.options[0];
+        setTotalPrice(found.total);
+        setDays(found.estimated_days);
+      }
+    }).catch(() => {});
+  }, [countryParam, weightParam, courierParam, itemTypeParam, totalParam, daysParam]);
 
   const [sender, setSender] = useState({
     full_name: user?.full_name || '',
@@ -286,34 +300,31 @@ function BookContent() {
   const handlePayAndBook = async () => {
     setSubmitting(true); setError('');
     try {
-      const token = localStorage.getItem('icms_token');
-      const basePriceParam = parseFloat(params.get('base_price') ?? '0') || undefined;
-      const fuelParam = parseFloat(params.get('fuel') ?? '0') || undefined;
-      const gstParam = parseFloat(params.get('gst') ?? '0') || undefined;
-
-      const res = await fetch(`${API_URL}/api/shipments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({
-          sender_name: sender.full_name, sender_phone: sender.phone, sender_email: sender.email,
-          sender_address: `${sender.address1}${sender.address2 ? ', ' + sender.address2 : ''}`,
-          sender_pincode: sender.pincode, sender_city: sender.city || 'Chennai',
-          sender_state: sender.state || 'Tamil Nadu',
-          receiver_name: receiver.full_name, receiver_phone: receiver.phone,
-          receiver_address: `${receiver.address}, ${receiver.city}`,
-          receiver_city: receiver.city, receiver_country: countryParam,
-          actual_weight: weightParam, category: itemTypeParam || 'Document & Parcels',
-          courier_name: courierParam, service_name: serviceParam,
-          base_price: basePriceParam, fuel_surcharge: fuelParam, gst: gstParam,
-          total_price: totalParam, pickup_date: sender.pickup_date, pickup_slot: sender.pickup_slot,
-        }),
+      const data = await shipmentsApi.create({
+        sender_name: sender.full_name,
+        sender_phone: sender.phone,
+        sender_email: sender.email,
+        sender_address: `${sender.address1}${sender.address2 ? ', ' + sender.address2 : ''}`,
+        sender_pincode: sender.pincode,
+        sender_city: sender.city || 'Chennai',
+        sender_state: sender.state || 'Tamil Nadu',
+        receiver_name: receiver.full_name,
+        receiver_phone: receiver.phone,
+        receiver_address: `${receiver.address}, ${receiver.city}`,
+        receiver_city: receiver.city,
+        receiver_country: countryParam,
+        actual_weight: weightParam || 2,
+        category: itemTypeParam || 'Document & Parcels',
+        courier_name: courierParam,
+        service_name: serviceParam || undefined,
+        total_price: totalPrice,
+        pickup_date: sender.pickup_date,
+        pickup_slot: sender.pickup_slot,
       });
-      if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Booking failed'); }
-      const data = await res.json();
-      // Redirect to payment page — Razorpay checkout (or mock in dev)
+      // Redirect to payment page — Razorpay checkout
       router.push(`/pay/${data.id}`);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Booking failed');
+    } catch (e: any) {
+      setError(e.message || 'Booking failed');
     } finally { setSubmitting(false); }
   };
 
@@ -324,7 +335,7 @@ function BookContent() {
       className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl mt-4"
     >
       {submitting ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
-      {submitting ? 'Processing Secure Payment…' : `Confirm & Pay ₹${totalParam.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+      {submitting ? 'Creating Booking & Opening Payment…' : `Confirm & Pay ₹${(totalPrice || totalParam).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
     </button>
   );
 
@@ -636,8 +647,8 @@ function BookContent() {
               country={countryParam}
               courier={courierParam}
               itemType={itemTypeParam || planParam}
-              total={totalParam}
-              days={daysParam}
+              total={totalPrice || totalParam}
+              days={days || daysParam}
             />
           </div>
         </div>

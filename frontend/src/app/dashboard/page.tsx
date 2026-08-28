@@ -444,6 +444,7 @@ function KYCSection() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [selectedType, setSelectedType] = useState<string>('aadhaar');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileData, setFileData] = useState<string>('');
   const [fileName, setFileName] = useState<string>('');
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -465,7 +466,8 @@ function KYCSection() {
   }, [loadKYCData]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const file = e.target.files?.[0] || null;
+    setSelectedFile(file);
     if (!file) return;
     setFileName(file.name);
     const reader = new FileReader();
@@ -477,20 +479,23 @@ function KYCSection() {
 
   const handleUploadSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!fileData) {
+    if (!selectedFile && !fileData) {
       setMsg({ type: 'error', text: 'Please select a document file to upload.' });
       return;
     }
     setUploading(true);
     setMsg(null);
     try {
+      const docType = selectedType === 'gst_iec' ? 'gst_certificate' : selectedType;
       await kycApi.upload({
-        doc_type: selectedType,
+        doc_type: docType,
+        file: selectedFile,
         file_url: fileData,
-        file_name: fileName || `${selectedType}_doc`,
+        file_name: fileName || `${docType}_doc`,
       });
       setMsg({ type: 'success', text: 'KYC Document submitted successfully for verification!' });
       setShowUploadModal(false);
+      setSelectedFile(null);
       setFileData('');
       setFileName('');
       loadKYCData();

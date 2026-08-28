@@ -211,8 +211,17 @@ def _usa(wb):
 EUROPE_LANES = {"EU-Z1": "ZONE 1", "EU-Z2": "ZONE 2", "EU-Z3": "ZONE 3"}
 
 
-def run(path):
-    wb = openpyxl.load_workbook(path, data_only=True)
+def run(path=None):
+    wb = None
+    if path and os.path.exists(path):
+        try:
+            wb = openpyxl.load_workbook(path, data_only=True)
+            print("Loaded rate card workbook.")
+        except Exception as e:
+            print(f"Could not open workbook: {e}. Falling back to default app matrix.")
+    else:
+        print("Seeding rate cards from default app matrix.")
+
     db = SessionLocal()
     now = datetime.datetime.utcnow()
 
@@ -238,16 +247,16 @@ def run(path):
                     db.add(LaneCountry(country_name=country, lane_code=code))
         db.commit()
 
-        europe = _europe(wb)
+        europe = _europe(wb) if wb else {}
         extractors = {"GB": _uk, "NZ": _newzealand, "AU": _australia,
-                      "CA": _canada, "US": _usa}
+                      "CA": _canada, "US": _usa} if wb else {}
         totals = {}
 
         for code, _n, _c, _s, _t, default_zone in LANES:
             by_zone = {}
-            if code in extractors:
+            if wb and code in extractors:
                 by_zone = extractors[code](wb)
-            elif code in EUROPE_LANES:
+            elif wb and code in EUROPE_LANES:
                 zone = EUROPE_LANES[code]
                 by_zone = {zone: europe.get(zone, [])}
 

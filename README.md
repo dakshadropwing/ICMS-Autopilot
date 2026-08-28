@@ -300,11 +300,77 @@ Example: ICMS-20260826-4731
 ```
 chargeable_weight  = max(actual_weight, length × width × height ÷ 5000)
 base_rate          = chargeable_weight × per_kg_rate × zone_multiplier
-fuel_surcharge     = base_rate × 0.18
-subtotal           = base_rate + fuel_surcharge
+protected_price    = max(base_rate + 22%, base_rate + 1200, base_rate + 150 × chargeable_weight)
+fuel_surcharge     = protected_price × 0.18
+subtotal           = protected_price + fuel_surcharge
 gst                = subtotal × 0.18
 total              = subtotal + gst
 ```
+
+---
+
+## Complete End-to-End Workflow & Modules
+
+The platform implements the complete 9-stage international courier lifecycle:
+
+1. **Rate Engine & Price Protection** (`/api/pricing/calculate`, `/customise`):
+   - Computes dimensional volumetric weight ($L \times W \times H / 5000$) vs. actual weight.
+   - Enforces the protected minimum margin rule across 9 international destination zones (USA, UK, Europe Zones 1–3, Canada, Australia, New Zealand, UAE).
+   - Dynamically calculates base freight, 18% fuel surcharge, and 18% GST.
+
+2. **Booking & Scheduled Pickup Automation** (`/book`, `POST /api/shipments`):
+   - 3-step booking flow (Sender details, Consignee address, Scheduled pickup date and slot).
+   - Generates unique `ICMS-YYYYMMDD-XXXX` tracking booking numbers.
+
+3. **Razorpay Payment Gateway Integration** (`POST /api/payments/create-order`, `POST /api/payments/verify`):
+   - Direct integration with Razorpay Checkout for UPI, Cards, and NetBanking.
+   - Server-side cryptographic HMAC-SHA256 signature verification to mark payments as `PAID`.
+   - Real-time transaction and reference ID auditing under Admin → Payments.
+
+4. **Automated AWB & Customs Commercial Invoice Generation** (`/api/documents/shipments/{id}/awb`, `.../invoice`):
+   - **AWB Label PDF**: A6 landscape shipping label with barcode, routing codes, and package weights.
+   - **Commercial Customs Invoice PDF**: Itemized customs description, declared values, HS codes, and tax breakdown.
+
+5. **Operations Pipeline & Carrier Linehaul**:
+   - 11 milestone event transitions: `booked` → `pickup_assigned` → `picked_up` → `received_hub` → `weight_verified` → `awb_generated` → `vendor_allocated` (UPS / DHL / FedEx / Aramex) → `dispatched` → `in_transit` → `customs_cleared` → `out_for_delivery` → `delivered`.
+
+6. **Real-time Tracking & Six-Point Release Gate** (`/track`, `/api/tracking/{bookingNumber}`):
+   - Public tracking timeline with recipient name masking for security.
+   - Six-point automated release gate (Payment, Weight, Destination, Carrier, Documents, Exception Hold).
+
+7. **Multi-Channel Notifications** (`email_service.py`, `notification_service.py`):
+   - Automated HTML booking confirmation and delivery receipts.
+   - SMS and WhatsApp alerts on pickup, flight departure, and out-for-delivery events.
+
+8. **Proof of Delivery (POD) & Non-Delivery Report (NDR)** (`/api/fulfilment`):
+   - Digital POD capture with receiver name, signature, and timestamp.
+   - Structured NDR logging with reasons and automated re-attempt rescheduling.
+
+9. **Financial Reconciliation & P&L Margin Audit**:
+   - Automated breakdown comparing customer price, GST liability, carrier linehaul costs, and gross margins (target $> 22\%$).
+
+---
+
+## Pickup Executive & Field Operations Portal
+
+Field riders and pickup executives (`pickup_executive`, `driver` roles) manage first-mile tasks:
+- **Assigned Pickups**: Route run sheets with sender phone (one-click call/WhatsApp) and Google Maps links.
+- **Cash-on-Pickup OTP Verification**: Secure collection of cash with customer SMS/WhatsApp OTP.
+- **On-site NDR Exception Logging**: Record reasons (`customer_unavailable`, `premises_closed`, `cash_not_ready`) and reschedule dates.
+- **Hub Inward Scan**: Handover scan at Central Operations Hub (`received_hub`).
+
+---
+
+## Running the End-to-End Trial Verification Demo
+
+A verification script is included to simulate the entire 9-stage pipeline programmatically:
+
+```bash
+cd backend
+python demo_e2e_flow.py
+```
+
+This generates a live test shipment (`#ICMS-...`), allocates an AWB (`AWB-...`), creates a Razorpay order, renders both PDF documents, records all 11 milestone tracking events, and calculates the final P&L margin.
 
 ---
 

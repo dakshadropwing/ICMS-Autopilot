@@ -29,9 +29,9 @@ VALID_ROLES = {
 }
 
 ADMIN_ROLES = ("superadmin",)
-OPS_ROLES = ("superadmin", "operations")
+OPS_ROLES = ("superadmin", "operations", "pickup_executive", "driver")
 FINANCE_ROLES = ("superadmin", "finance")
-STATS_ROLES = ("superadmin", "operations", "finance")
+STATS_ROLES = ("superadmin", "operations", "finance", "pickup_executive", "driver")
 
 
 # ---------------------------------------------------------------------------

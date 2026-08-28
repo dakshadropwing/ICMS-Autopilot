@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
@@ -264,7 +265,14 @@ function Modal({
   children: React.ReactNode;
   wide?: boolean;
 }) {
-  return (
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className={`relative bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8 max-h-[90vh] overflow-y-auto`}>
@@ -276,7 +284,8 @@ function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -628,55 +637,53 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
   };
 
   return (
-    <>
-      <tr className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/50">
-        <td className="px-4 py-3 whitespace-nowrap">
-          <span className="font-mono text-xs font-semibold text-[#2C6E35]">{shipment.booking_number}</span>
-        </td>
-        <td className="px-4 py-3 text-xs text-gray-600 max-w-[140px] truncate">{shipment.user_email ?? `#${shipment.customer_id}`}</td>
-        <td className="px-4 py-3 text-xs text-gray-700 whitespace-nowrap">{shipment.sender_city ?? '—'} → {shipment.receiver_country}</td>
-        <td className="px-4 py-3 text-xs text-gray-700">{shipment.courier_name ?? '—'}</td>
-        <td className="px-4 py-3 text-xs text-gray-700">{shipment.actual_weight} kg</td>
-        <td className="px-4 py-3 text-xs font-mono text-gray-600">{shipment.awb_number ?? <span className="text-gray-300 italic">none</span>}</td>
-        <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
-        <td className="px-4 py-3 text-xs font-semibold text-gray-900">
-          {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
-        </td>
-        <td className="px-4 py-3">
-          <div className="flex items-center space-x-1.5">
-            <div className="relative">
-              <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
-                className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
-                {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
-              </select>
-              <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            </div>
-            {selectedStatus !== shipment.status && (
-              <button onClick={handleStatusSave} disabled={savingStatus}
-                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
-                {savingStatus ? <RefreshCw size={10} className="animate-spin" /> : <Save size={10} />}
-                <span>Save</span>
-              </button>
-            )}
+    <tr className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/50">
+      <td className="px-4 py-3 whitespace-nowrap">
+        <span className="font-mono text-xs font-semibold text-[#2C6E35]">{shipment.booking_number}</span>
+      </td>
+      <td className="px-4 py-3 text-xs text-gray-600 max-w-[140px] truncate">{shipment.user_email ?? `#${shipment.customer_id}`}</td>
+      <td className="px-4 py-3 text-xs text-gray-700 whitespace-nowrap">{shipment.sender_city ?? '—'} → {shipment.receiver_country}</td>
+      <td className="px-4 py-3 text-xs text-gray-700">{shipment.courier_name ?? '—'}</td>
+      <td className="px-4 py-3 text-xs text-gray-700">{shipment.actual_weight} kg</td>
+      <td className="px-4 py-3 text-xs font-mono text-gray-600">{shipment.awb_number ?? <span className="text-gray-300 italic">none</span>}</td>
+      <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
+      <td className="px-4 py-3 text-xs font-semibold text-gray-900">
+        {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
+      </td>
+      <td className="px-4 py-3">
+        <div className="flex items-center space-x-1.5">
+          <div className="relative">
+            <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
+              className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
+              {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+            </select>
+            <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
-          {statusError && <p className="text-red-500 text-xs mt-1">{statusError}</p>}
-        </td>
-        <td className="px-4 py-3">
-          <div className="flex items-center space-x-1.5">
-            <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
-              <Plus size={11} /><span>Track</span>
+          {selectedStatus !== shipment.status && (
+            <button onClick={handleStatusSave} disabled={savingStatus}
+              className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
+              {savingStatus ? <RefreshCw size={10} className="animate-spin" /> : <Save size={10} />}
+              <span>Save</span>
             </button>
-            <button onClick={() => setShowAWB(true)}
-              className="flex items-center space-x-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
-              <TrendingUp size={11} /><span>AWB</span>
-            </button>
-          </div>
-        </td>
-      </tr>
-      {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}
-      {showAWB && <SetAWBModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} currentAWB={shipment.awb_number} currentCourier={shipment.courier_name} onClose={() => setShowAWB(false)} onDone={onRefresh} />}
-    </>
+          )}
+        </div>
+        {statusError && <p className="text-red-500 text-xs mt-1">{statusError}</p>}
+      </td>
+      <td className="px-4 py-3">
+        <div className="flex items-center space-x-1.5">
+          <button onClick={() => setShowTracking(true)}
+            className="flex items-center space-x-1 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
+            <Plus size={11} /><span>Track</span>
+          </button>
+          <button onClick={() => setShowAWB(true)}
+            className="flex items-center space-x-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
+            <TrendingUp size={11} /><span>AWB</span>
+          </button>
+        </div>
+        {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}
+        {showAWB && <SetAWBModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} currentAWB={shipment.awb_number} currentCourier={shipment.courier_name} onClose={() => setShowAWB(false)} onDone={onRefresh} />}
+      </td>
+    </tr>
   );
 }
 

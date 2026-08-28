@@ -30,7 +30,7 @@ from app.services.email_service import send_booking_confirmation, send_status_up
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
 
-ADMIN_OPS_ROLES = ("superadmin", "operations")
+ADMIN_OPS_ROLES = ("superadmin", "operations", "pickup_executive", "driver")
 
 STATUS_INFO = {
     "booked": ("Booking Confirmed", "Shipment booked successfully. Awaiting pickup."),

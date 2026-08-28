@@ -29,6 +29,19 @@ export default function InvoicesSection() {
     (s.user_email && s.user_email.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
+
+  const handleDownload = async (shipmentId: number, bookingNumber: string) => {
+    try {
+      setDownloadingId(shipmentId);
+      await documentsApi.downloadInvoice(shipmentId, bookingNumber);
+    } catch (err: any) {
+      alert(err.message || 'Failed to download invoice');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -83,14 +96,21 @@ export default function InvoicesSection() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <a 
-                        href={documentsApi.invoiceUrl(s.id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold border border-blue-200 text-blue-600 rounded-lg hover:bg-blue-50 transition-colors"
+                      <button 
+                        onClick={() => handleDownload(s.id, s.booking_number)}
+                        disabled={downloadingId === s.id}
+                        className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold border border-blue-200 text-blue-600 rounded-lg hover:bg-blue-50 transition-colors disabled:opacity-50"
                       >
-                        <FileText size={14} /> Download PDF
-                      </a>
+                        {downloadingId === s.id ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" /> Downloading...
+                          </>
+                        ) : (
+                          <>
+                            <FileText size={14} /> Download PDF
+                          </>
+                        )}
+                      </button>
                     </td>
                   </tr>
                 ))}

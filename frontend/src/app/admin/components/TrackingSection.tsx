@@ -77,45 +77,51 @@ export default function TrackingSection() {
               <Package className="text-gray-400" /> Tracking Timeline
             </h3>
 
-            {shipment.tracking_events.length === 0 ? (
-              <p className="text-gray-500 italic">No tracking events recorded yet.</p>
-            ) : (
-              <div className="space-y-8 relative before:absolute before:inset-0 before:ml-[1.4rem] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
-                {shipment.tracking_events.map((event, index) => {
-                  const isLatest = index === shipment.tracking_events.length - 1;
-                  return (
-                    <div key={event.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                      <div className={`flex items-center justify-center w-12 h-12 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-md ${isLatest ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
-                        {event.status === 'delivered' ? <CheckCircle size={20} /> :
-                         event.status === 'exception' ? <AlertTriangle size={20} /> :
-                         <MapPin size={20} />}
-                      </div>
-                      
-                      <div className="w-[calc(100%-4rem)] md:w-[calc(50%-3rem)] p-4 rounded-xl border border-gray-100 shadow-sm bg-white">
-                        <div className="flex items-center justify-between mb-1">
-                          <div className={`font-bold capitalize ${isLatest ? 'text-blue-600' : 'text-gray-700'}`}>
-                            {event.status.replace('_', ' ')}
-                          </div>
-                          <time className="text-xs font-semibold text-gray-400">
-                            {new Date(event.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                          </time>
+            {(() => {
+              const events = (shipment as any).events || shipment.tracking_events || [];
+              if (events.length === 0) {
+                return <p className="text-gray-500 italic">No tracking events recorded yet.</p>;
+              }
+              return (
+                <div className="space-y-8 relative before:absolute before:inset-0 before:ml-[1.4rem] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
+                  {events.map((event: any, index: number) => {
+                    const isLatest = index === events.length - 1;
+                    return (
+                      <div key={event.id || index} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                        <div className={`flex items-center justify-center w-12 h-12 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-md ${isLatest ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                          {event.status === 'delivered' ? <CheckCircle size={20} /> :
+                           event.status === 'exception' ? <AlertTriangle size={20} /> :
+                           <MapPin size={20} />}
                         </div>
-                        {event.location && (
-                          <div className="text-sm font-semibold text-gray-600 mb-1 flex items-center gap-1.5">
-                            <MapPin size={14} className="text-gray-400" /> {event.location}
+                        
+                        <div className="w-[calc(100%-4rem)] md:w-[calc(50%-3rem)] p-4 rounded-xl border border-gray-100 shadow-sm bg-white">
+                          <div className="flex items-center justify-between mb-1">
+                            <div className={`font-bold capitalize ${isLatest ? 'text-blue-600' : 'text-gray-700'}`}>
+                              {(event.title || event.status || '').replace(/_/g, ' ')}
+                            </div>
+                            {event.timestamp && (
+                              <time className="text-xs font-semibold text-gray-400">
+                                {new Date(event.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                              </time>
+                            )}
                           </div>
-                        )}
-                        {event.description && (
-                          <div className="text-sm text-gray-500 mt-2 bg-gray-50 p-2.5 rounded-lg border border-gray-100">
-                            {event.description}
-                          </div>
-                        )}
+                          {event.location && (
+                            <div className="text-sm font-semibold text-gray-600 mb-1 flex items-center gap-1.5">
+                              <MapPin size={14} className="text-gray-400" /> {event.location}
+                            </div>
+                          )}
+                          {event.description && (
+                            <div className="text-sm text-gray-500 mt-2 bg-gray-50 p-2.5 rounded-lg border border-gray-100">
+                              {event.description}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

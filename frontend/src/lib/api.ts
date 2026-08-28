@@ -11,9 +11,13 @@ async function request<T>(
 ): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
+  
+  if (!(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+  
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -27,7 +31,15 @@ async function request<T>(
     let detail = `HTTP ${res.status}`;
     try {
       const err = await res.json();
-      detail = err.detail || JSON.stringify(err);
+      if (typeof err.detail === 'string') {
+        detail = err.detail;
+      } else if (Array.isArray(err.detail)) {
+        detail = err.detail.map((e: any) => e.msg || JSON.stringify(e)).join(', ');
+      } else if (typeof err.detail === 'object' && err.detail !== null) {
+        detail = JSON.stringify(err.detail);
+      } else if (err.message) {
+        detail = err.message;
+      }
     } catch {}
     throw new Error(detail);
   }
@@ -316,8 +328,54 @@ export const paymentsApi = {
 
 // ---- Documents ----
 export const documentsApi = {
-  awbUrl: (shipmentId: number) => `${BASE_URL}/api/shipments/${shipmentId}/awb`,
-  invoiceUrl: (shipmentId: number) => `${BASE_URL}/api/shipments/${shipmentId}/invoice`,
+  awbUrl: (shipmentId: number) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    return `${BASE_URL}/api/shipments/${shipmentId}/awb${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+  },
+  invoiceUrl: (shipmentId: number) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    return `${BASE_URL}/api/shipments/${shipmentId}/invoice${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+  },
+  downloadInvoice: async (shipmentId: number, bookingNumber?: string) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(`${BASE_URL}/api/shipments/${shipmentId}/invoice`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      let detail = 'Failed to download invoice';
+      try { const err = await res.json(); detail = err.detail || detail; } catch {}
+      throw new Error(detail);
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Invoice_${bookingNumber || shipmentId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+  downloadAwb: async (shipmentId: number, bookingNumber?: string) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(`${BASE_URL}/api/shipments/${shipmentId}/awb`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      let detail = 'Failed to download AWB';
+      try { const err = await res.json(); detail = err.detail || detail; } catch {}
+      throw new Error(detail);
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `AWB_${bookingNumber || shipmentId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
 };
 
 // ---- KYC ----
@@ -335,8 +393,28 @@ export interface KYCDoc {
 }
 
 export const kycApi = {
-  upload: (data: { doc_type: string; file_url: string; file_name?: string }) =>
-    request<KYCDoc>('/api/kyc/upload', { method: 'POST', body: JSON.stringify(data) }),
+  upload: async (input: { doc_type: string; file?: File | null; file_url?: string; file_name?: string } | FormData) => {
+    let formData: FormData;
+    if (input instanceof FormData) {
+      formData = input;
+    } else {
+      formData = new FormData();
+      formData.append('doc_type', input.doc_type);
+      if (input.file) {
+        formData.append('file', input.file, input.file_name || input.file.name);
+      } else if (input.file_url && input.file_url.startsWith('data:')) {
+        const res = await fetch(input.file_url);
+        const blob = await res.blob();
+        formData.append('file', blob, input.file_name || `${input.doc_type}_document`);
+      } else {
+        throw new Error('Please select a valid document file.');
+      }
+    }
+    return request<KYCDoc>('/api/kyc/upload', {
+      method: 'POST',
+      body: formData,
+    });
+  },
   list: () => request<KYCDoc[]>('/api/kyc/'),
   status: () => request<{ all_approved: boolean; documents: KYCDoc[] }>('/api/kyc/status'),
   adminPending: () => request<KYCDoc[]>('/api/kyc/admin/pending'),

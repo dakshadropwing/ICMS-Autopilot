@@ -9,14 +9,7 @@ from alembic import context
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.config import settings
-from app.base_class import Base
-
-# Import the models package so Alembic autogenerate sees EVERY model.
-# This previously listed modules by hand and omitted notification,
-# shipment_document, coupon and pricing_rule — which is why those four tables
-# were never captured in a migration and the schema silently drifted.
-# Import the package (app/models/__init__.py imports all models) rather than
-# enumerating modules, so a new model can never be missed again.
+from app.database import Base, db_url
 import app.models  # noqa: F401
 
 # Alembic Config object
@@ -33,7 +26,7 @@ target_metadata = Base.metadata
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode (no live DB connection needed)."""
     context.configure(
-        url=settings.DATABASE_URL,
+        url=db_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -44,8 +37,8 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode with a live DB connection."""
-    # Build engine directly from settings to avoid configparser % interpolation issues
-    connectable = create_engine(settings.DATABASE_URL, poolclass=pool.NullPool)
+    # Build engine directly from db_url (respecting SQLite fallback in dev)
+    connectable = create_engine(db_url, poolclass=pool.NullPool)
 
     with connectable.connect() as connection:
         context.configure(
