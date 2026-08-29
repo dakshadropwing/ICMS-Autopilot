@@ -76,25 +76,53 @@ CATEGORIES = [
 
 def seed_database():
     print("=" * 60)
-    print("UNIEX ICMS — SEEDING DEMO DATA")
+    print("UNIEX ICMS — SEEDING DEMO DATA ON POSTGRESQL")
     print("=" * 60)
+
+    # Ensure all tables exist in PostgreSQL
+    Base.metadata.create_all(bind=engine)
 
     db: Session = SessionLocal()
     hashed_pwd = get_password_hash(DEFAULT_PASSWORD)
 
     try:
+        # 0. Ensure default Tenant 1 exists
+        print("\n[0] Initializing Primary Tenant...")
+        try:
+            from app.models.tenant import Tenant, Plan
+            tenant = db.query(Tenant).filter(Tenant.id == 1).first()
+            if not tenant:
+                tenant = Tenant(
+                    id=1,
+                    name="Apex Express Cargo",
+                    slug="apex-express",
+                    company_name="Apex Express Cargo Pvt Ltd",
+                    email="admin@uniex.in",
+                    phone="+91 98765 00002",
+                    status="active",
+                    is_active=True
+                )
+                db.add(tenant)
+                db.commit()
+                print("   + Created Primary Tenant: Apex Express Cargo (ID: 1)")
+        except Exception as te:
+            print("   * Note on Tenant setup:", te)
+
         # 1. Seed Staff Accounts
         print("\n[1] Creating Staff Accounts...")
         staff_map = {}
         for s in STAFF_USERS:
             user = db.query(User).filter(User.email == s["email"]).first()
+            user_pwd = get_password_hash("SuperAdmin@2026") if s["role"] == "superadmin" else (get_password_hash("Admin@1234") if s["role"] in ("admin", "operations") else hashed_pwd)
+            t_id = None if s["role"] == "superadmin" else 1
             if not user:
                 user = User(
                     email=s["email"],
                     full_name=s["full_name"],
                     role=s["role"],
                     phone=s["phone"],
-                    hashed_password=hashed_pwd,
+                    hashed_password=user_pwd,
+                    tenant_id=t_id,
                     is_active=True,
                     is_verified=True,
                 )
@@ -102,9 +130,10 @@ def seed_database():
                 db.flush()
                 print(f"   + Created {s['role']}: {s['email']}")
             else:
-                user.hashed_password = hashed_pwd
+                user.hashed_password = user_pwd
                 user.role = s["role"]
                 user.full_name = s["full_name"]
+                user.tenant_id = t_id
                 user.is_active = True
                 user.is_verified = True
             staff_map[s["role"]] = user
@@ -122,6 +151,7 @@ def seed_database():
                     role="customer",
                     phone=c["phone"],
                     hashed_password=hashed_pwd,
+                    tenant_id=1,
                     is_active=True,
                     is_verified=True,
                 )
@@ -130,6 +160,7 @@ def seed_database():
                 print(f"   + Created customer: {c['email']}")
             else:
                 user.hashed_password = hashed_pwd
+                user.tenant_id = 1
                 user.is_active = True
                 user.is_verified = True
             customers.append(user)
@@ -216,6 +247,7 @@ def seed_database():
                 shipment = db.query(Shipment).filter(Shipment.booking_number == b_num).first()
                 if not shipment:
                     shipment = Shipment(
+                        tenant_id=1,
                         booking_number=b_num,
                         customer_id=cust.id,
                         sender_name=cust.full_name or "Sender",

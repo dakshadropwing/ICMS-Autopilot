@@ -71,10 +71,21 @@ def sync():
     
     # Sync each table using low-level SQL inserts for maximum speed and zero ORM autoflush issues
     pg_inspector = inspect(pg_engine)
+    sqlite_inspector = inspect(sqlite_engine)
     
     for table in Base.metadata.sorted_tables:
         table_name = table.name
         if not pg_inspector.has_table(table_name):
+            continue
+
+        if not sqlite_inspector.has_table(table_name):
+            with pg_engine.connect() as pg_conn:
+                try:
+                    res_total = pg_conn.execute(text(f"SELECT COUNT(*) FROM {table_name}"))
+                    total_count = res_total.scalar()
+                except Exception:
+                    total_count = "N/A"
+            print(f"  * {table_name:30s}: (PG only table, Total in PG: {total_count})")
             continue
 
         # Get existing PK values from PG
