@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
-  const hostname = request.headers.get('host') || '';
+  const hostname = (request.headers.get('host') || '').toLowerCase();
   const pathname = url.pathname;
 
   // Skip static assets, Next.js internal files, and API proxy routes
@@ -16,18 +16,23 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Subdomain routing rules
-  if (hostname.startsWith('admin.')) {
-    if (pathname === '/') {
-      url.pathname = '/admin-pickup-executive';
-      return NextResponse.rewrite(url);
-    }
-  } else if (hostname.startsWith('superadmin.')) {
+  // Exact domain & subdomain routing rules:
+  // 1. Super Admin domain: superadminuniex.santhoshv.xyz
+  if (hostname.includes('superadminuniex') || hostname.startsWith('superadmin.')) {
     if (pathname === '/') {
       url.pathname = '/superadmin';
       return NextResponse.rewrite(url);
     }
-  } else if (hostname.startsWith('customer.')) {
+  } 
+  // 2. Admin & Pickup Executive domain: adminuniex.santhoshv.xyz
+  else if (hostname.includes('adminuniex') || hostname.startsWith('admin.')) {
+    if (pathname === '/') {
+      url.pathname = '/admin-pickup-executive';
+      return NextResponse.rewrite(url);
+    }
+  } 
+  // 3. Customer domain: uniex.santhoshv.xyz
+  else if (hostname.includes('uniex.santhoshv.xyz') || hostname.startsWith('customer.')) {
     if (pathname === '/') {
       url.pathname = '/customer';
       return NextResponse.rewrite(url);
