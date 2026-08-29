@@ -2414,7 +2414,7 @@ const NAV_CATEGORIES = [
   }
 ];
 
-const ADMIN_PANEL_ROLES = ['superadmin', 'operations', 'finance', 'crm'];
+const ADMIN_PANEL_ROLES = ['superadmin', 'admin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver'];
 
 export default function AdminPage() {
   const { user, loading, isLoggedIn, logout } = useAuth();
@@ -2438,7 +2438,7 @@ export default function AdminPage() {
     if (user?.role === 'superadmin') {
       const isImpersonating = typeof window !== 'undefined' && localStorage.getItem('icms_impersonating_tenant');
       if (!isImpersonating) {
-        router.replace('/super-admin');
+        router.replace('/superadmin');
         return;
       }
     }
