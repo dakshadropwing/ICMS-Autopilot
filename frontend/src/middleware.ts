@@ -34,7 +34,7 @@ export function middleware(request: NextRequest) {
   // 3. Pickup Executive: pickupuniex.santhoshv.xyz
   else if (hostname.includes('pickupuniex') || hostname.startsWith('pickup.') || hostname.startsWith('pickupexecutive.')) {
     if (pathname === '/') {
-      url.pathname = '/pickup-executive';
+      url.pathname = '/delivery';
       return NextResponse.rewrite(url);
     }
   }

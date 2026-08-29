@@ -39,7 +39,7 @@ export default function LoginPage() {
       } else if (profile.role === 'admin') {
         router.push('/admin');
       } else if (profile.role === 'pickup_executive' || profile.role === 'driver') {
-        router.push('/pickup-executive');
+        router.push('/delivery');
       } else {
         router.push('/customer');
       }
@@ -59,7 +59,7 @@ export default function LoginPage() {
     } else if (user.role === 'admin') {
       router.push('/admin');
     } else if (user.role === 'pickup_executive' || user.role === 'driver') {
-      router.push('/pickup-executive');
+      router.push('/delivery');
     } else {
       router.push('/customer');
     }
