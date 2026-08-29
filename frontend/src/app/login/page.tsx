@@ -46,7 +46,15 @@ export default function LoginPage() {
   // is after handleSubmit's closure has already run -- hence the effect.
   useEffect(() => {
     if (!justLoggedIn.current || !user) return;
-    router.push(FIELD_ROLES.includes(user.role) ? '/delivery' : '/dashboard');
+    if (user.role === 'superadmin') {
+      router.push('/super-admin');
+    } else if (['operations', 'finance', 'crm', 'admin'].includes(user.role)) {
+      router.push('/admin');
+    } else if (FIELD_ROLES.includes(user.role)) {
+      router.push('/delivery');
+    } else {
+      router.push('/dashboard');
+    }
   }, [user, router]);
 
   const isLocked = error.toLowerCase().includes('locked') || error.toLowerCase().includes('429');

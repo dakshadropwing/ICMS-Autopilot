@@ -1,4 +1,6 @@
+from app.models.tenant import Tenant, Plan, TenantSubscription, TenantFeature, GlobalIntegration, GlobalMasterData
 from app.models.user import User
+from app.models.crm import CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.address import Address
@@ -18,7 +20,18 @@ from app.models.refresh_token import RefreshToken
 from app.models.idempotency import IdempotencyRecord
 
 __all__ = [
+    "Tenant",
+    "Plan",
+    "TenantSubscription",
+    "TenantFeature",
+    "GlobalIntegration",
+    "GlobalMasterData",
     "User",
+    "CRMLead",
+    "CRMFollowUp",
+    "CRMTask",
+    "CRMActivity",
+    "CRMQuotation",
     "Shipment",
     "TrackingEvent",
     "Address",
@@ -45,5 +58,3 @@ __all__ = [
     "RefreshToken",
     "IdempotencyRecord",
 ]
-
-

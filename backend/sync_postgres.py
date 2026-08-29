@@ -31,19 +31,11 @@ def _redact(url: str) -> str:
 def try_create_postgres_db(pg_url: str):
     """Ensure destination PostgreSQL database exists."""
     try:
-        conn_str = pg_url.replace("/uniex", "/postgres").split("?")[0]
-        conn = psycopg2.connect(conn_str)
-        conn.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)
-        cursor = conn.cursor()
-        cursor.execute("SELECT 1 FROM pg_database WHERE datname='uniex'")
-        exists = cursor.fetchone()
-        if not exists:
-            cursor.execute("CREATE DATABASE uniex;")
-            print("[+] Created PostgreSQL database 'uniex'")
-        cursor.close()
+        conn = psycopg2.connect(pg_url, connect_timeout=5)
         conn.close()
     except Exception as e:
         print(f"Notice: PostgreSQL database check: {e}")
+
 
 def sync():
     pg_url = settings.DATABASE_URL

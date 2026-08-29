@@ -42,6 +42,10 @@ import {
   Search,
   Bell,
   Calendar,
+  PhoneCall,
+  CheckSquare,
+  BarChart2,
+  Sparkles,
 } from 'lucide-react';
 import CreateBookingSection from './components/CreateBookingSection';
 import OpsConsoleSection from './components/OpsConsoleSection';
@@ -54,6 +58,13 @@ import ReceiverMasterSection from './components/ReceiverMasterSection';
 import SettingsSection from './components/SettingsSection';
 import DayEndReportSection from './components/DayEndReportSection';
 import DashboardSection from './components/DashboardSection';
+import CrmDashboardSection from './components/crm/CrmDashboardSection';
+import LeadsSection from './components/crm/LeadsSection';
+import PipelineSection from './components/crm/PipelineSection';
+import FollowupsSection from './components/crm/FollowupsSection';
+import TasksSection from './components/crm/TasksSection';
+import QuotationsSection from './components/crm/QuotationsSection';
+import CrmReportsSection from './components/crm/CrmReportsSection';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -2269,9 +2280,34 @@ function CouponsAdminSection() {
   );
 }
 
-// ─── Nav config ───────────────────────────────────────────────────────────────
-
-type SectionKey = 'dashboard' | 'shipments' | 'create_booking' | 'pickup' | 'tracking' | 'ops_console' | 'day_end_report' | 'rate_calculator' | 'invoices' | 'payments' | 'reports' | 'sender_master' | 'receiver_master' | 'customers' | 'staff' | 'kyc' | 'coupons' | 'settings' | 'support' | 'pricing';
+type SectionKey =
+  | 'dashboard'
+  | 'crm_dashboard'
+  | 'crm_leads'
+  | 'crm_pipeline'
+  | 'crm_followups'
+  | 'crm_tasks'
+  | 'crm_quotes'
+  | 'crm_reports'
+  | 'shipments'
+  | 'create_booking'
+  | 'pickup'
+  | 'tracking'
+  | 'ops_console'
+  | 'day_end_report'
+  | 'rate_calculator'
+  | 'invoices'
+  | 'payments'
+  | 'reports'
+  | 'sender_master'
+  | 'receiver_master'
+  | 'customers'
+  | 'staff'
+  | 'kyc'
+  | 'coupons'
+  | 'settings'
+  | 'support'
+  | 'pricing';
 
 interface NavItem {
   id: SectionKey;
@@ -2281,9 +2317,21 @@ interface NavItem {
 
 const NAV_CATEGORIES = [
   {
+    name: "CRM & SALES",
+    items: [
+      { id: 'crm_dashboard', label: 'CRM Dashboard', icon: <TrendingUp size={16} /> },
+      { id: 'crm_leads', label: 'Leads & Prospects', icon: <Users size={16} /> },
+      { id: 'crm_pipeline', label: 'Pipeline (Kanban)', icon: <BarChart2 size={16} /> },
+      { id: 'crm_followups', label: 'Follow-ups', icon: <PhoneCall size={16} /> },
+      { id: 'crm_tasks', label: 'Sales Tasks', icon: <CheckSquare size={16} /> },
+      { id: 'crm_quotes', label: 'Quotations', icon: <FileText size={16} /> },
+      { id: 'crm_reports', label: 'CRM Analytics', icon: <BarChart3 size={16} /> },
+    ] as NavItem[]
+  },
+  {
     name: "OPERATIONS",
     items: [
-      { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
+      { id: 'dashboard', label: 'Ops Dashboard', icon: <LayoutDashboard size={16} /> },
       { id: 'shipments', label: 'Shipments', icon: <Package size={16} /> },
       { id: 'create_booking', label: 'Create Booking', icon: <Plus size={16} /> },
       { id: 'pickup', label: 'Pending Pickups', icon: <Truck size={16} /> },
@@ -2298,7 +2346,7 @@ const NAV_CATEGORIES = [
       { id: 'pricing', label: 'Rate Calculator', icon: <Percent size={16} /> },
       { id: 'invoices', label: 'Invoices', icon: <FileText size={16} /> },
       { id: 'payments', label: 'Payments', icon: <DollarSign size={16} /> },
-      { id: 'reports', label: 'Reports', icon: <BarChart3 size={16} /> },
+      { id: 'reports', label: 'Financial Reports', icon: <BarChart3 size={16} /> },
     ] as NavItem[]
   },
   {
@@ -2346,6 +2394,13 @@ export default function AdminPage() {
   useEffect(() => {
     if (loading) return;
     if (!isLoggedIn) { router.replace('/login'); return; }
+    if (user?.role === 'superadmin') {
+      const isImpersonating = typeof window !== 'undefined' && localStorage.getItem('icms_impersonating_tenant');
+      if (!isImpersonating) {
+        router.replace('/super-admin');
+        return;
+      }
+    }
     if (user && !ADMIN_PANEL_ROLES.includes(user.role)) { router.replace('/'); }
     
     // Fetch top bar stats
@@ -2416,6 +2471,18 @@ export default function AdminPage() {
               </div>
             </div>
           ))}
+          {user?.role === 'superadmin' && (
+            <div className="pt-2">
+              <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-amber-500 mb-2">PLATFORM SAAS</div>
+              <a
+                href="/super-admin"
+                className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-all"
+              >
+                <Sparkles size={16} className="text-amber-400" />
+                <span>Super Admin Portal</span>
+              </a>
+            </div>
+          )}
         </nav>
 
         {/* User Footer */}
@@ -2468,7 +2535,7 @@ export default function AdminPage() {
                  type="text"
                  value={searchInput}
                  onChange={(e) => setSearchInput(e.target.value)}
-                 placeholder="Track AWB / Booking #..."
+                 placeholder="Search AWB, Booking #, Phone or Receiver..."
                  aria-label="Track by AWB or booking number"
                  className="w-full pl-10 pr-4 py-2 bg-[#F4F6F8] border border-transparent rounded-xl text-sm font-medium focus:bg-white focus:border-blue-500 outline-none transition-all"
                />
@@ -2478,8 +2545,6 @@ export default function AdminPage() {
           <div className="flex items-center space-x-4">
              {/* Top tags */}
              <div className="hidden xl:flex items-center space-x-3">
-               {/* Until stats load these rendered a confident "0", which reads
-                   identically to a real zero. Show a dash instead. */}
                <div className="flex items-center space-x-2 bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-blue-100">
                  <Package size={14} />
                  <span>Total {stats ? stats.total_shipments : '—'}</span>
@@ -2504,6 +2569,28 @@ export default function AdminPage() {
 
         {/* Page content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
+          {/* CRM Sections */}
+          {activeSection === 'crm_dashboard' && (
+            <CrmDashboardSection
+              onNavigate={(sec) => setActiveSection(sec === 'pipeline' ? 'crm_pipeline' : 'crm_leads')}
+              onOpenNewLead={() => setActiveSection('crm_leads')}
+              onOpenNewFollowup={() => setActiveSection('crm_followups')}
+              onOpenNewQuote={() => setActiveSection('crm_quotes')}
+            />
+          )}
+          {activeSection === 'crm_leads' && (
+            <LeadsSection
+              onOpenCreateQuote={() => setActiveSection('crm_quotes')}
+              onOpenCreateFollowup={() => setActiveSection('crm_followups')}
+            />
+          )}
+          {activeSection === 'crm_pipeline' && <PipelineSection />}
+          {activeSection === 'crm_followups' && <FollowupsSection />}
+          {activeSection === 'crm_tasks' && <TasksSection />}
+          {activeSection === 'crm_quotes' && <QuotationsSection />}
+          {activeSection === 'crm_reports' && <CrmReportsSection />}
+
+          {/* Operations & System Sections */}
           {activeSection === 'dashboard' && <DashboardSection />}
           {activeSection === 'shipments' && <ShipmentsSection userRole={user?.role ?? ''} />}
           {activeSection === 'pickup' && <PickupSection />}

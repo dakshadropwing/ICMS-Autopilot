@@ -3,6 +3,8 @@ from app.api import admin, auth, pricing, shipments, tracking, users, operations
 from app.api import payments, documents, support, kyc, coupons, notifications
 from app.api import fulfilment
 from app.api import field
+from app.api import crm
+from app.api import superadmin
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -23,3 +25,6 @@ api_router.include_router(fulfilment.router)
 api_router.include_router(fulfilment.cash_router)
 # Field executive run sheet (delivery executive portal).
 api_router.include_router(field.router)
+# CRM & Multi-Tenant Superadmin platform modules
+api_router.include_router(crm.router)
+api_router.include_router(superadmin.router)

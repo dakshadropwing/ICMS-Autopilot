@@ -810,3 +810,387 @@ export const fieldApi = {
       body: JSON.stringify(data),
     }),
 };
+
+// ─── CRM Types & API ─────────────────────────────────────────────────────────
+
+export interface CRMLead {
+  id: number;
+  tenant_id: number;
+  full_name: string;
+  phone: string;
+  alternate_phone?: string | null;
+  email?: string | null;
+  company_name?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string;
+  customer_type?: string;
+  business_type?: string | null;
+  shipment_category?: string;
+  expected_shipment_volume?: number;
+  expected_monthly_shipments?: number;
+  preferred_destination_countries?: string | null;
+  preferred_service?: string;
+  estimated_monthly_value?: number;
+  source: string;
+  assigned_user_id?: number | null;
+  assigned_user_name?: string | null;
+  pipeline_stage: string;
+  status: string;
+  priority: string;
+  lead_score: number;
+  score_category: string;
+  expected_conversion_date?: string | null;
+  last_contacted_at?: string | null;
+  next_follow_up_at?: string | null;
+  tags?: string | null;
+  notes?: string | null;
+  lost_reason?: string | null;
+  converted_customer_id?: number | null;
+  converted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CRMFollowUp {
+  id: number;
+  tenant_id: number;
+  lead_id?: number | null;
+  lead_name?: string | null;
+  lead_phone?: string | null;
+  customer_id?: number | null;
+  title: string;
+  type: string;
+  assigned_user_id?: number | null;
+  assigned_user_name?: string | null;
+  due_date: string;
+  due_time?: string | null;
+  priority: string;
+  status: string;
+  notes?: string | null;
+  outcome?: string | null;
+  completed_at?: string | null;
+  created_at: string;
+}
+
+export interface CRMTask {
+  id: number;
+  tenant_id: number;
+  lead_id?: number | null;
+  lead_name?: string | null;
+  customer_id?: number | null;
+  title: string;
+  description?: string | null;
+  assigned_user_id?: number | null;
+  assigned_user_name?: string | null;
+  priority: string;
+  due_date?: string | null;
+  status: string;
+  completed_at?: string | null;
+  created_at: string;
+}
+
+export interface CRMActivity {
+  id: number;
+  tenant_id: number;
+  lead_id?: number | null;
+  customer_id?: number | null;
+  user_id?: number | null;
+  user_name?: string | null;
+  activity_type: string;
+  notes: string;
+  outcome?: string | null;
+  next_action?: string | null;
+  channel: string;
+  direction: string;
+  created_at: string;
+}
+
+export interface CRMQuotation {
+  id: number;
+  tenant_id: number;
+  quote_number: string;
+  lead_id?: number | null;
+  customer_id?: number | null;
+  origin_country: string;
+  destination_country: string;
+  actual_weight: number;
+  length: number;
+  width: number;
+  height: number;
+  chargeable_weight: number;
+  category: string;
+  courier_name?: string | null;
+  service_name: string;
+  estimated_days: string;
+  base_rate: number;
+  fuel_surcharge: number;
+  gst_amount: number;
+  insurance_amount: number;
+  discount_amount: number;
+  final_total: number;
+  currency: string;
+  status: string;
+  notes?: string | null;
+  converted_shipment_id?: number | null;
+  created_at: string;
+}
+
+export interface CRMDashboardStats {
+  total_leads: number;
+  new_leads: number;
+  qualified_leads: number;
+  followups_today: number;
+  overdue_followups: number;
+  converted_leads: number;
+  lost_leads: number;
+  conversion_rate_pct: number;
+  pipeline_value_inr: number;
+  expected_revenue_inr: number;
+  leads_by_source: { source: string; count: number }[];
+  leads_by_stage: { stage: string; count: number }[];
+  conversion_trend: { month: string; leads: number; converted: number }[];
+  salesperson_performance: { salesperson: string; leads: number; won: number; value: number }[];
+}
+
+export interface Customer360Data {
+  customer: {
+    id: number;
+    full_name: string;
+    email: string;
+    phone: string;
+    role: string;
+    is_active: boolean;
+    is_verified: boolean;
+    created_at: string;
+  };
+  shipments: any[];
+  payments_summary: {
+    total_shipments: number;
+    delivered_shipments: number;
+    total_spent_inr: number;
+    outstanding_inr: number;
+  };
+  crm_activities: any[];
+  followups: any[];
+  tasks: any[];
+  quotes: any[];
+  kyc_documents: any[];
+  support_tickets: any[];
+  timeline: { timestamp: string; type: string; title: string; description: string }[];
+}
+
+export const crmApi = {
+  getDashboard: () => request<CRMDashboardStats>('/api/crm/dashboard'),
+  listLeads: (params?: { query?: string; stage?: string; source?: string; assigned_id?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.query) q.set('query', params.query);
+    if (params?.stage) q.set('stage', params.stage);
+    if (params?.source) q.set('source', params.source);
+    if (params?.assigned_id) q.set('assigned_id', String(params.assigned_id));
+    return request<CRMLead[]>(`/api/crm/leads?${q.toString()}`);
+  },
+  createLead: (data: Partial<CRMLead>) => request<CRMLead>('/api/crm/leads', { method: 'POST', body: JSON.stringify(data) }),
+  getLead: (id: number) => request<CRMLead>(`/api/crm/leads/${id}`),
+  updateLead: (id: number, data: Partial<CRMLead>) => request<CRMLead>(`/api/crm/leads/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  updateLeadStage: (id: number, data: { pipeline_stage: string; notes?: string; lost_reason?: string }) =>
+    request<CRMLead>(`/api/crm/leads/${id}/stage`, { method: 'PATCH', body: JSON.stringify(data) }),
+  convertLead: (id: number, data: { create_new_customer?: boolean; existing_customer_id?: number; customer_name?: string; customer_email?: string; customer_phone?: string; password?: string }) =>
+    request<{ success: boolean; message: string; customer_id: number }>(`/api/crm/leads/${id}/convert`, { method: 'POST', body: JSON.stringify(data) }),
+  
+  getPipeline: () => request<Record<string, { stage: string; count: number; total_value: number; leads: any[] }>>('/api/crm/pipeline'),
+  
+  listFollowups: (status?: string) => request<CRMFollowUp[]>(`/api/crm/followups${status ? `?status=${status}` : ''}`),
+  createFollowup: (data: Partial<CRMFollowUp>) => request<CRMFollowUp>('/api/crm/followups', { method: 'POST', body: JSON.stringify(data) }),
+  updateFollowup: (id: number, data: Partial<CRMFollowUp>) => request<CRMFollowUp>(`/api/crm/followups/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  
+  listTasks: (status?: string) => request<CRMTask[]>(`/api/crm/tasks${status ? `?status=${status}` : ''}`),
+  createTask: (data: Partial<CRMTask>) => request<CRMTask>('/api/crm/tasks', { method: 'POST', body: JSON.stringify(data) }),
+  updateTask: (id: number, data: Partial<CRMTask>) => request<CRMTask>(`/api/crm/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  
+  listActivities: (params?: { lead_id?: number; customer_id?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.lead_id) q.set('lead_id', String(params.lead_id));
+    if (params?.customer_id) q.set('customer_id', String(params.customer_id));
+    return request<CRMActivity[]>(`/api/crm/activities?${q.toString()}`);
+  },
+  createActivity: (data: Partial<CRMActivity>) => request<CRMActivity>('/api/crm/activities', { method: 'POST', body: JSON.stringify(data) }),
+  
+  createQuote: (data: any) => request<CRMQuotation>('/api/crm/quotes', { method: 'POST', body: JSON.stringify(data) }),
+  acceptQuote: (id: number, data: any) => request<{ success: boolean; booking_number: string; shipment_id: number }>(`/api/crm/quotes/${id}/accept`, { method: 'POST', body: JSON.stringify(data) }),
+  
+  getCustomer360: (customerId: number) => request<Customer360Data>(`/api/crm/customers/${customerId}/360`),
+};
+
+// ─── Super Admin Types & API ───────────────────────────────────────────────────
+
+export interface TenantInfo {
+  id: number;
+  company_name: string;
+  slug: string;
+  legal_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string;
+  gst_number?: string | null;
+  status: string;
+  is_active: boolean;
+  plan_id?: number | null;
+  plan_name?: string;
+  created_at: string;
+  activation_date?: string | null;
+  subscription_ends_at?: string | null;
+  last_payment_date?: string | null;
+  is_expired?: boolean;
+  days_until_expiration?: number | null;
+  users_count: number;
+  shipments_count: number;
+  customers_count: number;
+  features?: { id?: number; key: string; enabled: boolean; config?: string }[];
+}
+
+export interface SaaSPlan {
+  id: number;
+  name: string;
+  code: string;
+  price_monthly: number;
+  price_annual: number;
+  max_users: number;
+  max_shipments_per_month: number;
+  max_customers: number;
+  features: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface GlobalIntegrationItem {
+  id: number;
+  provider_code: string;
+  name: string;
+  category: string;
+  is_enabled: boolean;
+  environment: string;
+  credentials_json?: string;
+  supported_services: string;
+  supported_countries: string;
+  updated_at: string;
+}
+
+export interface MasterDataItem {
+  id: number;
+  category: string;
+  code: string;
+  name: string;
+  parent_code?: string | null;
+  metadata_json: string;
+  is_active: boolean;
+}
+
+export interface PlatformAuditLog {
+  id: number;
+  tenant_id?: number | null;
+  actor_id?: number | null;
+  actor_email?: string | null;
+  actor_role?: string | null;
+  action: string;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  old_value?: string | null;
+  new_value?: string | null;
+  reason?: string | null;
+  created_at: string;
+}
+
+export interface ExpiringTenantInfo {
+  tenant_id: number;
+  company_name: string;
+  slug: string;
+  email?: string | null;
+  phone?: string | null;
+  status: string;
+  plan_name: string;
+  subscription_ends_at?: string | null;
+  days_remaining: number;
+  is_expired: boolean;
+  reminder_sent_at?: string | null;
+}
+
+export interface SuperAdminDashboardData {
+  total_tenants: number;
+  active_tenants: number;
+  trial_tenants: number;
+  suspended_tenants: number;
+  expired_tenants: number;
+  expiring_soon_tenants: number;
+  total_users: number;
+  total_customers: number;
+  total_shipments: number;
+  today_shipments: number;
+  monthly_shipments: number;
+  platform_revenue_inr: number;
+  active_integrations: number;
+  system_health_status: string;
+  tenant_growth: { month: string; tenants: number }[];
+  usage_by_tenant: { tenant_id: number; company_name: string; status: string; shipments: number; users: number }[];
+  expiring_tenants: ExpiringTenantInfo[];
+}
+
+export interface SystemHealthData {
+  overall_status: string;
+  database: { status: string; type: string; pool: string };
+  api_server: { status: string; framework: string; version: string };
+  integrations: { provider: string; category: string; status: string; environment: string }[];
+  memory_usage_mb: number;
+  timestamp: string;
+}
+
+export const superadminApi = {
+  getDashboard: () => request<SuperAdminDashboardData>('/api/superadmin/dashboard'),
+  listTenants: (status?: string) => request<TenantInfo[]>(`/api/superadmin/tenants${status ? `?status=${status}` : ''}`),
+  createTenant: (data: any) => request<{ success: boolean; tenant_id: number; slug: string; subscription_ends_at?: string }>('/api/superadmin/tenants', { method: 'POST', body: JSON.stringify(data) }),
+  getTenant: (id: number) => request<TenantInfo>(`/api/superadmin/tenants/${id}`),
+  updateTenant: (id: number, data: Partial<TenantInfo>) => request<{ success: boolean }>(`/api/superadmin/tenants/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  updateTenantStatus: (id: number, status: string) => request<{ success: boolean }>(`/api/superadmin/tenants/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
+  
+  listFeatures: (tenantId: number) => request<{ id: number; feature_key: string; is_enabled: boolean; config?: string }[]>(`/api/superadmin/tenants/${tenantId}/features`),
+  updateFeature: (tenantId: number, data: { feature_key: string; is_enabled: boolean; config?: string }) =>
+    request<{ success: boolean; feature_key: string; is_enabled: boolean }>(`/api/superadmin/tenants/${tenantId}/features`, { method: 'POST', body: JSON.stringify(data) }),
+  
+  listPlans: () => request<SaaSPlan[]>('/api/superadmin/plans'),
+  createPlan: (data: Partial<SaaSPlan>) => request<SaaSPlan>('/api/superadmin/plans', { method: 'POST', body: JSON.stringify(data) }),
+  updatePlan: (id: number, data: Partial<SaaSPlan>) => request<SaaSPlan>(`/api/superadmin/plans/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  
+  listIntegrations: () => request<GlobalIntegrationItem[]>('/api/superadmin/integrations'),
+  updateIntegration: (providerCode: string, data: any) =>
+    request<GlobalIntegrationItem>(`/api/superadmin/integrations/${providerCode}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  testIntegration: (providerCode: string, data: any) =>
+    request<{ success: boolean; provider_code: string; message: string; latency_ms: number; details: any }>(`/api/superadmin/integrations/${providerCode}/test`, { method: 'POST', body: JSON.stringify(data) }),
+  
+  getExpiringTenants: () => request<ExpiringTenantInfo[]>('/api/superadmin/expiring-tenants'),
+  triggerExpirationScan: () => request<{ success: boolean; locked_count: number; message: string }>('/api/superadmin/maintenance/check-expirations', { method: 'POST' }),
+  sendAIReminder: (data: { tenant_id: number; channel?: string; custom_message?: string; offer_discount_pct?: number }) =>
+    request<{ success: boolean; tenant_name: string; channel: string; message: string; sent_at: string }>('/api/superadmin/reminders/send', { method: 'POST', body: JSON.stringify(data) }),
+  
+  listMasterData: (category?: string) => request<MasterDataItem[]>(`/api/superadmin/master-data${category ? `?category=${category}` : ''}`),
+  createMasterData: (data: Partial<MasterDataItem>) => request<MasterDataItem>('/api/superadmin/master-data', { method: 'POST', body: JSON.stringify(data) }),
+  
+  listAuditLogs: (tenantId?: number) => request<PlatformAuditLog[]>(`/api/superadmin/audit-logs${tenantId ? `?tenant_id=${tenantId}` : ''}`),
+  getSystemHealth: () => request<SystemHealthData>('/api/superadmin/system-health'),
+  
+  impersonateTenant: (tenantId: number) =>
+    request<{ access_token: string; tenant_id: number; tenant_name: string; email: string; role: string }>(`/api/superadmin/impersonate/${tenantId}`, { method: 'POST' }),
+};
+
+export const notificationsApi = {
+  list: (limit = 50) => request<{ unread_count: number; total_count: number; notifications: any[] }>(`/api/notifications?limit=${limit}`),
+  markRead: (id: number) => request<any>(`/api/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllRead: () => request<{ message: string; count: number }>('/api/notifications/read-all', { method: 'POST' }),
+  sendAIReminder: (data: { tenant_id: number; channel?: string; custom_message?: string; offer_discount_pct?: number }) =>
+    request<{ success: boolean; tenant_name: string; message: string; sent_at: string }>('/api/notifications/ai-reminder', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+

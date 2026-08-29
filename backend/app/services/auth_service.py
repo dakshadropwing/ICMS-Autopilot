@@ -190,6 +190,30 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown") -> To
             detail="Account is deactivated. Contact support.",
         )
 
+    # Check Tenant status and subscription expiry (except for platform superadmin)
+    if user.role != "superadmin" and user.tenant_id:
+        from app.models.tenant import Tenant
+        tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).first()
+        if tenant:
+            now = datetime.utcnow()
+            if tenant.subscription_ends_at:
+                grace_days = tenant.grace_period_days or 3
+                deadline = tenant.subscription_ends_at + timedelta(days=grace_days)
+                if now > deadline and tenant.status not in ("suspended", "cancelled"):
+                    tenant.status = "expired"
+                    tenant.is_active = False
+                    db.commit()
+            if tenant.status in ("expired", "suspended"):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Organization subscription expired. Account access locked pending payment renewal.",
+                )
+            if tenant.status == "cancelled":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Organization subscription has been cancelled.",
+                )
+
     # 4. Success — reset failure counter
     _reset_attempts(email)
 
