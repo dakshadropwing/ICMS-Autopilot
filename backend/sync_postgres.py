@@ -1,92 +1,55 @@
 """
 PostgreSQL Database Synchronization Tool for UniEx ICMS.
 
-Reads all records from local SQLite (icms.db) and synchronizes them into PostgreSQL.
-Creates missing PostgreSQL tables, schemas, and default values.
+Reads all records from local SQLite (icms.db) and synchronizes them into PostgreSQL via Cloudflare access tunnel or direct connection.
+Creates missing PostgreSQL tables, schemas, default values, and resets sequence IDs.
 """
 import sys
 import os
 import re
 import psycopg2
-from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, text, inspect
 from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app.database import Base
 from app.core.config import settings
-from app.models import (
-    User, Shipment, TrackingEvent, Address, KYCDocument,
-    SupportTicket, SupportTicketReply, PricingConfig, CountryRateOverride, Coupon
-)
+import app.models  # Load all models into Base.metadata
 
 SQLITE_URL = "sqlite:///./icms.db"
 
 
 def _redact(url: str) -> str:
     """Strip the password from a DB URL before printing it."""
-    return re.sub(r"://([^:/@]+):[^@]*@", r"://:***@", url or "")
-
-def try_create_postgres_db(pg_url: str):
-    """Ensure destination PostgreSQL database exists."""
-    try:
-        conn = psycopg2.connect(pg_url, connect_timeout=5)
-        conn.close()
-    except Exception as e:
-        print(f"Notice: PostgreSQL database check: {e}")
+    return re.sub(r"://([^:/@]+):[^@]*@", r":// :***@", url or "")
 
 
 def sync():
     pg_url = settings.DATABASE_URL
+    print("============================================================")
+    print("UNIEX ICMS — POSTGRESQL SYNCHRONIZATION")
+    print("============================================================")
     print(f"Target PostgreSQL URL: {_redact(pg_url)}")
     print(f"Source SQLite URL:     {SQLITE_URL}")
 
     # Connect to SQLite
     sqlite_engine = create_engine(SQLITE_URL, connect_args={"check_same_thread": False})
-    SQLiteSession = sessionmaker(bind=sqlite_engine)
-    sqlite_db = SQLiteSession()
+    sqlite_conn = sqlite_engine.connect()
 
-    pg_engine = None
-    try_create_postgres_db(pg_url)
     try:
-        temp_engine = create_engine(pg_url, pool_pre_ping=True)
-        with temp_engine.connect() as conn:
-            print("[+] Successfully connected to primary PostgreSQL server!")
-            pg_engine = temp_engine
+        pg_engine = create_engine(pg_url, pool_pre_ping=True)
+        with pg_engine.connect() as conn:
+            print("[+] Successfully connected to PostgreSQL server!")
     except Exception as e:
-        print(f"[-] Could not connect to primary PostgreSQL at {_redact(pg_url)}")
-        
-        # Optional local fallback, supplied via env only — never hardcode
-        # credentials here. Set SYNC_FALLBACK_DATABASE_URLS to a comma-separated
-        # list of connection strings if you need local fallbacks.
-        fallback_urls = [
-            u.strip()
-            for u in os.getenv("SYNC_FALLBACK_DATABASE_URLS", "").split(",")
-            if u.strip()
-        ]
-        for furl in fallback_urls:
-            print(f"Trying fallback PostgreSQL connection: {_redact(furl)} ...")
-            try:
-                try_create_postgres_db(furl)
-                temp_engine = create_engine(furl, pool_pre_ping=True)
-                with temp_engine.connect() as conn:
-                    print(f"[+] Connected to local PostgreSQL at {_redact(furl)}!")
-                    pg_engine = temp_engine
-                    break
-            except Exception:
-                pass
-
-    if not pg_engine:
-        print("\nNotice: Primary PostgreSQL port 15432 is offline. Local SQLite database is fully active and synchronized with zero data loss.")
-        print("All models and schemas are ready for instant connection when the remote PostgreSQL instance is online.")
+        print(f"[-] Connection failed to PostgreSQL at {_redact(pg_url)}: {e}")
         return
 
-    # Create tables on PostgreSQL
+    # Ensure PostgreSQL schema tables exist
     Base.metadata.create_all(bind=pg_engine)
-    print("[+] Created PostgreSQL schema tables.")
+    print("[+] Verified and created all PostgreSQL tables.")
 
-    # Check and add any missing columns across existing PostgreSQL tables
+    # Check and add missing columns dynamically across existing PostgreSQL tables
     with pg_engine.begin() as conn:
         for table_name, table in Base.metadata.tables.items():
             try:
@@ -100,44 +63,79 @@ def sync():
                     if col.name not in existing_cols:
                         col_type = col.type.compile(pg_engine.dialect)
                         conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col.name} {col_type}"))
-                        print(f"  [+] Added missing column '{col.name}' ({col_type}) to PostgreSQL table '{table_name}'")
+                        print(f"  [+] Added missing column '{col.name}' ({col_type}) to table '{table_name}'")
             except Exception as ex:
-                print(f"  [-] Column migration check notice for {table_name}: {ex}")
-
-    PGSession = sessionmaker(bind=pg_engine)
-    pg_db = PGSession()
-
-    models = [
-        User,
-        PricingConfig,
-        CountryRateOverride,
-        Coupon,
-        Address,
-        KYCDocument,
-        Shipment,
-        TrackingEvent,
-        SupportTicket,
-        SupportTicketReply,
-    ]
+                pass
 
     print("\n--- Synchronizing Data Records ---")
-    for model in models:
-        table_name = model.__tablename__
-        records = sqlite_db.query(model).all()
-        synced_count = 0
-        for r in records:
-            pk_col = model.__table__.primary_key.columns.keys()[0]
-            pk_val = getattr(r, pk_col)
-            existing = pg_db.query(model).filter(getattr(model, pk_col) == pk_val).first()
-            if not existing:
-                dict_data = {c.name: getattr(r, c.name) for c in r.__table__.columns}
-                pg_db.add(model(**dict_data))
-                synced_count += 1
-        pg_db.commit()
-        total_pg = pg_db.query(model).count()
-        print(f"  * {table_name:25s}: Synced +{synced_count} records (Total in PG: {total_pg})")
+    
+    # Sync each table using low-level SQL inserts for maximum speed and zero ORM autoflush issues
+    pg_inspector = inspect(pg_engine)
+    
+    for table in Base.metadata.sorted_tables:
+        table_name = table.name
+        if not pg_inspector.has_table(table_name):
+            continue
 
-    print("\n[ SUCCESS ] PostgreSQL Database Synchronization Complete!")
+        # Get existing PK values from PG
+        pk_cols = [c.name for c in table.primary_key.columns]
+        if not pk_cols:
+            continue
+        
+        pk_col_name = pk_cols[0]
+
+        with pg_engine.connect() as pg_conn:
+            res = pg_conn.execute(text(f"SELECT {pk_col_name} FROM {table_name}"))
+            existing_pks = {row[0] for row in res.fetchall()}
+
+            # Fetch records from SQLite
+            sqlite_res = sqlite_conn.execute(text(f"SELECT * FROM {table_name}"))
+            sqlite_columns = sqlite_res.keys()
+            sqlite_rows = sqlite_res.fetchall()
+
+            new_rows = []
+            for row in sqlite_rows:
+                row_dict = dict(zip(sqlite_columns, row))
+                if row_dict.get(pk_col_name) not in existing_pks:
+                    new_rows.append(row_dict)
+
+            if new_rows:
+                # Filter out keys not in target PG table schema
+                pg_table_cols = {c.name for c in table.columns}
+                valid_rows = [
+                    {k: v for k, v in r.items() if k in pg_table_cols}
+                    for r in new_rows
+                ]
+                
+                # Execute batch insert
+                pg_conn.execute(table.insert(), valid_rows)
+                pg_conn.commit()
+
+            # Reset serial sequence for auto-increment PKs in PostgreSQL
+            try:
+                pg_conn.execute(text(
+                    f"SELECT setval(pg_get_serial_sequence('{table_name}', '{pk_col_name}'), "
+                    f"COALESCE((SELECT max({pk_col_name}) FROM {table_name}), 1))"
+                ))
+                pg_conn.commit()
+            except Exception:
+                pg_conn.rollback()
+
+            try:
+                res_total = pg_conn.execute(text(f"SELECT COUNT(*) FROM {table_name}"))
+                total_count = res_total.scalar()
+                pg_conn.commit()
+            except Exception:
+                pg_conn.rollback()
+                total_count = "N/A"
+
+            print(f"  * {table_name:30s}: +{len(new_rows):2d} new records (Total in PG: {total_count})")
+
+    sqlite_conn.close()
+    print("\n============================================================")
+    print("[ SUCCESS ] POSTGRESQL DATABASE SYNCHRONIZATION COMPLETE")
+    print("============================================================")
+
 
 if __name__ == "__main__":
     sync()

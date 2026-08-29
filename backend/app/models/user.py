@@ -13,7 +13,7 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     full_name = Column(String, nullable=True)
     phone = Column(String, nullable=True)
-    role = Column(String, default="customer")  # superadmin, org_admin, operations, crm_manager, crm_staff, finance, pickup_executive, driver, vendor, customer
+    role = Column(String, default="customer")  # superadmin, admin, pickup_executive, customer
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
     tracking_alerts = Column(Boolean, default=True)

@@ -169,6 +169,29 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
+const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
+  booked: ['booked', 'assigned', 'pickup_assigned', 'cancelled'],
+  pending: ['pending', 'assigned', 'pickup_assigned', 'cancelled'],
+  confirmed: ['confirmed', 'assigned', 'pickup_assigned', 'cancelled'],
+  pickup_assigned: ['pickup_assigned', 'assigned', 'picked_up', 'ndr', 'on_hold', 'cancelled'],
+  assigned: ['assigned', 'pickup_assigned', 'picked_up', 'ndr', 'on_hold', 'cancelled'],
+  picked_up: ['picked_up', 'received_hub', 'on_hold', 'ndr', 'cancelled'],
+  received_hub: ['received_hub', 'weight_verified', 'awb_generated', 'on_hold', 'cancelled'],
+  weight_verified: ['weight_verified', 'awb_generated', 'vendor_allocated', 'on_hold', 'cancelled'],
+  awb_generated: ['awb_generated', 'vendor_allocated', 'dispatched', 'on_hold', 'cancelled'],
+  vendor_allocated: ['vendor_allocated', 'dispatched', 'in_transit', 'on_hold', 'cancelled'],
+  dispatched: ['dispatched', 'in_transit', 'customs_cleared', 'on_hold', 'cancelled'],
+  in_transit: ['in_transit', 'customs_cleared', 'out_for_delivery', 'on_hold', 'cancelled'],
+  customs_cleared: ['customs_cleared', 'out_for_delivery', 'delivered', 'ndr', 'on_hold', 'cancelled'],
+  out_for_delivery: ['out_for_delivery', 'delivered', 'ndr', 'returned', 'return_to_origin', 'on_hold'],
+  ndr: ['ndr', 'assigned', 'pickup_assigned', 'picked_up', 'out_for_delivery', 'returned', 'return_to_origin', 'on_hold', 'cancelled'],
+  on_hold: ['on_hold', 'assigned', 'pickup_assigned', 'picked_up', 'received_hub', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'],
+  delivered: ['delivered'],
+  returned: ['returned'],
+  return_to_origin: ['return_to_origin'],
+  cancelled: ['cancelled'],
+};
+
 const ROLE_COLORS: Record<string, string> = {
   superadmin: 'bg-purple-100 text-purple-700 border-purple-200',
   operations: 'bg-blue-100 text-blue-700 border-blue-200',
@@ -210,7 +233,15 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     let detail = `HTTP ${res.status}`;
     try {
       const err = await res.json();
-      detail = err.detail || JSON.stringify(err);
+      if (typeof err.detail === 'string') {
+        detail = err.detail;
+      } else if (Array.isArray(err.detail)) {
+        detail = err.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ');
+      } else if (err.detail && typeof err.detail === 'object') {
+        detail = err.detail.msg || JSON.stringify(err.detail);
+      } else {
+        detail = err.message || JSON.stringify(err);
+      }
     } catch {}
     throw new Error(detail);
   }
@@ -666,7 +697,10 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
           <div className="relative">
             <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
               className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
-              {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+              {STATUSES.filter((s) => {
+                const allowed = ALLOWED_NEXT_STATUSES[shipment.status];
+                return !allowed || allowed.includes(s) || s === shipment.status;
+              }).map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
             </select>
             <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
@@ -723,13 +757,20 @@ function ShipmentsSection({ userRole }: { userRole: string }) {
 
   useEffect(() => { load(); }, [load]);
 
-  const filtered = searchQ
-    ? shipments.filter((s) =>
-        s.booking_number.toLowerCase().includes(searchQ.toLowerCase()) ||
-        (s.user_email ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
-        (s.receiver_country ?? '').toLowerCase().includes(searchQ.toLowerCase())
-      )
-    : shipments;
+  const filtered = shipments.filter((s) => {
+    const matchesStatus = !statusFilter || s.status === statusFilter ||
+      (statusFilter === 'assigned' && (s.status === 'pickup_assigned' || s.status === 'assigned')) ||
+      (statusFilter === 'returned' && (s.status === 'return_to_origin' || s.status === 'returned'));
+
+    const matchesSearch = !searchQ ||
+      s.booking_number.toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.user_email ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.receiver_country ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.sender_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.receiver_name ?? '').toLowerCase().includes(searchQ.toLowerCase());
+
+    return matchesStatus && matchesSearch;
+  });
 
   return (
     <div>
@@ -2373,7 +2414,7 @@ const NAV_CATEGORIES = [
   }
 ];
 
-const ADMIN_PANEL_ROLES = ['superadmin', 'operations', 'finance', 'crm'];
+const ADMIN_PANEL_ROLES = ['superadmin', 'admin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver'];
 
 export default function AdminPage() {
   const { user, loading, isLoggedIn, logout } = useAuth();
@@ -2397,7 +2438,7 @@ export default function AdminPage() {
     if (user?.role === 'superadmin') {
       const isImpersonating = typeof window !== 'undefined' && localStorage.getItem('icms_impersonating_tenant');
       if (!isImpersonating) {
-        router.replace('/super-admin');
+        router.replace('/superadmin');
         return;
       }
     }

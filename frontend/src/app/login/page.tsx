@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { authApi } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -32,7 +33,16 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(form);
-      justLoggedIn.current = true;
+      const profile = await authApi.me();
+      if (profile.role === 'superadmin') {
+        router.push('/superadmin');
+      } else if (profile.role === 'admin') {
+        router.push('/admin');
+      } else if (profile.role === 'pickup_executive' || profile.role === 'driver') {
+        router.push('/delivery');
+      } else {
+        router.push('/customer');
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Login failed';
       setError(msg);
@@ -42,18 +52,16 @@ export default function LoginPage() {
     }
   }, [form, login, router]);
 
-  // `user` is only populated once AuthContext has fetched the profile, which
-  // is after handleSubmit's closure has already run -- hence the effect.
   useEffect(() => {
-    if (!justLoggedIn.current || !user) return;
+    if (!user) return;
     if (user.role === 'superadmin') {
-      router.push('/super-admin');
-    } else if (['operations', 'finance', 'crm', 'admin'].includes(user.role)) {
+      router.push('/superadmin');
+    } else if (user.role === 'admin') {
       router.push('/admin');
-    } else if (FIELD_ROLES.includes(user.role)) {
+    } else if (user.role === 'pickup_executive' || user.role === 'driver') {
       router.push('/delivery');
     } else {
-      router.push('/dashboard');
+      router.push('/customer');
     }
   }, [user, router]);
 

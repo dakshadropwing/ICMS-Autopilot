@@ -158,7 +158,7 @@ def get_ticket(
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
     
-    is_staff = current_user.role in ("superadmin", "operations", "finance", "crm")
+    is_staff = current_user.role in ("superadmin", "admin", "pickup_executive")
     if ticket.user_id != current_user.id and not is_staff:
         raise HTTPException(status_code=403, detail="Not authorised")
 
@@ -177,7 +177,7 @@ def add_reply(
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
     # Only ticket owner or staff can reply
-    is_staff = current_user.role in ("superadmin", "operations", "finance", "crm")
+    is_staff = current_user.role in ("superadmin", "admin", "pickup_executive")
     if ticket.user_id != current_user.id and not is_staff:
         raise HTTPException(status_code=403, detail="Not authorised")
 
@@ -219,7 +219,7 @@ def list_all_tickets_admin(
     category: Optional[str] = Query(None),
     priority: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "operations", "crm")),
+    current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive")),
 ):
     """Admin: list all customer support tickets with filters."""
     query = db.query(SupportTicket)
@@ -239,7 +239,7 @@ def update_ticket_status_admin(
     ticket_id: int,
     body: StatusUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "operations", "crm")),
+    current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive")),
 ):
     """Admin: update status of a support ticket (open, in_progress, resolved, closed)."""
     ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()

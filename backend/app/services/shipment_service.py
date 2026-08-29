@@ -495,3 +495,51 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
     db.refresh(shipment)
     return shipment
 
+
+VALID_TRANSITIONS = {
+    "booked": {"pickup_assigned", "picked_up", "cancelled"},
+    "pending": {"pickup_assigned", "picked_up", "cancelled", "booked", "confirmed"},
+    "confirmed": {"pickup_assigned", "picked_up", "cancelled"},
+    "pickup_assigned": {"picked_up", "pickup_assigned", "ndr", "on_hold", "cancelled"},
+    "picked_up": {"received_hub", "on_hold", "ndr", "cancelled"},
+    "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
+    "weight_verified": {"awb_generated", "vendor_allocated", "on_hold", "cancelled"},
+    "awb_generated": {"vendor_allocated", "dispatched", "on_hold", "cancelled"},
+    "vendor_allocated": {"dispatched", "in_transit", "on_hold", "cancelled"},
+    "manifested": {"dispatched", "in_transit", "on_hold", "cancelled"},
+    "dispatched": {"in_transit", "customs_cleared", "on_hold", "cancelled"},
+    "in_transit": {"customs_cleared", "out_for_delivery", "on_hold", "cancelled"},
+    "arrived_destination": {"customs_cleared", "out_for_delivery", "on_hold"},
+    "customs_cleared": {"out_for_delivery", "delivered", "ndr", "on_hold", "cancelled"},
+    "out_for_delivery": {"delivered", "ndr", "return_to_origin", "on_hold"},
+    "ndr": {"pickup_assigned", "picked_up", "out_for_delivery", "return_to_origin", "on_hold", "cancelled"},
+    "on_hold": {"pickup_assigned", "picked_up", "received_hub", "in_transit", "out_for_delivery", "delivered", "cancelled"},
+    "delivered": set(),
+    "return_to_origin": set(),
+    "cancelled": set(),
+}
+
+
+def validate_status_transition(current_status: str, new_status: str) -> str:
+    """Validate status transition and return canonical new status string."""
+    norm_current = "pickup_assigned" if current_status == "assigned" else ("return_to_origin" if current_status == "returned" else current_status)
+    norm_new = "pickup_assigned" if new_status == "assigned" else ("return_to_origin" if new_status == "returned" else new_status)
+
+    if norm_current == norm_new:
+        return norm_new
+
+    # Terminal state check
+    if norm_current in ("delivered", "return_to_origin", "cancelled"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot change status of a completed/terminal shipment ('{current_status}')."
+        )
+
+    allowed = VALID_TRANSITIONS.get(norm_current)
+    if allowed is not None and norm_new not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid transition from '{current_status}' to '{new_status}'. Stage skipping and backward transitions are prohibited."
+        )
+    return norm_new
+

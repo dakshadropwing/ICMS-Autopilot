@@ -133,7 +133,7 @@ All require Bearer. Role requirements noted per endpoint.
 
 **Create staff:** `{ "email": "ops@uniex.in", "password": "secure123", "full_name": "Ops Manager", "role": "operations" }`
 
-Valid roles: `superadmin`, `operations`, `finance`, `crm`, `pickup_executive`, `driver`, `vendor`
+Valid roles: `superadmin`, `admin`, `pickup_executive`, `customer`
 
 **Update user:** `{ "full_name": "Name", "phone": "...", "role": "finance", "is_active": false }`
 

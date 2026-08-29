@@ -39,13 +39,10 @@ class PaymentStatus(_Lenient):
 
 class UserRole(_Lenient):
     SUPERADMIN = "superadmin"
-    OPERATIONS = "operations"
-    FINANCE = "finance"
-    CRM = "crm"
+    ADMIN = "admin"
     PICKUP_EXECUTIVE = "pickup_executive"
-    DRIVER = "driver"
-    VENDOR = "vendor"
     CUSTOMER = "customer"
+
 
 
 class TicketStatus(_Lenient):

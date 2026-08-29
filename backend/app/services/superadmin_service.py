@@ -222,7 +222,7 @@ def create_tenant(tenant_in: TenantCreate, admin_user: User, db: Session) -> Ten
         full_name=tenant_in.admin_name,
         phone=tenant_in.admin_phone,
         hashed_password=get_password_hash(tenant_in.admin_password),
-        role="operations",
+        role="admin",
         is_active=True,
         is_verified=True,
     )
@@ -612,7 +612,7 @@ def impersonate_tenant_admin(tenant_id: int, superadmin_user: User, db: Session)
     
     tenant_user = db.query(User).filter(
         User.tenant_id == tenant_id,
-        User.role.in_(["operations", "crm_manager", "finance"])
+        User.role.in_(["admin", "pickup_executive"])
     ).first()
     
     if not tenant_user:

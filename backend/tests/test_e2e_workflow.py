@@ -501,3 +501,48 @@ def test_full_lifecycle_booking_to_delivered(client, make_user, lane):
     net_revenue = total - (final["gst"] or 0.0)
     assert net_revenue > 0
     assert final["gst"] == pytest.approx(total - total / 1.18, abs=1.0)
+
+
+def test_strict_flow_control_invalid_transitions(client, make_user, lane):
+    """Verify backend rejects stage skipping, backward transitions, and terminal updates."""
+    customer = make_user(role="customer")
+    ops = make_user(role="operations")
+
+    booking = _book(client, customer)
+    sid = booking["id"]
+
+    # 1. Invalid stage skipping: booked -> delivered MUST fail (400)
+    res_skip = client.patch(f"/api/shipments/{sid}/status", headers=ops["headers"], json={"status": "delivered"})
+    assert res_skip.status_code == 400
+    assert "Invalid transition" in res_skip.json()["detail"] or "Cannot transition" in res_skip.json()["detail"]
+
+    # 2. Invalid stage skipping: booked -> in_transit MUST fail (400)
+    res_transit = client.patch(f"/api/shipments/{sid}/status", headers=ops["headers"], json={"status": "in_transit"})
+    assert res_transit.status_code == 400
+
+    # 3. Valid progression: booked -> pickup_assigned
+    res_assign = client.patch(f"/api/admin/shipments/{sid}/assign-pickup", headers=ops["headers"], json={"executive_name": "Test Exec"})
+    assert res_assign.status_code == 200
+    assert res_assign.json()["status"] == "pickup_assigned"
+
+    # 4. Backward transition: pickup_assigned -> booked MUST fail (400)
+    res_back = client.patch(f"/api/shipments/{sid}/status", headers=ops["headers"], json={"status": "booked"})
+    assert res_back.status_code == 400
+
+    # 5. Advance to delivered validly
+    _advance(client, ops, sid, "picked_up")
+    _advance(client, ops, sid, "received_hub")
+    _advance(client, ops, sid, "weight_verified")
+    _advance(client, ops, sid, "awb_generated")
+    _advance(client, ops, sid, "vendor_allocated")
+    _advance(client, ops, sid, "dispatched")
+    _advance(client, ops, sid, "in_transit")
+    _advance(client, ops, sid, "customs_cleared")
+    _advance(client, ops, sid, "out_for_delivery")
+    _advance(client, ops, sid, "delivered")
+
+    # 6. Terminal state: delivered -> picked_up MUST fail (400)
+    res_term = client.patch(f"/api/shipments/{sid}/status", headers=ops["headers"], json={"status": "picked_up"})
+    assert res_term.status_code == 400
+    assert "terminal" in res_term.json()["detail"].lower() or "completed" in res_term.json()["detail"].lower() or "invalid" in res_term.json()["detail"].lower()
+
