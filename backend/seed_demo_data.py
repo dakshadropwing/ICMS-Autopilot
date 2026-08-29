@@ -103,6 +103,8 @@ def seed_database():
                 print(f"   + Created {s['role']}: {s['email']}")
             else:
                 user.hashed_password = hashed_pwd
+                user.role = s["role"]
+                user.full_name = s["full_name"]
                 user.is_active = True
                 user.is_verified = True
             staff_map[s["role"]] = user
