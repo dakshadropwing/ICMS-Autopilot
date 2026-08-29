@@ -61,4 +61,8 @@ backend/app/services/tariffs.json
 rzp-key*.csv
 *.csv
 .claude/
+cloudflared.exe
+scratch/
+backend/scratch/
+
 

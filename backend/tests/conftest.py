@@ -46,6 +46,9 @@ def _schema():
     cfg = Config(os.path.join(BACKEND_DIR, "alembic.ini"))
     cfg.set_main_option("script_location", os.path.join(BACKEND_DIR, "alembic"))
     command.upgrade(cfg, "head")
+    from app.database import Base, engine
+    import app.models  # noqa: F401
+    Base.metadata.create_all(bind=engine)
     yield
 
 

@@ -98,3 +98,27 @@ def mark_all_notifications_read(
     )
     db.commit()
     return {"message": "All notifications marked as read", "count": updated}
+
+
+class AIReminderPayload(BaseModel):
+    tenant_id: int
+    channel: str = "all"  # email, whatsapp, in_app, all
+    custom_message: Optional[str] = None
+    offer_discount_pct: Optional[float] = 0.0
+
+
+@router.post("/ai-reminder")
+def dispatch_ai_reminder(
+    payload: AIReminderPayload,
+    db: Session = Depends(get_db),
+):
+    """Open AI Reminder Endpoint for AI agents and automated notification cron jobs."""
+    from app.services import superadmin_service
+    from app.schemas.superadmin import AIReminderRequest
+    req = AIReminderRequest(
+        tenant_id=payload.tenant_id,
+        channel=payload.channel,
+        custom_message=payload.custom_message,
+        offer_discount_pct=payload.offer_discount_pct,
+    )
+    return superadmin_service.send_ai_tenant_reminder(req=req, admin_user=None, db=db)
