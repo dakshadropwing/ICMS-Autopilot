@@ -101,12 +101,40 @@ export default function SuperAdminPage() {
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Sync
             </button>
             <Link
+              href="/super-admin"
+              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-black font-extrabold rounded-xl text-xs transition-all shadow-md flex items-center gap-1.5"
+            >
+              <ShieldCheck size={14} /> Full Super Admin Console
+            </Link>
+            <Link
               href="/admin-pickup-executive"
               className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md"
             >
               Admin & Pickup Console
             </Link>
           </div>
+        </div>
+
+        {/* Sub-Navigation Strip */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 overflow-x-auto border-t border-emerald-900/40 text-xs font-semibold">
+          <Link href="/super-admin/tenants" className="px-3 py-1.5 rounded-lg bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-200 hover:text-white transition-all">
+            🏢 Tenants Directory
+          </Link>
+          <Link href="/super-admin/plans" className="px-3 py-1.5 rounded-lg bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-200 hover:text-white transition-all">
+            💳 SaaS Plans & Pricing
+          </Link>
+          <Link href="/super-admin/integrations" className="px-3 py-1.5 rounded-lg bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-200 hover:text-white transition-all">
+            🔌 Global Integrations (FedEx/DHL/UPS)
+          </Link>
+          <Link href="/super-admin/features" className="px-3 py-1.5 rounded-lg bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-200 hover:text-white transition-all">
+            🚩 Feature Flags
+          </Link>
+          <Link href="/super-admin/system-health" className="px-3 py-1.5 rounded-lg bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-200 hover:text-white transition-all">
+            💚 System Health Telemetry
+          </Link>
+          <Link href="/super-admin/audit-logs" className="px-3 py-1.5 rounded-lg bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-200 hover:text-white transition-all">
+            📜 Audit Logs
+          </Link>
         </div>
       </header>
 

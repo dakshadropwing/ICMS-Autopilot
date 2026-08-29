@@ -101,6 +101,15 @@ def list_shipments(
     return get_user_shipments(db, current_user.id)
 
 
+@router.get("/my-shipments", response_model=List[ShipmentOut])
+def list_my_shipments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Customer endpoint: retrieve own shipments."""
+    return get_user_shipments(db, current_user.id)
+
+
 # Public tracking endpoint — must be defined before /{shipment_id} to avoid clash
 @router.get("/track/{booking_number}", response_model=PublicTrackingOut, tags=["tracking"])
 @limiter.limit(settings.TRACKING_RATE_LIMIT)
