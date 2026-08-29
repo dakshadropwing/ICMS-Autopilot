@@ -31,6 +31,7 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_idempotency_records_key'), 'idempotency_records', ['key'], unique=False)
     op.create_index(op.f('ix_idempotency_records_user_id'), 'idempotency_records', ['user_id'], unique=False)
+    op.create_index(op.f('ix_idempotency_records_created_at'), 'idempotency_records', ['created_at'], unique=False)
 
     op.add_column('shipments', sa.Column('assigned_rider_id', sa.Integer(), nullable=True))
     op.add_column('shipments', sa.Column('assigned_at', sa.DateTime(), nullable=True))
@@ -53,6 +54,7 @@ def downgrade() -> None:
     op.drop_column('shipments', 'assigned_at')
     op.drop_column('shipments', 'assigned_rider_id')
 
+    op.drop_index(op.f('ix_idempotency_records_created_at'), table_name='idempotency_records')
     op.drop_index(op.f('ix_idempotency_records_user_id'), table_name='idempotency_records')
     op.drop_index(op.f('ix_idempotency_records_key'), table_name='idempotency_records')
     op.drop_table('idempotency_records')
