@@ -20,8 +20,8 @@ from app.models.tracking import TrackingEvent
 from app.models.user import User
 from app.schemas.shipment import ShipmentAdminOut, ShipmentOut
 from app.schemas.user import UserOut, StaffCreate, StaffUpdate, AddressOut
-from app.models.address import Address
 from app.services import audit_service
+from app.services.shipment_service import validate_status_transition
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -46,13 +46,32 @@ STATS_ROLES = ("superadmin", "operations", "finance", "pickup_executive", "drive
 def list_all_shipments(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
+    status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
 ):
-    """Return ALL shipments (paginated) with the customer email included."""
+    """Return ALL shipments (paginated) with the customer email included and optional status filtering."""
+    q = db.query(Shipment)
+    if status:
+        values = [s.strip() for s in status.split(",") if s.strip()]
+        expanded = []
+        for v in values:
+            expanded.append(v)
+            if v == "assigned":
+                expanded.append("pickup_assigned")
+            elif v == "pickup_assigned":
+                expanded.append("assigned")
+            elif v == "returned":
+                expanded.append("return_to_origin")
+            elif v == "return_to_origin":
+                expanded.append("returned")
+        if len(expanded) == 1:
+            q = q.filter(Shipment.status == expanded[0])
+        else:
+            q = q.filter(Shipment.status.in_(expanded))
+
     shipments = (
-        db.query(Shipment)
-        .order_by(Shipment.created_at.desc())
+        q.order_by(Shipment.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()

@@ -31,11 +31,17 @@ class ShipmentStatus(str, Enum):
     # Backward compatibility aliases
     pending = "pending"
     confirmed = "confirmed"
+    assigned = "assigned"
+    returned = "returned"
 
     @classmethod
     def _missing_(cls, value: object):
         # Support camelCase inputs like 'pickupAssigned' or 'outForDelivery'
         if isinstance(value, str):
+            if value == "assigned":
+                return cls.pickup_assigned
+            if value == "returned":
+                return cls.return_to_origin
             normalized = "".join(["_" + c.lower() if c.isupper() else c.lower() for c in value]).lstrip("_")
             for member in cls:
                 if member.value == normalized or member.name == normalized:

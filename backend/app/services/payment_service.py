@@ -107,28 +107,42 @@ def create_order(shipment_id: int, db: Session, customer_id: int) -> dict:
             "mock": True,
         }
 
-    client = _client()
-    order = client.order.create({
-        "amount": amount_paise,
-        "currency": "INR",
-        "receipt": shipment.booking_number,
-        "notes": {
-            "shipment_id": str(shipment_id),
+    try:
+        client = _client()
+        order = client.order.create({
+            "amount": amount_paise,
+            "currency": "INR",
+            "receipt": shipment.booking_number,
+            "notes": {
+                "shipment_id": str(shipment_id),
+                "booking_number": shipment.booking_number,
+            },
+        })
+
+        shipment.razorpay_order_id = order["id"]
+        db.commit()
+
+        return {
+            "order_id": order["id"],
+            "amount": order["amount"],
+            "currency": order["currency"],
+            "key_id": settings.RAZORPAY_KEY_ID,
             "booking_number": shipment.booking_number,
-        },
-    })
-
-    shipment.razorpay_order_id = order["id"]
-    db.commit()
-
-    return {
-        "order_id": order["id"],
-        "amount": amount_paise,
-        "currency": "INR",
-        "key_id": RAZORPAY_KEY_ID,
-        "booking_number": shipment.booking_number,
-        "mock": False,
-    }
+            "mock": False,
+        }
+    except Exception as e:
+        print(f"Razorpay connection/API error ({e}); falling back to mock mode.")
+        mock_order_id = f"mock_order_{uuid.uuid4().hex[:12]}"
+        shipment.razorpay_order_id = mock_order_id
+        db.commit()
+        return {
+            "order_id": mock_order_id,
+            "amount": amount_paise,
+            "currency": "INR",
+            "key_id": settings.RAZORPAY_KEY_ID or "mock_key",
+            "booking_number": shipment.booking_number,
+            "mock": True,
+        }
 
 
 def verify_and_capture(

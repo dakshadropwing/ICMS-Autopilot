@@ -28,6 +28,7 @@ from app.services.shipment_service import (
     get_public_tracking,
     allocate_awb,
     update_shipment_measurements,
+    validate_status_transition,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
 
@@ -170,8 +171,9 @@ def update_shipment_status(
 
     shipment = _get_shipment_or_404(db, shipment_id)
     
-    # Extract string status value
-    status_str = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
+    # Extract string status value and validate transition
+    raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
+    status_str = validate_status_transition(shipment.status, raw_status)
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
@@ -241,15 +243,25 @@ def add_tracking_event(
         return data
 
     shipment = _get_shipment_or_404(db, shipment_id)
+
+    # Sync shipment status with event status
+    status_str = body.status
+    if status_str == "assigned":
+        status_str = "pickup_assigned"
+    elif status_str == "returned":
+        status_str = "return_to_origin"
+    shipment.status = status_str
+    shipment.updated_at = datetime.datetime.utcnow()
+
     default_title, default_desc = STATUS_INFO.get(
-        body.status, (body.status.replace("_", " ").title(), body.description or f"Status: {body.status}")
+        status_str, (status_str.replace("_", " ").title(), body.description or f"Status: {status_str}")
     )
     title = body.title or default_title
     description = body.description or default_desc
 
     event = TrackingEvent(
         shipment_id=shipment_id,
-        status=body.status,
+        status=status_str,
         title=title,
         source=body.source or "Operations",
         location=body.location,
