@@ -373,6 +373,37 @@ def update_tenant_feature(tenant_id: int, feat_in: FeatureFlagUpdate, admin_user
     return feat
 
 
+def batch_update_tenant_features(tenant_id: int, flags: List[FeatureFlagUpdate], admin_user: User, db: Session) -> List[TenantFeature]:
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    
+    updated_features = []
+    for feat_in in flags:
+        feat = db.query(TenantFeature).filter(
+            TenantFeature.tenant_id == tenant_id,
+            TenantFeature.feature_key == feat_in.feature_key
+        ).first()
+        if not feat:
+            feat = TenantFeature(
+                tenant_id=tenant_id,
+                feature_key=feat_in.feature_key,
+                is_enabled=feat_in.is_enabled,
+                config=feat_in.config or "{}"
+            )
+            db.add(feat)
+        else:
+            feat.is_enabled = feat_in.is_enabled
+            if feat_in.config is not None:
+                feat.config = feat_in.config
+        updated_features.append(feat)
+    
+    db.commit()
+    for feat in updated_features:
+        db.refresh(feat)
+    return updated_features
+
+
 # --- Dynamic Integrations & Tester ---
 def list_global_integrations(db: Session) -> List[GlobalIntegration]:
     return db.query(GlobalIntegration).order_by(GlobalIntegration.category.asc()).all()

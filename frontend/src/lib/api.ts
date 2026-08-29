@@ -1215,6 +1215,8 @@ export const superadminApi = {
   listFeatures: (tenantId: number) => request<{ id: number; feature_key: string; is_enabled: boolean; config?: string }[]>(`/api/superadmin/tenants/${tenantId}/features`),
   updateFeature: (tenantId: number, data: { feature_key: string; is_enabled: boolean; config?: string }) =>
     request<{ success: boolean; feature_key: string; is_enabled: boolean }>(`/api/superadmin/tenants/${tenantId}/features`, { method: 'POST', body: JSON.stringify(data) }),
+  batchUpdateFeatures: (tenantId: number, flags: { feature_key: string; is_enabled: boolean; config?: string }[]) =>
+    request<{ success: boolean; features: { feature_key: string; is_enabled: boolean; config?: string }[] }>(`/api/superadmin/tenants/${tenantId}/features/batch`, { method: 'POST', body: JSON.stringify(flags) }),
   
   listPlans: () => request<SaaSPlan[]>('/api/superadmin/plans'),
   createPlan: (data: Partial<SaaSPlan>) => request<SaaSPlan>('/api/superadmin/plans', { method: 'POST', body: JSON.stringify(data) }),

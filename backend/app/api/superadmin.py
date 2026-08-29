@@ -112,6 +112,20 @@ def update_feature(
     return {"success": True, "feature_key": f.feature_key, "is_enabled": f.is_enabled, "config": f.config}
 
 
+@router.post("/tenants/{tenant_id}/features/batch")
+def batch_update_features(
+    tenant_id: int,
+    flags: List[FeatureFlagUpdate],
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    feats = superadmin_service.batch_update_tenant_features(tenant_id=tenant_id, flags=flags, admin_user=superadmin, db=db)
+    return {
+        "success": True,
+        "features": [{"feature_key": f.feature_key, "is_enabled": f.is_enabled, "config": f.config} for f in feats]
+    }
+
+
 # --- Plans (Fully Customizable) ---
 @router.get("/plans", response_model=List[PlanOut])
 def list_plans(
