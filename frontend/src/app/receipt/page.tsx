@@ -4,8 +4,9 @@ import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Printer, Download, Package, MapPin, Calendar, Hash, CheckCircle, RefreshCw, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
+import { getApiBaseUrl } from '@/lib/api';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const BASE_URL = getApiBaseUrl();
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;

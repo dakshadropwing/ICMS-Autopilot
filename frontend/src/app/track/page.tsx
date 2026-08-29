@@ -7,9 +7,9 @@ import { Loader2, Search, Package, MapPin, Calendar, Weight, CheckCircle2, Arrow
 import Link from 'next/link';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
-import { staggerContainer, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
+import { getApiBaseUrl } from '@/lib/api';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_URL = getApiBaseUrl();
 
 interface TrackingEvent {
   id: number;

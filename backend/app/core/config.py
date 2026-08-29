@@ -40,9 +40,15 @@ class Settings(BaseSettings):
         "http://localhost:3001",
         "http://127.0.0.1:3000",
         "https://uniex.santhoshv.xyz",
+        "http://uniex.santhoshv.xyz",
         "https://adminuniex.santhoshv.xyz",
+        "http://adminuniex.santhoshv.xyz",
         "https://superadminuniex.santhoshv.xyz",
+        "http://superadminuniex.santhoshv.xyz",
+        "https://pickupuniex.santhoshv.xyz",
+        "http://pickupuniex.santhoshv.xyz",
         "https://apiuniex.santhoshv.xyz",
+        "http://apiuniex.santhoshv.xyz",
     ]
 
     # --- Email (optional — set EMAIL_ENABLED=true + SMTP creds to activate) ---

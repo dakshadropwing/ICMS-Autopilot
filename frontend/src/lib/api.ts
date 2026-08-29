@@ -1,4 +1,26 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+export function getApiBaseUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL && process.env.NEXT_PUBLIC_API_URL !== 'http://localhost:8000') {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    const protocol = window.location.protocol;
+    if (host.includes('santhoshv.xyz')) {
+      return `${protocol}//apiuniex.santhoshv.xyz`;
+    }
+    if (host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.')) {
+      const parts = host.split('.');
+      if (parts.length >= 2) {
+        const rootDomain = parts.slice(-2).join('.');
+        return `${protocol}//apiuniex.${rootDomain}`;
+      }
+    }
+  }
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+}
+
+export const BASE_URL = getApiBaseUrl();
+
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;

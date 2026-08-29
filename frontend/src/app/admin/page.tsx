@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
+import { getApiBaseUrl, kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
 import {
   LayoutDashboard,
   Package,
@@ -141,7 +141,7 @@ interface AdminUser {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const BASE_URL = getApiBaseUrl();
 
 const STATUSES = [
   'booked',
@@ -207,6 +207,7 @@ const STAFF_ROLES = ['superadmin', 'operations', 'finance', 'crm', 'pickup_execu
 
 // Sections accessible by role
 const ROLE_SECTIONS: Record<string, string[]> = {
+  admin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers', 'pricing', 'coupons'],
   superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers', 'pricing', 'coupons'],
   operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support'],
   finance: ['dashboard', 'reports', 'pricing'],
@@ -228,7 +229,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  const res = await fetch(`${getApiBaseUrl()}${path}`, { ...options, headers });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {

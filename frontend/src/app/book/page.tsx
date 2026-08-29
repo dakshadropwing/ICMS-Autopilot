@@ -3,14 +3,13 @@
 import React, { useState, Suspense, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, Package, Clock, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, Package, Clock, AlertTriangle, ShieldCheck, Tag } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { motion, AnimatePresence } from 'framer-motion';
-import { addressesApi, AddressOut, couponsApi, CouponValidateResponse, shipmentsApi, pricingApi } from '@/lib/api';
-import { Tag } from 'lucide-react';
+import { getApiBaseUrl, addressesApi, AddressOut, couponsApi, CouponValidateResponse, shipmentsApi, pricingApi } from '@/lib/api';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_URL = getApiBaseUrl();
 
 const TIME_SLOTS = [
   { label: '9 AM – 12 PM', tag: 'Morning' },

@@ -139,7 +139,7 @@ def kyc_status(
 @router.get("/admin/pending", response_model=List[KYCOut])
 def list_pending_kyc(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "operations")),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
 ):
     """Admin: list all pending KYC documents."""
     docs = db.query(KYCDocument).filter(KYCDocument.status == "pending").order_by(KYCDocument.created_at.desc()).all()
@@ -150,7 +150,7 @@ def list_pending_kyc(
 def list_all_kyc(
     status: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "operations")),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
 ):
     """Admin: list all KYC documents with optional status filter."""
     query = db.query(KYCDocument)
@@ -165,7 +165,7 @@ def review_kyc(
     doc_id: int,
     body: KYCAdminUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "operations")),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
 ):
     """Admin: approve or reject a KYC document."""
     doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
