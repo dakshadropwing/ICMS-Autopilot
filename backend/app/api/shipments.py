@@ -1,9 +1,10 @@
 import datetime
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, require_role
+from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.middleware import limiter
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
@@ -17,6 +18,7 @@ from app.schemas.shipment import (
     TrackingEventOut,
     AWBUpdate,
     ShipmentStatus,
+    ShipmentMeasurementIn,
 )
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
@@ -25,12 +27,14 @@ from app.services.shipment_service import (
     get_shipment_by_id,
     get_public_tracking,
     allocate_awb,
+    update_shipment_measurements,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
 
+
 router = APIRouter(prefix="/shipments", tags=["shipments"])
 
-ADMIN_OPS_ROLES = ("superadmin", "operations")
+ADMIN_OPS_ROLES = ("superadmin", "operations", "pickup_executive", "driver")
 
 STATUS_INFO = {
     "booked": ("Booking Confirmed", "Shipment booked successfully. Awaiting pickup."),
@@ -125,14 +129,45 @@ def get_shipment(
 
 # ── Admin / Operations endpoints ──────────────────────────────────────────────
 
+@router.patch("/{shipment_id}/measurements", response_model=ShipmentOut)
+def update_measurements(
+    shipment_id: int,
+    body: ShipmentMeasurementIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
+    """Set verified actual weight, volumetric weight, and box dimensions for a shipment."""
+    endpoint = f"PATCH /shipments/{shipment_id}/measurements"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
+    shipment = _get_shipment_or_404(db, shipment_id)
+    updated = update_shipment_measurements(db, shipment, body, current_user)
+    out_data = ShipmentOut.model_validate(updated)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
+    return out_data
+
+
 @router.patch("/{shipment_id}/status", response_model=ShipmentOut)
 def update_shipment_status(
     shipment_id: int,
     body: StatusUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Update shipment status and auto-create a rich tracking event."""
+    endpoint = f"PATCH /shipments/{shipment_id}/status"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
     shipment = _get_shipment_or_404(db, shipment_id)
     
     # Extract string status value
@@ -184,7 +219,9 @@ def update_shipment_status(
             receiver_country=shipment.receiver_country,
         )
 
-    return ShipmentOut.model_validate(shipment)
+    out_data = ShipmentOut.model_validate(shipment)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
+    return out_data
 
 
 @router.post("/{shipment_id}/tracking", response_model=TrackingEventOut, status_code=201)
@@ -193,8 +230,16 @@ def add_tracking_event(
     body: TrackingEventCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Manually add a tracking event to a shipment."""
+    endpoint = f"POST /shipments/{shipment_id}/tracking"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
     shipment = _get_shipment_or_404(db, shipment_id)
     default_title, default_desc = STATUS_INFO.get(
         body.status, (body.status.replace("_", " ").title(), body.description or f"Status: {body.status}")
@@ -225,7 +270,10 @@ def add_tracking_event(
 
     db.commit()
     db.refresh(event)
-    return TrackingEventOut.model_validate(event)
+    out_data = TrackingEventOut.model_validate(event)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
+    return out_data
+
 
 
 @router.patch("/{shipment_id}/awb", response_model=ShipmentOut)

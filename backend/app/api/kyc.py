@@ -69,7 +69,7 @@ def _format_kyc(doc: KYCDocument) -> KYCOut:
 
 ALLOWED_KYC_TYPES = {
     "passport", "aadhaar", "pan", "driving_license", "voter_id",
-    "gst_certificate", "address_proof", "other",
+    "gst_certificate", "gst_iec", "address_proof", "other",
 }
 
 

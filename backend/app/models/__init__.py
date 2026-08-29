@@ -15,6 +15,7 @@ from app.models.release_gate import ReleaseGate
 from app.models.delivery import ProofOfDelivery, NonDeliveryReport, NdrReason, NdrAction
 from app.models.cash import CashTransaction, Exception_
 from app.models.refresh_token import RefreshToken
+from app.models.idempotency import IdempotencyRecord
 
 __all__ = [
     "User",
@@ -42,5 +43,7 @@ __all__ = [
     "CashTransaction",
     "Exception_",
     "RefreshToken",
+    "IdempotencyRecord",
 ]
+
 

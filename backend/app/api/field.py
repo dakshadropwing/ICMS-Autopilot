@@ -1,0 +1,315 @@
+"""Field executive run sheet.
+
+Backs the delivery executive portal described in README
+"Pickup Executive & Field Operations Portal".
+
+The POD, NDR and cash-on-pickup WRITE endpoints already exist in
+`fulfilment.py` and are reachable by field roles. What was missing was a READ
+endpoint a rider could call: `/api/admin/shipments/pending-pickups` only
+covers the pickup leg (booked/pending), and `/api/operations/shipments` is
+restricted to superadmin/operations.
+
+Scoping note: `shipments` has no `assigned_executive_id` column, and
+`PATCH /api/admin/shipments/{id}/assign-pickup` records only a free-text
+`executive_name` in a tracking note. There is therefore no way to attribute a
+shipment to a specific rider. This run sheet is deliberately BRANCH-WIDE --
+every field user sees the same shared pool -- rather than pretending to filter
+by rider. Per-rider scoping needs that column first.
+"""
+import datetime
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.core.deps import get_db, require_role
+from app.core.timeutils import ist_today_start_utc
+from app.models.delivery import NonDeliveryReport
+from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
+from app.models.user import User
+from app.services.cash_service import CASH_MODES
+
+router = APIRouter(prefix="/field", tags=["field"])
+
+FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver")
+
+# The pickup leg: awaiting collection from the sender. "confirmed" is the
+# legacy status written by admin assign-pickup, so it belongs here too.
+PICKUP_STATUSES = ("booked", "pending", "confirmed", "pickup_assigned")
+
+# The delivery leg: landed abroad and moving to the consignee. "ndr" is
+# included because a failed attempt has to come back onto the run sheet for
+# the re-attempt -- otherwise the rider loses the job.
+#
+# But "ndr" is written by BOTH a failed pickup and a failed delivery, and the
+# two need opposite contact details. A shipment that was never picked up is
+# still a pickup job; routing it to the delivery leg would hand the rider the
+# consignee's overseas address for a re-attempt at the sender's door. The two
+# are separated by whether a `picked_up` event was ever recorded.
+DELIVERY_STATUSES = ("customs_cleared", "out_for_delivery", "ndr")
+NDR_STATUS = "ndr"
+
+# Collected at the hub, not yet inward-scanned. Drives the handover tab.
+HANDOVER_STATUSES = ("picked_up",)
+
+
+class RunSheetJob(BaseModel):
+    """One card on the rider's run sheet.
+
+    Flattened deliberately: the rider's device should not have to join
+    shipment + cash + POD + NDR to render a card.
+    """
+    id: int
+    booking_number: str
+    awb_number: Optional[str] = None
+    status: str
+    leg: str                       # pickup | handover | delivery
+
+    # Whoever the rider actually has to meet for THIS leg.
+    contact_name: str
+    contact_phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    pincode: Optional[str] = None
+    country: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+
+    # The other party, for context on the card.
+    counterparty_name: Optional[str] = None
+
+    pickup_date: Optional[str] = None
+    pickup_slot: Optional[str] = None
+    actual_weight: Optional[float] = None
+    chargeable_weight: Optional[float] = None
+    category: Optional[str] = None
+    special_instructions: Optional[str] = None
+
+    # Cash control (spec 7.3). amount_due is only meaningful when is_cash.
+    is_cash: bool = False
+    amount_due: Optional[float] = None
+    is_cash_collected: bool = False
+    currency: str = "INR"
+
+    payment_mode: Optional[str] = None
+    payment_status: Optional[str] = None
+
+    is_pod_recorded: bool = False
+    ndr_attempts: int = 0
+    last_ndr_reason: Optional[str] = None
+    rescheduled_date: Optional[datetime.date] = None
+
+    created_at: Optional[datetime.datetime] = None
+    updated_at: Optional[datetime.datetime] = None
+
+
+class RunSheetOut(BaseModel):
+    pickups: List[RunSheetJob]
+    handovers: List[RunSheetJob]
+    deliveries: List[RunSheetJob]
+    generated_at: datetime.datetime
+
+
+class FieldSummaryOut(BaseModel):
+    pending_pickups: int
+    awaiting_handover: int
+    pending_deliveries: int
+    cash_to_collect: float
+    cash_collected_today: float
+    delivered_today: int
+    ndr_open: int
+
+
+def _is_cash(shipment: Shipment) -> bool:
+    return (shipment.payment_mode or "").lower() in CASH_MODES
+
+
+def _picked_up_ids(db: Session, shipments) -> set:
+    """Which of these shipments have ever had a `picked_up` event."""
+    ids = [s.id for s in shipments]
+    if not ids:
+        return set()
+    rows = (
+        db.query(TrackingEvent.shipment_id)
+        .filter(TrackingEvent.shipment_id.in_(ids))
+        .filter(TrackingEvent.status == "picked_up")
+        .distinct()
+        .all()
+    )
+    return {row[0] for row in rows}
+
+
+def _to_job(shipment: Shipment, leg: str) -> RunSheetJob:
+    """Build a card. `leg` decides WHOSE contact details the rider sees."""
+    ndrs = sorted(
+        shipment.ndr_reports or [],
+        key=lambda n: n.logged_at or datetime.datetime.min,
+    )
+    last_ndr = ndrs[-1] if ndrs else None
+    cash_collected = any(
+        txn.is_otp_verified for txn in (shipment.cash_transactions or [])
+    )
+    is_cash = _is_cash(shipment)
+
+    if leg == "delivery":
+        contact_name = shipment.receiver_name
+        contact_phone = shipment.receiver_phone
+        address = shipment.receiver_address
+        city = shipment.receiver_city
+        pincode = shipment.receiver_pincode
+        latitude = shipment.receiver_lat
+        longitude = shipment.receiver_lng
+        counterparty = shipment.sender_name
+    else:
+        contact_name = shipment.sender_name
+        contact_phone = shipment.sender_phone
+        address = shipment.sender_address
+        city = shipment.sender_city
+        pincode = shipment.sender_pincode
+        latitude = shipment.sender_lat
+        longitude = shipment.sender_lng
+        counterparty = shipment.receiver_name
+
+    return RunSheetJob(
+        id=shipment.id,
+        booking_number=shipment.booking_number,
+        awb_number=shipment.awb_number,
+        status=shipment.status,
+        leg=leg,
+        contact_name=contact_name,
+        contact_phone=contact_phone,
+        address=address,
+        city=city,
+        pincode=pincode,
+        country=shipment.receiver_country,
+        latitude=latitude,
+        longitude=longitude,
+        counterparty_name=counterparty,
+        pickup_date=shipment.pickup_date,
+        pickup_slot=shipment.pickup_slot,
+        actual_weight=shipment.actual_weight,
+        chargeable_weight=shipment.chargeable_weight,
+        category=shipment.category,
+        special_instructions=shipment.special_instructions,
+        is_cash=is_cash,
+        amount_due=shipment.total_price if is_cash else None,
+        is_cash_collected=cash_collected,
+        currency=shipment.currency or "INR",
+        payment_mode=shipment.payment_mode,
+        payment_status=shipment.payment_status,
+        is_pod_recorded=shipment.pod is not None,
+        ndr_attempts=len(ndrs),
+        last_ndr_reason=last_ndr.reason if last_ndr else None,
+        rescheduled_date=last_ndr.rescheduled_date if last_ndr else None,
+        created_at=shipment.created_at,
+        updated_at=shipment.updated_at,
+    )
+
+
+def _fetch(db: Session, statuses, limit: int) -> List[Shipment]:
+    return (
+        db.query(Shipment)
+        .filter(Shipment.status.in_(statuses))
+        .order_by(Shipment.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+@router.get("/run-sheet", response_model=RunSheetOut)
+def get_run_sheet(
+    limit: int = Query(default=100, ge=1, le=300),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Branch-wide run sheet for the logged-in field executive.
+
+    Three buckets so the portal can tab between them without re-querying:
+    pickups (collect from sender), handovers (inward-scan at the hub) and
+    deliveries (hand to consignee, POD or NDR).
+    """
+    pickups = [_to_job(s, "pickup") for s in _fetch(db, PICKUP_STATUSES, limit)]
+    handovers = [_to_job(s, "handover") for s in _fetch(db, HANDOVER_STATUSES, limit)]
+
+    # Split the ndr rows back onto the leg they actually failed on.
+    delivery_rows = _fetch(db, DELIVERY_STATUSES, limit)
+    collected = _picked_up_ids(
+        db, [s for s in delivery_rows if s.status == NDR_STATUS])
+    deliveries = []
+    for s in delivery_rows:
+        if s.status == NDR_STATUS and s.id not in collected:
+            pickups.append(_to_job(s, "pickup"))
+        else:
+            deliveries.append(_to_job(s, "delivery"))
+
+    return RunSheetOut(
+        pickups=pickups,
+        handovers=handovers,
+        deliveries=deliveries,
+        generated_at=datetime.datetime.utcnow(),
+    )
+
+
+@router.get("/summary", response_model=FieldSummaryOut)
+def get_field_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Day counters for the portal header."""
+    day_start = ist_today_start_utc()
+
+    pickups = _fetch(db, PICKUP_STATUSES, 300)
+    handovers = _fetch(db, HANDOVER_STATUSES, 300)
+
+    # Mirror the run sheet's leg split so the tab badges and these counters
+    # cannot disagree.
+    delivery_rows = _fetch(db, DELIVERY_STATUSES, 300)
+    collected = _picked_up_ids(
+        db, [s for s in delivery_rows if s.status == NDR_STATUS])
+    deliveries = [s for s in delivery_rows
+                  if s.status != NDR_STATUS or s.id in collected]
+    pickups = pickups + [s for s in delivery_rows
+                         if s.status == NDR_STATUS and s.id not in collected]
+
+    # Cash still owed on the pickup leg only: cash is collected at pickup
+    # (spec 7.3 is cash-on-PICKUP), so a delivery-leg job never owes cash here.
+    cash_to_collect = 0.0
+    for s in pickups:
+        if _is_cash(s) and not any(
+                t.is_otp_verified for t in (s.cash_transactions or [])):
+            cash_to_collect += s.total_price or 0.0
+
+    # Attributed to THIS rider -- unlike the run sheet, cash is per-collector.
+    collected_today = 0.0
+    from app.models.cash import CashTransaction
+    for txn in (
+        db.query(CashTransaction)
+        .filter(CashTransaction.collector_id == current_user.id)
+        .filter(CashTransaction.collected_at >= day_start)
+        .all()
+    ):
+        collected_today += txn.amount or 0.0
+
+    delivered_today = (
+        db.query(Shipment)
+        .filter(Shipment.status == "delivered")
+        .filter(Shipment.updated_at >= day_start)
+        .count()
+    )
+    ndr_open = (
+        db.query(NonDeliveryReport)
+        .filter(NonDeliveryReport.logged_at >= day_start)
+        .count()
+    )
+
+    return FieldSummaryOut(
+        pending_pickups=len(pickups),
+        awaiting_handover=len(handovers),
+        pending_deliveries=len(deliveries),
+        cash_to_collect=round(cash_to_collect, 2),
+        cash_collected_today=round(collected_today, 2),
+        delivered_today=delivered_today,
+        ndr_open=ndr_open,
+    )
