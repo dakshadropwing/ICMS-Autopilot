@@ -1,13 +1,17 @@
 'use client';
 
-import React, { useState, Suspense, useEffect } from 'react';
+import React, { useState, Suspense, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, Package, Clock, AlertTriangle, ShieldCheck, Tag } from 'lucide-react';
+import { 
+  Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, 
+  Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe, 
+  Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign
+} from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { motion, AnimatePresence } from 'framer-motion';
-import { getApiBaseUrl, addressesApi, AddressOut, couponsApi, CouponValidateResponse, shipmentsApi, pricingApi } from '@/lib/api';
+import { getApiBaseUrl, addressesApi, SavedAddress, AddressOut, couponsApi, CouponValidateResponse, shipmentsApi, pricingApi, CourierOption } from '@/lib/api';
 
 const API_URL = getApiBaseUrl();
 
@@ -17,122 +21,139 @@ const TIME_SLOTS = [
   { label: '3 PM – 6 PM',  tag: 'Evening' },
 ];
 
-// ─── Shared Styles ────────────────────────────────────────────────────────
-const INPUT = "w-full border-2 border-[#CBD2CB] rounded-2xl px-5 py-4 text-base font-bold text-[#171A17] bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all shadow-sm";
-const LABEL = "block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2.5";
+const POPULAR_COUNTRIES = [
+  'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates',
+  'Germany', 'Singapore', 'Saudi Arabia', 'France', 'Japan', 'Malaysia', 'New Zealand',
+  'Netherlands', 'Italy', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Spain', 'Switzerland',
+  'South Africa', 'Ireland', 'Sweden', 'Belgium', 'Austria', 'Denmark', 'Norway',
+  'Finland', 'Poland', 'Portugal', 'Philippines', 'Thailand', 'Indonesia', 'Vietnam',
+  'Hong Kong', 'South Korea', 'Sri Lanka', 'Bangladesh', 'Nepal', 'Maldives', 'Mauritius'
+];
+
+const CATEGORIES = [
+  { id: 'Document & Parcels', label: 'Documents & Letters', desc: 'Passports, legal contracts, certificates, visa papers' },
+  { id: 'Commercial Goods', label: 'Commercial Cargo & Samples', desc: 'B2B export samples, trade goods, corporate shipments' },
+  { id: 'Apparel & Textiles', label: 'Apparel & Garments', desc: 'Fabrics, clothing, fashion wear, designer textiles' },
+  { id: 'Handicrafts & Gifts', label: 'Handicrafts & Gifts', desc: 'Artisanal crafts, gift hampers, personal presents' },
+  { id: 'Electronics & Spares', label: 'Electronics & Spare Parts', desc: 'Hardware components, circuit boards, accessories' },
+  { id: 'Spices & Foodstuffs', label: 'Dry Foodstuffs & Spices', desc: 'Packaged dry spices, tea, snacks (customs compliant)' },
+  { id: 'Personal Effects', label: 'Personal & Household Goods', desc: 'Relocation items, books, personal belongings' },
+  { id: 'Pharmaceuticals', label: 'Medical Samples & Health', desc: 'Prescription medicines, lab test samples' }
+];
+
+// ─── Shared Styles ────────────────────────────────────────────────────────────
+const INPUT = "w-full border-2 border-[#CBD2CB] rounded-2xl px-5 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all shadow-sm";
+const LABEL = "block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2";
 
 // ─── Order Summary Sidebar ─────────────────────────────────────────────────────
 
-function OrderSummary({ country, courier, itemType, total, days }: {
-  country: string; courier: string; itemType: string; total: number; days: string;
+function OrderSummary({ 
+  country, courier, itemType, weight, chargeableWeight, total, days, promoDiscount, onApplyPromo, promoError, validatingPromo
+}: {
+  country: string; 
+  courier: string; 
+  itemType: string; 
+  weight: number;
+  chargeableWeight: number;
+  total: number; 
+  days: string;
+  promoDiscount: CouponValidateResponse | null;
+  onApplyPromo: (code: string) => void;
+  promoError: string;
+  validatingPromo: boolean;
 }) {
-  const [promoCode, setPromoCode] = useState('');
-  const [validating, setValidating] = useState(false);
-  const [discountInfo, setDiscountInfo] = useState<CouponValidateResponse | null>(null);
-  const [promoError, setPromoError] = useState('');
+  const [code, setCode] = useState('');
 
-  const handleApplyPromo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!promoCode.trim()) return;
-    setValidating(true);
-    setPromoError('');
-    try {
-      const res = await couponsApi.validate({
-        code: promoCode.trim(),
-        order_amount: total,
-      });
-      if (res.valid) {
-        setDiscountInfo(res);
-      } else {
-        setDiscountInfo(null);
-        setPromoError(res.message);
-      }
-    } catch (err: any) {
-      setPromoError(err.message || 'Failed to validate promo code.');
-    } finally {
-      setValidating(false);
-    }
-  };
-
-  const payable = discountInfo?.valid ? discountInfo.final_amount : total;
+  const payable = promoDiscount?.valid ? promoDiscount.final_amount : total;
 
   return (
-    <div className="bg-white rounded-3xl p-8 shadow-[var(--shadow-elevated)] border border-gray-100 sticky top-24">
-      <h3 className="text-[11px] font-semibold text-[#9CA39C] uppercase tracking-widest mb-6">Booking Summary</h3>
+    <div className="bg-white rounded-3xl p-6 sm:p-7 shadow-[var(--shadow-elevated)] border border-gray-100 sticky top-24">
+      <h3 className="text-[11px] font-bold text-[#9CA39C] uppercase tracking-widest mb-5 flex items-center justify-between">
+        <span>Booking Summary</span>
+        <span className="bg-[#EAF5EB] text-[#2C6E35] text-[10px] font-black px-2 py-0.5 rounded-full">Live Quote</span>
+      </h3>
 
-      <div className="flex items-center gap-3 mb-2">
-        <span className="text-base font-bold text-[#171A17]">India</span>
-        <ChevronRight size={16} className="text-[#9CA39C]" strokeWidth={3} />
-        <span className="text-base font-bold text-[#171A17]">{country}</span>
+      <div className="flex items-center gap-2 mb-2">
+        <span className="text-base font-extrabold text-[#171A17]">India</span>
+        <ChevronRight size={16} className="text-[#2C6E35]" strokeWidth={3} />
+        <span className="text-base font-extrabold text-[#2C6E35]">{country || 'Select Country'}</span>
       </div>
       
-      {(itemType || courier) && (
-        <p className="text-sm font-semibold text-[#565C56] mb-5">
-          {itemType}{itemType && courier ? ' · ' : ''}{courier}
-        </p>
-      )}
+      <div className="text-xs text-[#565C56] space-y-1 mb-5 pb-4 border-b border-gray-100">
+        <p className="font-semibold text-gray-700">{itemType || 'General Cargo'}</p>
+        <div className="flex items-center justify-between pt-1">
+          <span className="font-bold text-gray-900">{courier || 'Carrier pending selection'}</span>
+          <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+            {chargeableWeight ? `${chargeableWeight} kg billed` : `${weight} kg`}
+          </span>
+        </div>
+      </div>
 
       {days && (
-        <div className="flex items-center gap-2 bg-[#EAF5EB] rounded-xl px-4 py-2.5 mb-6">
+        <div className="flex items-center gap-2 bg-[#EAF5EB] rounded-xl px-4 py-2.5 mb-5 border border-emerald-200">
           <Clock size={16} className="text-[#2C6E35]" strokeWidth={2.5} />
-          <span className="text-xs font-semibold text-[#2C6E35]">Estimated: {days}</span>
+          <span className="text-xs font-bold text-[#2C6E35]">Estimated Transit: {days}</span>
         </div>
       )}
 
       {/* Promo Code Input */}
-      <div className="mb-6 pt-4 border-t border-gray-100">
-        <form onSubmit={handleApplyPromo} className="flex gap-2">
+      <div className="mb-5 pt-2">
+        <form onSubmit={(e) => { e.preventDefault(); onApplyPromo(code); }} className="flex gap-2">
           <div className="relative flex-1">
             <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
-              placeholder="Promo Code"
-              value={promoCode}
-              onChange={e => setPromoCode(e.target.value.toUpperCase())}
+              placeholder="PROMO CODE"
+              value={code}
+              onChange={e => setCode(e.target.value.toUpperCase())}
               className="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold uppercase focus:border-[#2C6E35] focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            disabled={validating || !promoCode.trim()}
-            className="px-3 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all"
+            disabled={validatingPromo || !code.trim()}
+            className="px-3.5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all"
           >
-            {validating ? <Loader2 size={14} className="animate-spin" /> : 'Apply'}
+            {validatingPromo ? <Loader2 size={14} className="animate-spin" /> : 'Apply'}
           </button>
         </form>
         {promoError && <p className="text-xs text-red-600 font-semibold mt-2">{promoError}</p>}
-        {discountInfo?.valid && (
-          <p className="text-xs text-[#2C6E35] font-semibold mt-2">
-            🎉 {discountInfo.message} (-₹{discountInfo.discount_amount.toLocaleString('en-IN')})
+        {promoDiscount?.valid && (
+          <p className="text-xs text-[#2C6E35] font-semibold mt-2 flex items-center gap-1">
+            <Check size={12} strokeWidth={3} /> {promoDiscount.message} (-₹{promoDiscount.discount_amount.toLocaleString('en-IN')})
           </p>
         )}
       </div>
 
-      <div className="space-y-3 pt-2">
-        <div className="flex justify-between text-sm">
-          <span className="text-[#565C56]">Shipping charge</span>
-          <span className="font-bold text-[#171A17]">₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+      <div className="space-y-2.5 pt-2 border-t border-gray-100 text-xs">
+        <div className="flex justify-between">
+          <span className="text-[#565C56]">Freight & Surcharges</span>
+          <span className="font-bold text-[#171A17]">₹{(total / 1.18).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
         </div>
-        {discountInfo?.valid && (
-          <div className="flex justify-between text-sm text-[#2C6E35] font-semibold">
-            <span>Discount ({discountInfo.code})</span>
-            <span>-₹{discountInfo.discount_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+        <div className="flex justify-between">
+          <span className="text-[#565C56]">GST (18%)</span>
+          <span className="font-bold text-[#171A17]">₹{(total - total / 1.18).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+        </div>
+        {promoDiscount?.valid && (
+          <div className="flex justify-between text-[#2C6E35] font-bold">
+            <span>Coupon Discount ({promoDiscount.code})</span>
+            <span>-₹{promoDiscount.discount_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
           </div>
         )}
-        <div className="flex justify-between text-lg font-bold border-t border-gray-100 pt-4">
-          <span className="text-[#171A17]">TOTAL PAYABLE</span>
+        <div className="flex justify-between text-base font-black border-t-2 border-gray-100 pt-3.5 text-gray-900">
+          <span>TOTAL PAYABLE</span>
           <span className="text-[#2C6E35]">₹{payable.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
         </div>
       </div>
 
-      <div className="mt-6 pt-5 border-t border-gray-100 space-y-2.5">
+      <div className="mt-5 pt-4 border-t border-gray-100 space-y-2">
         {[
           '100% Secure & Encrypted Payment', 
-          'Real-time Live Tracking', 
+          'Real-time Milestone Tracking', 
           'Free Door-to-Door Pickup'
         ].map(t => (
-          <div key={t} className="flex items-center gap-2.5 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">
-            <ShieldCheck size={14} className="text-[#2C6E35] shrink-0" strokeWidth={2.5} />
+          <div key={t} className="flex items-center gap-2 text-[10px] font-bold text-[#565C56] uppercase tracking-wider">
+            <ShieldCheck size={13} className="text-[#2C6E35] shrink-0" strokeWidth={2.5} />
             {t}
           </div>
         ))}
@@ -144,45 +165,56 @@ function OrderSummary({ country, courier, itemType, total, days }: {
 // ─── Step Indicator ────────────────────────────────────────────────────────────
 
 const STEPS = [
+  { label: 'Package & Carrier', Icon: Package },
   { label: 'Sender', Icon: User },
   { label: 'Receiver', Icon: MapPin },
   { label: 'Payment', Icon: CreditCard },
 ];
 
-function StepBar({ currentStep }: { currentStep: number }) {
+function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectStep?: (s: number) => void }) {
   return (
-    <div className="bg-white/90 backdrop-blur-md border-b border-gray-100 pt-8 pb-4 sticky top-[66px] z-40 shadow-sm">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between sm:justify-start">
+    <div className="bg-white/95 backdrop-blur-md border-b border-gray-100 pt-6 pb-4 sticky top-[66px] z-40 shadow-sm">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between">
           {STEPS.map((step, i) => {
             const num = i + 1;
             const done = num < currentStep;
             const active = num === currentStep;
             return (
               <React.Fragment key={step.label}>
-                <div className="flex items-center gap-3">
+                <button 
+                  type="button"
+                  onClick={() => done && onSelectStep && onSelectStep(num)}
+                  disabled={!done}
+                  className={`flex items-center gap-2.5 text-left transition-all ${done ? 'cursor-pointer' : 'cursor-default'}`}
+                >
                   <motion.div 
                     initial={false}
                     animate={{ 
-                      scale: active ? 1.1 : 1,
-                      backgroundColor: done ? '#2C6E35' : active ? '#1A4A22' : '#F9FBF9',
+                      scale: active ? 1.08 : 1,
+                      backgroundColor: done ? '#2C6E35' : active ? '#171A17' : '#F9FBF9',
                       borderColor: done || active ? 'transparent' : '#CBD2CB'
                     }}
-                    className={`w-12 h-12 rounded-2xl flex items-center justify-center text-base font-bold transition-all border-2 ${
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-extrabold transition-all border-2 ${
                       done || active ? 'text-white' : 'text-gray-400'
-                    } ${active ? 'shadow-lg shadow-green-900/20' : ''}`}
+                    } ${active ? 'shadow-md shadow-black/20 ring-2 ring-emerald-400' : ''}`}
                   >
-                    {done ? <Check size={20} strokeWidth={3} /> : num}
+                    {done ? <Check size={16} strokeWidth={3} /> : num}
                   </motion.div>
-                  <span className={`text-base font-bold tracking-wide hidden sm:block ${
-                    active ? 'text-[#171A17]' : done ? 'text-[#2C6E35]' : 'text-gray-400'
-                  }`}>
-                    {step.label}
-                  </span>
-                </div>
+                  <div className="hidden md:block">
+                    <span className={`text-xs font-extrabold tracking-wide uppercase block ${
+                      active ? 'text-[#171A17]' : done ? 'text-[#2C6E35]' : 'text-gray-400'
+                    }`}>
+                      {step.label}
+                    </span>
+                    <span className="text-[10px] text-gray-400 block font-medium">
+                      {num === 1 ? 'Destination & Rates' : num === 2 ? 'Pickup Details' : num === 3 ? 'Consignee Address' : 'Checkout & AWB'}
+                    </span>
+                  </div>
+                </button>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-1 mx-4 sm:mx-6 rounded-full transition-colors ${
-                    i + 1 < currentStep ? 'bg-[#2C6E35]' : 'bg-gray-100'
+                  <div className={`flex-1 h-0.5 mx-3 sm:mx-5 rounded-full transition-colors ${
+                    i + 1 < currentStep ? 'bg-[#2C6E35]' : 'bg-gray-200'
                   }`} />
                 )}
               </React.Fragment>
@@ -206,7 +238,7 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
           <Icon size={20} strokeWidth={2.5} />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-[#171A17]">{title}</h2>
+          <h2 className="text-xl font-black text-[#171A17]">{title}</h2>
           <p className="text-xs text-[#6B716B] mt-0.5">{subtitle}</p>
         </div>
       </div>
@@ -222,44 +254,107 @@ function BookContent() {
   const router = useRouter();
   const { isLoggedIn, user } = useAuth();
 
-  const planParam = params.get('plan') ?? '';
-  const courierParam = params.get('courier') ?? 'DHL Express';
-  const serviceParam = params.get('service') ?? '';
-  const countryParam = params.get('country') ?? 'United States';
-  const weightParam = parseFloat(params.get('weight') ?? '2');
-  const totalParam = parseFloat(params.get('total') ?? '0');
-  const daysParam = params.get('days') ?? '';
-  const itemTypeParam = params.get('itemType') ?? '';
+  // Query Params with smart fallbacks
+  const urlCountry = params.get('country') || 'United States';
+  const urlCourier = params.get('courier') || 'FedEx Priority';
+  const urlService = params.get('service') || 'Express International';
+  const urlWeight = parseFloat(params.get('weight') || '1.5');
+  const urlTotal = parseFloat(params.get('total') || '0');
+  const urlDays = params.get('days') || '2-3 Business Days';
+  const urlItemType = params.get('itemType') || 'Document & Parcels';
 
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [totalPrice, setTotalPrice] = useState<number>(totalParam);
-  const [days, setDays] = useState<string>(daysParam);
 
-  // Saved addresses list
-  const [savedAddresses, setSavedAddresses] = useState<AddressOut[]>([]);
+  // Step 1: Package & Carrier State
+  const [destinationCountry, setDestinationCountry] = useState(urlCountry);
+  const [category, setCategory] = useState(urlItemType);
+  const [itemDescription, setItemDescription] = useState('Documents & corporate shipment items');
+  const [declaredValue, setDeclaredValue] = useState<number>(5000);
+  const [actualWeight, setActualWeight] = useState<number>(urlWeight || 1.5);
+  const [lengthCm, setLengthCm] = useState<number>(20);
+  const [widthCm, setWidthCm] = useState<number>(15);
+  const [heightCm, setHeightCm] = useState<number>(10);
+
+  // Volumetric weight = (L * W * H) / 5000
+  const volumetricWeight = useMemo(() => {
+    const vol = (lengthCm * widthCm * heightCm) / 5000;
+    return Math.round(vol * 10) / 10;
+  }, [lengthCm, widthCm, heightCm]);
+
+  const chargeableWeight = useMemo(() => {
+    return Math.max(actualWeight, volumetricWeight);
+  }, [actualWeight, volumetricWeight]);
+
+  // Live Carrier Options State
+  const [carrierOptions, setCarrierOptions] = useState<CourierOption[]>([]);
+  const [loadingRates, setLoadingRates] = useState(false);
+  const [selectedCourier, setSelectedCourier] = useState<string>(urlCourier);
+  const [selectedService, setSelectedService] = useState<string>(urlService);
+  const [totalPrice, setTotalPrice] = useState<number>(urlTotal);
+  const [days, setDays] = useState<string>(urlDays);
+
+  // Fetch live rates whenever Country, Chargeable Weight, or Category changes
+  const fetchRates = async () => {
+    setLoadingRates(true);
+    try {
+      const res = await pricingApi.calculate({
+        destination_country: destinationCountry,
+        actual_weight: chargeableWeight,
+        length: lengthCm,
+        width: widthCm,
+        height: heightCm,
+        category: category,
+      });
+
+      if (res.options && res.options.length > 0) {
+        setCarrierOptions(res.options);
+        // Find existing selected or pick best
+        const match = res.options.find(o => o.courier_name.toLowerCase().includes(selectedCourier.toLowerCase().split(' ')[0])) || res.options[0];
+        setSelectedCourier(match.courier_name);
+        setSelectedService(match.service_name);
+        setTotalPrice(match.total);
+        setDays(match.estimated_days);
+      } else {
+        // Fallback default options
+        const fallbacks: CourierOption[] = [
+          { courier_name: 'FedEx Express', service_name: 'International Priority', estimated_days: '2-3 Days', total: Math.round(chargeableWeight * 1450 + 400), base_rate: Math.round(chargeableWeight * 1200), fuel_surcharge: 200, total_before_gst: Math.round(chargeableWeight * 1400), gst: Math.round(chargeableWeight * 200), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
+          { courier_name: 'DHL Express', service_name: 'Worldwide Express', estimated_days: '3-4 Days', total: Math.round(chargeableWeight * 1380 + 350), base_rate: Math.round(chargeableWeight * 1150), fuel_surcharge: 180, total_before_gst: Math.round(chargeableWeight * 1330), gst: Math.round(chargeableWeight * 190), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
+          { courier_name: 'UPS', service_name: 'Worldwide Saver', estimated_days: '3-5 Days', total: Math.round(chargeableWeight * 1320 + 300), base_rate: Math.round(chargeableWeight * 1100), fuel_surcharge: 170, total_before_gst: Math.round(chargeableWeight * 1270), gst: Math.round(chargeableWeight * 180), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
+          { courier_name: 'Aramex', service_name: 'Value Express', estimated_days: '4-6 Days', total: Math.round(chargeableWeight * 1150 + 250), base_rate: Math.round(chargeableWeight * 950), fuel_surcharge: 150, total_before_gst: Math.round(chargeableWeight * 1100), gst: Math.round(chargeableWeight * 160), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
+        ];
+        setCarrierOptions(fallbacks);
+        if (!totalPrice) {
+          setSelectedCourier(fallbacks[0].courier_name);
+          setSelectedService(fallbacks[0].service_name);
+          setTotalPrice(fallbacks[0].total);
+          setDays(fallbacks[0].estimated_days);
+        }
+      }
+    } catch (err) {
+      // Offline fallback
+      const fallbacks: CourierOption[] = [
+        { courier_name: 'FedEx Express', service_name: 'International Priority', estimated_days: '2-3 Days', total: Math.round(chargeableWeight * 1450 + 400), base_rate: Math.round(chargeableWeight * 1200), fuel_surcharge: 200, total_before_gst: Math.round(chargeableWeight * 1400), gst: Math.round(chargeableWeight * 200), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
+        { courier_name: 'DHL Express', service_name: 'Worldwide Express', estimated_days: '3-4 Days', total: Math.round(chargeableWeight * 1380 + 350), base_rate: Math.round(chargeableWeight * 1150), fuel_surcharge: 180, total_before_gst: Math.round(chargeableWeight * 1330), gst: Math.round(chargeableWeight * 190), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
+        { courier_name: 'UPS', service_name: 'Worldwide Saver', estimated_days: '3-5 Days', total: Math.round(chargeableWeight * 1320 + 300), base_rate: Math.round(chargeableWeight * 1100), fuel_surcharge: 170, total_before_gst: Math.round(chargeableWeight * 1270), gst: Math.round(chargeableWeight * 180), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
+      ];
+      setCarrierOptions(fallbacks);
+      if (!totalPrice) {
+        setSelectedCourier(fallbacks[0].courier_name);
+        setTotalPrice(fallbacks[0].total);
+        setDays(fallbacks[0].estimated_days);
+      }
+    } finally {
+      setLoadingRates(false);
+    }
+  };
 
   useEffect(() => {
-    if (totalParam > 0) {
-      setTotalPrice(totalParam);
-      setDays(daysParam);
-      return;
-    }
-    // Calculate live quote if price was not passed in URL
-    pricingApi.calculate({
-      destination_country: countryParam,
-      actual_weight: weightParam || 2,
-      category: itemTypeParam || 'Document & Parcels',
-    }).then(res => {
-      if (res.options && res.options.length > 0) {
-        const found = res.options.find(o => o.courier_name.toLowerCase() === courierParam.toLowerCase()) || res.options[0];
-        setTotalPrice(found.total);
-        setDays(found.estimated_days);
-      }
-    }).catch(() => {});
-  }, [countryParam, weightParam, courierParam, itemTypeParam, totalParam, daysParam]);
+    fetchRates();
+  }, [destinationCountry, actualWeight, lengthCm, widthCm, heightCm, category]);
 
+  // Step 2: Sender State
   const [sender, setSender] = useState({
     full_name: user?.full_name || '',
     phone: user?.phone || '',
@@ -273,32 +368,95 @@ function BookContent() {
     pickup_slot: TIME_SLOTS[0].label,
   });
 
+  // Step 3: Receiver State
   const [receiver, setReceiver] = useState({
-    full_name: '', phone: '', email: '', address: '', city: '', state: '', postal_code: '',
+    full_name: '',
+    phone: '',
+    email: '',
+    address: '',
+    city: '',
+    state: '',
+    postal_code: '',
   });
 
-  const [paymentMethod, setPaymentMethod] = useState('UPI');
+  // Step 4: Promo Code & Payment State
+  const [promoDiscount, setPromoDiscount] = useState<CouponValidateResponse | null>(null);
+  const [validatingPromo, setValidatingPromo] = useState(false);
+  const [promoError, setPromoError] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // ONLINE (Razorpay), UPI, CASH
   const [upiId, setUpiId] = useState('');
+
+  // Saved Addresses
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      addressesApi.list().then(res => setSavedAddresses(res)).catch(() => {});
+    }
+  }, [isLoggedIn]);
 
   const setS = (k: string, v: string) => setSender(f => ({ ...f, [k]: v }));
   const setR = (k: string, v: string) => setReceiver(f => ({ ...f, [k]: v }));
 
-  const handleSenderNext = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isLoggedIn) { router.push('/login'); return; }
-    setStep(2);
-    window.scrollTo(0, 0);
+  const handleApplyPromo = async (promoCode: string) => {
+    if (!promoCode.trim()) return;
+    setValidatingPromo(true);
+    setPromoError('');
+    try {
+      const res = await couponsApi.validate({
+        code: promoCode.trim(),
+        order_amount: totalPrice,
+      });
+      if (res.valid) {
+        setPromoDiscount(res);
+      } else {
+        setPromoDiscount(null);
+        setPromoError(res.message);
+      }
+    } catch (err: any) {
+      setPromoError(err.message || 'Failed to validate promo code.');
+    } finally {
+      setValidatingPromo(false);
+    }
   };
 
-  const handleReceiverNext = (e: React.FormEvent) => {
+  // Step Navigation
+  const handleStep1Next = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!destinationCountry) {
+      setError('Please select a destination country.');
+      return;
+    }
+    if (!selectedCourier) {
+      setError('Please select a courier partner for your shipment.');
+      return;
+    }
+    setError('');
+    setStep(2);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleStep2Next = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isLoggedIn) {
+      router.push('/login?redirect=/book');
+      return;
+    }
     setStep(3);
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleStep3Next = (e: React.FormEvent) => {
+    e.preventDefault();
+    setStep(4);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handlePayAndBook = async () => {
-    setSubmitting(true); setError('');
+    setSubmitting(true);
+    setError('');
     try {
+      const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
       const data = await shipmentsApi.create({
         sender_name: sender.full_name,
         sender_phone: sender.phone,
@@ -309,69 +467,289 @@ function BookContent() {
         sender_state: sender.state || 'Tamil Nadu',
         receiver_name: receiver.full_name,
         receiver_phone: receiver.phone,
-        receiver_address: `${receiver.address}, ${receiver.city}`,
+        receiver_address: `${receiver.address}${receiver.city ? ', ' + receiver.city : ''}${receiver.state ? ', ' + receiver.state : ''}${receiver.postal_code ? ' - ' + receiver.postal_code : ''}`,
         receiver_city: receiver.city,
-        receiver_country: countryParam,
-        actual_weight: weightParam || 2,
-        category: itemTypeParam || 'Document & Parcels',
-        courier_name: courierParam,
-        service_name: serviceParam || undefined,
-        total_price: totalPrice,
+        receiver_country: destinationCountry,
+        actual_weight: actualWeight,
+        length: lengthCm,
+        width: widthCm,
+        height: heightCm,
+        category: category,
+        courier_name: selectedCourier,
+        service_name: selectedService || 'Express International',
+        total_price: finalAmount,
+        estimated_days: days,
         pickup_date: sender.pickup_date,
         pickup_slot: sender.pickup_slot,
       });
-      // Redirect to payment page — Razorpay checkout
+
+      // Forward to secure payment gateway / receipt confirmation
       router.push(`/pay/${data.id}`);
     } catch (e: any) {
-      setError(e.message || 'Booking failed');
-    } finally { setSubmitting(false); }
+      setError(e.message || 'Booking creation failed. Please check form fields.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const payBtn = (
-    <button
-      onClick={handlePayAndBook}
-      disabled={submitting}
-      className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 disabled:cursor-not-allowed text-white py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl mt-4"
-    >
-      {submitting ? <Loader2 size={18} className="animate-spin" /> : <CreditCard size={18} />}
-      {submitting ? 'Creating Booking & Opening Payment…' : `Confirm & Pay ₹${(totalPrice || totalParam).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
-    </button>
-  );
-
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[#F7F9F7] pb-16">
       <WhatsAppButton />
-      <StepBar currentStep={step} />
+      <StepBar currentStep={step} onSelectStep={(s) => setStep(s)} />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
 
         {!isLoggedIn && (
           <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 bg-amber-50 border-2 border-amber-200 text-amber-900 rounded-2xl p-5 flex items-start gap-3 shadow-sm">
             <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-600" strokeWidth={2.5} />
             <div>
-              <p className="font-bold text-sm">Action Required: Authentication</p>
-              <p className="text-sm font-medium mt-1">
-                You need to <Link href="/login" className="font-bold underline decoration-2 underline-offset-2">sign in</Link> or <Link href="/register" className="font-bold underline decoration-2 underline-offset-2">create a free account</Link> to complete this booking securely.
+              <p className="font-black text-sm">Action Required: Sign In to Book</p>
+              <p className="text-xs font-semibold mt-0.5 text-amber-800">
+                You can configure package details, but you will need to <Link href="/login" className="font-extrabold underline decoration-2 underline-offset-2 text-black">sign in</Link> or <Link href="/register" className="font-extrabold underline decoration-2 underline-offset-2 text-black">create an account</Link> to complete pickup confirmation.
               </p>
             </div>
           </motion.div>
         )}
 
         {error && (
-          <div className="mb-8 bg-red-50 border-2 border-red-200 text-red-800 rounded-2xl p-5 text-sm font-bold flex items-start gap-3">
+          <div className="mb-8 bg-red-50 border-2 border-red-200 text-red-800 rounded-2xl p-5 text-sm font-bold flex items-start gap-3 shadow-sm">
             <ShieldCheck size={20} className="text-red-600 shrink-0 mt-0.5" />
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10">
           <div className="lg:col-span-2">
-            
             <AnimatePresence mode="wait">
-              {/* ── STEP 1: SENDER ──────────────────────────────────────────── */}
+
+              {/* ── STEP 1: PACKAGE & CARRIER DETAILS ─────────────────────────── */}
               {step === 1 && (
-                <form key="step1" onSubmit={handleSenderNext}>
-                  <SectionCard title="Sender Details" subtitle="Where should we pick up your package?" icon={User}>
+                <form key="step1" onSubmit={handleStep1Next}>
+                  <SectionCard title="1. Package & Destination Specifications" subtitle="Choose destination country, parcel dimensions, and courier partner." icon={Package}>
+                    <div className="space-y-6">
+
+                      {/* Route Selection */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-[#F9FBF9] p-5 rounded-2xl border border-gray-100">
+                        <div>
+                          <label className={LABEL}>Origin Country</label>
+                          <div className="flex items-center gap-2.5 px-4 py-3.5 bg-white border-2 border-gray-200 rounded-2xl text-sm font-bold text-gray-800">
+                            <span className="text-base">🇮🇳</span> India (Doorstep Pickup Available)
+                          </div>
+                        </div>
+                        <div>
+                          <label className={LABEL}>Destination Country *</label>
+                          <select 
+                            value={destinationCountry} 
+                            onChange={e => setDestinationCountry(e.target.value)}
+                            className={INPUT}
+                            required
+                          >
+                            {POPULAR_COUNTRIES.map(c => (
+                              <option key={c} value={c}>{c}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Category Grid */}
+                      <div>
+                        <label className={LABEL}>Package Category *</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {CATEGORIES.map(cat => (
+                            <div
+                              key={cat.id}
+                              onClick={() => setCategory(cat.id)}
+                              className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
+                                category === cat.id
+                                  ? 'border-[#2C6E35] bg-[#EAF5EB] shadow-sm'
+                                  : 'border-gray-200 bg-white hover:border-gray-300'
+                              }`}
+                            >
+                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center mt-0.5 shrink-0 ${
+                                category === cat.id ? 'border-[#2C6E35] bg-[#2C6E35] text-white' : 'border-gray-300'
+                              }`}>
+                                {category === cat.id && <Check size={12} strokeWidth={3} />}
+                              </div>
+                              <div>
+                                <p className="text-xs font-black text-[#171A17]">{cat.label}</p>
+                                <p className="text-[10px] text-gray-500 font-medium leading-tight mt-0.5">{cat.desc}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Weight and Dimensions */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+                        <div className="flex flex-col">
+                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                            Weight (KG) *
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="number"
+                              step="0.1"
+                              min="0.1"
+                              max="100"
+                              value={actualWeight}
+                              onChange={e => setActualWeight(parseFloat(e.target.value) || 0.5)}
+                              className={INPUT}
+                              required
+                            />
+                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">KG</span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col">
+                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                            Length (CM)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={lengthCm}
+                            onChange={e => setLengthCm(parseInt(e.target.value) || 10)}
+                            className={INPUT}
+                          />
+                        </div>
+
+                        <div className="flex flex-col">
+                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                            Width (CM)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={widthCm}
+                            onChange={e => setWidthCm(parseInt(e.target.value) || 10)}
+                            className={INPUT}
+                          />
+                        </div>
+
+                        <div className="flex flex-col">
+                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                            Height (CM)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={heightCm}
+                            onChange={e => setHeightCm(parseInt(e.target.value) || 10)}
+                            className={INPUT}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Volumetric Weight Explanation Pill */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-xs">
+                        <div className="flex items-center gap-2 text-emerald-900 font-semibold">
+                          <Scale size={16} className="text-emerald-700 shrink-0" />
+                          <span>Actual: <b>{actualWeight} kg</b> · Volumetric (L×W×H/5000): <b>{volumetricWeight} kg</b></span>
+                        </div>
+                        <div className="bg-emerald-700 text-white font-extrabold text-xs px-3 py-1 rounded-xl">
+                          Billed Weight: {chargeableWeight} KG
+                        </div>
+                      </div>
+
+                      {/* Description & Declared Value */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                        <div>
+                          <label className={LABEL}>Item Description *</label>
+                          <input
+                            required
+                            value={itemDescription}
+                            onChange={e => setItemDescription(e.target.value)}
+                            placeholder="e.g. Cotton shirts, electronic board samples, books"
+                            className={INPUT}
+                          />
+                        </div>
+                        <div>
+                          <label className={LABEL}>Declared Customs Value (₹ INR) *</label>
+                          <input
+                            type="number"
+                            required
+                            min="500"
+                            value={declaredValue}
+                            onChange={e => setDeclaredValue(parseInt(e.target.value) || 1000)}
+                            className={INPUT}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Interactive Courier Partner Selection Grid */}
+                      <div className="pt-4 border-t border-gray-100">
+                        <div className="flex items-center justify-between mb-3">
+                          <label className={LABEL}>Select Courier Partner & Service Tier *</label>
+                          {loadingRates && (
+                            <span className="text-xs font-bold text-emerald-700 flex items-center gap-1.5 animate-pulse">
+                              <Loader2 size={13} className="animate-spin" /> Fetching live carrier rates…
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {carrierOptions.map((opt) => {
+                            const isSelected = selectedCourier.toLowerCase().includes(opt.courier_name.toLowerCase().split(' ')[0]);
+                            return (
+                              <div
+                                key={opt.courier_name}
+                                onClick={() => {
+                                  setSelectedCourier(opt.courier_name);
+                                  setSelectedService(opt.service_name);
+                                  setTotalPrice(opt.total);
+                                  setDays(opt.estimated_days);
+                                }}
+                                className={`p-5 rounded-2xl border-2 cursor-pointer transition-all relative ${
+                                  isSelected 
+                                    ? 'border-[#2C6E35] bg-[#EAF5EB] shadow-md ring-2 ring-emerald-500/20' 
+                                    : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm'
+                                }`}
+                              >
+                                {isSelected && (
+                                  <div className="absolute top-3.5 right-3.5 bg-[#2C6E35] text-white p-1 rounded-full">
+                                    <Check size={14} strokeWidth={3} />
+                                  </div>
+                                )}
+                                
+                                <div className="flex items-center gap-2 mb-2">
+                                  <span className="font-black text-base text-gray-900">{opt.courier_name}</span>
+                                </div>
+                                <p className="text-xs text-gray-600 font-medium mb-3">{opt.service_name}</p>
+                                
+                                <div className="flex items-baseline justify-between pt-2 border-t border-gray-100">
+                                  <div>
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Estimated Delivery</span>
+                                    <span className="text-xs font-extrabold text-emerald-800">{opt.estimated_days}</span>
+                                  </div>
+                                  <div className="text-right">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Total</span>
+                                    <span className="text-lg font-black text-[#2C6E35]">₹{opt.total.toLocaleString('en-IN')}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                    </div>
+                  </SectionCard>
+
+                  <div className="flex justify-between items-center">
+                    <Link href="/pricing" className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
+                      <ArrowLeft size={16} strokeWidth={2.5} /> View Rate Cards
+                    </Link>
+                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl">
+                      Next: Sender Details <ChevronRight size={18} strokeWidth={3} />
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* ── STEP 2: SENDER DETAILS ─────────────────────────────────────── */}
+              {step === 2 && (
+                <form key="step2" onSubmit={handleStep2Next}>
+                  <SectionCard title="2. Sender & Pickup Details" subtitle="Where should our courier executive pick up the parcel?" icon={User}>
                     <div className="space-y-6">
 
                       {/* Saved Addresses quick-selector */}
@@ -408,8 +786,8 @@ function BookContent() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                          <label className={LABEL}>Full Name *</label>
-                          <input required value={sender.full_name} onChange={e => setS('full_name', e.target.value)} className={INPUT} placeholder="Your full name" />
+                          <label className={LABEL}>Sender Full Name *</label>
+                          <input required value={sender.full_name} onChange={e => setS('full_name', e.target.value)} className={INPUT} placeholder="Your name or Company name" />
                         </div>
                         <div>
                           <label className={LABEL}>Mobile Number *</label>
@@ -419,39 +797,43 @@ function BookContent() {
                           </div>
                         </div>
                       </div>
+
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                          <label className={LABEL}>Email <span className="text-gray-400 font-semibold normal-case tracking-normal">(optional)</span></label>
-                          <input type="email" value={sender.email} onChange={e => setS('email', e.target.value)} className={INPUT} placeholder="email@example.com" />
+                          <label className={LABEL}>Email Address <span className="text-gray-400 font-semibold normal-case tracking-normal">(optional)</span></label>
+                          <input type="email" value={sender.email} onChange={e => setS('email', e.target.value)} className={INPUT} placeholder="sender@example.com" />
                         </div>
                         <div>
                           <label className={LABEL}>Pickup Pincode *</label>
-                          <input required value={sender.pincode} onChange={e => setS('pincode', e.target.value)} className={INPUT} placeholder="6-digit pincode" maxLength={6} />
+                          <input required value={sender.pincode} onChange={e => setS('pincode', e.target.value)} className={INPUT} placeholder="e.g. 600032" maxLength={6} />
                         </div>
                       </div>
+
                       <div>
-                        <label className={LABEL}>Address Line 1 *</label>
-                        <input required value={sender.address1} onChange={e => setS('address1', e.target.value)} className={INPUT} placeholder="House no., Building, Street" />
+                        <label className={LABEL}>Pickup Address Line 1 *</label>
+                        <input required value={sender.address1} onChange={e => setS('address1', e.target.value)} className={INPUT} placeholder="Door / Building No, Street Name" />
                       </div>
+
                       <div>
                         <label className={LABEL}>Address Line 2 <span className="text-gray-400 font-semibold normal-case tracking-normal">(optional)</span></label>
-                        <input value={sender.address2} onChange={e => setS('address2', e.target.value)} className={INPUT} placeholder="Area, Locality" />
+                        <input value={sender.address2} onChange={e => setS('address2', e.target.value)} className={INPUT} placeholder="Area, Landmark" />
                       </div>
+
                       <div className="grid grid-cols-2 gap-6">
                         <div>
                           <label className={LABEL}>City *</label>
-                          <input required value={sender.city} onChange={e => setS('city', e.target.value)} className={INPUT} placeholder="e.g. Chennai" />
+                          <input required value={sender.city} onChange={e => setS('city', e.target.value)} className={INPUT} placeholder="Chennai" />
                         </div>
                         <div>
                           <label className={LABEL}>State *</label>
-                          <input required value={sender.state} onChange={e => setS('state', e.target.value)} className={INPUT} placeholder="e.g. Tamil Nadu" />
+                          <input required value={sender.state} onChange={e => setS('state', e.target.value)} className={INPUT} placeholder="Tamil Nadu" />
                         </div>
                       </div>
 
                       {/* Pickup Schedule */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t-2 border-dashed border-gray-100 mt-2">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t-2 border-dashed border-gray-100">
                         <div>
-                          <label className={LABEL}>Pickup Date *</label>
+                          <label className={LABEL}>Doorstep Pickup Date *</label>
                           <input
                             required type="date"
                             value={sender.pickup_date}
@@ -461,7 +843,7 @@ function BookContent() {
                           />
                         </div>
                         <div>
-                          <label className={LABEL}>Preferred Time Slot *</label>
+                          <label className={LABEL}>Preferred Pickup Window *</label>
                           <div className="flex gap-2">
                             {TIME_SLOTS.map(slot => (
                               <button
@@ -480,176 +862,232 @@ function BookContent() {
                           <p className="text-[10px] font-bold text-gray-400 mt-2 uppercase tracking-wider">{sender.pickup_slot}</p>
                         </div>
                       </div>
-                    </div>
-                  </SectionCard>
 
-                  <div className="flex justify-between items-center">
-                    <Link href="/customise" className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
-                      <ArrowLeft size={16} strokeWidth={2.5} /> Back to Calculator
-                    </Link>
-                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl">
-                      Next Step <ChevronRight size={18} strokeWidth={3} />
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* ── STEP 2: RECEIVER ────────────────────────────────────────── */}
-              {step === 2 && (
-                <form key="step2" onSubmit={handleReceiverNext}>
-                  <SectionCard title="Receiver Details" subtitle="Where should we deliver your package?" icon={MapPin}>
-                    <div className="space-y-6">
-                      <div>
-                        <label className={LABEL}>Full Name *</label>
-                        <input required value={receiver.full_name} onChange={e => setR('full_name', e.target.value)} className={INPUT} placeholder="Receiver's full name" />
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                          <label className={LABEL}>Mobile Number *</label>
-                          <input required value={receiver.phone} onChange={e => setR('phone', e.target.value)} className={INPUT} placeholder="International format e.g. +1..." />
-                        </div>
-                        <div>
-                          <label className={LABEL}>Email <span className="text-gray-400 font-semibold normal-case tracking-normal">(optional)</span></label>
-                          <input type="email" value={receiver.email} onChange={e => setR('email', e.target.value)} className={INPUT} placeholder="receiver@example.com" />
-                        </div>
-                      </div>
-                      <div>
-                        <label className={LABEL}>Delivery Address *</label>
-                        <textarea
-                          required value={receiver.address}
-                          onChange={e => setR('address', e.target.value)}
-                          rows={3}
-                          className="w-full border-2 border-[#CBD2CB] rounded-xl px-4 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all resize-none"
-                          placeholder="Full delivery address — apartment, street, area"
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div>
-                          <label className={LABEL}>City *</label>
-                          <input required value={receiver.city} onChange={e => setR('city', e.target.value)} className={INPUT} placeholder="City" />
-                        </div>
-                        <div>
-                          <label className={LABEL}>State / Province *</label>
-                          <input required value={receiver.state} onChange={e => setR('state', e.target.value)} className={INPUT} placeholder="State or Province" />
-                        </div>
-                        <div>
-                          <label className={LABEL}>Postal / ZIP Code *</label>
-                          <input required value={receiver.postal_code} onChange={e => setR('postal_code', e.target.value)} className={INPUT} placeholder="ZIP Code" />
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-center gap-3 bg-[#171A17] text-white rounded-xl p-4 text-sm font-bold shadow-md">
-                        <Package size={18} className="text-[#84E184]" />
-                        Shipping destination: <span className="text-[#84E184]">{countryParam}</span>
-                      </div>
                     </div>
                   </SectionCard>
 
                   <div className="flex justify-between items-center">
                     <button type="button" onClick={() => setStep(1)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
-                      <ArrowLeft size={16} strokeWidth={2.5} /> Previous Step
+                      <ArrowLeft size={16} strokeWidth={2.5} /> Back to Package
                     </button>
                     <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl">
-                      Proceed to Payment <ChevronRight size={18} strokeWidth={3} />
+                      Next: Receiver Details <ChevronRight size={18} strokeWidth={3} />
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* ── STEP 3: PAYMENT ─────────────────────────────────────────── */}
+              {/* ── STEP 3: RECEIVER DETAILS ───────────────────────────────────── */}
               {step === 3 && (
-                <div key="step3">
-                  <SectionCard title="Secure Checkout" subtitle="Your payment is 256-bit encrypted and completely secure." icon={CreditCard}>
-                    
-                    <div className="flex gap-3 mb-8 bg-[#F9FBF9] p-2 rounded-2xl border border-gray-100">
-                      {[
-                        { id: 'UPI',  label: 'UPI' },
-                        { id: 'CARD', label: 'Card' },
-                        { id: 'NET',  label: 'Net Banking' },
-                      ].map(m => (
-                        <button
-                          key={m.id}
-                          onClick={() => setPaymentMethod(m.id)}
-                          className={`flex-1 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all ${
-                            paymentMethod === m.id
-                              ? 'bg-white text-[#2C6E35] shadow-sm border border-gray-100'
-                              : 'text-gray-500 hover:bg-gray-100'
-                          }`}
+                <form key="step3" onSubmit={handleStep3Next}>
+                  <SectionCard title="3. Receiver & Delivery Destination" subtitle="Provide international consignee details for customs and final delivery." icon={MapPin}>
+                    <div className="space-y-6">
+
+                      <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-4 text-xs font-bold">
+                        <div className="flex items-center gap-2">
+                          <Globe size={16} className="text-emerald-700" />
+                          <span>Delivery Country: <b>{destinationCountry}</b></span>
+                        </div>
+                        <button 
+                          type="button" 
+                          onClick={() => setStep(1)} 
+                          className="text-[#2C6E35] underline hover:text-black"
                         >
-                          {m.label}
+                          Change Country
                         </button>
-                      ))}
+                      </div>
+
+                      <div>
+                        <label className={LABEL}>Receiver / Consignee Full Name *</label>
+                        <input required value={receiver.full_name} onChange={e => setR('full_name', e.target.value)} className={INPUT} placeholder="Recipient's legal full name" />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <label className={LABEL}>Receiver Contact Number *</label>
+                          <input required value={receiver.phone} onChange={e => setR('phone', e.target.value)} className={INPUT} placeholder="e.g. +1 415 555 0199" />
+                        </div>
+                        <div>
+                          <label className={LABEL}>Receiver Email <span className="text-gray-400 font-semibold normal-case tracking-normal">(for tracking updates)</span></label>
+                          <input type="email" value={receiver.email} onChange={e => setR('email', e.target.value)} className={INPUT} placeholder="recipient@example.com" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className={LABEL}>Full Delivery Street Address *</label>
+                        <textarea
+                          required value={receiver.address}
+                          onChange={e => setR('address', e.target.value)}
+                          rows={3}
+                          className="w-full border-2 border-[#CBD2CB] rounded-2xl px-5 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all resize-none shadow-sm"
+                          placeholder="Apartment, Suite, Unit, Building, Street address"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                          <label className={LABEL}>City *</label>
+                          <input required value={receiver.city} onChange={e => setR('city', e.target.value)} className={INPUT} placeholder="Destination City" />
+                        </div>
+                        <div>
+                          <label className={LABEL}>State / Province *</label>
+                          <input required value={receiver.state} onChange={e => setR('state', e.target.value)} className={INPUT} placeholder="State / Province" />
+                        </div>
+                        <div>
+                          <label className={LABEL}>Postal / ZIP Code *</label>
+                          <input required value={receiver.postal_code} onChange={e => setR('postal_code', e.target.value)} className={INPUT} placeholder="ZIP / Post Code" />
+                        </div>
+                      </div>
+
                     </div>
-
-                    {paymentMethod === 'UPI' && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-                        <div>
-                          <label className={LABEL}>UPI ID *</label>
-                          <input
-                            value={upiId}
-                            onChange={e => setUpiId(e.target.value)}
-                            placeholder="yourname@upi"
-                            className={INPUT}
-                          />
-                        </div>
-                        {payBtn}
-                      </motion.div>
-                    )}
-
-                    {paymentMethod === 'CARD' && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-5">
-                        <div>
-                          <label className={LABEL}>Card Number *</label>
-                          <input placeholder="1234 5678 9012 3456" className={INPUT} />
-                        </div>
-                        <div className="grid grid-cols-2 gap-5">
-                          <div>
-                            <label className={LABEL}>Expiry (MM/YY) *</label>
-                            <input placeholder="MM / YY" className={INPUT} />
-                          </div>
-                          <div>
-                            <label className={LABEL}>CVV *</label>
-                            <input placeholder="•••" type="password" maxLength={4} className={INPUT} />
-                          </div>
-                        </div>
-                        {payBtn}
-                      </motion.div>
-                    )}
-
-                    {paymentMethod === 'NET' && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-                        <div>
-                          <label className={LABEL}>Select Bank *</label>
-                          <select className={INPUT}>
-                            <option value="">Choose your bank</option>
-                            {['SBI', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra'].map(b => (
-                              <option key={b} value={b}>{b}</option>
-                            ))}
-                          </select>
-                        </div>
-                        {payBtn}
-                      </motion.div>
-                    )}
                   </SectionCard>
 
                   <div className="flex justify-between items-center">
-                    <button onClick={() => setStep(2)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
-                      <ArrowLeft size={16} strokeWidth={2.5} /> Previous Step
+                    <button type="button" onClick={() => setStep(2)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
+                      <ArrowLeft size={16} strokeWidth={2.5} /> Back to Sender
+                    </button>
+                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl">
+                      Proceed to Review & Pay <ChevronRight size={18} strokeWidth={3} />
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* ── STEP 4: REVIEW & PAYMENT ───────────────────────────────────── */}
+              {step === 4 && (
+                <div key="step4">
+                  <SectionCard title="4. Order Review & Payment Checkout" subtitle="Confirm your booking details and choose your payment method." icon={CreditCard}>
+                    <div className="space-y-6">
+
+                      {/* Route Review Pill */}
+                      <div className="bg-[#F9FBF9] border border-gray-200 rounded-2xl p-5 space-y-3">
+                        <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                          <div>
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Shipment Lane</span>
+                            <span className="text-sm font-extrabold text-gray-900">India ➔ {destinationCountry}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Carrier</span>
+                            <span className="text-sm font-extrabold text-emerald-700">{selectedCourier}</span>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
+                          <div>
+                            <span className="text-gray-400 font-medium block">Category</span>
+                            <span className="font-bold text-gray-800">{category}</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-medium block">Weight</span>
+                            <span className="font-bold text-gray-800">{chargeableWeight} KG</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-medium block">Pickup Date</span>
+                            <span className="font-bold text-gray-800">{sender.pickup_date}</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-medium block">Window</span>
+                            <span className="font-bold text-gray-800">{sender.pickup_slot}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Payment Options Selector */}
+                      <div>
+                        <label className={LABEL}>Choose Payment Method</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {[
+                            { id: 'ONLINE', label: 'Online / Razorpay', desc: 'Credit/Debit Card, Netbanking, UPI' },
+                            { id: 'UPI', label: 'Direct UPI', desc: 'Google Pay, PhonePe, Paytm' },
+                            { id: 'CASH', label: 'Cash on Pickup', desc: 'Pay cash to executive upon collection' },
+                          ].map(m => (
+                            <div
+                              key={m.id}
+                              onClick={() => setPaymentMethod(m.id)}
+                              className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                                paymentMethod === m.id
+                                  ? 'border-[#2C6E35] bg-[#EAF5EB] shadow-sm'
+                                  : 'border-gray-200 bg-white hover:border-gray-300'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 mb-1">
+                                <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                                  paymentMethod === m.id ? 'border-[#2C6E35] bg-[#2C6E35]' : 'border-gray-300'
+                                }`}>
+                                  {paymentMethod === m.id && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
+                                </div>
+                                <span className="text-xs font-black text-gray-900">{m.label}</span>
+                              </div>
+                              <p className="text-[10px] text-gray-500 font-medium leading-tight">{m.desc}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {paymentMethod === 'UPI' && (
+                        <div className="space-y-2 bg-[#F9FBF9] p-4 rounded-2xl border border-gray-100">
+                          <label className={LABEL}>Enter UPI ID (Virtual Payment Address)</label>
+                          <input
+                            value={upiId}
+                            onChange={e => setUpiId(e.target.value)}
+                            placeholder="yourname@upi or mobile@okhdfcbank"
+                            className={INPUT}
+                          />
+                        </div>
+                      )}
+
+                      {/* Final Confirm Button */}
+                      <button
+                        onClick={handlePayAndBook}
+                        disabled={submitting}
+                        className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white py-4 rounded-2xl font-black text-base flex items-center justify-center gap-2.5 transition-all shadow-xl hover:shadow-2xl mt-4"
+                      >
+                        {submitting ? (
+                          <>
+                            <Loader2 size={20} className="animate-spin" />
+                            <span>Generating AWB & Booking Shipment…</span>
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 size={20} />
+                            <span>
+                              Confirm Booking & Pay ₹{(promoDiscount?.valid ? promoDiscount.final_amount : totalPrice).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                            </span>
+                          </>
+                        )}
+                      </button>
+
+                    </div>
+                  </SectionCard>
+
+                  <div className="flex justify-between items-center">
+                    <button type="button" onClick={() => setStep(3)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
+                      <ArrowLeft size={16} strokeWidth={2.5} /> Back to Receiver
                     </button>
                   </div>
                 </div>
               )}
+
             </AnimatePresence>
           </div>
 
+          {/* Right Sidebar: Dynamic Order Summary */}
           <div className="lg:col-span-1">
             <OrderSummary
-              country={countryParam}
-              courier={courierParam}
-              itemType={itemTypeParam || planParam}
-              total={totalPrice || totalParam}
-              days={days || daysParam}
+              country={destinationCountry}
+              courier={selectedCourier}
+              itemType={category}
+              weight={actualWeight}
+              chargeableWeight={chargeableWeight}
+              total={totalPrice}
+              days={days}
+              promoDiscount={promoDiscount}
+              onApplyPromo={handleApplyPromo}
+              promoError={promoError}
+              validatingPromo={validatingPromo}
             />
           </div>
+
         </div>
       </div>
     </div>

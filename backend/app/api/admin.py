@@ -124,6 +124,24 @@ class AssignPickupIn(BaseModel):
     slot: Optional[str] = None
 
 
+@router.get("/pickup-partners", response_model=List[UserOut])
+@router.get("/riders", response_model=List[UserOut])
+def list_pickup_partners(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+):
+    """Return all active pickup executives, riders, and operations staff for the tenant."""
+    q = db.query(User).filter(
+        User.role.in_(["pickup_executive", "driver", "operations"]),
+        User.is_active.is_(True),
+    )
+    if getattr(current_user, "tenant_id", None) is not None:
+        q = q.filter(
+            (User.tenant_id == current_user.tenant_id) | (User.tenant_id.is_(None))
+        )
+    return q.order_by(User.full_name.asc(), User.id.asc()).all()
+
+
 @router.patch("/shipments/{shipment_id}/assign-pickup", response_model=ShipmentAdminOut)
 def assign_pickup(
     shipment_id: int,
