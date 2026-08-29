@@ -302,5 +302,64 @@ def run(path=None):
         db.close()
 
 
+
+SEED_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "seed_lane_rates.json")
+
+
+def run_from_seed(path=SEED_JSON):
+    """Seed lanes/countries/rates from the bundled JSON export.
+
+    Used on hosts that don't have the source Excel workbook (e.g. the Docker
+    image). Produces the identical data to a fresh EX MUM import.
+    """
+    import json
+    with open(path, encoding="utf-8") as fh:
+        seed = json.load(fh)
+    db = SessionLocal()
+    try:
+        for lane in seed["lanes"]:
+            row = db.query(DestinationLane).filter_by(code=lane["code"]).first()                 or DestinationLane(code=lane["code"])
+            row.name = lane["name"]
+            row.carrier = lane.get("carrier")
+            row.service_name = lane.get("service_name")
+            row.transit_days = lane.get("transit_days")
+            row.default_zone = lane.get("default_zone")
+            row.is_active = True
+            db.add(row)
+        for country in seed["countries"]:
+            cn = country["country_name"]
+            cr = db.query(LaneCountry).filter_by(country_name=cn).first()
+            if cr:
+                cr.lane_code = country["lane_code"]
+            else:
+                db.add(LaneCountry(country_name=cn, lane_code=country["lane_code"]))
+        db.commit()
+        # Replace all rate rows.
+        db.query(LaneRate).delete()
+        for r in seed["rates"]:
+            db.add(LaneRate(
+                lane_code=r["lane_code"], zone=r["zone"],
+                upto_weight_kg=float(r["upto_weight_kg"]),
+                rate_per_kg=float(r["rate_per_kg"]),
+                source=r.get("source"), is_active=True,
+            ))
+        db.commit()
+        print("Seeded from JSON: lanes=%d countries=%d rates=%d" % (
+            db.query(DestinationLane).count(),
+            db.query(LaneCountry).count(),
+            db.query(LaneRate).count()))
+    finally:
+        db.close()
+
 if __name__ == "__main__":
-    run(sys.argv[1] if len(sys.argv) > 1 else XLSX_DEFAULT)
+    path = sys.argv[1] if len(sys.argv) > 1 else XLSX_DEFAULT
+    if os.path.isfile(path):
+        run(path)
+    elif os.path.isfile(SEED_JSON):
+        print("Excel workbook not found; seeding from bundled seed_lane_rates.json")
+        run_from_seed()
+    else:
+        raise SystemExit(
+            "No rate source: neither the Excel workbook (%s) nor the JSON seed "
+            "(%s) is present." % (path, SEED_JSON))
