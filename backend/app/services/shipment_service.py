@@ -502,7 +502,7 @@ VALID_TRANSITIONS = {
     "confirmed": {"pickup_assigned", "picked_up", "cancelled"},
     "pickup_assigned": {"picked_up", "pickup_assigned", "ndr", "on_hold", "cancelled"},
     "picked_up": {"received_hub", "on_hold", "ndr", "cancelled"},
-    "received_hub": {"weight_verified", "awb_generated", "on_hold", "cancelled"},
+    "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
     "weight_verified": {"awb_generated", "vendor_allocated", "on_hold", "cancelled"},
     "awb_generated": {"vendor_allocated", "dispatched", "on_hold", "cancelled"},
     "vendor_allocated": {"dispatched", "in_transit", "on_hold", "cancelled"},

@@ -503,12 +503,13 @@ def test_full_lifecycle_booking_to_delivered(client, make_user, lane):
     assert final["gst"] == pytest.approx(total - total / 1.18, abs=1.0)
 
 
-def test_strict_flow_control_invalid_transitions(client, lane):
+def test_strict_flow_control_invalid_transitions(client, make_user, lane):
     """Verify backend rejects stage skipping, backward transitions, and terminal updates."""
-    customer = _register(client, "flow_cust@uniex.in")
-    ops = _register(client, "flow_ops@uniex.in", role="operations")
+    customer = make_user(role="customer")
+    ops = make_user(role="operations")
 
-    sid, b_num = _book(client, customer)
+    booking = _book(client, customer)
+    sid = booking["id"]
 
     # 1. Invalid stage skipping: booked -> delivered MUST fail (400)
     res_skip = client.patch(f"/api/shipments/{sid}/status", headers=ops["headers"], json={"status": "delivered"})
