@@ -75,6 +75,13 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
 
+    # --- Notifications / Twilio / 2Factor ---
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_WHATSAPP_FROM: str = "whatsapp:+14155238886"
+    TWOFACTOR_API_KEY: str = ""
+    TWOFACTOR_SENDER_ID: str = "UNIEX"
+
     # --- Carrier webhooks ---
     # JSON map of carrier code -> shared secret, e.g.
     #   CARRIER_WEBHOOK_SECRETS='{"fedex":"s1","dhl":"s2"}'

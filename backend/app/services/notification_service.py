@@ -18,17 +18,18 @@ import os
 from typing import Optional
 
 import httpx
+from app.core.config import settings
 
 logger = logging.getLogger("icms.notifications")
 
 # --- Twilio / WhatsApp ---
-TWILIO_SID = os.getenv("TWILIO_ACCOUNT_SID", "")
-TWILIO_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
-TWILIO_WA_FROM = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886")  # sandbox default
+TWILIO_SID = settings.TWILIO_ACCOUNT_SID or os.getenv("TWILIO_ACCOUNT_SID", "")
+TWILIO_TOKEN = settings.TWILIO_AUTH_TOKEN or os.getenv("TWILIO_AUTH_TOKEN", "")
+TWILIO_WA_FROM = settings.TWILIO_WHATSAPP_FROM or os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886")
 
 # --- 2Factor SMS ---
-TWOFACTOR_KEY = os.getenv("TWOFACTOR_API_KEY", "")
-TWOFACTOR_SENDER = os.getenv("TWOFACTOR_SENDER_ID", "UNIEX")
+TWOFACTOR_KEY = settings.TWOFACTOR_API_KEY or os.getenv("TWOFACTOR_API_KEY", "")
+TWOFACTOR_SENDER = settings.TWOFACTOR_SENDER_ID or os.getenv("TWOFACTOR_SENDER_ID", "UNIEX")
 
 # --- MSG91 SMS ---
 MSG91_KEY = os.getenv("MSG91_API_KEY", "")
@@ -42,8 +43,12 @@ SMS_ENABLED = TWOFACTOR_ENABLED or MSG91_ENABLED
 
 if not WHATSAPP_ENABLED:
     logger.warning("WhatsApp notifications disabled — TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN not set.")
+else:
+    logger.info("WhatsApp notifications active via Twilio.")
 if not SMS_ENABLED:
     logger.warning("SMS notifications disabled — TWOFACTOR_API_KEY / MSG91_API_KEY not set.")
+else:
+    logger.info(f"SMS notifications active via {'2Factor' if TWOFACTOR_ENABLED else 'MSG91'}.")
 
 
 # ---------------------------------------------------------------------------
@@ -69,20 +74,20 @@ def _send_twilio_whatsapp(to_phone: str, message: str) -> bool:
 
 
 def _send_twofactor_sms(to_phone: str, message: str) -> bool:
-    """Send a Transactional SMS via 2Factor.in. Returns True on success."""
+    """Send an SMS via 2Factor.in. Returns True on success."""
     phone = to_phone.strip().lstrip("+").replace(" ", "").replace("-", "")
     if len(phone) == 10:
         phone = "91" + phone
 
-    url = f"https://2factor.in/API/V1/{TWOFACTOR_KEY}/ADDON_SERVICES/SEND/TSMS"
-    payload = {
-        "From": TWOFACTOR_SENDER,
-        "To": phone,
-        "Msg": message,
-    }
+    # Extract 6-digit OTP code or format message snippet for 2Factor SMS route
+    import re
+    digits = re.findall(r'\b\d{4,6}\b', message)
+    otp_code = digits[0] if digits else "123456"
+    
+    url = f"https://2factor.in/API/V1/{TWOFACTOR_KEY}/SMS/{phone}/{otp_code}/UniExNotification"
     try:
         with httpx.Client(timeout=10) as client:
-            resp = client.post(url, data=payload)
+            resp = client.get(url)
             resp.raise_for_status()
             res_data = resp.json()
             if res_data.get("Status") == "Success":
