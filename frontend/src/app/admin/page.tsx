@@ -102,6 +102,9 @@ interface AdminShipment {
   user_email?: string | null;
   customer_id: number;
   sender_name: string;
+  sender_phone?: string | null;
+  sender_address?: string | null;
+  sender_pincode?: string | null;
   sender_city: string | null;
   sender_state: string | null;
   receiver_name: string;
@@ -116,6 +119,8 @@ interface AdminShipment {
   status: string;
   awb_number: string | null;
   pickup_date: string | null;
+  pickup_slot?: string | null;
+  assigned_rider_id?: number | null;
   created_at: string;
   tracking_events: TrackingEvent[];
 }
@@ -462,53 +467,210 @@ function AssignPickupModal({
 }: {
   shipment: AdminShipment; onClose: () => void; onDone: () => void;
 }) {
-  const [form, setForm] = useState({ executive_name: '', notes: '' });
+  const [partners, setPartners] = useState<Array<{ id: number; full_name?: string; email: string; phone?: string; role: string }>>([]);
+  const [loadingPartners, setLoadingPartners] = useState(true);
+  const [selectedPartnerId, setSelectedPartnerId] = useState<string>('');
+  const [customName, setCustomName] = useState('');
+  const [pickupDate, setPickupDate] = useState(
+    shipment.pickup_date || new Date(Date.now() + 86400000).toISOString().split('T')[0]
+  );
+  const [pickupSlot, setPickupSlot] = useState(shipment.pickup_slot || 'Morning (9 AM – 12 PM)');
+  const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    let mounted = true;
+    apiFetch<Array<{ id: number; full_name?: string; email: string; phone?: string; role: string }>>('/api/admin/pickup-partners')
+      .then((data) => {
+        if (!mounted) return;
+        setPartners(data || []);
+        if (data && data.length > 0) {
+          setSelectedPartnerId(String(data[0].id));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setLoadingPartners(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.executive_name.trim()) { setError('Executive name is required'); return; }
-    setSaving(true); setError('');
+    let execName = '';
+    let riderId: number | null = null;
+
+    if (selectedPartnerId === 'custom') {
+      if (!customName.trim()) {
+        setError('Please enter the custom executive name');
+        return;
+      }
+      execName = customName.trim();
+    } else {
+      const chosen = partners.find((p) => String(p.id) === selectedPartnerId);
+      if (!chosen) {
+        setError('Please select a pickup partner from the dropdown');
+        return;
+      }
+      riderId = chosen.id;
+      execName = chosen.full_name || chosen.email;
+    }
+
+    setSaving(true);
+    setError('');
     try {
       await apiFetch(`/api/admin/shipments/${shipment.id}/assign-pickup`, {
         method: 'PATCH',
-        body: JSON.stringify({ executive_name: form.executive_name, notes: form.notes || null }),
+        body: JSON.stringify({
+          rider_id: riderId,
+          executive_name: execName,
+          pickup_date: pickupDate || null,
+          slot: pickupSlot || null,
+          notes: notes.trim() || null,
+        }),
       });
-      onDone(); onClose();
+      onDone();
+      onClose();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to assign pickup');
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <Modal title={`Assign Pickup — ${shipment.booking_number}`} onClose={onClose}>
-      <div className="bg-gray-50 rounded-lg p-3 mb-4 text-sm text-gray-600">
-        <div className="flex items-center space-x-1.5 mb-1">
-          <MapPin size={13} className="text-gray-400" />
-          <span className="font-medium">{shipment.sender_name}</span>
+    <Modal title={`Assign Pickup Partner — ${shipment.booking_number}`} onClose={onClose}>
+      <div className="bg-emerald-50/70 border border-emerald-200/60 rounded-xl p-3.5 mb-4 text-xs text-emerald-950">
+        <div className="flex items-center justify-between font-bold mb-1">
+          <div className="flex items-center gap-1.5 text-emerald-900">
+            <MapPin size={14} className="text-[#2C6E35]" />
+            <span>{shipment.sender_name} ({shipment.sender_phone || 'No phone'})</span>
+          </div>
+          <span className="bg-[#2C6E35] text-white px-2 py-0.5 rounded text-[10px] uppercase font-mono">
+            {shipment.status}
+          </span>
         </div>
-        <div className="text-xs text-gray-400">{shipment.sender_city ?? 'Unknown city'} → {shipment.receiver_country}</div>
+        <div className="text-gray-600">
+          <b>Pickup:</b> {shipment.sender_address || shipment.sender_city || 'Origin'} ➔ <b>Destination:</b> {shipment.receiver_country}
+        </div>
       </div>
+
       <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Pickup Partner Dropdown */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Pickup Executive Name *</label>
-          <input type="text" value={form.executive_name} onChange={(e) => setForm((f) => ({ ...f, executive_name: e.target.value }))}
-            placeholder="e.g. Rajesh Kumar"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+            Select Tenant Pickup Partner *
+          </label>
+          {loadingPartners ? (
+            <div className="flex items-center gap-2 text-xs text-gray-500 py-2">
+              <RefreshCw size={14} className="animate-spin text-[#2C6E35]" /> Loading tenant pickup partners…
+            </div>
+          ) : (
+            <select
+              value={selectedPartnerId}
+              onChange={(e) => setSelectedPartnerId(e.target.value)}
+              className="w-full border-2 border-gray-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] shadow-sm"
+              required
+            >
+              {partners.length === 0 && (
+                <option value="">No pickup executives found for tenant</option>
+              )}
+              {partners.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.full_name ? `${p.full_name} (${p.email})` : p.email} — {p.phone ? p.phone : 'Field Executive'} [{p.role.replace('_', ' ').toUpperCase()}]
+                </option>
+              ))}
+              <option value="custom">➕ Assign Other / External Partner Name…</option>
+            </select>
+          )}
         </div>
+
+        {/* Custom Name input if "custom" selected */}
+        {selectedPartnerId === 'custom' && (
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+              External Partner / Driver Name *
+            </label>
+            <input
+              type="text"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              placeholder="e.g. Ramesh Express Fleet"
+              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
+              required
+            />
+          </div>
+        )}
+
+        {/* Pickup Date & Slot Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+              Scheduled Pickup Date
+            </label>
+            <input
+              type="date"
+              value={pickupDate}
+              onChange={(e) => setPickupDate(e.target.value)}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+              Time Slot
+            </label>
+            <select
+              value={pickupSlot}
+              onChange={(e) => setPickupSlot(e.target.value)}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
+            >
+              <option value="Morning (9 AM – 12 PM)">Morning (9 AM – 12 PM)</option>
+              <option value="Afternoon (12 PM – 3 PM)">Afternoon (12 PM – 3 PM)</option>
+              <option value="Evening (3 PM – 6 PM)">Evening (3 PM – 6 PM)</option>
+              <option value="Immediate / Urgent">Immediate / Urgent Pickup</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Instructions / Notes */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-          <textarea rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-            placeholder="Optional pickup instructions…"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] resize-none" />
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+            Driver Instructions / Remarks
+          </label>
+          <textarea
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g. Call sender before reaching, bring weighing scale & security bags…"
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] resize-none"
+          />
         </div>
-        {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
-        <div className="flex space-x-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">Cancel</button>
-          <button type="submit" disabled={saving} className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center space-x-2">
+
+        {error && (
+          <p className="text-red-600 text-xs font-bold flex items-center gap-1 bg-red-50 p-2 rounded-lg border border-red-200">
+            <AlertCircle size={14} className="shrink-0" />
+            <span>{error}</span>
+          </p>
+        )}
+
+        <div className="flex space-x-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 border border-gray-200 text-gray-700 py-2.5 rounded-xl text-xs font-bold hover:bg-gray-50 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2.5 rounded-xl text-xs font-bold transition-all shadow-md hover:shadow-lg disabled:opacity-60 flex items-center justify-center space-x-2"
+          >
             {saving ? <RefreshCw size={14} className="animate-spin" /> : <UserCheck size={14} />}
-            <span>{saving ? 'Assigning…' : 'Assign Pickup'}</span>
+            <span>{saving ? 'Assigning Partner…' : 'Confirm Pickup Assignment'}</span>
           </button>
         </div>
       </form>
