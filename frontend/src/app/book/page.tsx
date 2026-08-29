@@ -578,9 +578,11 @@ function BookContent() {
                       </div>
 
                       {/* Weight and Dimensions */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-                        <div>
-                          <label className={LABEL}>Actual Weight (KG) *</label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+                        <div className="flex flex-col">
+                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                            Weight (KG) *
+                          </label>
                           <div className="relative">
                             <input
                               type="number"
@@ -596,8 +598,10 @@ function BookContent() {
                           </div>
                         </div>
 
-                        <div>
-                          <label className={LABEL}>Length (CM)</label>
+                        <div className="flex flex-col">
+                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                            Length (CM)
+                          </label>
                           <input
                             type="number"
                             min="1"
@@ -607,8 +611,10 @@ function BookContent() {
                           />
                         </div>
 
-                        <div>
-                          <label className={LABEL}>Width (CM)</label>
+                        <div className="flex flex-col">
+                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                            Width (CM)
+                          </label>
                           <input
                             type="number"
                             min="1"
@@ -618,8 +624,10 @@ function BookContent() {
                           />
                         </div>
 
-                        <div>
-                          <label className={LABEL}>Height (CM)</label>
+                        <div className="flex flex-col">
+                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                            Height (CM)
+                          </label>
                           <input
                             type="number"
                             min="1"
