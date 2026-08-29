@@ -16,11 +16,15 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Domain & Subdomain Routing Rules
+  // Domain & Subdomain Dedicated Page Routing Rules
   // 1. Super Admin: superadminuniex.santhoshv.xyz
   if (hostname.includes('superadminuniex') || hostname.startsWith('superadmin.')) {
     if (pathname === '/') {
       url.pathname = '/superadmin';
+      return NextResponse.rewrite(url);
+    }
+    if (pathname === '/login') {
+      url.pathname = '/superadmin/login';
       return NextResponse.rewrite(url);
     }
   } 
@@ -30,11 +34,19 @@ export function middleware(request: NextRequest) {
       url.pathname = '/admin';
       return NextResponse.rewrite(url);
     }
+    if (pathname === '/login') {
+      url.pathname = '/admin/login';
+      return NextResponse.rewrite(url);
+    }
   } 
   // 3. Pickup Executive: pickupuniex.santhoshv.xyz
   else if (hostname.includes('pickupuniex') || hostname.startsWith('pickup.') || hostname.startsWith('pickupexecutive.')) {
     if (pathname === '/') {
-      url.pathname = '/delivery';
+      url.pathname = '/pickup-executive';
+      return NextResponse.rewrite(url);
+    }
+    if (pathname === '/login') {
+      url.pathname = '/pickup-executive/login';
       return NextResponse.rewrite(url);
     }
   }
@@ -42,6 +54,10 @@ export function middleware(request: NextRequest) {
   else if (hostname.includes('uniex.santhoshv.xyz') || hostname.startsWith('customer.')) {
     if (pathname === '/') {
       url.pathname = '/customer';
+      return NextResponse.rewrite(url);
+    }
+    if (pathname === '/login') {
+      url.pathname = '/customer/login';
       return NextResponse.rewrite(url);
     }
   }
