@@ -229,7 +229,21 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(`${getApiBaseUrl()}${path}`, { ...options, headers });
+  const primaryBaseUrl = getApiBaseUrl();
+  let res: Response;
+  try {
+    res = await fetch(`${primaryBaseUrl}${path}`, { ...options, headers });
+  } catch (primaryErr) {
+    if (primaryBaseUrl !== 'http://localhost:8000') {
+      try {
+        res = await fetch(`http://localhost:8000${path}`, { ...options, headers });
+      } catch {
+        throw primaryErr;
+      }
+    } else {
+      throw primaryErr;
+    }
+  }
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {

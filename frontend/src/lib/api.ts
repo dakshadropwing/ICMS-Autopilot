@@ -44,11 +44,27 @@ async function request<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const baseUrl = getApiBaseUrl();
-  const res = await fetch(`${baseUrl}${path}`, {
-    ...options,
-    headers,
-  });
+  const primaryBaseUrl = getApiBaseUrl();
+  let res: Response;
+  try {
+    res = await fetch(`${primaryBaseUrl}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (primaryErr) {
+    if (primaryBaseUrl !== 'http://localhost:8000') {
+      try {
+        res = await fetch(`http://localhost:8000${path}`, {
+          ...options,
+          headers,
+        });
+      } catch {
+        throw primaryErr;
+      }
+    } else {
+      throw primaryErr;
+    }
+  }
 
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
