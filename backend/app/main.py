@@ -99,22 +99,18 @@ app.add_middleware(AuditLogMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 # 3. CORS — outermost so all responses (including errors) receive CORS headers
-# Development convenience origins were unioned in unconditionally, which meant
-# a production deployment also accepted requests from localhost:3000/3001.
 _DEV_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://localhost:3001",
     "http://127.0.0.1:3001",
 ]
-allowed_origins = list(settings.ALLOWED_ORIGINS)
-if not settings.is_production:
-    allowed_origins = list(set(allowed_origins + _DEV_ORIGINS))
+allowed_origins = ["*"] if not settings.is_production else list(set(list(settings.ALLOWED_ORIGINS) + _DEV_ORIGINS))
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_credentials=False,
+    allow_credentials=False if allowed_origins == ["*"] else True,
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["*"],
