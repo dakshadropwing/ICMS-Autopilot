@@ -48,8 +48,10 @@ export default function LoginPage() {
     if (!justLoggedIn.current || !user) return;
     if (user.role === 'superadmin') {
       router.push('/superadmin');
-    } else if (['admin', 'pickup_executive', 'operations', 'driver', 'finance', 'crm'].includes(user.role)) {
-      router.push('/admin-pickup-executive');
+    } else if (user.role === 'admin') {
+      router.push('/admin');
+    } else if (user.role === 'pickup_executive' || user.role === 'driver') {
+      router.push('/pickup-executive');
     } else {
       router.push('/customer');
     }

@@ -16,22 +16,29 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Exact domain & subdomain routing rules:
-  // 1. Super Admin domain: superadminuniex.santhoshv.xyz
+  // Domain & Subdomain Routing Rules
+  // 1. Super Admin: superadminuniex.santhoshv.xyz
   if (hostname.includes('superadminuniex') || hostname.startsWith('superadmin.')) {
     if (pathname === '/') {
       url.pathname = '/superadmin';
       return NextResponse.rewrite(url);
     }
   } 
-  // 2. Admin & Pickup Executive domain: adminuniex.santhoshv.xyz
+  // 2. Admin Operations: adminuniex.santhoshv.xyz
   else if (hostname.includes('adminuniex') || hostname.startsWith('admin.')) {
     if (pathname === '/') {
-      url.pathname = '/admin-pickup-executive';
+      url.pathname = '/admin';
       return NextResponse.rewrite(url);
     }
   } 
-  // 3. Customer domain: uniex.santhoshv.xyz
+  // 3. Pickup Executive: pickupuniex.santhoshv.xyz
+  else if (hostname.includes('pickupuniex') || hostname.startsWith('pickup.') || hostname.startsWith('pickupexecutive.')) {
+    if (pathname === '/') {
+      url.pathname = '/pickup-executive';
+      return NextResponse.rewrite(url);
+    }
+  }
+  // 4. Customer: uniex.santhoshv.xyz
   else if (hostname.includes('uniex.santhoshv.xyz') || hostname.startsWith('customer.')) {
     if (pathname === '/') {
       url.pathname = '/customer';
