@@ -105,12 +105,12 @@ _DEV_ORIGINS = [
     "http://localhost:3001",
     "http://127.0.0.1:3001",
 ]
-allowed_origins = ["*"] if not settings.is_production else list(set(list(settings.ALLOWED_ORIGINS) + _DEV_ORIGINS))
+allowed_origins = list(set(list(settings.ALLOWED_ORIGINS) + _DEV_ORIGINS))
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_credentials=False if allowed_origins == ["*"] else True,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["*"],
