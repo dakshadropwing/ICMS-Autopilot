@@ -1,34 +1,106 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
+
+
+class BoxDim(BaseModel):
+    """One physical box. Volumetric weight is computed per box, then summed."""
+    length: Optional[float] = None
+    width: Optional[float] = None
+    height: Optional[float] = None
+    actual_weight: float = 0.0
 
 
 class PricingRequest(BaseModel):
     destination_country: str
-    actual_weight: float
+
+    # Multi-box. `boxes` is preferred; the flat single-box fields below are
+    # kept so existing callers keep working and are folded into a single box
+    # when `boxes` is absent.
+    boxes: Optional[List[BoxDim]] = None
+
+    actual_weight: float = 0.0
     length: Optional[float] = None
     width: Optional[float] = None
     height: Optional[float] = None
+
     category: Optional[str] = None
+    is_commercial: bool = False      # CSB-V commercial filing surcharge
+    is_food_herbal: bool = False     # Food / herbal special clearance
+    declared_value: float = 0.0      # Customs value in INR, drives insurance
+    discount_percentage: float = 0.0
+
+    def resolved_boxes(self) -> List[BoxDim]:
+        """Normalise to a list of boxes regardless of which form was sent."""
+        if self.boxes:
+            return self.boxes
+        return [BoxDim(
+            length=self.length, width=self.width, height=self.height,
+            actual_weight=self.actual_weight,
+        )]
+
+
+class BoxBreakdown(BaseModel):
+    """Per-box weights, so the customer can see which box drove the price."""
+    length: Optional[float] = None
+    width: Optional[float] = None
+    height: Optional[float] = None
+    actual_weight: float
+    volumetric_weight: float
+    chargeable_weight: float
 
 
 class CourierOption(BaseModel):
     courier_name: str
     service_name: str
     estimated_days: str
+
     actual_weight: float
     volumetric_weight: float
     chargeable_weight: float
+
+    # --- Vendor cost -----------------------------------------------------
+    rate_per_kg: float = 0.0
+    # base_rate is the base vendor cost. Name retained for existing callers.
     base_rate: float
-    fuel_surcharge: float
+    fuel_surcharge: float = 0.0
+
+    # --- Protected Price (project-details.pdf 7.2) -----------------------
+    # max(Base + 22%, Base + 1200, Base + 150 * chargeable kg)
+    protected_price: float = 0.0
+    selected_formula_winner: int = 0          # 1, 2 or 3
+    formula_explanation: str = ""
+
+    # --- Add-ons ---------------------------------------------------------
+    commercial_surcharge: float = 0.0
+    food_herbal_surcharge: float = 0.0
+    insurance_fee: float = 0.0
+    surcharges: float = 0.0                   # sum of the three above
+    discount_amount: float = 0.0
+
+    # --- Tax & total -----------------------------------------------------
+    taxable_amount: float = 0.0
     total_before_gst: float
     gst: float
+    gst_mode: str = "inclusive"
     total: float
-    currency: str
+    currency: str = "INR"
+
+    # --- Margin control ---------------------------------------------------
+    gross_margin_amount: float = 0.0
+    gross_margin_percentage: float = 0.0
+    requires_ceo_approval: bool = False
+    margin_health_badge: str = "GREEN_SAFE"
 
 
 class PricingResponse(BaseModel):
     destination_country: str
+    lane_code: Optional[str] = None
+    zone: Optional[str] = None
+
     actual_weight: float
     volumetric_weight: float
     chargeable_weight: float
-    options: List[CourierOption]
+    volumetric_divisor: float = 5000.0
+
+    boxes: List[BoxBreakdown] = Field(default_factory=list)
+    options: List[CourierOption] = Field(default_factory=list)

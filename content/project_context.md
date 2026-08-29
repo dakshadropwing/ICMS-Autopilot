@@ -109,15 +109,12 @@ Note: The old PHP/CodeIgniter site (`application/`, `system/`, `old/`, `php/`, `
 
 ## User Roles (RBAC)
 
-| Role | Access |
-|---|---|
-| `customer` (default) | Own shipments only, dashboard, profile, receipt |
-| `operations` | Shipments view/update, pickup management, tracking events, AWB |
-| `finance` | Revenue reports, KPI dashboard |
-| `crm` | Customer accounts view |
-| `pickup_executive` | Field pickup staff (future feature) |
-| `driver` | Delivery driver (future feature) |
-| `vendor` | Partner vendor (future feature) |
+| Role | Subdirectory / Route | Access |
+|---|---|---|
+| `superadmin` | `/superadmin` | Platform control tower, tenant management, system health, audit logs |
+| `admin` | `/admin-pickup-executive` | Operations console, AWB tracking, shipment updates, support desks |
+| `pickup_executive` | `/admin-pickup-executive` | Field executive run sheet, door-step collection status updates |
+| `customer` (default) | `/customer` | Personal booking dashboard, rate estimator, live tracking, invoice downloads |
 | `superadmin` | Full access to all endpoints and admin sections |
 
 Admin panel sections per role:

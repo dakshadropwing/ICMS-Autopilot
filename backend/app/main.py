@@ -11,8 +11,28 @@ Security layers added (session 6):
 import logging
 import sys
 
+# Log records contain non-ASCII: the rupee sign in price messages, arrows and
+# status emoji in notification templates. On Windows the console stream
+# defaults to cp1252, which cannot encode any of them, so a booking would
+# raise UnicodeEncodeError from inside the logging handler. Force UTF-8 and
+# degrade gracefully rather than stripping the characters from the source --
+# they are legitimate content, and ₹ in particular belongs in a customer
+# message. No-op on Linux/Docker, where the stream is already UTF-8.
+# stderr matters too: modules that log at import time (notification_service,
+# payment_service) run before logging.basicConfig below, so those records go
+# through logging's "handler of last resort", which writes to stderr.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    except (AttributeError, ValueError):  # replaced stream, e.g. pytest capture
+        pass
+
+
+import os
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 
 from app.database import engine, Base
@@ -26,12 +46,16 @@ from app.middleware import (
 )
 
 # Import all models so SQLAlchemy can create tables
-from app.models import User, Shipment, TrackingEvent, Address  # noqa: F401
+from app.models import (
+    User, Shipment, TrackingEvent, Address, KYCDocument,
+    SupportTicket, SupportTicketReply, PricingConfig, CountryRateOverride, Coupon
+)  # noqa: F401
 
 # ---------------------------------------------------------------------------
 # Logging setup
 # ---------------------------------------------------------------------------
 _log_format = "%(asctime)s  %(levelname)-8s  %(name)s  %(message)s"
+
 logging.basicConfig(
     level=logging.INFO,
     format=_log_format,
@@ -40,10 +64,7 @@ logging.basicConfig(
 # Silence noisy SQLAlchemy engine logs in dev (set to DEBUG to see queries)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
-# ---------------------------------------------------------------------------
-# Database bootstrap
-# ---------------------------------------------------------------------------
-Base.metadata.create_all(bind=engine)
+# NOTE: Schema is managed by Alembic migrations — do NOT call create_all() here.
 
 # ---------------------------------------------------------------------------
 # App
@@ -53,8 +74,10 @@ app = FastAPI(
     version="1.1.0",
     description="Backend API for UniEx Express International Courier",
     # Hide /docs and /redoc in production by setting docs_url=None
-    docs_url="/docs",
-    redoc_url="/redoc",
+    # Hidden in production unless ENABLE_DOCS is explicitly set.
+    docs_url="/docs" if settings.ENABLE_DOCS else None,
+    redoc_url="/redoc" if settings.ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if settings.ENABLE_DOCS else None,
 )
 
 # Attach the SlowAPI rate-limiter state so decorators can find it
@@ -69,26 +92,40 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 # Middleware  (applied bottom-to-top; outermost = last added)
 # ---------------------------------------------------------------------------
 
-# 1. CORS — tightened to explicit allowed origins
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
-    allow_credentials=False,   # MUST remain False when not using cookies
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-    expose_headers=["X-Request-ID"],
-)
+# 1. Structured audit logging — wraps everything, adds X-Request-ID
+app.add_middleware(AuditLogMiddleware)
 
-# 2. Security response headers (added after CORS so they apply to all responses)
+# 2. Security response headers
 app.add_middleware(SecurityHeadersMiddleware)
 
-# 3. Structured audit logging — wraps everything, adds X-Request-ID
-app.add_middleware(AuditLogMiddleware)
+# 3. CORS — outermost so all responses (including errors) receive CORS headers
+_DEV_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+]
+allowed_origins = list(set(list(settings.ALLOWED_ORIGINS) + _DEV_ORIGINS))
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["*"],
+)
 
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
 app.include_router(api_router, prefix="/api")
+
+# Serve uploaded KYC / compliance documents. Previously there was no upload
+# storage at all and therefore nothing to serve.
+if settings.SERVE_UPLOADS:
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
 
 @app.get("/", tags=["health"])

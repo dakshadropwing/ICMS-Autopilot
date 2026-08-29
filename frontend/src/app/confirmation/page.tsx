@@ -1,9 +1,12 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList } from 'lucide-react';
+import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, FileText, Loader2 } from 'lucide-react';
+import { shipmentsApi, documentsApi } from '@/lib/api';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 const WA_BUTTON = (
   <a href="https://wa.me/919600879666" target="_blank" rel="noopener noreferrer"
@@ -20,6 +23,43 @@ function ConfirmationContent() {
   const courier = params.get('courier') ?? '';
   const country = params.get('country') ?? '';
   const total = params.get('total') ?? '';
+  const shipmentIdParam = params.get('shipment_id');
+
+  const [shipmentId, setShipmentId] = useState<number | null>(shipmentIdParam ? Number(shipmentIdParam) : null);
+  const [loadingDocs, setLoadingDocs] = useState(false);
+  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+
+  // If no shipment_id param, try to look it up by booking number
+  useEffect(() => {
+    if (!shipmentId && booking) {
+      // Use the tracking API to find the shipment ID
+      fetch(`${API_BASE}/api/shipments/track/${encodeURIComponent(booking)}`, {
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+      })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => { if (data?.id) setShipmentId(data.id); })
+        .catch(() => {});
+    }
+  }, [booking, shipmentId, token]);
+
+  const downloadDoc = (type: 'awb' | 'invoice') => {
+    if (!shipmentId || !token) return;
+    setLoadingDocs(true);
+    const url = type === 'awb'
+      ? documentsApi.awbUrl(shipmentId)
+      : documentsApi.invoiceUrl(shipmentId);
+    // Fetch with auth header and create a download link
+    fetch(url, { headers: { 'Authorization': `Bearer ${token}` } })
+      .then(r => r.blob())
+      .then(blob => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = type === 'awb' ? `AWB_${booking}.pdf` : `Invoice_${booking}.pdf`;
+        link.click();
+      })
+      .catch(() => alert('Download failed. Please try again.'))
+      .finally(() => setLoadingDocs(false));
+  };
 
   const waMsg = booking
     ? `https://wa.me/919600879666?text=${encodeURIComponent(`Hi, I just booked a shipment. Booking Number: ${booking}. Please confirm the pickup details.`)}`
@@ -53,6 +93,28 @@ function ConfirmationContent() {
               {courier && <div className="flex justify-between text-sm"><span className="text-gray-500">Courier</span><span className="font-semibold text-gray-900">{courier}</span></div>}
               {country && <div className="flex justify-between text-sm"><span className="text-gray-500">Destination</span><span className="font-semibold text-gray-900">{country}</span></div>}
               {total && <div className="flex justify-between text-sm"><span className="text-gray-500">Amount Paid</span><span className="font-bold text-[#2C6E35] text-base">₹{total}</span></div>}
+            </div>
+          )}
+
+          {/* Document downloads */}
+          {shipmentId && token && (
+            <div className="flex gap-3 mb-6">
+              <button
+                onClick={() => downloadDoc('awb')}
+                disabled={loadingDocs}
+                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
+              >
+                {loadingDocs ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download size={16} />}
+                Download AWB
+              </button>
+              <button
+                onClick={() => downloadDoc('invoice')}
+                disabled={loadingDocs}
+                className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
+              >
+                {loadingDocs ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText size={16} />}
+                Download Invoice
+              </button>
             </div>
           )}
 

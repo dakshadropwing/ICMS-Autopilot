@@ -109,7 +109,7 @@ export default function RegisterPage() {
       {/* ── BACKGROUND REAL-WORLD IMAGERY ─────────────────────────────── */}
       <div className="absolute inset-0 z-0">
         <Image
-          src="https://images.unsplash.com/photo-1578575437130-527eed3abbec?w=1600&q=85&auto=format&fit=crop"
+          src="/images/uniex_hero_main_banner.png"
           alt="Global Logistics Air Cargo"
           fill
           className="object-cover object-center opacity-40 scale-105 blur-[2px]"

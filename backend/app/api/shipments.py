@@ -1,10 +1,14 @@
 import datetime
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
+from app.core.config import settings
 from app.core.deps import get_db, get_current_user, require_role
+from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
+from app.middleware import limiter
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
+from app.models.notification import Notification
 from app.models.user import User
 from app.schemas.shipment import (
     ShipmentCreate,
@@ -13,22 +17,47 @@ from app.schemas.shipment import (
     TrackingEventCreate,
     TrackingEventOut,
     AWBUpdate,
+    ShipmentStatus,
+    ShipmentMeasurementIn,
 )
-from app.services.shipment_service import create_shipment, get_user_shipments, get_shipment_by_id
+from app.schemas.tracking import PublicTrackingOut
+from app.services.shipment_service import (
+    create_shipment,
+    get_user_shipments,
+    get_shipment_by_id,
+    get_public_tracking,
+    allocate_awb,
+    update_shipment_measurements,
+    validate_status_transition,
+)
 from app.services.email_service import send_booking_confirmation, send_status_update
+
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
 
-ADMIN_OPS_ROLES = ("superadmin", "operations")
+ADMIN_OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
 
-STATUS_DESCRIPTIONS = {
-    "pending": "Shipment is pending confirmation.",
-    "confirmed": "Shipment has been confirmed.",
-    "picked_up": "Shipment has been picked up.",
-    "in_transit": "Shipment is in transit.",
-    "out_for_delivery": "Shipment is out for delivery.",
-    "delivered": "Shipment has been delivered.",
-    "cancelled": "Shipment has been cancelled.",
+STATUS_INFO = {
+    "booked": ("Booking Confirmed", "Shipment booked successfully. Awaiting pickup."),
+    "pickup_assigned": ("Pickup Assigned", "Pickup executive assigned to collect package."),
+    "picked_up": ("Shipment Picked Up", "Package successfully picked up from sender."),
+    "received_hub": ("Received at Operations Hub", "Package received at central operations hub in Chennai."),
+    "weight_verified": ("Weight & Dimensions Verified", "Package weight and volumetric dimensions verified."),
+    "awb_generated": ("AWB Generated", "Air Waybill generated and label applied to shipment."),
+    "vendor_allocated": ("Carrier Allocated", "Assigned to partner courier carrier for international linehaul."),
+    "manifested": ("Manifested for Flight", "Shipment added to flight manifest."),
+    "dispatched": ("Dispatched to Airport Hub", "Package handed over to air cargo departure terminal."),
+    "in_transit": ("In Transit", "Shipment is in transit on international flight."),
+    "arrived_destination": ("Arrived in Destination Country", "Aircraft landed and shipment received at port of entry."),
+    "customs_cleared": ("Customs Cleared", "Customs duty assessment complete and cleared for import."),
+    "out_for_delivery": ("Out for Delivery", "Shipment is out with courier executive for final delivery."),
+    "delivered": ("Delivered", "Shipment successfully delivered to recipient."),
+    "ndr": ("Delivery Attempt Failed (NDR)", "Non-delivery report logged. Rescheduling next delivery attempt."),
+    "return_to_origin": ("Return to Origin (RTO)", "Shipment is being returned to origin hub."),
+    "on_hold": ("Shipment On Hold", "Shipment held for compliance review or address confirmation."),
+    "cancelled": ("Shipment Cancelled", "Shipment has been cancelled."),
+    "pending": ("Pending Confirmation", "Shipment is pending confirmation."),
+    "confirmed": ("Confirmed", "Shipment confirmed."),
 }
 
 
@@ -72,17 +101,31 @@ def list_shipments(
     return get_user_shipments(db, current_user.id)
 
 
+@router.get("/my-shipments", response_model=List[ShipmentOut])
+def list_my_shipments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Customer endpoint: retrieve own shipments."""
+    return get_user_shipments(db, current_user.id)
+
+
 # Public tracking endpoint — must be defined before /{shipment_id} to avoid clash
-@router.get("/track/{booking_number}", response_model=ShipmentOut, tags=["tracking"])
+@router.get("/track/{booking_number}", response_model=PublicTrackingOut, tags=["tracking"])
+@limiter.limit(settings.TRACKING_RATE_LIMIT)
 def track_by_booking_number(
+    request: Request,
     booking_number: str,
     db: Session = Depends(get_db),
 ):
-    """Public endpoint: returns shipment + tracking events for a booking number."""
-    shipment = db.query(Shipment).filter(Shipment.booking_number == booking_number).first()
-    if not shipment:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
-    return ShipmentOut.model_validate(shipment)
+    """Public endpoint: status and route for a booking number.
+
+    Returns the same reduced payload as GET /api/tracking/{booking_number}.
+    It previously returned the full ShipmentOut, exposing both parties' contact
+    details, the declared value, prices and payment identifiers to anyone who
+    could guess a booking number.
+    """
+    return get_public_tracking(db, booking_number)
 
 
 @router.get("/{shipment_id}", response_model=ShipmentOut)
@@ -96,42 +139,100 @@ def get_shipment(
 
 # ── Admin / Operations endpoints ──────────────────────────────────────────────
 
+@router.patch("/{shipment_id}/measurements", response_model=ShipmentOut)
+def update_measurements(
+    shipment_id: int,
+    body: ShipmentMeasurementIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
+    """Set verified actual weight, volumetric weight, and box dimensions for a shipment."""
+    endpoint = f"PATCH /shipments/{shipment_id}/measurements"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
+    shipment = _get_shipment_or_404(db, shipment_id)
+    updated = update_shipment_measurements(db, shipment, body, current_user)
+    out_data = ShipmentOut.model_validate(updated)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
+    return out_data
+
+
 @router.patch("/{shipment_id}/status", response_model=ShipmentOut)
 def update_shipment_status(
     shipment_id: int,
     body: StatusUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
-    """Update shipment status and auto-create a tracking event."""
+    """Update shipment status and auto-create a rich tracking event."""
+    endpoint = f"PATCH /shipments/{shipment_id}/status"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
     shipment = _get_shipment_or_404(db, shipment_id)
-    shipment.status = body.status.value
+    
+    # Extract string status value and validate transition
+    raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
+    status_str = validate_status_transition(shipment.status, raw_status)
+    shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
-    description = STATUS_DESCRIPTIONS.get(body.status.value, f"Status updated to {body.status.value}.")
+    default_title, default_desc = STATUS_INFO.get(
+        status_str, (status_str.replace("_", " ").title(), f"Status updated to {status_str}.")
+    )
+    title = body.title or default_title
+    description = body.description or default_desc
+    location = body.location or ("Chennai Hub" if "hub" in status_str else shipment.receiver_country)
+    source = body.source or "Operations"
+
     event = TrackingEvent(
         shipment_id=shipment.id,
-        status=body.status.value,
+        status=status_str,
+        title=title,
+        source=source,
+        location=location,
         description=description,
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
+
+    # In-app notification for the customer
+    notif = Notification(
+        user_id=shipment.customer_id,
+        title=f"Shipment {title}",
+        message=f"{shipment.booking_number}: {description}",
+        type="shipment",
+        reference_id=shipment.booking_number,
+    )
+    db.add(notif)
+
     db.commit()
     db.refresh(shipment)
 
     # Notify customer by email (no-op if EMAIL_ENABLED=false)
     customer = db.query(User).filter(User.id == shipment.customer_id).first()
-    if customer and customer.email:
+    if customer and customer.email and getattr(customer, 'tracking_alerts', True):
         send_status_update(
             to_email=customer.email,
             customer_name=customer.full_name or customer.email,
             booking_number=shipment.booking_number,
-            new_status=body.status.value,
+            new_status=status_str,
             receiver_name=shipment.receiver_name,
             receiver_country=shipment.receiver_country,
         )
 
-    return ShipmentOut.model_validate(shipment)
+    out_data = ShipmentOut.model_validate(shipment)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
+    return out_data
 
 
 @router.post("/{shipment_id}/tracking", response_model=TrackingEventOut, status_code=201)
@@ -140,20 +241,60 @@ def add_tracking_event(
     body: TrackingEventCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Manually add a tracking event to a shipment."""
-    _get_shipment_or_404(db, shipment_id)
+    endpoint = f"POST /shipments/{shipment_id}/tracking"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
+    shipment = _get_shipment_or_404(db, shipment_id)
+
+    # Sync shipment status with event status
+    status_str = body.status
+    if status_str == "assigned":
+        status_str = "pickup_assigned"
+    elif status_str == "returned":
+        status_str = "return_to_origin"
+    shipment.status = status_str
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    default_title, default_desc = STATUS_INFO.get(
+        status_str, (status_str.replace("_", " ").title(), body.description or f"Status: {status_str}")
+    )
+    title = body.title or default_title
+    description = body.description or default_desc
+
     event = TrackingEvent(
         shipment_id=shipment_id,
-        status=body.status,
+        status=status_str,
+        title=title,
+        source=body.source or "Operations",
         location=body.location,
-        description=body.description,
+        description=description,
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
+
+    # Add in-app notification
+    notif = Notification(
+        user_id=shipment.customer_id,
+        title=f"Shipment Update: {title}",
+        message=f"{shipment.booking_number}: {description}",
+        type="shipment",
+        reference_id=shipment.booking_number,
+    )
+    db.add(notif)
+
     db.commit()
     db.refresh(event)
-    return TrackingEventOut.model_validate(event)
+    out_data = TrackingEventOut.model_validate(event)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
+    return out_data
+
 
 
 @router.patch("/{shipment_id}/awb", response_model=ShipmentOut)
@@ -163,9 +304,31 @@ def update_awb(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
 ):
-    """Update AWB number and courier name for a shipment."""
+    """Set or auto-generate the AWB number for a shipment.
+
+    Omit `awb_number` to have one allocated. The spec requires AWB uniqueness
+    to be enforced at database level; a duplicate is rejected here so the
+    caller gets a clear 409 rather than an integrity error.
+    """
     shipment = _get_shipment_or_404(db, shipment_id)
-    shipment.awb_number = body.awb_number
+
+    awb = (body.awb_number or "").strip()
+    if not awb:
+        awb = allocate_awb(db)
+    else:
+        clash = (
+            db.query(Shipment)
+            .filter(Shipment.awb_number == awb, Shipment.id != shipment.id)
+            .first()
+        )
+        if clash:
+            raise HTTPException(
+                status_code=409,
+                detail="AWB {0} is already assigned to booking {1}.".format(
+                    awb, clash.booking_number),
+            )
+
+    shipment.awb_number = awb
     if body.courier_name is not None:
         shipment.courier_name = body.courier_name
     shipment.updated_at = datetime.datetime.utcnow()

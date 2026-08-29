@@ -1,0 +1,320 @@
+from typing import Optional, List, Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.core.deps import get_db, get_current_user, require_role
+from app.core.tenant import get_current_tenant_id, require_tenant_feature
+from app.models.user import User
+from app.schemas.crm import (
+    LeadCreate, LeadUpdate, LeadStageUpdate, LeadConvertRequest, LeadOut,
+    FollowUpCreate, FollowUpUpdate, FollowUpOut,
+    TaskCreate, TaskUpdate, TaskOut,
+    ActivityCreate, ActivityOut,
+    QuotationCreate, QuotationOut, QuotationAcceptRequest,
+    CrmDashboardStats, Customer360Response
+)
+from app.services import crm_service
+
+router = APIRouter(prefix="/crm", tags=["CRM"])
+
+
+# --- Dashboard ---
+@router.get("/dashboard", response_model=CrmDashboardStats)
+def get_crm_dashboard(
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return crm_service.get_crm_dashboard(tenant_id=tenant_id, db=db)
+
+
+# --- Leads ---
+@router.get("/leads", response_model=List[LeadOut])
+def list_leads(
+    query: Optional[str] = Query(None),
+    stage: Optional[str] = Query(None),
+    source: Optional[str] = Query(None),
+    assigned_id: Optional[int] = Query(None),
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    leads = crm_service.list_leads(
+        tenant_id=tenant_id,
+        db=db,
+        query=query,
+        stage=stage,
+        source=source,
+        assigned_id=assigned_id,
+    )
+    res = []
+    for l in leads:
+        out = LeadOut.from_orm(l)
+        out.assigned_user_name = l.assigned_user.full_name if l.assigned_user else None
+        res.append(out)
+    return res
+
+
+@router.post("/leads", response_model=LeadOut, status_code=status.HTTP_201_CREATED)
+def create_lead(
+    lead_in: LeadCreate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    lead = crm_service.create_lead(tenant_id=tenant_id, lead_in=lead_in, user_id=current_user.id, db=db)
+    out = LeadOut.from_orm(lead)
+    out.assigned_user_name = lead.assigned_user.full_name if lead.assigned_user else None
+    return out
+
+
+@router.get("/leads/{lead_id}", response_model=LeadOut)
+def get_lead(
+    lead_id: int,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    lead = db.query(crm_service.CRMLead).filter(
+        crm_service.CRMLead.tenant_id == tenant_id,
+        crm_service.CRMLead.id == lead_id
+    ).first()
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    out = LeadOut.from_orm(lead)
+    out.assigned_user_name = lead.assigned_user.full_name if lead.assigned_user else None
+    return out
+
+
+@router.patch("/leads/{lead_id}", response_model=LeadOut)
+def update_lead(
+    lead_id: int,
+    lead_in: LeadUpdate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    lead = crm_service.update_lead(tenant_id=tenant_id, lead_id=lead_id, lead_in=lead_in, user_id=current_user.id, db=db)
+    out = LeadOut.from_orm(lead)
+    out.assigned_user_name = lead.assigned_user.full_name if lead.assigned_user else None
+    return out
+
+
+@router.patch("/leads/{lead_id}/stage", response_model=LeadOut)
+def update_lead_stage(
+    lead_id: int,
+    stage_in: LeadStageUpdate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    lead = crm_service.update_lead_stage(tenant_id=tenant_id, lead_id=lead_id, stage_in=stage_in, user_id=current_user.id, db=db)
+    out = LeadOut.from_orm(lead)
+    out.assigned_user_name = lead.assigned_user.full_name if lead.assigned_user else None
+    return out
+
+
+@router.post("/leads/{lead_id}/convert")
+def convert_lead(
+    lead_id: int,
+    convert_in: LeadConvertRequest,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    customer = crm_service.convert_lead_to_customer(
+        tenant_id=tenant_id,
+        lead_id=lead_id,
+        convert_in=convert_in,
+        user_id=current_user.id,
+        db=db,
+    )
+    return {
+        "success": True,
+        "message": f"Lead #{lead_id} successfully converted into Customer #{customer.id}",
+        "customer_id": customer.id,
+        "customer_name": customer.full_name,
+        "customer_email": customer.email,
+    }
+
+
+# --- Pipeline Kanban ---
+@router.get("/pipeline")
+def get_pipeline(
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return crm_service.get_pipeline_kanban(tenant_id=tenant_id, db=db)
+
+
+# --- Follow-ups ---
+@router.get("/followups", response_model=List[FollowUpOut])
+def list_followups(
+    status: Optional[str] = Query(None),
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    followups = crm_service.list_followups(tenant_id=tenant_id, db=db, status_filter=status)
+    res = []
+    for f in followups:
+        out = FollowUpOut.from_orm(f)
+        out.lead_name = f.lead.full_name if f.lead else None
+        out.lead_phone = f.lead.phone if f.lead else None
+        out.assigned_user_name = f.assigned_user.full_name if f.assigned_user else None
+        res.append(out)
+    return res
+
+
+@router.post("/followups", response_model=FollowUpOut, status_code=status.HTTP_201_CREATED)
+def create_followup(
+    f_in: FollowUpCreate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    f = crm_service.create_followup(tenant_id=tenant_id, f_in=f_in, user_id=current_user.id, db=db)
+    out = FollowUpOut.from_orm(f)
+    out.lead_name = f.lead.full_name if f.lead else None
+    out.assigned_user_name = f.assigned_user.full_name if f.assigned_user else None
+    return out
+
+
+@router.patch("/followups/{followup_id}", response_model=FollowUpOut)
+def update_followup(
+    followup_id: int,
+    f_in: FollowUpUpdate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    f = crm_service.update_followup(tenant_id=tenant_id, followup_id=followup_id, f_in=f_in, user_id=current_user.id, db=db)
+    out = FollowUpOut.from_orm(f)
+    out.lead_name = f.lead.full_name if f.lead else None
+    out.assigned_user_name = f.assigned_user.full_name if f.assigned_user else None
+    return out
+
+
+# --- Tasks ---
+@router.get("/tasks", response_model=List[TaskOut])
+def list_tasks(
+    status: Optional[str] = Query(None),
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    tasks = crm_service.list_tasks(tenant_id=tenant_id, db=db, status_filter=status)
+    res = []
+    for t in tasks:
+        out = TaskOut.from_orm(t)
+        out.lead_name = t.lead.full_name if t.lead else None
+        out.assigned_user_name = t.assigned_user.full_name if t.assigned_user else None
+        res.append(out)
+    return res
+
+
+@router.post("/tasks", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
+def create_task(
+    t_in: TaskCreate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    t = crm_service.create_task(tenant_id=tenant_id, t_in=t_in, user_id=current_user.id, db=db)
+    out = TaskOut.from_orm(t)
+    out.lead_name = t.lead.full_name if t.lead else None
+    out.assigned_user_name = t.assigned_user.full_name if t.assigned_user else None
+    return out
+
+
+@router.patch("/tasks/{task_id}", response_model=TaskOut)
+def update_task(
+    task_id: int,
+    t_in: TaskUpdate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    t = crm_service.update_task(tenant_id=tenant_id, task_id=task_id, t_in=t_in, user_id=current_user.id, db=db)
+    out = TaskOut.from_orm(t)
+    out.lead_name = t.lead.full_name if t.lead else None
+    out.assigned_user_name = t.assigned_user.full_name if t.assigned_user else None
+    return out
+
+
+# --- Activities ---
+@router.get("/activities", response_model=List[ActivityOut])
+def list_activities(
+    lead_id: Optional[int] = Query(None),
+    customer_id: Optional[int] = Query(None),
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    acts = crm_service.list_activities(tenant_id=tenant_id, db=db, lead_id=lead_id, customer_id=customer_id)
+    res = []
+    for a in acts:
+        out = ActivityOut.from_orm(a)
+        out.user_name = a.user.full_name if a.user else None
+        res.append(out)
+    return res
+
+
+@router.post("/activities", response_model=ActivityOut, status_code=status.HTTP_201_CREATED)
+def create_activity(
+    act_in: ActivityCreate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    a = crm_service.create_activity(tenant_id=tenant_id, act_in=act_in, user_id=current_user.id, db=db)
+    out = ActivityOut.from_orm(a)
+    out.user_name = a.user.full_name if a.user else None
+    return out
+
+
+# --- Quotations ---
+@router.post("/quotes", response_model=QuotationOut, status_code=status.HTTP_201_CREATED)
+def create_quote(
+    q_in: QuotationCreate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return crm_service.create_crm_quotation(tenant_id=tenant_id, q_in=q_in, user_id=current_user.id, db=db)
+
+
+@router.post("/quotes/{quote_id}/accept")
+def accept_quote(
+    quote_id: int,
+    book_in: QuotationAcceptRequest,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    shipment = crm_service.accept_quotation_and_book(
+        tenant_id=tenant_id,
+        quote_id=quote_id,
+        book_in=book_in,
+        user_id=current_user.id,
+        db=db,
+    )
+    return {
+        "success": True,
+        "message": f"Quotation accepted and Booking created #{shipment.booking_number}",
+        "shipment_id": shipment.id,
+        "booking_number": shipment.booking_number,
+        "total_price": shipment.total_price,
+    }
+
+
+# --- Customer 360 ---
+@router.get("/customers/{customer_id}/360", response_model=Customer360Response)
+def get_customer_360(
+    customer_id: int,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return crm_service.get_customer_360(tenant_id=tenant_id, customer_id=customer_id, db=db)

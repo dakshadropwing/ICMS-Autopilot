@@ -1,0 +1,7858 @@
+{
+"lanes": [
+{
+"code": "US",
+"name": "United States",
+"carrier": "UPS",
+"service_name": "USA Direct - UPS Ground Premium",
+"transit_days": "4-6 Business Days",
+"default_zone": "ZONE 2"
+},
+{
+"code": "GB",
+"name": "United Kingdom",
+"carrier": "DPD",
+"service_name": "UK Express DPD Direct",
+"transit_days": "3-5 Business Days",
+"default_zone": "UK"
+},
+{
+"code": "EU-Z1",
+"name": "Europe Zone 1",
+"carrier": "UPS",
+"service_name": "Europe Express UPS Premium",
+"transit_days": "4-7 Business Days",
+"default_zone": "ZONE 1"
+},
+{
+"code": "EU-Z2",
+"name": "Europe Zone 2",
+"carrier": "UPS",
+"service_name": "Europe Express UPS Premium",
+"transit_days": "5-8 Business Days",
+"default_zone": "ZONE 2"
+},
+{
+"code": "EU-Z3",
+"name": "Europe Zone 3",
+"carrier": "UPS",
+"service_name": "Europe Express UPS Premium",
+"transit_days": "6-9 Business Days",
+"default_zone": "ZONE 3"
+},
+{
+"code": "CA",
+"name": "Canada",
+"carrier": "Purolator / UPS",
+"service_name": "Canada DDP Direct YYZ",
+"transit_days": "4-7 Business Days",
+"default_zone": "D01"
+},
+{
+"code": "AU",
+"name": "Australia",
+"carrier": "Australia Post",
+"service_name": "Australia Direct Delivery",
+"transit_days": "5-8 Business Days",
+"default_zone": "ZONE 1"
+},
+{
+"code": "NZ",
+"name": "New Zealand",
+"carrier": "NZ Direct",
+"service_name": "New Zealand Direct Auckland",
+"transit_days": "6-9 Business Days",
+"default_zone": "METRO"
+},
+{
+"code": "AE",
+"name": "United Arab Emirates",
+"carrier": "PXC-Self",
+"service_name": "Gulf Express Network",
+"transit_days": "2-4 Business Days",
+"default_zone": "UAE"
+}
+],
+"countries": [
+{
+"country_name": "united states",
+"lane_code": "US"
+},
+{
+"country_name": "usa",
+"lane_code": "US"
+},
+{
+"country_name": "united states of america",
+"lane_code": "US"
+},
+{
+"country_name": "united kingdom",
+"lane_code": "GB"
+},
+{
+"country_name": "uk",
+"lane_code": "GB"
+},
+{
+"country_name": "great britain",
+"lane_code": "GB"
+},
+{
+"country_name": "england",
+"lane_code": "GB"
+},
+{
+"country_name": "scotland",
+"lane_code": "GB"
+},
+{
+"country_name": "wales",
+"lane_code": "GB"
+},
+{
+"country_name": "northern ireland",
+"lane_code": "GB"
+},
+{
+"country_name": "belgium",
+"lane_code": "EU-Z1"
+},
+{
+"country_name": "france",
+"lane_code": "EU-Z1"
+},
+{
+"country_name": "germany",
+"lane_code": "EU-Z1"
+},
+{
+"country_name": "luxembourg",
+"lane_code": "EU-Z1"
+},
+{
+"country_name": "luxemberg",
+"lane_code": "EU-Z1"
+},
+{
+"country_name": "netherlands",
+"lane_code": "EU-Z1"
+},
+{
+"country_name": "ireland",
+"lane_code": "EU-Z1"
+},
+{
+"country_name": "monaco",
+"lane_code": "EU-Z1"
+},
+{
+"country_name": "italy",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "spain",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "sweden",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "portugal",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "finland",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "greece",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "austria",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "czech republic",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "czechia",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "denmark",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "poland",
+"lane_code": "EU-Z2"
+},
+{
+"country_name": "romania",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "bulgaria",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "hungary",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "slovakia",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "slovenia",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "croatia",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "estonia",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "latvia",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "lithuania",
+"lane_code": "EU-Z3"
+},
+{
+"country_name": "canada",
+"lane_code": "CA"
+},
+{
+"country_name": "australia",
+"lane_code": "AU"
+},
+{
+"country_name": "new zealand",
+"lane_code": "NZ"
+},
+{
+"country_name": "united arab emirates",
+"lane_code": "AE"
+},
+{
+"country_name": "uae",
+"lane_code": "AE"
+},
+{
+"country_name": "dubai",
+"lane_code": "AE"
+}
+],
+"rates": [
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3730.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2140.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1363.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1125.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 995.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 905.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 3",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3730.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 3",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2140.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 3",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1363.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 3",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1125.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 3",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 995.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 3",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 905.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 4",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3730.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 4",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2140.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 4",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1363.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 4",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1125.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 4",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 995.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 4",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 905.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 5",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3730.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 5",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2140.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 5",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1363.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 5",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1125.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 5",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 995.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 5",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 905.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 6",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3730.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 6",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2140.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 6",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1363.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 6",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1125.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 6",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 995.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 6",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 905.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 7",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3730.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 7",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2140.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 7",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1363.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 7",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1125.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 7",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1014.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 7",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 919.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 8",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3730.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 8",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2140.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 8",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1373.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 8",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1155.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 8",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1031.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 8",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 945.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 883.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 730.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "US",
+"zone": "ZONE 2",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 690.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1253.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 846.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 711.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 643.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 603.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 550.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 420.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 420.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 420.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 420.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "GB",
+"zone": "UK",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 1430.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 3248.0339,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1853.9661,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1389.2768,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1156.9322,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 1017.5254,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 924.5876,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 858.2034,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 808.4153,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 769.6911,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 738.7119,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 713.3652,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 692.2429,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 674.3703,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 659.0508,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 645.774,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 634.1568,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 623.9063,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 614.7947,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 606.6423,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 599.3051,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 592.6667,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 586.6317,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 581.1216,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 576.0706,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 571.4237,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z1",
+"zone": "ZONE 1",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3400.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 3544.6441,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 2002.2712,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1488.1469,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1231.0847,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 1076.8475,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 974.0226,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 900.5763,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 845.4915,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 802.6478,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 768.3729,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 740.3297,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 716.9605,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 697.1864,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 680.2373,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 665.548,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 652.6949,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 641.3539,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 631.2731,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 622.2533,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 614.1356,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 606.791,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 600.114,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 594.0177,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 588.4294,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 583.2881,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z2",
+"zone": "ZONE 2",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3700.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 3603.9661,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 2031.9322,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1507.9209,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1245.9153,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 1088.7119,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 983.9096,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 909.0508,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 852.9068,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 809.2392,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 774.3051,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 745.7227,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 721.904,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 701.7497,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 684.4746,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 669.5028,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 656.4025,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 644.8435,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 634.5687,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 625.3756,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 617.1017,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 609.6158,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 602.8105,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 596.5969,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 590.9011,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 585.661,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "EU-Z3",
+"zone": "ZONE 3",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 3800.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1310.1295,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 940.7943,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 817.5541,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 756.0303,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 721.1583,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 696.2084,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 678.387,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 665.021,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 654.6252,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 647.2816,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 640.3886,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 634.6445,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 629.784,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 625.618,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 622.656,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 619.4562,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 616.6328,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 614.1232,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 611.8777,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 610.3432,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 608.4916,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 606.8083,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 605.2714,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 603.9027,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 602.9941,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 601.7812,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 600.6582,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 599.6153,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 598.6444,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 598.0626,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 597.2044,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 596.3998,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 595.644,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 594.9327,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 594.54,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 593.8989,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 593.2924,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 592.7178,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 592.4222,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 591.8981,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1329.3959,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 945.4182,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 823.0129,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 767.4456,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 741.3879,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 717.305,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 700.1029,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 687.2014,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 677.1668,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 670.9984,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 663.911,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 658.0049,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 653.0074,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 648.7238,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 646.315,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 643.1056,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 640.2737,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 637.7565,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 635.5043,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 634.5513,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 632.6662,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 630.9525,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 629.3878,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 628.0578,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 627.4315,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 626.079,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 624.8267,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 623.6638,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 622.5812,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 622.2418,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 621.2748,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 620.3683,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 619.5168,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 618.7153,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 618.5348,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 617.8052,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 617.1149,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 616.461,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 616.3569,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D02",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 615.7546,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1352.5154,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 959.3863,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 833.6093,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 775.6819,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 748.5164,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 723.6308,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 705.8553,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 692.5237,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 682.1547,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 675.6031,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 668.2372,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 662.099,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 656.9051,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 652.4532,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 650.194,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 646.8264,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 643.855,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 641.2137,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 638.8505,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 637.8314,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 635.8543,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 634.057,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 632.4159,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 631.2448,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 631.1152,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 630.0212,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 629.0082,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 628.0675,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 627.1918,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 627.2189,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 626.427,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 625.6846,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 624.9872,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 624.3309,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 624.4358,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 623.8312,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 623.2593,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 622.7175,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 622.8531,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D03",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 622.3485,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1439.2139,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1006.2034,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 866.041,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 797.2602,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 761.8102,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 734.8052,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 715.516,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 701.049,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 689.797,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 687.2399,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 679.3066,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 672.6954,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 667.1014,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 662.3065,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 659.8657,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 656.3512,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 653.2502,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 650.4937,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 648.0274,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 647.0985,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 645.0288,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 643.1472,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 641.4292,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 642.4714,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 642.2049,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 640.8844,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 639.6617,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 638.5264,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 637.4694,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 637.414,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 636.461,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 635.5676,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 634.7284,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 633.9385,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 633.9919,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 633.2664,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 632.5801,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 631.9299,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 632.0293,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D04",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 631.4254,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1532.6555,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1057.6445,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 900.7203,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 823.7996,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 783.9664,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 752.5945,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 730.1859,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 713.3795,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 700.3078,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 695.929,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 687.2408,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 680.0006,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 673.8743,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 668.6231,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 666.1979,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 662.4442,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 659.1321,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 656.188,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 653.5538,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 652.5365,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 650.327,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 648.3184,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 646.4845,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 648.4159,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 648.1543,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 646.7606,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 645.4702,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 644.2719,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 643.1563,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 643.1136,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 642.1073,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 641.1639,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 640.2777,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 639.4436,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 639.5131,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 638.7466,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 638.0215,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 637.3346,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 637.4511,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D05",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 636.8127,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1611.6474,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1096.2734,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 926.7299,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 844.2219,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 801.4988,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 767.9433,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 743.9751,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 725.9989,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 712.0175,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 706.7567,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 697.1542,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 689.1521,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 682.3811,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 676.5774,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 674.2127,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 670.1266,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 666.5213,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 663.3165,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 660.4491,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 659.2893,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 656.8867,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 654.7026,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 652.7084,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 654.9423,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 654.6047,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 653.0815,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 651.6711,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 650.3614,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 649.1421,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 649.0541,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 647.9556,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 646.9257,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 645.9583,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 645.0478,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 645.0893,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 644.2535,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 643.4629,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 642.7139,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 642.811,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D06",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 642.1158,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1834.1734,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1216.6879,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1015.0338,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 915.9889,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 867.3896,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 826.2881,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 796.9299,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 774.9113,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 757.7857,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 752.2734,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 740.0217,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 729.812,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 721.1731,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 713.7682,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 710.0609,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 704.529,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 699.648,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 695.3093,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 691.4273,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 689.6723,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 686.4284,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 683.4795,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 680.7869,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 683.7936,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 683.088,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 680.9732,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 679.015,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 677.1967,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 675.5037,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 675.192,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 673.673,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 672.2489,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 670.9111,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 669.652,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 669.5521,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 668.4007,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 667.3115,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 666.2797,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 666.2764,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D07",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 665.3221,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1916.0552,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1277.4731,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1066.4106,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 960.7349,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 901.1057,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 856.6326,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 824.8661,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 801.0412,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 782.5108,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 777.9457,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 763.9733,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 752.3296,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 742.4772,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 734.0323,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 729.5584,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 723.1451,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 717.4863,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 712.4563,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 707.9558,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 705.7789,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 702.025,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 698.6123,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 695.4964,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 698.2032,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 697.0368,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 694.4596,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 692.0733,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 689.8574,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 687.7943,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 687.1693,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 685.326,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 683.598,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 681.9747,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 680.4468,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 680.121,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 678.7295,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 677.4133,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 676.1663,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 675.9837,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D08",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 674.8348,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1459.4435,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1049.1673,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 910.0324,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 839.0199,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 810.9393,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 777.448,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 753.5257,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 735.5839,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 721.6292,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 712.0068,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 701.4891,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 692.7244,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 685.3081,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 678.9513,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 675.0861,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 670.2591,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 665.9999,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 662.214,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 658.8267,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 656.9244,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 654.1115,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 651.5543,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 649.2195,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 647.0592,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 646.0659,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 644.2486,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 642.566,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 641.0035,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 639.5488,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 638.9714,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 637.6761,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 636.4617,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 635.321,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 634.2473,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 633.9039,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 632.9292,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 632.0073,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 631.1339,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 630.9054,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D09",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 630.1032,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1473.8932,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1053.1169,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 910.3535,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 839.3571,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 812.0953,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 779.2783,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 755.8376,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 738.2571,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 724.5834,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 714.8389,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 703.9587,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 694.8918,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 687.2199,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 680.6439,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 676.2549,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 671.6077,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 667.5072,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 663.8624,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 660.6012,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 658.9136,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 656.1987,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 653.7305,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 651.477,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 649.331,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 648.3162,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 646.4568,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 644.7352,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 643.1366,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 641.6482,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 641.0585,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 639.7332,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 638.4907,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 637.3235,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 636.225,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 635.8745,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 634.8773,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 633.9339,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 633.0402,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 632.8074,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D10",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 631.9865,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1578.8947,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1082.3054,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 927.6932,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 865.9928,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 851.5912,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 815.2742,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 789.3335,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 769.878,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 754.7459,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 744.3164,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 731.457,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 720.7408,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 711.6733,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 703.9011,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 698.7965,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 692.4394,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 686.8302,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 681.8443,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 677.3832,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 674.4952,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 670.809,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 667.4578,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 664.398,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 660.9671,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 658.666,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 655.8825,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 653.3051,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 650.9119,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 648.6837,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 647.1756,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 645.2117,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 643.3705,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 641.6409,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 640.0131,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 638.9682,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 637.505,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 636.1209,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 634.8097,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 634.0053,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D11",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 632.8126,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1588.5278,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1087.1219,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 930.9042,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 868.4011,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 853.5179,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 816.8797,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 790.7097,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 771.0821,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 755.8162,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 745.2797,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 732.3327,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 721.5436,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 712.4143,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 704.5892,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 699.4387,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 693.0415,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 687.3969,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 682.3794,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 677.8902,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 674.9769,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 671.2677,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 667.8957,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 664.8168,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 661.3685,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 659.0514,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 656.253,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 653.6619,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 651.2559,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 649.0159,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 647.4967,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 645.5224,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 643.6715,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 641.9328,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 640.2964,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 639.2434,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 637.7726,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 636.3813,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 635.0632,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 634.2524,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D12",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 633.0534,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1842.8432,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1233.7386,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1037.5112,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 938.7231,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 891.8578,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 848.8297,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 818.0954,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 795.0446,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 777.1162,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 768.4667,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 755.1108,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 743.9808,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 734.5632,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 726.4909,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 720.9014,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 714.2585,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 708.3972,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 703.1871,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 698.5254,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 695.8953,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 692.0248,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 688.5062,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 685.2936,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 684.8413,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 682.9493,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 680.1062,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 677.4737,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 675.0292,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 672.7533,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 671.5796,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 669.5618,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 667.6701,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 665.8931,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 664.2206,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 663.4584,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 661.9464,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 660.5162,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 659.1613,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 658.607,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D13",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 657.3675,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2015.2767,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1330.2628,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1105.2644,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 993.3913,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 941.5649,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 892.0184,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 856.628,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 830.0852,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 809.4408,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 799.6107,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 784.5269,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 771.9571,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 761.3211,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 752.2046,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 746.3458,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 738.7869,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 732.1174,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 726.1889,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 720.8845,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 717.9456,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 713.5389,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 709.5328,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 705.875,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 704.5411,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 702.0692,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 698.6241,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 695.4342,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 692.4721,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 689.7143,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 688.1486,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 685.7082,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 683.4204,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 681.2711,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 679.2484,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 678.2054,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 676.3801,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 674.6535,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 673.0178,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 672.2416,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D14",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 670.7479,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2062.4792,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1360.9926,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1129.0262,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1011.7425,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 956.4,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 905.0874,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 868.4355,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 840.9466,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 819.5663,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 810.0434,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 794.5892,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 781.7107,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 770.8135,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 761.473,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 755.4523,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 747.4327,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 740.3566,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 734.0667,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 728.4389,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 725.2523,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 720.5803,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 716.3329,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 712.4549,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 710.8227,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 707.9262,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 704.1446,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 700.6432,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 697.3919,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 694.3648,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 692.4996,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 689.8256,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 687.3188,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 684.9639,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 682.7475,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 681.4807,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 679.4841,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 677.5956,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 675.8064,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 674.8475,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D15",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 673.2164,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2120.2782,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1390.1811,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1148.6136,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1026.9147,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 971.6204,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 918.1563,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 879.9678,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 851.3263,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 829.0496,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 818.4532,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 802.287,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 788.8151,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 777.4159,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 767.6451,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 761.2579,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 752.8995,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 745.5245,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 738.9689,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 733.1034,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 729.7125,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 724.8464,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 720.4226,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 716.3836,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 714.981,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 711.9875,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 26.0,
+"rate_per_kg": 708.0942,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 27.0,
+"rate_per_kg": 704.4893,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 28.0,
+"rate_per_kg": 701.1419,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 29.0,
+"rate_per_kg": 698.0254,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 696.096,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 31.0,
+"rate_per_kg": 693.3433,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 32.0,
+"rate_per_kg": 690.7626,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 33.0,
+"rate_per_kg": 688.3384,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 34.0,
+"rate_per_kg": 686.0567,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 35.0,
+"rate_per_kg": 684.7449,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 36.0,
+"rate_per_kg": 682.6898,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 37.0,
+"rate_per_kg": 680.7459,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 38.0,
+"rate_per_kg": 678.9042,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 39.0,
+"rate_per_kg": 677.9103,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D16",
+"upto_weight_kg": 40.0,
+"rate_per_kg": 676.2316,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "CA",
+"zone": "D01",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 1600.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1048.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 732.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 599.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 553.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 526.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 507.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 494.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 484.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 476.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 460.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 455.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 451.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 448.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 445.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 442.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 440.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 438.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 436.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 434.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 433.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 431.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 430.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 429.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 428.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 427.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1455.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1025.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 882.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 810.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 767.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 568.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 548.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 533.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 516.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 506.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 498.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 492.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 486.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 481.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 477.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 479.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 476.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 473.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 470.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 468.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 466.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 464.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 462.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 461.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 2",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 459.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1874.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1185.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 971.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 865.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 801.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 638.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 608.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 585.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 562.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 548.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 536.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 527.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 518.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 511.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 505.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 505.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 500.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 496.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 492.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 489.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 486.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 483.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 481.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 478.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 3",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 476.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2068.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1332.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1086.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 963.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 890.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 671.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 635.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 619.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 599.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 582.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 569.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 558.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 548.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 540.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 533.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 517.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 512.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 507.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 503.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 499.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 495.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 492.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 489.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 486.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 4",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 484.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 2673.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1584.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1238.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1065.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 961.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 771.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 722.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 695.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 666.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 643.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 624.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 608.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 595.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 583.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 574.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 555.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 547.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 540.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 534.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 529.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 524.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 519.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 515.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 512.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 5",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 508.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 3276.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 1936.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1489.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1265.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 1131.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 872.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 808.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 770.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 733.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 703.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 679.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 658.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 641.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 627.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 614.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 613.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 603.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 594.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 586.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 579.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 573.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 567.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 562.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 557.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 6",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 552.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 3659.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 2077.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1566.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1311.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 1158.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 936.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 863.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 818.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 775.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 741.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 714.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 690.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 671.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 654.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 639.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 637.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 625.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 615.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 606.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 598.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 591.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 584.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 578.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 573.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 7",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 568.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 4549.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 2522.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 1863.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1534.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 1336.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 1084.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 990.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 929.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 874.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 830.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 794.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 765.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 739.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 717.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 699.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 692.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 678.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 665.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 653.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 643.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 633.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 625.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 617.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 610.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 8",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 603.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 5531.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 3013.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 2190.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 1779.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 1532.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 1248.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 1130.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 1062.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 993.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 939.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 894.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 856.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 825.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 798.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 774.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 774.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 755.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 739.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 725.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 712.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 700.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 689.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 680.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 671.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 9",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 662.0,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 1300.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AU",
+"zone": "ZONE 1",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 440.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1089.0978,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 894.0489,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 829.6993,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 695.0245,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 675.4196,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 612.3496,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 533.014,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 526.0122,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 520.5664,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 516.2098,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 512.6453,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 509.6748,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 507.1614,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 505.007,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 503.1399,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 501.5061,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 500.0646,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 498.7832,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 497.6367,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 496.6049,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 495.6713,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 494.8226,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 494.0477,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 493.3374,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 492.6839,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 1132.0314,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 941.7529,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 879.1922,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 745.1137,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 726.1051,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 663.3333,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 584.2958,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 577.3686,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 572.1132,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 567.8494,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 564.4149,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 561.4535,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 559.0395,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 556.9277,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 555.1372,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 553.496,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 552.1181,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 550.8601,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 549.7659,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 548.7215,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 547.8334,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 546.9989,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 546.2629,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 545.5385,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "CAPITAL",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 544.9198,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 959.2,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 775.607,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 725.2197,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 4.0,
+"rate_per_kg": 700.1751,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 665.0291,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 6.0,
+"rate_per_kg": 654.9317,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 7.0,
+"rate_per_kg": 647.7193,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 8.0,
+"rate_per_kg": 642.3846,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 9.0,
+"rate_per_kg": 638.1691,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 634.737,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 11.0,
+"rate_per_kg": 631.9832,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 12.0,
+"rate_per_kg": 629.7381,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 13.0,
+"rate_per_kg": 627.7924,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 14.0,
+"rate_per_kg": 626.1248,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 15.0,
+"rate_per_kg": 624.6794,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 16.0,
+"rate_per_kg": 623.4521,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 17.0,
+"rate_per_kg": 622.334,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 18.0,
+"rate_per_kg": 621.3402,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 19.0,
+"rate_per_kg": 620.4509,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 619.6805,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 21.0,
+"rate_per_kg": 618.955,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 22.0,
+"rate_per_kg": 618.2683,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 23.0,
+"rate_per_kg": 617.6673,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 24.0,
+"rate_per_kg": 617.1412,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "REGIONAL",
+"upto_weight_kg": 25.0,
+"rate_per_kg": 616.6334,
+"source": "EX_MUM_XLSX"
+},
+{
+"lane_code": "NZ",
+"zone": "METRO",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 1360.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AE",
+"zone": "UAE",
+"upto_weight_kg": 0.5,
+"rate_per_kg": 550.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AE",
+"zone": "UAE",
+"upto_weight_kg": 1.0,
+"rate_per_kg": 385.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AE",
+"zone": "UAE",
+"upto_weight_kg": 2.0,
+"rate_per_kg": 320.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AE",
+"zone": "UAE",
+"upto_weight_kg": 3.0,
+"rate_per_kg": 295.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AE",
+"zone": "UAE",
+"upto_weight_kg": 5.0,
+"rate_per_kg": 280.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AE",
+"zone": "UAE",
+"upto_weight_kg": 10.0,
+"rate_per_kg": 260.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AE",
+"zone": "UAE",
+"upto_weight_kg": 20.0,
+"rate_per_kg": 260.0,
+"source": "APP_MATRIX_FALLBACK"
+},
+{
+"lane_code": "AE",
+"zone": "UAE",
+"upto_weight_kg": 30.0,
+"rate_per_kg": 260.0,
+"source": "APP_MATRIX_FALLBACK"
+}
+]
+}

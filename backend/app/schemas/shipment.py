@@ -1,22 +1,59 @@
-from pydantic import BaseModel
-from typing import Optional, List
+from pydantic import BaseModel, field_validator
+from typing import Optional, List, Any, Union
+
+from app.schemas.pricing import BoxDim
 from enum import Enum
 import datetime
+import json
 
 
 class ShipmentStatus(str, Enum):
-    pending = "pending"
-    confirmed = "confirmed"
+    # Full 18-status lifecycle
+    booked = "booked"
+    pickup_assigned = "pickup_assigned"
     picked_up = "picked_up"
+    received_hub = "received_hub"
+    weight_verified = "weight_verified"
+    awb_generated = "awb_generated"
+    vendor_allocated = "vendor_allocated"
+    manifested = "manifested"
+    dispatched = "dispatched"
     in_transit = "in_transit"
+    arrived_destination = "arrived_destination"
+    customs_cleared = "customs_cleared"
     out_for_delivery = "out_for_delivery"
     delivered = "delivered"
+    ndr = "ndr"
+    return_to_origin = "return_to_origin"
+    on_hold = "on_hold"
     cancelled = "cancelled"
+
+    # Backward compatibility aliases
+    pending = "pending"
+    confirmed = "confirmed"
+    assigned = "assigned"
+    returned = "returned"
+
+    @classmethod
+    def _missing_(cls, value: object):
+        # Support camelCase inputs like 'pickupAssigned' or 'outForDelivery'
+        if isinstance(value, str):
+            if value == "assigned":
+                return cls.pickup_assigned
+            if value == "returned":
+                return cls.return_to_origin
+            normalized = "".join(["_" + c.lower() if c.isupper() else c.lower() for c in value]).lstrip("_")
+            for member in cls:
+                if member.value == normalized or member.name == normalized:
+                    return member
+        return None
 
 
 class TrackingEventOut(BaseModel):
     id: int
     status: str
+    title: Optional[str] = None
+    source: Optional[str] = "System"
     location: Optional[str] = None
     description: Optional[str] = None
     timestamp: datetime.datetime
@@ -26,21 +63,28 @@ class TrackingEventOut(BaseModel):
 
 class TrackingEventCreate(BaseModel):
     status: str
+    title: Optional[str] = None
+    source: Optional[str] = "System"
     location: Optional[str] = None
     description: Optional[str] = None
 
 
 class StatusUpdate(BaseModel):
     status: ShipmentStatus
+    title: Optional[str] = None
+    description: Optional[str] = None
+    location: Optional[str] = None
+    source: Optional[str] = "Operations"
 
 
 class AWBUpdate(BaseModel):
-    awb_number: str
+    # Omit to have the server allocate one.
+    awb_number: Optional[str] = None
     courier_name: Optional[str] = None
 
 
 class ShipmentCreate(BaseModel):
-    # Sender
+    # Sender info
     sender_name: str
     sender_phone: Optional[str] = None
     sender_email: Optional[str] = None
@@ -48,28 +92,56 @@ class ShipmentCreate(BaseModel):
     sender_pincode: Optional[str] = None
     sender_city: Optional[str] = None
     sender_state: Optional[str] = None
+    sender_lat: Optional[float] = None
+    sender_lng: Optional[float] = None
 
-    # Receiver
+    # Receiver info
     receiver_name: str
     receiver_phone: Optional[str] = None
+    receiver_email: Optional[str] = None
     receiver_address: Optional[str] = None
     receiver_city: Optional[str] = None
+    receiver_state: Optional[str] = None
+    receiver_pincode: Optional[str] = None
     receiver_country: str
+    receiver_lat: Optional[float] = None
+    receiver_lng: Optional[float] = None
 
-    # Package
+    # Package details
     actual_weight: float
     length: Optional[float] = None
     width: Optional[float] = None
     height: Optional[float] = None
     category: Optional[str] = None
+    description: Optional[str] = None
+    item_description: Optional[str] = None
+    declared_value: Optional[float] = None
+    special_instructions: Optional[str] = None
+    insurance: bool = False
+    insurance_value: Optional[float] = None
+    boxes_detail: Optional[str] = None
+    # Typed multi-box input; folded into boxes_detail on save and
+    # used by the pricing engine for per-box volumetric weight.
+    boxes: Optional[List[BoxDim]] = None
 
-    # Courier choice
+    # Courier choice.
+    # The client picks WHICH courier it wants; it does not get to say what that
+    # costs. base_price / fuel_surcharge / gst / total_price / estimated_days
+    # were previously accepted here and written to the database verbatim, so a
+    # customer could book any shipment at any price, including zero. They are
+    # now computed server-side by pricing_service and are not accepted as input.
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
-    total_price: Optional[float] = None
-    estimated_days: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
+
+    # Optional promo code, validated and consumed server-side.
+    coupon_code: Optional[str] = None
+
+    # Payment.
+    # payment_status is NOT accepted from the client — it was settable to
+    # "paid" at booking time. It is owned by the payment flow.
+    payment_mode: Optional[str] = "prepaid_online"
 
 
 class ShipmentOut(BaseModel):
@@ -84,12 +156,19 @@ class ShipmentOut(BaseModel):
     sender_pincode: Optional[str] = None
     sender_city: Optional[str] = None
     sender_state: Optional[str] = None
+    sender_lat: Optional[float] = None
+    sender_lng: Optional[float] = None
 
     receiver_name: str
     receiver_phone: Optional[str] = None
+    receiver_email: Optional[str] = None
     receiver_address: Optional[str] = None
     receiver_city: Optional[str] = None
+    receiver_state: Optional[str] = None
+    receiver_pincode: Optional[str] = None
     receiver_country: str
+    receiver_lat: Optional[float] = None
+    receiver_lng: Optional[float] = None
 
     actual_weight: float
     length: Optional[float] = None
@@ -98,6 +177,13 @@ class ShipmentOut(BaseModel):
     volumetric_weight: Optional[float] = None
     chargeable_weight: Optional[float] = None
     category: Optional[str] = None
+    description: Optional[str] = None
+    item_description: Optional[str] = None
+    declared_value: Optional[float] = None
+    special_instructions: Optional[str] = None
+    insurance: Optional[bool] = None
+    insurance_value: Optional[float] = None
+    boxes_detail: Optional[str] = None
 
     courier_name: Optional[str] = None
     service_name: Optional[str] = None
@@ -107,11 +193,20 @@ class ShipmentOut(BaseModel):
     total_price: Optional[float] = None
     estimated_days: Optional[str] = None
     currency: str = "INR"
+    invoice_number: Optional[str] = None
+    estimated_delivery_date: Optional[datetime.date] = None
+    coupon_code: Optional[str] = None
+    discount_amount: Optional[float] = None
 
     status: str
     awb_number: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
+    payment_mode: Optional[str] = "prepaid_online"
+    payment_status: Optional[str] = "pending"
+    payment_id: Optional[str] = None
+    payment_reference: Optional[str] = None
+    razorpay_order_id: Optional[str] = None
 
     created_at: datetime.datetime
     updated_at: datetime.datetime
@@ -123,3 +218,39 @@ class ShipmentOut(BaseModel):
 
 class ShipmentAdminOut(ShipmentOut):
     user_email: Optional[str] = None
+    assigned_rider_id: Optional[int] = None
+    assigned_at: Optional[datetime.datetime] = None
+    assigned_rider_name: Optional[str] = None
+
+
+class BoxDimensionIn(BaseModel):
+    length: float
+    width: float
+    height: float
+    actual_weight: float
+
+
+class ShipmentMeasurementIn(BaseModel):
+    actual_weight: float
+    volumetric_weight: Optional[float] = None
+    chargeable_weight: Optional[float] = None
+    boxes: Optional[List[BoxDimensionIn]] = None
+    measured_at: Optional[datetime.datetime] = None
+    notes: Optional[str] = None
+
+
+class RiderAssignmentIn(BaseModel):
+    rider_id: int
+    pickup_date: Optional[datetime.date] = None
+    slot: Optional[str] = None
+
+
+class DeliveryOtpIssueOut(BaseModel):
+    booking_number: str
+    otp: str
+    expires_at: Optional[datetime.datetime] = None
+
+
+class DeliveryOtpVerifyIn(BaseModel):
+    otp: str
+

@@ -1,0 +1,230 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { paymentsApi, shipmentsApi, ShipmentOut } from '@/lib/api';
+import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock } from 'lucide-react';
+
+declare global {
+  interface Window {
+    Razorpay: new (options: Record<string, unknown>) => {
+      open: () => void;
+      on: (event: string, handler: (response: Record<string, unknown>) => void) => void;
+    };
+  }
+}
+
+export default function PaymentPage() {
+  const { shipmentId } = useParams<{ shipmentId: string }>();
+  const router = useRouter();
+
+  const [shipment, setShipment] = useState<ShipmentOut | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [paying, setPaying] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'success' | 'failed'>('idle');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    shipmentsApi.get(Number(shipmentId))
+      .then(setShipment)
+      .catch(() => setErrorMsg('Could not load shipment.'))
+      .finally(() => setLoading(false));
+  }, [shipmentId]);
+
+  const loadRazorpayScript = (): Promise<boolean> => {
+    return new Promise((resolve) => {
+      if (typeof window.Razorpay !== 'undefined') { resolve(true); return; }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
+  };
+
+  const handlePay = async () => {
+    if (!shipment) return;
+    setPaying(true);
+    setErrorMsg('');
+
+    try {
+      const order = await paymentsApi.createOrder(Number(shipmentId));
+
+      if (order.mock) {
+        // Mock mode: auto-verify without Razorpay UI
+        await paymentsApi.verify({
+          razorpay_order_id: order.order_id,
+          razorpay_payment_id: 'mock_payment_' + Date.now(),
+          razorpay_signature: 'mock_signature',
+        });
+        setStatus('success');
+        setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
+        return;
+      }
+
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded) throw new Error('Failed to load Razorpay checkout. Please check your internet connection.');
+
+      const options = {
+        key: order.key_id,
+        amount: order.amount,
+        currency: order.currency,
+        name: 'UniEx Express',
+        description: `Booking ${order.booking_number}`,
+        order_id: order.order_id,
+        handler: async (response: Record<string, unknown>) => {
+          try {
+            await paymentsApi.verify({
+              razorpay_order_id: response.razorpay_order_id as string,
+              razorpay_payment_id: response.razorpay_payment_id as string,
+              razorpay_signature: response.razorpay_signature as string,
+            });
+            setStatus('success');
+            setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
+          } catch {
+            setStatus('failed');
+            setErrorMsg('Payment verification failed. Please contact support.');
+          }
+        },
+        prefill: {
+          name: shipment.sender_name,
+          email: shipment.sender_email || '',
+          contact: shipment.sender_phone || '',
+        },
+        theme: { color: '#1a56db' },
+        modal: {
+          ondismiss: () => {
+            setPaying(false);
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', () => {
+        setStatus('failed');
+        setPaying(false);
+      });
+      rzp.open();
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Payment failed. Try again.');
+      setPaying(false);
+    }
+  };
+
+  if (loading) return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
+      <Loader2 className="w-10 h-10 animate-spin text-blue-400" />
+    </div>
+  );
+
+  if (status === 'success') return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
+      <div className="bg-white rounded-3xl p-12 text-center shadow-2xl max-w-md w-full mx-4">
+        <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
+          <CheckCircle className="w-10 h-10 text-green-600" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">Payment Successful!</h2>
+        <p className="text-gray-500">Redirecting to your booking confirmation...</p>
+      </div>
+    </div>
+  );
+
+  if (status === 'failed') return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
+      <div className="bg-white rounded-3xl p-12 text-center shadow-2xl max-w-md w-full mx-4">
+        <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-6">
+          <XCircle className="w-10 h-10 text-red-600" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">Payment Failed</h2>
+        <p className="text-gray-500 mb-6">{errorMsg || 'Something went wrong. Please try again.'}</p>
+        <button
+          onClick={() => setStatus('idle')}
+          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl transition"
+        >
+          Try Again
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center py-12 px-4">
+      <div className="w-full max-w-lg">
+        {/* Card */}
+        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
+          {/* Header */}
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-6 text-white">
+            <div className="flex items-center gap-3 mb-2">
+              <CreditCard className="w-6 h-6" />
+              <h1 className="text-xl font-bold">Complete Payment</h1>
+            </div>
+            <p className="text-blue-100 text-sm">Secure payment powered by Razorpay</p>
+          </div>
+
+          <div className="p-8">
+            {/* Shipment summary */}
+            {shipment && (
+              <div className="bg-slate-50 rounded-2xl p-5 mb-6 border border-slate-200">
+                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Booking Summary</h3>
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-sm text-slate-600">Booking #</span>
+                  <span className="text-sm font-bold text-slate-900">{shipment.booking_number}</span>
+                </div>
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-sm text-slate-600">Courier</span>
+                  <span className="text-sm font-bold text-slate-900">{shipment.courier_name || 'TBD'}</span>
+                </div>
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-sm text-slate-600">Destination</span>
+                  <span className="text-sm font-bold text-slate-900">{shipment.receiver_country}</span>
+                </div>
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-sm text-slate-600">Weight</span>
+                  <span className="text-sm font-bold text-slate-900">{shipment.chargeable_weight || shipment.actual_weight} kg</span>
+                </div>
+                <div className="border-t border-slate-200 mt-3 pt-3 flex justify-between items-center">
+                  <span className="text-sm font-semibold text-slate-700">Total Amount</span>
+                  <span className="text-xl font-black text-blue-600">
+                    ₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Error */}
+            {errorMsg && (
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-5 text-sm">
+                {errorMsg}
+              </div>
+            )}
+
+            {/* Pay button */}
+            <button
+              onClick={handlePay}
+              disabled={paying || !shipment}
+              className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-60 text-white font-bold py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-blue-500/30"
+            >
+              {paying ? (
+                <><Loader2 className="w-5 h-5 animate-spin" /> Processing...</>
+              ) : (
+                <><Lock className="w-5 h-5" /> Pay ₹{((shipment?.total_price || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</>
+              )}
+            </button>
+
+            {/* Trust signals */}
+            <div className="mt-5 flex items-center justify-center gap-6 text-xs text-slate-400">
+              <span className="flex items-center gap-1"><Shield className="w-3.5 h-3.5" /> 256-bit SSL</span>
+              <span className="flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> PCI-DSS Compliant</span>
+              <span>Razorpay Secured</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Back link */}
+        <p className="text-center mt-4 text-slate-400 text-sm">
+          <a href="/dashboard" className="hover:text-white transition">← Back to Dashboard</a>
+        </p>
+      </div>
+    </div>
+  );
+}

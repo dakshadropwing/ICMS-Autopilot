@@ -1,12 +1,25 @@
 import datetime
+import json
 import random
+import re
 import string
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
+from app.models.notification import Notification
+from app.models.coupon import Coupon
 from app.schemas.shipment import ShipmentCreate, ShipmentOut
-from typing import List
+from app.schemas.pricing import PricingRequest
+from app.schemas.tracking import (
+    PublicNdr,
+    PublicReleaseGate,
+    PublicTrackingEvent,
+    PublicTrackingOut,
+)
+from app.services import notification_service
+from app.services.pricing_service import calculate_pricing
+from typing import List, Optional
 
 
 def generate_booking_number() -> str:
@@ -15,20 +28,179 @@ def generate_booking_number() -> str:
     return f"ICMS-{today}-{suffix}"
 
 
-def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> ShipmentOut:
-    # Calculate weights
-    vol_weight = None
-    chargeable_weight = None
-    if req.length and req.width and req.height:
-        vol_weight = round((req.length * req.width * req.height) / 5000.0, 3)
-        chargeable_weight = round(max(req.actual_weight, vol_weight), 3)
+def generate_invoice_number() -> str:
+    year = datetime.date.today().year
+    suffix = "".join(random.choices(string.digits, k=5))
+    return f"INV-{year}-{suffix}"
+
+
+def generate_awb_number() -> str:
+    """Internal AWB reference.
+
+    The spec requires "Every AWB must be unique. Duplicate AWB must be blocked
+    and enforced at database level." There was previously no generator at all -
+    `awb_number` was only ever set by hand, and the label PDF fell back to
+    printing the booking number in its place.
+    """
+    today = datetime.date.today().strftime("%y%m%d")
+    suffix = "".join(random.choices(string.digits, k=6))
+    return f"AWB-{today}-{suffix}"
+
+
+def _unique(db: Session, model, column, generator, attempts: int = 25) -> str:
+    """Generate a value that is not already taken."""
+    for _ in range(attempts):
+        candidate = generator()
+        if not db.query(model).filter(column == candidate).first():
+            return candidate
+    raise HTTPException(
+        status_code=500,
+        detail="Could not allocate a unique identifier; please retry.",
+    )
+
+
+def allocate_awb(db: Session) -> str:
+    return _unique(db, Shipment, Shipment.awb_number, generate_awb_number)
+
+
+def _redeem_coupon(db: Session, code: str, subtotal: float):
+    """Validate, apply and CONSUME a coupon.
+
+    `usage_count` was never incremented anywhere, so a single-use coupon could
+    be redeemed without limit, and no record of the discount was kept against
+    the booking.
+
+    Returns (code, discount_amount) or (None, 0.0).
+    """
+    if not code:
+        return None, 0.0
+
+    coupon = (
+        db.query(Coupon)
+        .filter(Coupon.code == code.strip().upper(), Coupon.is_active.is_(True))
+        .with_for_update(nowait=False)
+        .first()
+    )
+    if not coupon:
+        raise HTTPException(status_code=422, detail="Invalid coupon code.")
+    if coupon.valid_until and coupon.valid_until < datetime.datetime.utcnow():
+        raise HTTPException(status_code=422, detail="This coupon has expired.")
+    if coupon.max_uses and coupon.usage_count >= coupon.max_uses:
+        raise HTTPException(status_code=422, detail="This coupon is fully redeemed.")
+    if coupon.min_order_amount and subtotal < coupon.min_order_amount:
+        raise HTTPException(
+            status_code=422,
+            detail="Order must be at least INR {0:.2f} to use this coupon.".format(
+                coupon.min_order_amount),
+        )
+
+    if (coupon.discount_type or "percentage") == "percentage":
+        discount = subtotal * (coupon.discount_value / 100.0)
     else:
-        chargeable_weight = req.actual_weight
+        discount = coupon.discount_value
+    if coupon.max_discount_amount:
+        discount = min(discount, coupon.max_discount_amount)
+    discount = round(min(discount, subtotal), 2)
+
+    coupon.usage_count = (coupon.usage_count or 0) + 1
+    return coupon.code, discount
+
+
+def _resolve_pricing(req: ShipmentCreate, db: Session):
+    """Compute the authoritative price for a booking, server-side.
+
+    The client chooses a courier; it does not get to state the amount. Prices
+    used to arrive in the request body and were persisted verbatim, so any
+    caller could book at a price of their choosing. We recompute from the same
+    engine that produced the quote and select the option the client asked for,
+    falling back to the cheapest available.
+
+    Returns (courier_name, service_name, base_price, fuel_surcharge, gst,
+             total_price, estimated_days, volumetric_weight, chargeable_weight).
+    """
+    quote = calculate_pricing(PricingRequest(
+        destination_country=req.receiver_country,
+        boxes=req.boxes,
+        actual_weight=req.actual_weight,
+        length=req.length,
+        width=req.width,
+        height=req.height,
+        category=req.category,
+        is_commercial=bool(req.category and req.category.lower() == "commercial"),
+        declared_value=req.declared_value or 0.0,
+    ), db)
+
+    if not quote.options:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"No courier service is available for {req.receiver_country} "
+                f"at {req.actual_weight} kg."
+            ),
+        )
+
+    chosen = None
+    if req.courier_name:
+        wanted = req.courier_name.strip().lower()
+        for opt in quote.options:
+            if opt.courier_name.strip().lower() == wanted:
+                if req.service_name:
+                    if opt.service_name.strip().lower() == req.service_name.strip().lower():
+                        chosen = opt
+                        break
+                else:
+                    chosen = opt
+                    break
+
+    # options are sorted cheapest-first by the pricing engine
+    if chosen is None:
+        chosen = quote.options[0]
+
+    return (
+        chosen.courier_name,
+        chosen.service_name,
+        chosen.base_rate,
+        chosen.fuel_surcharge,
+        chosen.gst,
+        chosen.total,
+        chosen.estimated_days,
+        quote.volumetric_weight,
+        quote.chargeable_weight,
+    )
+
+
+def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> ShipmentOut:
+    # Price and weights are computed server-side — never taken from the client.
+    (courier_name, service_name, base_price, fuel_surcharge, gst,
+     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db)
+
+    coupon_code, discount_amount = _redeem_coupon(db, req.coupon_code, total_price)
+    if discount_amount:
+        total_price = round(total_price - discount_amount, 2)
+
+    # A real date derived from the lane's transit estimate, so delivery can be
+    # sorted and SLA-reported on. `estimated_days` stays as the display string.
+    eta_date = None
+    if estimated_days:
+        digits = [int(x) for x in re.findall(r"\d+", estimated_days)]
+        if digits:
+            eta_date = datetime.date.today() + datetime.timedelta(days=max(digits))
 
     booking_number = generate_booking_number()
-    # Ensure uniqueness
     while db.query(Shipment).filter(Shipment.booking_number == booking_number).first():
         booking_number = generate_booking_number()
+
+    invoice_num = _unique(db, Shipment, Shipment.invoice_number,
+                          generate_invoice_number)
+
+    # Normalize boxes detail. ShipmentCreate now carries a typed `boxes` list;
+    # the old getattr(req, 'boxes') branch was dead because Pydantic v2 drops
+    # unknown keys, so it could never be anything but None.
+    boxes_json = req.boxes_detail
+    if not boxes_json and req.boxes:
+        boxes_json = json.dumps([b.model_dump() for b in req.boxes])
+
+    item_desc = req.item_description or req.description
 
     shipment = Shipment(
         booking_number=booking_number,
@@ -40,11 +212,18 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         sender_pincode=req.sender_pincode,
         sender_city=req.sender_city,
         sender_state=req.sender_state,
+        sender_lat=req.sender_lat,
+        sender_lng=req.sender_lng,
         receiver_name=req.receiver_name,
         receiver_phone=req.receiver_phone,
+        receiver_email=req.receiver_email,
         receiver_address=req.receiver_address,
         receiver_city=req.receiver_city,
+        receiver_state=req.receiver_state,
+        receiver_pincode=req.receiver_pincode,
         receiver_country=req.receiver_country,
+        receiver_lat=req.receiver_lat,
+        receiver_lng=req.receiver_lng,
         actual_weight=req.actual_weight,
         length=req.length,
         width=req.width,
@@ -52,13 +231,30 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         volumetric_weight=vol_weight,
         chargeable_weight=chargeable_weight,
         category=req.category,
-        courier_name=req.courier_name,
-        service_name=req.service_name,
-        total_price=req.total_price,
-        estimated_days=req.estimated_days,
+        description=req.description or item_desc,
+        item_description=item_desc,
+        declared_value=req.declared_value,
+        special_instructions=req.special_instructions,
+        insurance=req.insurance,
+        insurance_value=req.insurance_value,
+        boxes_detail=boxes_json,
+        courier_name=courier_name,
+        service_name=service_name,
+        base_price=base_price,
+        fuel_surcharge=fuel_surcharge,
+        gst=gst,
+        total_price=total_price,
+        estimated_days=estimated_days,
+        estimated_delivery_date=eta_date,
+        coupon_code=coupon_code,
+        discount_amount=discount_amount or None,
+        invoice_number=invoice_num,
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
         status="booked",
+        payment_mode=req.payment_mode or "prepaid_online",
+        # Always starts unpaid. Only the payment flow may advance this.
+        payment_status="pending",
     )
     db.add(shipment)
     db.flush()
@@ -67,13 +263,39 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
     event = TrackingEvent(
         shipment_id=shipment.id,
         status="booked",
+        title="Booking Confirmed",
+        source="Customer App",
         location="India",
-        description="Shipment booked successfully. Awaiting pickup.",
+        description="Shipment booked successfully. Awaiting pickup scheduled.",
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
+
+    # In-app notification
+    notif = Notification(
+        user_id=customer_id,
+        title="Shipment Booked",
+        message=f"Your booking {shipment.booking_number} to {shipment.receiver_country} was created successfully.",
+        type="shipment",
+        reference_id=shipment.booking_number,
+    )
+    db.add(notif)
+
     db.commit()
     db.refresh(shipment)
+
+    # Trigger booking confirmation notification (non-blocking — SMS/WhatsApp)
+    try:
+        notification_service.send_booking_confirmation(
+            phone=req.sender_phone,
+            booking_number=shipment.booking_number,
+            courier_name=shipment.courier_name or "TBD",
+            total_price=shipment.total_price or 0.0,
+            receiver_country=shipment.receiver_country,
+        )
+    except Exception:
+        pass
+
     return ShipmentOut.model_validate(shipment)
 
 
@@ -89,8 +311,235 @@ def get_shipment_by_id(db: Session, shipment_id: int, customer_id: int) -> Shipm
     return ShipmentOut.model_validate(shipment)
 
 
+def _mask_name(name: Optional[str]) -> Optional[str]:
+    """Jo** D** — enough to confirm the parcel, not enough to identify."""
+    if not name:
+        return None
+    parts = []
+    for word in str(name).split():
+        parts.append(word[:2] + "*" * max(len(word) - 2, 1) if len(word) > 1
+                     else word + "*")
+    return " ".join(parts)
+
+
+def resolve_shipment(db: Session, query: str) -> Optional[Shipment]:
+    """Find a shipment by booking number, AWB, invoice number, or numeric id.
+
+    Tracking previously worked only on `booking_number`, so a customer holding
+    an AWB from the carrier had no way to look their parcel up.
+    """
+    if not query:
+        return None
+    needle = query.strip()
+
+    shipment = (
+        db.query(Shipment)
+        .filter(Shipment.booking_number == needle)
+        .first()
+    )
+    if shipment:
+        return shipment
+
+    shipment = db.query(Shipment).filter(Shipment.awb_number == needle).first()
+    if shipment:
+        return shipment
+
+    shipment = db.query(Shipment).filter(Shipment.invoice_number == needle).first()
+    if shipment:
+        return shipment
+
+    # Bare digits are treated as an internal shipment id last, so a numeric
+    # booking or AWB can never be shadowed by an id collision.
+    if needle.isdigit():
+        return db.query(Shipment).filter(Shipment.id == int(needle)).first()
+    return None
+
+
+def get_public_tracking(db: Session, query: str) -> PublicTrackingOut:
+    """Public tracking view — deliberately excludes PII, pricing and payment ids."""
+    shipment = resolve_shipment(db, query)
+    if not shipment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found"
+        )
+
+    events = sorted(
+        shipment.tracking_events or [],
+        key=lambda e: (e.timestamp or datetime.datetime.min, e.id),
+    )
+
+    # Six-point release gate (spec 7.1), booleans only.
+    from app.services.release_service import evaluate_release_gate
+    gate = evaluate_release_gate(db, shipment)
+    gate_out = PublicReleaseGate(
+        is_payment_verified=gate.is_payment_verified,
+        is_weight_verified=gate.is_weight_verified,
+        is_destination_valid=gate.is_destination_valid,
+        is_carrier_assigned=gate.is_carrier_assigned,
+        is_documents_verified=gate.is_documents_verified,
+        is_no_exception_hold=gate.is_no_exception_hold,
+        is_ready_for_release=gate.is_ready_for_release,
+    )
+
+    ndr_out = None
+    if shipment.ndr_reports:
+        latest = shipment.ndr_reports[-1]
+        ndr_out = PublicNdr(
+            reason=latest.reason,
+            action_taken=latest.action_taken,
+            attempt_number=latest.attempt_number,
+            rescheduled_date=latest.rescheduled_date,
+            logged_at=latest.logged_at,
+        )
+
+    pod = shipment.pod
+
+    return PublicTrackingOut(
+        release_gate=gate_out,
+        ndr=ndr_out,
+        is_delivered=bool(pod),
+        delivered_at=pod.delivered_at if pod else None,
+        has_signature=bool(pod and pod.signature_url),
+        has_photo=bool(pod and pod.photo_url),
+        booking_number=shipment.booking_number,
+        status=shipment.status or "booked",
+        origin_city=shipment.sender_city,
+        destination_city=shipment.receiver_city,
+        destination_country=shipment.receiver_country,
+        receiver_name_masked=_mask_name(shipment.receiver_name),
+        chargeable_weight=shipment.chargeable_weight,
+        courier_name=shipment.courier_name,
+        estimated_days=shipment.estimated_days,
+        awb_number=shipment.awb_number,
+        events=[PublicTrackingEvent.model_validate(e) for e in events],
+    )
+
+
 def get_shipment_by_booking_number(db: Session, booking_number: str) -> ShipmentOut:
     shipment = db.query(Shipment).filter(Shipment.booking_number == booking_number).first()
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
     return ShipmentOut.model_validate(shipment)
+
+
+def update_shipment_measurements(db: Session, shipment: Shipment, data, user) -> Shipment:
+    """Update shipment weight and dimensions, recalculate chargeable weight, and flag weight mismatches."""
+    from app.models.cash import Exception_
+    from app.services.release_service import evaluate_release_gate
+
+    booked_weight = shipment.chargeable_weight or shipment.actual_weight or 0.0
+
+    shipment.actual_weight = data.actual_weight
+
+    computed_volumetric = data.volumetric_weight
+    if data.boxes and len(data.boxes) > 0:
+        box_vol = 0.0
+        boxes_list = []
+        for box in data.boxes:
+            b_vol = (box.length * box.width * box.height) / 5000.0
+            box_vol += b_vol
+            boxes_list.append({
+                "length": box.length,
+                "width": box.width,
+                "height": box.height,
+                "actual_weight": box.actual_weight,
+                "volumetric_weight": round(b_vol, 2),
+            })
+        if computed_volumetric is None or computed_volumetric <= 0:
+            computed_volumetric = round(box_vol, 2)
+        shipment.boxes_detail = json.dumps(boxes_list)
+    elif computed_volumetric is None:
+        if shipment.length and shipment.width and shipment.height:
+            computed_volumetric = round((shipment.length * shipment.width * shipment.height) / 5000.0, 2)
+        else:
+            computed_volumetric = 0.0
+
+    shipment.volumetric_weight = computed_volumetric
+
+    chargeable = data.chargeable_weight
+    if chargeable is None or chargeable <= 0:
+        chargeable = max(shipment.actual_weight, shipment.volumetric_weight or 0.0)
+
+    shipment.chargeable_weight = chargeable
+    now = data.measured_at or datetime.datetime.utcnow()
+
+    # Mismatch detection (threshold: 10%)
+    if booked_weight > 0 and (chargeable > booked_weight * 1.10):
+        db.add(Exception_(
+            exception_type="weight_mismatch",
+            severity="medium",
+            shipment_id=shipment.id,
+            title=f"Weight Mismatch on {shipment.booking_number}",
+            detail=f"Measured chargeable weight ({chargeable:.2f} kg) exceeds booked weight ({booked_weight:.2f} kg) by >10%. Notes: {data.notes or 'N/A'}",
+        ))
+
+    shipment.status = "weight_verified"
+    shipment.updated_at = now
+
+    desc = f"Verified at pickup — actual {shipment.actual_weight:.2f} kg, volumetric {shipment.volumetric_weight or 0:.2f} kg, chargeable {shipment.chargeable_weight:.2f} kg (booked {booked_weight:.2f} kg)."
+    if data.notes:
+        desc += f" Notes: {data.notes}"
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="weight_verified",
+        title="Weight & Dimensions Verified",
+        source="Rider App",
+        location="Pickup Location",
+        description=desc,
+        timestamp=now,
+    ))
+
+    db.commit()
+    evaluate_release_gate(db, shipment)
+    db.refresh(shipment)
+    return shipment
+
+
+VALID_TRANSITIONS = {
+    "booked": {"pickup_assigned", "picked_up", "cancelled"},
+    "pending": {"pickup_assigned", "picked_up", "cancelled", "booked", "confirmed"},
+    "confirmed": {"pickup_assigned", "picked_up", "cancelled"},
+    "pickup_assigned": {"picked_up", "pickup_assigned", "ndr", "on_hold", "cancelled"},
+    "picked_up": {"received_hub", "on_hold", "ndr", "cancelled"},
+    "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
+    "weight_verified": {"awb_generated", "vendor_allocated", "on_hold", "cancelled"},
+    "awb_generated": {"vendor_allocated", "dispatched", "on_hold", "cancelled"},
+    "vendor_allocated": {"dispatched", "in_transit", "on_hold", "cancelled"},
+    "manifested": {"dispatched", "in_transit", "on_hold", "cancelled"},
+    "dispatched": {"in_transit", "customs_cleared", "on_hold", "cancelled"},
+    "in_transit": {"customs_cleared", "out_for_delivery", "on_hold", "cancelled"},
+    "arrived_destination": {"customs_cleared", "out_for_delivery", "on_hold"},
+    "customs_cleared": {"out_for_delivery", "delivered", "ndr", "on_hold", "cancelled"},
+    "out_for_delivery": {"delivered", "ndr", "return_to_origin", "on_hold"},
+    "ndr": {"pickup_assigned", "picked_up", "out_for_delivery", "return_to_origin", "on_hold", "cancelled"},
+    "on_hold": {"pickup_assigned", "picked_up", "received_hub", "in_transit", "out_for_delivery", "delivered", "cancelled"},
+    "delivered": set(),
+    "return_to_origin": set(),
+    "cancelled": set(),
+}
+
+
+def validate_status_transition(current_status: str, new_status: str) -> str:
+    """Validate status transition and return canonical new status string."""
+    norm_current = "pickup_assigned" if current_status == "assigned" else ("return_to_origin" if current_status == "returned" else current_status)
+    norm_new = "pickup_assigned" if new_status == "assigned" else ("return_to_origin" if new_status == "returned" else new_status)
+
+    if norm_current == norm_new:
+        return norm_new
+
+    # Terminal state check
+    if norm_current in ("delivered", "return_to_origin", "cancelled"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot change status of a completed/terminal shipment ('{current_status}')."
+        )
+
+    allowed = VALID_TRANSITIONS.get(norm_current)
+    if allowed is not None and norm_new not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid transition from '{current_status}' to '{new_status}'. Stage skipping and backward transitions are prohibited."
+        )
+    return norm_new
+

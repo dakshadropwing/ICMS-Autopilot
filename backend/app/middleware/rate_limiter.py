@@ -19,8 +19,14 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
+from app.core.config import settings
+
 # Key by the client's remote IP address
-limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[settings.API_RATE_LIMIT],
+    enabled=settings.RATE_LIMITS_ENABLED,
+)
 
 # Re-export the standard handler so main.py only needs one import
 rate_limit_handler = _rate_limit_exceeded_handler

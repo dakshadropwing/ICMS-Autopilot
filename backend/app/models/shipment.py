@@ -1,13 +1,14 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, Date, DateTime, Boolean, Text
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.base_class import Base
 
 
 class Shipment(Base):
     __tablename__ = "shipments"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, default=1, index=True)
     booking_number = Column(String, unique=True, index=True, nullable=False)
     customer_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
@@ -19,13 +20,20 @@ class Shipment(Base):
     sender_pincode = Column(String, nullable=True)
     sender_city = Column(String, nullable=True)
     sender_state = Column(String, nullable=True)
+    sender_lat = Column(Float, nullable=True)
+    sender_lng = Column(Float, nullable=True)
 
     # Receiver info
     receiver_name = Column(String, nullable=False)
     receiver_phone = Column(String, nullable=True)
+    receiver_email = Column(String, nullable=True)
     receiver_address = Column(String, nullable=True)
     receiver_city = Column(String, nullable=True)
+    receiver_state = Column(String, nullable=True)
+    receiver_pincode = Column(String, nullable=True)
     receiver_country = Column(String, nullable=False)
+    receiver_lat = Column(Float, nullable=True)
+    receiver_lng = Column(Float, nullable=True)
 
     # Package details
     actual_weight = Column(Float, nullable=False)
@@ -35,8 +43,15 @@ class Shipment(Base):
     volumetric_weight = Column(Float, nullable=True)
     chargeable_weight = Column(Float, nullable=True)
     category = Column(String, nullable=True)
+    description = Column(String, nullable=True)       # parcel contents description
+    item_description = Column(Text, nullable=True)    # detailed item manifest
+    declared_value = Column(Float, nullable=True)     # customs declared value (INR)
+    special_instructions = Column(Text, nullable=True)
+    insurance = Column(Boolean, default=False)
+    insurance_value = Column(Float, nullable=True)
+    boxes_detail = Column(Text, nullable=True)        # JSON string of multi-box dimensions
 
-    # Pricing
+    # Pricing & Invoice
     courier_name = Column(String, nullable=True)
     service_name = Column(String, nullable=True)
     base_price = Column(Float, nullable=True)
@@ -44,18 +59,68 @@ class Shipment(Base):
     gst = Column(Float, nullable=True)
     total_price = Column(Float, nullable=True)
     currency = Column(String, default="INR")
+    invoice_number = Column(String, unique=True, index=True, nullable=True)
 
     # Estimated delivery
     estimated_days = Column(String, nullable=True)  # e.g. "3-5 business days"
+    # A real date. `estimated_days` is free text ("2-4 working days") and
+    # cannot be sorted, filtered or used for SLA reporting.
+    estimated_delivery_date = Column(Date, nullable=True)
 
     # Status & tracking
     status = Column(String, default="booked")
-    awb_number = Column(String, nullable=True)
+    # Spec: "Every AWB must be unique. Duplicate AWB must be blocked and
+    # enforced at database level." NULL stays allowed (not yet allocated).
+    awb_number = Column(String, unique=True, index=True, nullable=True)
     pickup_date = Column(String, nullable=True)
     pickup_slot = Column(String, nullable=True)
+
+    # Payment
+    payment_mode = Column(String, default="prepaid_online")  # prepaid_online, cash_on_pickup, etc.
+    payment_status = Column(String, default="pending")       # pending, paid, failed, refunded
+    payment_id = Column(String, nullable=True)               # Gateway payment_id after capture
+    payment_reference = Column(String, nullable=True)        # External reference / UTR
+
+    # Which coupon was redeemed, if any. Discounts were previously validated
+    # but never recorded against the booking and never consumed.
+    coupon_code = Column(String, nullable=True)
+    discount_amount = Column(Float, nullable=True)
+
+    # Rider assignment
+    assigned_rider_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    assigned_at = Column(DateTime, nullable=True)
+
+    # Cash-on-pickup customer confirmation code (spec 7.3, "OTP / Customer
+    # Confirmation where supported"). Stored hashed, never in clear.
+    cash_otp_hash = Column(String, nullable=True)
+    cash_otp_expires_at = Column(DateTime, nullable=True)
+    cash_otp_attempts = Column(Integer, default=0)
+
+    # Delivery OTP confirmation code
+    delivery_otp_hash = Column(String, nullable=True)
+    delivery_otp_expires_at = Column(DateTime, nullable=True)
+    delivery_otp_attempts = Column(Integer, default=0)
+
+    razorpay_order_id = Column(String, nullable=True)        # Razorpay order_id created on our side
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
-    customer = relationship("User", back_populates="shipments")
-    tracking_events = relationship("TrackingEvent", back_populates="shipment")
+    customer = relationship("User", foreign_keys=[customer_id], back_populates="shipments")
+    assigned_rider = relationship("User", foreign_keys=[assigned_rider_id])
+    tracking_events = relationship("TrackingEvent", back_populates="shipment", cascade="all, delete-orphan")
+    support_tickets = relationship("SupportTicket", back_populates="shipment")
+    documents = relationship("ShipmentDocument", back_populates="shipment", cascade="all, delete-orphan")
+    release_gate = relationship("ReleaseGate", back_populates="shipment",
+                                uselist=False, cascade="all, delete-orphan")
+    pod = relationship("ProofOfDelivery", back_populates="shipment",
+                       uselist=False, cascade="all, delete-orphan")
+    ndr_reports = relationship("NonDeliveryReport", back_populates="shipment",
+                               cascade="all, delete-orphan",
+                               order_by="NonDeliveryReport.logged_at")
+    cash_transactions = relationship("CashTransaction", back_populates="shipment",
+                                     cascade="all, delete-orphan")
+    exceptions = relationship("Exception_", back_populates="shipment",
+                              cascade="all, delete-orphan")
+
+

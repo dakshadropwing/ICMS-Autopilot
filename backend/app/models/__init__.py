@@ -1,6 +1,60 @@
+from app.models.tenant import Tenant, Plan, TenantSubscription, TenantFeature, GlobalIntegration, GlobalMasterData
 from app.models.user import User
+from app.models.crm import CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.address import Address
+from app.models.kyc import KYCDocument
+from app.models.shipment_document import ShipmentDocument
+from app.models.support import SupportTicket, SupportTicketReply
+from app.models.pricing_rule import PricingConfig, CountryRateOverride
+from app.models.coupon import Coupon
+from app.models.notification import Notification
+from app.models.email_otp import EmailOTP
+from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
+from app.models.audit_log import AuditLog
+from app.models.release_gate import ReleaseGate
+from app.models.delivery import ProofOfDelivery, NonDeliveryReport, NdrReason, NdrAction
+from app.models.cash import CashTransaction, Exception_
+from app.models.refresh_token import RefreshToken
+from app.models.idempotency import IdempotencyRecord
 
-__all__ = ["User", "Shipment", "TrackingEvent", "Address"]
+__all__ = [
+    "Tenant",
+    "Plan",
+    "TenantSubscription",
+    "TenantFeature",
+    "GlobalIntegration",
+    "GlobalMasterData",
+    "User",
+    "CRMLead",
+    "CRMFollowUp",
+    "CRMTask",
+    "CRMActivity",
+    "CRMQuotation",
+    "Shipment",
+    "TrackingEvent",
+    "Address",
+    "KYCDocument",
+    "ShipmentDocument",
+    "SupportTicket",
+    "SupportTicketReply",
+    "PricingConfig",
+    "CountryRateOverride",
+    "Coupon",
+    "Notification",
+    "EmailOTP",
+    "DestinationLane",
+    "LaneCountry",
+    "LaneRate",
+    "AuditLog",
+    "ReleaseGate",
+    "ProofOfDelivery",
+    "NonDeliveryReport",
+    "NdrReason",
+    "NdrAction",
+    "CashTransaction",
+    "Exception_",
+    "RefreshToken",
+    "IdempotencyRecord",
+]

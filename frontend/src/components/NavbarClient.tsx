@@ -36,7 +36,8 @@ export default function NavbarClient() {
   const isAdmin = ADMIN_ROLES.includes(user?.role ?? '');
 
   // Hide the global Navbar on admin pages since they have their own dedicated layout
-  if (pathname.startsWith('/admin')) {
+  // The field portal likewise has its own header and bottom tab bar.
+  if (pathname.startsWith('/admin') || pathname.startsWith('/delivery')) {
     return null;
   }
 
@@ -103,7 +104,7 @@ export default function NavbarClient() {
                   {link.label}
                 </Link>
               ))}
-              {isLoggedIn && (
+              {isLoggedIn && !isAdmin && (
                 <Link
                   href="/dashboard"
                   className={`transition-colors py-1 border-b-2 ${
@@ -124,7 +125,7 @@ export default function NavbarClient() {
                       : 'border-transparent hover:text-[#2C6E35] hover:border-[#2C6E35]/30'
                   }`}
                 >
-                  Admin
+                  Admin Panel
                 </Link>
               )}
             </div>
@@ -145,15 +146,15 @@ export default function NavbarClient() {
                 {isLoggedIn ? (
                   <>
                     <Link
-                      href="/profile"
+                      href={isAdmin ? "/admin" : "/profile"}
                       className="flex items-center gap-2 hover:bg-[#F8FAF8] px-3 py-2 rounded-lg transition-colors"
-                      title="My Profile"
+                      title={isAdmin ? "Admin Panel" : "My Profile"}
                     >
                       <div className="w-7 h-7 bg-[#2C6E35] rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
-                        {user?.full_name?.charAt(0)?.toUpperCase() ?? user?.email?.charAt(0)?.toUpperCase() ?? 'U'}
+                        {user?.full_name?.charAt(0)?.toUpperCase() ?? user?.email?.charAt(0)?.toUpperCase() ?? 'A'}
                       </div>
-                      <span className="text-sm font-medium text-[#171A17] max-w-[80px] truncate">
-                        {user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0]}
+                      <span className="text-sm font-medium text-[#171A17] max-w-[100px] truncate">
+                        {user?.role === 'superadmin' ? 'Admin' : (user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0])}
                       </span>
                     </Link>
                     <button
@@ -205,7 +206,7 @@ export default function NavbarClient() {
                   {link.label}
                 </Link>
               ))}
-              {isLoggedIn && (
+              {isLoggedIn && !isAdmin && (
                 <Link
                   href="/dashboard"
                   onClick={() => setMobileOpen(false)}

@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
+import { kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
 import {
   LayoutDashboard,
   Package,
@@ -23,13 +25,46 @@ import {
   Menu,
   Globe,
   Shield,
+  ShieldCheck,
   UserCheck,
   Ban,
   MapPin,
   ArrowRight,
   FileText,
   LogOut,
+  MessageSquare,
+  Send,
+  Check,
+  ExternalLink,
+  AlertTriangle,
+  Tag,
+  Percent,
+  Search,
+  Bell,
+  Calendar,
+  PhoneCall,
+  CheckSquare,
+  BarChart2,
+  Sparkles,
 } from 'lucide-react';
+import CreateBookingSection from './components/CreateBookingSection';
+import OpsConsoleSection from './components/OpsConsoleSection';
+import TrackingSection from './components/TrackingSection';
+import RateCalculatorSection from './components/RateCalculatorSection';
+import InvoicesSection from './components/InvoicesSection';
+import PaymentsSection from './components/PaymentsSection';
+import SenderMasterSection from './components/SenderMasterSection';
+import ReceiverMasterSection from './components/ReceiverMasterSection';
+import SettingsSection from './components/SettingsSection';
+import DayEndReportSection from './components/DayEndReportSection';
+import DashboardSection from './components/DashboardSection';
+import CrmDashboardSection from './components/crm/CrmDashboardSection';
+import LeadsSection from './components/crm/LeadsSection';
+import PipelineSection from './components/crm/PipelineSection';
+import FollowupsSection from './components/crm/FollowupsSection';
+import TasksSection from './components/crm/TasksSection';
+import QuotationsSection from './components/crm/QuotationsSection';
+import CrmReportsSection from './components/crm/CrmReportsSection';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -134,6 +169,29 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
+const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
+  booked: ['booked', 'assigned', 'pickup_assigned', 'cancelled'],
+  pending: ['pending', 'assigned', 'pickup_assigned', 'cancelled'],
+  confirmed: ['confirmed', 'assigned', 'pickup_assigned', 'cancelled'],
+  pickup_assigned: ['pickup_assigned', 'assigned', 'picked_up', 'ndr', 'on_hold', 'cancelled'],
+  assigned: ['assigned', 'pickup_assigned', 'picked_up', 'ndr', 'on_hold', 'cancelled'],
+  picked_up: ['picked_up', 'received_hub', 'on_hold', 'ndr', 'cancelled'],
+  received_hub: ['received_hub', 'weight_verified', 'awb_generated', 'on_hold', 'cancelled'],
+  weight_verified: ['weight_verified', 'awb_generated', 'vendor_allocated', 'on_hold', 'cancelled'],
+  awb_generated: ['awb_generated', 'vendor_allocated', 'dispatched', 'on_hold', 'cancelled'],
+  vendor_allocated: ['vendor_allocated', 'dispatched', 'in_transit', 'on_hold', 'cancelled'],
+  dispatched: ['dispatched', 'in_transit', 'customs_cleared', 'on_hold', 'cancelled'],
+  in_transit: ['in_transit', 'customs_cleared', 'out_for_delivery', 'on_hold', 'cancelled'],
+  customs_cleared: ['customs_cleared', 'out_for_delivery', 'delivered', 'ndr', 'on_hold', 'cancelled'],
+  out_for_delivery: ['out_for_delivery', 'delivered', 'ndr', 'returned', 'return_to_origin', 'on_hold'],
+  ndr: ['ndr', 'assigned', 'pickup_assigned', 'picked_up', 'out_for_delivery', 'returned', 'return_to_origin', 'on_hold', 'cancelled'],
+  on_hold: ['on_hold', 'assigned', 'pickup_assigned', 'picked_up', 'received_hub', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'],
+  delivered: ['delivered'],
+  returned: ['returned'],
+  return_to_origin: ['return_to_origin'],
+  cancelled: ['cancelled'],
+};
+
 const ROLE_COLORS: Record<string, string> = {
   superadmin: 'bg-purple-100 text-purple-700 border-purple-200',
   operations: 'bg-blue-100 text-blue-700 border-blue-200',
@@ -149,10 +207,10 @@ const STAFF_ROLES = ['superadmin', 'operations', 'finance', 'crm', 'pickup_execu
 
 // Sections accessible by role
 const ROLE_SECTIONS: Record<string, string[]> = {
-  superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'reports', 'customers'],
-  operations: ['dashboard', 'shipments', 'pickup'],
-  finance: ['dashboard', 'reports'],
-  crm: ['dashboard', 'customers'],
+  superadmin: ['dashboard', 'shipments', 'staff', 'pickup', 'kyc', 'support', 'reports', 'customers', 'pricing', 'coupons'],
+  operations: ['dashboard', 'shipments', 'pickup', 'kyc', 'support'],
+  finance: ['dashboard', 'reports', 'pricing'],
+  crm: ['dashboard', 'customers', 'support', 'coupons'],
 };
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
@@ -175,7 +233,15 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     let detail = `HTTP ${res.status}`;
     try {
       const err = await res.json();
-      detail = err.detail || JSON.stringify(err);
+      if (typeof err.detail === 'string') {
+        detail = err.detail;
+      } else if (Array.isArray(err.detail)) {
+        detail = err.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ');
+      } else if (err.detail && typeof err.detail === 'object') {
+        detail = err.detail.msg || JSON.stringify(err.detail);
+      } else {
+        detail = err.message || JSON.stringify(err);
+      }
     } catch {}
     throw new Error(detail);
   }
@@ -241,7 +307,14 @@ function Modal({
   children: React.ReactNode;
   wide?: boolean;
 }) {
-  return (
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className={`relative bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8 max-h-[90vh] overflow-y-auto`}>
@@ -253,7 +326,8 @@ function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -605,173 +679,61 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
   };
 
   return (
-    <>
-      <tr className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/50">
-        <td className="px-4 py-3 whitespace-nowrap">
-          <span className="font-mono text-xs font-semibold text-[#2C6E35]">{shipment.booking_number}</span>
-        </td>
-        <td className="px-4 py-3 text-xs text-gray-600 max-w-[140px] truncate">{shipment.user_email ?? `#${shipment.customer_id}`}</td>
-        <td className="px-4 py-3 text-xs text-gray-700 whitespace-nowrap">{shipment.sender_city ?? '—'} → {shipment.receiver_country}</td>
-        <td className="px-4 py-3 text-xs text-gray-700">{shipment.courier_name ?? '—'}</td>
-        <td className="px-4 py-3 text-xs text-gray-700">{shipment.actual_weight} kg</td>
-        <td className="px-4 py-3 text-xs font-mono text-gray-600">{shipment.awb_number ?? <span className="text-gray-300 italic">none</span>}</td>
-        <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
-        <td className="px-4 py-3 text-xs font-semibold text-gray-900">
-          {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
-        </td>
-        <td className="px-4 py-3">
-          <div className="flex items-center space-x-1.5">
-            <div className="relative">
-              <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
-                className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
-                {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
-              </select>
-              <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            </div>
-            {selectedStatus !== shipment.status && (
-              <button onClick={handleStatusSave} disabled={savingStatus}
-                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
-                {savingStatus ? <RefreshCw size={10} className="animate-spin" /> : <Save size={10} />}
-                <span>Save</span>
-              </button>
-            )}
+    <tr className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/50">
+      <td className="px-4 py-3 whitespace-nowrap">
+        <span className="font-mono text-xs font-semibold text-[#2C6E35]">{shipment.booking_number}</span>
+      </td>
+      <td className="px-4 py-3 text-xs text-gray-600 max-w-[140px] truncate">{shipment.user_email ?? `#${shipment.customer_id}`}</td>
+      <td className="px-4 py-3 text-xs text-gray-700 whitespace-nowrap">{shipment.sender_city ?? '—'} → {shipment.receiver_country}</td>
+      <td className="px-4 py-3 text-xs text-gray-700">{shipment.courier_name ?? '—'}</td>
+      <td className="px-4 py-3 text-xs text-gray-700">{shipment.actual_weight} kg</td>
+      <td className="px-4 py-3 text-xs font-mono text-gray-600">{shipment.awb_number ?? <span className="text-gray-300 italic">none</span>}</td>
+      <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
+      <td className="px-4 py-3 text-xs font-semibold text-gray-900">
+        {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
+      </td>
+      <td className="px-4 py-3">
+        <div className="flex items-center space-x-1.5">
+          <div className="relative">
+            <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
+              className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
+              {STATUSES.filter((s) => {
+                const allowed = ALLOWED_NEXT_STATUSES[shipment.status];
+                return !allowed || allowed.includes(s) || s === shipment.status;
+              }).map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+            </select>
+            <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
-          {statusError && <p className="text-red-500 text-xs mt-1">{statusError}</p>}
-        </td>
-        <td className="px-4 py-3">
-          <div className="flex items-center space-x-1.5">
-            <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
-              <Plus size={11} /><span>Track</span>
+          {selectedStatus !== shipment.status && (
+            <button onClick={handleStatusSave} disabled={savingStatus}
+              className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
+              {savingStatus ? <RefreshCw size={10} className="animate-spin" /> : <Save size={10} />}
+              <span>Save</span>
             </button>
-            <button onClick={() => setShowAWB(true)}
-              className="flex items-center space-x-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
-              <TrendingUp size={11} /><span>AWB</span>
-            </button>
-          </div>
-        </td>
-      </tr>
-      {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}
-      {showAWB && <SetAWBModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} currentAWB={shipment.awb_number} currentCourier={shipment.courier_name} onClose={() => setShowAWB(false)} onDone={onRefresh} />}
-    </>
+          )}
+        </div>
+        {statusError && <p className="text-red-500 text-xs mt-1">{statusError}</p>}
+      </td>
+      <td className="px-4 py-3">
+        <div className="flex items-center space-x-1.5">
+          <button onClick={() => setShowTracking(true)}
+            className="flex items-center space-x-1 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
+            <Plus size={11} /><span>Track</span>
+          </button>
+          <button onClick={() => setShowAWB(true)}
+            className="flex items-center space-x-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
+            <TrendingUp size={11} /><span>AWB</span>
+          </button>
+        </div>
+        {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}
+        {showAWB && <SetAWBModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} currentAWB={shipment.awb_number} currentCourier={shipment.courier_name} onClose={() => setShowAWB(false)} onDone={onRefresh} />}
+      </td>
+    </tr>
   );
 }
 
 // ─── Dashboard Section ────────────────────────────────────────────────────────
 
-function DashboardSection({ userRole }: { userRole: string }) {
-  const [overview, setOverview] = useState<ReportsOverview | null>(null);
-  const [stats, setStats] = useState<AdminStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    setLoading(true);
-    // Try reports/overview first (superadmin or finance), fallback to stats
-    apiFetch<ReportsOverview>('/api/admin/reports/overview')
-      .then(setOverview)
-      .catch(() => {
-        // fallback to legacy stats (works for operations too)
-        apiFetch<AdminStats>('/api/admin/stats')
-          .then(setStats)
-          .catch((e) => setError(e.message));
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return (
-    <div className="flex items-center justify-center h-48">
-      <RefreshCw size={24} className="text-[#2C6E35] animate-spin" />
-    </div>
-  );
-
-  if (error) return (
-    <div className="bg-red-50 border border-red-200 rounded-xl p-5 text-red-600 flex items-center space-x-2">
-      <AlertCircle size={18} /><span>{error}</span>
-    </div>
-  );
-
-  // Use overview if available, else fall back to legacy stats
-  const total = overview?.total_shipments ?? stats?.total_shipments ?? 0;
-  const pending = overview?.pending_count ?? stats?.pending_count ?? 0;
-  const inTransit = overview?.in_transit_count ?? stats?.in_transit_count ?? 0;
-  const delivered = overview?.delivered_count ?? stats?.delivered_count ?? 0;
-  const totalRevenue = overview?.total_revenue ?? stats?.total_revenue ?? 0;
-  const monthlyRevenue = overview?.monthly_revenue;
-  const monthlyShipments = overview?.monthly_shipments;
-
-  return (
-    <div className="space-y-6">
-      {/* KPI cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        <StatCard icon={<Package size={22} className="text-blue-600" />} label="Total Shipments" value={total}
-          sub={monthlyShipments !== undefined ? `+${monthlyShipments} this month` : undefined} color="bg-blue-50" />
-        <StatCard icon={<Clock size={22} className="text-yellow-600" />} label="Pending" value={pending} color="bg-yellow-50" />
-        <StatCard icon={<Truck size={22} className="text-indigo-600" />} label="In Transit" value={inTransit} color="bg-indigo-50" />
-        <StatCard icon={<CheckCircle size={22} className="text-green-600" />} label="Delivered" value={delivered} color="bg-green-50" />
-        <StatCard icon={<DollarSign size={22} className="text-[#2C6E35]" />} label="Total Revenue"
-          value={`₹${totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
-          sub={monthlyRevenue !== undefined ? `₹${monthlyRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })} this month` : undefined}
-          color="bg-emerald-50" />
-      </div>
-
-      {/* Top countries + revenue by status (if overview available) */}
-      {overview && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center space-x-2">
-              <Globe size={16} className="text-[#2C6E35]" /><span>Top Destination Countries</span>
-            </h3>
-            <div className="space-y-3">
-              {overview.top_countries.length === 0 ? (
-                <p className="text-gray-400 text-sm">No data yet</p>
-              ) : (
-                overview.top_countries.map((c, i) => {
-                  const maxCount = overview.top_countries[0]?.count || 1;
-                  const pct = Math.round((c.count / maxCount) * 100);
-                  return (
-                    <div key={c.country}>
-                      <div className="flex justify-between text-sm mb-1">
-                        <span className="font-medium text-gray-700">{c.country}</span>
-                        <span className="text-gray-500">{c.count} shipments</span>
-                      </div>
-                      <div className="w-full bg-gray-100 rounded-full h-2">
-                        <div className="h-2 rounded-full bg-[#2C6E35]" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center space-x-2">
-              <BarChart3 size={16} className="text-[#2C6E35]" /><span>Shipment Status Breakdown</span>
-            </h3>
-            <div className="space-y-2">
-              {[
-                { label: 'Pending', value: pending, color: 'bg-yellow-400' },
-                { label: 'In Transit', value: inTransit, color: 'bg-indigo-400' },
-                { label: 'Delivered', value: delivered, color: 'bg-green-500' },
-                { label: 'Cancelled', value: overview.cancelled_count, color: 'bg-red-400' },
-              ].map((item) => (
-                <div key={item.label} className="flex items-center space-x-3">
-                  <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${item.color}`} />
-                  <span className="text-sm text-gray-600 flex-1">{item.label}</span>
-                  <span className="text-sm font-semibold text-gray-900">{item.value}</span>
-                  <span className="text-xs text-gray-400 w-10 text-right">
-                    {total > 0 ? `${Math.round((item.value / total) * 100)}%` : '0%'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ─── Shipments Section ────────────────────────────────────────────────────────
 
@@ -795,13 +757,20 @@ function ShipmentsSection({ userRole }: { userRole: string }) {
 
   useEffect(() => { load(); }, [load]);
 
-  const filtered = searchQ
-    ? shipments.filter((s) =>
-        s.booking_number.toLowerCase().includes(searchQ.toLowerCase()) ||
-        (s.user_email ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
-        (s.receiver_country ?? '').toLowerCase().includes(searchQ.toLowerCase())
-      )
-    : shipments;
+  const filtered = shipments.filter((s) => {
+    const matchesStatus = !statusFilter || s.status === statusFilter ||
+      (statusFilter === 'assigned' && (s.status === 'pickup_assigned' || s.status === 'assigned')) ||
+      (statusFilter === 'returned' && (s.status === 'return_to_origin' || s.status === 'returned'));
+
+    const matchesSearch = !searchQ ||
+      s.booking_number.toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.user_email ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.receiver_country ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.sender_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.receiver_name ?? '').toLowerCase().includes(searchQ.toLowerCase());
+
+    return matchesStatus && matchesSearch;
+  });
 
   return (
     <div>
@@ -1050,6 +1019,7 @@ function ReportsSection() {
                 {shipmentReport.by_country.length === 0 ? (
                   <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
                       <th className="px-5 py-2 text-left">Country</th>
@@ -1066,6 +1036,7 @@ function ReportsSection() {
                       ))}
                     </tbody>
                   </table>
+                </div>
                 )}
               </div>
 
@@ -1079,6 +1050,7 @@ function ReportsSection() {
                 {shipmentReport.by_courier.length === 0 ? (
                   <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
                       <th className="px-5 py-2 text-left">Courier</th>
@@ -1095,6 +1067,7 @@ function ReportsSection() {
                       ))}
                     </tbody>
                   </table>
+                </div>
                 )}
               </div>
             </div>
@@ -1366,188 +1339,1320 @@ function CustomersSection() {
   );
 }
 
-// ─── Nav config ───────────────────────────────────────────────────────────────
+// ─── KYC Section ─────────────────────────────────────────────────────────────
 
-type SectionKey = 'dashboard' | 'shipments' | 'staff' | 'pickup' | 'reports' | 'customers';
+function openDocInNewTab(fileUrl: string, fileName: string) {
+  if (!fileUrl) return;
+  if (fileUrl.startsWith('data:')) {
+    try {
+      const parts = fileUrl.split(';base64,');
+      const contentType = parts[0].split(':')[1];
+      const raw = window.atob(parts[1]);
+      const rawLength = raw.length;
+      const uInt8Array = new Uint8Array(rawLength);
+      for (let i = 0; i < rawLength; ++i) {
+        uInt8Array[i] = raw.charCodeAt(i);
+      }
+      const blob = new Blob([uInt8Array], { type: contentType });
+      const blobUrl = URL.createObjectURL(blob);
+      const win = window.open(blobUrl, '_blank');
+      if (win) win.focus();
+    } catch (e) {
+      console.error('Failed to parse base64 data URL', e);
+      const win = window.open();
+      if (win) {
+        win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);
+      }
+    }
+  } else {
+    window.open(fileUrl, '_blank');
+  }
+}
+
+function KYCSection() {
+  const [docs, setDocs] = useState<KYCDoc[]>([]);
+  const [filter, setFilter] = useState<string>('pending');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedDoc, setSelectedDoc] = useState<KYCDoc | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [processing, setProcessing] = useState(false);
+
+  const fetchDocs = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await kycApi.adminAll(filter === 'all' ? undefined : filter);
+      setDocs(data);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load KYC records');
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
+
+  useEffect(() => {
+    fetchDocs();
+  }, [fetchDocs]);
+
+  const handleReview = async (status: 'approved' | 'rejected') => {
+    if (!selectedDoc) return;
+    if (status === 'rejected' && !rejectionReason.trim()) {
+      alert('Please specify a rejection reason for the customer.');
+      return;
+    }
+    setProcessing(true);
+    try {
+      await kycApi.adminReview(selectedDoc.id, {
+        status,
+        rejection_reason: status === 'rejected' ? rejectionReason.trim() : undefined,
+      });
+      setSelectedDoc(null);
+      setRejectionReason('');
+      fetchDocs();
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to update KYC status');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 tracking-tight">KYC Document Verification</h2>
+          <p className="text-xs text-gray-500 mt-1">Review government ID proofs submitted by customers for export clearance.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {['pending', 'approved', 'rejected', 'all'].map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
+                filter === f
+                  ? 'bg-[#2C6E35] text-white shadow-sm'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {f}
+            </button>
+          ))}
+          <button onClick={fetchDocs} className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center">
+            <RefreshCw size={24} className="animate-spin text-[#2C6E35] mx-auto mb-2" />
+            <p className="text-xs text-gray-400 font-bold uppercase">Loading KYC Submissions…</p>
+          </div>
+        ) : error ? (
+          <div className="p-8 text-center text-red-500 text-sm">{error}</div>
+        ) : docs.length === 0 ? (
+          <div className="p-12 text-center text-gray-400 text-sm">
+            No {filter !== 'all' ? filter : ''} KYC records found.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr className="bg-gray-50/50 border-b border-gray-100 text-[10px] uppercase tracking-wider font-bold text-gray-400">
+                  <th className="px-6 py-4">Customer</th>
+                  <th className="px-6 py-4">Doc Type</th>
+                  <th className="px-6 py-4">File Name / Link</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Submitted</th>
+                  <th className="px-6 py-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {docs.map((doc) => (
+                  <tr key={doc.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-6 py-4">
+                      <div className="font-bold text-gray-900">{doc.user_name || 'Customer'}</div>
+                      <div className="text-xs text-gray-500">{doc.user_email || `User #${doc.user_id}`}</div>
+                    </td>
+                    <td className="px-6 py-4 uppercase font-bold text-xs text-[#2C6E35]">{doc.doc_type}</td>
+                    <td className="px-6 py-4 text-xs font-mono text-gray-600">
+                      {doc.file_url ? (
+                        <button
+                          type="button"
+                          onClick={() => openDocInNewTab(doc.file_url, doc.file_name || 'KYC_Document')}
+                          className="inline-flex items-center gap-1 text-[#2C6E35] hover:underline font-bold"
+                        >
+                          {doc.file_name || 'View File'} <ExternalLink size={12} />
+                        </button>
+                      ) : (
+                        doc.file_name || '—'
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        doc.status === 'approved' ? 'bg-green-100 text-green-800' : doc.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {doc.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-xs text-gray-400">{new Date(doc.created_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); }}
+                        className="bg-[#171A17] hover:bg-[#2C6E35] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors"
+                      >
+                        Review
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Review Modal */}
+      {selectedDoc && (
+        <Modal title={`Review KYC — ${selectedDoc.user_email || `User #${selectedDoc.user_id}`}`} onClose={() => setSelectedDoc(null)}>
+          <div className="space-y-4">
+            <div>
+              <div className="text-xs font-bold uppercase text-gray-400 tracking-wider">Document Type</div>
+              <div className="text-base font-bold text-gray-900 uppercase mt-0.5">{selectedDoc.doc_type}</div>
+            </div>
+
+            <div>
+              <div className="text-xs font-bold uppercase text-gray-400 tracking-wider mb-2">Uploaded Document Preview</div>
+              {selectedDoc.file_url ? (
+                <div className="space-y-3">
+                  <div className="bg-gray-900/5 p-3 rounded-2xl border border-gray-200 flex flex-col items-center justify-center min-h-[220px]">
+                    {selectedDoc.file_url.startsWith('data:image') || selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp)$/i) || selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp)$/i) ? (
+                      <img
+                        src={selectedDoc.file_url}
+                        alt={selectedDoc.file_name || 'KYC Document'}
+                        className="max-h-80 w-auto object-contain rounded-xl shadow-md"
+                      />
+                    ) : selectedDoc.file_url.startsWith('data:application/pdf') || selectedDoc.file_name?.endsWith('.pdf') ? (
+                      <iframe
+                        src={selectedDoc.file_url}
+                        title={selectedDoc.file_name || 'PDF Document'}
+                        className="w-full h-80 rounded-xl border border-gray-200"
+                      />
+                    ) : (
+                      <div className="text-center p-6 text-xs text-gray-500">
+                        <FileText size={40} className="mx-auto text-gray-400 mb-2" />
+                        <p className="font-bold text-gray-700">{selectedDoc.file_name || 'Attached File'}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
+                    className="w-full inline-flex items-center justify-center gap-1.5 bg-[#EAF5EB] border border-[#2C6E35]/20 px-4 py-2.5 rounded-xl text-xs font-bold text-[#2C6E35] hover:bg-[#2C6E35] hover:text-white transition-all shadow-sm"
+                  >
+                    <ExternalLink size={14} /> Open Full Size in New Tab: {selectedDoc.file_name || 'Attachment'}
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs text-gray-500 italic">No document file provided</span>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-500 tracking-wider mb-1">Rejection Reason (if rejecting)</label>
+              <textarea
+                rows={3}
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="e.g. Image blurry / Name mismatch with booking..."
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+              />
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => handleReview('rejected')}
+                className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
+              >
+                <X size={14} /> Reject Document
+              </button>
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => handleReview('approved')}
+                className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2.5 rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-1 shadow-md"
+              >
+                <Check size={14} /> Approve Document
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ─── Support Helpdesk Section ──────────────────────────────────────────────────
+
+function SupportSection() {
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [filterStatus, setFilterStatus] = useState<string>('open');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
+  const [staffReply, setStaffReply] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const fetchTickets = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await supportApi.adminAll(filterStatus === 'all' ? undefined : filterStatus);
+      setTickets(data);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load tickets');
+    } finally {
+      setLoading(false);
+    }
+  }, [filterStatus]);
+
+  useEffect(() => {
+    fetchTickets();
+  }, [fetchTickets]);
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTicket || !staffReply.trim()) return;
+    setSendingReply(true);
+    try {
+      await supportApi.reply(activeTicket.id, staffReply.trim());
+      setStaffReply('');
+      const updated = await supportApi.getTicket(activeTicket.id);
+      setActiveTicket(updated);
+      fetchTickets();
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to send reply');
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!activeTicket) return;
+    setUpdatingStatus(true);
+    try {
+      const updated = await supportApi.adminUpdateStatus(activeTicket.id, newStatus);
+      setActiveTicket(updated);
+      fetchTickets();
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to update status');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 tracking-tight">Customer Support Helpdesk</h2>
+          <p className="text-xs text-gray-500 mt-1">Manage inquiries, claims, pickup issues, and reply to customers.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {['open', 'in_progress', 'resolved', 'closed', 'all'].map((s) => (
+            <button
+              key={s}
+              onClick={() => setFilterStatus(s)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
+                filterStatus === s
+                  ? 'bg-[#2C6E35] text-white shadow-sm'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {s.replace(/_/g, ' ')}
+            </button>
+          ))}
+          <button onClick={fetchTickets} className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center">
+            <RefreshCw size={24} className="animate-spin text-[#2C6E35] mx-auto mb-2" />
+            <p className="text-xs text-gray-400 font-bold uppercase">Loading Support Tickets…</p>
+          </div>
+        ) : error ? (
+          <div className="p-8 text-center text-red-500 text-sm">{error}</div>
+        ) : tickets.length === 0 ? (
+          <div className="p-12 text-center text-gray-400 text-sm">
+            No {filterStatus !== 'all' ? filterStatus.replace(/_/g, ' ') : ''} tickets found.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr className="bg-gray-50/50 border-b border-gray-100 text-[10px] uppercase tracking-wider font-bold text-gray-400">
+                  <th className="px-6 py-4">Ticket #</th>
+                  <th className="px-6 py-4">Customer</th>
+                  <th className="px-6 py-4">Subject</th>
+                  <th className="px-6 py-4">Category</th>
+                  <th className="px-6 py-4">Priority</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Updated</th>
+                  <th className="px-6 py-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {tickets.map((t) => (
+                  <tr key={t.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-6 py-4 font-mono font-bold text-[#2C6E35]">{t.ticket_number}</td>
+                    <td className="px-6 py-4">
+                      <div className="font-bold text-gray-900">{t.user_name || 'Customer'}</div>
+                      <div className="text-xs text-gray-500">{t.user_email || `#${t.user_id}`}</div>
+                    </td>
+                    <td className="px-6 py-4 font-medium text-gray-800 max-w-xs truncate">{t.subject}</td>
+                    <td className="px-6 py-4 text-xs uppercase font-bold text-gray-500">{t.category}</td>
+                    <td className="px-6 py-4">
+                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' ? 'text-red-600' : t.priority === 'high' ? 'text-orange-500' : 'text-gray-600'}`}>
+                        {t.priority}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        t.status === 'resolved' || t.status === 'closed' ? 'bg-green-100 text-green-800' : t.status === 'in_progress' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {t.status.replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-xs text-gray-400">{new Date(t.updated_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        onClick={() => setActiveTicket(t)}
+                        className="bg-[#171A17] hover:bg-[#2C6E35] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors"
+                      >
+                        Respond ({t.replies.length})
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Ticket Reply Modal */}
+      {activeTicket && (
+        <Modal wide title={`Support Desk — ${activeTicket.ticket_number}`} onClose={() => setActiveTicket(null)}>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div>
+                <div className="text-xs text-gray-400 font-bold uppercase">Customer: {activeTicket.user_email || `#${activeTicket.user_id}`}</div>
+                <h4 className="text-base font-bold text-gray-900 mt-0.5">{activeTicket.subject}</h4>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  disabled={updatingStatus}
+                  value={activeTicket.status}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                  className="text-xs border border-gray-200 rounded-xl px-2.5 py-1.5 bg-white font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                >
+                  <option value="open">Open</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+              <div className="text-[10px] font-bold uppercase text-gray-400 mb-1">Customer Inquiry:</div>
+              <p className="text-xs text-gray-800 leading-relaxed">{activeTicket.message}</p>
+            </div>
+
+            {/* Reply thread */}
+            <div className="space-y-2.5 max-h-56 overflow-y-auto">
+              <div className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">Responses ({activeTicket.replies.length})</div>
+              {activeTicket.replies.length === 0 ? (
+                <p className="text-xs text-gray-400 italic">No responses recorded yet.</p>
+              ) : (
+                activeTicket.replies.map((r: any) => (
+                  <div
+                    key={r.id}
+                    className={`p-3 rounded-xl text-xs ${
+                      r.is_staff_reply
+                        ? 'bg-[#EAF5EB] text-[#171A17] ml-6 border border-[#2C6E35]/20'
+                        : 'bg-gray-100 text-gray-800 mr-6'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold mb-1">
+                      <span>{r.is_staff_reply ? 'UniEx Staff Desk' : 'Customer'}</span>
+                      <span className="text-[10px] font-normal text-gray-500">{new Date(r.created_at).toLocaleString('en-IN')}</span>
+                    </div>
+                    <p className="leading-relaxed">{r.message}</p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Staff Reply Box */}
+            <form onSubmit={handleSendReply} className="pt-3 border-t border-gray-100 flex gap-2">
+              <input
+                type="text"
+                required
+                value={staffReply}
+                onChange={(e) => setStaffReply(e.target.value)}
+                placeholder="Type response to customer…"
+                className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+              />
+              <button
+                type="submit"
+                disabled={sendingReply || !staffReply.trim()}
+                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <Send size={14} />
+                <span>Send Reply</span>
+              </button>
+            </form>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ─── Pricing & Rate Matrix Admin Section ────────────────────────────────────────
+
+function PricingAdminSection() {
+  const [config, setConfig] = useState<PricingConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [gst, setGst] = useState(18.0);
+  const [fuel, setFuel] = useState(18.0);
+  const [dhlMult, setDhlMult] = useState(1.0);
+  const [fedexMult, setFedexMult] = useState(1.05);
+  const [upsMult, setUpsMult] = useState(0.95);
+  const [aramexMult, setAramexMult] = useState(0.88);
+
+  const [countryName, setCountryName] = useState('');
+  const [perKgRate, setPerKgRate] = useState(500);
+  const [addingOverride, setAddingOverride] = useState(false);
+
+  const loadConfig = useCallback(() => {
+    setLoading(true);
+    pricingAdminApi.getConfig()
+      .then(data => {
+        setConfig(data);
+        setGst(data.gst_percentage);
+        setFuel(data.fuel_surcharge_percentage);
+        setDhlMult(data.dhl_multiplier);
+        setFedexMult(data.fedex_multiplier);
+        setUpsMult(data.ups_multiplier);
+        setAramexMult(data.aramex_multiplier);
+      })
+      .catch(e => setMsg({ type: 'error', text: e.message }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadConfig();
+  }, [loadConfig]);
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setMsg(null);
+    try {
+      await pricingAdminApi.updateConfig({
+        gst_percentage: Number(gst),
+        fuel_surcharge_percentage: Number(fuel),
+        dhl_multiplier: Number(dhlMult),
+        fedex_multiplier: Number(fedexMult),
+        ups_multiplier: Number(upsMult),
+        aramex_multiplier: Number(aramexMult),
+      });
+      setMsg({ type: 'success', text: 'Global pricing rules updated successfully!' });
+      loadConfig();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Failed to update pricing rules.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddOverride = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!countryName.trim()) return;
+    setAddingOverride(true);
+    setMsg(null);
+    try {
+      await pricingAdminApi.createOverride({
+        country_name: countryName.trim(),
+        per_kg_rate: Number(perKgRate),
+      });
+      setMsg({ type: 'success', text: `Rate override for ${countryName} saved!` });
+      setCountryName('');
+      setPerKgRate(500);
+      loadConfig();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Failed to save rate override.' });
+    } finally {
+      setAddingOverride(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Pricing & Rate Matrix Manager</h2>
+          <p className="text-xs text-gray-500 mt-1">Configure global GST tax rates, fuel surcharges, courier multipliers, and per-country rate rules.</p>
+        </div>
+        <button onClick={loadConfig} className="p-2 hover:bg-gray-100 rounded-xl text-gray-600">
+          <RefreshCw size={16} />
+        </button>
+      </div>
+
+      {msg && (
+        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+          {msg.text}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="p-8 text-center text-gray-500">Loading pricing rules...</div>
+      ) : (
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+            <h3 className="font-bold text-gray-900 text-base border-b border-gray-100 pb-3 flex items-center gap-2">
+              <Percent size={18} className="text-[#2C6E35]" /> Global Taxes & Multipliers
+            </h3>
+
+            <form onSubmit={handleSaveConfig} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">GST Tax Rate (%)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={gst}
+                    onChange={e => setGst(Number(e.target.value))}
+                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Fuel Surcharge (%)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={fuel}
+                    onChange={e => setFuel(Number(e.target.value))}
+                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-gray-100">
+                <p className="text-xs font-bold text-gray-500 uppercase mb-3">Courier Rate Multipliers</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-gray-600">DHL Express Multiplier</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={dhlMult}
+                      onChange={e => setDhlMult(Number(e.target.value))}
+                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600">FedEx Priority Multiplier</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={fedexMult}
+                      onChange={e => setFedexMult(Number(e.target.value))}
+                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600">UPS Multiplier</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={upsMult}
+                      onChange={e => setUpsMult(Number(e.target.value))}
+                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600">Aramex Multiplier</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={aramexMult}
+                      onChange={e => setAramexMult(Number(e.target.value))}
+                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold py-3 rounded-xl text-sm transition-all"
+              >
+                {saving ? 'Saving...' : 'Save Global Pricing Rules'}
+              </button>
+            </form>
+          </div>
+
+          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+            <h3 className="font-bold text-gray-900 text-base border-b border-gray-100 pb-3 flex items-center gap-2">
+              <Globe size={18} className="text-[#2C6E35]" /> Per-Country Rate Overrides
+            </h3>
+
+            <form onSubmit={handleAddOverride} className="flex gap-3">
+              <input
+                type="text"
+                placeholder="Country Name (e.g. United States)"
+                value={countryName}
+                onChange={e => setCountryName(e.target.value)}
+                className="flex-1 border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                required
+              />
+              <input
+                type="number"
+                placeholder="Base Rate ₹/kg"
+                value={perKgRate}
+                onChange={e => setPerKgRate(Number(e.target.value))}
+                className="w-32 border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                required
+              />
+              <button
+                type="submit"
+                disabled={addingOverride}
+                className="px-4 py-2.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold rounded-xl text-xs whitespace-nowrap"
+              >
+                {addingOverride ? 'Saving...' : '+ Set Rate'}
+              </button>
+            </form>
+
+            <div className="divide-y divide-gray-100 max-h-80 overflow-y-auto pr-1">
+              {config?.country_overrides && config.country_overrides.length > 0 ? (
+                config.country_overrides.map(o => (
+                  <div key={o.id} className="py-3 flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-sm text-gray-900">{o.country_name}</p>
+                      <p className="text-xs text-gray-500">{o.estimated_days}</p>
+                    </div>
+                    <span className="font-bold text-sm text-[#2C6E35]">₹{o.per_kg_rate} / kg</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-gray-400 py-6 text-center">No custom country rate overrides set. Standard carrier rate tables active.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Coupons & Marketing Admin Section ────────────────────────────────────────
+
+function CouponsAdminSection() {
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [code, setCode] = useState('');
+  const [description, setDescription] = useState('');
+  const [discountType, setDiscountType] = useState('percentage');
+  const [discountValue, setDiscountValue] = useState(10);
+  const [minOrder, setMinOrder] = useState(0);
+  const [maxDiscount, setMaxDiscount] = useState<number | ''>('');
+  const [creating, setCreating] = useState(false);
+
+  const loadCoupons = useCallback(() => {
+    setLoading(true);
+    couponsApi.adminList()
+      .then(data => setCoupons(data))
+      .catch(e => setMsg({ type: 'error', text: e.message }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadCoupons();
+  }, [loadCoupons]);
+
+  const handleCreateCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim() || discountValue <= 0) return;
+    setCreating(true);
+    setMsg(null);
+    try {
+      await couponsApi.adminCreate({
+        code: code.trim().toUpperCase(),
+        description,
+        discount_type: discountType,
+        discount_value: Number(discountValue),
+        min_order_amount: Number(minOrder),
+        max_discount_amount: maxDiscount !== '' ? Number(maxDiscount) : undefined,
+      });
+      setMsg({ type: 'success', text: `Promo code ${code.toUpperCase()} created successfully!` });
+      setShowModal(false);
+      setCode('');
+      setDescription('');
+      loadCoupons();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Failed to create coupon.' });
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleToggleActive = async (coupon: Coupon) => {
+    try {
+      await couponsApi.adminUpdate(coupon.id, { is_active: !coupon.is_active });
+      loadCoupons();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('Are you sure you want to delete this promo code?')) return;
+    try {
+      await couponsApi.adminDelete(id);
+      loadCoupons();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Coupons & Promo Codes Manager</h2>
+          <p className="text-xs text-gray-500 mt-1">Manage promotional discount codes for marketing campaigns and referral offers.</p>
+        </div>
+        <button
+          onClick={() => setShowModal(true)}
+          className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
+        >
+          <Plus size={16} /> Create Promo Code
+        </button>
+      </div>
+
+      {msg && (
+        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+          {msg.text}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="p-8 text-center text-gray-500">Loading coupons...</div>
+      ) : coupons.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
+          <Tag size={32} className="mx-auto text-gray-300 mb-3" />
+          <h3 className="font-bold text-gray-900 text-base">No active promo codes</h3>
+          <p className="text-xs text-gray-500 mt-1">Create discount codes to offer special rates for first-time customers or seasonal sales.</p>
+          <button
+            onClick={() => setShowModal(true)}
+            className="mt-4 px-4 py-2 bg-[#2C6E35] text-white text-xs font-bold rounded-xl"
+          >
+            Create first promo code
+          </button>
+        </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {coupons.map(c => (
+            <div key={c.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-mono font-bold text-base text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-lg">
+                    {c.code}
+                  </span>
+                  <button
+                    onClick={() => handleToggleActive(c)}
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${c.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}
+                  >
+                    {c.is_active ? 'Active' : 'Disabled'}
+                  </button>
+                </div>
+                {c.description && <p className="text-xs text-gray-600 mt-1">{c.description}</p>}
+                <div className="mt-3 text-xs space-y-1 text-gray-500">
+                  <p><strong>Discount:</strong> {c.discount_type === 'percentage' ? `${c.discount_value}% OFF` : `₹${c.discount_value} OFF`}</p>
+                  {c.min_order_amount > 0 && <p><strong>Min Order:</strong> ₹{c.min_order_amount}</p>}
+                  {c.max_discount_amount && <p><strong>Max Cap:</strong> ₹{c.max_discount_amount}</p>}
+                  <p><strong>Total Uses:</strong> {c.usage_count} times</p>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end">
+                <button
+                  onClick={() => handleDelete(c.id)}
+                  className="text-xs text-red-600 font-semibold hover:underline"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
+            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+              <X size={18} />
+            </button>
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Create Promo Code</h3>
+            <p className="text-xs text-gray-500 mb-5">Set discount terms for marketing campaigns.</p>
+
+            <form onSubmit={handleCreateCoupon} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Coupon Code *</label>
+                <input
+                  type="text"
+                  placeholder="e.g. UNIEX10 or FREESHIP"
+                  value={code}
+                  onChange={e => setCode(e.target.value.toUpperCase())}
+                  className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-mono font-bold"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Description</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 10% discount for first booking"
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Type</label>
+                  <select
+                    value={discountType}
+                    onChange={e => setDiscountType(e.target.value)}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  >
+                    <option value="percentage">Percentage (%)</option>
+                    <option value="fixed">Fixed Amount (₹)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Discount Value *</label>
+                  <input
+                    type="number"
+                    value={discountValue}
+                    onChange={e => setDiscountValue(Number(e.target.value))}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Min Order (₹)</label>
+                  <input
+                    type="number"
+                    value={minOrder}
+                    onChange={e => setMinOrder(Number(e.target.value))}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Max Cap (₹)</label>
+                  <input
+                    type="number"
+                    placeholder="Optional"
+                    value={maxDiscount}
+                    onChange={e => setMaxDiscount(e.target.value ? Number(e.target.value) : '')}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 flex gap-3">
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold py-3 rounded-xl text-sm"
+                >
+                  {creating ? 'Creating...' : 'Create Promo Code'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="px-4 py-3 bg-gray-100 text-gray-600 font-semibold text-sm rounded-xl"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type SectionKey =
+  | 'dashboard'
+  | 'crm_dashboard'
+  | 'crm_leads'
+  | 'crm_pipeline'
+  | 'crm_followups'
+  | 'crm_tasks'
+  | 'crm_quotes'
+  | 'crm_reports'
+  | 'shipments'
+  | 'create_booking'
+  | 'pickup'
+  | 'tracking'
+  | 'ops_console'
+  | 'day_end_report'
+  | 'rate_calculator'
+  | 'invoices'
+  | 'payments'
+  | 'reports'
+  | 'sender_master'
+  | 'receiver_master'
+  | 'customers'
+  | 'staff'
+  | 'kyc'
+  | 'coupons'
+  | 'settings'
+  | 'support'
+  | 'pricing';
 
 interface NavItem {
   id: SectionKey;
   label: string;
   icon: React.ReactNode;
-  description: string;
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} />, description: 'KPIs and stats' },
-  { id: 'shipments', label: 'Shipments', icon: <Package size={18} />, description: 'All shipments' },
-  { id: 'staff', label: 'Staff', icon: <UserCog size={18} />, description: 'Manage team' },
-  { id: 'pickup', label: 'Pickup', icon: <Truck size={18} />, description: 'Assign pickups' },
-  { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} />, description: 'Analytics' },
-  { id: 'customers', label: 'Customers', icon: <Users size={18} />, description: 'Customer accounts' },
+const NAV_CATEGORIES = [
+  {
+    name: "CRM & SALES",
+    items: [
+      { id: 'crm_dashboard', label: 'CRM Dashboard', icon: <TrendingUp size={16} /> },
+      { id: 'crm_leads', label: 'Leads & Prospects', icon: <Users size={16} /> },
+      { id: 'crm_pipeline', label: 'Pipeline (Kanban)', icon: <BarChart2 size={16} /> },
+      { id: 'crm_followups', label: 'Follow-ups', icon: <PhoneCall size={16} /> },
+      { id: 'crm_tasks', label: 'Sales Tasks', icon: <CheckSquare size={16} /> },
+      { id: 'crm_quotes', label: 'Quotations', icon: <FileText size={16} /> },
+      { id: 'crm_reports', label: 'CRM Analytics', icon: <BarChart3 size={16} /> },
+    ] as NavItem[]
+  },
+  {
+    name: "OPERATIONS",
+    items: [
+      { id: 'dashboard', label: 'Ops Dashboard', icon: <LayoutDashboard size={16} /> },
+      { id: 'shipments', label: 'Shipments', icon: <Package size={16} /> },
+      { id: 'create_booking', label: 'Create Booking', icon: <Plus size={16} /> },
+      { id: 'pickup', label: 'Pending Pickups', icon: <Truck size={16} /> },
+      { id: 'tracking', label: 'Tracking', icon: <MapPin size={16} /> },
+      { id: 'ops_console', label: 'Ops Console', icon: <MessageSquare size={16} /> },
+      { id: 'day_end_report', label: 'Day-End Report', icon: <FileText size={16} /> },
+    ] as NavItem[]
+  },
+  {
+    name: "FINANCE",
+    items: [
+      { id: 'pricing', label: 'Rate Calculator', icon: <Percent size={16} /> },
+      { id: 'invoices', label: 'Invoices', icon: <FileText size={16} /> },
+      { id: 'payments', label: 'Payments', icon: <DollarSign size={16} /> },
+      { id: 'reports', label: 'Financial Reports', icon: <BarChart3 size={16} /> },
+    ] as NavItem[]
+  },
+  {
+    name: "MASTER DATA",
+    items: [
+      { id: 'sender_master', label: 'Sender Master', icon: <Users size={16} /> },
+      { id: 'receiver_master', label: 'Receiver Master', icon: <UserCheck size={16} /> },
+    ] as NavItem[]
+  },
+  {
+    name: "PEOPLE",
+    items: [
+      { id: 'customers', label: 'Customers', icon: <Users size={16} /> },
+      { id: 'staff', label: 'Staff', icon: <UserCog size={16} /> },
+    ] as NavItem[]
+  },
+  {
+    name: "SYSTEM",
+    items: [
+      { id: 'kyc', label: 'KYC', icon: <ShieldCheck size={16} /> },
+      { id: 'coupons', label: 'Coupons', icon: <Tag size={16} /> },
+      { id: 'settings', label: 'Settings', icon: <UserCog size={16} /> },
+    ] as NavItem[]
+  }
 ];
 
-// Roles that are allowed to see the admin panel at all
-const ADMIN_PANEL_ROLES = ['superadmin', 'operations', 'finance', 'crm'];
-
-// ─── Main Admin Page ──────────────────────────────────────────────────────────
+const ADMIN_PANEL_ROLES = ['superadmin', 'admin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver'];
 
 export default function AdminPage() {
   const { user, loading, isLoggedIn, logout } = useAuth();
   const router = useRouter();
   const [activeSection, setActiveSection] = useState<SectionKey>('dashboard');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  // Below lg the sidebar becomes an off-canvas drawer. At 375px the fixed
+  // w-64 rail left 119px for the entire content area and pushed 231px off
+  // screen, so the panel was unusable on anything smaller than a laptop.
+  const [navOpen, setNavOpen] = useState(false);
 
-  // Determine accessible sections for this role
-  const accessibleSections = user?.role
-    ? (ROLE_SECTIONS[user.role] ?? [])
-    : [];
+  // The header search was a bare input with no state or handler. It now routes
+  // to the Tracking section, which is what the placeholder always promised.
+  const [searchInput, setSearchInput] = useState('');
+  const [trackQuery, setTrackQuery] = useState('');
 
-  const visibleNavItems = ALL_NAV_ITEMS.filter((n) => accessibleSections.includes(n.id));
-
-  // Auth guard
   useEffect(() => {
     if (loading) return;
     if (!isLoggedIn) { router.replace('/login'); return; }
+    if (user?.role === 'superadmin') {
+      const isImpersonating = typeof window !== 'undefined' && localStorage.getItem('icms_impersonating_tenant');
+      if (!isImpersonating) {
+        router.replace('/superadmin');
+        return;
+      }
+    }
     if (user && !ADMIN_PANEL_ROLES.includes(user.role)) { router.replace('/'); }
+    
+    // Fetch top bar stats
+    apiFetch<AdminStats>('/api/admin/stats').then(setStats).catch(() => {});
   }, [loading, isLoggedIn, user, router]);
 
-  // Ensure active section is accessible
-  useEffect(() => {
-    if (accessibleSections.length > 0 && !accessibleSections.includes(activeSection)) {
-      setActiveSection(accessibleSections[0] as SectionKey);
-    }
-  }, [accessibleSections, activeSection]);
+  if (loading || !isLoggedIn) return null;
 
-  if (loading || !isLoggedIn) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="flex flex-col items-center space-y-3">
-          <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
-          <p className="text-gray-500 text-sm">Loading…</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (user && !ADMIN_PANEL_ROLES.includes(user.role)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <AlertCircle size={40} className="text-red-400 mx-auto mb-3" />
-          <h2 className="text-xl font-bold text-gray-900 mb-1">Access Denied</h2>
-          <p className="text-gray-500 text-sm">You do not have permission to view this page.</p>
-          <button onClick={() => router.replace('/')}
-            className="mt-4 bg-[#2C6E35] text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-[#1A4A22] transition-colors">
-            Go Home
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const roleTitle = user?.role === 'superadmin' ? 'Super Admin'
-    : user?.role === 'operations' ? 'Operations'
-    : user?.role === 'finance' ? 'Finance'
-    : user?.role === 'crm' ? 'CRM'
-    : 'Admin';
+  const roleTitle = user?.role === 'superadmin' ? 'superadmin' : user?.role || 'admin';
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      {/* Mobile sidebar overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+    <div className="min-h-screen bg-[#F4F6F8] flex font-sans">
+
+      {/* Backdrop for the mobile drawer */}
+      {navOpen && (
+        <div
+          onClick={() => setNavOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          aria-hidden
+        />
       )}
 
-      {/* Sidebar */}
-      <aside className={`fixed top-0 left-0 h-full z-40 w-80 bg-white flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] shadow-[4px_0_24px_rgba(0,0,0,0.02)] border-r border-gray-200
-        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:flex relative overflow-hidden`}>
-
+      {/* Sidebar - Dark Theme. Off-canvas below lg, static from lg up. */}
+      <aside
+        className={`${navOpen ? 'flex' : 'hidden'} lg:flex
+          w-64 bg-[#131720] text-gray-300 flex-col h-screen flex-shrink-0
+          fixed top-0 left-0 z-50
+          lg:sticky lg:top-0`}
+      >
+        
         {/* Brand */}
-        <div className="px-6 py-8 border-b border-gray-100 relative z-10">
-          <div className="flex items-center space-x-4">
-            <div className="w-12 h-12 bg-[#2C6E35] rounded-2xl flex items-center justify-center flex-shrink-0 shadow-[0_8px_16px_rgba(44,110,53,0.3)]">
-              <Package size={22} className="text-white" strokeWidth={2.5} />
+        <div className="px-6 py-6 border-b border-gray-800">
+          <div className="flex items-center space-x-3">
+            <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.4)]">
+              <Package size={20} className="text-white" strokeWidth={2.5} />
             </div>
             <div>
-              <div className="text-gray-900 font-bold text-lg tracking-tight leading-none">UniEx Admin</div>
-              <div className="text-[#2C6E35] font-bold text-[10px] mt-1.5 uppercase tracking-[0.2em]">{roleTitle}</div>
+              <div className="text-white font-bold text-lg tracking-tight leading-none">UniEx</div>
+              <div className="text-gray-400 font-medium text-[10px] mt-1 leading-none">Courier Management</div>
             </div>
           </div>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto custom-scrollbar relative z-10">
-          {visibleNavItems.map((item) => (
-            <button key={item.id} onClick={() => { setActiveSection(item.id); setSidebarOpen(false); }}
-              className={`w-full flex items-center space-x-4 px-4 py-3.5 rounded-2xl text-sm transition-all duration-300 text-left group
-                ${activeSection === item.id 
-                  ? 'bg-[#EAF5EB] shadow-sm border border-[#2C6E35]/10' 
-                  : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}>
-              <div className={`p-2 rounded-xl transition-colors ${activeSection === item.id ? 'bg-[#2C6E35] text-white shadow-md shadow-green-900/20' : 'bg-transparent text-gray-400 group-hover:bg-gray-200 group-hover:text-gray-700'}`}>
-                 {item.icon}
+        {/* Nav Categories */}
+        <nav className="flex-1 px-4 py-6 space-y-6 overflow-y-auto custom-scrollbar-dark">
+          {NAV_CATEGORIES.map(category => (
+            <div key={category.name}>
+              <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-gray-500 mb-2">{category.name}</div>
+              <div className="space-y-0.5">
+                {category.items.map(item => {
+                  const isActive = activeSection === item.id;
+                  return (
+                    <button 
+                      key={item.id} 
+                      onClick={() => { setActiveSection(item.id); setNavOpen(false); }}
+                      className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-colors text-left
+                        ${isActive 
+                          ? 'bg-blue-600 text-white font-bold shadow-[0_2px_8px_rgba(37,99,235,0.25)]' 
+                          : 'text-gray-400 hover:text-white hover:bg-gray-800 font-medium'}`}
+                    >
+                      <div className={`${isActive ? 'text-white' : 'text-gray-500 group-hover:text-gray-300'}`}>
+                        {item.icon}
+                      </div>
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <div className="flex-1">
-                <div className={`font-bold tracking-wide ${activeSection === item.id ? 'text-[#1A4A22]' : 'text-gray-600 group-hover:text-gray-900'}`}>{item.label}</div>
-                <div className={`text-[10px] uppercase tracking-widest font-bold mt-0.5 ${activeSection === item.id ? 'text-[#2C6E35]' : 'text-gray-400'}`}>
-                  {item.description}
-                </div>
-              </div>
-            </button>
+            </div>
           ))}
+          {user?.role === 'superadmin' && (
+            <div className="pt-2">
+              <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-amber-500 mb-2">PLATFORM SAAS</div>
+              <a
+                href="/super-admin"
+                className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-all"
+              >
+                <Sparkles size={16} className="text-amber-400" />
+                <span>Super Admin Portal</span>
+              </a>
+            </div>
+          )}
         </nav>
 
-        {/* User + logout */}
-        <div className="px-6 py-6 border-t border-gray-100 bg-gray-50/50">
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="w-10 h-10 bg-[#171A17] rounded-xl flex items-center justify-center text-white text-sm font-bold flex-shrink-0 shadow-inner">
+        {/* User Footer */}
+        <div className="px-6 py-5 bg-[#0F1219] flex justify-between items-center gap-3 mt-auto border-t border-gray-800">
+          <div className="flex items-center space-x-3 min-w-0 flex-1">
+            <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-inner flex-shrink-0">
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-gray-900 text-sm font-bold truncate">{user?.full_name ?? user?.email}</div>
-              <div className="text-[#2C6E35] text-[10px] uppercase tracking-widest font-bold truncate">{user?.role}</div>
+              <div className="text-white text-xs font-bold truncate">{user?.full_name ?? 'UniEx Admin'}</div>
+              <div className="text-gray-500 text-[10px] font-medium truncate">{roleTitle}</div>
             </div>
           </div>
-          <button onClick={logout} className="w-full flex items-center justify-center space-x-2 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold uppercase tracking-widest py-3 rounded-xl transition-colors border border-gray-200 shadow-sm">
-            <LogOut size={14} />
-            <span>Sign Out</span>
+          <button onClick={logout} aria-label="Log out" className="text-gray-500 hover:text-white transition-colors flex-shrink-0">
+            <LogOut size={16} />
           </button>
         </div>
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0 bg-gray-50/80">
-        {/* Top bar */}
-        <header className="bg-white border-b border-gray-200 shadow-sm px-6 lg:px-10 py-5 flex items-center justify-between sticky top-0 z-20">
-          <div className="flex items-center space-x-4">
-            <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-500 hover:text-[#171A17] transition-colors bg-gray-50 p-2 rounded-xl">
-              <Menu size={24} />
-            </button>
-            <div>
-              <h1 className="text-2xl font-bold text-[#171A17] tracking-tight">
-                {ALL_NAV_ITEMS.find((n) => n.id === activeSection)?.label}
-              </h1>
-              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest hidden sm:block mt-1">UniEx Secure Portal</p>
-            </div>
+      <div className="flex-1 flex flex-col min-w-0 w-full">
+        
+        {/* Header */}
+        <header className="bg-white border-b border-gray-200 px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-sm gap-2">
+          <div className="flex items-center space-x-3 sm:space-x-4 flex-1 min-w-0">
+             <button
+               onClick={() => setNavOpen(true)}
+               aria-label="Open navigation"
+               className="lg:hidden p-2 -ml-2 text-gray-500 hover:text-gray-900 transition-colors flex-shrink-0"
+             >
+               <Menu size={20} />
+             </button>
+             <div className="font-bold text-[#171A17] text-lg lg:w-48 flex-shrink-0 truncate">
+               {NAV_CATEGORIES.flatMap(c => c.items).find(i => i.id === activeSection)?.label}
+             </div>
+             
+             {/* Search */}
+             <form
+               className="relative max-w-md w-full hidden sm:block sm:ml-4"
+               onSubmit={(e) => {
+                 e.preventDefault();
+                 const q = searchInput.trim();
+                 if (!q) return;
+                 setTrackQuery(q);
+                 setActiveSection('tracking');
+               }}
+             >
+               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
+               <input
+                 type="text"
+                 value={searchInput}
+                 onChange={(e) => setSearchInput(e.target.value)}
+                 placeholder="Search AWB, Booking #, Phone or Receiver..."
+                 aria-label="Track by AWB or booking number"
+                 className="w-full pl-10 pr-4 py-2 bg-[#F4F6F8] border border-transparent rounded-xl text-sm font-medium focus:bg-white focus:border-blue-500 outline-none transition-all"
+               />
+             </form>
           </div>
-          <div className="flex items-center space-x-3">
-            <div className="hidden sm:block text-right">
-              <div className="text-sm font-medium text-gray-700">{user?.full_name ?? user?.email}</div>
-              <div className="text-xs text-gray-400 capitalize">{roleTitle}</div>
-            </div>
-            <div className="w-9 h-9 bg-[#2C6E35] rounded-full flex items-center justify-center text-white text-sm font-bold">
-              {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
-            </div>
+
+          <div className="flex items-center space-x-4">
+             {/* Top tags */}
+             <div className="hidden xl:flex items-center space-x-3">
+               <div className="flex items-center space-x-2 bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-blue-100">
+                 <Package size={14} />
+                 <span>Total {stats ? stats.total_shipments : '—'}</span>
+               </div>
+               <div className="flex items-center space-x-2 bg-orange-50 text-orange-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-orange-100">
+                 <Package size={14} />
+                 <span>Pending {stats ? stats.pending_count : '—'}</span>
+               </div>
+               <div className="flex items-center space-x-2 bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-green-100">
+                 <Package size={14} />
+                 <span>Revenue {stats ? `₹${(stats.total_revenue / 1000).toFixed(1)}k` : '—'}</span>
+               </div>
+             </div>
+             
+             <div className="w-px h-6 bg-gray-200 mx-2"></div>
+             
+             <button className="text-gray-500 hover:text-gray-900 transition-colors">
+               <Bell size={20} />
+             </button>
           </div>
         </header>
 
         {/* Page content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-auto">
-          {activeSection === 'dashboard' && <DashboardSection userRole={user?.role ?? ''} />}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
+          {/* CRM Sections */}
+          {activeSection === 'crm_dashboard' && (
+            <CrmDashboardSection
+              onNavigate={(sec) => setActiveSection(sec === 'pipeline' ? 'crm_pipeline' : 'crm_leads')}
+              onOpenNewLead={() => setActiveSection('crm_leads')}
+              onOpenNewFollowup={() => setActiveSection('crm_followups')}
+              onOpenNewQuote={() => setActiveSection('crm_quotes')}
+            />
+          )}
+          {activeSection === 'crm_leads' && (
+            <LeadsSection
+              onOpenCreateQuote={() => setActiveSection('crm_quotes')}
+              onOpenCreateFollowup={() => setActiveSection('crm_followups')}
+            />
+          )}
+          {activeSection === 'crm_pipeline' && <PipelineSection />}
+          {activeSection === 'crm_followups' && <FollowupsSection />}
+          {activeSection === 'crm_tasks' && <TasksSection />}
+          {activeSection === 'crm_quotes' && <QuotationsSection />}
+          {activeSection === 'crm_reports' && <CrmReportsSection />}
+
+          {/* Operations & System Sections */}
+          {activeSection === 'dashboard' && <DashboardSection />}
           {activeSection === 'shipments' && <ShipmentsSection userRole={user?.role ?? ''} />}
-          {activeSection === 'staff' && accessibleSections.includes('staff') && <StaffSection />}
           {activeSection === 'pickup' && <PickupSection />}
+          {activeSection === 'day_end_report' && <DayEndReportSection />}
+          {activeSection === 'kyc' && <KYCSection />}
+          {activeSection === 'support' && <SupportSection />}
+          {activeSection === 'pricing' && <PricingAdminSection />}
+          {activeSection === 'coupons' && <CouponsAdminSection />}
+          {activeSection === 'staff' && <StaffSection />}
           {activeSection === 'reports' && <ReportsSection />}
           {activeSection === 'customers' && <CustomersSection />}
+          {/* Placeholders for others */}
+          {activeSection === 'create_booking' && <CreateBookingSection />}
+          {activeSection === 'tracking' && <TrackingSection initialQuery={trackQuery} />}
+          {activeSection === 'ops_console' && <OpsConsoleSection />}
+          {activeSection === 'rate_calculator' && <RateCalculatorSection />}
+          {activeSection === 'invoices' && <InvoicesSection />}
+          {activeSection === 'payments' && <PaymentsSection />}
+          {activeSection === 'sender_master' && <SenderMasterSection />}
+          {activeSection === 'receiver_master' && <ReceiverMasterSection />}
+          {activeSection === 'settings' && <SettingsSection />}
         </main>
       </div>
     </div>

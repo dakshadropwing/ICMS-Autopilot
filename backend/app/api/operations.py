@@ -1,39 +1,117 @@
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+import datetime
 from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_role
 from app.models.shipment import Shipment
 from app.models.user import User
 from app.schemas.shipment import ShipmentAdminOut
+from app.services.shipment_service import resolve_shipment
 
 router = APIRouter(prefix="/operations", tags=["operations"])
 
-OPS_ROLES = ("superadmin", "operations")
+FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
+OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations")
+
+
+def _to_admin_out(s: Shipment) -> ShipmentAdminOut:
+    data = ShipmentAdminOut.model_validate(s)
+    if s.customer:
+        data.user_email = s.customer.email
+    if s.assigned_rider:
+        data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
+    return data
 
 
 @router.get("/shipments", response_model=List[ShipmentAdminOut])
 def list_shipments_ops(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
-    status: Optional[str] = Query(default=None),
+    status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*OPS_ROLES)),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
 ):
-    """Return all shipments (paginated) with optional status filter. Accessible to operations and superadmin roles."""
+    """Return all shipments with support for multi-status comma-separated filtering."""
     q = db.query(Shipment)
     if status:
-        q = q.filter(Shipment.status == status)
+        values = [s.strip() for s in status.split(",") if s.strip()]
+        if len(values) == 1:
+            q = q.filter(Shipment.status == values[0])
+        elif len(values) > 1:
+            q = q.filter(Shipment.status.in_(values))
+
     shipments = (
         q.order_by(Shipment.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
     )
-    results = []
-    for s in shipments:
-        data = ShipmentAdminOut.model_validate(s)
-        if s.customer:
-            data.user_email = s.customer.email
-        results.append(data)
-    return results
+    return [_to_admin_out(s) for s in shipments]
+
+
+@router.get("/my-shipments", response_model=List[ShipmentAdminOut])
+def list_my_shipments(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    status: Optional[str] = Query(default=None, description="Comma-separated status values"),
+    pickup_date: Optional[datetime.date] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Return shipments assigned to the current rider."""
+    q = db.query(Shipment)
+    if current_user.role in ("driver", "pickup_executive"):
+        q = q.filter(Shipment.assigned_rider_id == current_user.id)
+    elif current_user.role in OPS_ROLES and current_user.id:
+        q = q.filter(Shipment.assigned_rider_id == current_user.id)
+
+    if status:
+        values = [s.strip() for s in status.split(",") if s.strip()]
+        if len(values) == 1:
+            q = q.filter(Shipment.status == values[0])
+        elif len(values) > 1:
+            q = q.filter(Shipment.status.in_(values))
+
+    if pickup_date:
+        p_str = pickup_date.strftime("%Y-%m-%d")
+        q = q.filter(Shipment.pickup_date == p_str)
+
+    shipments = (
+        q.order_by(Shipment.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    return [_to_admin_out(s) for s in shipments]
+
+
+@router.get("/shipments/lookup", response_model=ShipmentAdminOut)
+def lookup_shipment_ops(
+    awb: Optional[str] = Query(default=None),
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Operations / Rider lookup endpoint by AWB or Booking Number."""
+    needle = (awb or booking_number or "").strip()
+    if not needle:
+        raise HTTPException(status_code=400, detail="Must provide awb or booking_number query param.")
+
+    shipment = resolve_shipment(db, needle)
+    if not shipment:
+        raise HTTPException(status_code=404, detail=f"Shipment '{needle}' not found.")
+    return _to_admin_out(shipment)
+
+
+@router.get("/shipments/{shipment_id}", response_model=ShipmentAdminOut)
+def get_shipment_ops(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Operations / Rider single shipment detail fetch."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    return _to_admin_out(shipment)

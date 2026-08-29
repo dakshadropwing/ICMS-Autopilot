@@ -100,10 +100,20 @@ Last updated: 2026-08-25
 |---|---|---|
 | Dashboard | all admin roles | /api/admin/reports/overview (with stats fallback) |
 | Shipments | superadmin, operations | /api/admin/shipments (SA) / /api/operations/shipments (ops) |
-| Staff Management | superadmin only | /api/admin/users GET/POST/PATCH |
 | Pickup Management | superadmin, operations | /api/admin/shipments/pending-pickups + assign-pickup |
+| KYC Reviews | superadmin, operations | /api/kyc/admin/all + /api/kyc/admin/{id} (approve/reject) |
+| Support Desk | superadmin, operations, crm | /api/support/admin/all + /api/support/admin/{id}/status + replies |
+| Staff Management | superadmin only | /api/admin/users GET/POST/PATCH |
 | Reports | superadmin, finance | /api/admin/reports/overview + reports/shipments |
 | Customers | superadmin, crm | /api/admin/users (customer filter) |
+
+### Customer Portal Modules (`/dashboard`)
+- [x] My Shipments tab with live status, search, and detail links
+- [x] Saved Addresses CRUD (Home/Office/Warehouse labels, default toggle)
+- [x] KYC Verification Hub (Passport, Aadhaar, PAN, DL, GST/IEC with status badge & rejection notes)
+- [x] Support & Helpdesk (Ticket creation with category/priority and interactive chat thread)
+- [x] Shipment Detail Actions (AWB Label PDF download, Commercial Invoice PDF download, Tax Receipt)
+- [x] Booking Wizard 1-click address autofill from saved addresses
 
 ### UI/UX Polish
 - [x] WhatsApp floating button on every page (bottom-right, `#25D366`)

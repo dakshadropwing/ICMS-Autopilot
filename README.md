@@ -1,317 +1,351 @@
 # UniEx ICMS — International Courier Management System
 
-> Full-stack platform for UniEx International Courier & Freight Services Pvt Ltd, Chennai.  
-> Customers book international shipments, track live status, and manage their history.  
-> Staff manage shipments, pickups, and reports through a role-based admin panel.
+> Enterprise-grade full-stack platform for **UniEx International Courier & Freight Services Pvt Ltd, Chennai**.  
+> Automating end-to-end international courier operations: real-time rate engine quotes, 3-step online booking, Razorpay checkout, automated AWB & commercial invoice PDF generation, carrier linehaul management, 6-point compliance release gates, real-time public tracking, pickup executive field workflows, customer KYC verification, support ticket desks, and automated P&L margin reconciliation.
 
 ---
 
-## Live Stack
+## 🏗️ Architecture & Technology Stack
 
-| Layer | Tech | Port |
-|---|---|---|
-| Frontend | Next.js 16.3 · React 19 · TypeScript · Tailwind CSS 4 | 3000 |
-| Backend | FastAPI · SQLAlchemy ORM · SQLite (dev) | 8081 |
-| Auth | JWT via `python-jose` · bcrypt direct (no passlib) | — |
+| Layer | Technology | Default Port | Description |
+|---|---|---|---|
+| **Frontend** | Next.js 16.3 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Framer Motion | `3000` | High-performance responsive web application & portals |
+| **Backend** | FastAPI (Python 3.11+) · Pydantic v2 · SQLAlchemy ORM · ReportLab | `8000` (or `8081`) | Async RESTful API with automated docs (`/docs`) |
+| **Database** | PostgreSQL 16 (Production) / SQLite 3 (Development Fallback) | `15432` / `5432` | Relational storage with Alembic migrations |
+| **Payments** | Razorpay SDK (`rzp_test_...`) | Cloud | Online payment gateway with HMAC-SHA256 signature validation |
+| **PDF Engine** | ReportLab | Native | Streamed A6 landscape AWB barcode labels and A4 customs invoices |
+| **Messaging** | 2Factor.in (Primary SMS) · MSG91 (Fallback) · Twilio (WhatsApp) | Cloud | Multi-channel SMS and WhatsApp milestone notifications |
+| **Auth & Security** | JWT (`python-jose`) · Direct bcrypt · HTTPBearer / Query Token fallback | — | Role-Based Access Control (RBAC) across 7 personas |
 
 ---
 
-## Quick Start
+## 🚀 Quick Start Guide
 
-### 1 — Backend
+### 1. Prerequisites
+- **Python**: 3.11 or newer
+- **Node.js**: 18.x or newer (npm 9+)
+- **Git**: Installed
 
+### 2. Backend Setup
 ```bash
 cd backend
 
-# Create virtual environment
+# 1. Create and activate Python virtual environment
 python -m venv venv
 venv\Scripts\activate          # Windows
 # source venv/bin/activate     # Mac/Linux
 
-# Install dependencies
+# 2. Install dependencies
 pip install -r requirements.txt
 
-# Copy env file
-copy .env.example .env         # Windows
-# cp .env.example .env         # Mac/Linux
+# 3. Configure environment
+copy .env.example .env         # Windows (.env with RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET)
 
-# Start the server (auto-creates icms.db on first run)
-uvicorn app.main:app --port 8081 --reload
+# 4. Sync tables and seed lane rate cards
+python sync_sqlite.py          # Creates schema
+python import_rate_cards.py    # Imports 9 destination lanes & 44 country rates
+
+# 5. Start the backend server
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
+* Backend API: **http://localhost:8000**
+* Interactive API Documentation (Swagger): **http://localhost:8000/docs**
 
-Backend runs at **http://localhost:8081**  
-Interactive API docs: **http://localhost:8081/docs**
+---
 
-### 2 — Frontend
-
+### 3. Frontend Setup
 ```bash
 cd frontend
 
-# Install dependencies
+# 1. Install dependencies
 npm install
 
-# Copy env file
-copy .env.example .env.local   # Windows
-# cp .env.example .env.local   # Mac/Linux
+# 2. Configure environment
+copy .env.example .env.local   # Windows (NEXT_PUBLIC_API_URL=http://localhost:8000)
 
-# Start dev server
+# 3. Start Next.js Turbopack dev server
 npm run dev
 ```
+* Web Application: **http://localhost:3000**
 
-Frontend runs at **http://localhost:3000**
+---
 
-### 3 — Seed a superadmin account
-
+### 4. Seed Demo Accounts
 ```bash
 cd backend
-python -c "
-import bcrypt
-from app.database import SessionLocal, Base, engine
-from app.models.user import User
-Base.metadata.create_all(bind=engine)
-db = SessionLocal()
-hashed = bcrypt.hashpw(b'admin123', bcrypt.gensalt()).decode()
-u = User(email='admin@uniex.in', hashed_password=hashed, full_name='Super Admin', role='superadmin', is_active=True, is_verified=True)
-db.add(u); db.commit()
-print('Superadmin created: admin@uniex.in / admin123')
-"
+python seed_demo_data.py
 ```
+Pre-seeded demo accounts (Password for all: `admin123456`):
+- **Super Admin**: `superadmin@uniex.in` $\rightarrow$ Accesses `/superadmin`
+- **Admin**: `admin@uniex.in` $\rightarrow$ Accesses `/admin-pickup-executive`
+- **Pickup Executive**: `pickup1@uniex.in` $\rightarrow$ Accesses `/admin-pickup-executive`
+- **Customer**: `jebakumar45@gmail.com` $\rightarrow$ Accesses `/customer`
 
-Then log in at `http://localhost:3000/login` → navbar shows **Admin Panel**.
+Log in at **http://localhost:3000/login** to automatically route to your persona's portal.
 
 ---
 
-## Project Structure
+### 5. Run the Test Suite
+```bash
+cd backend && python -m pytest tests/ -q
+```
+Each test gets its own throwaway SQLite database built from the real Alembic
+migrations, so the suite also proves the migration chain works.
+`tests/test_e2e_workflow.py` drives the whole lifecycle **over HTTP as each
+persona** — rate, book, pay, AWB, ops pipeline, run sheet, cash OTP, POD, NDR,
+release gate, day-end report — and asserts RBAC on every field endpoint.
+
+> `test_pricing.py` and `test_security.py` **skip** (39 tests) unless the
+> "EX MUM" rate workbook is present locally. `test_e2e_workflow.py` seeds its own
+> deterministic lane and always runs.
+
+### 6. Run the Narrated Lifecycle Demo
+```bash
+cd backend && DATABASE_URL="sqlite:///./demo.db" python demo_e2e_flow.py
+```
+*Prints a live test booking (`#ICMS-...`), allocates an AWB, creates a Razorpay
+order, renders both PDFs, records 11 milestones and computes the P&L margin.*
+
+> This calls the **service layer directly** — no routing, request validation or
+> RBAC is exercised, and its "POD VERIFICATION" step only counts tracking events:
+> it sets `status = "delivered"` by hand rather than calling the POD endpoint.
+> Use it as a readable walkthrough; use the test suite for verification.
+> **Set `DATABASE_URL`** or it writes into whatever database is configured.
+
+---
+
+## 🔄 The 9-Stage End-to-End Workflow
+
+```mermaid
+flowchart LR
+    A[1. Rate Engine] --> B[2. Booking & Pickup]
+    B --> C[3. Razorpay Payment]
+    C --> D[4. Auto AWB & Invoices]
+    D --> E[5. Carrier Operations]
+    E --> F[6. Live Tracking]
+    F --> G[7. Delivery & POD]
+    G --> H[8. Financial P&L]
+```
+
+### Stage 1: Rate Engine & Price Protection
+- **Volumetric Divisor Formula**:
+  $$\text{Volumetric Weight (kg)} = \frac{\text{Length (cm)} \times \text{Width (cm)} \times \text{Height (cm)}}{5000}$$
+- **Chargeable Weight**:
+  $$\text{Chargeable Weight} = \max(\text{Actual Weight}, \text{Volumetric Weight})$$
+- **Protected Price Rule**:
+  $$\text{Protected Price} = \max(\text{Base} + 22\%, \text{Base} + ₹1200, \text{Base} + ₹150 \times \text{Chargeable KG})$$
+- **Tax Calculation**:
+  $$\text{Subtotal} = \text{Base Freight} + \text{Fuel Surcharge (18\%)}, \quad \text{Total Payable} = \text{Subtotal} + \text{GST (18\%)}$$
+
+### Stage 2: Booking & Scheduled Pickup Automation
+- 3-step booking wizard (`/book`) with address quick-fill from saved customer addresses.
+- Assigns morning (`9 AM–12 PM`), afternoon (`12 PM–3 PM`), or evening (`3 PM–6 PM`) pickup time slots.
+- Generates unique tracking identifier format: `ICMS-YYYYMMDD-XXXX`.
+
+### Stage 3: Razorpay Payment Gateway
+- Live test mode checkout integration supporting UPI (GPay, PhonePe, Paytm), Cards, and NetBanking.
+- Server-side cryptographic HMAC-SHA256 signature verification (`POST /api/payments/verify`).
+- Transaction and Reference ID auditing recorded in database and visible in Admin → Payments.
+
+### Stage 4: Automated AWB & Commercial Customs Invoices (ReportLab PDF)
+- **AWB Label PDF** (`GET /api/documents/shipments/{id}/awb`): A6 landscape label with barcode reference, shipper/consignee routing codes, carrier details, and chargeable weight.
+- **Commercial Customs Invoice PDF** (`GET /api/documents/shipments/{id}/invoice`): A4 portrait commercial customs invoice detailing line items, declared values, HS codes, freight subtotal, fuel surcharge, GST breakdown, and legal declarations.
+
+### Stage 5: Operations Pipeline & Carrier Linehaul
+11-stage state machine:
+1. `booked` $\rightarrow$ Booking confirmed.
+2. `pickup_assigned` $\rightarrow$ Field rider assigned.
+3. `picked_up` $\rightarrow$ Package collected from sender.
+4. `received_hub` $\rightarrow$ Inward scan at Chennai central operations hub.
+5. `weight_verified` $\rightarrow$ Physical re-weigh & certified volumetric measurement.
+6. `awb_generated` $\rightarrow$ Barcode label applied.
+7. `vendor_allocated` $\rightarrow$ Carrier assigned (UPS / DHL / FedEx / Aramex / DPD).
+8. `dispatched` $\rightarrow$ Transferred to Airport Cargo Terminal (MAA).
+9. `in_transit` $\rightarrow$ International flight in transit.
+10. `customs_cleared` $\rightarrow$ Destination customs clearance completed.
+11. `out_for_delivery` $\rightarrow$ Last-mile courier dispatch.
+12. `delivered` $\rightarrow$ Consignment delivered to recipient.
+
+### Stage 6: Real-Time Tracking & Six-Point Release Gate
+- Public tracking timeline (`/track`) with recipient name masking for privacy protection (e.g. `Ra*** Ku***`).
+- Six-point release gate audit: Payment verification, Weight verification, Destination validation, Carrier assignment, Documents/KYC verification, and Exception hold checks.
+
+### Stage 7: Multi-Channel Notifications
+- **Email**: Automated HTML booking confirmations and delivery receipts via `email_service.py`.
+- **SMS & WhatsApp**: Automated OTP and milestone departure/delivery alerts via `notification_service.py`.
+
+### Stage 8: Delivery Confirmation, Proof of Delivery (POD) & NDR Handling
+- **Proof of Delivery (POD)**: Capture receiver name, relationship, digital signature, and delivery timestamp (`POST /api/shipments/{id}/pod`).
+- **Non-Delivery Reports (NDR)**: Log exception reasons (`consignee_unavailable`, `address_incorrect`, `premises_closed`, `cash_not_ready`) and trigger automated rescheduling workflows (`POST /api/shipments/{id}/ndr`).
+
+### Stage 9: Financial Settlement, Carrier Cost Reconciliation & P&L
+- Real-time margin audit:
+  $$\text{Net Revenue} = \text{Customer Price} - \text{GST (18\%)}$$
+  $$\text{Gross Profit} = \text{Net Revenue} - \text{Carrier Linehaul Cost}$$
+  $$\text{Gross Margin \%} = \frac{\text{Gross Profit}}{\text{Net Revenue}} \times 100 \quad (\text{Target } > 22\%)$$
+
+---
+
+## 🛵 Delivery Executive Portal (`/delivery`)
+
+Mobile-first field portal for `pickup_executive` and `driver` roles. Signing in
+with either role routes straight to `/delivery`; `operations` and `superadmin`
+may also open it to see exactly what riders see.
+
+- **Route Run Sheet**: Three tabs — Pickups, Hub Handover, Deliveries — with
+  one-tap call, WhatsApp and Google Maps per job. Contact details flip to the
+  consignee on the delivery leg.
+- **Cash-on-Pickup OTP Verification**: `POST /api/shipments/{id}/verify-cash-otp`.
+  An uncollected cash booking **blocks** "Mark picked up" until the money is
+  taken, so cash cannot enter the network unaccounted (spec 7.3).
+- **Proof of Delivery**: Receiver name/phone/relationship, drawn signature,
+  camera photo and a GPS fix. Location is best-effort — a device that refuses
+  permission records `FALLBACK_MANUAL` and delivery is never blocked.
+- **On-site NDR Exception Logging**: The eight reasons and six actions from
+  spec 5.7. A failed *pickup* stays on the pickup leg; only a shipment that was
+  actually collected moves to the delivery leg.
+- **Central Hub Handover**: Inward scan on return to the hub (`received_hub`).
+
+> **Run sheet scope.** `shipments` has no `assigned_executive_id` column, so the
+> run sheet is **branch-wide** — every field user sees the same shared pool.
+> Per-rider filtering requires that column first. Cash *collected* is per-rider
+> (`CashTransaction.collector_id`).
+
+---
+
+## 👥 Role-Based Access Control (RBAC) Suite
+
+| User Role | Subdirectory / Route | Accessible Pages & Features |
+| :--- | :--- | :--- |
+| **`superadmin`** | `/superadmin` | Platform Control Tower: tenant management, system health, audit logs, global integrations. |
+| **`admin`** | `/admin-pickup-executive` | Operations Console: AWB tracking, shipment list, pricing overrides, customer support. |
+| **`pickup_executive`** | `/admin-pickup-executive` | Field Executive Portal: Pickup Run Sheet, door-step collection status updates. |
+| **`customer`** | `/customer` | Customer Portal: Rate estimator, parcel booking wizard, live tracking, invoice downloads. |
+
+---
+
+## 📂 Project Directory Structure
 
 ```
-uniex.in/
-├── frontend/                   Next.js app (App Router)
+Uniex/
+├── frontend/                     Next.js App Router Frontend
 │   └── src/
-│       ├── app/                Pages
-│       │   ├── page.tsx           / — Homepage rate calculator
-│       │   ├── customise/         /customise — Shipment options
-│       │   ├── book/              /book — 3-step booking wizard
-│       │   ├── confirmation/      /confirmation — Booking confirmed
-│       │   ├── track/             /track — Public tracking
-│       │   ├── dashboard/         /dashboard — Customer shipments
-│       │   │   └── shipments/[id]/   — Shipment detail + receipt link
-│       │   ├── admin/             /admin — RBAC admin panel
-│       │   ├── faq/               /faq — FAQ accordion
-│       │   ├── profile/           /profile — Edit name/phone/password
-│       │   ├── receipt/           /receipt — Tax invoice / PDF
-│       │   ├── about/             /about
-│       │   ├── services/          /services
-│       │   ├── contact/           /contact
-│       │   ├── login/             /login
-│       │   └── register/          /register
-│       ├── components/
-│       │   └── NavbarClient.tsx   Global navbar (topbar + mobile hamburger)
-│       ├── contexts/
-│       │   └── AuthContext.tsx    JWT auth state (isLoggedIn, user, logout)
+│       ├── app/
+│       │   ├── page.tsx          / — Homepage with instant rate calculator
+│       │   ├── customise/        /customise — Packaging, insurance & courier options
+│       │   ├── book/             /book — 3-step booking wizard with live pricing
+│       │   ├── confirmation/     /confirmation — Booking confirmed page
+│       │   ├── pay/              /pay/[id] — Razorpay payment modal checkout
+│       │   ├── track/            /track — Public tracking timeline
+│       │   ├── customer/         /customer — Customer portal, rate estimator & active bookings
+│       │   ├── admin-pickup-executive/ /admin-pickup-executive — Admin & Pickup Executive console
+│       │   ├── superadmin/       /superadmin — Super Admin platform control tower
+│       │   ├── login/            /login — JWT authentication
+│       │   ├── register/         /register — Account creation with OTP verification
+│       │   ├── faq/              /faq — Searchable FAQ accordion
+│       │   └── countries/        /countries — 44 international destination lanes catalog
+│       ├── components/           Navbar, WhatsApp button, modals
+│       ├── contexts/             AuthContext (JWT session state)
 │       └── lib/
-│           └── api.ts             Typed API client (authApi, shipmentsApi, etc.)
+│           └── api.ts            Unified API client with error parsing & blob downloads
 │
-├── backend/                    FastAPI app
-│   └── app/
-│       ├── api/
-│       │   ├── auth.py            /api/auth — register, login, me, change-password
-│       │   ├── pricing.py         /api/pricing — calculate rates
-│       │   ├── shipments.py       /api/shipments — CRUD + status/AWB/tracking
-│       │   ├── tracking.py        /api/tracking — public tracking (stable)
-│       │   ├── users.py           /api/users — profile, addresses
-│       │   ├── admin.py           /api/admin — full admin RBAC endpoints
-│       │   ├── operations.py      /api/operations — ops-role shipment view
-│       │   └── router.py          Assembles all routers
-│       ├── models/                SQLAlchemy models (User, Shipment, TrackingEvent, Address)
-│       ├── schemas/               Pydantic v2 schemas
-│       ├── services/              Business logic (auth, shipment creation)
-│       └── core/
-│           ├── deps.py            get_current_user, require_role(*roles)
-│           ├── security.py        JWT encode/decode
-│           └── config.py          Settings (reads .env)
+├── backend/                      FastAPI Python Backend
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── auth.py           Authentication, registration, OTP send/verify, profile
+│   │   │   ├── pricing.py        Rate calculator & courier options
+│   │   │   ├── shipments.py      Shipment CRUD, status updates, tracking timeline
+│   │   │   ├── tracking.py       Public tracking by booking number
+│   │   │   ├── payments.py       Razorpay order creation & signature verification
+│   │   │   ├── documents.py      PDF streaming endpoints (AWB & Invoice)
+│   │   │   ├── fulfilment.py     POD, NDR exception logging & Cash-on-Pickup OTP
+│   │   │   ├── field.py          Delivery executive run sheet & day counters
+│   │   │   ├── kyc.py            Multipart KYC file uploads & compliance approval
+│   │   │   ├── support.py        Customer support tickets & staff response threads
+│   │   │   ├── coupons.py        Promo code validation & redemption engine
+│   │   │   └── admin.py          Staff management, stats, pickup assignment
+│   │   ├── core/                 Security, JWT config, dependency injection, IST day boundaries
+│   │   ├── models/               SQLAlchemy ORM models
+│   │   ├── schemas/              Pydantic v2 DTO schemas
+│   │   └── services/             Pricing engine, Document PDF service, Payment service, Notifications
+│   ├── import_rate_cards.py      Seeder for 9 destination lanes & 44 country rate slabs
+│   ├── demo_e2e_flow.py          Narrated demo of the lifecycle (service layer, not HTTP)
+│   ├── tests/
+│   │   └── test_e2e_workflow.py  E2E lifecycle over HTTP incl. field portal & RBAC
+│   └── sync_sqlite.py            Schema migration & column synchronizer for SQLite
 │
-├── content/                    Project memory (read first before coding)
-│   ├── project_context.md
-│   ├── current_state.md
-│   ├── checklist.md
-│   ├── completed_tasks.md
-│   └── api_endpoints.md
-│
-├── prd.pdf / prd.txt           Product Requirements Document
-├── ICMS_10Day_Sprint_Plan.docx Sprint plan
-├── docker-compose.yml          PostgreSQL + Redis for production
-└── .well-known/                Domain/SSL verification
+├── README.md                     Full project technical and operational documentation
+└── docker-compose.yml            Docker configuration for PostgreSQL and Redis
 ```
 
 ---
 
-## Environment Variables
+## 📡 API Endpoint Reference
 
-### `frontend/.env.local`
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8081
-```
+### 🔐 Authentication & Profile (`/api/auth`)
+- `POST /api/auth/register`: Create new customer account.
+- `POST /api/auth/login`: Authenticate and receive JWT bearer token.
+- `POST /api/auth/otp/send`: Trigger 6-digit SMS/WhatsApp verification OTP.
+- `POST /api/auth/otp/verify`: Validate OTP and mark account verified.
+- `GET /api/auth/me`: Fetch current user session profile.
 
-### `backend/.env`
-```env
-SECRET_KEY=your-random-secret-key-here
-DATABASE_URL=sqlite:///./icms.db
-```
+### 💰 Pricing & Rates (`/api/pricing`)
+- `POST /api/pricing/calculate`: Compute volumetric/chargeable weight and rates across carriers.
 
-> For production swap `DATABASE_URL` to `postgresql://user:pass@host/db`
+### 📦 Shipments & Tracking (`/api/shipments`, `/api/tracking`)
+- `POST /api/shipments`: Create new international courier booking.
+- `GET /api/shipments`: List customer's own shipments.
+- `GET /api/tracking/{bookingNumber}`: Public tracking timeline with masked privacy.
+- `PATCH /api/shipments/{id}/status`: Transition shipment status and append milestone event.
+- `POST /api/shipments/{id}/tracking`: Append custom tracking checkpoint event.
 
----
+### 💳 Payments (`/api/payments`)
+- `POST /api/payments/create-order`: Generate Razorpay order ID for checkout.
+- `POST /api/payments/verify`: Cryptographically verify Razorpay HMAC-SHA256 signature.
 
-## All Pages
+### 📄 Documents & Invoices (`/api/documents`)
+- `GET /api/documents/shipments/{id}/awb`: Download A6 landscape AWB barcode label PDF.
+- `GET /api/documents/shipments/{id}/invoice`: Download A4 portrait Commercial Customs Invoice PDF.
+- `POST /api/kyc/upload`: Upload multipart identity/business verification documents.
 
-| Route | Access | Description |
-|---|---|---|
-| `/` | Public | Homepage with rate calculator (DHL/FedEx/UPS/Aramex) |
-| `/customise` | Public | Weight, packaging, insurance options |
-| `/book` | Auth required | 3-step booking: Sender → Receiver → Payment |
-| `/confirmation` | Auth required | Booking confirmed, WhatsApp link |
-| `/track` | Public | Search by booking number, live status |
-| `/faq` | Public | 18 FAQs, search + category filter |
-| `/about` | Public | Company story, stats, teams |
-| `/services` | Public | 4 service types |
-| `/contact` | Public | Contact form + WhatsApp |
-| `/login` | Public | JWT login |
-| `/register` | Public | Account registration |
-| `/dashboard` | Auth required | Customer shipment list |
-| `/dashboard/shipments/[id]` | Auth required | Shipment detail + tracking timeline |
-| `/profile` | Auth required | Edit name/phone, change password |
-| `/receipt` | Auth required | Tax invoice with GST breakdown |
-| `/admin` | Staff only | Role-based admin panel (see below) |
+### 🚚 Fulfillment, POD & Cash (`/api/shipments`)
+- `POST /api/shipments/{id}/cash-otp`: **Operations** issues the confirmation code to the *customer*. The rider must obtain it from them — it is never shown in the rider app.
+- `POST /api/shipments/{id}/verify-cash-otp`: Verify customer cash OTP and record collected cash.
+- `POST /api/shipments/{id}/ndr`: Log a failed attempt — eight reasons, six actions (spec 5.7).
+- `POST /api/shipments/{id}/pod`: Record proof of delivery with receiver signature, GPS and timestamp. Write-once; a second POST returns `409`.
+- `GET /api/shipments/{id}/release-gate`: Six-condition release status.
 
----
+### 🛵 Field Executive Run Sheet (`/api/field`)
+Roles: `pickup_executive`, `driver`, `operations`, `superadmin`.
+- `GET /api/field/run-sheet`: Branch-wide jobs bucketed into `pickups`, `handovers` and `deliveries`, each flattened with the contact details **for that leg**, cash status, POD status and NDR history.
+- `GET /api/field/summary`: Day counters — pending jobs, cash to collect, cash collected by the signed-in rider, delivered today, NDRs open.
 
-## Admin Panel — Role-Based Access
-
-Log in with a staff account → click **Admin Panel** in the navbar.
-
-| Role | Sections visible |
-|---|---|
-| `superadmin` | Dashboard · Shipments · Staff Management · Pickup · Reports · Customers |
-| `operations` | Dashboard · Shipments · Pickup Management |
-| `finance` | Dashboard · Reports |
-| `crm` | Dashboard · Customers |
-
-**Creating staff accounts** — log in as superadmin → Admin Panel → Staff → Add Staff.
+### 📊 Admin Reports (`/api/admin/reports`)
+- `GET /api/admin/reports/overview`: Dashboard KPIs, including `total_users` / `active_users`.
+- `GET /api/admin/reports/day-end?date=YYYY-MM-DD`: Summary for **one IST calendar day**. `total_bookings` / `total_revenue` count shipments *created* that day; `picked_up` / `in_transit` / `delivered` / `cancelled` / `ndr` count shipments that *entered* that status that day; plus `cash_collected` and `cash_unreconciled` for the daily cash reconciliation spec 7.3 requires.
 
 ---
 
-## User Roles
-
-| Role | Description |
-|---|---|
-| `customer` | Default. Can book and track own shipments only |
-| `superadmin` | Full access to all admin endpoints |
-| `operations` | Can update shipment status, add tracking events, assign pickups |
-| `finance` | Can view revenue reports and analytics |
-| `crm` | Can view customer accounts |
-| `pickup_executive` | Field pickup staff (future) |
-| `driver` | Delivery driver (future) |
-| `vendor` | Partner vendor (future) |
-
----
-
-## API Overview
-
-All endpoints are prefixed with `/api/`. Interactive docs at `/docs` when backend is running.
-
-### Auth
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| POST | `/api/auth/register` | — | Register new account |
-| POST | `/api/auth/login` | — | Get JWT token |
-| GET | `/api/auth/me` | Bearer | Get current user |
-| POST | `/api/auth/change-password` | Bearer | Change own password |
-
-### Tracking (Public)
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/api/tracking/{booking_number}` | — | Live tracking (always stable) |
-
-### Shipments
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| POST | `/api/shipments` | Bearer | Create booking |
-| GET | `/api/shipments` | Bearer | Own shipments list |
-| PATCH | `/api/shipments/{id}/status` | ops/superadmin | Update status |
-| POST | `/api/shipments/{id}/tracking` | ops/superadmin | Add tracking event |
-| PATCH | `/api/shipments/{id}/awb` | ops/superadmin | Set AWB number |
-
-### Admin
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/api/admin/stats` | ops/finance/superadmin | Basic KPIs |
-| GET | `/api/admin/shipments` | superadmin | All shipments |
-| GET | `/api/admin/shipments/pending-pickups` | ops/superadmin | Pending pickups |
-| PATCH | `/api/admin/shipments/{id}/assign-pickup` | ops/superadmin | Assign executive |
-| GET | `/api/admin/users` | superadmin | All users |
-| POST | `/api/admin/users` | superadmin | Create staff account |
-| PATCH | `/api/admin/users/{id}` | superadmin | Update user |
-| GET | `/api/admin/reports/overview` | finance/superadmin | Revenue KPIs |
-| GET | `/api/admin/reports/shipments` | finance/superadmin | Aggregates by country/courier |
-| GET | `/api/operations/shipments` | ops/superadmin | Shipments (ops view) |
-
----
-
-## Booking Number Format
-
-```
-ICMS-YYYYMMDD-XXXX
-Example: ICMS-20250825-4731
-```
-
----
-
-## Pricing Formula
-
-```
-chargeable_weight  = max(actual_weight, length × width × height ÷ 5000)
-base_rate          = chargeable_weight × per_kg_rate × zone_multiplier
-fuel_surcharge     = base_rate × 0.18
-subtotal           = base_rate + fuel_surcharge
-gst                = subtotal × 0.18
-total              = subtotal + gst
-```
-
----
-
-## Tech Notes
-
-- **bcrypt direct** — do NOT add passlib; bcrypt ≥ 4.0 breaks passlib
-- **CORS** — `allow_credentials=False` required when `allow_origins=["*"]`; JWT sent in `Authorization` header
-- **Tracking endpoint** — always use `/api/tracking/{booking_number}` (stable); `/api/shipments/track/` requires backend restart
-- **Port 8081** — 8000 was occupied by the old PHP server
-- **SQLite** — dev only; switch `DATABASE_URL` to PostgreSQL for production
-
----
-
-## Production (Docker)
+## 🐳 Production Deployment (Docker)
 
 ```bash
-# Start PostgreSQL + Redis
+# 1. Start PostgreSQL 16 & Redis
 docker-compose up -d
 
-# Update backend/.env
-DATABASE_URL=postgresql://icms_user:icms_password@localhost:5432/icms_db
+# 2. Run database migrations
+cd backend && alembic upgrade head
 
-# Build frontend
-cd frontend && npm run build
+# 3. Build optimized frontend production bundle
+cd ../frontend && npm run build
 
-# Run backend with production settings
-cd backend && uvicorn app.main:app --host 0.0.0.0 --port 8081 --workers 4
+# 4. Run backend with multi-worker Uvicorn
+cd ../backend && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
 ```
 
 ---
 
-## WhatsApp Support
+## 📞 Support & Business Contact
 
-All pages have a floating WhatsApp button → **+91 96008 79666**  
-Pre-filled messages include the booking number where applicable.
-
----
-
-*Built with Next.js 16 + FastAPI · UniEx International Courier & Freight Services Pvt Ltd, Chennai*
+- **Headquarters**: UniEx International Courier & Freight Services Pvt Ltd, Chennai, Tamil Nadu, India.
+- **WhatsApp Support**: **+91 96008 79666**
+- **Email**: `support@uniex.in` / `admin@uniex.in`

@@ -91,10 +91,10 @@ export default function PricingPage() {
       <section className="relative pt-24 pb-32 overflow-hidden bg-[#F9FBF9]">
         <div className="absolute inset-0 z-0">
           <Image
-            src="https://images.unsplash.com/photo-1586528116311-ad8ed7c83a77?w=1600&q=85&auto=format&fit=crop"
+            src="/images/uniex_hero_main_banner.png"
             alt="Logistics Warehouse Pricing"
             fill
-            className="object-cover object-center opacity-10 scale-105 blur-[2px]"
+            className="object-cover object-center opacity-15"
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#F9FBF9]/90 via-[#F9FBF9]/95 to-white" />
@@ -321,7 +321,7 @@ export default function PricingPage() {
                             </div>
                             
                             <Link
-                              href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}`}
+                              href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}&base_price=${opt.base_rate}&fuel=${opt.fuel_surcharge}&gst=${opt.gst}`}
                               className={`mt-5 block w-full text-center py-3.5 rounded-xl font-bold text-sm transition-all shadow-md ${isBest ? 'bg-[#2C6E35] text-white hover:bg-[#1A4A22] hover:shadow-lg' : 'bg-[#171A17] text-white hover:bg-gray-800'}`}
                             >
                               Book with {opt.courier_name} <ArrowRight size={16} strokeWidth={3} className="inline ml-1" />
