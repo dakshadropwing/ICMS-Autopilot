@@ -33,7 +33,7 @@ from app.services.cash_service import CASH_MODES
 
 router = APIRouter(prefix="/field", tags=["field"])
 
-FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver")
+FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
 
 # The pickup leg: awaiting collection from the sender. "confirmed" is the
 # legacy status written by admin assign-pickup, so it belongs here too.

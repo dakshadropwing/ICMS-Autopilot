@@ -11,8 +11,8 @@ from app.services.shipment_service import resolve_shipment
 
 router = APIRouter(prefix="/operations", tags=["operations"])
 
-FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver")
-OPS_ROLES = ("superadmin", "operations")
+FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
+OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations")
 
 
 def _to_admin_out(s: Shipment) -> ShipmentAdminOut:

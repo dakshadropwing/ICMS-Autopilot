@@ -28,14 +28,13 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 # The role column is free text and was never validated, so a typo (or a
 # deliberate value) could lock an account out of every endpoint silently.
 VALID_ROLES = {
-    "superadmin", "operations", "finance", "crm",
-    "pickup_executive", "driver", "vendor", "customer",
+    "superadmin", "admin", "pickup_executive", "customer", "operations", "driver"
 }
 
-ADMIN_ROLES = ("superadmin", "operations", "finance", "crm", "pickup_executive", "driver")
-OPS_ROLES = ("superadmin", "operations", "pickup_executive", "driver")
-FINANCE_ROLES = ("superadmin", "finance")
-STATS_ROLES = ("superadmin", "operations", "finance", "crm", "pickup_executive", "driver")
+ADMIN_ROLES = ("superadmin", "admin", "pickup_executive", "operations")
+OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations")
+FINANCE_ROLES = ("superadmin", "admin", "finance")
+STATS_ROLES = ("superadmin", "admin", "pickup_executive", "operations")
 
 
 # ---------------------------------------------------------------------------

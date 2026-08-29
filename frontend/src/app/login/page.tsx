@@ -47,13 +47,11 @@ export default function LoginPage() {
   useEffect(() => {
     if (!justLoggedIn.current || !user) return;
     if (user.role === 'superadmin') {
-      router.push('/super-admin');
-    } else if (['operations', 'finance', 'crm', 'admin'].includes(user.role)) {
-      router.push('/admin');
-    } else if (FIELD_ROLES.includes(user.role)) {
-      router.push('/delivery');
+      router.push('/superadmin');
+    } else if (['admin', 'pickup_executive', 'operations', 'driver', 'finance', 'crm'].includes(user.role)) {
+      router.push('/admin-pickup-executive');
     } else {
-      router.push('/dashboard');
+      router.push('/customer');
     }
   }, [user, router]);
 

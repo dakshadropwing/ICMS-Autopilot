@@ -33,13 +33,9 @@ DEFAULT_PASSWORD = "admin123456"
 
 STAFF_USERS = [
     {"email": "superadmin@uniex.in", "full_name": "Santhosh V (Super Admin)", "role": "superadmin", "phone": "+91 98765 00001"},
-    {"email": "operations@uniex.in", "full_name": "Arun Prakash (Ops Manager)", "role": "operations", "phone": "+91 98765 00002"},
-    {"email": "finance@uniex.in", "full_name": "Lakshmi Narayanan (Finance Lead)", "role": "finance", "phone": "+91 98765 00003"},
-    {"email": "crm@uniex.in", "full_name": "Priya Sharma (CRM Executive)", "role": "crm", "phone": "+91 98765 00004"},
-    {"email": "pickup1@uniex.in", "full_name": "Karthik Raja (Field Exec 1)", "role": "pickup_executive", "phone": "+91 98765 00005"},
-    {"email": "pickup2@uniex.in", "full_name": "Suresh Kumar (Field Exec 2)", "role": "pickup_executive", "phone": "+91 98765 00006"},
-    {"email": "driver1@uniex.in", "full_name": "Manojkumar R (Driver 1)", "role": "driver", "phone": "+91 98765 00007"},
-    {"email": "driver2@uniex.in", "full_name": "Vignesh S (Driver 2)", "role": "driver", "phone": "+91 98765 00008"},
+    {"email": "admin@uniex.in", "full_name": "Arun Prakash (Admin)", "role": "admin", "phone": "+91 98765 00002"},
+    {"email": "pickup1@uniex.in", "full_name": "Karthik Raja (Pickup Exec 1)", "role": "pickup_executive", "phone": "+91 98765 00005"},
+    {"email": "pickup2@uniex.in", "full_name": "Suresh Kumar (Pickup Exec 2)", "role": "pickup_executive", "phone": "+91 98765 00006"},
 ]
 
 CUSTOMER_USERS = [
@@ -322,11 +318,8 @@ def seed_database():
         print("=" * 60)
         print("Demo User Credentials (Password for all: admin123456):")
         print("  Super Admin:       superadmin@uniex.in")
-        print("  Operations:        operations@uniex.in")
-        print("  Finance:           finance@uniex.in")
-        print("  CRM:               crm@uniex.in")
+        print("  Admin:             admin@uniex.in")
         print("  Pickup Exec:       pickup1@uniex.in")
-        print("  Driver:            driver1@uniex.in")
         print("  Customer:          jebakumar45@gmail.com")
         print("=" * 60)
 

@@ -70,25 +70,18 @@ npm run dev
 
 ---
 
-### 4. Seed Superadmin Account
+### 4. Seed Demo Accounts
 ```bash
 cd backend
-python -c "
-import bcrypt
-from app.database import SessionLocal
-from app.models.user import User
-db = SessionLocal()
-if not db.query(User).filter(User.email == 'admin@uniex.in').first():
-    hashed = bcrypt.hashpw(b'admin123', bcrypt.gensalt()).decode()
-    u = User(email='admin@uniex.in', hashed_password=hashed, full_name='Super Admin', role='superadmin', is_active=True, is_verified=True)
-    db.add(u); db.commit()
-    print('Superadmin created: admin@uniex.in / admin123')
-else:
-    print('Admin account already exists.')
-db.close()
-"
+python seed_demo_data.py
 ```
-Log in at **http://localhost:3000/login** using `admin@uniex.in` / `admin123` to access the Admin & Operations Suite.
+Pre-seeded demo accounts (Password for all: `admin123456`):
+- **Super Admin**: `superadmin@uniex.in` $\rightarrow$ Accesses `/superadmin`
+- **Admin**: `admin@uniex.in` $\rightarrow$ Accesses `/admin-pickup-executive`
+- **Pickup Executive**: `pickup1@uniex.in` $\rightarrow$ Accesses `/admin-pickup-executive`
+- **Customer**: `jebakumar45@gmail.com` $\rightarrow$ Accesses `/customer`
+
+Log in at **http://localhost:3000/login** to automatically route to your persona's portal.
 
 ---
 
@@ -222,14 +215,12 @@ may also open it to see exactly what riders see.
 
 ## 👥 Role-Based Access Control (RBAC) Suite
 
-| User Role | Accessible Pages & Features |
-| :--- | :--- |
-| **`customer`** | Rate calculator, booking wizard (`/book`), shipment dashboard (`/dashboard`), KYC upload, invoice/AWB PDF download, support tickets. |
-| **`superadmin`** | Complete access: Ops Console, Shipments, Staff Management, Rate matrix overrides, Invoices, Financial reports, CRM. |
-| **`operations`** | Shipments status updates, AWB generation, Pickup management, Hub inward scan, Carrier allocations, Support tickets. |
-| **`finance`** | Razorpay transactions, Payment reference audit, Day-end cash reconciliation, Revenue & Margin reports. |
-| **`crm`** | Customer directory, KYC verification, Customer support ticket resolution. |
-| **`pickup_executive`** / **`driver`** | `/delivery` field portal: run sheet (pickup / handover / delivery), Cash OTP verification, On-site NDR logging, POD capture with signature + GPS. |
+| User Role | Subdirectory / Route | Accessible Pages & Features |
+| :--- | :--- | :--- |
+| **`superadmin`** | `/superadmin` | Platform Control Tower: tenant management, system health, audit logs, global integrations. |
+| **`admin`** | `/admin-pickup-executive` | Operations Console: AWB tracking, shipment list, pricing overrides, customer support. |
+| **`pickup_executive`** | `/admin-pickup-executive` | Field Executive Portal: Pickup Run Sheet, door-step collection status updates. |
+| **`customer`** | `/customer` | Customer Portal: Rate estimator, parcel booking wizard, live tracking, invoice downloads. |
 
 ---
 
@@ -246,11 +237,9 @@ Uniex/
 │       │   ├── confirmation/     /confirmation — Booking confirmed page
 │       │   ├── pay/              /pay/[id] — Razorpay payment modal checkout
 │       │   ├── track/            /track — Public tracking timeline
-│       │   ├── dashboard/        /dashboard — Customer shipments & KYC upload
-│       │   ├── admin/            /admin — Role-based operations & executive suite
-│       │   │   └── components/   Section components (Payments, Invoices, Tracking, etc.)
-│       │   ├── delivery/         /delivery — Mobile-first delivery executive portal
-│       │   │   └── components/   RunSheetSection, PodSheet, ExceptionSheet
+│       │   ├── customer/         /customer — Customer portal, rate estimator & active bookings
+│       │   ├── admin-pickup-executive/ /admin-pickup-executive — Admin & Pickup Executive console
+│       │   ├── superadmin/       /superadmin — Super Admin platform control tower
 │       │   ├── login/            /login — JWT authentication
 │       │   ├── register/         /register — Account creation with OTP verification
 │       │   ├── faq/              /faq — Searchable FAQ accordion

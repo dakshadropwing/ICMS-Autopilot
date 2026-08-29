@@ -22,7 +22,7 @@ class StaffCreate(BaseModel):
     password: str
     full_name: Optional[str] = None
     phone: Optional[str] = None
-    role: str  # operations, finance, crm, pickup_executive, driver, vendor, superadmin
+    role: str  # admin, pickup_executive, superadmin
 
 
 class StaffUpdate(BaseModel):
