@@ -27,6 +27,17 @@ function getToken(): string | null {
   return localStorage.getItem('icms_token');
 }
 
+export function isDevelopmentEnvironment(): boolean {
+  if (process.env.NODE_ENV === 'development') return true;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {}
@@ -45,23 +56,29 @@ async function request<T>(
   }
 
   const primaryBaseUrl = getApiBaseUrl();
+  const method = (options.method || 'GET').toUpperCase();
+  const isSafeMethod = method === 'GET';
+
   let res: Response;
   try {
     res = await fetch(`${primaryBaseUrl}${path}`, {
       ...options,
       headers,
     });
-  } catch (primaryErr) {
-    if (primaryBaseUrl !== 'http://localhost:8000') {
+  } catch (primaryErr: any) {
+    if (isSafeMethod && isDevelopmentEnvironment() && primaryBaseUrl !== 'http://localhost:8000') {
       try {
         res = await fetch(`http://localhost:8000${path}`, {
           ...options,
           headers,
         });
       } catch {
-        throw primaryErr;
+        throw new Error('Unable to connect to server. Please check your network connection or try again.');
       }
     } else {
+      if (primaryErr instanceof TypeError || primaryErr?.name === 'TypeError') {
+        throw new Error('Unable to connect to server. Please check your network connection or try again.');
+      }
       throw primaryErr;
     }
   }

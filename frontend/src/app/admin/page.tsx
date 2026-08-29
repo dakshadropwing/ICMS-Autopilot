@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { getApiBaseUrl, kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
+import { getApiBaseUrl, isDevelopmentEnvironment, kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
 import {
   LayoutDashboard,
   Package,
@@ -230,17 +230,23 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const primaryBaseUrl = getApiBaseUrl();
+  const method = (options.method || 'GET').toUpperCase();
+  const isSafeMethod = method === 'GET';
+
   let res: Response;
   try {
     res = await fetch(`${primaryBaseUrl}${path}`, { ...options, headers });
-  } catch (primaryErr) {
-    if (primaryBaseUrl !== 'http://localhost:8000') {
+  } catch (primaryErr: any) {
+    if (isSafeMethod && isDevelopmentEnvironment() && primaryBaseUrl !== 'http://localhost:8000') {
       try {
         res = await fetch(`http://localhost:8000${path}`, { ...options, headers });
       } catch {
-        throw primaryErr;
+        throw new Error('Unable to connect to server. Please check your network connection or try again.');
       }
     } else {
+      if (primaryErr instanceof TypeError || primaryErr?.name === 'TypeError') {
+        throw new Error('Unable to connect to server. Please check your network connection or try again.');
+      }
       throw primaryErr;
     }
   }
