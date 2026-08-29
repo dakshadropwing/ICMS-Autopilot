@@ -18,7 +18,7 @@ logger = logging.getLogger("icms.database")
 
 def _make_engine(url: str):
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
+    return create_engine(url, pool_pre_ping=True, pool_recycle=300, connect_args=connect_args)
 
 
 db_url = settings.DATABASE_URL
