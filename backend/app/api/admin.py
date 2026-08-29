@@ -31,10 +31,10 @@ VALID_ROLES = {
     "superadmin", "admin", "pickup_executive", "customer", "operations", "driver", "finance", "crm"
 }
 
-ADMIN_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver", "finance", "crm")
-OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver", "finance", "crm")
-FINANCE_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver", "finance", "crm")
-STATS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver", "finance", "crm")
+ADMIN_ROLES = ("superadmin", "admin", "operations", "crm")
+OPS_ROLES = ("superadmin", "admin", "operations")
+FINANCE_ROLES = ("superadmin", "admin", "finance")
+STATS_ROLES = ("superadmin", "admin", "operations")
 
 
 # ---------------------------------------------------------------------------
