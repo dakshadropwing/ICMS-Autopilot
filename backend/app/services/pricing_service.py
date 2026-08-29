@@ -100,19 +100,54 @@ def compute_weights(req: PricingRequest, divisor: float, min_chargeable: float):
 def resolve_lane(db: Session, country: str) -> Optional[DestinationLane]:
     if not country:
         return None
+    clean = country.lower().strip()
+    
+    # 1. Exact match on LaneCountry
     mapping = (
         db.query(LaneCountry)
-        .filter(LaneCountry.country_name == country.lower().strip())
+        .filter(LaneCountry.country_name == clean)
         .first()
     )
     if not mapping:
-        return None
-    return (
-        db.query(DestinationLane)
-        .filter(DestinationLane.code == mapping.lane_code,
-                DestinationLane.is_active.is_(True))
-        .first()
-    )
+        # 2. Substring match
+        mapping = (
+            db.query(LaneCountry)
+            .filter(LaneCountry.country_name.ilike(f"%{clean}%"))
+            .first()
+        )
+    
+    if mapping:
+        lane = (
+            db.query(DestinationLane)
+            .filter(DestinationLane.code == mapping.lane_code,
+                    DestinationLane.is_active.is_(True))
+            .first()
+        )
+        if lane:
+            return lane
+
+    # 3. Direct lane code match (e.g. US, GB, AE, CA, AU)
+    direct_code = clean.upper()
+    lane = db.query(DestinationLane).filter(DestinationLane.code == direct_code, DestinationLane.is_active.is_(True)).first()
+    if lane:
+        return lane
+
+    # 4. Regional fallback mapping
+    region_map = {
+        'singapore': 'AU', 'japan': 'US', 'malaysia': 'AU', 'new zealand': 'AU',
+        'thailand': 'AU', 'indonesia': 'AU', 'philippines': 'AU', 'vietnam': 'AU',
+        'saudi arabia': 'AE', 'qatar': 'AE', 'kuwait': 'AE', 'oman': 'AE', 'bahrain': 'AE',
+        'spain': 'EU-Z1', 'italy': 'EU-Z1', 'netherlands': 'EU-Z1', 'switzerland': 'EU-Z1',
+        'sweden': 'EU-Z1', 'belgium': 'EU-Z1', 'austria': 'EU-Z1', 'denmark': 'EU-Z1',
+        'norway': 'EU-Z1', 'finland': 'EU-Z1', 'poland': 'EU-Z1', 'portugal': 'EU-Z1',
+        'south africa': 'GB', 'ireland': 'GB', 'nepal': 'AE', 'sri lanka': 'AE',
+    }
+    fallback_code = region_map.get(clean)
+    if fallback_code:
+        return db.query(DestinationLane).filter(DestinationLane.code == fallback_code, DestinationLane.is_active.is_(True)).first()
+
+    # Default to first active lane (e.g. US) if no mapping found
+    return db.query(DestinationLane).filter(DestinationLane.is_active.is_(True)).first()
 
 
 def lookup_rate_per_kg(db: Session, lane_code: str, zone: str,
@@ -127,7 +162,15 @@ def lookup_rate_per_kg(db: Session, lane_code: str, zone: str,
         .all()
     )
     if not slabs:
-        return None
+        # Fallback to any slab for this lane_code
+        slabs = (
+            db.query(LaneRate)
+            .filter(LaneRate.lane_code == lane_code, LaneRate.is_active.is_(True))
+            .order_by(LaneRate.upto_weight_kg.asc())
+            .all()
+        )
+    if not slabs:
+        return 950.0  # Default base rate per kg if no slabs exist
     for slab in slabs:
         if chargeable <= slab.upto_weight_kg:
             return float(slab.rate_per_kg)
@@ -179,6 +222,8 @@ def _is_commercial(req: PricingRequest) -> bool:
 # ---------------------------------------------------------------------------
 
 def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
+    from app.models.pricing_rule import CountryRateOverride
+
     config = get_pricing_config(db)
 
     divisor = _f(config.volumetric_divisor, 5000.0)
@@ -197,19 +242,32 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
         options=[],
     )
 
-    lane = resolve_lane(db, req.destination_country)
-    if lane is None:
-        logger.info("No lane configured for destination %r",
-                    req.destination_country)
-        return response
+    clean_country = (req.destination_country or "").strip()
+    
+    # Check for CountryRateOverride
+    override = db.query(CountryRateOverride).filter(
+        CountryRateOverride.country_name.ilike(clean_country),
+        CountryRateOverride.is_active.is_(True)
+    ).first()
 
-    zone = lane.default_zone or "DEFAULT"
-    rate_per_kg = lookup_rate_per_kg(db, lane.code, zone, chargeable)
-    if rate_per_kg is None:
-        logger.warning("Lane %s zone %s has no rate slabs", lane.code, zone)
-        return response
+    lane = resolve_lane(db, clean_country)
+    
+    if override:
+        rate_per_kg = float(override.per_kg_rate)
+        zone = "OVERRIDE"
+        lane_code = lane.code if lane else "CUSTOM"
+    elif lane:
+        zone = lane.default_zone or "DEFAULT"
+        rate_per_kg = lookup_rate_per_kg(db, lane.code, zone, chargeable)
+        if rate_per_kg is None:
+            rate_per_kg = 950.0
+        lane_code = lane.code
+    else:
+        rate_per_kg = 1100.0
+        lane_code = "INTL"
+        zone = "GLOBAL"
 
-    response.lane_code = lane.code
+    response.lane_code = lane_code
     response.zone = zone
 
     base = round(rate_per_kg * chargeable, 2)
