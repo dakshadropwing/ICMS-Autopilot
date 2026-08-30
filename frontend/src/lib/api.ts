@@ -1433,6 +1433,42 @@ export interface CarrierHealthResponse {
   details?: string | null;
 }
 
+export interface CarrierTrackingTelemetry {
+  total_tracked_shipments: number;
+  active_tracked_shipments: number;
+  healthy_active: number;
+  degraded_active: number;
+  credential_required: number;
+  carriers: Record<string, { total: number; active: number }>;
+  telemetry_timestamp: string;
+}
+
+export interface CarrierShipmentTrackingStatus {
+  shipment_id: number;
+  booking_number: string;
+  master_awb: string | null;
+  uniex_status: string;
+  carrier_code: string | null;
+  carrier_name: string | null;
+  carrier_awb: string | null;
+  carrier_raw_status: string | null;
+  last_sync_at: string | null;
+  last_successful_sync_at: string | null;
+  sync_status: string;
+  sync_error: string | null;
+  is_terminal: boolean;
+  next_sync_at: string | null;
+  timeline_events_count: number;
+  latest_checkpoint?: {
+    status: string;
+    title: string;
+    location: string | null;
+    timestamp: string;
+    source: string;
+    raw_status?: string | null;
+  } | null;
+}
+
 export const carrierApi = {
   getRegistry: () => request<{ carriers: CarrierRegistryItem[] }>('/api/carriers/registry'),
   getEligibleOptions: (shipmentId: number) =>
@@ -1453,10 +1489,24 @@ export const carrierApi = {
     request<CarrierTrackingSyncResponse>(`/api/carriers/shipments/${shipmentId}/sync-tracking`, {
       method: 'POST',
     }),
+  getTrackingStatus: (shipmentId: number) =>
+    request<CarrierShipmentTrackingStatus>(`/api/carriers/shipments/${shipmentId}/tracking-status`),
+  pollActiveBatch: (limit = 50) =>
+    request<{
+      timestamp: string;
+      total_polled: number;
+      success_count: number;
+      degraded_count: number;
+      new_events_total: number;
+    }>(`/api/carriers/tracking/poll-active?limit=${limit}`, {
+      method: 'POST',
+    }),
+  getTelemetry: () => request<CarrierTrackingTelemetry>('/api/carriers/tracking/telemetry'),
   testConnection: (carrierCode: string) =>
     request<CarrierHealthResponse>(`/api/carriers/${carrierCode}/test-connection`, {
       method: 'POST',
     }),
 };
+
 
 

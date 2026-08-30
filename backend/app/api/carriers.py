@@ -345,7 +345,7 @@ def get_carrier_label(
 
 
 # ---------------------------------------------------------------------------
-# 6. Live Tracking Synchronization
+# 6. Live Tracking Synchronization & Automated Worker Integration
 # ---------------------------------------------------------------------------
 
 @router.post("/shipments/{shipment_id}/sync-tracking")
@@ -354,50 +354,92 @@ def sync_carrier_tracking(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Polls external carrier for new tracking checkpoints, normalizes, and deduplicates."""
+    """Polls external carrier for new tracking checkpoints, normalizes, deduplicates, and updates telemetry."""
     shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
-    carrier_awb = shipment.carrier_awb or shipment.awb_number
-    if not carrier_awb:
-        raise HTTPException(status_code=400, detail="No carrier tracking number allocated")
+    cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
+    if not cs:
+        raise HTTPException(status_code=400, detail="No carrier shipment allocated for this shipment yet")
 
-    courier_str = (shipment.courier_name or "dhl").lower()
-    carrier_code = "dhl"
-    for code in ("dhl", "fedex", "ups", "aramex", "dpd", "atlantic", "test_carrier"):
-        if code in courier_str:
-            carrier_code = code
-            break
+    from app.services.carrier_tracking_worker import poll_carrier_shipment
+    result = poll_carrier_shipment(db, cs.id)
+    return result
 
-    adapter = carrier_registry.get(carrier_code)
-    if not adapter:
-        raise HTTPException(status_code=400, detail=f"No adapter found for '{carrier_code}'")
 
-    events = adapter.get_tracking(carrier_awb)
-    added_count = 0
+@router.get("/shipments/{shipment_id}/tracking-status")
+def get_carrier_shipment_tracking_status(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Real-time carrier tracking telemetry and state for a single shipment."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
 
-    for ev in events:
-        outcome, _ = ingest_checkpoint(
-            db=db,
-            carrier=carrier_code,
-            awb=shipment.awb_number or carrier_awb,
-            raw_status=ev.raw_status,
-            occurred_at=ev.timestamp,
-            location=ev.location,
-            description=ev.description,
-        )
-        if outcome == "accepted":
-            added_count += 1
+    cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
+    events = (
+        db.query(TrackingEvent)
+        .filter(TrackingEvent.shipment_id == shipment_id)
+        .order_by(TrackingEvent.timestamp.desc())
+        .all()
+    )
 
     return {
-        "success": True,
-        "carrier_code": carrier_code,
-        "carrier_awb": carrier_awb,
-        "checkpoints_synced": len(events),
-        "new_events_added": added_count,
-        "current_status": shipment.status,
+        "shipment_id": shipment.id,
+        "booking_number": shipment.booking_number,
+        "master_awb": shipment.awb_number,
+        "uniex_status": shipment.status,
+        "carrier_code": cs.carrier_code if cs else None,
+        "carrier_name": shipment.courier_name,
+        "carrier_awb": cs.carrier_tracking_number if cs else shipment.carrier_awb,
+        "carrier_raw_status": cs.carrier_raw_status if cs else None,
+        "last_sync_at": cs.last_sync_at.isoformat() if (cs and cs.last_sync_at) else None,
+        "last_successful_sync_at": cs.last_successful_sync_at.isoformat() if (cs and cs.last_successful_sync_at) else None,
+        "sync_status": cs.last_sync_status if cs else "NOT_CONFIGURED",
+        "sync_error": cs.last_sync_error if cs else None,
+        "is_terminal": cs.is_terminal if cs else (shipment.status in ("delivered", "cancelled", "return_to_origin")),
+        "next_sync_at": cs.next_sync_at.isoformat() if (cs and cs.next_sync_at) else None,
+        "timeline_events_count": len(events),
+        "latest_checkpoint": {
+            "status": events[0].status,
+            "title": events[0].title,
+            "location": events[0].location,
+            "timestamp": events[0].timestamp.isoformat(),
+            "source": events[0].source,
+            "raw_status": events[0].raw_status,
+        } if events else None,
     }
+
+
+@router.post("/tracking/poll-active")
+def trigger_automated_tracking_poll(
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Trigger an automated polling cycle across all active non-terminal carrier shipments (Admin / Superadmin)."""
+    if current_user.role not in ("superadmin", "operations", "admin"):
+        raise HTTPException(status_code=403, detail="Not authorized to trigger automated tracking cycles")
+
+    from app.services.carrier_tracking_worker import poll_active_shipments_batch
+    batch_result = poll_active_shipments_batch(db, limit=limit)
+    return batch_result
+
+
+@router.get("/tracking/telemetry")
+def get_carrier_tracking_telemetry_endpoint(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Superadmin & Admin telemetry: overall active syncing metrics and health breakdown."""
+    if current_user.role not in ("superadmin", "operations", "admin"):
+        raise HTTPException(status_code=403, detail="Not authorized to view tracking telemetry")
+
+    from app.services.carrier_tracking_worker import get_carrier_tracking_telemetry
+    return get_carrier_tracking_telemetry(db)
 
 
 # ---------------------------------------------------------------------------
@@ -405,13 +447,14 @@ def sync_carrier_tracking(
 # ---------------------------------------------------------------------------
 
 @router.post("/{carrier_code}/webhook")
+@router.post("/{carrier_code}/tracking/webhook")
 async def carrier_webhook(
     carrier_code: str,
     request: Request,
     db: Session = Depends(get_db),
     x_carrier_signature: Optional[str] = Header(None, alias="X-Carrier-Signature"),
 ):
-    """Secure endpoint for receiving inbound carrier webhook events."""
+    """Secure endpoint for receiving inbound carrier webhook events with automatic normalization & state gating."""
     carrier_code = carrier_code.lower().strip()
     raw_body = await request.body()
 
@@ -425,21 +468,27 @@ async def carrier_webhook(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
-    awb = data.get("awb") or data.get("tracking_number") or data.get("airway_bill")
-    raw_status = data.get("status") or data.get("checkpoint_status") or "in_transit"
-    location = data.get("location") or data.get("city")
-    description = data.get("description") or data.get("details")
+    awb = data.get("awb") or data.get("tracking_number") or data.get("airway_bill") or data.get("trackingNumber")
+    raw_status = data.get("status") or data.get("checkpoint_status") or data.get("event_description") or "in_transit"
+    event_code = data.get("event_code") or data.get("statusCode") or data.get("eventCode")
+    location = data.get("location") or data.get("city") or data.get("facility")
+    description = data.get("description") or data.get("details") or data.get("remarks")
+    external_event_id = data.get("event_id") or data.get("external_event_id") or data.get("checkpoint_id")
 
     if not awb:
         raise HTTPException(status_code=400, detail="Missing AWB or tracking number in webhook payload")
 
-    outcome, event = ingest_checkpoint(
+    from app.services.carrier_tracking_worker import ingest_carrier_tracking_milestone
+    outcome, event = ingest_carrier_tracking_milestone(
         db=db,
-        carrier=carrier_code,
-        awb=awb,
+        carrier_code=carrier_code,
+        tracking_number=awb,
         raw_status=raw_status,
+        event_code=event_code,
         location=location,
         description=description,
+        external_event_id=external_event_id,
+        source="Webhook",
     )
 
     return {"status": "ok", "outcome": outcome, "event_id": event.id if event else None}

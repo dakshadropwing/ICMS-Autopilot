@@ -17,6 +17,15 @@ class CarrierShipment(Base):
     carrier_tracking_number = Column(String(100), nullable=False, index=True)
     idempotency_key = Column(String(128), unique=True, nullable=False, index=True)
     status = Column(String(50), default="allocated")  # allocated, label_created, dispatched, in_transit, delivered, failed
+    carrier_raw_status = Column(String(200), nullable=True)
+    carrier_event_code = Column(String(50), nullable=True)
+    last_sync_at = Column(DateTime, nullable=True)
+    last_successful_sync_at = Column(DateTime, nullable=True)
+    last_sync_status = Column(String(50), default="PENDING")  # HEALTHY, DEGRADED, CREDENTIAL_REQUIRED, RATE_LIMITED, PENDING
+    last_sync_error = Column(Text, nullable=True)
+    consecutive_failures = Column(Integer, default=0)
+    next_sync_at = Column(DateTime, nullable=True)
+    is_terminal = Column(Boolean, default=False, index=True)
     label_format = Column(String(20), default="pdf")  # pdf, zpl, png, url, base64
     label_data = Column(Text, nullable=True)
     label_url = Column(String(500), nullable=True)

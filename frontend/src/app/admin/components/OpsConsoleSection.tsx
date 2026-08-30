@@ -178,6 +178,24 @@ export default function OpsConsoleSection() {
     }
   };
 
+  // Batch polling state
+  const [pollingBatch, setPollingBatch] = useState(false);
+  const [batchResult, setBatchResult] = useState<string | null>(null);
+
+  const handleRunAutoSyncCycle = async () => {
+    setPollingBatch(true);
+    setBatchResult(null);
+    try {
+      const res = await carrierApi.pollActiveBatch(50);
+      setBatchResult(`Auto-Sync completed: ${res.total_polled} shipments checked (${res.success_count} healthy, ${res.new_events_total} new checkpoints ingested).`);
+      fetchShipments();
+    } catch (err: any) {
+      alert(err.message || 'Auto-sync batch trigger failed');
+    } finally {
+      setPollingBatch(false);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'booked': return 'bg-[#F3E8FF] text-[#7E22CE]';
@@ -197,21 +215,35 @@ export default function OpsConsoleSection() {
 
   return (
     <div className="max-w-[1400px] mx-auto space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-[#171A17] tracking-tight">Operations & Linehaul</h2>
-          <p className="text-sm font-medium text-[#565C56] mt-1">Manage UniEx Master AWB, Carrier Allocation & Partner Courier Linehauls</p>
+          <p className="text-sm font-medium text-[#565C56] mt-1">Universal Carrier API Tracking, Master AWB & Real-Time Milestones</p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-between w-40 px-4 py-2.5 bg-white border border-gray-200 rounded-xl shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] cursor-pointer hover:bg-gray-50 transition-colors">
-            <span className="text-sm font-bold text-gray-700">All Statuses</span>
-            <ChevronDown size={16} className="text-gray-400" />
-          </div>
+          <button
+            onClick={handleRunAutoSyncCycle}
+            disabled={pollingBatch}
+            className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl shadow-sm text-xs font-bold transition-all flex items-center gap-2 disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={pollingBatch ? 'animate-spin' : ''} />
+            <span>{pollingBatch ? 'Syncing Carrier APIs...' : 'Trigger Auto-Sync Batch'}</span>
+          </button>
           <button onClick={fetchShipments} className="p-2.5 bg-white border border-gray-200 rounded-xl shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition-colors">
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
           </button>
         </div>
       </div>
+
+      {batchResult && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold rounded-2xl flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-2">
+            <CheckCircle size={16} className="text-emerald-600" />
+            <span>{batchResult}</span>
+          </div>
+          <button onClick={() => setBatchResult(null)} className="text-emerald-700 hover:text-emerald-900 font-bold">✕</button>
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] border border-gray-100 overflow-hidden">
         <div className="p-5 border-b border-gray-100">
