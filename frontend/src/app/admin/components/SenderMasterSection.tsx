@@ -17,23 +17,46 @@ export default function SenderMasterSection() {
 
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchAddresses();
-  }, []);
-
-  const fetchAddresses = async () => {
+  const fetchAddresses = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await adminApi.getAddresses();
-      setAddresses(data);
+      setAddresses(data || []);
     } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'Unable to load addresses. Please check your connection.');
+      setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
+      setAddresses([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await adminApi.getAddresses();
+        if (isMounted) {
+          setAddresses(data || []);
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
+          setAddresses([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const filtered = addresses.filter(a => 
     a.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||

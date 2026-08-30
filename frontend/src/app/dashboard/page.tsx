@@ -425,7 +425,7 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
       const win = window.open(blobUrl, '_blank');
       if (win) win.focus();
     } catch (e) {
-      console.error('Failed to parse base64 data URL', e);
+      console.warn('Failed to parse base64 data URL', e);
       const win = window.open();
       if (win) {
         win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);

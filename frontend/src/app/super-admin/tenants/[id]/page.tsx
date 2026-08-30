@@ -27,7 +27,7 @@ export default function TenantDetailPage() {
     setLoading(true);
     superadminApi.getTenant(tenantId)
       .then(setTenant)
-      .catch(console.error)
+      .catch(() => {})
       .finally(() => setLoading(false));
   };
 

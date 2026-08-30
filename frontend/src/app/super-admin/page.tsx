@@ -22,7 +22,7 @@ export default function SuperAdminDashboardPage() {
     setLoading(true);
     superadminApi.getDashboard()
       .then(setStats)
-      .catch(console.error)
+      .catch(() => {})
       .finally(() => setLoading(false));
   };
 

@@ -94,9 +94,9 @@ def seed_database():
             if not tenant:
                 tenant = Tenant(
                     id=1,
-                    name="Apex Express Cargo",
-                    slug="apex-express",
                     company_name="Apex Express Cargo Pvt Ltd",
+                    legal_name="Apex Express Cargo Pvt Ltd",
+                    slug="apex-express",
                     email="admin@uniex.in",
                     phone="+91 98765 00002",
                     status="active",

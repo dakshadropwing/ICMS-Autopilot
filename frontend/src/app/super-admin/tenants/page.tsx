@@ -51,7 +51,7 @@ export default function TenantsPage() {
       if (pData.length > 0 && !form.plan_id) {
         setForm(prev => ({ ...prev, plan_id: pData[0].id, custom_monthly_price: pData[0].price_monthly }));
       }
-    }).catch(console.error).finally(() => setLoading(false));
+    }).catch(() => {}).finally(() => setLoading(false));
   };
 
   useEffect(() => {

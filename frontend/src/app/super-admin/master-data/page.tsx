@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { superadminApi, MasterDataItem } from '@/lib/api';
 import { Database, Plus, RefreshCw, X } from 'lucide-react';
 
@@ -15,20 +15,41 @@ export default function MasterDataPage() {
     name: '',
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await superadminApi.listMasterData(categoryFilter || undefined);
-      setData(res);
+      setData(res || []);
     } catch (e) {
-      console.error(e);
+      setData([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [categoryFilter]);
 
   useEffect(() => {
-    loadData();
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await superadminApi.listMasterData(categoryFilter || undefined);
+        if (isMounted) {
+          setData(res || []);
+        }
+      } catch (e) {
+        if (isMounted) {
+          setData([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
   }, [categoryFilter]);
 
   const handleCreate = async (e: React.FormEvent) => {

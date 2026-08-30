@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { crmApi } from '@/lib/api';
 import {
   TrendingUp, RefreshCw, ChevronRight, ChevronLeft, Building,
@@ -22,21 +22,47 @@ const STAGES = [
 export default function PipelineSection() {
   const [board, setBoard] = useState<Record<string, StageBoard>>({});
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadPipeline = async () => {
+  const loadPipeline = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await crmApi.getPipeline();
-      setBoard(data);
-    } catch (e) {
-      console.error(e);
+      setBoard(data || {});
+    } catch (e: any) {
+      setError(e?.message || 'Unable to load pipeline. Please check your connection.');
+      setBoard({});
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadPipeline();
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await crmApi.getPipeline();
+        if (isMounted) {
+          setBoard(data || {});
+        }
+      } catch (e: any) {
+        if (isMounted) {
+          setError(e?.message || 'Unable to load pipeline. Please check your connection.');
+          setBoard({});
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const moveStage = async (leadId: number, currentStage: string, direction: 'next' | 'prev') => {
@@ -79,6 +105,15 @@ export default function PipelineSection() {
           <span>Refresh Board</span>
         </button>
       </div>
+
+      {error && (
+        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl flex items-center justify-between">
+          <span className="text-sm">{error}</span>
+          <button onClick={loadPipeline} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold">
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Kanban Board Container */}
       <div className="flex gap-4 overflow-x-auto pb-6 scrollbar-thin">

@@ -52,7 +52,6 @@ export default function SuperAdminPage() {
         ]);
       }
     } catch (e) {
-      console.error(e);
       setTenants([
         { id: 1, name: 'UniEx Global Direct', slug: 'uniex-primary', plan_tier: 'enterprise', is_active: true, user_count: 24 },
         { id: 2, name: 'Apex Courier Partners', slug: 'apex-express', plan_tier: 'pro', is_active: true, user_count: 8 }

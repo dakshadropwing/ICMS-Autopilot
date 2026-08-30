@@ -90,7 +90,7 @@ export default function AdminPickupExecutivePage() {
         ]);
       }
     } catch (e) {
-      console.error(e);
+      // Safe fallback
     } finally {
       setLoading(false);
     }
@@ -118,7 +118,6 @@ export default function AdminPickupExecutivePage() {
         setShipments(prev => prev.map(s => s.awb_number === awb ? { ...s, status: newStatus } : s));
       }
     } catch (err) {
-      console.error(err);
       setShipments(prev => prev.map(s => s.awb_number === awb ? { ...s, status: newStatus } : s));
     } finally {
       setUpdatingAwb(null);

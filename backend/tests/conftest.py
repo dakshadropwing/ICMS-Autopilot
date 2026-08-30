@@ -29,6 +29,12 @@ os.environ.update({
     "CARRIER_WEBHOOK_SECRETS": '{"fedex": "test-fedex-secret"}',
 })
 
+from app.core.config import settings
+settings.OTP_DEBUG_LOG = True
+settings.PAYMENT_MOCK_MODE = True
+settings.EMAIL_ENABLED = False
+settings.RATE_LIMITS_ENABLED = False
+
 from alembic import command                     # noqa: E402
 from alembic.config import Config               # noqa: E402
 from fastapi.testclient import TestClient       # noqa: E402
@@ -124,6 +130,8 @@ def otp_capture():
     """Capture OTP codes from the dev log so the verify flow can be tested."""
     import logging
     import re
+    from app.core.config import settings
+    settings.OTP_DEBUG_LOG = True
 
     codes = []
 
@@ -134,6 +142,8 @@ def otp_capture():
                 codes.append(match.group(1))
 
     handler = Handler()
-    logging.getLogger("icms.otp").addHandler(handler)
+    otp_logger = logging.getLogger("icms.otp")
+    otp_logger.setLevel(logging.DEBUG)
+    otp_logger.addHandler(handler)
     yield codes
-    logging.getLogger("icms.otp").removeHandler(handler)
+    otp_logger.removeHandler(handler)

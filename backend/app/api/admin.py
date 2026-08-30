@@ -14,6 +14,7 @@ from app.core.security import (
     validate_password_strength,
     PasswordStrengthError,
 )
+from app.models.address import Address
 from app.models.cash import CashTransaction
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent

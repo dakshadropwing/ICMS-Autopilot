@@ -33,7 +33,7 @@ export default function IntegrationsPage() {
     setLoading(true);
     superadminApi.listIntegrations()
       .then(setIntegrations)
-      .catch(console.error)
+      .catch(() => {})
       .finally(() => setLoading(false));
   };
 

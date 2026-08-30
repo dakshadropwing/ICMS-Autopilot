@@ -140,14 +140,14 @@ export default function FeaturesPage() {
 
             fMap[t.id] = tenantFlags;
           } catch (e) {
-            console.error(`Failed to load features for tenant ${t.id}`, e);
+            // Ignore feature load failure for individual tenant
           }
         })
       );
 
       setFeaturesMap(fMap);
     } catch (e) {
-      console.error('Failed to load tenants or features', e);
+      // Ignore top-level load error
     } finally {
       setLoading(false);
     }

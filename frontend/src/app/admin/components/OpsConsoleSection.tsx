@@ -18,21 +18,48 @@ export default function OpsConsoleSection() {
   const [eventDesc, setEventDesc] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetchShipments();
-  }, []);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchShipments = async () => {
+  const fetchShipments = React.useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await adminApi.getShipments(0, 100);
-      setShipments(data);
-    } catch (err) {
-      console.error(err);
+      setShipments(data || []);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
+      setShipments([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await adminApi.getShipments(0, 100);
+        if (isMounted) {
+          setShipments(data || []);
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
+          setShipments([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const filtered = shipments.filter(s => 
     (s.booking_number && s.booking_number.toLowerCase().includes(searchTerm.toLowerCase())) ||
@@ -118,6 +145,15 @@ export default function OpsConsoleSection() {
             />
           </div>
         </div>
+
+        {error && (
+          <div className="p-4 m-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
+            <span className="text-sm">{error}</span>
+            <button onClick={fetchShipments} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">
+              Retry
+            </button>
+          </div>
+        )}
 
         {loading && shipments.length === 0 ? (
           <div className="p-12 flex justify-center text-gray-400"><Loader2 className="animate-spin w-8 h-8" /></div>

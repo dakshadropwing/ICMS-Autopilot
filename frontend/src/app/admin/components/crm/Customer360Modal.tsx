@@ -19,18 +19,28 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
   const [activeTab, setActiveTab] = useState<'overview' | 'shipments' | 'activities' | 'quotes' | 'kyc' | 'tickets' | 'timeline'>('overview');
 
   useEffect(() => {
+    let isMounted = true;
     const load = async () => {
       setLoading(true);
       try {
         const res = await crmApi.getCustomer360(customerId);
-        setData(res);
+        if (isMounted) {
+          setData(res);
+        }
       } catch (err) {
-        console.error(err);
+        if (isMounted) {
+          setData(null);
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
     load();
+    return () => {
+      isMounted = false;
+    };
   }, [customerId]);
 
   return (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { crmApi, CRMQuotation, CRMLead } from '@/lib/api';
 import {
   FileText, Plus, Search, RefreshCw, CheckCircle2,
@@ -55,22 +55,42 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   });
   const [bookingLoading, setBookingLoading] = useState(false);
 
-  const loadQuotes = async () => {
+  const loadQuotes = useCallback(async () => {
     setLoading(true);
     try {
       // Load recent activities / quotations
       const res = await crmApi.listActivities();
-      // Also get quotations
       setQuotes([]);
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setQuotes([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadQuotes();
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await crmApi.listActivities();
+        if (isMounted) {
+          setQuotes([]);
+        }
+      } catch (e: any) {
+        if (isMounted) {
+          setQuotes([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleCreateQuote = async (e: React.FormEvent) => {
