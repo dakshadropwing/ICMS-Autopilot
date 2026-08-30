@@ -1,0 +1,445 @@
+"""Universal Carrier Layer — REST Endpoints."""
+import datetime
+import json
+import logging
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.core.deps import get_current_user, get_db
+from app.carriers.base import CarrierQuoteRequest, CarrierShipmentRequest, CredentialStatus
+from app.carriers.registry import carrier_registry
+from app.models.carrier import CarrierShipment
+from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
+from app.models.user import User
+from app.services.carrier_sync_service import ingest_checkpoint, verify_signature
+
+logger = logging.getLogger("icms.carrier.api")
+router = APIRouter(prefix="/carriers", tags=["Carriers"])
+
+
+class CarrierAllocateRequest(BaseModel):
+    carrier_code: str
+    service_code: Optional[str] = None
+    idempotency_key: Optional[str] = None
+
+
+class CarrierCreateShipmentRequest(BaseModel):
+    idempotency_key: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# 1. Registry & Health
+# ---------------------------------------------------------------------------
+
+@router.get("/registry")
+def list_registered_carriers():
+    """List all registered carriers in the Universal Carrier Layer with dynamic capabilities."""
+    return {"carriers": carrier_registry.list_carriers()}
+
+
+@router.post("/{carrier_code}/test-connection")
+def test_carrier_connection(carrier_code: str, current_user: User = Depends(get_current_user)):
+    """Health check for external carrier API pipe (Operations / Superadmin)."""
+    if current_user.role not in ("superadmin", "operations", "admin"):
+        raise HTTPException(status_code=403, detail="Not authorized to test carrier connections")
+
+    adapter = carrier_registry.get(carrier_code)
+    if not adapter:
+        raise HTTPException(status_code=404, detail=f"Carrier '{carrier_code}' is not registered")
+
+    health = adapter.health_check()
+    return health.dict()
+
+
+# ---------------------------------------------------------------------------
+# 2. Eligible Carrier Options & Quotes (Post-Pickup)
+# ---------------------------------------------------------------------------
+
+@router.get("/shipments/{shipment_id}/eligible-options")
+def get_eligible_carrier_options(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Retrieve normalized quotes and capabilities across all eligible carriers for a post-pickup shipment."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    weight = shipment.actual_weight or 1.0
+    req = CarrierQuoteRequest(
+        origin_country="India",
+        origin_pincode=shipment.sender_pincode,
+        destination_country=shipment.receiver_country,
+        destination_pincode=shipment.receiver_pincode,
+        weight_kg=weight,
+        category=shipment.category or "parcel",
+        currency=shipment.currency or "INR",
+    )
+
+    quotes = carrier_registry.get_quotes_for_all_carriers(req)
+    existing_cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
+
+    return {
+        "shipment_id": shipment.id,
+        "booking_number": shipment.booking_number,
+        "current_status": shipment.status,
+        "master_awb": shipment.awb_number,
+        "carrier_awb": shipment.carrier_awb or (existing_cs.carrier_tracking_number if existing_cs else None),
+        "selected_carrier": shipment.courier_name,
+        "carrier_shipment": {
+            "carrier_code": existing_cs.carrier_code,
+            "carrier_service": existing_cs.carrier_service,
+            "carrier_tracking_number": existing_cs.carrier_tracking_number,
+            "status": existing_cs.status,
+            "label_format": existing_cs.label_format,
+            "label_url": existing_cs.label_url,
+        } if existing_cs else None,
+        "options": [q.dict() for q in quotes],
+    }
+
+
+# ---------------------------------------------------------------------------
+# 3. Carrier Allocation (Post-Pickup)
+# ---------------------------------------------------------------------------
+
+@router.post("/shipments/{shipment_id}/allocate")
+def allocate_carrier(
+    shipment_id: int,
+    body: CarrierAllocateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Allocate an eligible carrier to a post-pickup shipment."""
+    if current_user.role not in ("superadmin", "operations", "admin"):
+        raise HTTPException(status_code=403, detail="Not authorized to allocate carrier")
+
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    # The carrier layer starts AFTER pickup
+    allowed_pre_statuses = ("picked_up", "received_hub", "weight_verified", "awb_generated", "vendor_allocated")
+    if shipment.status not in allowed_pre_statuses:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Carrier allocation can only be performed after pickup (current status: '{shipment.status}')",
+        )
+
+    adapter = carrier_registry.get(body.carrier_code)
+    if not adapter:
+        raise HTTPException(status_code=400, detail=f"Unsupported carrier code '{body.carrier_code}'")
+
+    shipment.courier_name = adapter.display_name
+    shipment.service_name = body.service_code or adapter.display_name
+    db.commit()
+    db.refresh(shipment)
+
+    return {
+        "success": True,
+        "shipment_id": shipment.id,
+        "courier_name": shipment.courier_name,
+        "service_name": shipment.service_name,
+        "status": shipment.status,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 4. Create Carrier Shipment & Receive Carrier AWB (Post-Pickup)
+# ---------------------------------------------------------------------------
+
+@router.post("/shipments/{shipment_id}/create-shipment")
+def create_carrier_shipment(
+    shipment_id: int,
+    body: Optional[CarrierCreateShipmentRequest] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Idempotently book the consignment with the allocated carrier and record carrier AWB."""
+    if current_user.role not in ("superadmin", "operations", "admin"):
+        raise HTTPException(status_code=403, detail="Not authorized to create carrier shipment")
+
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    # Verify existing carrier shipment for idempotency
+    existing = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
+    if existing:
+        return {
+            "success": True,
+            "message": "Carrier shipment already exists (idempotent reconciliation)",
+            "carrier_code": existing.carrier_code,
+            "carrier_awb": existing.carrier_tracking_number,
+            "carrier_shipment_id": existing.carrier_shipment_id,
+            "status": existing.status,
+            "label_url": existing.label_url,
+        }
+
+    # Resolve carrier code from shipment.courier_name
+    courier_str = (shipment.courier_name or "dhl").lower()
+    carrier_code = "dhl"
+    for code in ("dhl", "fedex", "ups", "aramex", "dpd", "atlantic", "test_carrier"):
+        if code in courier_str:
+            carrier_code = code
+            break
+
+    adapter = carrier_registry.get(carrier_code)
+    if not adapter:
+        raise HTTPException(status_code=400, detail=f"No carrier adapter available for '{shipment.courier_name}'")
+
+    caps = adapter.get_capabilities()
+    if not caps.create_shipment:
+        # Carrier operates via Rate Card / manual dispatch
+        # Generate carrier booking reference without breaking shipment
+        carrier_awb = f"{carrier_code.upper()}-{shipment.booking_number}"
+        cs = CarrierShipment(
+            shipment_id=shipment.id,
+            carrier_code=carrier_code,
+            carrier_service=shipment.service_name or adapter.display_name,
+            carrier_shipment_id=f"MANUAL-{carrier_awb}",
+            carrier_tracking_number=carrier_awb,
+            idempotency_key=f"MANUAL-{shipment.id}-{datetime.datetime.utcnow().timestamp()}",
+            status="allocated",
+            label_format="pdf",
+            label_url=f"/api/carriers/shipments/{shipment.id}/label",
+            raw_response=json.dumps({"source": "MANUAL_ALLOCATION"}),
+        )
+        db.add(cs)
+        shipment.carrier_awb = carrier_awb
+        db.commit()
+        db.refresh(shipment)
+        return {
+            "success": True,
+            "carrier_code": carrier_code,
+            "carrier_awb": carrier_awb,
+            "carrier_shipment_id": cs.carrier_shipment_id,
+            "status": cs.status,
+            "note": "Carrier operates via authoritative rate card / manual linehaul allocation.",
+        }
+
+    idemp_key = (body.idempotency_key if body else None) or f"SHP-{shipment.id}-{shipment.booking_number}"
+    req = CarrierShipmentRequest(
+        shipment_id=shipment.id,
+        booking_number=shipment.booking_number,
+        master_awb=shipment.awb_number or shipment.booking_number,
+        service_code=shipment.service_name,
+        sender_name=shipment.sender_name or "UniEx Sender",
+        sender_phone=shipment.sender_phone or "+919876543210",
+        sender_address=shipment.sender_address or "Bangalore Hub",
+        sender_city=shipment.sender_city or "Bangalore",
+        sender_pincode=shipment.sender_pincode or "560001",
+        receiver_name=shipment.receiver_name or "Receiver",
+        receiver_phone=shipment.receiver_phone or "+1234567890",
+        receiver_address=shipment.receiver_address or "Destination Address",
+        receiver_city=shipment.receiver_city or "Destination City",
+        receiver_country=shipment.receiver_country,
+        receiver_pincode=shipment.receiver_pincode,
+        actual_weight=shipment.actual_weight or 1.0,
+        chargeable_weight=shipment.chargeable_weight or shipment.actual_weight or 1.0,
+        category=shipment.category or "parcel",
+        currency=shipment.currency or "INR",
+        idempotency_key=idemp_key,
+    )
+
+    try:
+        resp = adapter.create_shipment(req)
+    except Exception as exc:
+        logger.error(f"Carrier API exception for {carrier_code}: {exc}")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Carrier integration error ({adapter.display_name}): {exc}",
+        )
+
+    if not resp.success:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Carrier rejected shipment creation: {resp.error_message}",
+        )
+
+    cs = CarrierShipment(
+        shipment_id=shipment.id,
+        carrier_code=carrier_code,
+        carrier_service=resp.service_name,
+        carrier_shipment_id=resp.carrier_shipment_id,
+        carrier_tracking_number=resp.carrier_awb,
+        idempotency_key=idemp_key,
+        status=resp.status,
+        label_format=resp.label_format or "pdf",
+        label_data=resp.label_data,
+        label_url=resp.label_url,
+        raw_response=json.dumps(resp.raw_response),
+    )
+    db.add(cs)
+    shipment.carrier_awb = resp.carrier_awb
+
+    # Advance status to vendor_allocated if currently at weight_verified / awb_generated / received_hub
+    if shipment.status in ("received_hub", "weight_verified", "awb_generated"):
+        shipment.status = "vendor_allocated"
+        shipment.updated_at = datetime.datetime.utcnow()
+        db.add(TrackingEvent(
+            shipment_id=shipment.id,
+            status="vendor_allocated",
+            title=f"Allocated to {adapter.display_name}",
+            source=f"{adapter.display_name} Gateway",
+            location="Origin Hub",
+            description=f"Consignment allocated to {adapter.display_name}. Carrier Tracking AWB: {resp.carrier_awb}",
+            timestamp=datetime.datetime.utcnow(),
+        ))
+
+    db.commit()
+    db.refresh(shipment)
+
+    return {
+        "success": True,
+        "carrier_code": carrier_code,
+        "carrier_awb": resp.carrier_awb,
+        "carrier_shipment_id": resp.carrier_shipment_id,
+        "status": cs.status,
+        "label_url": resp.label_url,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 5. Label Retrieval
+# ---------------------------------------------------------------------------
+
+@router.get("/shipments/{shipment_id}/label")
+def get_carrier_label(
+    shipment_id: int,
+    format: str = "pdf",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Retrieve shipping label in PDF/ZPL/PNG format."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
+    carrier_awb = shipment.carrier_awb or (cs.carrier_tracking_number if cs else shipment.awb_number)
+    if not carrier_awb:
+        raise HTTPException(status_code=400, detail="No carrier AWB has been allocated for this shipment yet")
+
+    courier_str = (shipment.courier_name or "dhl").lower()
+    carrier_code = "dhl"
+    for code in ("dhl", "fedex", "ups", "aramex", "dpd", "atlantic", "test_carrier"):
+        if code in courier_str:
+            carrier_code = code
+            break
+
+    adapter = carrier_registry.get(carrier_code) or carrier_registry.get("dhl")
+    label_resp = adapter.generate_label(carrier_awb, format=format)
+
+    return {
+        "shipment_id": shipment.id,
+        "carrier_code": carrier_code,
+        "carrier_awb": carrier_awb,
+        "format": label_resp.format,
+        "content": label_resp.content,
+        "url": label_resp.url,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 6. Live Tracking Synchronization
+# ---------------------------------------------------------------------------
+
+@router.post("/shipments/{shipment_id}/sync-tracking")
+def sync_carrier_tracking(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Polls external carrier for new tracking checkpoints, normalizes, and deduplicates."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    carrier_awb = shipment.carrier_awb or shipment.awb_number
+    if not carrier_awb:
+        raise HTTPException(status_code=400, detail="No carrier tracking number allocated")
+
+    courier_str = (shipment.courier_name or "dhl").lower()
+    carrier_code = "dhl"
+    for code in ("dhl", "fedex", "ups", "aramex", "dpd", "atlantic", "test_carrier"):
+        if code in courier_str:
+            carrier_code = code
+            break
+
+    adapter = carrier_registry.get(carrier_code)
+    if not adapter:
+        raise HTTPException(status_code=400, detail=f"No adapter found for '{carrier_code}'")
+
+    events = adapter.get_tracking(carrier_awb)
+    added_count = 0
+
+    for ev in events:
+        outcome, _ = ingest_checkpoint(
+            db=db,
+            carrier=carrier_code,
+            awb=shipment.awb_number or carrier_awb,
+            raw_status=ev.raw_status,
+            occurred_at=ev.timestamp,
+            location=ev.location,
+            description=ev.description,
+        )
+        if outcome == "accepted":
+            added_count += 1
+
+    return {
+        "success": True,
+        "carrier_code": carrier_code,
+        "carrier_awb": carrier_awb,
+        "checkpoints_synced": len(events),
+        "new_events_added": added_count,
+        "current_status": shipment.status,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 7. Secured Carrier Webhook Ingestion
+# ---------------------------------------------------------------------------
+
+@router.post("/{carrier_code}/webhook")
+async def carrier_webhook(
+    carrier_code: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    x_carrier_signature: Optional[str] = Header(None, alias="X-Carrier-Signature"),
+):
+    """Secure endpoint for receiving inbound carrier webhook events."""
+    carrier_code = carrier_code.lower().strip()
+    raw_body = await request.body()
+
+    # Authenticate signature where secret is configured
+    if not verify_signature(carrier_code, raw_body, x_carrier_signature or ""):
+        logger.warning(f"CARRIER_WEBHOOK_AUTH_FAILED carrier={carrier_code}")
+        raise HTTPException(status_code=401, detail="Invalid carrier webhook signature")
+
+    try:
+        data = json.loads(raw_body.decode("utf-8"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    awb = data.get("awb") or data.get("tracking_number") or data.get("airway_bill")
+    raw_status = data.get("status") or data.get("checkpoint_status") or "in_transit"
+    location = data.get("location") or data.get("city")
+    description = data.get("description") or data.get("details")
+
+    if not awb:
+        raise HTTPException(status_code=400, detail="Missing AWB or tracking number in webhook payload")
+
+    outcome, event = ingest_checkpoint(
+        db=db,
+        carrier=carrier_code,
+        awb=awb,
+        raw_status=raw_status,
+        location=location,
+        description=description,
+    )
+
+    return {"status": "ok", "outcome": outcome, "event_id": event.id if event else None}

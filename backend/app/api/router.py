@@ -5,6 +5,7 @@ from app.api import fulfilment
 from app.api import field
 from app.api import crm
 from app.api import superadmin
+from app.api import carriers
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -28,3 +29,5 @@ api_router.include_router(field.router)
 # CRM & Multi-Tenant Superadmin platform modules
 api_router.include_router(crm.router)
 api_router.include_router(superadmin.router)
+# Universal Carrier Layer
+api_router.include_router(carriers.router)

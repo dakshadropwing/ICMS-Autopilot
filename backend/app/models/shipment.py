@@ -72,6 +72,7 @@ class Shipment(Base):
     # Spec: "Every AWB must be unique. Duplicate AWB must be blocked and
     # enforced at database level." NULL stays allowed (not yet allocated).
     awb_number = Column(String, unique=True, index=True, nullable=True)
+    carrier_awb = Column(String, nullable=True, index=True)  # External Carrier AWB/Tracking (e.g. DHL, FedEx, UPS)
     pickup_date = Column(String, nullable=True)
     pickup_slot = Column(String, nullable=True)
 
@@ -138,5 +139,7 @@ class Shipment(Base):
                                      cascade="all, delete-orphan")
     exceptions = relationship("Exception_", back_populates="shipment",
                               cascade="all, delete-orphan")
+    carrier_shipment = relationship("CarrierShipment", back_populates="shipment",
+                                    uselist=False, cascade="all, delete-orphan")
 
 

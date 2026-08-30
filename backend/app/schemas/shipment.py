@@ -200,6 +200,7 @@ class ShipmentOut(BaseModel):
 
     status: str
     awb_number: Optional[str] = None
+    carrier_awb: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
     payment_mode: Optional[str] = "prepaid_online"

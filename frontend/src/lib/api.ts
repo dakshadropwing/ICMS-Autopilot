@@ -264,6 +264,7 @@ export interface ShipmentOut {
   currency: string;
   status: string;
   awb_number: string | null;
+  carrier_awb?: string | null;
   pickup_date: string | null;
   pickup_slot: string | null;
 
@@ -1330,6 +1331,132 @@ export const notificationsApi = {
   markAllRead: () => request<{ message: string; count: number }>('/api/notifications/read-all', { method: 'POST' }),
   sendAIReminder: (data: { tenant_id: number; channel?: string; custom_message?: string; offer_discount_pct?: number }) =>
     request<{ success: boolean; tenant_name: string; message: string; sent_at: string }>('/api/notifications/ai-reminder', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+// ---- Universal Carrier Layer ----
+export interface CarrierCapabilities {
+  quote: boolean;
+  create_shipment: boolean;
+  generate_label: boolean;
+  tracking: boolean;
+  webhook: boolean;
+  schedule_pickup: boolean;
+  cancel_shipment: boolean;
+  health_check: boolean;
+}
+
+export interface CarrierRegistryItem {
+  carrier_code: string;
+  display_name: string;
+  enabled: boolean;
+  credential_status: 'LIVE' | 'IMPLEMENTED' | 'CREDENTIAL_REQUIRED' | 'RATE_CARD_ONLY' | 'UNSUPPORTED';
+  is_live_api_active: boolean;
+  capabilities: CarrierCapabilities;
+}
+
+export interface CarrierQuoteOption {
+  carrier_code: string;
+  carrier_name: string;
+  service_code: string;
+  service_name: string;
+  base_rate: number;
+  fuel_surcharge: number;
+  gst: number;
+  total_rate: number;
+  currency: string;
+  estimated_days: string;
+  source: 'RATE_CARD' | 'LIVE_API';
+  capabilities: CarrierCapabilities;
+}
+
+export interface CarrierEligibleOptionsResponse {
+  shipment_id: number;
+  booking_number: string;
+  current_status: string;
+  master_awb?: string | null;
+  carrier_awb?: string | null;
+  selected_carrier?: string | null;
+  carrier_shipment?: {
+    carrier_code: string;
+    carrier_service?: string | null;
+    carrier_tracking_number: string;
+    status: string;
+    label_format?: string | null;
+    label_url?: string | null;
+  } | null;
+  options: CarrierQuoteOption[];
+}
+
+export interface CarrierAllocateResponse {
+  success: boolean;
+  shipment_id: number;
+  courier_name: string;
+  service_name?: string | null;
+  status: string;
+}
+
+export interface CarrierCreateShipmentResponse {
+  success: boolean;
+  carrier_code: string;
+  carrier_awb: string;
+  carrier_shipment_id?: string | null;
+  status: string;
+  label_url?: string | null;
+  message?: string;
+  note?: string;
+}
+
+export interface CarrierLabelResponse {
+  shipment_id: number;
+  carrier_code: string;
+  carrier_awb: string;
+  format: string;
+  content?: string | null;
+  url?: string | null;
+}
+
+export interface CarrierTrackingSyncResponse {
+  success: boolean;
+  carrier_code: string;
+  carrier_awb: string;
+  checkpoints_synced: number;
+  new_events_added: number;
+  current_status: string;
+}
+
+export interface CarrierHealthResponse {
+  carrier_code: string;
+  display_name: string;
+  status: string;
+  is_live_api_active: boolean;
+  last_checked_at: string;
+  details?: string | null;
+}
+
+export const carrierApi = {
+  getRegistry: () => request<{ carriers: CarrierRegistryItem[] }>('/api/carriers/registry'),
+  getEligibleOptions: (shipmentId: number) =>
+    request<CarrierEligibleOptionsResponse>(`/api/carriers/shipments/${shipmentId}/eligible-options`),
+  allocate: (shipmentId: number, data: { carrier_code: string; service_code?: string; idempotency_key?: string }) =>
+    request<CarrierAllocateResponse>(`/api/carriers/shipments/${shipmentId}/allocate`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  createShipment: (shipmentId: number, idempotencyKey?: string) =>
+    request<CarrierCreateShipmentResponse>(`/api/carriers/shipments/${shipmentId}/create-shipment`, {
+      method: 'POST',
+      body: JSON.stringify(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+    }),
+  getLabel: (shipmentId: number, format = 'pdf') =>
+    request<CarrierLabelResponse>(`/api/carriers/shipments/${shipmentId}/label?format=${format}`),
+  syncTracking: (shipmentId: number) =>
+    request<CarrierTrackingSyncResponse>(`/api/carriers/shipments/${shipmentId}/sync-tracking`, {
+      method: 'POST',
+    }),
+  testConnection: (carrierCode: string) =>
+    request<CarrierHealthResponse>(`/api/carriers/${carrierCode}/test-connection`, {
+      method: 'POST',
+    }),
 };
 
 
