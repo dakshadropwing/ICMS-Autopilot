@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, Suspense, useEffect, useMemo } from 'react';
+import React, { useState, Suspense, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { 
@@ -294,62 +294,60 @@ function BookContent() {
   const [selectedService, setSelectedService] = useState<string>(urlService);
   const [totalPrice, setTotalPrice] = useState<number>(urlTotal);
   const [days, setDays] = useState<string>(urlDays);
+  const latestReqIdRef = useRef<number>(0);
 
-  // Fetch live rates whenever Country, Chargeable Weight, or Category changes
+  // Fetch live rates whenever Country, Dimensions, Weight, or Category changes
   const fetchRates = async () => {
+    if (!destinationCountry) return;
+    const reqId = ++latestReqIdRef.current;
     setLoadingRates(true);
     try {
       const res = await pricingApi.calculate({
         destination_country: destinationCountry,
-        actual_weight: chargeableWeight,
+        actual_weight: actualWeight,
         length: lengthCm,
         width: widthCm,
         height: heightCm,
         category: category,
       });
 
+      // Ignore response if a newer country or dimension calculation was requested in the meantime
+      if (reqId !== latestReqIdRef.current) return;
+
       if (res.options && res.options.length > 0) {
         setCarrierOptions(res.options);
-        // Match existing courier name or pick top option
-        const match = res.options.find(o => o.courier_name.toLowerCase().includes(selectedCourier.toLowerCase().split(' ')[0])) || res.options[0];
+        // Match existing selected courier name or default to top ranked option
+        const match = res.options.find(o => o.courier_name.toLowerCase() === selectedCourier.toLowerCase()) 
+          || res.options.find(o => o.courier_name.toLowerCase().includes(selectedCourier.toLowerCase().split(' ')[0])) 
+          || res.options[0];
+        
         setSelectedCourier(match.courier_name);
         setSelectedService(match.service_name);
         setTotalPrice(match.total);
         setDays(match.estimated_days);
       } else {
-        // Fallback default options
-        const countryHash = (destinationCountry.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % 5 + 1) * 220;
-        const fallbacks: CourierOption[] = [
-          { courier_name: 'FedEx Express', service_name: 'International Priority', estimated_days: '2-3 Days', total: Math.round(chargeableWeight * 1450 + 400 + countryHash), base_rate: Math.round(chargeableWeight * 1200), fuel_surcharge: 200, total_before_gst: Math.round(chargeableWeight * 1400), gst: Math.round(chargeableWeight * 200), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
-          { courier_name: 'DHL Express', service_name: 'Worldwide Express', estimated_days: '3-4 Days', total: Math.round(chargeableWeight * 1380 + 350 + countryHash), base_rate: Math.round(chargeableWeight * 1150), fuel_surcharge: 180, total_before_gst: Math.round(chargeableWeight * 1330), gst: Math.round(chargeableWeight * 190), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
-          { courier_name: 'UPS', service_name: 'Worldwide Saver', estimated_days: '3-5 Days', total: Math.round(chargeableWeight * 1320 + 300 + countryHash), base_rate: Math.round(chargeableWeight * 1100), fuel_surcharge: 170, total_before_gst: Math.round(chargeableWeight * 1270), gst: Math.round(chargeableWeight * 180), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
-        ];
-        setCarrierOptions(fallbacks);
-        setSelectedCourier(fallbacks[0].courier_name);
-        setSelectedService(fallbacks[0].service_name);
-        setTotalPrice(fallbacks[0].total);
-        setDays(fallbacks[0].estimated_days);
+        setCarrierOptions([]);
+        setSelectedCourier('');
+        setSelectedService('');
+        setTotalPrice(0);
+        setDays('');
       }
-    } catch (err) {
-      // Offline fallback
-      const countryHash = (destinationCountry.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % 5 + 1) * 220;
-      const fallbacks: CourierOption[] = [
-        { courier_name: 'FedEx Express', service_name: 'International Priority', estimated_days: '2-3 Days', total: Math.round(chargeableWeight * 1450 + 400 + countryHash), base_rate: Math.round(chargeableWeight * 1200), fuel_surcharge: 200, total_before_gst: Math.round(chargeableWeight * 1400), gst: Math.round(chargeableWeight * 200), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
-        { courier_name: 'DHL Express', service_name: 'Worldwide Express', estimated_days: '3-4 Days', total: Math.round(chargeableWeight * 1380 + 350 + countryHash), base_rate: Math.round(chargeableWeight * 1150), fuel_surcharge: 180, total_before_gst: Math.round(chargeableWeight * 1330), gst: Math.round(chargeableWeight * 190), actual_weight: actualWeight, volumetric_weight: volumetricWeight, chargeable_weight: chargeableWeight, currency: 'INR' },
-      ];
-      setCarrierOptions(fallbacks);
-      setSelectedCourier(fallbacks[0].courier_name);
-      setSelectedService(fallbacks[0].service_name);
-      setTotalPrice(fallbacks[0].total);
-      setDays(fallbacks[0].estimated_days);
+    } catch (err: any) {
+      if (reqId !== latestReqIdRef.current) return;
+      setCarrierOptions([]);
+      setSelectedCourier('');
+      setSelectedService('');
+      setTotalPrice(0);
     } finally {
-      setLoadingRates(false);
+      if (reqId === latestReqIdRef.current) {
+        setLoadingRates(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchRates();
-  }, [destinationCountry, chargeableWeight, lengthCm, widthCm, heightCm, category]);
+  }, [destinationCountry, actualWeight, lengthCm, widthCm, heightCm, category]);
 
   // Step 2: Sender State
   const [sender, setSender] = useState({

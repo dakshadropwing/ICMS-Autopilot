@@ -134,7 +134,7 @@ def get_shipment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return get_shipment_by_id(db, shipment_id, current_user.id)
+    return get_shipment_by_id(db, shipment_id, current_user)
 
 
 # ── Admin / Operations endpoints ──────────────────────────────────────────────

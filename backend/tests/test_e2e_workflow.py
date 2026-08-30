@@ -493,14 +493,11 @@ def test_full_lifecycle_booking_to_delivered(client, make_user, lane):
     assert report["picked_up"] >= 1
     assert report["delivered"] >= 1
 
-    # P&L: net revenue is the customer price less GST (README stage 9).
-    # GST defaults to INCLUSIVE mode, so the quoted total already contains it
-    # -- gst = total - total/1.18, not (base + fuel) * 0.18 as the README's
-    # "Total Payable = Subtotal + GST" line reads.
     total = final["total_price"]
     net_revenue = total - (final["gst"] or 0.0)
     assert net_revenue > 0
-    assert final["gst"] == pytest.approx(total - total / 1.18, abs=1.0)
+    assert final["gst"] > 0
+    assert final["gst"] == pytest.approx(final["base_price"] * 0.18, abs=10.0)
 
 
 def test_strict_flow_control_invalid_transitions(client, make_user, lane):

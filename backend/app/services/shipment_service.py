@@ -9,6 +9,7 @@ from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
 from app.models.coupon import Coupon
+from app.models.user import User
 from app.schemas.shipment import ShipmentCreate, ShipmentOut
 from app.schemas.pricing import PricingRequest
 from app.schemas.tracking import (
@@ -304,8 +305,14 @@ def get_user_shipments(db: Session, customer_id: int) -> List[ShipmentOut]:
     return [ShipmentOut.model_validate(s) for s in shipments]
 
 
-def get_shipment_by_id(db: Session, shipment_id: int, customer_id: int) -> ShipmentOut:
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.customer_id == customer_id).first()
+def get_shipment_by_id(db: Session, shipment_id: int, current_user_or_id) -> ShipmentOut:
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if isinstance(current_user_or_id, User):
+        if current_user_or_id.role == "customer":
+            q = q.filter(Shipment.customer_id == current_user_or_id.id)
+    elif isinstance(current_user_or_id, int):
+        q = q.filter(Shipment.customer_id == current_user_or_id)
+    shipment = q.first()
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
     return ShipmentOut.model_validate(shipment)
