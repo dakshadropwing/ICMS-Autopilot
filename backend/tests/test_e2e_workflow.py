@@ -235,7 +235,7 @@ def test_failed_pickup_stays_on_the_pickup_leg(client, make_user, lane):
 # Stage 7 -- cash on pickup (spec 7.3)
 # ---------------------------------------------------------------------------
 
-def test_cash_on_pickup_otp_round_trip(client, make_user, lane):
+def test_cash_on_pickup_otp_round_trip(client, make_user, lane, monkeypatch):
     customer = make_user()
     rider = make_user(role="pickup_executive")
     ops = make_user(role="operations")
@@ -243,11 +243,16 @@ def test_cash_on_pickup_otp_round_trip(client, make_user, lane):
     shipment = _book(client, customer, payment_mode="cash_on_pickup")
     sid = shipment["id"]
 
+    captured = []
+    from app.services import notification_service
+    monkeypatch.setattr(notification_service, "send_cash_otp_notification", lambda phone, otp_code, booking_number, amount: (captured.append(otp_code), {"success": True, "status": "SENT", "channel": "whatsapp"})[1])
+
     # Operations issues the code to the CUSTOMER; the rider must ask for it.
     issued = client.post("/api/shipments/{0}/cash-otp".format(sid),
                          headers=ops["headers"])
     assert issued.status_code == 200, issued.text
-    code = issued.json()["otp"]
+    assert len(captured) > 0
+    code = captured[-1]
 
     assert client.post("/api/shipments/{0}/verify-cash-otp".format(sid),
                        headers=rider["headers"],

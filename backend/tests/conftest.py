@@ -126,24 +126,15 @@ def png_bytes():
 
 
 @pytest.fixture()
-def otp_capture():
-    """Capture OTP codes from the dev log so the verify flow can be tested."""
-    import logging
-    import re
-    from app.core.config import settings
-    settings.OTP_DEBUG_LOG = True
-
+def otp_capture(monkeypatch):
+    """Capture OTP codes reliably via spy on otp_service._deliver."""
     codes = []
+    from app.services import otp_service
+    orig_deliver = otp_service._deliver
 
-    class Handler(logging.Handler):
-        def emit(self, record):
-            match = re.search(r"code=(\d{6})", record.getMessage())
-            if match:
-                codes.append(match.group(1))
+    def spy_deliver(email, code):
+        codes.append(code)
+        return orig_deliver(email, code)
 
-    handler = Handler()
-    otp_logger = logging.getLogger("icms.otp")
-    otp_logger.setLevel(logging.DEBUG)
-    otp_logger.addHandler(handler)
-    yield codes
-    otp_logger.removeHandler(handler)
+    monkeypatch.setattr(otp_service, "_deliver", spy_deliver)
+    return codes

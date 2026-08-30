@@ -208,6 +208,12 @@ class ShipmentOut(BaseModel):
     payment_reference: Optional[str] = None
     razorpay_order_id: Optional[str] = None
 
+    # Pickup Authorization & WhatsApp Status
+    is_pickup_otp_verified: Optional[bool] = False
+    pickup_verified_at: Optional[datetime.datetime] = None
+    whatsapp_pickup_status: Optional[str] = "NOT_CONFIGURED"
+    whatsapp_pickup_msg_id: Optional[str] = None
+
     created_at: datetime.datetime
     updated_at: datetime.datetime
 

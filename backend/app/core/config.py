@@ -158,11 +158,15 @@ class Settings(BaseSettings):
     # A carrier with no secret configured cannot post checkpoints.
     CARRIER_WEBHOOK_SECRETS: str = "{}"
 
-    # --- Cash on pickup ---
-    # The spec says only "OTP / Customer Confirmation where supported" and
-    # never states a length; the "4-digit" figure comes from a plan draft.
+    # --- Cash on pickup & Pickup OTP ---
+    PICKUP_OTP_LENGTH: int = 6
+    PICKUP_OTP_TTL_MINUTES: int = 15
     CASH_OTP_LENGTH: int = 4
+    CASH_OTP_TTL_MINUTES: int = 15
     CASH_OTP_TTL_HOURS: int = 48
+    OTP_MAX_ATTEMPTS: int = 5
+    OTP_RESEND_COOLDOWN_SECONDS: int = 30
+    OTP_MAX_RESENDS: int = 3
 
     # --- OTP ---
     # Log the OTP code for local development. Ignored in production; the

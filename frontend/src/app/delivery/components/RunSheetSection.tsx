@@ -121,6 +121,7 @@ function JobCard({
   job,
   busy,
   onStatus,
+  onPickup,
   onPod,
   onNdr,
   onCash,
@@ -128,15 +129,12 @@ function JobCard({
   job: RunSheetJob;
   busy: boolean;
   onStatus: (job: RunSheetJob, status: string, label: string) => void;
+  onPickup: (job: RunSheetJob) => void;
   onPod: (job: RunSheetJob) => void;
   onNdr: (job: RunSheetJob) => void;
   onCash: (job: RunSheetJob) => void;
 }) {
   const [open, setOpen] = useState(false);
-
-  // Cash is collected at pickup (spec 7.3), so an uncollected cash booking
-  // must not be marked picked up — the money would never be accounted for.
-  const cashBlocksPickup = job.leg === 'pickup' && job.is_cash && !job.is_cash_collected;
 
   return (
     <div className="bg-white rounded-3xl border border-gray-100 shadow-[0_2px_12px_rgb(0,0,0,0.04)] overflow-hidden">
@@ -149,6 +147,11 @@ function JobCard({
                 {job.contact_name}
               </span>
               <StatusPill status={job.status} />
+              {job.is_pickup_otp_verified && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] uppercase tracking-wider font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <CheckCircle2 size={10} /> Handover OK
+                </span>
+              )}
             </div>
             <div className="text-[11px] text-gray-500 font-medium mt-0.5 truncate">
               {job.booking_number}
@@ -212,28 +215,13 @@ function JobCard({
         <div className="mt-2.5 flex gap-2">
           {job.leg === 'pickup' && (
             <>
-              {cashBlocksPickup ? (
-                <button
-                  onClick={() => onCash(job)}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-[#2C6E35] hover:bg-[#245C2C] shadow-[0_3px_10px_rgba(44,110,53,0.25)] transition-colors"
-                >
-                  <BadgeIndianRupee size={14} /> Collect ₹
-                  {(job.amount_due ?? 0).toLocaleString('en-IN')} first
-                </button>
-              ) : (
-                <button
-                  onClick={() => onStatus(job, 'picked_up', 'Picked up')}
-                  disabled={busy}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-[#171A17] hover:bg-black disabled:opacity-60 transition-colors"
-                >
-                  {busy ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <PackageCheck size={14} />
-                  )}
-                  Mark picked up
-                </button>
-              )}
+              <button
+                onClick={() => onPickup(job)}
+                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-[#171A17] hover:bg-black shadow-[0_3px_10px_rgba(0,0,0,0.15)] transition-colors"
+              >
+                <PackageCheck size={14} />
+                Perform Pickup (OTP Flow)
+              </button>
               <button
                 onClick={() => onNdr(job)}
                 className="px-3.5 py-3 rounded-xl text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 hover:bg-orange-100 transition-colors"
@@ -359,6 +347,7 @@ export default function RunSheetSection({
   jobs,
   busyId,
   onStatus,
+  onPickup,
   onPod,
   onNdr,
   onCash,
@@ -367,6 +356,7 @@ export default function RunSheetSection({
   jobs: RunSheetJob[];
   busyId: number | null;
   onStatus: (job: RunSheetJob, status: string, label: string) => void;
+  onPickup: (job: RunSheetJob) => void;
   onPod: (job: RunSheetJob) => void;
   onNdr: (job: RunSheetJob) => void;
   onCash: (job: RunSheetJob) => void;
@@ -428,6 +418,7 @@ export default function RunSheetSection({
               job={job}
               busy={busyId === job.id}
               onStatus={onStatus}
+              onPickup={onPickup}
               onPod={onPod}
               onNdr={onNdr}
               onCash={onCash}

@@ -23,6 +23,7 @@ import { fieldApi, FieldSummary, RunSheet, RunSheetJob, RunSheetLeg } from '@/li
 import RunSheetSection from '../delivery/components/RunSheetSection';
 import PodSheet from '../delivery/components/PodSheet';
 import ExceptionSheet from '../delivery/components/ExceptionSheet';
+import PickupModal from '../delivery/components/PickupModal';
 
 const FIELD_ROLES = ['pickup_executive', 'driver', 'operations', 'superadmin'];
 
@@ -34,6 +35,7 @@ const TABS: { id: RunSheetLeg; label: string; icon: React.ReactNode }[] = [
 
 type Sheet =
   | { kind: 'none' }
+  | { kind: 'pickup'; job: RunSheetJob }
   | { kind: 'pod'; job: RunSheetJob }
   | { kind: 'ndr'; job: RunSheetJob }
   | { kind: 'cash'; job: RunSheetJob };
@@ -256,6 +258,7 @@ export default function PickupExecutivePortalPage() {
             jobs={jobsFor(tab)}
             busyId={busyId}
             onStatus={changeStatus}
+            onPickup={(job) => setSheet({ kind: 'pickup', job })}
             onPod={(job) => setSheet({ kind: 'pod', job })}
             onNdr={(job) => setSheet({ kind: 'ndr', job })}
             onCash={(job) => setSheet({ kind: 'cash', job })}
@@ -295,6 +298,13 @@ export default function PickupExecutivePortalPage() {
       </nav>
 
       {/* Sheets */}
+      {sheet.kind === 'pickup' && (
+        <PickupModal
+          job={sheet.job}
+          onClose={() => setSheet({ kind: 'none' })}
+          onDone={done}
+        />
+      )}
       {sheet.kind === 'pod' && (
         <PodSheet
           job={sheet.job}

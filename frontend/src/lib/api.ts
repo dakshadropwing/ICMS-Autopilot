@@ -275,6 +275,12 @@ export interface ShipmentOut {
   payment_reference: string | null;
   razorpay_order_id: string | null;
 
+  // Pickup OTP & WhatsApp tracking
+  is_pickup_otp_verified?: boolean;
+  pickup_verified_at?: string | null;
+  whatsapp_pickup_status?: string | null;
+  whatsapp_pickup_msg_id?: string | null;
+
   created_at: string;
   updated_at: string;
   tracking_events: TrackingEvent[];
@@ -700,6 +706,10 @@ export interface RunSheetJob {
   category: string | null;
   special_instructions: string | null;
 
+  // Pickup OTP Authorization
+  is_pickup_otp_verified?: boolean;
+  whatsapp_pickup_status?: string | null;
+
   is_cash: boolean;
   amount_due: number | null;
   is_cash_collected: boolean;
@@ -744,6 +754,7 @@ export interface PodPayload {
   longitude?: number | null;
   vendor_name?: string | null;
   remarks?: string | null;
+  delivery_otp?: string | null;
 }
 
 export interface PodOut {
@@ -807,6 +818,30 @@ export interface NdrOut {
   logged_at: string;
 }
 
+export interface PickupOtpRequestOut {
+  booking_number: string;
+  status: string;
+  channel: string;
+  expires_in_seconds: number;
+  resends_remaining: number;
+}
+
+export interface PickupOtpOut {
+  booking_number: string;
+  is_pickup_otp_verified: boolean;
+  verified_at?: string | null;
+  message: string;
+}
+
+export interface CashOtpRequestOut {
+  booking_number: string;
+  amount_due: number;
+  status: string;
+  channel: string;
+  expires_in_seconds: number;
+  resends_remaining: number;
+}
+
 export interface CashOtpPayload {
   otp: string;
   amount?: number | null;
@@ -824,6 +859,26 @@ export interface CashTxnOut {
   is_otp_verified: boolean;
   is_reconciled: boolean;
   collected_at: string;
+}
+
+export interface CompletePickupOut {
+  shipment_id: number;
+  booking_number: string;
+  status: string;
+  is_pickup_otp_verified: boolean;
+  payment_status: string;
+  picked_up_at: string;
+  whatsapp_status: string;
+  message: string;
+}
+
+export interface RetryNotificationOut {
+  shipment_id: number;
+  booking_number: string;
+  whatsapp_status: string;
+  channel: string;
+  message_id?: string | null;
+  error?: string | null;
 }
 
 // The shared StatusUpdate omits title/source, which the backend StatusUpdate
@@ -846,6 +901,38 @@ export const fieldApi = {
       body: JSON.stringify(data),
     }),
 
+  requestPickupOtp: (id: number) =>
+    request<PickupOtpRequestOut>(`/api/shipments/${id}/pickup-otp`, {
+      method: 'POST',
+    }),
+
+  verifyPickupOtp: (id: number, otp: string) =>
+    request<PickupOtpOut>(`/api/shipments/${id}/verify-pickup-otp`, {
+      method: 'POST',
+      body: JSON.stringify({ otp }),
+    }),
+
+  requestCashOtp: (id: number) =>
+    request<CashOtpRequestOut>(`/api/shipments/${id}/cash-otp`, {
+      method: 'POST',
+    }),
+
+  verifyCashOtp: (id: number, data: CashOtpPayload) =>
+    request<CashTxnOut>(`/api/shipments/${id}/verify-cash-otp`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  completePickup: (id: number) =>
+    request<CompletePickupOut>(`/api/shipments/${id}/complete-pickup`, {
+      method: 'POST',
+    }),
+
+  retryNotification: (id: number) =>
+    request<RetryNotificationOut>(`/api/shipments/${id}/retry-notification`, {
+      method: 'POST',
+    }),
+
   recordPod: (id: number, data: PodPayload) =>
     request<PodOut>(`/api/shipments/${id}/pod`, {
       method: 'POST',
@@ -859,12 +946,6 @@ export const fieldApi = {
       body: JSON.stringify(data),
     }),
   listNdr: (id: number) => request<NdrOut[]>(`/api/shipments/${id}/ndr`),
-
-  verifyCashOtp: (id: number, data: CashOtpPayload) =>
-    request<CashTxnOut>(`/api/shipments/${id}/verify-cash-otp`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
 };
 
 // ─── CRM Types & API ─────────────────────────────────────────────────────────

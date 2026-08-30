@@ -207,7 +207,7 @@ def test_cross_client_pickup_handoff_and_run_sheet(client: TestClient, make_user
 # Section 8 & 9: Cash OTP Cross-Client Workflow
 # ---------------------------------------------------------------------------
 
-def test_cash_otp_cross_client_roundtrip(client: TestClient, make_user):
+def test_cash_otp_cross_client_roundtrip(client: TestClient, make_user, monkeypatch):
     """
     Cash on Pickup flow:
     WBDev Admin generates OTP -> Customer gets OTP -> AppDev Rider verifies OTP ->
@@ -230,10 +230,15 @@ def test_cash_otp_cross_client_roundtrip(client: TestClient, make_user):
     sid = shipment["id"]
     total = shipment["total_price"]
 
+    captured = []
+    from app.services import notification_service
+    monkeypatch.setattr(notification_service, "send_cash_otp_notification", lambda phone, otp_code, booking_number, amount: (captured.append(otp_code), {"success": True, "status": "SENT", "channel": "whatsapp"})[1])
+
     # 2. WBDev Admin / System issues Cash OTP
     otp_res = client.post(f"/api/shipments/{sid}/cash-otp", headers=admin["headers"])
     assert otp_res.status_code == 200
-    otp_code = otp_res.json()["otp"]
+    assert len(captured) > 0
+    otp_code = captured[-1]
     assert len(otp_code) == 4
 
     # 3. Wrong OTP attempt by rider -> Rejected (400)

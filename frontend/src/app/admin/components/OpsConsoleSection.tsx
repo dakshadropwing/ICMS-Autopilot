@@ -166,8 +166,9 @@ export default function OpsConsoleSection() {
                   <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">AWB</th>
                   <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Route</th>
                   <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Update AWB</th>
-                  <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Add Event</th>
+                  <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Handover & Cash</th>
+                  <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">WhatsApp</th>
+                  <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -189,20 +190,49 @@ export default function OpsConsoleSection() {
                       </span>
                     </td>
                     <td className="px-6 py-5">
-                      <button onClick={() => setAwbModal(s.id)} className="px-4 py-1.5 text-xs font-bold border border-[#BFDBFE] text-[#2563EB] rounded-full hover:bg-blue-50 transition-colors shadow-sm">
-                        Set AWB
-                      </button>
+                      <div className="flex flex-col gap-1">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md w-max border ${
+                          s.is_pickup_otp_verified
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-gray-100 text-gray-600 border-gray-200'
+                        }`}>
+                          {s.is_pickup_otp_verified ? '✓ Handover Verified' : 'OTP Pending'}
+                        </span>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md w-max border ${
+                          s.payment_status === 'paid' || s.payment_status === 'cash_collected'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}>
+                          {s.payment_status === 'cash_collected' ? 'Cash Collected' : s.payment_status === 'paid' ? 'Paid Online' : 'Payment Pending'}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-6 py-5">
-                      <button onClick={() => setEventModal(s.id)} className="px-4 py-1.5 text-xs font-bold border border-[#BBF7D0] text-[#16A34A] rounded-full hover:bg-green-50 transition-colors shadow-sm">
-                        Add Event
-                      </button>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 text-[10px] font-bold rounded-full border ${
+                        s.whatsapp_pickup_status === 'SENT'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : s.whatsapp_pickup_status === 'FAILED'
+                          ? 'bg-red-50 text-red-700 border-red-200'
+                          : 'bg-gray-100 text-gray-500 border-gray-200'
+                      }`}>
+                        {s.whatsapp_pickup_status === 'SENT' ? 'Sent' : s.whatsapp_pickup_status === 'FAILED' ? 'Failed' : 'Not Configured'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-5">
+                      <div className="flex items-center gap-2">
+                        <button onClick={() => setAwbModal(s.id)} className="px-3 py-1.5 text-xs font-bold border border-[#BFDBFE] text-[#2563EB] rounded-lg hover:bg-blue-50 transition-colors shadow-sm">
+                          AWB
+                        </button>
+                        <button onClick={() => setEventModal(s.id)} className="px-3 py-1.5 text-xs font-bold border border-[#BBF7D0] text-[#16A34A] rounded-lg hover:bg-green-50 transition-colors shadow-sm">
+                          Event
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500 font-medium">No bookings found</td>
+                    <td colSpan={7} className="px-6 py-12 text-center text-gray-500 font-medium">No bookings found</td>
                   </tr>
                 )}
               </tbody>
