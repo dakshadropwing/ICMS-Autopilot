@@ -14,10 +14,13 @@ from app.core.security import (
     validate_password_strength,
     PasswordStrengthError,
 )
+from app.models.address import Address
 from app.models.cash import CashTransaction
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.user import User
+from app.models.incentive import StaffIncentive
+from app.models.delivery import NonDeliveryReport
 from app.schemas.shipment import ShipmentAdminOut, ShipmentOut
 from app.schemas.user import UserOut, StaffCreate, StaffUpdate, AddressOut
 from app.services import audit_service
@@ -122,6 +125,24 @@ class AssignPickupIn(BaseModel):
     notes: Optional[str] = None
     pickup_date: Optional[datetime.date] = None
     slot: Optional[str] = None
+
+
+@router.get("/pickup-partners", response_model=List[UserOut])
+@router.get("/riders", response_model=List[UserOut])
+def list_pickup_partners(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+):
+    """Return all active pickup executives, riders, and operations staff for the tenant."""
+    q = db.query(User).filter(
+        User.role.in_(["pickup_executive", "driver", "operations"]),
+        User.is_active.is_(True),
+    )
+    if getattr(current_user, "tenant_id", None) is not None:
+        q = q.filter(
+            (User.tenant_id == current_user.tenant_id) | (User.tenant_id.is_(None))
+        )
+    return q.order_by(User.full_name.asc(), User.id.asc()).all()
 
 
 @router.patch("/shipments/{shipment_id}/assign-pickup", response_model=ShipmentAdminOut)
@@ -428,8 +449,17 @@ def reports_overview(
         for s, r in revenue_by_status_rows
     ]
 
-    # The dashboard has always had Total/Active Users cards; this endpoint
-    # never returned the figures, so they rendered a permanent 0.
+    # Financial breakdown
+    net_revenue = round(total_revenue / 1.18, 2)
+    gst_collected = round(total_revenue - net_revenue, 2)
+    carrier_costs = db.query(func.sum(Shipment.base_price)).scalar() or 0.0
+    carrier_costs = round(float(carrier_costs), 2)
+    gross_profit = round(net_revenue - carrier_costs, 2)
+    gross_margin_pct = round((gross_profit / net_revenue * 100.0), 2) if net_revenue > 0 else 0.0
+
+    total_incentives = db.query(func.sum(StaffIncentive.amount)).scalar() or 0.0
+    total_ndrs = db.query(func.count(NonDeliveryReport.id)).scalar() or 0
+
     total_users = db.query(func.count(User.id)).scalar() or 0
     active_users = (
         db.query(func.count(User.id)).filter(User.is_active.is_(True)).scalar() or 0
@@ -438,6 +468,13 @@ def reports_overview(
     return {
         "total_revenue": round(float(total_revenue), 2),
         "monthly_revenue": round(float(monthly_revenue), 2),
+        "net_revenue": net_revenue,
+        "gst_collected": gst_collected,
+        "carrier_costs": carrier_costs,
+        "gross_profit": gross_profit,
+        "gross_margin_percentage": gross_margin_pct,
+        "staff_incentives": round(float(total_incentives), 2),
+        "ndr_count": total_ndrs,
         "total_shipments": total_shipments,
         "monthly_shipments": monthly_shipments,
         "pending_count": pending_count,
@@ -457,23 +494,7 @@ def reports_day_end(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES)),
 ):
-    """Operational summary for one IST calendar day.
-
-    The Day-End Report screen had a date picker wired to the all-time overview
-    endpoint, so every date returned identical figures. This returns figures
-    that actually belong to `date`.
-
-    Two different questions are answered here, and they are deliberately not
-    mixed:
-
-      * `bookings` / `revenue` count shipments CREATED that day -- the sales
-        view.
-      * The movement counts (picked_up, in_transit, delivered, cancelled)
-        count shipments that ENTERED that status that day, taken from the
-        tracking events. A parcel booked on Monday and delivered on Wednesday
-        belongs to Monday's bookings and Wednesday's deliveries, which is what
-        makes the report reconcilable day over day.
-    """
+    """Operational summary for one IST calendar day."""
     start, end = ist_day_bounds(date)
 
     booked_q = db.query(Shipment).filter(
@@ -482,6 +503,22 @@ def reports_day_end(
     total_revenue = (
         db.query(func.sum(Shipment.total_price))
         .filter(Shipment.created_at >= start, Shipment.created_at < end)
+        .scalar() or 0.0
+    )
+    total_carrier_cost = (
+        db.query(func.sum(Shipment.base_price))
+        .filter(Shipment.created_at >= start, Shipment.created_at < end)
+        .scalar() or 0.0
+    )
+
+    net_rev = round(float(total_revenue) / 1.18, 2)
+    gst_col = round(float(total_revenue) - net_rev, 2)
+    gross_prof = round(net_rev - float(total_carrier_cost), 2)
+    margin_pct = round((gross_prof / net_rev * 100.0), 2) if net_rev > 0 else 0.0
+
+    day_incentives = (
+        db.query(func.sum(StaffIncentive.amount))
+        .filter(StaffIncentive.created_at >= start, StaffIncentive.created_at < end)
         .scalar() or 0.0
     )
 
@@ -495,8 +532,6 @@ def reports_day_end(
             .scalar() or 0
         )
 
-    # Cash reconciliation is a daily requirement (spec 7.3), so the day-end
-    # report is the natural place to surface the day's collections.
     cash_collected = (
         db.query(func.sum(CashTransaction.amount))
         .filter(CashTransaction.collected_at >= start,
@@ -511,9 +546,6 @@ def reports_day_end(
         .scalar() or 0.0
     )
 
-    # Of the bookings taken that day, how many have still not been collected.
-    # This is an as-of-now figure against that day's intake, which is what
-    # makes it useful when reviewing an earlier date.
     pending = booked_q.filter(
         Shipment.status.in_(
             ["pending", "booked", "confirmed", "pickup_assigned"])
@@ -524,6 +556,12 @@ def reports_day_end(
         "total_bookings": total_bookings,
         "pending": pending,
         "total_revenue": round(float(total_revenue), 2),
+        "net_revenue": net_rev,
+        "gst_collected": gst_col,
+        "carrier_costs": round(float(total_carrier_cost), 2),
+        "gross_profit": gross_prof,
+        "gross_margin_percentage": margin_pct,
+        "staff_incentives": round(float(day_incentives), 2),
         "picked_up": _moved("picked_up"),
         "in_transit": _moved("in_transit", "dispatched", "out_for_delivery"),
         "delivered": _moved("delivered"),

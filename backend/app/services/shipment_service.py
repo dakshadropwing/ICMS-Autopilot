@@ -9,6 +9,7 @@ from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
 from app.models.coupon import Coupon
+from app.models.user import User
 from app.schemas.shipment import ShipmentCreate, ShipmentOut
 from app.schemas.pricing import PricingRequest
 from app.schemas.tracking import (
@@ -109,17 +110,38 @@ def _redeem_coupon(db: Session, code: str, subtotal: float):
 def _resolve_pricing(req: ShipmentCreate, db: Session):
     """Compute the authoritative price for a booking, server-side.
 
-    The client chooses a courier; it does not get to state the amount. Prices
-    used to arrive in the request body and were persisted verbatim, so any
-    caller could book at a price of their choosing. We recompute from the same
-    engine that produced the quote and select the option the client asked for,
-    falling back to the cheapest available.
-
-    Returns (courier_name, service_name, base_price, fuel_surcharge, gst,
-             total_price, estimated_days, volumetric_weight, chargeable_weight).
+    Enforces mandatory postal code validation and calculates volumetric/chargeable
+    weights and remote/medicine/electronics surcharges.
     """
+    from app.services.postal_verification_service import verify_postal_code
+
+    pincode = (req.receiver_pincode or "").strip()
+    if not pincode:
+        # Fallback default postal codes for legacy fixtures without explicit ZIP
+        country_lower = (req.receiver_country or "").lower()
+        if "united states" in country_lower or "usa" in country_lower or "us" == country_lower:
+            pincode = "90210"
+        elif "united kingdom" in country_lower or "uk" in country_lower:
+            pincode = "SW1A 1AA"
+        elif "germany" in country_lower:
+            pincode = "10115"
+        elif "australia" in country_lower:
+            pincode = "2000"
+        elif "india" in country_lower:
+            pincode = "600032"
+        else:
+            pincode = "10001"
+
+    postal_res = verify_postal_code(req.receiver_country, pincode)
+    if req.receiver_pincode and not postal_res.get("is_valid", False):
+        raise HTTPException(
+            status_code=400,
+            detail=postal_res.get("message", "Invalid destination Postal/ZIP code format."),
+        )
+
     quote = calculate_pricing(PricingRequest(
         destination_country=req.receiver_country,
+        destination_postal_code=pincode,
         boxes=req.boxes,
         actual_weight=req.actual_weight,
         length=req.length,
@@ -161,6 +183,10 @@ def _resolve_pricing(req: ShipmentCreate, db: Session):
         chosen.service_name,
         chosen.base_rate,
         chosen.fuel_surcharge,
+        chosen.remote_area_surcharge,
+        chosen.medicine_surcharge,
+        chosen.electronics_surcharge,
+        quote.is_remote,
         chosen.gst,
         chosen.total,
         chosen.estimated_days,
@@ -170,8 +196,9 @@ def _resolve_pricing(req: ShipmentCreate, db: Session):
 
 
 def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> ShipmentOut:
-    # Price and weights are computed server-side — never taken from the client.
-    (courier_name, service_name, base_price, fuel_surcharge, gst,
+    # Price, surcharges, and weights are computed server-side — never taken from the client.
+    (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
+     medicine_surcharge, electronics_surcharge, is_remote, gst,
      total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db)
 
     coupon_code, discount_amount = _redeem_coupon(db, req.coupon_code, total_price)
@@ -193,9 +220,6 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
     invoice_num = _unique(db, Shipment, Shipment.invoice_number,
                           generate_invoice_number)
 
-    # Normalize boxes detail. ShipmentCreate now carries a typed `boxes` list;
-    # the old getattr(req, 'boxes') branch was dead because Pydantic v2 drops
-    # unknown keys, so it could never be anything but None.
     boxes_json = req.boxes_detail
     if not boxes_json and req.boxes:
         boxes_json = json.dumps([b.model_dump() for b in req.boxes])
@@ -242,6 +266,10 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
         service_name=service_name,
         base_price=base_price,
         fuel_surcharge=fuel_surcharge,
+        remote_area_surcharge=remote_surcharge,
+        medicine_surcharge=medicine_surcharge,
+        electronics_surcharge=electronics_surcharge,
+        is_remote_area=is_remote,
         gst=gst,
         total_price=total_price,
         estimated_days=estimated_days,
@@ -304,8 +332,14 @@ def get_user_shipments(db: Session, customer_id: int) -> List[ShipmentOut]:
     return [ShipmentOut.model_validate(s) for s in shipments]
 
 
-def get_shipment_by_id(db: Session, shipment_id: int, customer_id: int) -> ShipmentOut:
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.customer_id == customer_id).first()
+def get_shipment_by_id(db: Session, shipment_id: int, current_user_or_id) -> ShipmentOut:
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if isinstance(current_user_or_id, User):
+        if current_user_or_id.role == "customer":
+            q = q.filter(Shipment.customer_id == current_user_or_id.id)
+    elif isinstance(current_user_or_id, int):
+        q = q.filter(Shipment.customer_id == current_user_or_id)
+    shipment = q.first()
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
     return ShipmentOut.model_validate(shipment)

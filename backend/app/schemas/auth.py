@@ -16,12 +16,11 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
-    # Present on login and registration; exchange it at /auth/refresh when the
-    # access token expires instead of asking the user to sign in again.
     refresh_token: Optional[str] = None
     token_type: str = "bearer"
     user_id: int
     email: str
+    phone: Optional[str] = None
     full_name: Optional[str] = None
     role: str
 
@@ -41,8 +40,6 @@ class OTPSendRequest(BaseModel):
 
 
 class OTPSendResponse(BaseModel):
-    # Deliberately carries no `otp` field. The code is delivered out of
-    # band; returning it here let anyone obtain any account's OTP.
     message: str
 
 
@@ -54,3 +51,18 @@ class OTPVerifyRequest(BaseModel):
 class OTPVerifyResponse(BaseModel):
     message: str
     is_verified: bool
+
+
+class PhoneOTPSendRequest(BaseModel):
+    phone: str
+
+
+class PhoneOTPSendResponse(BaseModel):
+    message: str
+    expires_in_seconds: int = 300
+    dev_otp: Optional[str] = None
+
+
+class PhoneOTPLoginRequest(BaseModel):
+    phone: str
+    otp: str

@@ -15,20 +15,48 @@ export default function ReceiverMasterSection() {
     city: '', state: '', country: '', postal_code: ''
   });
 
-  useEffect(() => {
-    fetchAddresses();
-  }, []);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchAddresses = async () => {
+  const fetchAddresses = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const data = await adminApi.getAddresses();
-      setAddresses(data);
-    } catch (err) {
-      console.error(err);
+      setAddresses(data || []);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
+      setAddresses([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await adminApi.getAddresses();
+        if (isMounted) {
+          setAddresses(data || []);
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
+          setAddresses([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const filtered = addresses.filter(a => 
     a.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -76,6 +104,15 @@ export default function ReceiverMasterSection() {
             />
           </div>
         </div>
+
+        {error && (
+          <div className="p-4 m-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
+            <span className="text-sm">{error}</span>
+            <button onClick={fetchAddresses} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-xs font-bold text-xs">
+              Retry
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <div className="p-8 flex justify-center text-gray-400"><Loader2 className="animate-spin" /></div>

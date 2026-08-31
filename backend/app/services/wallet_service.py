@@ -1,0 +1,134 @@
+"""
+Customer Wallet Service.
+
+Provides authoritative database balance tracking, credits, debits,
+and atomic checkout payments with transaction ledger auditing.
+"""
+import datetime
+import logging
+from typing import Optional, Dict, Any, List
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.models.wallet import WalletAccount, WalletTransaction
+from app.models.user import User
+
+logger = logging.getLogger("icms.wallet")
+
+
+def get_or_create_wallet(db: Session, user_id: int) -> WalletAccount:
+    """Retrieve user's wallet account or initialize it with default balance."""
+    wallet = db.query(WalletAccount).filter(WalletAccount.user_id == user_id).first()
+    if not wallet:
+        wallet = WalletAccount(
+            user_id=user_id,
+            balance=1500.0,  # Default demo promotional welcome credit
+            currency="INR",
+            is_active=True,
+        )
+        db.add(wallet)
+        db.commit()
+        db.refresh(wallet)
+
+        # Record initial promotional welcome credit
+        tx = WalletTransaction(
+            wallet_id=wallet.id,
+            user_id=user_id,
+            amount=1500.0,
+            transaction_type="bonus",
+            reference_id="WELCOME-BONUS",
+            description="Welcome Promotional Wallet Credit",
+            balance_after=1500.0,
+        )
+        db.add(tx)
+        db.commit()
+        db.refresh(wallet)
+
+    return wallet
+
+
+def credit_wallet(
+    db: Session,
+    user_id: int,
+    amount: float,
+    transaction_type: str = "credit",
+    reference_id: Optional[str] = None,
+    description: Optional[str] = None,
+) -> WalletTransaction:
+    """Add funds to user's wallet and record transaction."""
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="Credit amount must be positive.")
+
+    wallet = get_or_create_wallet(db, user_id)
+    if not wallet.is_active:
+        raise HTTPException(status_code=400, detail="Wallet account is suspended.")
+
+    wallet.balance = round(wallet.balance + amount, 2)
+    wallet.updated_at = datetime.datetime.utcnow()
+
+    tx = WalletTransaction(
+        wallet_id=wallet.id,
+        user_id=user_id,
+        amount=amount,
+        transaction_type=transaction_type,
+        reference_id=reference_id,
+        description=description or f"Wallet credit of ₹{amount:,.2f}",
+        balance_after=wallet.balance,
+    )
+    db.add(tx)
+    db.commit()
+    db.refresh(tx)
+    db.refresh(wallet)
+    return tx
+
+
+def debit_wallet(
+    db: Session,
+    user_id: int,
+    amount: float,
+    transaction_type: str = "debit",
+    reference_id: Optional[str] = None,
+    description: Optional[str] = None,
+) -> WalletTransaction:
+    """Debit funds from user's wallet for checkout or order deduction."""
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="Debit amount must be positive.")
+
+    wallet = get_or_create_wallet(db, user_id)
+    if not wallet.is_active:
+        raise HTTPException(status_code=400, detail="Wallet account is suspended.")
+
+    if wallet.balance < amount:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Insufficient wallet balance. Available: ₹{wallet.balance:,.2f}, Required: ₹{amount:,.2f}",
+        )
+
+    wallet.balance = round(wallet.balance - amount, 2)
+    wallet.updated_at = datetime.datetime.utcnow()
+
+    tx = WalletTransaction(
+        wallet_id=wallet.id,
+        user_id=user_id,
+        amount=-amount,
+        transaction_type=transaction_type,
+        reference_id=reference_id,
+        description=description or f"Wallet debit for booking {reference_id}",
+        balance_after=wallet.balance,
+    )
+    db.add(tx)
+    db.commit()
+    db.refresh(tx)
+    db.refresh(wallet)
+    return tx
+
+
+def get_wallet_history(db: Session, user_id: int, limit: int = 50) -> List[WalletTransaction]:
+    """Return transaction history for user's wallet."""
+    return (
+        db.query(WalletTransaction)
+        .filter(WalletTransaction.user_id == user_id)
+        .order_by(WalletTransaction.created_at.desc())
+        .limit(limit)
+        .all()
+    )

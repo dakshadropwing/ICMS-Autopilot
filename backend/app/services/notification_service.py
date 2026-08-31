@@ -7,133 +7,407 @@ Supports:
   - STUB mode for local development/testing
 
 To enable real WhatsApp via Twilio:
-  Set env vars:  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM
+  Set env vars: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM
 To enable real SMS via 2Factor:
-  Set env vars:  TWOFACTOR_API_KEY, TWOFACTOR_SENDER_ID
+  Set env vars: TWOFACTOR_API_KEY, TWOFACTOR_SENDER_ID
 To enable real SMS via MSG91:
-  Set env vars:  MSG91_API_KEY, MSG91_SENDER_ID, MSG91_TEMPLATE_BOOKING
+  Set env vars: MSG91_API_KEY, MSG91_SENDER_ID, MSG91_TEMPLATE_BOOKING
 """
+import datetime
 import logging
 import os
-from typing import Optional
+import re
+from typing import Any, Dict, Optional
 
 import httpx
+from app.core.config import settings
 
 logger = logging.getLogger("icms.notifications")
 
-# --- Twilio / WhatsApp ---
-TWILIO_SID = os.getenv("TWILIO_ACCOUNT_SID", "")
-TWILIO_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
-TWILIO_WA_FROM = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886")  # sandbox default
 
-# --- 2Factor SMS ---
-TWOFACTOR_KEY = os.getenv("TWOFACTOR_API_KEY", "")
-TWOFACTOR_SENDER = os.getenv("TWOFACTOR_SENDER_ID", "UNIEX")
+def normalize_phone_e164(phone: Optional[str], default_country: str = "IN") -> str:
+    """Normalizes phone numbers to standard E.164 format (+<country_code><number>).
 
-# --- MSG91 SMS ---
-MSG91_KEY = os.getenv("MSG91_API_KEY", "")
-MSG91_SENDER = os.getenv("MSG91_SENDER_ID", "UNIEX")
-MSG91_TEMPLATE_BOOKING = os.getenv("MSG91_TEMPLATE_BOOKING", "")
+    Supports India (+91), UK (+44), UAE (+971), US/Canada (+1), etc.
+    """
+    if not phone:
+        return ""
+    cleaned = str(phone).strip()
+    if cleaned.startswith("whatsapp:"):
+        cleaned = cleaned.replace("whatsapp:", "").strip()
 
-WHATSAPP_ENABLED = bool(TWILIO_SID and TWILIO_TOKEN)
-TWOFACTOR_ENABLED = bool(TWOFACTOR_KEY)
-MSG91_ENABLED = bool(MSG91_KEY)
-SMS_ENABLED = TWOFACTOR_ENABLED or MSG91_ENABLED
+    # Retain only digits and leading plus
+    has_plus = cleaned.startswith("+")
+    digits = re.sub(r"\D", "", cleaned)
+    if not digits:
+        return ""
 
-if not WHATSAPP_ENABLED:
-    logger.warning("WhatsApp notifications disabled — TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN not set.")
-if not SMS_ENABLED:
-    logger.warning("SMS notifications disabled — TWOFACTOR_API_KEY / MSG91_API_KEY not set.")
+    if has_plus:
+        return "+" + digits
+
+    # Handle 00 prefix (international dialing format)
+    if cleaned.startswith("00") and len(digits) > 4:
+        return "+" + digits[2:]
+
+    # National heuristics
+    if len(digits) == 10 and default_country == "IN":
+        return "+91" + digits
+    if len(digits) == 11 and digits.startswith("0") and default_country == "IN":
+        return "+91" + digits[1:]
+    if len(digits) == 12 and digits.startswith("91"):
+        return "+" + digits
+    if len(digits) == 10 and default_country == "US":
+        return "+1" + digits
+    if len(digits) == 11 and digits.startswith("1"):
+        return "+" + digits
+    if len(digits) == 11 and digits.startswith("07") and default_country == "GB":
+        return "+44" + digits[1:]
+    if len(digits) == 12 and digits.startswith("44"):
+        return "+" + digits
+    if len(digits) == 10 and digits.startswith("05") and default_country == "AE":
+        return "+971" + digits[1:]
+    if len(digits) == 12 and digits.startswith("971"):
+        return "+" + digits
+
+    if len(digits) == 10:
+        return "+91" + digits
+
+    return "+" + digits
 
 
-# ---------------------------------------------------------------------------
-# Core send functions
-# ---------------------------------------------------------------------------
+def get_twilio_credentials():
+    sid = (getattr(settings, "TWILIO_ACCOUNT_SID", "") or os.getenv("TWILIO_ACCOUNT_SID", "")).strip()
+    token = (getattr(settings, "TWILIO_AUTH_TOKEN", "") or os.getenv("TWILIO_AUTH_TOKEN", "")).strip()
+    from_wa = (getattr(settings, "TWILIO_WHATSAPP_FROM", "") or os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886")).strip()
+    main_acc_sid = os.getenv("TWILIO_MAIN_ACCOUNT_SID", "").strip() or (sid if sid.startswith("AC") else "")
+    return sid, token, from_wa, main_acc_sid
 
-def _send_twilio_whatsapp(to_phone: str, message: str) -> bool:
-    """Send a WhatsApp message via Twilio. Returns True on success."""
-    to_wa = f"whatsapp:{to_phone}" if not to_phone.startswith("whatsapp:") else to_phone
+
+def is_whatsapp_configured() -> bool:
+    sid, token, _, _ = get_twilio_credentials()
+    return bool(sid and token)
+
+
+def is_sms_configured() -> bool:
+    key_2fa = (getattr(settings, "TWOFACTOR_API_KEY", "") or os.getenv("TWOFACTOR_API_KEY", "")).strip()
+    key_msg91 = os.getenv("MSG91_API_KEY", "").strip()
+    return bool(key_2fa or key_msg91)
+
+
+def send_twilio_whatsapp(to_phone: str, message: str) -> Dict[str, Any]:
+    """Send a WhatsApp message via Twilio.
+
+    Returns structured delivery dict:
+      {"success": bool, "status": "SENT" | "FAILED" | "NOT_CONFIGURED", "channel": "whatsapp", "message_id": str | None, "error": str | None}
+    """
+    sid, token, from_wa, main_acc_sid = get_twilio_credentials()
+    if not (sid and token):
+        logger.info(f"[WHATSAPP NOT CONFIGURED] Would send to {to_phone}:\n{message}")
+        return {
+            "success": False,
+            "status": "NOT_CONFIGURED",
+            "channel": "whatsapp",
+            "message_id": None,
+            "error": "Twilio credentials not configured",
+        }
+
+    norm_phone = normalize_phone_e164(to_phone)
+    if not norm_phone:
+        return {
+            "success": False,
+            "status": "FAILED",
+            "channel": "whatsapp",
+            "message_id": None,
+            "error": f"Invalid recipient phone: {to_phone}",
+        }
+
+    to_wa = f"whatsapp:{norm_phone}"
+    url_acc = main_acc_sid if main_acc_sid else sid
     try:
-        with httpx.Client(timeout=10) as client:
+        with httpx.Client(timeout=12.0) as client:
             resp = client.post(
-                f"https://api.twilio.com/2010-04-01/Accounts/{TWILIO_SID}/Messages.json",
-                auth=(TWILIO_SID, TWILIO_TOKEN),
-                data={"From": TWILIO_WA_FROM, "To": to_wa, "Body": message},
+                f"https://api.twilio.com/2010-04-01/Accounts/{url_acc}/Messages.json",
+                auth=(sid, token),
+                data={"From": from_wa, "To": to_wa, "Body": message},
             )
-            resp.raise_for_status()
-            logger.info(f"WhatsApp sent to {to_phone}: sid={resp.json().get('sid')}")
-            return True
-    except Exception as exc:
-        logger.error(f"WhatsApp send failed to {to_phone}: {exc}")
-        return False
-
-
-def _send_twofactor_sms(to_phone: str, message: str) -> bool:
-    """Send a Transactional SMS via 2Factor.in. Returns True on success."""
-    phone = to_phone.strip().lstrip("+").replace(" ", "").replace("-", "")
-    if len(phone) == 10:
-        phone = "91" + phone
-
-    url = f"https://2factor.in/API/V1/{TWOFACTOR_KEY}/ADDON_SERVICES/SEND/TSMS"
-    payload = {
-        "From": TWOFACTOR_SENDER,
-        "To": phone,
-        "Msg": message,
-    }
-    try:
-        with httpx.Client(timeout=10) as client:
-            resp = client.post(url, data=payload)
-            resp.raise_for_status()
-            res_data = resp.json()
-            if res_data.get("Status") == "Success":
-                logger.info(f"2Factor SMS sent to {phone}: sessionId={res_data.get('Details')}")
-                return True
+            if resp.is_success:
+                data = resp.json()
+                msg_sid = data.get("sid")
+                logger.info(f"WhatsApp successfully sent to {norm_phone}: sid={msg_sid}")
+                return {
+                    "success": True,
+                    "status": "SENT",
+                    "channel": "whatsapp",
+                    "message_id": msg_sid,
+                    "error": None,
+                }
             else:
-                logger.error(f"2Factor SMS response error for {phone}: {res_data.get('Details')}")
-                return False
+                err_text = f"Twilio HTTP {resp.status_code}: {resp.text}"
+                logger.error(f"WhatsApp send failed to {norm_phone}: {err_text}")
+                return {
+                    "success": False,
+                    "status": "FAILED",
+                    "channel": "whatsapp",
+                    "message_id": None,
+                    "error": err_text,
+                }
     except Exception as exc:
-        logger.error(f"2Factor SMS send failed to {phone}: {exc}")
-        return False
+        logger.exception(f"WhatsApp exception sending to {norm_phone}: {exc}")
+        return {
+            "success": False,
+            "status": "FAILED",
+            "channel": "whatsapp",
+            "message_id": None,
+            "error": str(exc),
+        }
 
 
-def _send_msg91_sms(to_phone: str, message: str) -> bool:
-    """Send an SMS via MSG91. Returns True on success."""
-    phone = to_phone.strip().lstrip("+").replace(" ", "")
-    if not phone.startswith("91"):
-        phone = "91" + phone
+def _mask_phone(phone: str) -> str:
+    """Mask phone for safe logging (e.g. +91*****4251)."""
+    norm = normalize_phone_e164(phone)
+    if norm and len(norm) > 6:
+        return f"{norm[:3]}*****{norm[-4:]}"
+    digits = re.sub(r"\D", "", phone)
+    if len(digits) > 6:
+        return f"+{digits[:2]}*****{digits[-4:]}"
+    return "****"
+
+
+def send_twofactor_sms(to_phone: str, message: str) -> Dict[str, Any]:
+    """Send an SMS via 2Factor.in forcing SMS channel (never VOICE)."""
+    key = (getattr(settings, "TWOFACTOR_API_KEY", "") or os.getenv("TWOFACTOR_API_KEY", "")).strip()
+    if not key:
+        return {
+            "success": False,
+            "status": "NOT_CONFIGURED",
+            "channel": "sms",
+            "message_id": None,
+            "error": "2Factor key not configured",
+        }
+
+    norm = normalize_phone_e164(to_phone).lstrip("+")
+    digits = re.findall(r"\b\d{4,6}\b", message)
+    otp_code = digits[0] if digits else "123456"
+
+    template = os.getenv("TWOFACTOR_TEMPLATE_NAME", "").strip()
+    if template:
+        url = f"https://2factor.in/API/V1/{key}/SMS/{norm}/{otp_code}/{template}"
+    else:
+        # Standard 2Factor SMS endpoint — sends SMS directly and never invokes voice call
+        url = f"https://2factor.in/API/V1/{key}/SMS/{norm}/{otp_code}"
+
+    masked_phone = _mask_phone(to_phone)
     try:
-        with httpx.Client(timeout=10) as client:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(url)
+            if resp.is_success:
+                res_data = resp.json()
+                if res_data.get("Status") == "Success":
+                    session_id = res_data.get("Details")
+                    logger.info(
+                        "2FACTOR_NOTIFICATION provider=2Factor channel=SMS to=%s message_id=%s",
+                        masked_phone,
+                        session_id,
+                    )
+                    return {
+                        "success": True,
+                        "status": "SENT",
+                        "channel": "sms",
+                        "message_id": session_id,
+                        "error": None,
+                    }
+                else:
+                    err_msg = res_data.get("Details", "Unknown 2Factor error")
+                    logger.warning(
+                        "2FACTOR_FAILED provider=2Factor channel=SMS to=%s error=%s",
+                        masked_phone,
+                        err_msg,
+                    )
+                    return {
+                        "success": False,
+                        "status": "FAILED",
+                        "channel": "sms",
+                        "message_id": None,
+                        "error": err_msg,
+                    }
+            logger.warning(
+                "2FACTOR_FAILED provider=2Factor channel=SMS to=%s status_code=%d",
+                masked_phone,
+                resp.status_code,
+            )
+            return {
+                "success": False,
+                "status": "FAILED",
+                "channel": "sms",
+                "message_id": None,
+                "error": f"2Factor HTTP {resp.status_code}",
+            }
+    except Exception as exc:
+        logger.error("2FACTOR_EXCEPTION provider=2Factor to=%s error=%s", masked_phone, exc)
+        return {
+            "success": False,
+            "status": "FAILED",
+            "channel": "sms",
+            "message_id": None,
+            "error": str(exc),
+        }
+
+
+def send_msg91_sms(to_phone: str, message: str) -> Dict[str, Any]:
+    """Send an SMS via MSG91."""
+    key = os.getenv("MSG91_API_KEY", "").strip()
+    template_id = os.getenv("MSG91_TEMPLATE_BOOKING", "").strip()
+    if not (key and template_id):
+        return {
+            "success": False,
+            "status": "NOT_CONFIGURED",
+            "channel": "sms",
+            "message_id": None,
+            "error": "MSG91 not configured",
+        }
+
+    norm = normalize_phone_e164(to_phone).lstrip("+")
+    try:
+        with httpx.Client(timeout=10.0) as client:
             resp = client.post(
                 "https://api.msg91.com/api/v5/flow/",
-                headers={"authkey": MSG91_KEY, "Content-Type": "application/json"},
+                headers={"authkey": key, "Content-Type": "application/json"},
                 json={
-                    "template_id": MSG91_TEMPLATE_BOOKING,
+                    "template_id": template_id,
                     "short_url": "0",
-                    "recipients": [{"mobiles": phone}],
+                    "recipients": [{"mobiles": norm}],
                 },
             )
-            resp.raise_for_status()
-            logger.info(f"MSG91 SMS sent to {phone}")
-            return True
+            if resp.is_success:
+                logger.info(f"MSG91 SMS sent to {norm}")
+                return {
+                    "success": True,
+                    "status": "SENT",
+                    "channel": "sms",
+                    "message_id": "msg91-flow",
+                    "error": None,
+                }
+            return {
+                "success": False,
+                "status": "FAILED",
+                "channel": "sms",
+                "message_id": None,
+                "error": f"MSG91 HTTP {resp.status_code}",
+            }
     except Exception as exc:
-        logger.error(f"MSG91 SMS send failed to {phone}: {exc}")
-        return False
+        logger.error(f"MSG91 SMS send failed to {norm}: {exc}")
+        return {
+            "success": False,
+            "status": "FAILED",
+            "channel": "sms",
+            "message_id": None,
+            "error": str(exc),
+        }
 
 
-def send_sms(to_phone: str, message: str) -> bool:
-    """Send SMS using 2Factor if configured, falling back to MSG91 if set, or stub log."""
-    if TWOFACTOR_ENABLED:
-        return _send_twofactor_sms(to_phone, message)
-    elif MSG91_ENABLED:
-        return _send_msg91_sms(to_phone, message)
-    else:
-        logger.info(f"[SMS STUB] Would send to {to_phone}: {message}")
-        return False
+def send_sms(to_phone: str, message: str) -> Dict[str, Any]:
+    """Send SMS using 2Factor if configured, falling back to MSG91, or stub log."""
+    res_2fa = send_twofactor_sms(to_phone, message)
+    if res_2fa.get("success"):
+        return res_2fa
+    if res_2fa.get("status") != "NOT_CONFIGURED":
+        # Attempt fallback to MSG91 if 2fa failed
+        res_msg91 = send_msg91_sms(to_phone, message)
+        if res_msg91.get("success"):
+            return res_msg91
+        return res_2fa
+
+    res_msg91 = send_msg91_sms(to_phone, message)
+    if res_msg91.get("success"):
+        return res_msg91
+    if res_msg91.get("status") != "NOT_CONFIGURED":
+        return res_msg91
+
+    logger.info(f"[SMS NOT CONFIGURED] Would send to {to_phone}:\n{message}")
+    return {
+        "success": False,
+        "status": "NOT_CONFIGURED",
+        "channel": "sms",
+        "message_id": None,
+        "error": "No SMS gateway configured",
+    }
+
+
+# Backward-compatible aliases for legacy test fixtures
+_send_twilio_whatsapp = send_twilio_whatsapp
+_send_msg91_sms = send_msg91_sms
+_send_twofactor_sms = send_twofactor_sms
+
+
+def send_multichannel_notification(to_phone: str, message: str, sms_fallback_text: Optional[str] = None) -> Dict[str, Any]:
+    """Attempts WhatsApp first; if WhatsApp is unconfigured or fails, falls back to SMS if configured."""
+    wa_result = send_twilio_whatsapp(to_phone, message)
+    if isinstance(wa_result, bool):
+        if wa_result:
+            return {"success": True, "status": "SENT", "channel": "whatsapp", "message_id": None, "error": None}
+        wa_result = {"success": False, "status": "FAILED", "channel": "whatsapp", "message_id": None, "error": "WhatsApp failed"}
+    elif isinstance(wa_result, dict) and wa_result.get("success"):
+        return wa_result
+
+    if is_sms_configured():
+        sms_text = sms_fallback_text or message
+        sms_result = send_sms(to_phone, sms_text)
+        if isinstance(sms_result, bool):
+            if sms_result:
+                return {"success": True, "status": "SENT", "channel": "sms", "message_id": None, "error": None}
+        elif isinstance(sms_result, dict) and sms_result.get("success"):
+            return sms_result
+
+    return wa_result if isinstance(wa_result, dict) else {"success": False, "status": "FAILED", "channel": "whatsapp", "message_id": None, "error": "Notification failed"}
 
 
 # ---------------------------------------------------------------------------
-# Notification templates
+# Specific Business Flow Notification Templates
 # ---------------------------------------------------------------------------
+
+def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_number: str) -> Dict[str, Any]:
+    """Sends distinct Pickup Authorization OTP to the customer via WhatsApp (with SMS fallback)."""
+    if not phone:
+        logger.info(f"[NOTIFICATION SKIP] No phone for pickup OTP on booking {booking_number}")
+        return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
+
+    message = (
+        f"UniEx Pickup Verification OTP: *{otp_code}*.\n"
+        f"Please share this OTP with the UniEx pickup executive to authorize parcel handover for booking *{booking_number}*."
+    )
+    sms_text = f"UniEx Pickup OTP: {otp_code}. Share this code with your pickup executive for booking {booking_number}."
+    return send_multichannel_notification(phone, message, sms_text)
+
+
+def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, amount: float) -> Dict[str, Any]:
+    """Sends distinct Cash Collection Confirmation OTP to the customer via WhatsApp (with SMS fallback)."""
+    if not phone:
+        logger.info(f"[NOTIFICATION SKIP] No phone for cash OTP on booking {booking_number}")
+        return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
+
+    message = (
+        f"UniEx Cash Verification OTP: *{otp_code}*.\n"
+        f"Share this OTP only to confirm the cash collection of ₹{amount:,.2f} for booking *{booking_number}*."
+    )
+    sms_text = f"UniEx Cash OTP: {otp_code}. Share only to confirm cash payment of Rs.{amount:.0f} for booking {booking_number}."
+    return send_multichannel_notification(phone, message, sms_text)
+
+
+def send_pickup_confirmed_notification(phone: Optional[str], booking_number: str, pickup_time_str: Optional[str] = None) -> Dict[str, Any]:
+    """Sends post-transaction Pickup Confirmation to customer via WhatsApp."""
+    if not phone:
+        return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
+
+    t_str = pickup_time_str or datetime.datetime.utcnow().strftime("%d %b %Y, %I:%M %p UTC")
+    message = (
+        f"✅ *UniEx Pickup Confirmed.*\n\n"
+        f"Shipment *{booking_number}* has been successfully collected.\n"
+        f"Pickup time: {t_str}.\n\n"
+        f"Track live: https://uniex.in/track/{booking_number}"
+    )
+    sms_text = f"UniEx: Pickup Confirmed for booking {booking_number} at {t_str}. Track: uniex.in/track/{booking_number}"
+    return send_multichannel_notification(phone, message, sms_text)
+
 
 def send_booking_confirmation(
     phone: Optional[str],
@@ -141,14 +415,11 @@ def send_booking_confirmation(
     courier_name: str,
     total_price: float,
     receiver_country: str,
-) -> None:
-    """
-    Send booking confirmation via WhatsApp + SMS.
-    Safe to call with phone=None — will just log and skip.
-    """
+) -> Dict[str, Any]:
+    """Send booking confirmation via WhatsApp + SMS."""
     if not phone:
         logger.info(f"[NOTIFICATION SKIP] No phone for booking {booking_number}")
-        return
+        return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No phone"}
 
     message = (
         f"✅ *UniEx Booking Confirmed!*\n\n"
@@ -159,18 +430,12 @@ def send_booking_confirmation(
         f"Track your shipment at: https://uniex.in/track/{booking_number}\n"
         f"Questions? Reply to this message or call us."
     )
-
-    if WHATSAPP_ENABLED:
-        _send_twilio_whatsapp(phone, message)
-    else:
-        logger.info(f"[WHATSAPP STUB] Would send to {phone}:\n{message}")
-
     sms_message = (
         f"UniEx: Booking {booking_number} confirmed. "
         f"Courier: {courier_name}. Total: Rs.{total_price:.0f}. "
         f"Track: uniex.in/track/{booking_number}"
     )
-    send_sms(phone, sms_message)
+    return send_multichannel_notification(phone, message, sms_message)
 
 
 def send_payment_confirmation(
@@ -178,10 +443,10 @@ def send_payment_confirmation(
     booking_number: str,
     payment_id: str,
     amount: float,
-) -> None:
+) -> Dict[str, Any]:
     """Send payment success notification."""
     if not phone:
-        return
+        return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No phone"}
 
     message = (
         f"💳 *UniEx Payment Received!*\n\n"
@@ -190,17 +455,11 @@ def send_payment_confirmation(
         f"💰 Amount Paid: ₹{amount:,.2f}\n\n"
         f"Your shipment will be picked up shortly."
     )
-
-    if WHATSAPP_ENABLED:
-        _send_twilio_whatsapp(phone, message)
-    else:
-        logger.info(f"[WHATSAPP STUB] Payment confirmation to {phone}: Booking {booking_number}, Amount: Rs.{amount:,.2f}")
-
     sms_message = (
         f"UniEx: Payment of Rs.{amount:.0f} received for booking {booking_number}. "
         f"Payment ID: {payment_id}."
     )
-    send_sms(phone, sms_message)
+    return send_multichannel_notification(phone, message, sms_message)
 
 
 def send_status_update(
@@ -208,10 +467,10 @@ def send_status_update(
     booking_number: str,
     new_status: str,
     location: Optional[str] = None,
-) -> None:
+) -> Dict[str, Any]:
     """Send shipment status update notification."""
     if not phone:
-        return
+        return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No phone"}
 
     status_emoji = {
         "picked_up": "📦",
@@ -226,17 +485,10 @@ def send_status_update(
         f"{status_emoji} *UniEx Shipment Update*\n\n"
         f"Booking: {booking_number}\n"
         f"Status: *{new_status.replace('_', ' ').title()}*{loc_text}\n\n"
-        f"Track: uniex.in/track/{booking_number}"
+        f"Track: https://uniex.in/track/{booking_number}"
     )
-
-    if WHATSAPP_ENABLED:
-        _send_twilio_whatsapp(phone, message)
-    else:
-        logger.info(f"[WHATSAPP STUB] Status update to {phone}: {new_status}")
-
     sms_message = (
         f"UniEx Update: Booking {booking_number} status is now {new_status.replace('_', ' ').title()}."
         f"{' Location: ' + location if location else ''} Track at uniex.in/track/{booking_number}"
     )
-    send_sms(phone, sms_message)
-
+    return send_multichannel_notification(phone, message, sms_message)

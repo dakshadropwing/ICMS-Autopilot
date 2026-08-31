@@ -13,8 +13,9 @@ import {
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { fadeUp, fadeIn, staggerContainer, staggerItem, VIEW_ONCE, fastStagger } from '@/lib/motion';
+import { getApiBaseUrl } from '@/lib/api';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_URL = getApiBaseUrl();
 
 const COUNTRIES = [
   'United States', 'United Kingdom', 'United Arab Emirates', 'Canada', 'Australia',

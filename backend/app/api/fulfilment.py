@@ -6,7 +6,7 @@ and 7.3 (cash control).
 import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -21,20 +21,67 @@ from app.models.notification import Notification
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.user import User
-from app.services import audit_service, cash_service
+from app.services import audit_service, cash_service, notification_service, pickup_otp_service, incentive_service
 from app.services.shipment_service import _mask_name
 from app.services.release_service import evaluate_release_gate, override_release_gate
 
 router = APIRouter(prefix="/shipments", tags=["fulfilment"])
 
-OPS_ROLES = ("superadmin", "operations")
-FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver")
-FINANCE_ROLES = ("superadmin", "finance")
+OPS_ROLES = ("superadmin", "operations", "admin")
+FIELD_ROLES = ("superadmin", "operations", "pickup_executive", "driver", "admin")
+FINANCE_ROLES = ("superadmin", "finance", "admin")
 
 
 # --------------------------------------------------------------------------
 # Schemas
 # --------------------------------------------------------------------------
+
+class PickupOtpIn(BaseModel):
+    otp: str
+
+
+class PickupOtpOut(BaseModel):
+    booking_number: str
+    is_pickup_otp_verified: bool
+    verified_at: Optional[datetime.datetime] = None
+    message: str
+
+
+class PickupOtpRequestOut(BaseModel):
+    booking_number: str
+    status: str
+    channel: str
+    expires_in_seconds: int
+    resends_remaining: int
+
+
+class CashOtpRequestOut(BaseModel):
+    booking_number: str
+    amount_due: float
+    status: str
+    channel: str
+    expires_in_seconds: int
+    resends_remaining: int
+
+
+class CompletePickupOut(BaseModel):
+    shipment_id: int
+    booking_number: str
+    status: str
+    is_pickup_otp_verified: bool
+    payment_status: str
+    picked_up_at: datetime.datetime
+    whatsapp_status: str
+    message: str
+
+
+class RetryNotificationOut(BaseModel):
+    shipment_id: int
+    booking_number: str
+    whatsapp_status: str
+    channel: str
+    message_id: Optional[str] = None
+    error: Optional[str] = None
 
 class ReleaseGateOut(BaseModel):
     shipment_id: int
@@ -340,6 +387,15 @@ def record_pod(
                    "gps_status": pod.gps_status},
     )
 
+    # Award Delivery Executive Incentive
+    incentive_service.award_incentive(
+        db=db,
+        user_id=current_user.id,
+        event_type="delivery_completed",
+        shipment_id=shipment.id,
+        notes=f"Delivery bonus for #{shipment.booking_number}",
+    )
+
     db.commit()
     db.refresh(pod)
 
@@ -459,24 +515,58 @@ def list_ndr(
 
 
 # --------------------------------------------------------------------------
+# Pickup OTP & Customer Handover Authorization
+# --------------------------------------------------------------------------
+
+@router.post("/{shipment_id}/pickup-otp", response_model=PickupOtpRequestOut)
+def issue_pickup_otp(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Issue customer Pickup Authorization OTP sent via WhatsApp/SMS."""
+    shipment = _shipment_or_404(db, shipment_id)
+    res = pickup_otp_service.issue_pickup_otp(db, shipment, current_user)
+    return PickupOtpRequestOut.model_validate(res)
+
+
+@router.post("/{shipment_id}/verify-pickup-otp", response_model=PickupOtpOut)
+def verify_pickup_otp(
+    shipment_id: int,
+    body: PickupOtpIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
+    """Pickup executive verifies customer Pickup OTP to authorize parcel handover."""
+    endpoint = f"POST /shipments/{shipment_id}/verify-pickup-otp"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        status_code, data = cached
+        return data
+
+    shipment = _shipment_or_404(db, shipment_id)
+    res = pickup_otp_service.verify_pickup_otp(db, shipment, body.otp, current_user)
+    out_data = PickupOtpOut.model_validate(res)
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
+    return out_data
+
+
+# --------------------------------------------------------------------------
 # Cash on pickup (spec 7.3)
 # --------------------------------------------------------------------------
 
-@router.post("/{shipment_id}/cash-otp")
+@router.post("/{shipment_id}/cash-otp", response_model=CashOtpRequestOut)
 def issue_cash_otp(
     shipment_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*OPS_ROLES)),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
 ):
-    """Issue the customer confirmation code for a cash pickup."""
+    """Issue customer Cash Verification OTP sent via WhatsApp/SMS."""
     shipment = _shipment_or_404(db, shipment_id)
-    if (shipment.payment_mode or "").lower() not in cash_service.CASH_MODES:
-        raise HTTPException(
-            status_code=400,
-            detail="Shipment is not a cash-on-pickup booking.")
-    code = cash_service.issue_cash_otp(db, shipment)
-    return {"booking_number": shipment.booking_number, "otp": code,
-            "expires_at": shipment.cash_otp_expires_at}
+    res = cash_service.issue_cash_otp(db, shipment, current_user)
+    return CashOtpRequestOut.model_validate(res)
 
 
 @router.post("/{shipment_id}/verify-cash-otp", response_model=CashTxnOut)
@@ -487,7 +577,7 @@ def verify_cash_otp(
     current_user: User = Depends(require_role(*FIELD_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
-    """Rider confirms the customer's code and records the cash collected."""
+    """Rider confirms the customer's cash code and records the cash collected."""
     endpoint = f"POST /shipments/{shipment_id}/verify-cash-otp"
     body_bytes = body.model_dump_json().encode("utf-8")
     cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
@@ -511,6 +601,182 @@ def verify_cash_otp(
     out_data = CashTxnOut.model_validate(txn)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
     return out_data
+
+
+# --------------------------------------------------------------------------
+# Complete Pickup Endpoint
+# --------------------------------------------------------------------------
+
+@router.post("/{shipment_id}/complete-pickup", response_model=CompletePickupOut)
+def complete_pickup(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
+    """Transition shipment to 'picked_up' once Pickup OTP and Cash conditions are satisfied."""
+    endpoint = f"POST /shipments/{shipment_id}/complete-pickup"
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, b"{}")
+    if cached:
+        status_code, data = cached
+        return data
+
+    shipment = _shipment_or_404(db, shipment_id)
+    now = datetime.datetime.utcnow()
+
+    # Idempotency: if already in picked_up or later stage, return success
+    if shipment.status in ("picked_up", "received_hub", "weight_verified", "awb_generated", "in_transit", "delivered"):
+        out_data = CompletePickupOut(
+            shipment_id=shipment.id,
+            booking_number=shipment.booking_number,
+            status=shipment.status,
+            is_pickup_otp_verified=bool(shipment.is_pickup_otp_verified),
+            payment_status=shipment.payment_status or "pending",
+            picked_up_at=shipment.updated_at or now,
+            whatsapp_status=shipment.whatsapp_pickup_status or "NOT_CONFIGURED",
+            message="Shipment pickup already completed.",
+        )
+        return out_data
+
+    # Gate 1: Pickup OTP Verification Check
+    if not shipment.is_pickup_otp_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Pickup Authorization OTP must be verified before completing pickup.",
+        )
+
+    # Gate 2: Cash Collection Check (for cash shipments)
+    if (shipment.payment_mode or "").lower() in cash_service.CASH_MODES:
+        if (shipment.payment_status or "").lower() != "cash_collected":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cash must be collected and verified via Cash OTP before completing pickup.",
+            )
+
+    # Atomic state transition
+    shipment.status = "picked_up"
+    shipment.updated_at = now
+
+    db.add(
+        TrackingEvent(
+            shipment_id=shipment.id,
+            status="picked_up",
+            title="Shipment Picked Up",
+            source="Rider App",
+            description=f"Package collected by pickup executive.",
+            location=shipment.sender_city or "Origin Hub",
+            timestamp=now,
+        )
+    )
+
+    db.add(
+        Notification(
+            user_id=shipment.customer_id,
+            title="Shipment Picked Up",
+            message=f"Booking {shipment.booking_number} has been picked up from sender.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        )
+    )
+
+    audit_service.record(
+        db,
+        action="PICKUP_COMPLETED",
+        actor=current_user,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        new_value={"booking_number": shipment.booking_number, "status": "picked_up"},
+        commit=True,
+    )
+
+    # Award Pickup Executive Incentive
+    incentive_service.award_incentive(
+        db=db,
+        user_id=current_user.id,
+        event_type="pickup_completed",
+        shipment_id=shipment.id,
+        notes=f"Doorstep pickup bonus for #{shipment.booking_number}",
+    )
+
+    # Post-Commit: Dispatch WhatsApp Pickup Confirmation
+    pickup_time_str = now.strftime("%d %b %Y, %I:%M %p UTC")
+    recipient_phone = shipment.sender_phone or getattr(shipment.customer, "phone", None)
+    notif_res = notification_service.send_pickup_confirmed_notification(
+        phone=recipient_phone,
+        booking_number=shipment.booking_number,
+        pickup_time_str=pickup_time_str,
+    )
+
+    # Update notification delivery tracking on shipment
+    shipment.whatsapp_pickup_status = notif_res.get("status", "NOT_CONFIGURED")
+    shipment.whatsapp_pickup_msg_id = notif_res.get("message_id")
+    shipment.whatsapp_pickup_error = notif_res.get("error")
+    db.commit()
+
+    out_data = CompletePickupOut(
+        shipment_id=shipment.id,
+        booking_number=shipment.booking_number,
+        status="picked_up",
+        is_pickup_otp_verified=True,
+        payment_status=shipment.payment_status,
+        picked_up_at=now,
+        whatsapp_status=shipment.whatsapp_pickup_status,
+        message="Pickup completed successfully.",
+    )
+    save_idempotency_response(db, current_user.id, endpoint, idempotency_key, b"{}", 200, out_data.model_dump(mode="json"))
+    return out_data
+
+
+# --------------------------------------------------------------------------
+# Retry WhatsApp Notification Endpoint
+# --------------------------------------------------------------------------
+
+@router.post("/{shipment_id}/retry-notification", response_model=RetryNotificationOut)
+def retry_notification(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Safely retry failed WhatsApp notification without modifying shipment or cash state."""
+    shipment = _shipment_or_404(db, shipment_id)
+    recipient_phone = shipment.sender_phone or getattr(shipment.customer, "phone", None)
+    if not recipient_phone:
+        raise HTTPException(status_code=400, detail="No recipient phone number on file.")
+
+    pickup_time_str = (shipment.updated_at or datetime.datetime.utcnow()).strftime("%d %b %Y, %I:%M %p UTC")
+    notif_res = notification_service.send_pickup_confirmed_notification(
+        phone=recipient_phone,
+        booking_number=shipment.booking_number,
+        pickup_time_str=pickup_time_str,
+    )
+
+    shipment.whatsapp_pickup_status = notif_res.get("status", "NOT_CONFIGURED")
+    shipment.whatsapp_pickup_msg_id = notif_res.get("message_id")
+    shipment.whatsapp_pickup_error = notif_res.get("error")
+    db.commit()
+
+    audit_service.record(
+        db,
+        action="WHATSAPP_RETRY",
+        actor=current_user,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        new_value={
+            "booking_number": shipment.booking_number,
+            "status": shipment.whatsapp_pickup_status,
+            "channel": notif_res.get("channel"),
+        },
+        commit=True,
+    )
+
+    return RetryNotificationOut(
+        shipment_id=shipment.id,
+        booking_number=shipment.booking_number,
+        whatsapp_status=shipment.whatsapp_pickup_status,
+        channel=notif_res.get("channel", "whatsapp"),
+        message_id=shipment.whatsapp_pickup_msg_id,
+        error=shipment.whatsapp_pickup_error,
+    )
 
 
 cash_router = APIRouter(prefix="/cash", tags=["cash"])

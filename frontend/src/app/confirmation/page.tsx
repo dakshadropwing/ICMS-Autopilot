@@ -4,9 +4,9 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, FileText, Loader2 } from 'lucide-react';
-import { shipmentsApi, documentsApi } from '@/lib/api';
+import { getApiBaseUrl, shipmentsApi, documentsApi } from '@/lib/api';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_BASE = getApiBaseUrl();
 
 const WA_BUTTON = (
   <a href="https://wa.me/919600879666" target="_blank" rel="noopener noreferrer"

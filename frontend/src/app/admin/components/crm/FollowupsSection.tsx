@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { crmApi, CRMFollowUp, CRMLead } from '@/lib/api';
 import {
   PhoneCall, Mail, MessageSquare, Clock, Calendar, CheckCircle2,
@@ -26,24 +26,51 @@ export default function FollowupsSection() {
   });
   const [submitting, setSubmitting] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [fData, lData] = await Promise.all([
         crmApi.listFollowups(),
         crmApi.listLeads(),
       ]);
-      setFollowups(fData);
-      setLeads(lData);
-    } catch (e) {
-      console.error(e);
+      setFollowups(fData || []);
+      setLeads(lData || []);
+    } catch (e: any) {
+      setFollowups([]);
+      setLeads([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [fData, lData] = await Promise.all([
+          crmApi.listFollowups(),
+          crmApi.listLeads(),
+        ]);
+        if (isMounted) {
+          setFollowups(fData || []);
+          setLeads(lData || []);
+        }
+      } catch (e: any) {
+        if (isMounted) {
+          setFollowups([]);
+          setLeads([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleMarkComplete = async (id: number) => {

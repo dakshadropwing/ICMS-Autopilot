@@ -213,28 +213,50 @@ export default function DayEndReportSection() {
           </div>
         </div>
 
-        {/* Revenue Banner */}
-        <div className="bg-[#EEF2FF] px-8 py-5 flex items-center justify-between border-b border-gray-100">
-          <div className="text-sm font-bold text-[#2563EB]">
-            Booked Revenue for {date}
+        {/* Financial P&L & Revenue Banner */}
+        <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 px-8 py-6 border-b border-gray-100">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <span className="text-xs font-bold text-blue-600 uppercase tracking-widest block">Executive Financial P&L</span>
+              <span className="text-lg font-black text-gray-900">Day-End Financial Audit for {displayDate}</span>
+            </div>
+            <div className="text-right">
+              <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">Gross Booked Revenue</span>
+              <span className="text-2xl font-black text-[#2563EB]">
+                ₹{report.total_revenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
           </div>
-          <div className="text-2xl font-extrabold text-[#2563EB]">
-            ₹{report.total_revenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-        </div>
 
-        {/* Shipment Data Area */}
-        <div className="p-16 text-center text-gray-500 font-semibold border-b border-gray-100">
-          {report.total_bookings === 0 ? (
-            <p>No shipments found for {date}.</p>
-          ) : (
-            <p>Shipment data is omitted in this summary view.</p>
-          )}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-blue-100/80 text-xs">
+            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+              <span className="text-gray-500 block font-medium">Net Revenue (excl. GST)</span>
+              <span className="text-sm font-extrabold text-gray-900">₹{(report.net_revenue ?? (report.total_revenue / 1.18)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            </div>
+            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+              <span className="text-gray-500 block font-medium">GST Collected (18%)</span>
+              <span className="text-sm font-extrabold text-gray-900">₹{(report.gst_collected ?? (report.total_revenue - report.total_revenue / 1.18)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            </div>
+            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+              <span className="text-gray-500 block font-medium">Linehaul Carrier Cost</span>
+              <span className="text-sm font-extrabold text-gray-900">₹{(report.carrier_costs ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            </div>
+            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+              <span className="text-gray-500 block font-medium">Gross Profit & Margin</span>
+              <span className="text-sm font-black text-emerald-700">
+                ₹{(report.gross_profit ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({report.gross_margin_percentage ?? 0}%)
+              </span>
+            </div>
+            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+              <span className="text-gray-500 block font-medium">Staff Incentives Accrued</span>
+              <span className="text-sm font-black text-indigo-700">₹{(report.staff_incentives ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            </div>
+          </div>
         </div>
 
         {/* Footer */}
         <div className="p-6 flex items-center justify-between text-xs font-bold text-gray-400 uppercase tracking-wider">
-          <div>UniEx Courier Management System</div>
+          <div>UniEx Courier Management System · Immutable Audit Ledger</div>
           <div>Confidential — Internal Use Only</div>
         </div>
       </div>

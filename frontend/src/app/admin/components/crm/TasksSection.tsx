@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { crmApi, CRMTask, CRMLead } from '@/lib/api';
 import {
   CheckSquare, Plus, RefreshCw, CheckCircle2, Clock,
@@ -21,24 +21,51 @@ export default function TasksSection() {
   });
   const [submitting, setSubmitting] = useState(false);
 
-  const loadTasks = async () => {
+  const loadTasks = useCallback(async () => {
     setLoading(true);
     try {
       const [tData, lData] = await Promise.all([
         crmApi.listTasks(),
         crmApi.listLeads(),
       ]);
-      setTasks(tData);
-      setLeads(lData);
-    } catch (e) {
-      console.error(e);
+      setTasks(tData || []);
+      setLeads(lData || []);
+    } catch (e: any) {
+      setTasks([]);
+      setLeads([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadTasks();
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [tData, lData] = await Promise.all([
+          crmApi.listTasks(),
+          crmApi.listLeads(),
+        ]);
+        if (isMounted) {
+          setTasks(tData || []);
+          setLeads(lData || []);
+        }
+      } catch (e: any) {
+        if (isMounted) {
+          setTasks([]);
+          setLeads([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleToggleStatus = async (task: CRMTask) => {

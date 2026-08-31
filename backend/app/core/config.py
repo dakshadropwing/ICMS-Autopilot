@@ -1,12 +1,39 @@
 from pydantic_settings import BaseSettings
 from pydantic import model_validator
-from typing import List
+from typing import List, Optional, Union, Any
+import json
 
 
 # Values that ship in version control and must never reach production.
 _INSECURE_DEFAULTS = {
     "JWT_SECRET": "icms-secret-key-change-in-production-2024",
 }
+
+
+_DEFAULT_TRUSTED_ORIGINS: List[str] = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+    "https://uniex.santhoshv.xyz",
+    "http://uniex.santhoshv.xyz",
+    "https://admin.santhoshv.xyz",
+    "http://admin.santhoshv.xyz",
+    "https://adminuniex.santhoshv.xyz",
+    "http://adminuniex.santhoshv.xyz",
+    "https://superadmin.santhoshv.xyz",
+    "http://superadmin.santhoshv.xyz",
+    "https://superadminuniex.santhoshv.xyz",
+    "http://superadminuniex.santhoshv.xyz",
+    "https://pickup.santhoshv.xyz",
+    "http://pickup.santhoshv.xyz",
+    "https://pickupuniex.santhoshv.xyz",
+    "http://pickupuniex.santhoshv.xyz",
+    "https://api.santhoshv.xyz",
+    "http://api.santhoshv.xyz",
+    "https://apiuniex.santhoshv.xyz",
+    "http://apiuniex.santhoshv.xyz",
+]
 
 
 class Settings(BaseSettings):
@@ -33,17 +60,66 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:3000"
 
     # --- CORS ---
-    # Tightened: no longer wildcard. Add your production domain here via .env:
+    # Tightened: explicit trusted-origin allowlist. Add your production domain via .env:
     #   ALLOWED_ORIGINS='["https://uniex.in","http://localhost:3000"]'
-    ALLOWED_ORIGINS: List[str] = [
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3000",
-        "https://uniex.santhoshv.xyz",
-        "https://adminuniex.santhoshv.xyz",
-        "https://superadminuniex.santhoshv.xyz",
-        "https://apiuniex.santhoshv.xyz",
-    ]
+    # or comma-separated:
+    #   CORS_ORIGINS="http://localhost:3000,http://127.0.0.1:3000,https://admin.uniex.in"
+    ALLOWED_ORIGINS: Union[List[str], str] = list(_DEFAULT_TRUSTED_ORIGINS)
+    CORS_ORIGINS: Optional[str] = None
+
+    def get_allowed_origins(self) -> List[str]:
+        raw_origins: List[str] = list(_DEFAULT_TRUSTED_ORIGINS)
+
+        # 1. Parse ALLOWED_ORIGINS
+        if isinstance(self.ALLOWED_ORIGINS, list):
+            raw_origins.extend(self.ALLOWED_ORIGINS)
+        elif isinstance(self.ALLOWED_ORIGINS, str):
+            val = self.ALLOWED_ORIGINS.strip()
+            if val.startswith("[") and val.endswith("]"):
+                try:
+                    parsed = json.loads(val)
+                    if isinstance(parsed, list):
+                        raw_origins.extend([str(x) for x in parsed])
+                except Exception:
+                    raw_origins.extend([x.strip() for x in val.strip("[]").split(",") if x.strip()])
+            else:
+                raw_origins.extend([x.strip() for x in val.split(",") if x.strip()])
+
+        # 2. Parse CORS_ORIGINS if provided
+        if self.CORS_ORIGINS:
+            val = self.CORS_ORIGINS.strip()
+            if val.startswith("[") and val.endswith("]"):
+                try:
+                    parsed = json.loads(val)
+                    if isinstance(parsed, list):
+                        raw_origins.extend([str(x) for x in parsed])
+                except Exception:
+                    raw_origins.extend([x.strip() for x in val.strip("[]").split(",") if x.strip()])
+            else:
+                raw_origins.extend([x.strip() for x in val.split(",") if x.strip()])
+
+        # 3. Always include local origins in development or default
+        dev_origins = [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "http://localhost:3001",
+            "http://127.0.0.1:3001",
+        ]
+        if not self.is_production:
+            raw_origins.extend(dev_origins)
+
+        # 4. Normalize (strip trailing slashes, remove quotes and empty items, deduplicate)
+        cleaned: List[str] = []
+        seen = set()
+        for item in raw_origins:
+            if not item:
+                continue
+            origin = str(item).strip().strip("\"'").rstrip("/")
+            if origin and origin not in seen and origin != "*":
+                seen.add(origin)
+                cleaned.append(origin)
+
+        return cleaned
 
     # --- Email (optional — set EMAIL_ENABLED=true + SMTP creds to activate) ---
     EMAIL_ENABLED: bool = False
@@ -69,17 +145,28 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
 
+    # --- Notifications / Twilio / 2Factor ---
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_WHATSAPP_FROM: str = "whatsapp:+14155238886"
+    TWOFACTOR_API_KEY: str = ""
+    TWOFACTOR_SENDER_ID: str = "UNIEX"
+
     # --- Carrier webhooks ---
     # JSON map of carrier code -> shared secret, e.g.
     #   CARRIER_WEBHOOK_SECRETS='{"fedex":"s1","dhl":"s2"}'
     # A carrier with no secret configured cannot post checkpoints.
     CARRIER_WEBHOOK_SECRETS: str = "{}"
 
-    # --- Cash on pickup ---
-    # The spec says only "OTP / Customer Confirmation where supported" and
-    # never states a length; the "4-digit" figure comes from a plan draft.
+    # --- Cash on pickup & Pickup OTP ---
+    PICKUP_OTP_LENGTH: int = 6
+    PICKUP_OTP_TTL_MINUTES: int = 15
     CASH_OTP_LENGTH: int = 4
+    CASH_OTP_TTL_MINUTES: int = 15
     CASH_OTP_TTL_HOURS: int = 48
+    OTP_MAX_ATTEMPTS: int = 5
+    OTP_RESEND_COOLDOWN_SECONDS: int = 30
+    OTP_MAX_RESENDS: int = 3
 
     # --- OTP ---
     # Log the OTP code for local development. Ignored in production; the

@@ -21,6 +21,7 @@ class TrackingEvent(Base):
     carrier_code = Column(String, nullable=True, index=True)
     raw_status = Column(String, nullable=True)
     event_hash = Column(String, nullable=True, unique=True, index=True)
+    external_event_id = Column(String, nullable=True, index=True)
 
     timestamp = Column(DateTime, default=datetime.datetime.utcnow)
 

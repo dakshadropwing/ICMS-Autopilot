@@ -189,6 +189,11 @@ class ShipmentOut(BaseModel):
     service_name: Optional[str] = None
     base_price: Optional[float] = None
     fuel_surcharge: Optional[float] = None
+    remote_area_surcharge: Optional[float] = 0.0
+    medicine_surcharge: Optional[float] = 0.0
+    electronics_surcharge: Optional[float] = 0.0
+    is_remote_area: Optional[bool] = False
+    wallet_amount_used: Optional[float] = 0.0
     gst: Optional[float] = None
     total_price: Optional[float] = None
     estimated_days: Optional[str] = None
@@ -198,8 +203,15 @@ class ShipmentOut(BaseModel):
     coupon_code: Optional[str] = None
     discount_amount: Optional[float] = None
 
+    # Operational Weight Verification & Photos
+    verified_scale_weight: Optional[float] = None
+    weight_mismatch_pct: Optional[float] = None
+    scale_photo_url: Optional[str] = None
+    package_photo_url: Optional[str] = None
+
     status: str
     awb_number: Optional[str] = None
+    carrier_awb: Optional[str] = None
     pickup_date: Optional[str] = None
     pickup_slot: Optional[str] = None
     payment_mode: Optional[str] = "prepaid_online"
@@ -207,6 +219,12 @@ class ShipmentOut(BaseModel):
     payment_id: Optional[str] = None
     payment_reference: Optional[str] = None
     razorpay_order_id: Optional[str] = None
+
+    # Pickup Authorization & WhatsApp Status
+    is_pickup_otp_verified: Optional[bool] = False
+    pickup_verified_at: Optional[datetime.datetime] = None
+    whatsapp_pickup_status: Optional[str] = "NOT_CONFIGURED"
+    whatsapp_pickup_msg_id: Optional[str] = None
 
     created_at: datetime.datetime
     updated_at: datetime.datetime

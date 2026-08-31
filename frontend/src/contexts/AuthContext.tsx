@@ -11,6 +11,8 @@ interface AuthState {
 
 interface AuthContextValue extends AuthState {
   login: (data: LoginPayload) => Promise<void>;
+  loginWithPhoneOtp: (phone: string, otp: string) => Promise<TokenResponse>;
+  applyToken: (token: string) => Promise<void>;
   register: (data: RegisterPayload) => Promise<void>;
   logout: () => void;
   /** Re-fetch the signed-in user, e.g. after they edit their own profile. */
@@ -48,6 +50,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await applyToken(res.access_token);
   };
 
+  const loginWithPhoneOtp = async (phone: string, otp: string) => {
+    const res: TokenResponse = await authApi.phoneOtpVerify(phone, otp);
+    await applyToken(res.access_token);
+    return res;
+  };
+
   const register = async (data: RegisterPayload) => {
     const res: TokenResponse = await authApi.register(data);
     await applyToken(res.access_token);
@@ -70,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, login, register, logout, refreshUser, isLoggedIn: !!state.user }}>
+    <AuthContext.Provider value={{ ...state, login, loginWithPhoneOtp, applyToken, register, logout, refreshUser, isLoggedIn: !!state.user }}>
       {children}
     </AuthContext.Provider>
   );

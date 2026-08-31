@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { superadminApi, PlatformAuditLog } from '@/lib/api';
 import { History, RefreshCw, Shield, AlertCircle } from 'lucide-react';
 
@@ -8,20 +8,41 @@ export default function AuditLogsPage() {
   const [logs, setLogs] = useState<PlatformAuditLog[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const loadLogs = async () => {
+  const loadLogs = useCallback(async () => {
     setLoading(true);
     try {
       const data = await superadminApi.listAuditLogs();
-      setLogs(data);
+      setLogs(data || []);
     } catch (e) {
-      console.error(e);
+      setLogs([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadLogs();
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const data = await superadminApi.listAuditLogs();
+        if (isMounted) {
+          setLogs(data || []);
+        }
+      } catch (e) {
+        if (isMounted) {
+          setLogs([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (

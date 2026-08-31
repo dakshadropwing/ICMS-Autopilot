@@ -12,18 +12,28 @@ export default function CrmReportsSection() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
     const load = async () => {
       setLoading(true);
       try {
         const data = await crmApi.getDashboard();
-        setStats(data);
+        if (isMounted) {
+          setStats(data);
+        }
       } catch (e) {
-        console.error(e);
+        if (isMounted) {
+          setStats(null);
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
     load();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   if (loading) {

@@ -87,6 +87,10 @@ class RunSheetJob(BaseModel):
     category: Optional[str] = None
     special_instructions: Optional[str] = None
 
+    # Pickup OTP Authorization
+    is_pickup_otp_verified: bool = False
+    whatsapp_pickup_status: Optional[str] = "NOT_CONFIGURED"
+
     # Cash control (spec 7.3). amount_due is only meaningful when is_cash.
     is_cash: bool = False
     amount_due: Optional[float] = None
@@ -193,6 +197,8 @@ def _to_job(shipment: Shipment, leg: str) -> RunSheetJob:
         chargeable_weight=shipment.chargeable_weight,
         category=shipment.category,
         special_instructions=shipment.special_instructions,
+        is_pickup_otp_verified=bool(shipment.is_pickup_otp_verified),
+        whatsapp_pickup_status=shipment.whatsapp_pickup_status or "NOT_CONFIGURED",
         is_cash=is_cash,
         amount_due=shipment.total_price if is_cash else None,
         is_cash_collected=cash_collected,

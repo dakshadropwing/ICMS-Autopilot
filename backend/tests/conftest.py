@@ -29,6 +29,12 @@ os.environ.update({
     "CARRIER_WEBHOOK_SECRETS": '{"fedex": "test-fedex-secret"}',
 })
 
+from app.core.config import settings
+settings.OTP_DEBUG_LOG = True
+settings.PAYMENT_MOCK_MODE = True
+settings.EMAIL_ENABLED = False
+settings.RATE_LIMITS_ENABLED = False
+
 from alembic import command                     # noqa: E402
 from alembic.config import Config               # noqa: E402
 from fastapi.testclient import TestClient       # noqa: E402
@@ -120,20 +126,15 @@ def png_bytes():
 
 
 @pytest.fixture()
-def otp_capture():
-    """Capture OTP codes from the dev log so the verify flow can be tested."""
-    import logging
-    import re
-
+def otp_capture(monkeypatch):
+    """Capture OTP codes reliably via spy on otp_service._deliver."""
     codes = []
+    from app.services import otp_service
+    orig_deliver = otp_service._deliver
 
-    class Handler(logging.Handler):
-        def emit(self, record):
-            match = re.search(r"code=(\d{6})", record.getMessage())
-            if match:
-                codes.append(match.group(1))
+    def spy_deliver(email, code):
+        codes.append(code)
+        return orig_deliver(email, code)
 
-    handler = Handler()
-    logging.getLogger("icms.otp").addHandler(handler)
-    yield codes
-    logging.getLogger("icms.otp").removeHandler(handler)
+    monkeypatch.setattr(otp_service, "_deliver", spy_deliver)
+    return codes

@@ -28,7 +28,7 @@ export default function PlansPage() {
     setLoading(true);
     superadminApi.listPlans()
       .then(setPlans)
-      .catch(console.error)
+      .catch(() => {})
       .finally(() => setLoading(false));
   };
 

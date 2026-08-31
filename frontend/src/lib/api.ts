@@ -1,8 +1,41 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+export function getApiBaseUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL && process.env.NEXT_PUBLIC_API_URL !== 'http://localhost:8000') {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    const protocol = window.location.protocol;
+    if (host.includes('santhoshv.xyz')) {
+      return `${protocol}//apiuniex.santhoshv.xyz`;
+    }
+    if (host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.')) {
+      const parts = host.split('.');
+      if (parts.length >= 2) {
+        const rootDomain = parts.slice(-2).join('.');
+        return `${protocol}//apiuniex.${rootDomain}`;
+      }
+    }
+  }
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+}
+
+export const BASE_URL = getApiBaseUrl();
+
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem('icms_token');
+}
+
+export function isDevelopmentEnvironment(): boolean {
+  if (process.env.NODE_ENV === 'development') return true;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.')) {
+      return true;
+    }
+  }
+  return false;
 }
 
 async function request<T>(
@@ -22,10 +55,33 @@ async function request<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  const primaryBaseUrl = getApiBaseUrl();
+  const method = (options.method || 'GET').toUpperCase();
+  const isSafeMethod = method === 'GET';
+
+  let res: Response;
+  try {
+    res = await fetch(`${primaryBaseUrl}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (primaryErr: any) {
+    if (isSafeMethod && isDevelopmentEnvironment() && primaryBaseUrl !== 'http://localhost:8000') {
+      try {
+        res = await fetch(`http://localhost:8000${path}`, {
+          ...options,
+          headers,
+        });
+      } catch {
+        throw new Error('Unable to connect to server. Please check your network connection or try again.');
+      }
+    } else {
+      if (primaryErr instanceof TypeError || primaryErr?.name === 'TypeError') {
+        throw new Error('Unable to connect to server. Please check your network connection or try again.');
+      }
+      throw primaryErr;
+    }
+  }
 
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
@@ -75,6 +131,16 @@ export const authApi = {
     request<TokenResponse>('/api/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   login: (data: LoginPayload) =>
     request<TokenResponse>('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  phoneOtpSend: (phone: string) =>
+    request<{ message: string; expires_in_seconds: number; dev_otp?: string }>('/api/auth/phone/otp/send', {
+      method: 'POST',
+      body: JSON.stringify({ phone }),
+    }),
+  phoneOtpVerify: (phone: string, otp: string) =>
+    request<TokenResponse>('/api/auth/phone/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ phone, otp }),
+    }),
   me: () => request<UserOut>('/api/auth/me'),
   changePassword: (data: { current_password: string; new_password: string }) =>
     request<void>('/api/auth/change-password', {
@@ -135,6 +201,11 @@ export interface CourierOption {
 
 export interface PricingResponse {
   destination_country: string;
+  destination_postal_code?: string;
+  is_remote?: boolean;
+  remote_area_surcharge?: number;
+  postal_verification_status?: string;
+  postal_verification_message?: string;
   actual_weight: number;
   volumetric_weight: number;
   chargeable_weight: number;
@@ -155,22 +226,33 @@ export interface ShipmentCreate {
   sender_pincode?: string;
   sender_city?: string;
   sender_state?: string;
+  sender_lat?: number;
+  sender_lng?: number;
   receiver_name: string;
   receiver_phone?: string;
+  receiver_email?: string;
   receiver_address?: string;
   receiver_city?: string;
+  receiver_state?: string;
+  receiver_pincode?: string;
   receiver_country: string;
+  receiver_lat?: number;
+  receiver_lng?: number;
   actual_weight: number;
   length?: number;
   width?: number;
   height?: number;
   category?: string;
+  item_description?: string;
+  declared_value?: number;
   courier_name?: string;
   service_name?: string;
   total_price?: number;
   estimated_days?: string;
   pickup_date?: string;
   pickup_slot?: string;
+  coupon_code?: string;
+  payment_mode?: string;
 }
 
 export interface TrackingEvent {
@@ -208,6 +290,7 @@ export interface ShipmentOut {
   currency: string;
   status: string;
   awb_number: string | null;
+  carrier_awb?: string | null;
   pickup_date: string | null;
   pickup_slot: string | null;
 
@@ -218,6 +301,12 @@ export interface ShipmentOut {
   payment_id: string | null;
   payment_reference: string | null;
   razorpay_order_id: string | null;
+
+  // Pickup OTP & WhatsApp tracking
+  is_pickup_otp_verified?: boolean;
+  pickup_verified_at?: string | null;
+  whatsapp_pickup_status?: string | null;
+  whatsapp_pickup_msg_id?: string | null;
 
   created_at: string;
   updated_at: string;
@@ -349,6 +438,12 @@ export interface DayEndReport {
   /** Of that day's bookings, how many are still uncollected (as of now). */
   pending: number;
   total_revenue: number;
+  net_revenue?: number;
+  gst_collected?: number;
+  carrier_costs?: number;
+  gross_profit?: number;
+  gross_margin_percentage?: number;
+  staff_incentives?: number;
   picked_up: number;
   in_transit: number;
   delivered: number;
@@ -644,6 +739,10 @@ export interface RunSheetJob {
   category: string | null;
   special_instructions: string | null;
 
+  // Pickup OTP Authorization
+  is_pickup_otp_verified?: boolean;
+  whatsapp_pickup_status?: string | null;
+
   is_cash: boolean;
   amount_due: number | null;
   is_cash_collected: boolean;
@@ -688,6 +787,7 @@ export interface PodPayload {
   longitude?: number | null;
   vendor_name?: string | null;
   remarks?: string | null;
+  delivery_otp?: string | null;
 }
 
 export interface PodOut {
@@ -751,6 +851,30 @@ export interface NdrOut {
   logged_at: string;
 }
 
+export interface PickupOtpRequestOut {
+  booking_number: string;
+  status: string;
+  channel: string;
+  expires_in_seconds: number;
+  resends_remaining: number;
+}
+
+export interface PickupOtpOut {
+  booking_number: string;
+  is_pickup_otp_verified: boolean;
+  verified_at?: string | null;
+  message: string;
+}
+
+export interface CashOtpRequestOut {
+  booking_number: string;
+  amount_due: number;
+  status: string;
+  channel: string;
+  expires_in_seconds: number;
+  resends_remaining: number;
+}
+
 export interface CashOtpPayload {
   otp: string;
   amount?: number | null;
@@ -768,6 +892,26 @@ export interface CashTxnOut {
   is_otp_verified: boolean;
   is_reconciled: boolean;
   collected_at: string;
+}
+
+export interface CompletePickupOut {
+  shipment_id: number;
+  booking_number: string;
+  status: string;
+  is_pickup_otp_verified: boolean;
+  payment_status: string;
+  picked_up_at: string;
+  whatsapp_status: string;
+  message: string;
+}
+
+export interface RetryNotificationOut {
+  shipment_id: number;
+  booking_number: string;
+  whatsapp_status: string;
+  channel: string;
+  message_id?: string | null;
+  error?: string | null;
 }
 
 // The shared StatusUpdate omits title/source, which the backend StatusUpdate
@@ -790,6 +934,38 @@ export const fieldApi = {
       body: JSON.stringify(data),
     }),
 
+  requestPickupOtp: (id: number) =>
+    request<PickupOtpRequestOut>(`/api/shipments/${id}/pickup-otp`, {
+      method: 'POST',
+    }),
+
+  verifyPickupOtp: (id: number, otp: string) =>
+    request<PickupOtpOut>(`/api/shipments/${id}/verify-pickup-otp`, {
+      method: 'POST',
+      body: JSON.stringify({ otp }),
+    }),
+
+  requestCashOtp: (id: number) =>
+    request<CashOtpRequestOut>(`/api/shipments/${id}/cash-otp`, {
+      method: 'POST',
+    }),
+
+  verifyCashOtp: (id: number, data: CashOtpPayload) =>
+    request<CashTxnOut>(`/api/shipments/${id}/verify-cash-otp`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  completePickup: (id: number) =>
+    request<CompletePickupOut>(`/api/shipments/${id}/complete-pickup`, {
+      method: 'POST',
+    }),
+
+  retryNotification: (id: number) =>
+    request<RetryNotificationOut>(`/api/shipments/${id}/retry-notification`, {
+      method: 'POST',
+    }),
+
   recordPod: (id: number, data: PodPayload) =>
     request<PodOut>(`/api/shipments/${id}/pod`, {
       method: 'POST',
@@ -803,12 +979,6 @@ export const fieldApi = {
       body: JSON.stringify(data),
     }),
   listNdr: (id: number) => request<NdrOut[]>(`/api/shipments/${id}/ndr`),
-
-  verifyCashOtp: (id: number, data: CashOtpPayload) =>
-    request<CashTxnOut>(`/api/shipments/${id}/verify-cash-otp`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
 };
 
 // ─── CRM Types & API ─────────────────────────────────────────────────────────
@@ -1159,6 +1329,8 @@ export const superadminApi = {
   listFeatures: (tenantId: number) => request<{ id: number; feature_key: string; is_enabled: boolean; config?: string }[]>(`/api/superadmin/tenants/${tenantId}/features`),
   updateFeature: (tenantId: number, data: { feature_key: string; is_enabled: boolean; config?: string }) =>
     request<{ success: boolean; feature_key: string; is_enabled: boolean }>(`/api/superadmin/tenants/${tenantId}/features`, { method: 'POST', body: JSON.stringify(data) }),
+  batchUpdateFeatures: (tenantId: number, flags: { feature_key: string; is_enabled: boolean; config?: string }[]) =>
+    request<{ success: boolean; features: { feature_key: string; is_enabled: boolean; config?: string }[] }>(`/api/superadmin/tenants/${tenantId}/features/batch`, { method: 'POST', body: JSON.stringify(flags) }),
   
   listPlans: () => request<SaaSPlan[]>('/api/superadmin/plans'),
   createPlan: (data: Partial<SaaSPlan>) => request<SaaSPlan>('/api/superadmin/plans', { method: 'POST', body: JSON.stringify(data) }),
@@ -1192,5 +1364,256 @@ export const notificationsApi = {
   sendAIReminder: (data: { tenant_id: number; channel?: string; custom_message?: string; offer_discount_pct?: number }) =>
     request<{ success: boolean; tenant_name: string; message: string; sent_at: string }>('/api/notifications/ai-reminder', { method: 'POST', body: JSON.stringify(data) }),
 };
+
+// ---- Universal Carrier Layer ----
+export interface CarrierCapabilities {
+  quote: boolean;
+  create_shipment: boolean;
+  generate_label: boolean;
+  tracking: boolean;
+  webhook: boolean;
+  schedule_pickup: boolean;
+  cancel_shipment: boolean;
+  health_check: boolean;
+}
+
+export interface CarrierRegistryItem {
+  carrier_code: string;
+  display_name: string;
+  enabled: boolean;
+  credential_status: 'LIVE' | 'IMPLEMENTED' | 'CREDENTIAL_REQUIRED' | 'RATE_CARD_ONLY' | 'UNSUPPORTED';
+  is_live_api_active: boolean;
+  capabilities: CarrierCapabilities;
+}
+
+export interface CarrierQuoteOption {
+  carrier_code: string;
+  carrier_name: string;
+  service_code: string;
+  service_name: string;
+  base_rate: number;
+  fuel_surcharge: number;
+  gst: number;
+  total_rate: number;
+  currency: string;
+  estimated_days: string;
+  source: 'RATE_CARD' | 'LIVE_API';
+  capabilities: CarrierCapabilities;
+}
+
+export interface CarrierEligibleOptionsResponse {
+  shipment_id: number;
+  booking_number: string;
+  current_status: string;
+  master_awb?: string | null;
+  carrier_awb?: string | null;
+  selected_carrier?: string | null;
+  carrier_shipment?: {
+    carrier_code: string;
+    carrier_service?: string | null;
+    carrier_tracking_number: string;
+    status: string;
+    label_format?: string | null;
+    label_url?: string | null;
+  } | null;
+  options: CarrierQuoteOption[];
+}
+
+export interface CarrierAllocateResponse {
+  success: boolean;
+  shipment_id: number;
+  courier_name: string;
+  service_name?: string | null;
+  status: string;
+}
+
+export interface CarrierCreateShipmentResponse {
+  success: boolean;
+  carrier_code: string;
+  carrier_awb: string;
+  carrier_shipment_id?: string | null;
+  status: string;
+  label_url?: string | null;
+  message?: string;
+  note?: string;
+}
+
+export interface CarrierLabelResponse {
+  shipment_id: number;
+  carrier_code: string;
+  carrier_awb: string;
+  format: string;
+  content?: string | null;
+  url?: string | null;
+}
+
+export interface CarrierTrackingSyncResponse {
+  success: boolean;
+  carrier_code: string;
+  carrier_awb: string;
+  checkpoints_synced: number;
+  new_events_added: number;
+  current_status: string;
+}
+
+export interface CarrierHealthResponse {
+  carrier_code: string;
+  display_name: string;
+  status: string;
+  is_live_api_active: boolean;
+  last_checked_at: string;
+  details?: string | null;
+}
+
+export interface CarrierTrackingTelemetry {
+  total_tracked_shipments: number;
+  active_tracked_shipments: number;
+  healthy_active: number;
+  degraded_active: number;
+  credential_required: number;
+  carriers: Record<string, { total: number; active: number }>;
+  telemetry_timestamp: string;
+}
+
+export interface CarrierShipmentTrackingStatus {
+  shipment_id: number;
+  booking_number: string;
+  master_awb: string | null;
+  uniex_status: string;
+  carrier_code: string | null;
+  carrier_name: string | null;
+  carrier_awb: string | null;
+  carrier_raw_status: string | null;
+  last_sync_at: string | null;
+  last_successful_sync_at: string | null;
+  sync_status: string;
+  sync_error: string | null;
+  is_terminal: boolean;
+  next_sync_at: string | null;
+  timeline_events_count: number;
+  latest_checkpoint?: {
+    status: string;
+    title: string;
+    location: string | null;
+    timestamp: string;
+    source: string;
+    raw_status?: string | null;
+  } | null;
+}
+
+export const carrierApi = {
+  getRegistry: () => request<{ carriers: CarrierRegistryItem[] }>('/api/carriers/registry'),
+  getEligibleOptions: (shipmentId: number) =>
+    request<CarrierEligibleOptionsResponse>(`/api/carriers/shipments/${shipmentId}/eligible-options`),
+  allocate: (shipmentId: number, data: { carrier_code: string; service_code?: string; idempotency_key?: string }) =>
+    request<CarrierAllocateResponse>(`/api/carriers/shipments/${shipmentId}/allocate`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  createShipment: (shipmentId: number, idempotencyKey?: string) =>
+    request<CarrierCreateShipmentResponse>(`/api/carriers/shipments/${shipmentId}/create-shipment`, {
+      method: 'POST',
+      body: JSON.stringify(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+    }),
+  getLabel: (shipmentId: number, format = 'pdf') =>
+    request<CarrierLabelResponse>(`/api/carriers/shipments/${shipmentId}/label?format=${format}`),
+  syncTracking: (shipmentId: number) =>
+    request<CarrierTrackingSyncResponse>(`/api/carriers/shipments/${shipmentId}/sync-tracking`, {
+      method: 'POST',
+    }),
+  getTrackingStatus: (shipmentId: number) =>
+    request<CarrierShipmentTrackingStatus>(`/api/carriers/shipments/${shipmentId}/tracking-status`),
+  pollActiveBatch: (limit = 50) =>
+    request<{
+      timestamp: string;
+      total_polled: number;
+      success_count: number;
+      degraded_count: number;
+      new_events_total: number;
+    }>(`/api/carriers/tracking/poll-active?limit=${limit}`, {
+      method: 'POST',
+    }),
+  getTelemetry: () => request<CarrierTrackingTelemetry>('/api/carriers/tracking/telemetry'),
+  testConnection: (carrierCode: string) =>
+    request<CarrierHealthResponse>(`/api/carriers/${carrierCode}/test-connection`, {
+      method: 'POST',
+    }),
+};
+
+// ---- Wallet API ----
+export interface WalletTransaction {
+  id: number;
+  amount: number;
+  transaction_type: string;
+  reference_id?: string | null;
+  description?: string | null;
+  balance_after: number;
+  created_at: string;
+}
+
+export interface WalletSummary {
+  user_id: number;
+  balance: number;
+  currency: string;
+  is_active: boolean;
+  transactions: WalletTransaction[];
+}
+
+export const walletApi = {
+  getBalance: () => request<WalletSummary>('/api/wallet/balance'),
+  getTransactions: (limit = 50) => request<WalletTransaction[]>(`/api/wallet/transactions?limit=${limit}`),
+  topup: (amount: number, payment_reference?: string) =>
+    request<WalletSummary>('/api/wallet/topup', {
+      method: 'POST',
+      body: JSON.stringify({ amount, payment_reference }),
+    }),
+  payWithWallet: (shipment_id: number, amount: number) =>
+    request<{
+      success: boolean;
+      shipment_id: number;
+      booking_number: string;
+      wallet_debited: number;
+      wallet_balance_after: number;
+      payment_status: string;
+    }>('/api/wallet/pay', {
+      method: 'POST',
+      body: JSON.stringify({ shipment_id, amount }),
+    }),
+};
+
+// ---- Incentives API ----
+export interface StaffIncentiveItem {
+  id: number;
+  user_id: number;
+  staff_name: string;
+  role: string;
+  shipment_id?: number | null;
+  booking_number?: string | null;
+  event_type: string;
+  amount: number;
+  status: string;
+  notes?: string | null;
+  created_at: string;
+  paid_at?: string | null;
+}
+
+export interface StaffIncentiveSummary {
+  total_accrued: number;
+  total_paid: number;
+  total_incentives_count: number;
+  items: StaffIncentiveItem[];
+}
+
+export const incentivesApi = {
+  getMyIncentives: () => request<StaffIncentiveSummary>('/api/incentives/my-incentives'),
+  getAdminSummary: (staffId?: number) =>
+    request<StaffIncentiveSummary>(`/api/incentives/admin/summary${staffId ? `?staff_id=${staffId}` : ''}`),
+  settleIncentive: (id: number) =>
+    request<{ success: boolean; id: number; status: string }>(`/api/incentives/admin/${id}/settle`, {
+      method: 'POST',
+    }),
+};
+
+
 
 

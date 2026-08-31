@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { crmApi, CRMLead, CRMActivity } from '@/lib/api';
 import {
   Users, Search, Plus, Filter, ArrowUpRight, Phone, Mail,
@@ -53,34 +53,64 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
   });
   const [submittingLead, setSubmittingLead] = useState(false);
   const [formError, setFormError] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const loadLeads = async () => {
+  const loadLeads = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await crmApi.listLeads({
         query: search || undefined,
         stage: selectedStage || undefined,
         source: selectedSource || undefined,
       });
-      setLeads(data);
+      setLeads(data || []);
     } catch (err: any) {
-      console.error(err);
+      setLoadError(err?.message || 'Unable to load leads. Please check your connection.');
+      setLeads([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, selectedStage, selectedSource]);
 
   useEffect(() => {
-    loadLeads();
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await crmApi.listLeads({
+          query: search || undefined,
+          stage: selectedStage || undefined,
+          source: selectedSource || undefined,
+        });
+        if (isMounted) {
+          setLeads(data || []);
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          setLoadError(err?.message || 'Unable to load leads. Please check your connection.');
+          setLeads([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
   }, [search, selectedStage, selectedSource]);
 
   const handleSelectLead = async (lead: CRMLead) => {
     setSelectedLead(lead);
     try {
       const acts = await crmApi.listActivities({ lead_id: lead.id });
-      setLeadActivities(acts);
-    } catch (e) {
-      console.error(e);
+      setLeadActivities(acts || []);
+    } catch (e: any) {
+      // Safe fallback
     }
   };
 
@@ -220,6 +250,15 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl flex items-center justify-between">
+          <span className="text-sm">{loadError}</span>
+          <button onClick={loadLeads} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold">
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Leads Table */}
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">

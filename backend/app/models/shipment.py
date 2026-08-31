@@ -56,10 +56,21 @@ class Shipment(Base):
     service_name = Column(String, nullable=True)
     base_price = Column(Float, nullable=True)
     fuel_surcharge = Column(Float, nullable=True)
+    remote_area_surcharge = Column(Float, default=0.0)
+    medicine_surcharge = Column(Float, default=0.0)
+    electronics_surcharge = Column(Float, default=0.0)
+    is_remote_area = Column(Boolean, default=False)
+    wallet_amount_used = Column(Float, default=0.0)
     gst = Column(Float, nullable=True)
     total_price = Column(Float, nullable=True)
     currency = Column(String, default="INR")
     invoice_number = Column(String, unique=True, index=True, nullable=True)
+
+    # Operational Weight Verification & Evidence Photos
+    verified_scale_weight = Column(Float, nullable=True)
+    weight_mismatch_pct = Column(Float, nullable=True)
+    scale_photo_url = Column(String, nullable=True)
+    package_photo_url = Column(String, nullable=True)
 
     # Estimated delivery
     estimated_days = Column(String, nullable=True)  # e.g. "3-5 business days"
@@ -72,6 +83,7 @@ class Shipment(Base):
     # Spec: "Every AWB must be unique. Duplicate AWB must be blocked and
     # enforced at database level." NULL stays allowed (not yet allocated).
     awb_number = Column(String, unique=True, index=True, nullable=True)
+    carrier_awb = Column(String, nullable=True, index=True)  # External Carrier AWB/Tracking (e.g. DHL, FedEx, UPS)
     pickup_date = Column(String, nullable=True)
     pickup_slot = Column(String, nullable=True)
 
@@ -90,16 +102,32 @@ class Shipment(Base):
     assigned_rider_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     assigned_at = Column(DateTime, nullable=True)
 
+    # Pickup OTP customer confirmation code (Physical handover authorization)
+    pickup_otp_hash = Column(String, nullable=True)
+    pickup_otp_expires_at = Column(DateTime, nullable=True)
+    pickup_otp_attempts = Column(Integer, default=0)
+    is_pickup_otp_verified = Column(Boolean, default=False)
+    pickup_verified_at = Column(DateTime, nullable=True)
+    pickup_otp_resend_count = Column(Integer, default=0)
+    pickup_otp_last_sent_at = Column(DateTime, nullable=True)
+
     # Cash-on-pickup customer confirmation code (spec 7.3, "OTP / Customer
     # Confirmation where supported"). Stored hashed, never in clear.
     cash_otp_hash = Column(String, nullable=True)
     cash_otp_expires_at = Column(DateTime, nullable=True)
     cash_otp_attempts = Column(Integer, default=0)
+    cash_otp_resend_count = Column(Integer, default=0)
+    cash_otp_last_sent_at = Column(DateTime, nullable=True)
 
     # Delivery OTP confirmation code
     delivery_otp_hash = Column(String, nullable=True)
     delivery_otp_expires_at = Column(DateTime, nullable=True)
     delivery_otp_attempts = Column(Integer, default=0)
+
+    # WhatsApp / Notification Delivery Tracking
+    whatsapp_pickup_status = Column(String, default="NOT_CONFIGURED")  # NOT_CONFIGURED | PENDING | SENT | FAILED
+    whatsapp_pickup_msg_id = Column(String, nullable=True)
+    whatsapp_pickup_error = Column(Text, nullable=True)
 
     razorpay_order_id = Column(String, nullable=True)        # Razorpay order_id created on our side
 
@@ -122,5 +150,7 @@ class Shipment(Base):
                                      cascade="all, delete-orphan")
     exceptions = relationship("Exception_", back_populates="shipment",
                               cascade="all, delete-orphan")
+    carrier_shipment = relationship("CarrierShipment", back_populates="shipment",
+                                    uselist=False, cascade="all, delete-orphan")
 
 

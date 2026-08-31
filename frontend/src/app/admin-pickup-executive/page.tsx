@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { getApiBaseUrl } from '@/lib/api';
 import { motion } from 'framer-motion';
 import { 
   Truck, 
@@ -41,7 +42,8 @@ export default function AdminPickupExecutivePage() {
   const fetchShipments = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/shipments?limit=100', {
+      const baseUrl = getApiBaseUrl();
+      const res = await fetch(`${baseUrl}/api/admin/shipments?limit=100`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (res.ok) {
@@ -88,7 +90,7 @@ export default function AdminPickupExecutivePage() {
         ]);
       }
     } catch (e) {
-      console.error(e);
+      // Safe fallback
     } finally {
       setLoading(false);
     }
@@ -101,7 +103,8 @@ export default function AdminPickupExecutivePage() {
   const handleUpdateStatus = async (awb: string, newStatus: string) => {
     setUpdatingAwb(awb);
     try {
-      const res = await fetch(`/api/shipments/${awb}/status`, {
+      const baseUrl = getApiBaseUrl();
+      const res = await fetch(`${baseUrl}/api/shipments/${awb}/status`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -115,7 +118,6 @@ export default function AdminPickupExecutivePage() {
         setShipments(prev => prev.map(s => s.awb_number === awb ? { ...s, status: newStatus } : s));
       }
     } catch (err) {
-      console.error(err);
       setShipments(prev => prev.map(s => s.awb_number === awb ? { ...s, status: newStatus } : s));
     } finally {
       setUpdatingAwb(null);

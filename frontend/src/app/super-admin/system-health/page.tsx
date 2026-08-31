@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { superadminApi, SystemHealthData } from '@/lib/api';
 import {
   Activity, Server, Database, Radio, RefreshCw,
@@ -11,20 +11,41 @@ export default function SystemHealthPage() {
   const [health, setHealth] = useState<SystemHealthData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadHealth = async () => {
+  const loadHealth = useCallback(async () => {
     setLoading(true);
     try {
       const data = await superadminApi.getSystemHealth();
       setHealth(data);
     } catch (e) {
-      console.error(e);
+      setHealth(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadHealth();
+    let isMounted = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const data = await superadminApi.getSystemHealth();
+        if (isMounted) {
+          setHealth(data);
+        }
+      } catch (e) {
+        if (isMounted) {
+          setHealth(null);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (

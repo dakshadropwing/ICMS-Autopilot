@@ -137,7 +137,7 @@ def validate_coupon(req: CouponValidateRequest, db: Session = Depends(get_db)):
 @router.get("/admin", response_model=List[CouponOut])
 def list_coupons_admin(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "operations", "crm", "finance")),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations", "crm", "finance")),
 ):
     """Admin: list all promo codes."""
     return db.query(Coupon).order_by(Coupon.created_at.desc()).all()
@@ -148,7 +148,7 @@ def list_coupons_admin(
 def create_coupon_admin(
     req: CouponCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "crm", "finance")),
+    current_user: User = Depends(require_role("superadmin", "admin", "crm", "finance")),
 ):
     """Admin: create a new promo code."""
     code_clean = req.code.strip().upper()
@@ -178,7 +178,7 @@ def update_coupon_admin(
     coupon_id: int,
     req: CouponUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "crm", "finance")),
+    current_user: User = Depends(require_role("superadmin", "admin", "crm", "finance")),
 ):
     """Admin: update coupon details or active status."""
     coupon = db.query(Coupon).filter(Coupon.id == coupon_id).first()
@@ -197,7 +197,7 @@ def update_coupon_admin(
 def delete_coupon_admin(
     coupon_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin")),
+    current_user: User = Depends(require_role("superadmin", "admin")),
 ):
     """Admin: delete coupon."""
     coupon = db.query(Coupon).filter(Coupon.id == coupon_id).first()

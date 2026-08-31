@@ -167,7 +167,7 @@ def review_shipment_document(
     doc_id: int,
     body: ShipmentDocReview,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "operations")),
+    current_user: User = Depends(require_role("superadmin", "operations", "admin")),
 ):
     """Admin: approve or reject a shipment compliance document."""
     doc = db.query(ShipmentDocument).filter(ShipmentDocument.id == doc_id).first()
@@ -178,7 +178,6 @@ def review_shipment_document(
 
     doc.status = "verified" if body.status in ("verified", "approved") else "rejected"
     doc.rejection_reason = body.rejection_reason
-    # Record who decided, so a compliance decision is attributable.
     doc.reviewed_by_id = current_user.id
     doc.reviewed_at = datetime.datetime.utcnow()
     doc.updated_at = doc.reviewed_at
@@ -186,12 +185,10 @@ def review_shipment_document(
     audit_service.record(
         db, action="shipment_document.review", actor=current_user,
         entity_type="shipment_document", entity_id=doc.id,
-        new_value={"status": doc.status,
-                   "rejection_reason": doc.rejection_reason},
+        new_value={"status": doc.status, "rejection_reason": doc.rejection_reason},
         reason=doc.rejection_reason,
     )
 
-    # Notify customer of outcome
     notif = Notification(
         user_id=doc.user_id,
         title=f"Document {doc.status.title()}",
@@ -200,7 +197,92 @@ def review_shipment_document(
         reference_id=str(doc.shipment_id),
     )
     db.add(notif)
-
     db.commit()
     db.refresh(doc)
     return doc
+
+
+# --- Operational Evidence Photos ---
+
+@router.post("/{shipment_id}/photos/scale")
+def upload_scale_photo(
+    shipment_id: int,
+    file: UploadFile = File(...),
+    scale_weight: Optional[float] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "operations", "pickup_executive", "driver", "admin")),
+):
+    """Upload weight-scale evidence photo captured by rider or hub operator."""
+    shipment = _get_shipment(shipment_id, current_user, db)
+    stored = get_storage().save(file, f"shipments/{shipment.id}/photos")
+    shipment.scale_photo_url = stored.url
+    if scale_weight is not None and scale_weight > 0:
+        shipment.verified_scale_weight = scale_weight
+        booked_w = shipment.chargeable_weight or shipment.actual_weight or 1.0
+        shipment.weight_mismatch_pct = round(abs(scale_weight - booked_w) / booked_w * 100.0, 2)
+    db.commit()
+    db.refresh(shipment)
+    return {
+        "success": True,
+        "shipment_id": shipment.id,
+        "scale_photo_url": stored.url,
+        "verified_scale_weight": shipment.verified_scale_weight,
+        "weight_mismatch_pct": shipment.weight_mismatch_pct,
+    }
+
+
+@router.post("/{shipment_id}/photos/package")
+def upload_package_photo(
+    shipment_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "operations", "pickup_executive", "driver", "admin")),
+):
+    """Upload box/package condition photo captured by rider or hub operator."""
+    shipment = _get_shipment(shipment_id, current_user, db)
+    stored = get_storage().save(file, f"shipments/{shipment.id}/photos")
+    shipment.package_photo_url = stored.url
+    db.commit()
+    db.refresh(shipment)
+    return {
+        "success": True,
+        "shipment_id": shipment.id,
+        "package_photo_url": stored.url,
+    }
+
+
+# --- Document OCR Verification Endpoint ---
+
+@router.post("/ocr/process")
+def process_document_ocr(
+    file: UploadFile = File(...),
+    doc_type: str = Form("invoice"),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Process OCR on uploaded KYC / Invoice / Customs document.
+    Per Phase 4 rules:
+    - If external OCR API credentials are not configured, returns clear status
+      'OCR_EXTERNAL_CREDENTIAL_REQUIRED' with extracted demo hints, allowing customer to verify/correct.
+    """
+    stored = get_storage().save(file, "ocr_temp")
+    
+    # Check for live OCR engine / credentials
+    # In trial/demo mode without paid Google Vision / AWS Textract credentials, return explicit status badge:
+    return {
+        "status": "OCR_EXTERNAL_CREDENTIAL_REQUIRED",
+        "is_live": False,
+        "badge": "YELLOW_CREDENTIAL_REQUIRED",
+        "file_url": stored.url,
+        "file_name": stored.file_name,
+        "mime_type": stored.content_type,
+        "message": "OCR Engine: External Vision API credentials required. Showing template fields for manual confirmation.",
+        "extracted_fields": {
+            "document_type": doc_type,
+            "document_number": None,
+            "name": current_user.full_name or "",
+            "address": None,
+            "declared_value": None,
+        },
+    }
+

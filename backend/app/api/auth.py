@@ -24,12 +24,17 @@ from app.schemas.auth import (
     RegisterRequest, LoginRequest, TokenResponse,
     OTPSendRequest, OTPSendResponse,
     OTPVerifyRequest, OTPVerifyResponse,
+    PhoneOTPSendRequest, PhoneOTPSendResponse,
+    PhoneOTPLoginRequest,
     RefreshRequest,
     RefreshResponse,
 )
 from app.schemas.user import UserOut
 from app.services.auth_service import register_user, login_user
-from app.services.otp_service import generate_and_store_otp, verify_otp_and_activate
+from app.services.otp_service import (
+    generate_and_store_otp, verify_otp_and_activate,
+    generate_and_store_phone_otp, verify_phone_otp_and_get_user,
+)
 from app.services import refresh_service
 from app.models.user import User
 
@@ -107,20 +112,13 @@ def change_password(
 
 
 # ---------------------------------------------------------------------------
-# OTP — email verification
+# OTP — email verification & Phone SMS Login
 # ---------------------------------------------------------------------------
 
 @router.post("/otp/send", response_model=OTPSendResponse)
 @limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db)):
-    """Send a 6-digit OTP to the given email for account verification.
-
-    Rate limit: 5/minute per IP.
-
-    Always reports success, whether or not an account exists, so this endpoint
-    cannot be used to discover which addresses are registered. The code is
-    delivered out of band and is never present in this response.
-    """
+    """Send a 6-digit OTP to the given email for account verification."""
     generate_and_store_otp(req.email, db)
     return OTPSendResponse(
         message="If an account exists for that address, an OTP has been sent. Valid for 5 minutes.",
@@ -130,16 +128,47 @@ def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db
 @router.post("/otp/verify", response_model=OTPVerifyResponse)
 @limiter.limit(settings.AUTH_RATE_LIMIT)
 def otp_verify(request: Request, req: OTPVerifyRequest, db: Session = Depends(get_db)):
-    """Verify the OTP and mark the user account as verified.
-
-    Rate limit: 10/minute per IP.
-    Consumes the OTP on success (one-time use).
-    Returns 400 if the OTP is invalid or expired.
-    """
+    """Verify the OTP and mark the user account as verified."""
     user = verify_otp_and_activate(req.email, req.otp, db)
     return OTPVerifyResponse(
         message="Email verified successfully. Your account is now active.",
         is_verified=user.is_verified,
+    )
+
+
+@router.post("/phone/otp/send", response_model=PhoneOTPSendResponse)
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
+def phone_otp_send(request: Request, req: PhoneOTPSendRequest, db: Session = Depends(get_db)):
+    """Send a 6-digit SMS OTP to customer mobile number for instant login."""
+    clean_p, code = generate_and_store_phone_otp(req.phone, db)
+    dev_code = code if not settings.is_production else None
+    return PhoneOTPSendResponse(
+        message=f"SMS OTP sent to {clean_p}. Valid for 5 minutes.",
+        expires_in_seconds=300,
+        dev_otp=dev_code,
+    )
+
+
+@router.post("/phone/otp/verify", response_model=TokenResponse)
+@limiter.limit(settings.AUTH_RATE_LIMIT)
+def phone_otp_verify(request: Request, req: PhoneOTPLoginRequest, db: Session = Depends(get_db)):
+    """Verify SMS OTP and return JWT access token for customer session."""
+    user = verify_phone_otp_and_get_user(req.phone, req.otp, db)
+    access_token = create_access_token({"sub": str(user.id), "role": user.role})
+    refresh_token = refresh_service.issue(
+        db, user,
+        user_agent=request.headers.get("user-agent"),
+        ip_address=getattr(request.client, "host", None),
+    )
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        token_type="bearer",
+        user_id=user.id,
+        email=user.email,
+        phone=user.phone,
+        full_name=user.full_name,
+        role=user.role,
     )
 
 
