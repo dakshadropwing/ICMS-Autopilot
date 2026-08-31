@@ -189,6 +189,11 @@ class ShipmentOut(BaseModel):
     service_name: Optional[str] = None
     base_price: Optional[float] = None
     fuel_surcharge: Optional[float] = None
+    remote_area_surcharge: Optional[float] = 0.0
+    medicine_surcharge: Optional[float] = 0.0
+    electronics_surcharge: Optional[float] = 0.0
+    is_remote_area: Optional[bool] = False
+    wallet_amount_used: Optional[float] = 0.0
     gst: Optional[float] = None
     total_price: Optional[float] = None
     estimated_days: Optional[str] = None
@@ -197,6 +202,12 @@ class ShipmentOut(BaseModel):
     estimated_delivery_date: Optional[datetime.date] = None
     coupon_code: Optional[str] = None
     discount_amount: Optional[float] = None
+
+    # Operational Weight Verification & Photos
+    verified_scale_weight: Optional[float] = None
+    weight_mismatch_pct: Optional[float] = None
+    scale_photo_url: Optional[str] = None
+    package_photo_url: Optional[str] = None
 
     status: str
     awb_number: Optional[str] = None

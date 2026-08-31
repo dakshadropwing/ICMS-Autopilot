@@ -6,6 +6,8 @@ from app.api import field
 from app.api import crm
 from app.api import superadmin
 from app.api import carriers
+from app.api import wallet
+from app.api import incentives
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -31,3 +33,6 @@ api_router.include_router(crm.router)
 api_router.include_router(superadmin.router)
 # Universal Carrier Layer
 api_router.include_router(carriers.router)
+# Customer Wallet & Staff Incentives
+api_router.include_router(wallet.router)
+api_router.include_router(incentives.router)

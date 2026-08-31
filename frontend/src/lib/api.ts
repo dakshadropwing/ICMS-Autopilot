@@ -131,6 +131,16 @@ export const authApi = {
     request<TokenResponse>('/api/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   login: (data: LoginPayload) =>
     request<TokenResponse>('/api/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  phoneOtpSend: (phone: string) =>
+    request<{ message: string; expires_in_seconds: number; dev_otp?: string }>('/api/auth/phone/otp/send', {
+      method: 'POST',
+      body: JSON.stringify({ phone }),
+    }),
+  phoneOtpVerify: (phone: string, otp: string) =>
+    request<TokenResponse>('/api/auth/phone/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ phone, otp }),
+    }),
   me: () => request<UserOut>('/api/auth/me'),
   changePassword: (data: { current_password: string; new_password: string }) =>
     request<void>('/api/auth/change-password', {
@@ -191,6 +201,11 @@ export interface CourierOption {
 
 export interface PricingResponse {
   destination_country: string;
+  destination_postal_code?: string;
+  is_remote?: boolean;
+  remote_area_surcharge?: number;
+  postal_verification_status?: string;
+  postal_verification_message?: string;
   actual_weight: number;
   volumetric_weight: number;
   chargeable_weight: number;
@@ -211,22 +226,33 @@ export interface ShipmentCreate {
   sender_pincode?: string;
   sender_city?: string;
   sender_state?: string;
+  sender_lat?: number;
+  sender_lng?: number;
   receiver_name: string;
   receiver_phone?: string;
+  receiver_email?: string;
   receiver_address?: string;
   receiver_city?: string;
+  receiver_state?: string;
+  receiver_pincode?: string;
   receiver_country: string;
+  receiver_lat?: number;
+  receiver_lng?: number;
   actual_weight: number;
   length?: number;
   width?: number;
   height?: number;
   category?: string;
+  item_description?: string;
+  declared_value?: number;
   courier_name?: string;
   service_name?: string;
   total_price?: number;
   estimated_days?: string;
   pickup_date?: string;
   pickup_slot?: string;
+  coupon_code?: string;
+  payment_mode?: string;
 }
 
 export interface TrackingEvent {
@@ -412,6 +438,12 @@ export interface DayEndReport {
   /** Of that day's bookings, how many are still uncollected (as of now). */
   pending: number;
   total_revenue: number;
+  net_revenue?: number;
+  gst_collected?: number;
+  carrier_costs?: number;
+  gross_profit?: number;
+  gross_margin_percentage?: number;
+  staff_incentives?: number;
   picked_up: number;
   in_transit: number;
   delivered: number;
@@ -1507,6 +1539,81 @@ export const carrierApi = {
       method: 'POST',
     }),
 };
+
+// ---- Wallet API ----
+export interface WalletTransaction {
+  id: number;
+  amount: number;
+  transaction_type: string;
+  reference_id?: string | null;
+  description?: string | null;
+  balance_after: number;
+  created_at: string;
+}
+
+export interface WalletSummary {
+  user_id: number;
+  balance: number;
+  currency: string;
+  is_active: boolean;
+  transactions: WalletTransaction[];
+}
+
+export const walletApi = {
+  getBalance: () => request<WalletSummary>('/api/wallet/balance'),
+  getTransactions: (limit = 50) => request<WalletTransaction[]>(`/api/wallet/transactions?limit=${limit}`),
+  topup: (amount: number, payment_reference?: string) =>
+    request<WalletSummary>('/api/wallet/topup', {
+      method: 'POST',
+      body: JSON.stringify({ amount, payment_reference }),
+    }),
+  payWithWallet: (shipment_id: number, amount: number) =>
+    request<{
+      success: boolean;
+      shipment_id: number;
+      booking_number: string;
+      wallet_debited: number;
+      wallet_balance_after: number;
+      payment_status: string;
+    }>('/api/wallet/pay', {
+      method: 'POST',
+      body: JSON.stringify({ shipment_id, amount }),
+    }),
+};
+
+// ---- Incentives API ----
+export interface StaffIncentiveItem {
+  id: number;
+  user_id: number;
+  staff_name: string;
+  role: string;
+  shipment_id?: number | null;
+  booking_number?: string | null;
+  event_type: string;
+  amount: number;
+  status: string;
+  notes?: string | null;
+  created_at: string;
+  paid_at?: string | null;
+}
+
+export interface StaffIncentiveSummary {
+  total_accrued: number;
+  total_paid: number;
+  total_incentives_count: number;
+  items: StaffIncentiveItem[];
+}
+
+export const incentivesApi = {
+  getMyIncentives: () => request<StaffIncentiveSummary>('/api/incentives/my-incentives'),
+  getAdminSummary: (staffId?: number) =>
+    request<StaffIncentiveSummary>(`/api/incentives/admin/summary${staffId ? `?staff_id=${staffId}` : ''}`),
+  settleIncentive: (id: number) =>
+    request<{ success: boolean; id: number; status: string }>(`/api/incentives/admin/${id}/settle`, {
+      method: 'POST',
+    }),
+};
+
 
 
 

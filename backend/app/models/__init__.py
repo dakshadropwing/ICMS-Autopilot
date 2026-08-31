@@ -19,6 +19,8 @@ from app.models.cash import CashTransaction, Exception_
 from app.models.refresh_token import RefreshToken
 from app.models.idempotency import IdempotencyRecord
 from app.models.carrier import CarrierShipment, CarrierIntegrationConfig
+from app.models.wallet import WalletAccount, WalletTransaction
+from app.models.incentive import StaffIncentive
 
 __all__ = [
     "Tenant",
@@ -60,4 +62,7 @@ __all__ = [
     "IdempotencyRecord",
     "CarrierShipment",
     "CarrierIntegrationConfig",
+    "WalletAccount",
+    "WalletTransaction",
+    "StaffIncentive",
 ]

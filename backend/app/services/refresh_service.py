@@ -20,11 +20,12 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def issue(db: Session, user: User, user_agent: str = None,
+def issue(db: Session, user, user_agent: str = None,
           ip_address: str = None) -> str:
+    user_id = user.id if hasattr(user, "id") else int(user)
     token = secrets.token_urlsafe(48)
     db.add(RefreshToken(
-        user_id=user.id,
+        user_id=user_id,
         token_hash=_hash(token),
         expires_at=(datetime.datetime.utcnow()
                     + datetime.timedelta(days=settings.REFRESH_TOKEN_DAYS)),

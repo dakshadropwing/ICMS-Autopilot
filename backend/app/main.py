@@ -83,10 +83,26 @@ app = FastAPI(
 # Attach the SlowAPI rate-limiter state so decorators can find it
 app.state.limiter = limiter
 
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
+
 # ---------------------------------------------------------------------------
 # Exception handlers
 # ---------------------------------------------------------------------------
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+
+@app.exception_handler(HTTPException)
+async def custom_http_exception_handler(request: Request, exc: HTTPException):
+    origin = request.headers.get("origin")
+    headers = dict(exc.headers or {})
+    if origin:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=headers,
+    )
 
 # ---------------------------------------------------------------------------
 # Middleware  (applied bottom-to-top; outermost = last added)
@@ -102,6 +118,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.get_allowed_origins(),
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|.*\.santhoshv\.xyz)(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

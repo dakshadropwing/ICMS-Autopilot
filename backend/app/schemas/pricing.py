@@ -12,6 +12,7 @@ class BoxDim(BaseModel):
 
 class PricingRequest(BaseModel):
     destination_country: str
+    destination_postal_code: Optional[str] = None
 
     # Multi-box. `boxes` is preferred; the flat single-box fields below are
     # kept so existing callers keep working and are folded into a single box
@@ -26,8 +27,11 @@ class PricingRequest(BaseModel):
     category: Optional[str] = None
     is_commercial: bool = False      # CSB-V commercial filing surcharge
     is_food_herbal: bool = False     # Food / herbal special clearance
+    is_medicine: bool = False        # Medicine / pharma regulatory handling
+    is_electronics: bool = False     # Electronics / battery risk surcharge
     declared_value: float = 0.0      # Customs value in INR, drives insurance
     discount_percentage: float = 0.0
+    coupon_code: Optional[str] = None
 
     def resolved_boxes(self) -> List[BoxDim]:
         """Normalise to a list of boxes regardless of which form was sent."""
@@ -73,8 +77,11 @@ class CourierOption(BaseModel):
     # --- Add-ons ---------------------------------------------------------
     commercial_surcharge: float = 0.0
     food_herbal_surcharge: float = 0.0
+    medicine_surcharge: float = 0.0
+    electronics_surcharge: float = 0.0
+    remote_area_surcharge: float = 0.0
     insurance_fee: float = 0.0
-    surcharges: float = 0.0                   # sum of the three above
+    surcharges: float = 0.0                   # sum of add-on surcharges
     discount_amount: float = 0.0
 
     # --- Tax & total -----------------------------------------------------
@@ -94,6 +101,12 @@ class CourierOption(BaseModel):
 
 class PricingResponse(BaseModel):
     destination_country: str
+    destination_postal_code: Optional[str] = None
+    is_remote: bool = False
+    remote_area_surcharge: float = 0.0
+    postal_verification_status: Optional[str] = None
+    postal_verification_message: Optional[str] = None
+
     lane_code: Optional[str] = None
     zone: Optional[str] = None
 

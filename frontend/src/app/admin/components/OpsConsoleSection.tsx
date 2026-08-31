@@ -464,7 +464,7 @@ export default function OpsConsoleSection() {
                 {/* Eligible Carrier Tariffs & Capability Comparison */}
                 <div className="space-y-3">
                   <h4 className="text-xs font-black text-gray-700 uppercase tracking-wider">
-                    Eligible Carrier Tariffs & Service Options
+                    Eligible Carrier Tariffs & Dynamic Capability Registry
                   </h4>
                   <div className="space-y-2.5">
                     {carrierData.options.map((opt) => (
@@ -472,18 +472,28 @@ export default function OpsConsoleSection() {
                         key={opt.carrier_code + opt.service_code}
                         className="p-4 bg-white border border-gray-200 hover:border-blue-400 rounded-2xl transition-all flex items-center justify-between gap-4 shadow-sm"
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-sm text-gray-900">{opt.carrier_name}</span>
-                            <span className={`px-2 py-0.5 text-[9px] font-bold rounded uppercase tracking-wider ${
+                            <span className={`px-2 py-0.5 text-[9px] font-black rounded uppercase tracking-wider ${
                               opt.source === 'LIVE_API' 
                                 ? 'bg-emerald-100 text-emerald-800' 
                                 : 'bg-blue-50 text-blue-700'
                             }`}>
-                              {opt.source.replace('_', ' ')}
+                              {opt.source === 'LIVE_API' ? 'Carrier API Connected' : 'Rate Card Available'}
                             </span>
+                            {opt.capabilities?.tracking && (
+                              <span className="px-1.5 py-0.5 text-[9px] font-bold bg-gray-100 text-gray-700 rounded">
+                                Auto-Tracking: Ready
+                              </span>
+                            )}
+                            {opt.capabilities?.generate_label && (
+                              <span className="px-1.5 py-0.5 text-[9px] font-bold bg-gray-100 text-gray-700 rounded">
+                                Label: Ready
+                              </span>
+                            )}
                           </div>
-                          <p className="text-xs text-gray-500 mt-0.5">{opt.service_name} • {opt.estimated_days}</p>
+                          <p className="text-xs text-gray-500">{opt.service_name} • {opt.estimated_days}</p>
                         </div>
                         <div className="flex items-center gap-4">
                           <div className="text-right">

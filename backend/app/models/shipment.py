@@ -56,10 +56,21 @@ class Shipment(Base):
     service_name = Column(String, nullable=True)
     base_price = Column(Float, nullable=True)
     fuel_surcharge = Column(Float, nullable=True)
+    remote_area_surcharge = Column(Float, default=0.0)
+    medicine_surcharge = Column(Float, default=0.0)
+    electronics_surcharge = Column(Float, default=0.0)
+    is_remote_area = Column(Boolean, default=False)
+    wallet_amount_used = Column(Float, default=0.0)
     gst = Column(Float, nullable=True)
     total_price = Column(Float, nullable=True)
     currency = Column(String, default="INR")
     invoice_number = Column(String, unique=True, index=True, nullable=True)
+
+    # Operational Weight Verification & Evidence Photos
+    verified_scale_weight = Column(Float, nullable=True)
+    weight_mismatch_pct = Column(Float, nullable=True)
+    scale_photo_url = Column(String, nullable=True)
+    package_photo_url = Column(String, nullable=True)
 
     # Estimated delivery
     estimated_days = Column(String, nullable=True)  # e.g. "3-5 business days"

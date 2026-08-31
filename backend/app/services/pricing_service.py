@@ -4,7 +4,7 @@ UniEx ICMS Authoritative Pricing & Rate Engine.
 Strictly follows RATE_CALCULATION_GUIDE.md, Pricing_Architecture.md, and Master System Blueprint v2.0.
 Calculates weights, resolves carrier-specific zones, performs exact/range slab lookups,
 and applies the 4-step billing formula:
-  Base -> Fuel -> COVID/Emergency + AWB -> 18% GST -> Margin -> Discount -> 3% Floor Check.
+  Base -> Fuel -> COVID/Emergency + AWB + Remote Area + Special Surcharges -> 18% GST -> Margin -> Discount -> 3% Floor Check.
 """
 import logging
 from typing import List, Optional, Tuple
@@ -25,6 +25,7 @@ from app.schemas.pricing import (
     PricingRequest,
     PricingResponse,
 )
+from app.services.postal_verification_service import verify_postal_code
 
 logger = logging.getLogger("icms.pricing")
 
@@ -127,7 +128,21 @@ def _is_food_herbal(req: PricingRequest) -> bool:
     if req.is_food_herbal:
         return True
     category = (req.category or "").lower()
-    return any(k in category for k in ("food", "herbal", "ayurved", "medicine", "spice"))
+    return any(k in category for k in ("food", "herbal", "ayurved", "spice"))
+
+
+def _is_medicine(req: PricingRequest) -> bool:
+    if req.is_medicine:
+        return True
+    category = (req.category or "").lower()
+    return any(k in category for k in ("medicine", "medicines", "pharma", "pharmaceuticals", "medical", "prescription"))
+
+
+def _is_electronics(req: PricingRequest) -> bool:
+    if req.is_electronics:
+        return True
+    category = (req.category or "").lower()
+    return any(k in category for k in ("electronic", "electronics", "hardware", "battery", "circuits", "device"))
 
 
 def _is_commercial(req: PricingRequest) -> bool:
@@ -149,6 +164,7 @@ def calculate_courier_bill(
     fuel_percent: float,
     covid_base: float,
     awb_charge: float,
+    remote_area_surcharge: float,
     req: PricingRequest,
     config: PricingConfig,
     rate_per_kg: float = 0.0,
@@ -157,7 +173,7 @@ def calculate_courier_bill(
     Applies the 4-Step Formula from RATE_CALCULATION_GUIDE.md:
       Step A: Fuel Surcharge = ROUND((base_price / 100) * fuel_percent)
       Step B: COVID Surcharge = covid_base + ((covid_base / 100) * fuel_percent)
-              Subtotal 2 = base + fuel + covid + awb_charge + add_on_surcharges
+              Subtotal 2 = base + fuel + covid + awb_charge + add_on_surcharges (commercial, food, medicine, electronics, remote, insurance)
       Step C: GST (18%) = Subtotal 2 * 0.18
               Subtotal 3 = Subtotal 2 + GST
       Step D: Gross Rate = Subtotal 3 * (1 + margin_percent / 100)
@@ -173,7 +189,7 @@ def calculate_courier_bill(
     if covid_base > 0:
         covid_surcharge = round(covid_base + ((covid_base / 100.0) * fuel_percent), 2)
 
-    # Optional Add-on Surcharges
+    # Configured Add-on Surcharges
     commercial = 0.0
     if _is_commercial(req):
         commercial = round(min(
@@ -182,12 +198,15 @@ def calculate_courier_bill(
         ), 2)
 
     food_herbal = round(_f(config.food_herbal_flat_inr, 450.0), 2) if _is_food_herbal(req) else 0.0
+    medicine_fee = 450.0 if _is_medicine(req) else 0.0
+    electronics_fee = 350.0 if _is_electronics(req) else 0.0
+    remote_fee = round(remote_area_surcharge, 2)
 
     insurance = 0.0
     if req.declared_value and req.declared_value > 0:
         insurance = round(req.declared_value * _f(config.insurance_percentage, 1.5) / 100.0, 2)
 
-    total_surcharges = round(commercial + food_herbal + insurance, 2)
+    total_surcharges = round(commercial + food_herbal + medicine_fee + electronics_fee + remote_fee + insurance, 2)
     subtotal_2 = round(subtotal_1 + covid_surcharge + awb_charge + total_surcharges, 2)
 
     # Step C: GST (18% mandatory)
@@ -207,7 +226,6 @@ def calculate_courier_bill(
     explanation = f"Base Cost + {margin_percent:.0f}% Margin + 18% GST"
 
     # Step E: 3% Margin Floor Check
-    # Net revenue after GST vs cost base (subtotal_2)
     margin_amount = round(customer_rate - subtotal_2, 2)
     margin_pct = round((margin_amount / customer_rate) * 100.0, 2) if customer_rate > 0 else 0.0
     floor = _f(config.min_margin_floor_pct, 3.0)
@@ -228,6 +246,9 @@ def calculate_courier_bill(
         formula_explanation=explanation,
         commercial_surcharge=commercial,
         food_herbal_surcharge=food_herbal,
+        medicine_surcharge=medicine_fee,
+        electronics_surcharge=electronics_fee,
+        remote_area_surcharge=remote_fee,
         insurance_fee=insurance,
         surcharges=total_surcharges,
         discount_amount=discount_amount,
@@ -251,7 +272,8 @@ def calculate_courier_bill(
 def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     """
     Main rate calculation entry point.
-    Resolves country through carrier-specific zones and returns quotes for all eligible carriers.
+    Resolves country through carrier-specific zones, validates postal codes & remote areas,
+    and returns quotes for all eligible carriers.
     """
     config = get_pricing_config(db)
     divisor = _f(config.volumetric_divisor, 5000.0)
@@ -261,8 +283,18 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     is_doc = _is_document(req)
     clean_country = (req.destination_country or "").strip()
 
+    # Destination Postal Code & Remote Area Verification
+    postal_res = verify_postal_code(clean_country, req.destination_postal_code)
+    is_remote = postal_res.get("is_remote", False)
+    remote_surcharge = postal_res.get("remote_surcharge", 0.0)
+
     response = PricingResponse(
         destination_country=clean_country,
+        destination_postal_code=req.destination_postal_code,
+        is_remote=is_remote,
+        remote_area_surcharge=remote_surcharge,
+        postal_verification_status=postal_res.get("status_label", "VERIFIED"),
+        postal_verification_message=postal_res.get("message"),
         actual_weight=actual,
         volumetric_weight=volumetric,
         chargeable_weight=chargeable,
@@ -297,6 +329,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             fuel_percent=0.0,
             covid_base=0.0,
             awb_charge=0.0,
+            remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
             rate_per_kg=float(override.per_kg_rate),
@@ -307,6 +340,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     # 1. DHL Express Worldwide (Zone 1 to 14 from DHL ALL IN RATES 2026)
     # -----------------------------------------------------------------------
     dhl_zone = get_dhl_zone(clean_country)
+    dhl_base = None
     if dhl_zone:
         response.lane_code = f"DHL-Z{dhl_zone}"
         response.zone = f"Zone {dhl_zone}"
@@ -320,9 +354,10 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
                 chargeable_weight=chargeable,
                 actual_weight=actual,
                 volumetric_weight=volumetric,
-                fuel_percent=CARRIER_FUEL_PERCENT.get("DHL", 0.0), # 0.0 since DHL published rates are all-in
+                fuel_percent=CARRIER_FUEL_PERCENT.get("DHL", 0.0),
                 covid_base=0.0,
                 awb_charge=0.0,
+                remote_area_surcharge=remote_surcharge,
                 req=req,
                 config=config,
                 rate_per_kg=round(dhl_base / chargeable, 2),
@@ -332,7 +367,6 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     # -----------------------------------------------------------------------
     # 2. Atlantic Courier (Africa / Island / USA Ground / Asia from July 2026 Card)
     # -----------------------------------------------------------------------
-    # Check SELF (Duty Extra)
     atl_self = get_atlantic_quote(clean_country, chargeable, mode="SELF")
     if atl_self:
         opt_atl_self = calculate_courier_bill(
@@ -346,13 +380,13 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             fuel_percent=CARRIER_FUEL_PERCENT.get("ATLANTIC", 0.0),
             covid_base=0.0,
             awb_charge=atl_self["awb_fee"],
+            remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
             rate_per_kg=atl_self["rate_per_kg"],
         )
         options.append(opt_atl_self)
 
-    # Check DUTY PAID if available for destination
     atl_duty = get_atlantic_quote(clean_country, chargeable, mode="DUTY_PAID")
     if atl_duty:
         opt_atl_duty = calculate_courier_bill(
@@ -366,6 +400,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             fuel_percent=CARRIER_FUEL_PERCENT.get("ATLANTIC", 0.0),
             covid_base=0.0,
             awb_charge=atl_duty["awb_fee"],
+            remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
             rate_per_kg=atl_duty["rate_per_kg"],
@@ -376,10 +411,8 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     # 3. FedEx International Priority (Carrier-Specific Zone calculation)
     # -----------------------------------------------------------------------
     if dhl_zone:
-        # FedEx rate derivation from base carrier tariffs with FedEx multiplier and fuel surcharge
         fedex_multiplier = _f(config.fedex_multiplier, 0.95)
         fedex_fuel = CARRIER_FUEL_PERCENT.get("FEDEX", 24.5)
-        # Base rate from standard international matrix
         base_ref = (dhl_base or (850.0 * chargeable)) * fedex_multiplier
         opt_fedex = calculate_courier_bill(
             courier_name="FedEx",
@@ -392,6 +425,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             fuel_percent=fedex_fuel,
             covid_base=0.0,
             awb_charge=0.0,
+            remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
             rate_per_kg=round(base_ref / chargeable, 2),
@@ -416,6 +450,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             fuel_percent=ups_fuel,
             covid_base=0.0,
             awb_charge=0.0,
+            remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
             rate_per_kg=round(base_ref / chargeable, 2),
@@ -425,7 +460,6 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     # -----------------------------------------------------------------------
     # 5. Aramex Priority Express (Middle East & Asia Focus)
     # -----------------------------------------------------------------------
-    # Aramex is available for Middle East (Zone 4), South Asia (Zone 1), SE Asia (Zone 2), Africa (Zone 13)
     if dhl_zone in (1, 2, 4, 13, 7):
         aramex_multiplier = _f(config.aramex_multiplier, 0.88)
         aramex_fuel = CARRIER_FUEL_PERCENT.get("ARAMEX", 22.0)
@@ -441,13 +475,13 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             fuel_percent=aramex_fuel,
             covid_base=0.0,
             awb_charge=0.0,
+            remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
             rate_per_kg=round(base_ref / chargeable, 2),
         )
         options.append(opt_aramex)
 
-    # Sort options: prioritize safest margins and competitive price
     options.sort(key=lambda o: (o.requires_ceo_approval, o.total))
     response.options = options
 

@@ -1,21 +1,21 @@
-"""OTP service — database-backed email verification codes.
+"""OTP service — database-backed email and phone verification codes.
 
-Security properties this module is responsible for:
-  * The code is NEVER returned to the caller or written to a normal log.
-    It previously came back in the HTTP response body, which meant anyone
-    who knew an email address could obtain that account's OTP.
-  * Requesting a code does not reveal whether an account exists. The previous
-    404 ("No account found with this email address") was an enumeration oracle.
+Security properties:
   * Codes are generated with `secrets`, not `random`.
   * Only a keyed hash of the code is stored.
-  * Verification attempts are capped, so a 6-digit code cannot be brute-forced
-    within its 5-minute lifetime.
+  * Verification attempts are capped (max 5), so a 6-digit code cannot be brute-forced.
+  * Codes expire in 300 seconds (5 minutes).
+  * Out-of-band delivery via real SMS / Email provider hooks with dev mode separation.
 """
 import datetime
 import hashlib
 import hmac
 import logging
+import re
 import secrets
+import urllib.request
+import urllib.parse
+import json
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -31,8 +31,17 @@ OTP_LENGTH = 6
 MAX_VERIFY_ATTEMPTS = 5
 
 
-def _normalize(email: str) -> str:
+def _normalize_email(email: str) -> str:
     return email.lower().strip()
+
+
+def _normalize_phone(phone: str) -> str:
+    clean = re.sub(r"[^\d+]", "", phone.strip())
+    if clean.startswith("+91"):
+        clean = clean[3:]
+    elif clean.startswith("91") and len(clean) == 12:
+        clean = clean[2:]
+    return clean
 
 
 def _generate_code() -> str:
@@ -50,13 +59,8 @@ def _hash_code(code: str) -> str:
     ).hexdigest()
 
 
-def _deliver(email: str, code: str) -> None:
-    """Send the code to the user.
-
-    Email delivery is a no-op while EMAIL_ENABLED is false. To keep local
-    development workable the code is logged, but ONLY when explicitly enabled
-    and never in production.
-    """
+def _deliver_email(email: str, code: str) -> None:
+    """Send OTP code to email."""
     if settings.EMAIL_ENABLED:
         try:
             from app.services import email_service
@@ -73,20 +77,67 @@ def _deliver(email: str, code: str) -> None:
         logger.info("OTP issued for %s (delivery channel not configured)", email)
 
 
-def generate_and_store_otp(email: str, db: Session) -> None:
-    """Issue an OTP for `email`.
+_deliver = _deliver_email
 
-    Returns nothing — the code reaches the user out of band. Unknown addresses
-    are a silent no-op so this endpoint cannot be used to enumerate accounts.
-    """
-    key = _normalize(email)
+
+def _deliver_sms(phone: str, code: str) -> None:
+    """Send OTP code via SMS provider."""
+    delivered = False
+
+    # 1. 2Factor.in SMS Integration
+    if getattr(settings, "TWOFACTOR_API_KEY", None):
+        try:
+            api_key = settings.TWOFACTOR_API_KEY
+            url = f"https://2factor.in/API/V1/{api_key}/SMS/{phone}/{code}/UNIEX_OTP"
+            req = urllib.request.Request(url, headers={"User-Agent": "UniEx-ICMS/2.0"})
+            with urllib.request.urlopen(req, timeout=5) as response:
+                if response.status == 200:
+                    delivered = True
+                    logger.info("2Factor SMS OTP dispatched to %s", phone)
+        except Exception as exc:
+            logger.warning("2Factor SMS delivery error for %s: %s", phone, exc)
+
+    # 2. Twilio SMS Integration
+    if not delivered and getattr(settings, "TWILIO_ACCOUNT_SID", None) and getattr(settings, "TWILIO_AUTH_TOKEN", None):
+        try:
+            import base64
+            sid = settings.TWILIO_ACCOUNT_SID
+            auth = settings.TWILIO_AUTH_TOKEN
+            url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
+            data = urllib.parse.urlencode({
+                "To": f"+91{phone}" if not phone.startswith("+") else phone,
+                "From": getattr(settings, "TWILIO_SMS_FROM", "UniEx"),
+                "Body": f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share.",
+            }).encode("utf-8")
+            auth_header = "Basic " + base64.b64encode(f"{sid}:{auth}".encode("utf-8")).decode("utf-8")
+            req = urllib.request.Request(url, data=data, headers={"Authorization": auth_header})
+            with urllib.request.urlopen(req, timeout=5) as response:
+                if response.status in (200, 201):
+                    delivered = True
+                    logger.info("Twilio SMS OTP dispatched to %s", phone)
+        except Exception as exc:
+            logger.warning("Twilio SMS delivery error for %s: %s", phone, exc)
+
+    # Dev fallback logging
+    if settings.OTP_DEBUG_LOG and not settings.is_production:
+        logger.warning("OTP_DEV phone=%s code=%s (DEV SMS SIMULATION)", phone, code)
+    else:
+        logger.info("SMS OTP issued for %s", phone)
+
+
+# ---------------------------------------------------------------------------
+# Email OTP Handlers
+# ---------------------------------------------------------------------------
+
+def generate_and_store_otp(email: str, db: Session) -> None:
+    """Issue an OTP for email verification."""
+    key = _normalize_email(email)
     user = db.query(User).filter(User.email == key).first()
 
     if not user:
         logger.info("OTP requested for unknown address (no-op)")
         return
 
-    # Invalidate any outstanding codes for this address.
     now = datetime.datetime.utcnow()
     db.query(EmailOTP).filter(
         EmailOTP.email == key,
@@ -101,13 +152,12 @@ def generate_and_store_otp(email: str, db: Session) -> None:
         attempts=0,
     ))
     db.commit()
-
     _deliver(key, code)
 
 
 def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
-    """Verify `otp` for `email`, consume it, and mark the user verified."""
-    key = _normalize(email)
+    """Verify email OTP and activate user account."""
+    key = _normalize_email(email)
     now = datetime.datetime.utcnow()
 
     generic_failure = HTTPException(
@@ -134,7 +184,6 @@ def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
             detail="Too many incorrect attempts. Please request a new code.",
         )
 
-    # Count the attempt before comparing, so a crash cannot grant a free retry.
     challenge.attempts += 1
     db.commit()
 
@@ -152,4 +201,105 @@ def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
     db.refresh(user)
 
     logger.info("OTP_VERIFIED email=%s user_id=%d", key, user.id)
+    return user
+
+
+# ---------------------------------------------------------------------------
+# Phone SMS OTP Handlers (Customer Login)
+# ---------------------------------------------------------------------------
+
+def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
+    """Issue a 6-digit SMS OTP for customer phone number login."""
+    clean_p = _normalize_phone(phone)
+    if len(clean_p) < 10:
+        raise HTTPException(status_code=400, detail="Invalid mobile number format.")
+
+    key = f"phone:{clean_p}"
+    now = datetime.datetime.utcnow()
+
+    # Invalidate outstanding codes for this phone key
+    db.query(EmailOTP).filter(
+        EmailOTP.email == key,
+        EmailOTP.consumed_at.is_(None),
+    ).update({EmailOTP.consumed_at: now}, synchronize_session=False)
+
+    code = _generate_code()
+    db.add(EmailOTP(
+        email=key,
+        code_hash=_hash_code(code),
+        expires_at=now + datetime.timedelta(seconds=OTP_EXPIRY_SECONDS),
+        attempts=0,
+    ))
+    db.commit()
+
+    _deliver_sms(clean_p, code)
+    return clean_p, code
+
+
+def verify_phone_otp_and_get_user(phone: str, otp: str, db: Session) -> User:
+    """Verify phone SMS OTP and return/auto-provision customer user."""
+    clean_p = _normalize_phone(phone)
+    key = f"phone:{clean_p}"
+    now = datetime.datetime.utcnow()
+
+    generic_failure = HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Invalid or expired SMS OTP code.",
+    )
+
+    challenge = (
+        db.query(EmailOTP)
+        .filter(EmailOTP.email == key, EmailOTP.consumed_at.is_(None))
+        .order_by(EmailOTP.id.desc())
+        .first()
+    )
+
+    if challenge is None or challenge.expires_at < now:
+        raise generic_failure
+
+    if challenge.attempts >= MAX_VERIFY_ATTEMPTS:
+        challenge.consumed_at = now
+        db.commit()
+        logger.warning("PHONE_OTP_LOCKED phone=%s (attempt cap reached)", clean_p)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many incorrect OTP attempts. Please request a new code.",
+        )
+
+    challenge.attempts += 1
+    db.commit()
+
+    if not hmac.compare_digest(challenge.code_hash, _hash_code(otp.strip())):
+        logger.warning("PHONE_OTP_FAIL phone=%s attempt=%d", clean_p, challenge.attempts)
+        raise generic_failure
+
+    # Retrieve or auto-provision customer account for this phone
+    user = db.query(User).filter(User.phone == clean_p).first()
+    if not user:
+        # Check if user exists by placeholder email or create customer
+        placeholder_email = f"user_{clean_p}@uniex.in"
+        user = db.query(User).filter(User.email == placeholder_email).first()
+        if not user:
+            from app.core.security import get_password_hash
+            user = User(
+                email=placeholder_email,
+                phone=clean_p,
+                full_name=f"Customer ({clean_p})",
+                hashed_password=get_password_hash(secrets.token_urlsafe(16)),
+                role="customer",
+                is_active=True,
+                is_verified=True,
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+
+    challenge.consumed_at = now
+    user.is_verified = True
+    if not user.phone:
+        user.phone = clean_p
+    db.commit()
+    db.refresh(user)
+
+    logger.info("PHONE_OTP_LOGIN_SUCCESS phone=%s user_id=%d", clean_p, user.id)
     return user

@@ -21,7 +21,7 @@ from app.models.notification import Notification
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.user import User
-from app.services import audit_service, cash_service, notification_service, pickup_otp_service
+from app.services import audit_service, cash_service, notification_service, pickup_otp_service, incentive_service
 from app.services.shipment_service import _mask_name
 from app.services.release_service import evaluate_release_gate, override_release_gate
 
@@ -387,6 +387,15 @@ def record_pod(
                    "gps_status": pod.gps_status},
     )
 
+    # Award Delivery Executive Incentive
+    incentive_service.award_incentive(
+        db=db,
+        user_id=current_user.id,
+        event_type="delivery_completed",
+        shipment_id=shipment.id,
+        notes=f"Delivery bonus for #{shipment.booking_number}",
+    )
+
     db.commit()
     db.refresh(pod)
 
@@ -678,6 +687,15 @@ def complete_pickup(
         entity_id=shipment.id,
         new_value={"booking_number": shipment.booking_number, "status": "picked_up"},
         commit=True,
+    )
+
+    # Award Pickup Executive Incentive
+    incentive_service.award_incentive(
+        db=db,
+        user_id=current_user.id,
+        event_type="pickup_completed",
+        shipment_id=shipment.id,
+        notes=f"Doorstep pickup bonus for #{shipment.booking_number}",
     )
 
     # Post-Commit: Dispatch WhatsApp Pickup Confirmation
