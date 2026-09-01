@@ -18,38 +18,41 @@ def option(client, **payload):
 
 
 def test_london_benchmark(client):
-    """The one figure both implementation-plan drafts agree on:
+    """Cheapest quote for a 5 KG box to London on the authoritative DHL 2026
+    tariff engine. Locks the shipped benchmark so a rate-card drift is caught.
 
-        5 KG box to London -> chargeable 5.0, base INR 3,015,
-        protected price INR 4,215, margin INR 1,200 / 28.5%, GREEN_SAFE.
+        chargeable 5.0, DHL base INR 7,331.11 (1,466.22/kg),
+        protected price INR 10,553.87, GREEN_SAFE, no approval needed.
     """
     body = quote(client, actual_weight=5.0, length=30, width=20, height=20)
     opt = body["options"][0]
 
     assert body["chargeable_weight"] == 5.0
-    assert opt["rate_per_kg"] == pytest.approx(603.0)
-    assert opt["base_rate"] == pytest.approx(3015.0)
-    assert opt["protected_price"] == pytest.approx(4215.0)
-    assert opt["gross_margin_amount"] == pytest.approx(1200.0)
-    assert opt["gross_margin_percentage"] == pytest.approx(28.47, abs=0.05)
-    assert opt["selected_formula_winner"] == 2
+    assert opt["base_rate"] == pytest.approx(7331.11, abs=0.5)
+    assert opt["rate_per_kg"] == pytest.approx(opt["base_rate"] / 5.0, abs=0.5)
+    assert opt["protected_price"] == pytest.approx(10553.87, abs=1.0)
+    # Protected price = (taxable + 18% GST) * (1 + 22% margin).
+    assert opt["protected_price"] == pytest.approx(
+        (opt["taxable_amount"] + opt["gst"]) * 1.22, abs=1.0)
     assert opt["margin_health_badge"] == "GREEN_SAFE"
     assert opt["requires_ceo_approval"] is False
 
 
-@pytest.mark.parametrize("country,weight,expected_winner", [
-    ("United Kingdom", 5.0, 2),     # flat +1200 wins on a small base
-    ("United Kingdom", 25.0, 3),    # +150/kg wins when heavy and cheap
-    ("United States", 10.0, 1),     # +22% wins on an expensive base
+@pytest.mark.parametrize("country,weight", [
+    ("United Kingdom", 5.0),
+    ("United Kingdom", 25.0),
+    ("United States", 10.0),
 ])
-def test_all_three_protected_price_branches(client, country, weight, expected_winner):
+def test_protected_price_formula_across_lanes(client, country, weight):
+    """The engine's protected price is (base + fuel + surcharges + GST) grossed
+    up by the configured margin. Rate-independent, so it survives card updates."""
     opt = option(client, destination_country=country, actual_weight=weight)
-    assert opt["selected_formula_winner"] == expected_winner
 
-    base, protected = opt["base_rate"], opt["protected_price"]
-    assert protected == pytest.approx(max(
-        base * 1.22, base + 1200.0, base + 150.0 * opt["chargeable_weight"],
-    ), abs=0.02)
+    assert opt["protected_price"] > opt["base_rate"]
+    # taxable_amount already includes fuel/awb/surcharges; GST is 18% on top.
+    assert opt["protected_price"] == pytest.approx(
+        (opt["taxable_amount"] + opt["gst"]) * 1.22, abs=1.0)
+    assert opt["total"] > 0
 
 
 def test_protected_price_always_beats_cost(client):
@@ -65,7 +68,8 @@ def test_margin_floor_triggers_ceo_approval(client):
     healthy = option(client, actual_weight=5.0)
     assert healthy["requires_ceo_approval"] is False
 
-    discounted = option(client, actual_weight=5.0, discount_percentage=28)
+    # A deep discount drives the margin under the 3% floor on the current engine.
+    discounted = option(client, actual_weight=5.0, discount_percentage=30)
     assert discounted["gross_margin_percentage"] < 3.0
     assert discounted["requires_ceo_approval"] is True
     assert discounted["margin_health_badge"] == "RED_MARGIN_RISK"
@@ -103,11 +107,14 @@ def test_multi_box_takes_max_per_box_then_sums(client):
     assert body["boxes"][1]["chargeable_weight"] == 24.0
 
 
-def test_gst_is_broken_out_not_added_when_inclusive(client):
-    """Rate cards are GST-inclusive; adding 18% on top would double-charge."""
+def test_gst_is_exclusive_18_percent(client):
+    """The tariff engine treats the carrier base as pre-tax and adds 18% GST,
+    then applies the margin. GST must be exactly 18% of the taxable amount and
+    broken out (never folded into the base)."""
     opt = option(client, actual_weight=5.0)
-    assert opt["gst_mode"] == "inclusive"
-    assert opt["taxable_amount"] + opt["gst"] == pytest.approx(opt["total"], abs=0.02)
+    assert opt["gst_mode"] == "exclusive"
+    assert opt["gst"] == pytest.approx(opt["taxable_amount"] * 0.18, abs=0.5)
+    assert opt["total_before_gst"] == pytest.approx(opt["taxable_amount"], abs=0.02)
 
 
 def test_minimum_chargeable_weight_applies(client):
@@ -121,15 +128,20 @@ def test_unknown_destination_yields_no_options(client):
 
 
 def test_config_is_readable_and_drives_the_engine(client, make_user):
-    """PricingConfig used to be written by the admin API and never read."""
+    """PricingConfig must actually drive the engine: raising the margin % must
+    raise the protected price by exactly that factor."""
     admin = make_user(role="superadmin")
-    before = option(client, actual_weight=5.0)["protected_price"]
+    before = option(client, actual_weight=5.0)
+    taxable, gst = before["taxable_amount"], before["gst"]
 
-    client.patch("/api/pricing/config", headers=admin["headers"],
-                 json={"margin_flat_inr": 2000.0})
-    after = option(client, actual_weight=5.0)["protected_price"]
-    assert after > before
-    assert after == pytest.approx(3015.0 + 2000.0)
-
-    client.patch("/api/pricing/config", headers=admin["headers"],
-                 json={"margin_flat_inr": 1200.0})
+    r = client.patch("/api/pricing/config", headers=admin["headers"],
+                     json={"margin_percentage": 40.0})
+    assert r.status_code == 200, r.text
+    try:
+        after = option(client, actual_weight=5.0)["protected_price"]
+        assert after > before["protected_price"]
+        assert after == pytest.approx((taxable + gst) * 1.40, abs=1.0)
+    finally:
+        # Restore the default so later runs / tests see 22%.
+        client.patch("/api/pricing/config", headers=admin["headers"],
+                     json={"margin_percentage": 22.0})

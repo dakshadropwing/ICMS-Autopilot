@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_db, get_current_user
 from app.models.user import User
 from app.models.shipment import Shipment
-from app.services import wallet_service, audit_service
+from app.services import wallet_service, audit_service, payment_service
 
 router = APIRouter(prefix="/wallet", tags=["wallet"])
 
@@ -44,6 +44,18 @@ class TopupIn(BaseModel):
 class WalletPayIn(BaseModel):
     shipment_id: int
     amount: float
+
+
+class TopupOrderIn(BaseModel):
+    amount: float
+
+
+class TopupVerifyIn(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str = ""
+    razorpay_signature: str = ""
+    # Only used in mock mode (no real order exists to read the amount from).
+    amount: Optional[float] = None
 
 
 @router.get("/balance", response_model=WalletSummaryOut)
@@ -114,6 +126,36 @@ def topup_wallet(
         transaction_type="credit",
         reference_id=body.payment_reference or "WALLET-TOPUP",
         description=f"Online Topup of ₹{body.amount:,.2f}",
+    )
+    return get_wallet_balance(db, current_user)
+
+
+@router.post("/topup/create-order")
+def create_topup_order(
+    body: TopupOrderIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Create a Razorpay order to top up the wallet. The customer pays via the
+    gateway; the wallet is credited on `/wallet/topup/verify`."""
+    return payment_service.create_wallet_topup_order(body.amount, db, current_user.id)
+
+
+@router.post("/topup/verify", response_model=WalletSummaryOut)
+def verify_topup(
+    body: TopupVerifyIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Verify a Razorpay wallet top-up payment and credit the wallet
+    (idempotently — the same order is never credited twice)."""
+    payment_service.verify_wallet_topup(
+        razorpay_order_id=body.razorpay_order_id,
+        razorpay_payment_id=body.razorpay_payment_id,
+        razorpay_signature=body.razorpay_signature,
+        db=db,
+        customer_id=current_user.id,
+        amount_hint=body.amount,
     )
     return get_wallet_balance(db, current_user)
 

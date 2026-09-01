@@ -2,6 +2,7 @@
 import datetime
 import hashlib
 import json
+from typing import Optional
 import pytest
 from fastapi.testclient import TestClient
 
