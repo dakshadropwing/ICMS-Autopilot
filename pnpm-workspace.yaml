@@ -1,0 +1,15 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'backend'
+
+# catalogs for dependency management
+catalog:
+  react: "^19.2.8"
+  react-dom: "^19.2.8"
+  next: "^16.3.2"
+  typescript: "^5"
+  tailwindcss: "^4"
+
+# shared .npmrc settings
+# (generated during pnpm install)

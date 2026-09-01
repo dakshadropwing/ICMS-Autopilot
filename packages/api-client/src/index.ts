@@ -1,0 +1,150 @@
+/**
+ * @uniex/api-client
+ *
+ * Comprehensive type-safe API client for UNiEx backend.
+ *
+ * This is the main export file. All API methods and types are re-exported here
+ * for easy importing across all frontend applications.
+ */
+
+// Core API utilities and configuration
+export { getApiBaseUrl, BASE_URL, isDevelopmentEnvironment } from './core';
+
+// API namespaces and methods
+export { authApi, usersApi } from './auth';
+export { pricingApi } from './pricing';
+export {
+  shipmentsApi,
+  trackingApi,
+  addressesApi,
+  adminApi,
+  operationsApi,
+  fieldApi,
+} from './shipments';
+export { paymentsApi } from './payments';
+export { documentsApi } from './documents';
+export { kycApi } from './kyc';
+export { supportApi } from './support';
+export { couponsApi } from './coupons';
+export { pricingAdminApi } from './pricing-admin';
+export { crmApi } from './crm';
+export { superadminApi, notificationsApi } from './superadmin';
+export { carrierApi } from './carriers';
+export { walletApi } from './wallet';
+export { incentivesApi } from './incentives';
+
+// All type definitions
+export type {
+  // Auth
+  TokenResponse,
+  RegisterPayload,
+  LoginPayload,
+  ProfileUpdate,
+  UserOut,
+
+  // Pricing
+  PricingRequest,
+  CourierOption,
+  PricingResponse,
+
+  // Shipments & Tracking
+  ShipmentCreate,
+  TrackingEvent,
+  ShipmentOut,
+  ShipmentAdminOut,
+  SavedAddress,
+  AddressOut,
+  SavedAddressCreate,
+  AddressCreate,
+  StatusUpdate,
+  TrackingEventCreate,
+  AWBUpdate,
+  AdminStats,
+  ReportsOverview,
+  DayEndReport,
+
+  // Payments
+  CreateOrderResponse,
+  VerifyPaymentPayload,
+
+  // Documents
+  // No additional types
+
+  // KYC
+  KYCDoc,
+
+  // Support
+  SupportTicket,
+
+  // Coupons
+  CouponValidateRequest,
+  CouponValidateResponse,
+  Coupon,
+  CouponCreate,
+
+  // Pricing Admin
+  PricingConfig,
+
+  // Field
+  RunSheetLeg,
+  RunSheetJob,
+  RunSheet,
+  FieldSummary,
+  PodPayload,
+  PodOut,
+  NdrReason,
+  NdrAction,
+  NdrPayload,
+  NdrOut,
+  PickupOtpRequestOut,
+  PickupOtpOut,
+  CashOtpRequestOut,
+  CashOtpPayload,
+  CashTxnOut,
+  CompletePickupOut,
+  RetryNotificationOut,
+  FieldStatusUpdate,
+
+  // CRM
+  CRMLead,
+  CRMFollowUp,
+  CRMTask,
+  CRMActivity,
+  CRMQuotation,
+  CRMDashboardStats,
+  Customer360Data,
+
+  // SuperAdmin
+  TenantInfo,
+  SaaSPlan,
+  GlobalIntegrationItem,
+  MasterDataItem,
+  PlatformAuditLog,
+  ExpiringTenantInfo,
+  SuperAdminDashboardData,
+  SystemHealthData,
+
+  // Carriers
+  CarrierCapabilities,
+  CarrierRegistryItem,
+  CarrierQuoteOption,
+  CarrierEligibleOptionsResponse,
+  CarrierAllocateResponse,
+  CarrierCreateShipmentResponse,
+  CarrierLabelResponse,
+  CarrierTrackingSyncResponse,
+  CarrierHealthResponse,
+  CarrierTrackingTelemetry,
+  CarrierShipmentTrackingStatus,
+
+  // Wallet
+  WalletTransaction,
+  WalletSummary,
+
+  // Incentives
+  StaffIncentiveItem,
+  StaffIncentiveSummary,
+} from './types';
+
+// Constants
+export { NDR_REASONS, NDR_ACTIONS } from './field';

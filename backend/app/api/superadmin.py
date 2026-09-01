@@ -11,6 +11,7 @@ from app.schemas.superadmin import (
     GlobalIntegrationOut, GlobalIntegrationUpdate, IntegrationTestRequest, IntegrationTestResponse,
     GlobalMasterDataCreate, GlobalMasterDataOut,
     SuperAdminDashboardStats, SystemHealthResponse, ImpersonateResponse,
+    ImpersonateExchangeResponse,
     ExpiringTenantOut, AIReminderRequest, AIReminderResponse
 )
 from app.services import superadmin_service
@@ -267,7 +268,7 @@ def get_system_health(
 
 
 # --- Impersonation ---
-@router.post("/impersonate/{tenant_id}", response_model=ImpersonateResponse)
+@router.post("/impersonate/{tenant_id}", response_model=ImpersonateExchangeResponse)
 def impersonate_tenant(
     tenant_id: int,
     superadmin: User = Depends(require_superadmin),

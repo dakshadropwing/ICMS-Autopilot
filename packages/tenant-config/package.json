@@ -1,0 +1,19 @@
+{
+  "name": "@uniex/tenant-config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tenant metadata and configuration for UNiEx apps",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5"
+  }
+}

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
-from app.models.tenant import TenantDomain, TenantBranding
+from app.models.tenant import Tenant, TenantDomain, TenantBranding
 from app.models.user import User
 from app.schemas.tenant import (
     TenantDomainCreate, TenantDomainOut,
@@ -14,11 +14,15 @@ from app.core.config import settings
 from fastapi import Request
 from app.core.deps import resolve_tenant_from_request
 from pydantic import BaseModel
+from typing import Optional
 
 router = APIRouter(prefix="/tenant", tags=["Tenant Management"])
 
 class PublicConfigOut(BaseModel):
     tenant_id: int
+    company_name: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
     branding: TenantBrandingOut
     payment_mock_mode: bool
     is_production: bool
@@ -30,14 +34,20 @@ def get_public_config(
 ):
     """Fetch public configuration and branding for the tenant based on request domain."""
     tenant_id = resolve_tenant_from_request(request, db)
-    
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found.")
+
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
     if not branding:
         branding = TenantBranding(tenant_id=tenant_id)
-        # We don't commit it here because it's a public GET endpoint, just return a default
-    
+
     return PublicConfigOut(
         tenant_id=tenant_id,
+        company_name=tenant.company_name,
+        email=tenant.email,
+        phone=tenant.phone,
         branding=branding,
         payment_mock_mode=settings.PAYMENT_MOCK_MODE,
         is_production=settings.is_production

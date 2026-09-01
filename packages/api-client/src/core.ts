@@ -1,0 +1,127 @@
+/**
+ * Core API utilities: request configuration, URL resolution, token management
+ */
+
+export function getApiBaseUrl(): string {
+  if (
+    process.env.NEXT_PUBLIC_API_URL &&
+    process.env.NEXT_PUBLIC_API_URL !== 'http://localhost:8000'
+  ) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    const protocol = window.location.protocol;
+    if (
+      host !== 'localhost' &&
+      host !== '127.0.0.1' &&
+      !host.startsWith('192.168.') &&
+      !host.startsWith('10.')
+    ) {
+      const parts = host.split('.');
+      if (parts.length >= 2) {
+        const rootDomain = parts.slice(-2).join('.');
+        const apiSub = process.env.NEXT_PUBLIC_API_SUBDOMAIN || 'api';
+        return `${protocol}//${apiSub}.${rootDomain}`;
+      }
+    }
+  }
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+}
+
+export const BASE_URL = getApiBaseUrl();
+
+function getToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('icms_token');
+}
+
+export function isDevelopmentEnvironment(): boolean {
+  if (process.env.NODE_ENV === 'development') return true;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.')
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function request<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const token = getToken();
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (!(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const primaryBaseUrl = getApiBaseUrl();
+  const method = (options.method || 'GET').toUpperCase();
+  const isSafeMethod = method === 'GET';
+
+  let res: Response;
+  try {
+    res = await fetch(`${primaryBaseUrl}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (primaryErr: any) {
+    if (
+      isSafeMethod &&
+      isDevelopmentEnvironment() &&
+      primaryBaseUrl !== 'http://localhost:8000'
+    ) {
+      try {
+        res = await fetch(`http://localhost:8000${path}`, {
+          ...options,
+          headers,
+        });
+      } catch {
+        throw new Error(
+          'Unable to connect to server. Please check your network connection or try again.'
+        );
+      }
+    } else {
+      if (primaryErr instanceof TypeError || primaryErr?.name === 'TypeError') {
+        throw new Error(
+          'Unable to connect to server. Please check your network connection or try again.'
+        );
+      }
+      throw primaryErr;
+    }
+  }
+
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const err = await res.json();
+      if (typeof err.detail === 'string') {
+        detail = err.detail;
+      } else if (Array.isArray(err.detail)) {
+        detail = err.detail.map((e: any) => e.msg || JSON.stringify(e)).join(', ');
+      } else if (typeof err.detail === 'object' && err.detail !== null) {
+        detail = JSON.stringify(err.detail);
+      } else if (err.message) {
+        detail = err.message;
+      }
+    } catch {}
+    throw new Error(detail);
+  }
+
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}

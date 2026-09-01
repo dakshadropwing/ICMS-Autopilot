@@ -20,8 +20,10 @@ from app.schemas.superadmin import (
     GlobalIntegrationUpdate, IntegrationTestRequest, IntegrationTestResponse,
     GlobalMasterDataCreate,
     SuperAdminDashboardStats, SystemHealthResponse, ImpersonateResponse,
+    ImpersonateExchangeResponse,
     ExpiringTenantOut, AIReminderRequest, AIReminderResponse
 )
+from app.core.impersonation import create_exchange_code
 from app.core.security import get_password_hash, create_access_token
 
 
@@ -636,19 +638,18 @@ def get_system_health(db: Session) -> SystemHealthResponse:
 
 
 # --- Impersonation ---
-def impersonate_tenant_admin(tenant_id: int, superadmin_user: User, db: Session) -> ImpersonateResponse:
+def impersonate_tenant_admin(tenant_id: int, superadmin_user: User, db: Session) -> ImpersonateExchangeResponse:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    
+
+    # Prefer the primary admin, fall back to any user in the tenant
     tenant_user = db.query(User).filter(
         User.tenant_id == tenant_id,
-        User.role.in_(["admin", "pickup_executive"])
+        User.role == "admin",
     ).first()
-    
     if not tenant_user:
         tenant_user = db.query(User).filter(User.tenant_id == tenant_id).first()
-    
     if not tenant_user:
         raise HTTPException(status_code=400, detail="No users exist in this tenant to impersonate")
 
@@ -661,24 +662,33 @@ def impersonate_tenant_admin(tenant_id: int, superadmin_user: User, db: Session)
     }
     access_token = create_access_token(data=token_payload)
 
+    session = create_exchange_code(
+        access_token=access_token,
+        tenant_id=tenant.id,
+        tenant_name=tenant.company_name,
+        superadmin_email=superadmin_user.email,
+    )
+
     db.add(AuditLog(
         actor_id=superadmin_user.id,
         actor_email=superadmin_user.email,
         actor_role="superadmin",
         tenant_id=tenant.id,
-        action="SUPERADMIN_IMPERSONATION",
+        action="SUPERADMIN_IMPERSONATION_INITIATED",
         entity_type="user",
         entity_id=str(tenant_user.id),
-        reason=f"Superadmin {superadmin_user.email} started impersonating Tenant #{tenant.id} ({tenant.company_name}) as user {tenant_user.email}",
+        reason=(
+            f"Superadmin {superadmin_user.email} initiated impersonation of "
+            f"Tenant #{tenant.id} ({tenant.company_name}) "
+            f"as {tenant_user.email} [audit_ref={session.audit_ref}]"
+        ),
     ))
     db.commit()
 
-    return ImpersonateResponse(
-        access_token=access_token,
-        token_type="bearer",
+    return ImpersonateExchangeResponse(
+        exchange_code=session.exchange_code,
         tenant_id=tenant.id,
         tenant_name=tenant.company_name,
-        user_id=tenant_user.id,
-        email=tenant_user.email,
-        role=tenant_user.role,
+        expires_in=300,
+        audit_ref=session.audit_ref,
     )

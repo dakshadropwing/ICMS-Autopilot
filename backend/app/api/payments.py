@@ -44,7 +44,7 @@ def create_order(
     current_user: User = Depends(get_current_user),
 ):
     """Create a Razorpay order for the given shipment. Returns order details for the frontend checkout."""
-    return payment_service.create_order(req.shipment_id, db, current_user.id)
+    return payment_service.create_order(req.shipment_id, db, current_user.id, current_user.tenant_id)
 
 
 @router.post("/verify")
@@ -60,6 +60,7 @@ def verify_payment(
         razorpay_signature=req.razorpay_signature,
         db=db,
         customer_id=current_user.id,
+        tenant_id=current_user.tenant_id,
     )
     # Send payment confirmation notification
     try:
@@ -89,7 +90,7 @@ def get_payment_status(
     """Get payment status for a shipment."""
     shipment = db.query(Shipment).filter(
         Shipment.id == shipment_id,
-        Shipment.customer_id == current_user.id,
+        Shipment.tenant_id == current_user.tenant_id,
     ).first()
     if not shipment:
         from fastapi import HTTPException
