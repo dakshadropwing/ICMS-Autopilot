@@ -83,7 +83,7 @@ def _reset_attempts(email: str) -> None:
 # Public service functions
 # ---------------------------------------------------------------------------
 
-def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
+def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1) -> TokenResponse:
     """Create a new customer account.
 
     Validates:
@@ -119,12 +119,13 @@ def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
         role="customer",
         is_active=True,
         is_verified=False,
+        tenant_id=request_tenant_id,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    logger.info("REGISTER user_id=%d email=%s", user.id, user.email)
+    logger.info("REGISTER user_id=%d email=%s tenant_id=%s", user.id, user.email, request_tenant_id)
 
     token = create_access_token({"sub": str(user.id), "role": user.role})
     return TokenResponse(
@@ -137,7 +138,7 @@ def register_user(db: Session, req: RegisterRequest) -> TokenResponse:
     )
 
 
-def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown") -> TokenResponse:
+def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", request_tenant_id: int = 1) -> TokenResponse:
     """Authenticate a user.
 
     Security layers:
@@ -191,9 +192,17 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown") -> To
         )
 
     # Check Tenant status and subscription expiry (except for platform superadmin)
-    if user.role != "superadmin" and user.tenant_id:
-        from app.models.tenant import Tenant
-        tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).first()
+    if user.role != "superadmin":
+        if user.tenant_id != request_tenant_id:
+            logger.warning("LOGIN_FAIL_TENANT_MISMATCH email=%s request_tenant_id=%s user_tenant_id=%s", email, request_tenant_id, user.tenant_id)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password", # Vague message to avoid enumerating accounts
+            )
+            
+        if user.tenant_id:
+            from app.models.tenant import Tenant
+            tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).first()
         if tenant:
             now = datetime.utcnow()
             if tenant.subscription_ends_at:

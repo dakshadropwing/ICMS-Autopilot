@@ -35,6 +35,10 @@ export default function NavbarClient() {
 
   const isAdmin = ADMIN_ROLES.includes(user?.role ?? '');
 
+  const { config } = useTenantConfig();
+  const contactEmail = config?.branding?.white_label_portal_name ? 'support@' + config.branding.white_label_portal_name.toLowerCase().replace(/\s+/g, '') + '.com' : 'uniexam@gmail.com';
+  const contactPhone = '+91 96008 79666';
+
   // Hide the global Navbar on admin pages since they have their own dedicated layout
   // The field portal likewise has its own header and bottom tab bar.
   if (pathname.startsWith('/admin') || pathname.startsWith('/delivery')) {
@@ -43,23 +47,28 @@ export default function NavbarClient() {
 
   return (
     <>
+      {config?.payment_mock_mode && (
+        <div className="bg-amber-500 text-amber-950 text-xs font-bold py-1.5 px-4 text-center">
+          ⚠️ PAYMENT MOCK MODE ACTIVE. No real transactions will be processed.
+        </div>
+      )}
       {/* ── Topbar ──────────────────────────────────────────────────────── */}
       <div className="bg-[#0F2B13] text-emerald-100/90 text-xs py-2.5 px-6 border-b border-white/5">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-5">
             <a
-              href="mailto:uniexam@gmail.com"
+              href={`mailto:${contactEmail}`}
               className="flex items-center gap-1.5 opacity-80 hover:opacity-100 transition-opacity"
             >
               <Mail size={11} strokeWidth={1.8} />
-              <span>uniexam@gmail.com</span>
+              <span>{contactEmail}</span>
             </a>
             <a
-              href="tel:+919600879666"
+              href={`tel:${contactPhone.replace(/\s+/g, '')}`}
               className="flex items-center gap-1.5 opacity-80 hover:opacity-100 transition-opacity"
             >
               <Phone size={11} strokeWidth={1.8} />
-              <span>+91 96008 79666</span>
+              <span>{contactPhone}</span>
             </a>
           </div>
           <div className="hidden sm:flex items-center gap-4 text-white/70">
@@ -97,8 +106,8 @@ export default function NavbarClient() {
                   href={link.href}
                   className={`transition-colors py-1 border-b-2 ${
                     isActive(link.href)
-                      ? 'text-[#2C6E35] font-semibold border-[#2C6E35]'
-                      : 'border-transparent hover:text-[#2C6E35] hover:border-[#2C6E35]/30'
+                      ? 'text-[var(--brand-blue, #2C6E35)] font-semibold border-[var(--brand-blue, #2C6E35)]'
+                      : 'border-transparent hover:text-[var(--brand-blue, #2C6E35)] hover:border-[var(--brand-blue, #2C6E35)]/30'
                   }`}
                 >
                   {link.label}
@@ -109,8 +118,8 @@ export default function NavbarClient() {
                   href="/dashboard"
                   className={`transition-colors py-1 border-b-2 ${
                     isActive('/dashboard')
-                      ? 'text-[#2C6E35] font-semibold border-[#2C6E35]'
-                      : 'border-transparent hover:text-[#2C6E35] hover:border-[#2C6E35]/30'
+                      ? 'text-[var(--brand-blue, #2C6E35)] font-semibold border-[var(--brand-blue, #2C6E35)]'
+                      : 'border-transparent hover:text-[var(--brand-blue, #2C6E35)] hover:border-[var(--brand-blue, #2C6E35)]/30'
                   }`}
                 >
                   Dashboard
@@ -121,8 +130,8 @@ export default function NavbarClient() {
                   href="/admin"
                   className={`transition-colors py-1 border-b-2 ${
                     isActive('/admin')
-                      ? 'text-[#2C6E35] font-semibold border-[#2C6E35]'
-                      : 'border-transparent hover:text-[#2C6E35] hover:border-[#2C6E35]/30'
+                      ? 'text-[var(--brand-blue, #2C6E35)] font-semibold border-[var(--brand-blue, #2C6E35)]'
+                      : 'border-transparent hover:text-[var(--brand-blue, #2C6E35)] hover:border-[var(--brand-blue, #2C6E35)]/30'
                   }`}
                 >
                   Admin Panel
@@ -135,7 +144,7 @@ export default function NavbarClient() {
               {/* Book Now CTA — desktop */}
               <Link
                 href="/book"
-                className="hidden md:inline-flex items-center gap-1.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 whitespace-nowrap"
+                className="hidden md:inline-flex items-center gap-1.5 bg-[var(--brand-blue, #2C6E35)] hover:bg-[var(--brand-blue-dark,#1A4A22)] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 whitespace-nowrap"
               >
                 <Package size={14} strokeWidth={2} />
                 Book Now
@@ -150,7 +159,7 @@ export default function NavbarClient() {
                       className="flex items-center gap-2 hover:bg-[#F8FAF8] px-3 py-2 rounded-lg transition-colors"
                       title={isAdmin ? "Admin Panel" : "My Profile"}
                     >
-                      <div className="w-7 h-7 bg-[#2C6E35] rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
+                      <div className="w-7 h-7 bg-[var(--brand-blue, #2C6E35)] rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
                         {user?.full_name?.charAt(0)?.toUpperCase() ?? user?.email?.charAt(0)?.toUpperCase() ?? 'A'}
                       </div>
                       <span className="text-sm font-medium text-[#171A17] max-w-[100px] truncate">
@@ -169,7 +178,7 @@ export default function NavbarClient() {
                 ) : (
                   <Link
                     href="/login"
-                    className="text-sm font-semibold text-[#6B716B] hover:text-[#2C6E35] px-3 py-2 transition-colors"
+                    className="text-sm font-semibold text-[#6B716B] hover:text-[var(--brand-blue, #2C6E35)] px-3 py-2 transition-colors"
                   >
                     Sign In
                   </Link>
@@ -199,7 +208,7 @@ export default function NavbarClient() {
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
                     isActive(link.href)
-                      ? 'bg-[#EAF5EB] text-[#2C6E35] font-semibold'
+                      ? 'bg-[#EAF5EB] text-[var(--brand-blue, #2C6E35)] font-semibold'
                       : 'text-[#171A17] hover:bg-[#F8FAF8]'
                   }`}
                 >
@@ -212,7 +221,7 @@ export default function NavbarClient() {
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
                     isActive('/dashboard')
-                      ? 'bg-[#EAF5EB] text-[#2C6E35] font-semibold'
+                      ? 'bg-[#EAF5EB] text-[var(--brand-blue, #2C6E35)] font-semibold'
                       : 'text-[#171A17] hover:bg-[#F8FAF8]'
                   }`}
                 >
@@ -225,7 +234,7 @@ export default function NavbarClient() {
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
                     isActive('/admin')
-                      ? 'bg-[#EAF5EB] text-[#2C6E35] font-semibold'
+                      ? 'bg-[#EAF5EB] text-[var(--brand-blue, #2C6E35)] font-semibold'
                       : 'text-[#171A17] hover:bg-[#F8FAF8]'
                   }`}
                 >
@@ -237,7 +246,7 @@ export default function NavbarClient() {
                 {isLoggedIn ? (
                   <div className="flex items-center justify-between px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 bg-[#2C6E35] rounded-full flex items-center justify-center text-white text-sm font-bold">
+                      <div className="w-8 h-8 bg-[var(--brand-blue, #2C6E35)] rounded-full flex items-center justify-center text-white text-sm font-bold">
                         {user?.full_name?.charAt(0)?.toUpperCase() ?? 'U'}
                       </div>
                       <div>
@@ -259,7 +268,7 @@ export default function NavbarClient() {
                     <Link
                       href="/login"
                       onClick={() => setMobileOpen(false)}
-                      className="flex-1 bg-[#2C6E35] text-white text-center py-3 rounded-lg font-semibold text-sm"
+                      className="flex-1 bg-[var(--brand-blue, #2C6E35)] text-white text-center py-3 rounded-lg font-semibold text-sm"
                     >
                       Sign In
                     </Link>

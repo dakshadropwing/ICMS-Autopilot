@@ -62,6 +62,7 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   scroll-behavior: smooth;
+  overflow-x: hidden;
 }
 
 @keyframes meshGradient {
@@ -85,6 +86,7 @@ body {
   font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
   line-height: 1.6;
   letter-spacing: -0.01em;
+  overflow-x: hidden;
 }
 
 /* Subtle premium grain/noise effect */

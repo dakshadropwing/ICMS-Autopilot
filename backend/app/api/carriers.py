@@ -300,6 +300,7 @@ def create_carrier_shipment(
         "carrier_shipment_id": resp.carrier_shipment_id,
         "status": cs.status,
         "label_url": resp.label_url,
+        "integration_mode": resp.integration_mode,
     }
 
 

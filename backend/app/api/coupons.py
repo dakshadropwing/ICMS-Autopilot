@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, require_role
+from app.core.deps import get_db, require_role, get_tenant_id
 from app.models.coupon import Coupon
 from app.models.user import User
 
@@ -138,9 +138,15 @@ def validate_coupon(req: CouponValidateRequest, db: Session = Depends(get_db)):
 def list_coupons_admin(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "operations", "crm", "finance")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: list all promo codes."""
-    return db.query(Coupon).order_by(Coupon.created_at.desc()).all()
+    """Admin: list all promo codes for the current tenant."""
+    return (
+        db.query(Coupon)
+        .filter(Coupon.tenant_id == tenant_id)
+        .order_by(Coupon.created_at.desc())
+        .all()
+    )
 
 
 # 210 is not a real HTTP status code; created resources return 201.
@@ -149,15 +155,20 @@ def create_coupon_admin(
     req: CouponCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "crm", "finance")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: create a new promo code."""
+    """Admin: create a new promo code (tenant-scoped)."""
     code_clean = req.code.strip().upper()
-    existing = db.query(Coupon).filter(Coupon.code == code_clean).first()
+    existing = db.query(Coupon).filter(
+        Coupon.code == code_clean,
+        Coupon.tenant_id == tenant_id,
+    ).first()
     if existing:
         raise HTTPException(status_code=400, detail=f"Coupon code '{code_clean}' already exists.")
 
     coupon = Coupon(
         code=code_clean,
+        tenant_id=tenant_id,
         description=req.description,
         discount_type=req.discount_type,
         discount_value=req.discount_value,
@@ -179,9 +190,13 @@ def update_coupon_admin(
     req: CouponUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "crm", "finance")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: update coupon details or active status."""
-    coupon = db.query(Coupon).filter(Coupon.id == coupon_id).first()
+    """Admin: update coupon details or active status (tenant-scoped)."""
+    coupon = db.query(Coupon).filter(
+        Coupon.id == coupon_id,
+        Coupon.tenant_id == tenant_id,
+    ).first()
     if not coupon:
         raise HTTPException(status_code=404, detail="Coupon not found.")
 
@@ -198,9 +213,13 @@ def delete_coupon_admin(
     coupon_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: delete coupon."""
-    coupon = db.query(Coupon).filter(Coupon.id == coupon_id).first()
+    """Admin: delete coupon (tenant-scoped)."""
+    coupon = db.query(Coupon).filter(
+        Coupon.id == coupon_id,
+        Coupon.tenant_id == tenant_id,
+    ).first()
     if not coupon:
         raise HTTPException(status_code=404, detail="Coupon not found.")
 

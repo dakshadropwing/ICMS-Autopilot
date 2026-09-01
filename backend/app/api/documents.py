@@ -73,7 +73,11 @@ def download_awb(
 ):
     """Generate and stream the AWB label PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db)
-    pdf_bytes = generate_awb_pdf(shipment)
+    
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+    
+    pdf_bytes = generate_awb_pdf(shipment, branding=branding)
     filename = f"AWB_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -90,7 +94,11 @@ def download_invoice(
 ):
     """Generate and stream the commercial invoice PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db)
-    pdf_bytes = generate_invoice_pdf(shipment)
+    
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+    
+    pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
     filename = f"Invoice_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,

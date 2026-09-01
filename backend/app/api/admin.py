@@ -7,7 +7,7 @@ from sqlalchemy import func
 from typing import List, Optional
 
 
-from app.core.deps import get_db, require_role
+from app.core.deps import get_db, require_role, get_tenant_id
 from app.core.timeutils import ist_day_bounds
 from app.core.security import (
     get_password_hash,
@@ -51,9 +51,10 @@ def list_all_shipments(
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return ALL shipments (paginated) with the customer email included and optional status filtering."""
-    q = db.query(Shipment)
+    """Return shipments for the current tenant (paginated) with optional status filtering."""
+    q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
     if status:
         values = [s.strip() for s in status.split(",") if s.strip()]
         expanded = []
@@ -93,10 +94,12 @@ def list_pending_pickups(
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return shipments with status booked or pending that need pickup assignment."""
+    """Return tenant's shipments with status booked or pending that need pickup assignment."""
     shipments = (
         db.query(Shipment)
+        .filter(Shipment.tenant_id == tenant_id)
         .filter(Shipment.status.in_(["booked", "pending"]))
         .order_by(Shipment.created_at.desc())
         .offset(skip)
@@ -151,9 +154,13 @@ def assign_pickup(
     body: AssignPickupIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Set shipment status to pickup_assigned and assign a rider."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = db.query(Shipment).filter(
+        Shipment.id == shipment_id,
+        Shipment.tenant_id == tenant_id,
+    ).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
@@ -213,12 +220,14 @@ def assign_pickup(
 def get_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*STATS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return aggregate shipment statistics."""
-    total_shipments = db.query(func.count(Shipment.id)).scalar() or 0
+    """Return aggregate shipment statistics for the current tenant."""
+    base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    total_shipments = base_q.with_entities(func.count(Shipment.id)).scalar() or 0
 
     status_counts = (
-        db.query(Shipment.status, func.count(Shipment.id))
+        base_q.with_entities(Shipment.status, func.count(Shipment.id))
         .group_by(Shipment.status)
         .all()
     )
@@ -233,7 +242,7 @@ def get_stats(
     )
     delivered_count = counts_by_status.get("delivered", 0)
 
-    total_revenue = db.query(func.sum(Shipment.total_price)).scalar() or 0.0
+    total_revenue = base_q.with_entities(func.sum(Shipment.total_price)).scalar() or 0.0
 
     return {
         "total_shipments": total_shipments,
@@ -254,10 +263,12 @@ def list_all_users(
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return all registered users (paginated)."""
+    """Return all registered users for the current tenant (paginated)."""
     return (
         db.query(User)
+        .filter(User.tenant_id == tenant_id)
         .order_by(User.created_at.desc())
         .offset(skip)
         .limit(limit)
@@ -270,8 +281,9 @@ def create_staff_user(
     body: StaffCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Create a staff account with an admin-specified role."""
+    """Create a staff account with an admin-specified role, scoped to the current tenant."""
     # Normalise to match login_user()'s lookup, which lowercases.
     email = body.email.lower().strip()
 
@@ -302,6 +314,7 @@ def create_staff_user(
         full_name=body.full_name,
         phone=body.phone,
         role=body.role,
+        tenant_id=tenant_id,  # Assign to current admin's tenant
         is_active=True,
         is_verified=True,
     )
@@ -323,9 +336,13 @@ def update_user(
     body: StaffUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Update role, name, phone, or is_active of any user."""
-    user = db.query(User).filter(User.id == user_id).first()
+    """Update role, name, phone, or is_active of a user within the current tenant."""
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.tenant_id == tenant_id,
+    ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -366,10 +383,13 @@ def list_all_addresses(
     limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return all saved addresses across all users."""
+    """Return all saved addresses for users in the current tenant."""
     return (
         db.query(Address)
+        .join(User, Address.user_id == User.id)
+        .filter(User.tenant_id == tenant_id)
         .order_by(Address.id.desc())
         .offset(skip)
         .limit(limit)
@@ -392,29 +412,33 @@ def _period_cutoff(period: str) -> Optional[datetime.datetime]:
 def reports_overview(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return high-level KPIs for the admin dashboard."""
+    """Return high-level KPIs for the admin dashboard (tenant-scoped)."""
     now = datetime.datetime.utcnow()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    total_revenue = db.query(func.sum(Shipment.total_price)).scalar() or 0.0
+    # All shipment queries scoped to the current tenant
+    base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+
+    total_revenue = base_q.with_entities(func.sum(Shipment.total_price)).scalar() or 0.0
     monthly_revenue = (
-        db.query(func.sum(Shipment.total_price))
-        .filter(Shipment.created_at >= month_start)
+        base_q.filter(Shipment.created_at >= month_start)
+        .with_entities(func.sum(Shipment.total_price))
         .scalar()
         or 0.0
     )
 
-    total_shipments = db.query(func.count(Shipment.id)).scalar() or 0
+    total_shipments = base_q.with_entities(func.count(Shipment.id)).scalar() or 0
     monthly_shipments = (
-        db.query(func.count(Shipment.id))
-        .filter(Shipment.created_at >= month_start)
+        base_q.filter(Shipment.created_at >= month_start)
+        .with_entities(func.count(Shipment.id))
         .scalar()
         or 0
     )
 
     status_counts = (
-        db.query(Shipment.status, func.count(Shipment.id))
+        base_q.with_entities(Shipment.status, func.count(Shipment.id))
         .group_by(Shipment.status)
         .all()
     )
@@ -431,7 +455,7 @@ def reports_overview(
     cancelled_count = counts_by_status.get("cancelled", 0)
 
     top_countries_rows = (
-        db.query(Shipment.receiver_country, func.count(Shipment.id))
+        base_q.with_entities(Shipment.receiver_country, func.count(Shipment.id))
         .group_by(Shipment.receiver_country)
         .order_by(func.count(Shipment.id).desc())
         .limit(5)
@@ -440,7 +464,7 @@ def reports_overview(
     top_countries = [{"country": c, "count": n} for c, n in top_countries_rows]
 
     revenue_by_status_rows = (
-        db.query(Shipment.status, func.sum(Shipment.total_price))
+        base_q.with_entities(Shipment.status, func.sum(Shipment.total_price))
         .group_by(Shipment.status)
         .all()
     )
@@ -450,19 +474,32 @@ def reports_overview(
     ]
 
     # Financial breakdown
-    net_revenue = round(total_revenue / 1.18, 2)
-    gst_collected = round(total_revenue - net_revenue, 2)
-    carrier_costs = db.query(func.sum(Shipment.base_price)).scalar() or 0.0
+    net_revenue = round(float(total_revenue) / 1.18, 2)
+    gst_collected = round(float(total_revenue) - net_revenue, 2)
+    carrier_costs = base_q.with_entities(func.sum(Shipment.base_price)).scalar() or 0.0
     carrier_costs = round(float(carrier_costs), 2)
     gross_profit = round(net_revenue - carrier_costs, 2)
     gross_margin_pct = round((gross_profit / net_revenue * 100.0), 2) if net_revenue > 0 else 0.0
 
-    total_incentives = db.query(func.sum(StaffIncentive.amount)).scalar() or 0.0
-    total_ndrs = db.query(func.count(NonDeliveryReport.id)).scalar() or 0
+    # Incentives and NDRs scoped to tenant (via shipment join)
+    total_incentives = (
+        db.query(func.sum(StaffIncentive.amount))
+        .join(Shipment, StaffIncentive.shipment_id == Shipment.id)
+        .filter(Shipment.tenant_id == tenant_id)
+        .scalar() or 0.0
+    )
+    total_ndrs = (
+        db.query(func.count(NonDeliveryReport.id))
+        .join(Shipment, NonDeliveryReport.shipment_id == Shipment.id)
+        .filter(Shipment.tenant_id == tenant_id)
+        .scalar() or 0
+    )
 
-    total_users = db.query(func.count(User.id)).scalar() or 0
+    total_users = db.query(func.count(User.id)).filter(User.tenant_id == tenant_id).scalar() or 0
     active_users = (
-        db.query(func.count(User.id)).filter(User.is_active.is_(True)).scalar() or 0
+        db.query(func.count(User.id))
+        .filter(User.tenant_id == tenant_id, User.is_active.is_(True))
+        .scalar() or 0
     )
 
     return {
@@ -493,22 +530,22 @@ def reports_day_end(
     date: datetime.date = Query(..., description="IST calendar date, YYYY-MM-DD"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Operational summary for one IST calendar day."""
+    """Operational summary for one IST calendar day (tenant-scoped)."""
     start, end = ist_day_bounds(date)
 
     booked_q = db.query(Shipment).filter(
-        Shipment.created_at >= start, Shipment.created_at < end)
+        Shipment.tenant_id == tenant_id,
+        Shipment.created_at >= start,
+        Shipment.created_at < end,
+    )
     total_bookings = booked_q.count()
     total_revenue = (
-        db.query(func.sum(Shipment.total_price))
-        .filter(Shipment.created_at >= start, Shipment.created_at < end)
-        .scalar() or 0.0
+        booked_q.with_entities(func.sum(Shipment.total_price)).scalar() or 0.0
     )
     total_carrier_cost = (
-        db.query(func.sum(Shipment.base_price))
-        .filter(Shipment.created_at >= start, Shipment.created_at < end)
-        .scalar() or 0.0
+        booked_q.with_entities(func.sum(Shipment.base_price)).scalar() or 0.0
     )
 
     net_rev = round(float(total_revenue) / 1.18, 2)
@@ -518,31 +555,48 @@ def reports_day_end(
 
     day_incentives = (
         db.query(func.sum(StaffIncentive.amount))
-        .filter(StaffIncentive.created_at >= start, StaffIncentive.created_at < end)
+        .join(Shipment, StaffIncentive.shipment_id == Shipment.id)
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            StaffIncentive.created_at >= start,
+            StaffIncentive.created_at < end,
+        )
         .scalar() or 0.0
     )
 
     def _moved(*statuses) -> int:
-        """Distinct shipments that entered any of these statuses that day."""
+        """Distinct shipments (tenant-scoped) that entered any of these statuses that day."""
         return (
             db.query(func.count(func.distinct(TrackingEvent.shipment_id)))
-            .filter(TrackingEvent.timestamp >= start,
-                    TrackingEvent.timestamp < end)
-            .filter(TrackingEvent.status.in_(statuses))
+            .join(Shipment, TrackingEvent.shipment_id == Shipment.id)
+            .filter(
+                Shipment.tenant_id == tenant_id,
+                TrackingEvent.timestamp >= start,
+                TrackingEvent.timestamp < end,
+                TrackingEvent.status.in_(statuses),
+            )
             .scalar() or 0
         )
 
     cash_collected = (
         db.query(func.sum(CashTransaction.amount))
-        .filter(CashTransaction.collected_at >= start,
-                CashTransaction.collected_at < end)
+        .join(Shipment, CashTransaction.shipment_id == Shipment.id)
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            CashTransaction.collected_at >= start,
+            CashTransaction.collected_at < end,
+        )
         .scalar() or 0.0
     )
     cash_unreconciled = (
         db.query(func.sum(CashTransaction.amount))
-        .filter(CashTransaction.collected_at >= start,
-                CashTransaction.collected_at < end)
-        .filter(CashTransaction.is_reconciled.is_(False))
+        .join(Shipment, CashTransaction.shipment_id == Shipment.id)
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            CashTransaction.collected_at >= start,
+            CashTransaction.collected_at < end,
+            CashTransaction.is_reconciled.is_(False),
+        )
         .scalar() or 0.0
     )
 
@@ -577,11 +631,12 @@ def reports_shipments(
     period: str = Query(default="30d", pattern="^(7d|30d|90d|all)$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return per-country, per-courier, and per-status aggregates for a time period."""
+    """Return per-country, per-courier, and per-status aggregates for a time period (tenant-scoped)."""
     cutoff = _period_cutoff(period)
 
-    base_q = db.query(Shipment)
+    base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
     if cutoff:
         base_q = base_q.filter(Shipment.created_at >= cutoff)
 

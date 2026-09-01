@@ -7,10 +7,14 @@ interface LogoProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
+import { useTenantConfig } from "@/contexts/TenantConfigContext";
+
 export default function Logo({ variant = 'dark', size = 'md' }: LogoProps) {
+  const { config } = useTenantConfig();
+
   const textColor = variant === 'light' ? '#FFFFFF' : '#171A17';
   const subColor = variant === 'light' ? 'rgba(255,255,255,0.65)' : '#6B716B';
-  const accentColor = '#2C6E35';
+  const accentColor = 'var(--brand-blue, #2C6E35)';
 
   const dims = size === 'sm'
     ? { w: 110, h: 36, ico: 26, font1: 17, font2: 8, x1: 34, y1: 18, y2: 29 }
@@ -21,6 +25,16 @@ export default function Logo({ variant = 'dark', size = 'md' }: LogoProps) {
   const { w, h, ico, font1, font2, x1, y1, y2 } = dims;
   const cy = h / 2;
   const cx = ico / 2;
+
+  if (config?.branding?.logo_url) {
+    return (
+      <img 
+        src={config.branding.logo_url} 
+        alt={config.branding.white_label_portal_name || "Logo"} 
+        style={{ height: h, objectFit: 'contain' }}
+      />
+    );
+  }
 
   return (
     <svg

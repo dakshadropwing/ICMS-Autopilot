@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
-from app.core.deps import get_db, get_current_user, require_role
+from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
 from app.core.storage import get_storage
 from app.models.kyc import KYCDocument
 from app.models.user import User
@@ -140,9 +140,17 @@ def kyc_status(
 def list_pending_kyc(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: list all pending KYC documents."""
-    docs = db.query(KYCDocument).filter(KYCDocument.status == "pending").order_by(KYCDocument.created_at.desc()).all()
+    """Admin: list all pending KYC documents for the current tenant."""
+    docs = (
+        db.query(KYCDocument)
+        .join(User, KYCDocument.user_id == User.id)
+        .filter(User.tenant_id == tenant_id)
+        .filter(KYCDocument.status == "pending")
+        .order_by(KYCDocument.created_at.desc())
+        .all()
+    )
     return [_format_kyc(d) for d in docs]
 
 
@@ -151,9 +159,14 @@ def list_all_kyc(
     status: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: list all KYC documents with optional status filter."""
-    query = db.query(KYCDocument)
+    """Admin: list all KYC documents for the current tenant with optional status filter."""
+    query = (
+        db.query(KYCDocument)
+        .join(User, KYCDocument.user_id == User.id)
+        .filter(User.tenant_id == tenant_id)
+    )
     if status:
         query = query.filter(KYCDocument.status == status)
     docs = query.order_by(KYCDocument.created_at.desc()).all()
@@ -166,9 +179,15 @@ def review_kyc(
     body: KYCAdminUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: approve or reject a KYC document."""
-    doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
+    """Admin: approve or reject a KYC document (tenant-scoped)."""
+    doc = (
+        db.query(KYCDocument)
+        .join(User, KYCDocument.user_id == User.id)
+        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id)
+        .first()
+    )
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
     if body.status not in ("approved", "rejected"):

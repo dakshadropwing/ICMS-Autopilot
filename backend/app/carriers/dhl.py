@@ -62,6 +62,7 @@ class DHLAdapter(CarrierAdapter):
         gst = round((base_rate + fuel_surcharge) * 0.18, 2)
         total_rate = round(base_rate + fuel_surcharge + gst, 2)
 
+        is_live = self.get_credential_status() == CredentialStatus.LIVE
         return CarrierQuoteResponse(
             carrier_code="dhl",
             carrier_name="DHL Express Worldwide",
@@ -73,7 +74,8 @@ class DHLAdapter(CarrierAdapter):
             total_rate=total_rate,
             currency="INR",
             estimated_days="2-4 business days",
-            source=QuoteSource.LIVE_API if self.get_credential_status() == CredentialStatus.LIVE else QuoteSource.RATE_CARD,
+            source=QuoteSource.LIVE_API if is_live else QuoteSource.RATE_CARD,
+            integration_mode="LIVE" if is_live else "MOCK",
             capabilities=self.get_capabilities(),
         )
 
@@ -84,6 +86,7 @@ class DHLAdapter(CarrierAdapter):
         h_int = int(hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:8], 16)
         dhl_awb = f"1{h_int % 900000000 + 100000000}"
 
+        is_live = self.get_credential_status() == CredentialStatus.LIVE
         return CarrierShipmentResponse(
             success=True,
             carrier_code="dhl",
@@ -93,6 +96,7 @@ class DHLAdapter(CarrierAdapter):
             status="allocated",
             label_format="pdf",
             label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
+            integration_mode="LIVE" if is_live else "MOCK",
             raw_response={
                 "provider": "DHL Express",
                 "dispatch_hub": "BLR/HYD Gateway",

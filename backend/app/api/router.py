@@ -8,9 +8,15 @@ from app.api import superadmin
 from app.api import carriers
 from app.api import wallet
 from app.api import incentives
+from app.api import tenant
+from app.api import cms
+from app.api import media
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+api_router.include_router(tenant.router)
+api_router.include_router(cms.router)
+api_router.include_router(media.router)
 api_router.include_router(pricing.router)
 api_router.include_router(shipments.router)
 api_router.include_router(tracking.router)

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, get_current_user
+from app.core.deps import get_db, get_current_user, get_tenant_id
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import wallet_service, audit_service, payment_service
@@ -165,9 +165,13 @@ def pay_with_wallet(
     body: WalletPayIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Apply wallet credits to pay for a shipment."""
-    shipment = db.query(Shipment).filter(Shipment.id == body.shipment_id).first()
+    """Apply wallet credits to pay for a shipment (tenant-scoped — IDOR safe)."""
+    shipment = db.query(Shipment).filter(
+        Shipment.id == body.shipment_id,
+        Shipment.tenant_id == tenant_id,
+    ).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found.")
 

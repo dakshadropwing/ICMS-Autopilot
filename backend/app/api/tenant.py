@@ -1,0 +1,146 @@
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from sqlalchemy.orm import Session
+from typing import List
+
+from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
+from app.models.tenant import TenantDomain, TenantBranding
+from app.models.user import User
+from app.schemas.tenant import (
+    TenantDomainCreate, TenantDomainOut,
+    TenantBrandingUpdate, TenantBrandingOut
+)
+from app.core.storage import get_storage
+from app.core.config import settings
+from fastapi import Request
+from app.core.deps import resolve_tenant_from_request
+from pydantic import BaseModel
+
+router = APIRouter(prefix="/tenant", tags=["Tenant Management"])
+
+class PublicConfigOut(BaseModel):
+    tenant_id: int
+    branding: TenantBrandingOut
+    payment_mock_mode: bool
+    is_production: bool
+
+@router.get("/public/config", response_model=PublicConfigOut)
+def get_public_config(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """Fetch public configuration and branding for the tenant based on request domain."""
+    tenant_id = resolve_tenant_from_request(request, db)
+    
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    if not branding:
+        branding = TenantBranding(tenant_id=tenant_id)
+        # We don't commit it here because it's a public GET endpoint, just return a default
+    
+    return PublicConfigOut(
+        tenant_id=tenant_id,
+        branding=branding,
+        payment_mock_mode=settings.PAYMENT_MOCK_MODE,
+        is_production=settings.is_production
+    )
+
+@router.get("/domains", response_model=List[TenantDomainOut])
+def get_domains(
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin"))
+):
+    """List all custom domains configured for this tenant."""
+    return db.query(TenantDomain).filter(TenantDomain.tenant_id == tenant_id).all()
+
+@router.post("/domains", response_model=TenantDomainOut, status_code=201)
+def add_domain(
+    payload: TenantDomainCreate,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin"))
+):
+    """Add a new custom domain for white-labeling."""
+    existing = db.query(TenantDomain).filter(TenantDomain.domain == payload.domain).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Domain already registered.")
+    
+    # If this is set as primary, unset others
+    if payload.is_primary:
+        db.query(TenantDomain).filter(TenantDomain.tenant_id == tenant_id).update({"is_primary": False})
+        
+    domain = TenantDomain(
+        tenant_id=tenant_id,
+        domain=payload.domain,
+        is_primary=payload.is_primary
+    )
+    db.add(domain)
+    db.commit()
+    db.refresh(domain)
+    return domain
+
+@router.delete("/domains/{domain_id}", status_code=204)
+def delete_domain(
+    domain_id: int,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin"))
+):
+    domain = db.query(TenantDomain).filter(TenantDomain.id == domain_id, TenantDomain.tenant_id == tenant_id).first()
+    if not domain:
+        raise HTTPException(status_code=404, detail="Domain not found.")
+    db.delete(domain)
+    db.commit()
+
+@router.get("/branding", response_model=TenantBrandingOut)
+def get_branding(
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(get_current_user)
+):
+    """Get branding details for the current tenant."""
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    if not branding:
+        branding = TenantBranding(tenant_id=tenant_id)
+        db.add(branding)
+        db.commit()
+        db.refresh(branding)
+    return branding
+
+@router.patch("/branding", response_model=TenantBrandingOut)
+def update_branding(
+    payload: TenantBrandingUpdate,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin"))
+):
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    if not branding:
+        branding = TenantBranding(tenant_id=tenant_id)
+        db.add(branding)
+    
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(branding, k, v)
+    
+    db.commit()
+    db.refresh(branding)
+    return branding
+
+@router.post("/branding/upload-logo", response_model=TenantBrandingOut)
+def upload_branding_logo(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin"))
+):
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    if not branding:
+        branding = TenantBranding(tenant_id=tenant_id)
+        db.add(branding)
+        
+    storage = get_storage()
+    stored = storage.save(file, subdir=f"branding/tenant_{tenant_id}")
+    branding.logo_url = stored.url
+    
+    db.commit()
+    db.refresh(branding)
+    return branding

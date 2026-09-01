@@ -61,6 +61,7 @@ class CourierOption(BaseModel):
     actual_weight: float
     volumetric_weight: float
     chargeable_weight: float
+    integration_mode: str = "RATE_CARD_ONLY"
 
     # --- Vendor cost -----------------------------------------------------
     rate_per_kg: float = 0.0

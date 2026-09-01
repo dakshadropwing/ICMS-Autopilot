@@ -1,5 +1,8 @@
+'use client';
+
 import Link from "next/link";
 import Logo from "./Logo";
+import { useTenantConfig } from "@/contexts/TenantConfigContext";
 
 const FOOTER_LINKS = {
   services: [
@@ -24,6 +27,9 @@ const FOOTER_LINKS = {
 };
 
 export default function Footer() {
+  const { config } = useTenantConfig();
+  const companyName = config?.branding?.white_label_portal_name || "UniEx International Courier & Freight Services Pvt Ltd";
+
   return (
     <footer className="bg-[#0F2B13] text-emerald-100/70 mt-auto border-t border-[#17451E]">
       <div className="max-w-7xl mx-auto px-6 lg:px-8 pt-16 pb-8">
@@ -37,7 +43,7 @@ export default function Footer() {
               <Logo size="md" variant="light" />
             </div>
             <p className="text-sm text-gray-500 leading-relaxed max-w-xs">
-              UniEx International Courier & Freight Services Pvt Ltd — trusted since 2006 for reliable international shipping from India.
+              {companyName} — trusted since 2006 for reliable international shipping from India.
             </p>
             <div className="flex flex-col gap-2 mt-5 text-sm">
               <a href="mailto:uniexam@gmail.com" className="flex items-center gap-2 hover:text-white transition-colors">
@@ -95,7 +101,7 @@ export default function Footer() {
 
         {/* Bottom bar */}
         <div className="border-t border-[#17451E] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-emerald-100/50">
-          <p>© {new Date().getFullYear()} UniEx International Courier & Freight Services Pvt Ltd. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {companyName}. All rights reserved.</p>
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
             <span className="font-semibold text-emerald-100/70">All systems operational</span>

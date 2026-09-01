@@ -46,19 +46,24 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
+from app.core.deps import get_db, get_current_user, resolve_tenant_from_request
+
+# ... (rest stays the same until endpoints) ...
+
 @router.post("/register", response_model=TokenResponse, status_code=201)
-@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)          # max 5 registrations per IP per minute
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def register(request: Request, req: RegisterRequest, db: Session = Depends(get_db)):
     """Register a new customer account.
 
     Rate limit: 5/minute per IP.
     Password is validated against the strength policy before any DB writes.
     """
-    return register_user(db, req)
+    request_tenant_id = resolve_tenant_from_request(request, db)
+    return register_user(db, req, request_tenant_id=request_tenant_id)
 
 
 @router.post("/login", response_model=TokenResponse)
-@limiter.limit(settings.AUTH_RATE_LIMIT)         # max 10 login attempts per IP per minute
+@limiter.limit(settings.AUTH_RATE_LIMIT)
 def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     """Authenticate with email + password.
 
@@ -70,7 +75,8 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
         request.headers.get("x-forwarded-for")
         or (request.client.host if request.client else "unknown")
     )
-    return login_user(db, req, client_ip=client_ip)
+    request_tenant_id = resolve_tenant_from_request(request, db)
+    return login_user(db, req, client_ip=client_ip, request_tenant_id=request_tenant_id)
 
 
 @router.get("/me", response_model=UserOut)

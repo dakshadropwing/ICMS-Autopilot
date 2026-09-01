@@ -151,7 +151,7 @@ interface PricingOption {
   courier_name: string; service_name: string; estimated_days: string;
   actual_weight: number; volumetric_weight: number; chargeable_weight: number;
   base_rate: number; fuel_surcharge: number; total_before_gst: number;
-  gst: number; total: number; currency: string;
+  gst: number; total: number; currency: string; integration_mode?: string;
 }
 interface PricingResult {
   destination_country: string; actual_weight: number; volumetric_weight: number;
@@ -716,6 +716,11 @@ export default function Home() {
                             {opt.courier_name}
                           </span>
                           <span className="text-xs text-[#565C56] font-semibold">{opt.service_name}</span>
+                          {opt.integration_mode && opt.integration_mode !== 'LIVE' && (
+                            <span className="bg-gray-100 text-gray-500 text-[9px] font-bold px-2 py-0.5 rounded border border-gray-200 uppercase">
+                              {opt.integration_mode.replace(/_/g, ' ')}
+                            </span>
+                          )}
                           {isCheapest && (
                             <span className="bg-[#2C6E35] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                               Best Value

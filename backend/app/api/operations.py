@@ -3,7 +3,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, require_role
+from app.core.deps import get_db, require_role, get_tenant_id
 from app.models.shipment import Shipment
 from app.models.user import User
 from app.schemas.shipment import ShipmentAdminOut
@@ -31,9 +31,10 @@ def list_shipments_ops(
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return all shipments with support for multi-status comma-separated filtering."""
-    q = db.query(Shipment)
+    """Return tenant shipments with support for multi-status comma-separated filtering."""
+    q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
     if status:
         values = [s.strip() for s in status.split(",") if s.strip()]
         if len(values) == 1:
@@ -58,9 +59,10 @@ def list_my_shipments(
     pickup_date: Optional[datetime.date] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return shipments assigned to the current rider."""
-    q = db.query(Shipment)
+    """Return shipments assigned to the current rider, scoped to the current tenant."""
+    q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
     if current_user.role in ("driver", "pickup_executive"):
         q = q.filter(Shipment.assigned_rider_id == current_user.id)
     elif current_user.role in OPS_ROLES and current_user.id:
@@ -92,14 +94,15 @@ def lookup_shipment_ops(
     booking_number: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Operations / Rider lookup endpoint by AWB or Booking Number."""
+    """Operations / Rider lookup endpoint by AWB or Booking Number (tenant-scoped)."""
     needle = (awb or booking_number or "").strip()
     if not needle:
         raise HTTPException(status_code=400, detail="Must provide awb or booking_number query param.")
 
     shipment = resolve_shipment(db, needle)
-    if not shipment:
+    if not shipment or shipment.tenant_id != tenant_id:
         raise HTTPException(status_code=404, detail=f"Shipment '{needle}' not found.")
     return _to_admin_out(shipment)
 
@@ -109,9 +112,13 @@ def get_shipment_ops(
     shipment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Operations / Rider single shipment detail fetch."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    """Operations / Rider single shipment detail fetch (tenant-scoped)."""
+    shipment = db.query(Shipment).filter(
+        Shipment.id == shipment_id,
+        Shipment.tenant_id == tenant_id,
+    ).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
     return _to_admin_out(shipment)

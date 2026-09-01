@@ -277,7 +277,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function StatCard({
+export function StatCard({
   icon,
   label,
   value,
@@ -920,7 +920,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
 
 // ─── Shipments Section ────────────────────────────────────────────────────────
 
-function ShipmentsSection({ userRole }: { userRole: string }) {
+export function ShipmentsSection({ userRole }: { userRole: string }) {
   const [shipments, setShipments] = useState<AdminShipment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1025,7 +1025,7 @@ function ShipmentsSection({ userRole }: { userRole: string }) {
 
 // ─── Pickup Management Section ────────────────────────────────────────────────
 
-function PickupSection() {
+export function PickupSection() {
   const [shipments, setShipments] = useState<AdminShipment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1115,7 +1115,7 @@ function PickupSection() {
 
 // ─── Reports Section ──────────────────────────────────────────────────────────
 
-function ReportsSection() {
+export function ReportsSection() {
   const [period, setPeriod] = useState('30d');
   const [overview, setOverview] = useState<ReportsOverview | null>(null);
   const [shipmentReport, setShipmentReport] = useState<ReportsShipments | null>(null);
@@ -1284,7 +1284,7 @@ function ReportsSection() {
 
 // ─── Staff Management Section ─────────────────────────────────────────────────
 
-function StaffSection() {
+export function StaffSection() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1443,7 +1443,7 @@ function StaffSection() {
 
 // ─── Customers Section ────────────────────────────────────────────────────────
 
-function CustomersSection() {
+export function CustomersSection() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1552,7 +1552,7 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
   }
 }
 
-function KYCSection() {
+export function KYCSection() {
   const [docs, setDocs] = useState<KYCDoc[]>([]);
   const [filter, setFilter] = useState<string>('pending');
   const [loading, setLoading] = useState(true);
@@ -1782,7 +1782,7 @@ function KYCSection() {
 
 // ─── Support Helpdesk Section ──────────────────────────────────────────────────
 
-function SupportSection() {
+export function SupportSection() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('open');
   const [loading, setLoading] = useState(true);
@@ -2015,7 +2015,7 @@ function SupportSection() {
 
 // ─── Pricing & Rate Matrix Admin Section ────────────────────────────────────────
 
-function PricingAdminSection() {
+export function PricingAdminSection() {
   const [config, setConfig] = useState<PricingConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -2257,7 +2257,7 @@ function PricingAdminSection() {
 
 // ─── Coupons & Marketing Admin Section ────────────────────────────────────────
 
-function CouponsAdminSection() {
+export function CouponsAdminSection() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -2599,245 +2599,9 @@ const NAV_CATEGORIES = [
 
 const ADMIN_PANEL_ROLES = ['superadmin', 'admin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver'];
 
+
+import DashboardSection from './components/DashboardSection';
+
 export default function AdminPage() {
-  const { user, loading, isLoggedIn, logout } = useAuth();
-  const router = useRouter();
-  const [activeSection, setActiveSection] = useState<SectionKey>('dashboard');
-  
-  const [stats, setStats] = useState<AdminStats | null>(null);
-  // Below lg the sidebar becomes an off-canvas drawer. At 375px the fixed
-  // w-64 rail left 119px for the entire content area and pushed 231px off
-  // screen, so the panel was unusable on anything smaller than a laptop.
-  const [navOpen, setNavOpen] = useState(false);
-
-  // The header search was a bare input with no state or handler. It now routes
-  // to the Tracking section, which is what the placeholder always promised.
-  const [searchInput, setSearchInput] = useState('');
-  const [trackQuery, setTrackQuery] = useState('');
-
-  useEffect(() => {
-    if (loading) return;
-    if (!isLoggedIn) { router.replace('/login'); return; }
-    if (user?.role === 'superadmin') {
-      const isImpersonating = typeof window !== 'undefined' && localStorage.getItem('icms_impersonating_tenant');
-      if (!isImpersonating) {
-        router.replace('/superadmin');
-        return;
-      }
-    }
-    if (user && !ADMIN_PANEL_ROLES.includes(user.role)) { router.replace('/'); }
-    
-    // Fetch top bar stats
-    apiFetch<AdminStats>('/api/admin/stats').then(setStats).catch(() => {});
-  }, [loading, isLoggedIn, user, router]);
-
-  if (loading || !isLoggedIn) return null;
-
-  const roleTitle = user?.role === 'superadmin' ? 'superadmin' : user?.role || 'admin';
-
-  return (
-    <div className="min-h-screen bg-[#F4F6F8] flex font-sans">
-
-      {/* Backdrop for the mobile drawer */}
-      {navOpen && (
-        <div
-          onClick={() => setNavOpen(false)}
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          aria-hidden
-        />
-      )}
-
-      {/* Sidebar - Dark Theme. Off-canvas below lg, static from lg up. */}
-      <aside
-        className={`${navOpen ? 'flex' : 'hidden'} lg:flex
-          w-64 bg-[#131720] text-gray-300 flex-col h-screen flex-shrink-0
-          fixed top-0 left-0 z-50
-          lg:sticky lg:top-0`}
-      >
-        
-        {/* Brand */}
-        <div className="px-6 py-6 border-b border-gray-800">
-          <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.4)]">
-              <Package size={20} className="text-white" strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-white font-bold text-lg tracking-tight leading-none">UniEx</div>
-              <div className="text-gray-400 font-medium text-[10px] mt-1 leading-none">Courier Management</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Nav Categories */}
-        <nav className="flex-1 px-4 py-6 space-y-6 overflow-y-auto custom-scrollbar-dark">
-          {NAV_CATEGORIES.map(category => (
-            <div key={category.name}>
-              <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-gray-500 mb-2">{category.name}</div>
-              <div className="space-y-0.5">
-                {category.items.map(item => {
-                  const isActive = activeSection === item.id;
-                  return (
-                    <button 
-                      key={item.id} 
-                      onClick={() => { setActiveSection(item.id); setNavOpen(false); }}
-                      className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-colors text-left
-                        ${isActive 
-                          ? 'bg-blue-600 text-white font-bold shadow-[0_2px_8px_rgba(37,99,235,0.25)]' 
-                          : 'text-gray-400 hover:text-white hover:bg-gray-800 font-medium'}`}
-                    >
-                      <div className={`${isActive ? 'text-white' : 'text-gray-500 group-hover:text-gray-300'}`}>
-                        {item.icon}
-                      </div>
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-          {user?.role === 'superadmin' && (
-            <div className="pt-2">
-              <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-amber-500 mb-2">PLATFORM SAAS</div>
-              <a
-                href="/super-admin"
-                className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-all"
-              >
-                <Sparkles size={16} className="text-amber-400" />
-                <span>Super Admin Portal</span>
-              </a>
-            </div>
-          )}
-        </nav>
-
-        {/* User Footer */}
-        <div className="px-6 py-5 bg-[#0F1219] flex justify-between items-center gap-3 mt-auto border-t border-gray-800">
-          <div className="flex items-center space-x-3 min-w-0 flex-1">
-            <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-inner flex-shrink-0">
-              {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-white text-xs font-bold truncate">{user?.full_name ?? 'UniEx Admin'}</div>
-              <div className="text-gray-500 text-[10px] font-medium truncate">{roleTitle}</div>
-            </div>
-          </div>
-          <button onClick={logout} aria-label="Log out" className="text-gray-500 hover:text-white transition-colors flex-shrink-0">
-            <LogOut size={16} />
-          </button>
-        </div>
-      </aside>
-
-      {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0 w-full">
-        
-        {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-sm gap-2">
-          <div className="flex items-center space-x-3 sm:space-x-4 flex-1 min-w-0">
-             <button
-               onClick={() => setNavOpen(true)}
-               aria-label="Open navigation"
-               className="lg:hidden p-2 -ml-2 text-gray-500 hover:text-gray-900 transition-colors flex-shrink-0"
-             >
-               <Menu size={20} />
-             </button>
-             <div className="font-bold text-[#171A17] text-lg lg:w-48 flex-shrink-0 truncate">
-               {NAV_CATEGORIES.flatMap(c => c.items).find(i => i.id === activeSection)?.label}
-             </div>
-             
-             {/* Search */}
-             <form
-               className="relative max-w-md w-full hidden sm:block sm:ml-4"
-               onSubmit={(e) => {
-                 e.preventDefault();
-                 const q = searchInput.trim();
-                 if (!q) return;
-                 setTrackQuery(q);
-                 setActiveSection('tracking');
-               }}
-             >
-               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
-               <input
-                 type="text"
-                 value={searchInput}
-                 onChange={(e) => setSearchInput(e.target.value)}
-                 placeholder="Search AWB, Booking #, Phone or Receiver..."
-                 aria-label="Track by AWB or booking number"
-                 className="w-full pl-10 pr-4 py-2 bg-[#F4F6F8] border border-transparent rounded-xl text-sm font-medium focus:bg-white focus:border-blue-500 outline-none transition-all"
-               />
-             </form>
-          </div>
-
-          <div className="flex items-center space-x-4">
-             {/* Top tags */}
-             <div className="hidden xl:flex items-center space-x-3">
-               <div className="flex items-center space-x-2 bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-blue-100">
-                 <Package size={14} />
-                 <span>Total {stats ? stats.total_shipments : '—'}</span>
-               </div>
-               <div className="flex items-center space-x-2 bg-orange-50 text-orange-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-orange-100">
-                 <Package size={14} />
-                 <span>Pending {stats ? stats.pending_count : '—'}</span>
-               </div>
-               <div className="flex items-center space-x-2 bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-xs font-bold border border-green-100">
-                 <Package size={14} />
-                 <span>Revenue {stats ? `₹${(stats.total_revenue / 1000).toFixed(1)}k` : '—'}</span>
-               </div>
-             </div>
-             
-             <div className="w-px h-6 bg-gray-200 mx-2"></div>
-             
-             <button className="text-gray-500 hover:text-gray-900 transition-colors">
-               <Bell size={20} />
-             </button>
-          </div>
-        </header>
-
-        {/* Page content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
-          {/* CRM Sections */}
-          {activeSection === 'crm_dashboard' && (
-            <CrmDashboardSection
-              onNavigate={(sec) => setActiveSection(sec === 'pipeline' ? 'crm_pipeline' : 'crm_leads')}
-              onOpenNewLead={() => setActiveSection('crm_leads')}
-              onOpenNewFollowup={() => setActiveSection('crm_followups')}
-              onOpenNewQuote={() => setActiveSection('crm_quotes')}
-            />
-          )}
-          {activeSection === 'crm_leads' && (
-            <LeadsSection
-              onOpenCreateQuote={() => setActiveSection('crm_quotes')}
-              onOpenCreateFollowup={() => setActiveSection('crm_followups')}
-            />
-          )}
-          {activeSection === 'crm_pipeline' && <PipelineSection />}
-          {activeSection === 'crm_followups' && <FollowupsSection />}
-          {activeSection === 'crm_tasks' && <TasksSection />}
-          {activeSection === 'crm_quotes' && <QuotationsSection />}
-          {activeSection === 'crm_reports' && <CrmReportsSection />}
-
-          {/* Operations & System Sections */}
-          {activeSection === 'dashboard' && <DashboardSection />}
-          {activeSection === 'shipments' && <ShipmentsSection userRole={user?.role ?? ''} />}
-          {activeSection === 'pickup' && <PickupSection />}
-          {activeSection === 'day_end_report' && <DayEndReportSection />}
-          {activeSection === 'kyc' && <KYCSection />}
-          {activeSection === 'support' && <SupportSection />}
-          {activeSection === 'pricing' && <PricingAdminSection />}
-          {activeSection === 'coupons' && <CouponsAdminSection />}
-          {activeSection === 'staff' && <StaffSection />}
-          {activeSection === 'reports' && <ReportsSection />}
-          {activeSection === 'customers' && <CustomersSection />}
-          {/* Placeholders for others */}
-          {activeSection === 'create_booking' && <CreateBookingSection />}
-          {activeSection === 'tracking' && <TrackingSection initialQuery={trackQuery} />}
-          {activeSection === 'ops_console' && <OpsConsoleSection />}
-          {activeSection === 'rate_calculator' && <RateCalculatorSection />}
-          {activeSection === 'invoices' && <InvoicesSection />}
-          {activeSection === 'payments' && <PaymentsSection />}
-          {activeSection === 'sender_master' && <SenderMasterSection />}
-          {activeSection === 'receiver_master' && <ReceiverMasterSection />}
-          {activeSection === 'settings' && <SettingsSection />}
-        </main>
-      </div>
-    </div>
-  );
+  return <DashboardSection />;
 }

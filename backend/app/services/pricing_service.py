@@ -168,6 +168,7 @@ def calculate_courier_bill(
     req: PricingRequest,
     config: PricingConfig,
     rate_per_kg: float = 0.0,
+    integration_mode: str = "RATE_CARD_ONLY",
 ) -> CourierOption:
     """
     Applies the 4-Step Formula from RATE_CALCULATION_GUIDE.md:
@@ -238,6 +239,7 @@ def calculate_courier_bill(
         actual_weight=actual_weight,
         volumetric_weight=volumetric_weight,
         chargeable_weight=chargeable_weight,
+        integration_mode=integration_mode,
         rate_per_kg=round(rate_per_kg, 2),
         base_rate=round(base_rate, 2),
         fuel_surcharge=round(fuel_surcharge, 2),

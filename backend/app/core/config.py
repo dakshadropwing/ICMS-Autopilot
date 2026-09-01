@@ -134,6 +134,15 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: float = 10.0
     # Serve uploaded files from the app. Turn off when a CDN/S3 fronts them.
     SERVE_UPLOADS: bool = True
+    
+    # --- Media Storage (S3 / R2) ---
+    STORAGE_PROVIDER: str = "local" # local, s3
+    AWS_ACCESS_KEY_ID: Optional[str] = None
+    AWS_SECRET_ACCESS_KEY: Optional[str] = None
+    AWS_REGION: Optional[str] = None
+    AWS_BUCKET_NAME: Optional[str] = None
+    AWS_S3_ENDPOINT_URL: Optional[str] = None
+    AWS_S3_CUSTOM_DOMAIN: Optional[str] = None
 
     # --- Payments ---
     # Opt-in ONLY. When on (and Razorpay keys are absent) payments are
