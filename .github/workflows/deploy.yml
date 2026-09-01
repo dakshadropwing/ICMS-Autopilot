@@ -1,28 +1,39 @@
-name: Deploy to Pi
+name: Deploy to EC2
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   deploy:
-    name: SSH deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    
     steps:
-      - name: Deploy via SSH
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Copy files via SCP
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "."
+          target: "~/Client/Uniex"
+          rm: false 
+          strip_components: 0
+          tar: true
+
+      - name: Rebuild and Restart Docker Containers
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host:        ${{ secrets.PI_HOST }}
-          username:    ${{ secrets.PI_USER }}
-          key:         ${{ secrets.PI_SSH_KEY }}
-          port:        ${{ secrets.PI_PORT || 22 }}
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            set -euo pipefail
-            DEPLOY_DIR="$HOME/DropwingGroups/Clients/uniex/uniex-pi-deploy"
-            cd "$DEPLOY_DIR"
-            echo "▶ Pulling latest code…"
-            git pull origin main
-            echo "▶ Running deploy script…"
-            ./deploy.sh
+            cd ~/Client/Uniex
+            # Restart backend and frontend
+            sudo docker compose up -d --build
+            # Prune old dangling docker images to save space
+            sudo docker system prune -f

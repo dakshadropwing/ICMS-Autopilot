@@ -20,7 +20,7 @@ services:
         # Passed at BUILD time so Next.js can inline it into the JS bundle.
         # NEXT_PUBLIC_* vars are baked in by `next build` and cannot be
         # changed at container runtime.
-        NEXT_PUBLIC_API_URL: https://api.santhoshv.xyz
+        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
     container_name: uniex_frontend
     restart: unless-stopped
     ports:
