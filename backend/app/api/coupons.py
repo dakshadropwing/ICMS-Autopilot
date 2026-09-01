@@ -82,7 +82,7 @@ class CouponOut(BaseModel):
 def validate_coupon(req: CouponValidateRequest, db: Session = Depends(get_db)):
     """Validate a coupon code and calculate discount amount."""
     code_clean = req.code.strip().upper()
-    coupon = db.query(Coupon).filter(Coupon.code == code_clean, Coupon.is_active == True).first()
+    coupon = db.query(Coupon).filter(Coupon.code == code_clean, Coupon.is_active == True, Coupon.tenant_id == current_user.tenant_id).first()
 
     if not coupon:
         return CouponValidateResponse(

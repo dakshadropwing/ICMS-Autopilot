@@ -103,7 +103,7 @@ def create_ticket(
 ):
     """Create a new support ticket."""
     ticket_number = _generate_ticket_number()
-    while db.query(SupportTicket).filter(SupportTicket.ticket_number == ticket_number).first():
+    while db.query(SupportTicket).filter(SupportTicket.ticket_number == ticket_number, SupportTicket.tenant_id == current_user.tenant_id).first():
         ticket_number = _generate_ticket_number()
 
     ticket = SupportTicket(
@@ -157,7 +157,7 @@ def get_ticket(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Get a specific support ticket with replies."""
-    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id, SupportTicket.tenant_id == current_user.tenant_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
 
@@ -180,7 +180,7 @@ def add_reply(
     current_user: User = Depends(get_current_user),
 ):
     """Add a reply to a support ticket."""
-    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id, SupportTicket.tenant_id == current_user.tenant_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
     # Only ticket owner or staff can reply

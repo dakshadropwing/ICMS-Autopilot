@@ -65,7 +65,7 @@ def get_eligible_carrier_options(
     current_user: User = Depends(get_current_user),
 ):
     """Retrieve normalized quotes and capabilities across all eligible carriers for a post-pickup shipment."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
@@ -117,7 +117,7 @@ def allocate_carrier(
     if current_user.role not in ("superadmin", "operations", "admin"):
         raise HTTPException(status_code=403, detail="Not authorized to allocate carrier")
 
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
@@ -162,7 +162,7 @@ def create_carrier_shipment(
     if current_user.role not in ("superadmin", "operations", "admin"):
         raise HTTPException(status_code=403, detail="Not authorized to create carrier shipment")
 
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
@@ -316,7 +316,7 @@ def get_carrier_label(
     current_user: User = Depends(get_current_user),
 ):
     """Retrieve shipping label in PDF/ZPL/PNG format."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
@@ -356,7 +356,7 @@ def sync_carrier_tracking(
     current_user: User = Depends(get_current_user),
 ):
     """Polls external carrier for new tracking checkpoints, normalizes, deduplicates, and updates telemetry."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
@@ -376,7 +376,7 @@ def get_carrier_shipment_tracking_status(
     current_user: User = Depends(get_current_user),
 ):
     """Real-time carrier tracking telemetry and state for a single shipment."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id, Shipment.tenant_id == current_user.tenant_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 

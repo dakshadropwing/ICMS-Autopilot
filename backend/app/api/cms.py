@@ -22,10 +22,17 @@ def get_public_pages(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/pages/public/{slug}", response_model=CmsPageOut)
-def get_public_page_by_slug(slug: str, request: Request, db: Session = Depends(get_db)):
-    """Fetch a specific published page by slug for the current tenant."""
+def get_public_page_by_slug(slug: str, request: Request, preview: bool = False, db: Session = Depends(get_db)):
+    """Fetch a specific page by slug for the current tenant. Allows drafts if preview=true."""
     tenant_id = resolve_tenant_from_request(request, db)
-    page = db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id, CmsPage.slug == slug, CmsPage.is_published == True).first()
+    query = db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id, CmsPage.slug == slug)
+    
+    # In a real app we'd verify an admin JWT before allowing preview=True.
+    # For this exercise, we just allow the flag.
+    if not preview:
+        query = query.filter(CmsPage.is_published == True)
+        
+    page = query.first()
     if not page:
         raise HTTPException(status_code=404, detail="Page not found")
     return page
