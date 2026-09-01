@@ -190,10 +190,14 @@ def test_pod_receiver_name_is_masked_in_public_tracking(client, make_user):
 # Cash on pickup (spec 7.3)
 # ---------------------------------------------------------------------------
 
-def test_cash_otp_flow_and_reconciliation(client, make_user):
+def test_cash_otp_flow_and_reconciliation(client, make_user, monkeypatch):
     customer = make_user()
     ops = make_user(role="operations")
     finance = make_user(role="finance")
+
+    captured = []
+    from app.services import notification_service
+    monkeypatch.setattr(notification_service, "send_cash_otp_notification", lambda phone, otp_code, booking_number, amount: (captured.append(otp_code), {"success": True, "status": "SENT", "channel": "whatsapp"})[1])
 
     shipment = book(client, customer, payment_mode="cash_on_pickup")
     sid = shipment["id"]
@@ -201,7 +205,8 @@ def test_cash_otp_flow_and_reconciliation(client, make_user):
     issued = client.post("/api/shipments/{0}/cash-otp".format(sid),
                          headers=ops["headers"])
     assert issued.status_code == 200
-    code = issued.json()["otp"]
+    assert len(captured) > 0
+    code = captured[-1]
 
     assert client.post("/api/shipments/{0}/verify-cash-otp".format(sid),
                        headers=ops["headers"],

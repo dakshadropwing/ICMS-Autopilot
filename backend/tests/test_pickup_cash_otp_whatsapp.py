@@ -384,6 +384,10 @@ def test_2factor_sms_endpoint_strictly_forces_sms_channel_and_no_voice(monkeypat
         return MockResponse()
 
     monkeypatch.setattr("httpx.Client.get", mock_get)
+    # The direct-SMS path only runs when a key is configured and no template is
+    # set (a template name is what used to trigger the voice fallback route).
+    monkeypatch.setenv("TWOFACTOR_API_KEY", "abcd1234-test-key")
+    monkeypatch.delenv("TWOFACTOR_TEMPLATE_NAME", raising=False)
 
     res = notification_service.send_twofactor_sms("+919944784251", "UniEx Pickup Verification OTP: 491823.")
     assert res["success"] is True

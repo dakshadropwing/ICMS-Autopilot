@@ -25,6 +25,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.shipment import Shipment
+from app.models.wallet import WalletTransaction
+from app.services import wallet_service
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +145,132 @@ def create_order(shipment_id: int, db: Session, customer_id: int) -> dict:
             "booking_number": shipment.booking_number,
             "mock": True,
         }
+
+
+# ---------------------------------------------------------------------------
+# Wallet top-up (Razorpay-backed)
+# ---------------------------------------------------------------------------
+
+def create_wallet_topup_order(amount: float, db: Session, customer_id: int) -> dict:
+    """Create a Razorpay order to top up the customer's wallet by `amount` (INR).
+
+    Unlike shipment orders this is not tied to a shipment; the order id is the
+    reference the wallet is later credited against (idempotently) on verify.
+    """
+    _require_configured()
+
+    if amount is None or amount <= 0:
+        raise HTTPException(status_code=400, detail="Top-up amount must be positive.")
+    if amount < 1:
+        raise HTTPException(status_code=400, detail="Minimum top-up is ₹1.")
+
+    amount_paise = int(round(amount * 100))
+
+    if MOCK_MODE:
+        mock_order_id = f"mock_wtopup_{uuid.uuid4().hex[:12]}"
+        return {
+            "order_id": mock_order_id,
+            "amount": amount_paise,
+            "currency": "INR",
+            "key_id": "mock_key",
+            "mock": True,
+        }
+
+    try:
+        client = _client()
+        order = client.order.create({
+            "amount": amount_paise,
+            "currency": "INR",
+            "receipt": f"WTOPUP-{customer_id}-{uuid.uuid4().hex[:8]}",
+            "notes": {
+                "purpose": "wallet_topup",
+                "user_id": str(customer_id),
+            },
+        })
+        return {
+            "order_id": order["id"],
+            "amount": order["amount"],
+            "currency": order["currency"],
+            "key_id": settings.RAZORPAY_KEY_ID,
+            "mock": False,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:  # pragma: no cover - network/SDK failure path
+        logger.warning("Razorpay wallet-topup order create failed (%s).", e)
+        raise HTTPException(status_code=502, detail="Could not reach the payment gateway.")
+
+
+def verify_wallet_topup(
+    razorpay_order_id: str,
+    razorpay_payment_id: str,
+    razorpay_signature: str,
+    db: Session,
+    customer_id: int,
+    amount_hint: float | None = None,
+) -> WalletTransaction:
+    """Verify a wallet top-up payment and credit the wallet — idempotently.
+
+    The credited amount is authoritative from Razorpay in live mode (fetched
+    from the order), never trusted from the client. `amount_hint` is only used
+    in MOCK mode where no real order exists.
+    """
+    _require_configured()
+
+    if not razorpay_order_id:
+        raise HTTPException(status_code=400, detail="Missing order id.")
+
+    # Idempotency: never credit the same order twice, even on retries.
+    existing = (
+        db.query(WalletTransaction)
+        .filter(
+            WalletTransaction.user_id == customer_id,
+            WalletTransaction.reference_id == razorpay_order_id,
+        )
+        .first()
+    )
+    if existing:
+        return existing
+
+    if MOCK_MODE:
+        if amount_hint is None or amount_hint <= 0:
+            raise HTTPException(status_code=400, detail="Invalid top-up amount.")
+        credit_amount = round(float(amount_hint), 2)
+    else:
+        # Verify signature: HMAC-SHA256(order_id|payment_id, secret)
+        body = f"{razorpay_order_id}|{razorpay_payment_id}"
+        expected_sig = hmac.new(
+            RAZORPAY_KEY_SECRET.encode(),
+            body.encode(),
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(expected_sig, razorpay_signature or ""):
+            raise HTTPException(status_code=400, detail="Invalid payment signature")
+
+        # Authoritative amount comes from the order, not the client.
+        try:
+            order = _client().order.fetch(razorpay_order_id)
+        except Exception as e:  # pragma: no cover - network/SDK failure path
+            logger.warning("Razorpay order fetch failed (%s).", e)
+            raise HTTPException(status_code=502, detail="Could not verify the payment.")
+
+        if (order.get("notes") or {}).get("purpose") != "wallet_topup":
+            raise HTTPException(status_code=400, detail="Order is not a wallet top-up.")
+        if str((order.get("notes") or {}).get("user_id")) != str(customer_id):
+            raise HTTPException(status_code=403, detail="Top-up order does not belong to you.")
+        if order.get("status") not in ("paid", "attempted"):
+            raise HTTPException(status_code=400, detail="Payment not completed.")
+
+        credit_amount = round(int(order["amount"]) / 100.0, 2)
+
+    return wallet_service.credit_wallet(
+        db,
+        user_id=customer_id,
+        amount=credit_amount,
+        transaction_type="credit",
+        reference_id=razorpay_order_id,
+        description=f"Wallet top-up of ₹{credit_amount:,.2f} (Razorpay)",
+    )
 
 
 def verify_and_capture(
