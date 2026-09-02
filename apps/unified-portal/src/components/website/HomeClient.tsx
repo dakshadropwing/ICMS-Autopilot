@@ -301,7 +301,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         {/* Background Real-World Unsplash Logistics Imagery */}
         <div className="absolute inset-0 z-0">
           <Image
-            src="{heroData?.image_url || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&q=85&auto=format&fit=crop"}"
+            src={heroData?.image_url || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&q=85&auto=format&fit=crop"}
             alt="Global Air Cargo Logistics Hub"
             fill
             className="object-cover object-center opacity-30 scale-105"

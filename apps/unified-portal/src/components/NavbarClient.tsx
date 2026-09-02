@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
 import { useState } from "react";
 import Logo from "./Logo";
+import { useTenantConfig } from "@/contexts/TenantConfigContext";
 
 const NAV_LINKS = [
   { href: '/',          label: 'Home' },

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
+import { headers } from "next/headers";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
+import AppLayout from "@/components/AppLayout";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -35,7 +37,9 @@ export default function RootLayout({
         style={{ fontFamily: "var(--font-inter), 'Inter', system-ui, sans-serif" }}
       >
         <AuthProvider>
-          {children}
+          <AppLayout>
+            {children}
+          </AppLayout>
         </AuthProvider>
       </body>
     </html>

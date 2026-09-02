@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { TenantProvider } from '@/contexts/TenantContext';
+import AppLayout from '@/components/AppLayout';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -11,7 +12,7 @@ import { getTenantConfig } from '@uniex/tenant-config';
 import { headers } from 'next/headers';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const host = headers().get('host') || undefined;
+  const host = (await headers()).get('host') || undefined;
   const config = await getTenantConfig(host);
   return {
     title: config ? `Admin | ${config.branding.name}` : 'Admin Portal',
@@ -32,7 +33,9 @@ export default function RootLayout({
       <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans`}>
         <AuthProvider>
           <TenantProvider>
-            {children}
+            <AppLayout>
+              {children}
+            </AppLayout>
           </TenantProvider>
         </AuthProvider>
       </body>
