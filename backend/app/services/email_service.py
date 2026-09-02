@@ -176,3 +176,85 @@ def send_status_update(
         _send(to_email, subject, html, text)
     except Exception:
         traceback.print_exc()
+
+
+def send_otp(to_email: str, code: str) -> None:
+    """Send an email OTP verification code to the user."""
+    if not settings.EMAIL_ENABLED:
+        return
+
+    subject = f"Your UniEx verification code: {code}"
+
+    html = f"""<!DOCTYPE html>
+<html>{_BASE_STYLE}
+<body><div class="wrap">
+  <div class="header">
+    <h1>UniEx — Email Verification</h1>
+  </div>
+  <div class="body">
+    <p>Use the code below to verify your email address.</p>
+    <div style="text-align:center;margin:32px 0;">
+      <span style="font-size:36px;font-weight:700;letter-spacing:8px;color:#2C6E35;">{code}</span>
+    </div>
+    <p style="color:#777;font-size:13px;">This code expires in <strong>5 minutes</strong>. Do not share it with anyone.</p>
+  </div>
+  <div class="footer">UniEx International Shipping · support@uniex.in</div>
+</div></body></html>"""
+
+    text = (
+        f"Your UniEx verification code is: {code}\n\n"
+        f"This code expires in 5 minutes. Do not share it with anyone.\n"
+    )
+
+    try:
+        _send(to_email, subject, html, text)
+    except Exception:
+        traceback.print_exc()
+
+
+def send_payment_confirmation(
+    to_email: str,
+    customer_name: str,
+    booking_number: str,
+    payment_id: str,
+    amount: float,
+) -> None:
+    """Send payment receipt email to the customer."""
+    if not settings.EMAIL_ENABLED:
+        return
+
+    amount_str = f"₹{amount:,.2f}"
+    subject = f"Payment Confirmed — {booking_number} | UniEx"
+
+    html = f"""<!DOCTYPE html>
+<html>{_BASE_STYLE}
+<body><div class="wrap">
+  <div class="header">
+    <h1>UniEx — Payment Received 💳</h1>
+  </div>
+  <div class="body">
+    <p>Hi <strong>{customer_name}</strong>,</p>
+    <p>We've received your payment. Here are the details:</p>
+    <div class="info-row"><span class="label">Booking Number</span><span class="value">{booking_number}</span></div>
+    <div class="info-row"><span class="label">Payment ID</span><span class="value">{payment_id}</span></div>
+    <div class="info-row"><span class="label">Amount Paid</span><span class="value">{amount_str}</span></div>
+    <div class="info-row"><span class="label">Status</span><span class="value"><span class="badge">Paid ✓</span></span></div>
+    <p>Your shipment will be picked up shortly.</p>
+    <a class="btn" href="https://uniex.santhoshv.xyz/dashboard">Track Shipment</a>
+  </div>
+  <div class="footer">UniEx International Shipping · support@uniex.in</div>
+</div></body></html>"""
+
+    text = (
+        f"Payment Confirmed — {booking_number}\n\n"
+        f"Hi {customer_name},\n\n"
+        f"Payment of {amount_str} received.\n"
+        f"Payment ID: {payment_id}\n"
+        f"Booking: {booking_number}\n\n"
+        f"Track at: https://uniex.santhoshv.xyz/dashboard\n"
+    )
+
+    try:
+        _send(to_email, subject, html, text)
+    except Exception:
+        traceback.print_exc()
