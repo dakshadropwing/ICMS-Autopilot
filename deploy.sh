@@ -39,7 +39,7 @@ echo ""
 # ── Backend ────────────────────────────────────────────────────────────────────
 if $BACKEND; then
   echo "▶  Restarting backend…"
-  docker compose restart backend 2>/dev/null || docker compose up -d backend
+  docker-compose restart backend 2>/dev/null || docker-compose up -d backend
   echo "   ✓ Backend restarted"
   echo ""
 fi
@@ -47,9 +47,9 @@ fi
 # ── Portal (port 3000) ─────────────────────────────────────────────────────────
 if $PORTAL; then
   echo "▶  Building portal (unified-portal)…"
-  docker compose build portal
+  docker-compose build portal
   echo "▶  Swapping portal container…"
-  docker compose up -d --no-build portal
+  docker-compose up -d --no-build portal
   echo "   ✓ Portal live on :3000"
   echo ""
 fi
@@ -57,9 +57,9 @@ fi
 # ── Admin (port 3001) ──────────────────────────────────────────────────────────
 if $ADMIN; then
   echo "▶  Building admin panel…"
-  docker compose build admin
+  docker-compose build admin
   echo "▶  Swapping admin container…"
-  docker compose up -d --no-build admin
+  docker-compose up -d --no-build admin
   echo "   ✓ Admin live on :3001"
   echo ""
 fi
@@ -67,15 +67,15 @@ fi
 # ── Super-admin (port 3002) ────────────────────────────────────────────────────
 if $SUPERADMIN; then
   echo "▶  Building super-admin console…"
-  docker compose build super-admin
+  docker-compose build super-admin
   echo "▶  Swapping super-admin container…"
-  docker compose up -d --no-build super-admin
+  docker-compose up -d --no-build super-admin
   echo "   ✓ Super-admin live on :3002"
   echo ""
 fi
 
 echo "▶  Container status:"
-docker compose ps
+docker-compose ps
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

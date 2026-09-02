@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from app.api import admin, auth, pricing, shipments, tracking, users, operations
-from app.api import payments, documents, support, kyc, coupons, notifications
+from app.api import payments, documents, support, kyc, coupons, notifications, search
 from app.api import fulfilment
 from app.api import field
 from app.api import crm
@@ -42,3 +42,5 @@ api_router.include_router(carriers.router)
 # Customer Wallet & Staff Incentives
 api_router.include_router(wallet.router)
 api_router.include_router(incentives.router)
+# Global search
+api_router.include_router(search.router)

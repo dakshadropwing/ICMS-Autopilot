@@ -1,14 +1,16 @@
 """
-Email notification service for UniEx.
+Email notification service — UniEx.
 
-All functions are no-ops when EMAIL_ENABLED=false (the default in dev).
+Uses Python stdlib smtplib + Hostinger SMTP.
+All functions are no-ops when EMAIL_ENABLED=false.
+
 Configure via .env:
     EMAIL_ENABLED=true
-    EMAIL_HOST=smtp.gmail.com
+    EMAIL_HOST=smtp.hostinger.com
     EMAIL_PORT=587
-    EMAIL_USER=you@gmail.com
-    EMAIL_PASS=your-app-password
-    EMAIL_FROM=UniEx <noreply@uniex.in>
+    EMAIL_USER=test.fenixa@dropwinggroups.com
+    EMAIL_PASS=<password>
+    EMAIL_FROM=UniEx Shipping <test.fenixa@dropwinggroups.com>
 """
 
 import smtplib
@@ -18,57 +20,80 @@ from email.mime.text import MIMEText
 from app.core.config import settings
 
 
+# ── Low-level SMTP send ──────────────────────────────────────────────────────
+
 def _send(to: str, subject: str, html: str, text: str) -> None:
-    """Low-level SMTP send. Raises on failure — callers should catch."""
+    """Raises on failure — callers must catch."""
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"] = settings.EMAIL_FROM
-    msg["To"] = to
+    msg["From"]    = settings.EMAIL_FROM
+    msg["To"]      = to
     msg.attach(MIMEText(text, "plain"))
     msg.attach(MIMEText(html, "html"))
 
-    with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT) as smtp:
+    with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=15) as smtp:
         smtp.ehlo()
         smtp.starttls()
+        smtp.ehlo()
         smtp.login(settings.EMAIL_USER, settings.EMAIL_PASS)
-        smtp.sendmail(settings.EMAIL_FROM, to, msg.as_string())
+        smtp.sendmail(settings.EMAIL_FROM, [to], msg.as_string())
 
 
-STATUS_HUMAN = {
-    "pending": "Pending",
-    "booked": "Booking Confirmed",
-    "confirmed": "Confirmed — Pickup Scheduled",
-    "assigned": "Courier Assigned",
-    "picked_up": "Picked Up",
-    "dispatched": "Dispatched",
-    "in_transit": "In Transit",
-    "out_for_delivery": "Out for Delivery",
-    "delivered": "Delivered ✓",
-    "cancelled": "Cancelled",
-}
+# ── Shared design system ─────────────────────────────────────────────────────
 
-_BASE_STYLE = """
+_CSS = """
 <style>
-  body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; }
-  .wrap { max-width: 600px; margin: 32px auto; background: #fff; border-radius: 8px;
-          overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
-  .header { background: #2C6E35; color: #fff; padding: 28px 32px; }
-  .header h1 { margin: 0; font-size: 22px; }
-  .body { padding: 28px 32px; color: #333; line-height: 1.6; }
-  .info-row { display: flex; justify-content: space-between; padding: 10px 0;
-              border-bottom: 1px solid #eee; font-size: 14px; }
-  .info-row:last-child { border-bottom: none; }
-  .label { color: #777; }
-  .value { font-weight: 600; color: #111; }
-  .badge { display: inline-block; background: #EAF5EB; color: #2C6E35;
-           padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; }
-  .footer { background: #f9f9f9; padding: 16px 32px; font-size: 12px; color: #999;
-            text-align: center; }
-  a.btn { display: inline-block; margin-top: 20px; padding: 12px 28px; background: #2C6E35;
-          color: #fff; border-radius: 6px; text-decoration: none; font-weight: 600; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #f4f6f9; font-family: 'Helvetica Neue', Arial, sans-serif; color: #1a202c; }
+.wrap { max-width: 580px; margin: 40px auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; overflow: hidden; }
+.top-bar { background: #1d4ed8; height: 4px; }
+.header { padding: 28px 36px 20px; border-bottom: 1px solid #e2e8f0; }
+.logo { font-size: 18px; font-weight: 700; color: #1d4ed8; letter-spacing: -0.5px; }
+.logo span { color: #64748b; font-weight: 400; font-size: 13px; margin-left: 8px; }
+.body { padding: 28px 36px; }
+.greeting { font-size: 15px; color: #1a202c; margin-bottom: 16px; }
+.info-table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+.info-table tr { border-bottom: 1px solid #f1f5f9; }
+.info-table tr:last-child { border-bottom: none; }
+.info-table td { padding: 10px 0; font-size: 13px; vertical-align: top; }
+.info-table .lbl { color: #64748b; width: 40%; font-weight: 500; }
+.info-table .val { color: #0f172a; font-weight: 600; }
+.badge { display: inline-block; background: #eff6ff; color: #1d4ed8; padding: 3px 10px; border-radius: 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.badge.green { background: #f0fdf4; color: #15803d; }
+.badge.amber { background: #fffbeb; color: #92400e; }
+.badge.red   { background: #fef2f2; color: #b91c1c; }
+.cta { display: inline-block; margin-top: 20px; padding: 11px 24px; background: #1d4ed8; color: #ffffff; border-radius: 3px; text-decoration: none; font-size: 13px; font-weight: 600; }
+.note { margin-top: 16px; font-size: 12px; color: #94a3b8; line-height: 1.6; }
+.footer { padding: 16px 36px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; text-align: center; line-height: 1.6; }
+.otp-box { text-align: center; margin: 28px 0; padding: 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 3px; }
+.otp-code { font-size: 40px; font-weight: 800; letter-spacing: 12px; color: #1d4ed8; font-family: 'Courier New', monospace; }
 </style>
 """
 
+_FOOTER = """
+<div class="footer">
+  UniEx International Shipping &nbsp;·&nbsp; support@uniex.in<br>
+  This is an automated message. Please do not reply to this email.
+</div>
+"""
+
+STATUS_HUMAN = {
+    "pending":           "Pending",
+    "booked":            "Booking Confirmed",
+    "confirmed":         "Pickup Scheduled",
+    "assigned":          "Courier Assigned",
+    "picked_up":         "Picked Up",
+    "dispatched":        "Dispatched",
+    "in_transit":        "In Transit",
+    "out_for_delivery":  "Out for Delivery",
+    "delivered":         "Delivered",
+    "cancelled":         "Cancelled",
+}
+
+PORTAL_URL = "https://uniex.santhoshv.xyz"
+
+
+# ── 1. Booking confirmation ──────────────────────────────────────────────────
 
 def send_booking_confirmation(
     to_email: str,
@@ -81,56 +106,55 @@ def send_booking_confirmation(
     total_price: float | None,
     pickup_date: str | None,
 ) -> None:
-    """Send booking confirmation email to the customer."""
     if not settings.EMAIL_ENABLED:
         return
 
-    price_str = f"₹{total_price:,.2f}" if total_price else "TBD"
+    price_str   = f"₹{total_price:,.2f}" if total_price else "TBD"
     courier_str = courier_name or "To be assigned"
-    eta_str = estimated_days or "3–7 business days"
-    pickup_str = pickup_date or "To be scheduled"
+    eta_str     = estimated_days or "3–7 business days"
+    pickup_str  = pickup_date or "To be scheduled"
 
-    subject = f"Booking Confirmed — {booking_number} | UniEx"
-
-    html = f"""<!DOCTYPE html>
-<html>{_BASE_STYLE}
-<body><div class="wrap">
-  <div class="header">
-    <h1>UniEx — Booking Confirmed 🎉</h1>
-  </div>
+    subject = f"Booking Confirmed — {booking_number}"
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
   <div class="body">
-    <p>Hi <strong>{customer_name}</strong>,</p>
-    <p>Your shipment has been booked successfully. Here's a summary:</p>
-    <div class="info-row"><span class="label">Booking Number</span><span class="value">{booking_number}</span></div>
-    <div class="info-row"><span class="label">Delivering to</span><span class="value">{receiver_name}, {receiver_country}</span></div>
-    <div class="info-row"><span class="label">Courier</span><span class="value">{courier_str}</span></div>
-    <div class="info-row"><span class="label">Estimated Delivery</span><span class="value">{eta_str}</span></div>
-    <div class="info-row"><span class="label">Pickup Date</span><span class="value">{pickup_str}</span></div>
-    <div class="info-row"><span class="label">Total Amount</span><span class="value">{price_str}</span></div>
-    <p>We'll notify you as your shipment progresses.</p>
-    <a class="btn" href="https://uniex.santhoshv.xyz/dashboard">Track Shipment</a>
+    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:4px;">Your shipment has been booked successfully.</p>
+    <table class="info-table">
+      <tr><td class="lbl">Booking Number</td><td class="val">{booking_number}</td></tr>
+      <tr><td class="lbl">Delivering to</td><td class="val">{receiver_name}, {receiver_country}</td></tr>
+      <tr><td class="lbl">Courier</td><td class="val">{courier_str}</td></tr>
+      <tr><td class="lbl">Est. Delivery</td><td class="val">{eta_str}</td></tr>
+      <tr><td class="lbl">Pickup Date</td><td class="val">{pickup_str}</td></tr>
+      <tr><td class="lbl">Amount</td><td class="val">{price_str}</td></tr>
+      <tr><td class="lbl">Status</td><td class="val"><span class="badge green">Confirmed</span></td></tr>
+    </table>
+    <p style="font-size:13px;color:#475569;">We'll notify you at each stage of your shipment.</p>
+    <a class="cta" href="{PORTAL_URL}/dashboard">Track Shipment</a>
+    <p class="note">If you have questions, email us at support@uniex.in with your booking number.</p>
   </div>
-  <div class="footer">UniEx International Shipping · support@uniex.in</div>
+  {_FOOTER}
 </div></body></html>"""
 
     text = (
         f"Booking Confirmed — {booking_number}\n\n"
         f"Hi {customer_name},\n\n"
-        f"Your shipment to {receiver_name}, {receiver_country} has been booked.\n"
+        f"Your shipment has been booked.\n"
         f"Booking: {booking_number}\n"
-        f"Courier: {courier_str}\n"
-        f"ETA: {eta_str}\n"
-        f"Pickup: {pickup_str}\n"
-        f"Total: {price_str}\n\n"
-        f"Track at: https://uniex.santhoshv.xyz/dashboard\n"
+        f"To: {receiver_name}, {receiver_country}\n"
+        f"Courier: {courier_str} | ETA: {eta_str}\n"
+        f"Pickup: {pickup_str} | Amount: {price_str}\n\n"
+        f"Track at: {PORTAL_URL}/dashboard\n"
     )
-
     try:
         _send(to_email, subject, html, text)
     except Exception:
-        # Never let email failure break the booking flow
         traceback.print_exc()
 
+
+# ── 2. Status update ────────────────────────────────────────────────────────
 
 def send_status_update(
     to_email: str,
@@ -140,77 +164,78 @@ def send_status_update(
     receiver_name: str,
     receiver_country: str,
 ) -> None:
-    """Send status-change notification to the customer."""
     if not settings.EMAIL_ENABLED:
         return
 
-    human_status = STATUS_HUMAN.get(new_status, new_status.replace("_", " ").title())
-    subject = f"Shipment Update: {human_status} — {booking_number} | UniEx"
+    human = STATUS_HUMAN.get(new_status, new_status.replace("_", " ").title())
+    badge_cls = "green" if new_status == "delivered" else "amber" if new_status in ("picked_up", "in_transit", "out_for_delivery") else ""
+    subject = f"Shipment Update: {human} — {booking_number}"
 
-    html = f"""<!DOCTYPE html>
-<html>{_BASE_STYLE}
-<body><div class="wrap">
-  <div class="header">
-    <h1>UniEx — Shipment Update</h1>
-  </div>
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
   <div class="body">
-    <p>Hi <strong>{customer_name}</strong>,</p>
-    <p>There's a new update for your shipment to <strong>{receiver_name}, {receiver_country}</strong>.</p>
-    <div class="info-row"><span class="label">Booking Number</span><span class="value">{booking_number}</span></div>
-    <div class="info-row"><span class="label">Current Status</span>
-      <span class="value"><span class="badge">{human_status}</span></span></div>
-    <a class="btn" href="https://uniex.santhoshv.xyz/dashboard">View Details</a>
+    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:4px;">Your shipment status has been updated.</p>
+    <table class="info-table">
+      <tr><td class="lbl">Booking Number</td><td class="val">{booking_number}</td></tr>
+      <tr><td class="lbl">Destination</td><td class="val">{receiver_name}, {receiver_country}</td></tr>
+      <tr><td class="lbl">Current Status</td><td class="val"><span class="badge {badge_cls}">{human}</span></td></tr>
+    </table>
+    <a class="cta" href="{PORTAL_URL}/dashboard">View Shipment</a>
   </div>
-  <div class="footer">UniEx International Shipping · support@uniex.in</div>
+  {_FOOTER}
 </div></body></html>"""
 
     text = (
         f"Shipment Update — {booking_number}\n\n"
-        f"Hi {customer_name},\n\n"
-        f"Status update for your shipment to {receiver_name}, {receiver_country}:\n"
-        f"New Status: {human_status}\n\n"
-        f"Track at: https://uniex.santhoshv.xyz/dashboard\n"
+        f"Hi {customer_name},\n"
+        f"Status: {human}\n"
+        f"Destination: {receiver_name}, {receiver_country}\n\n"
+        f"Track at: {PORTAL_URL}/dashboard\n"
     )
-
     try:
         _send(to_email, subject, html, text)
     except Exception:
         traceback.print_exc()
 
 
+# ── 3. Email OTP ────────────────────────────────────────────────────────────
+
 def send_otp(to_email: str, code: str) -> None:
-    """Send an email OTP verification code to the user."""
     if not settings.EMAIL_ENABLED:
         return
 
     subject = f"Your UniEx verification code: {code}"
-
-    html = f"""<!DOCTYPE html>
-<html>{_BASE_STYLE}
-<body><div class="wrap">
-  <div class="header">
-    <h1>UniEx — Email Verification</h1>
-  </div>
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
   <div class="body">
-    <p>Use the code below to verify your email address.</p>
-    <div style="text-align:center;margin:32px 0;">
-      <span style="font-size:36px;font-weight:700;letter-spacing:8px;color:#2C6E35;">{code}</span>
+    <p class="greeting">Email Verification</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:4px;">Use the code below to verify your email address.</p>
+    <div class="otp-box">
+      <div class="otp-code">{code}</div>
     </div>
-    <p style="color:#777;font-size:13px;">This code expires in <strong>5 minutes</strong>. Do not share it with anyone.</p>
+    <p class="note">This code expires in <strong>5 minutes</strong>. Do not share it with anyone.<br>
+    If you did not request this, you can safely ignore this email.</p>
   </div>
-  <div class="footer">UniEx International Shipping · support@uniex.in</div>
+  {_FOOTER}
 </div></body></html>"""
 
     text = (
-        f"Your UniEx verification code is: {code}\n\n"
-        f"This code expires in 5 minutes. Do not share it with anyone.\n"
+        f"Your UniEx verification code: {code}\n\n"
+        f"This code expires in 5 minutes.\n"
+        f"Do not share it with anyone.\n"
     )
-
     try:
         _send(to_email, subject, html, text)
     except Exception:
         traceback.print_exc()
 
+
+# ── 4. Payment confirmation ──────────────────────────────────────────────────
 
 def send_payment_confirmation(
     to_email: str,
@@ -219,41 +244,171 @@ def send_payment_confirmation(
     payment_id: str,
     amount: float,
 ) -> None:
-    """Send payment receipt email to the customer."""
     if not settings.EMAIL_ENABLED:
         return
 
     amount_str = f"₹{amount:,.2f}"
-    subject = f"Payment Confirmed — {booking_number} | UniEx"
-
-    html = f"""<!DOCTYPE html>
-<html>{_BASE_STYLE}
-<body><div class="wrap">
-  <div class="header">
-    <h1>UniEx — Payment Received 💳</h1>
-  </div>
+    subject = f"Payment Confirmed — {booking_number}"
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
   <div class="body">
-    <p>Hi <strong>{customer_name}</strong>,</p>
-    <p>We've received your payment. Here are the details:</p>
-    <div class="info-row"><span class="label">Booking Number</span><span class="value">{booking_number}</span></div>
-    <div class="info-row"><span class="label">Payment ID</span><span class="value">{payment_id}</span></div>
-    <div class="info-row"><span class="label">Amount Paid</span><span class="value">{amount_str}</span></div>
-    <div class="info-row"><span class="label">Status</span><span class="value"><span class="badge">Paid ✓</span></span></div>
-    <p>Your shipment will be picked up shortly.</p>
-    <a class="btn" href="https://uniex.santhoshv.xyz/dashboard">Track Shipment</a>
+    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:4px;">We have received your payment successfully.</p>
+    <table class="info-table">
+      <tr><td class="lbl">Booking Number</td><td class="val">{booking_number}</td></tr>
+      <tr><td class="lbl">Payment ID</td><td class="val">{payment_id}</td></tr>
+      <tr><td class="lbl">Amount Paid</td><td class="val">{amount_str}</td></tr>
+      <tr><td class="lbl">Status</td><td class="val"><span class="badge green">Paid</span></td></tr>
+    </table>
+    <p style="font-size:13px;color:#475569;">Your shipment will be picked up shortly.</p>
+    <a class="cta" href="{PORTAL_URL}/dashboard">Track Shipment</a>
   </div>
-  <div class="footer">UniEx International Shipping · support@uniex.in</div>
+  {_FOOTER}
 </div></body></html>"""
 
     text = (
         f"Payment Confirmed — {booking_number}\n\n"
-        f"Hi {customer_name},\n\n"
-        f"Payment of {amount_str} received.\n"
-        f"Payment ID: {payment_id}\n"
-        f"Booking: {booking_number}\n\n"
-        f"Track at: https://uniex.santhoshv.xyz/dashboard\n"
+        f"Hi {customer_name},\n"
+        f"Amount: {amount_str} | Payment ID: {payment_id}\n\n"
+        f"Track at: {PORTAL_URL}/dashboard\n"
     )
+    try:
+        _send(to_email, subject, html, text)
+    except Exception:
+        traceback.print_exc()
 
+
+# ── 5. Password reset ────────────────────────────────────────────────────────
+
+def send_password_reset(to_email: str, reset_token: str, full_name: str = "") -> None:
+    """Send a password reset link. Token is a 6-char alphanumeric code."""
+    if not settings.EMAIL_ENABLED:
+        return
+
+    name_str  = full_name or "there"
+    reset_url = f"{PORTAL_URL}/reset-password?token={reset_token}&email={to_email}"
+    subject   = "Reset your UniEx password"
+
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
+  <div class="body">
+    <p class="greeting">Hi {name_str},</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:16px;">
+      We received a request to reset your password. Use the code below, or click the button.
+    </p>
+    <div class="otp-box">
+      <div style="font-size:11px;color:#64748b;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:8px;">Reset Code</div>
+      <div class="otp-code" style="font-size:32px;letter-spacing:10px;">{reset_token}</div>
+    </div>
+    <a class="cta" href="{reset_url}">Reset Password</a>
+    <p class="note">
+      This link and code expire in <strong>15 minutes</strong>.<br>
+      If you did not request a password reset, ignore this email — your account is safe.
+    </p>
+  </div>
+  {_FOOTER}
+</div></body></html>"""
+
+    text = (
+        f"Reset your UniEx password\n\n"
+        f"Hi {name_str},\n\n"
+        f"Your password reset code: {reset_token}\n"
+        f"Or visit: {reset_url}\n\n"
+        f"Expires in 15 minutes. If you did not request this, ignore this email.\n"
+    )
+    try:
+        _send(to_email, subject, html, text)
+    except Exception:
+        traceback.print_exc()
+
+
+# ── 6. Support ticket confirmation ──────────────────────────────────────────
+
+def send_support_ticket_created(
+    to_email: str,
+    customer_name: str,
+    ticket_number: str,
+    subject_line: str,
+    priority: str,
+) -> None:
+    if not settings.EMAIL_ENABLED:
+        return
+
+    priority_cls = "red" if priority == "critical" else "amber" if priority == "high" else ""
+    subject = f"Support Ticket Created — {ticket_number}"
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
+  <div class="body">
+    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:4px;">Your support request has been received.</p>
+    <table class="info-table">
+      <tr><td class="lbl">Ticket Number</td><td class="val">{ticket_number}</td></tr>
+      <tr><td class="lbl">Subject</td><td class="val">{subject_line}</td></tr>
+      <tr><td class="lbl">Priority</td><td class="val"><span class="badge {priority_cls}">{priority.title()}</span></td></tr>
+      <tr><td class="lbl">Status</td><td class="val"><span class="badge">Open</span></td></tr>
+    </table>
+    <p style="font-size:13px;color:#475569;">
+      Our team will respond within 24 hours for standard tickets, 4 hours for high/critical.
+    </p>
+    <a class="cta" href="{PORTAL_URL}/dashboard/support">View Ticket</a>
+  </div>
+  {_FOOTER}
+</div></body></html>"""
+
+    text = (
+        f"Support Ticket — {ticket_number}\n\n"
+        f"Hi {customer_name},\n"
+        f"Ticket: {ticket_number} | Subject: {subject_line} | Priority: {priority}\n\n"
+        f"View at: {PORTAL_URL}/dashboard/support\n"
+    )
+    try:
+        _send(to_email, subject, html, text)
+    except Exception:
+        traceback.print_exc()
+
+
+# ── 7. Staff reply on support ticket ────────────────────────────────────────
+
+def send_support_reply_notification(
+    to_email: str,
+    customer_name: str,
+    ticket_number: str,
+    reply_preview: str,
+) -> None:
+    if not settings.EMAIL_ENABLED:
+        return
+
+    preview = reply_preview[:200] + ("..." if len(reply_preview) > 200 else "")
+    subject = f"New reply on your ticket {ticket_number}"
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar"></div>
+  <div class="header"><div class="logo">UniEx <span>International Shipping</span></div></div>
+  <div class="body">
+    <p class="greeting">Hi <strong>{customer_name}</strong>,</p>
+    <p style="font-size:13px;color:#475569;margin-bottom:12px;">
+      Our support team has replied to your ticket <strong>{ticket_number}</strong>.
+    </p>
+    <div style="background:#f8fafc;border-left:3px solid #1d4ed8;padding:12px 16px;border-radius:2px;font-size:13px;color:#374151;line-height:1.6;">
+      {preview}
+    </div>
+    <a class="cta" href="{PORTAL_URL}/dashboard/support">View Full Reply</a>
+  </div>
+  {_FOOTER}
+</div></body></html>"""
+
+    text = (
+        f"New reply on ticket {ticket_number}\n\n"
+        f"Hi {customer_name},\n"
+        f"{preview}\n\n"
+        f"View at: {PORTAL_URL}/dashboard/support\n"
+    )
     try:
         _send(to_email, subject, html, text)
     except Exception:

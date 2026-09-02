@@ -19,6 +19,8 @@ from app.carriers.skynet import SkynetAdapter
 from app.carriers.test_carrier import TestCarrierAdapter
 from app.carriers.ups import UPSAdapter
 from app.carriers.shiprocket import ShiprocketAdapter
+from app.carriers.dtdc import DTDCAdapter
+from app.carriers.bluedart import BlueDartAdapter
 
 logger = logging.getLogger("icms.carrier.registry")
 
@@ -41,6 +43,8 @@ class CarrierRegistry:
             SkynetAdapter(),
             TestCarrierAdapter(),
             ShiprocketAdapter(),
+            DTDCAdapter(),
+            BlueDartAdapter(),
         ]
         for adapter in defaults:
             self.register(adapter)

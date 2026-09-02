@@ -1,307 +1,474 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Save, Plus, Trash2, Edit, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/apiFetch';
 
+type CMSSection = {
+  id: number;
+  section_type: string;
+  sort_order: number;
+  is_visible: boolean;
+  content_json: Record<string, unknown>;
+};
+
+type CMSPage = {
+  id: number;
+  slug: string;
+  title: string;
+  is_published: boolean;
+  sections: CMSSection[];
+};
+
+const SECTION_TYPES = [
+  { key: 'hero',         label: 'Hero Banner' },
+  { key: 'services',     label: 'Services List' },
+  { key: 'countries',    label: 'Countries / Hubs' },
+  { key: 'faq',          label: 'FAQ List' },
+  { key: 'testimonials', label: 'Testimonials' },
+];
+
 export default function CmsAdminPage() {
-  const [page, setPage] = useState<any>(null);
-  const [sections, setSections] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [activeSection, setActiveSection] = useState<any>(null);
+  const [page, setPage]       = useState<CMSPage | null>(null);
+  const [sections, setSections] = useState<CMSSection[]>([]);
+  const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState('');
+  const [activeSection, setActiveSection] = useState<CMSSection | null>(null);
+  const [saving, setSaving]     = useState(false);
+  const [saveMsg, setSaveMsg]   = useState('');
+  const [addOpen, setAddOpen]   = useState(false);
+  const [toggling, setToggling] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = useCallback(async () => {
+    setLoading(true); setError('');
     try {
-      // Fetch all pages
-      const pages = await apiFetch<any[]>('/api/cms/pages');
-      let homePage = pages.find((p: any) => p.slug === 'home');
-      
-      // Auto-create home page if it doesn't exist
-      if (!homePage) {
-        homePage = await apiFetch<any>('/api/cms/pages', {
+      const pages = await apiFetch<CMSPage[]>('/api/cms/pages');
+      let home = pages.find(p => p.slug === 'home');
+      if (!home) {
+        home = await apiFetch<CMSPage>('/api/cms/pages', {
           method: 'POST',
-          body: JSON.stringify({ slug: 'home', title: 'Homepage', is_published: true })
+          body: JSON.stringify({ slug: 'home', title: 'Homepage', is_published: false }),
         });
       }
-      setPage(homePage);
-      
-      // Assume backend returns sections in homePage
-      setSections(homePage.sections || []);
-    } catch (e) {
-      console.error(e);
+      setPage(home);
+      setSections((home.sections || []).sort((a, b) => a.sort_order - b.sort_order));
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load CMS data');
     } finally {
       setLoading(false);
     }
-  };
-  
+  }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
   const handleTogglePublish = async () => {
-    if (!page) return;
+    if (!page || toggling) return;
+    setToggling(true);
     try {
-      const updated = await apiFetch<any>(`/api/cms/pages/${page.id}`, {
+      const updated = await apiFetch<CMSPage>(`/api/cms/pages/${page.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ is_published: !page.is_published })
+        body: JSON.stringify({ is_published: !page.is_published }),
       });
       setPage(updated);
-    } catch (e) {
-      console.error(e);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to toggle publish state');
+    } finally {
+      setToggling(false);
     }
   };
 
   const handleCreateSection = async (type: string) => {
     if (!page) return;
+    setAddOpen(false);
     try {
-      const newSection = await apiFetch<any>(`/api/cms/pages/${page.id}/sections`, {
+      const newSec = await apiFetch<CMSSection>(`/api/cms/pages/${page.id}/sections`, {
         method: 'POST',
-        body: JSON.stringify({ section_type: type, content_json: {}, sort_order: sections.length })
+        body: JSON.stringify({ section_type: type, content_json: {}, sort_order: sections.length }),
       });
-      setSections([...sections, newSection]);
-      setActiveSection(newSection);
-    } catch (e) {
-      console.error(e);
+      setSections(prev => [...prev, newSec]);
+      setActiveSection(newSec);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to create section');
     }
   };
 
-  const handleUpdateSection = async (sectionId: number, content_json: any) => {
-    setSaving(true);
+  const handleSaveSection = async (sectionId: number, content_json: Record<string, unknown>) => {
+    setSaving(true); setSaveMsg('');
     try {
-      const updated = await apiFetch<any>(`/api/cms/sections/${sectionId}`, {
+      const updated = await apiFetch<CMSSection>(`/api/cms/sections/${sectionId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ content_json })
+        body: JSON.stringify({ content_json }),
       });
-      setSections(sections.map(s => s.id === sectionId ? updated : s));
+      setSections(prev => prev.map(s => s.id === sectionId ? updated : s));
       setActiveSection(updated);
-      alert('Saved successfully!');
-    } catch (e) {
-      console.error(e);
+      setSaveMsg('Saved');
+      setTimeout(() => setSaveMsg(''), 2000);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to save section');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteSection = async (sectionId: number) => {
-    if (!confirm('Are you sure?')) return;
+    if (!confirm('Delete this section?')) return;
     try {
       await apiFetch(`/api/cms/sections/${sectionId}`, { method: 'DELETE' });
-      setSections(sections.filter(s => s.id !== sectionId));
+      setSections(prev => prev.filter(s => s.id !== sectionId));
       if (activeSection?.id === sectionId) setActiveSection(null);
-    } catch (e) {
-      console.error(e);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to delete section');
     }
   };
 
-  if (loading) return <div className="p-8 text-center text-gray-500">Loading CMS...</div>;
+  const handleMoveSection = async (sectionId: number, direction: 'up' | 'down') => {
+    const idx = sections.findIndex(s => s.id === sectionId);
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= sections.length) return;
+    const reordered = [...sections];
+    [reordered[idx], reordered[targetIdx]] = [reordered[targetIdx], reordered[idx]];
+    reordered.forEach((s, i) => { s.sort_order = i; });
+    setSections(reordered);
+    // Persist new sort_order for both swapped sections
+    await Promise.all([
+      apiFetch(`/api/cms/sections/${reordered[idx].id}`, { method: 'PATCH', body: JSON.stringify({ sort_order: idx }) }),
+      apiFetch(`/api/cms/sections/${reordered[targetIdx].id}`, { method: 'PATCH', body: JSON.stringify({ sort_order: targetIdx }) }),
+    ]).catch(() => {});
+  };
+
+  if (loading) {
+    return (
+      <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+          style={{ animation: 'spin 0.7s linear infinite', display: 'block', margin: '0 auto 0.5rem' }}>
+          <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+        </svg>
+        Loading CMS editor...
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div style={{ padding: '1.5rem', maxWidth: 1100 }}>
+      {/* Page header */}
+      <div className="page-header" style={{ marginBottom: '1.25rem' }}>
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Homepage Editor</h2>
-          <p className="text-xs text-gray-500 mt-1">Manage the content of your public homepage. Changes here will appear on your white-label portal.</p>
+          <h1 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
+            Homepage Editor
+          </h1>
+          <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+            Edit sections of your white-label portal homepage. Changes are live immediately when published.
+          </p>
         </div>
-        
-        <div className="flex items-center gap-3">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
           {page && (
             <button
               onClick={handleTogglePublish}
-              className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 ${page.is_published ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}
+              disabled={toggling}
+              style={{
+                padding: '0.375rem 0.875rem',
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                border: '1px solid',
+                borderRadius: '2px',
+                cursor: toggling ? 'not-allowed' : 'pointer',
+                background: page.is_published ? '#dcfce7' : '#fef3c7',
+                color: page.is_published ? '#15803d' : '#92400e',
+                borderColor: page.is_published ? '#bbf7d0' : '#fde68a',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.375rem',
+              }}
             >
-              {page.is_published ? <Eye size={16} /> : <EyeOff size={16} />}
-              {page.is_published ? 'Published (Live)' : 'Draft (Hidden)'}
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: page.is_published ? '#16a34a' : '#d97706', display: 'inline-block' }} />
+              {page.is_published ? 'Live' : 'Draft'}
             </button>
           )}
-          <div className="relative group">
-            <button className="bg-[#2C6E35] text-white px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 hover:bg-[#1A4A22]">
-              <Plus size={16} /> Add Section
+
+          {/* Add section dropdown */}
+          <div style={{ position: 'relative' }}>
+            <button
+              onClick={() => setAddOpen(v => !v)}
+              className="btn-primary"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Add Section
             </button>
-            <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-100 rounded-xl shadow-xl hidden group-hover:block z-10 overflow-hidden">
-              <button onClick={() => handleCreateSection('hero')} className="w-full text-left px-4 py-3 text-sm hover:bg-gray-50 border-b border-gray-50">Hero Banner</button>
-              <button onClick={() => handleCreateSection('services')} className="w-full text-left px-4 py-3 text-sm hover:bg-gray-50 border-b border-gray-50">Services List</button>
-              <button onClick={() => handleCreateSection('countries')} className="w-full text-left px-4 py-3 text-sm hover:bg-gray-50 border-b border-gray-50">Countries/Hubs</button>
-              <button onClick={() => handleCreateSection('faq')} className="w-full text-left px-4 py-3 text-sm hover:bg-gray-50 border-b border-gray-50">FAQ List</button>
-              <button onClick={() => handleCreateSection('testimonials')} className="w-full text-left px-4 py-3 text-sm hover:bg-gray-50">Testimonials</button>
-            </div>
+            {addOpen && (
+              <div style={{
+                position: 'absolute', right: 0, top: 'calc(100% + 4px)',
+                background: 'white', border: '1px solid var(--border-default)',
+                borderRadius: '3px', boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
+                zIndex: 50, minWidth: 170,
+              }}>
+                {SECTION_TYPES.map(t => (
+                  <button key={t.key} onClick={() => handleCreateSection(t.key)}
+                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '0.5625rem 0.875rem', fontSize: '0.8125rem', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid #f3f4f6', color: 'var(--text-primary)' }}
+                    onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = '#f9fafb')}
+                    onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = 'transparent')}
+                  >{t.label}</button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 space-y-3">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-gray-500 mb-4">Page Sections</h3>
+      {error && <div className="alert alert-danger" style={{ marginBottom: '1rem' }}>{error}</div>}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '1rem', alignItems: 'start' }}>
+        {/* Section list */}
+        <div>
+          <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.625rem' }}>
+            Page sections ({sections.length})
+          </div>
           {sections.length === 0 ? (
-            <div className="p-6 bg-white rounded-2xl border border-gray-100 text-center text-sm text-gray-500">
-              No sections added yet. Click Add Section to build your homepage.
+            <div className="card" style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+              No sections yet.<br/>Click Add Section.
             </div>
           ) : (
-            sections.sort((a,b)=> a.sort_order - b.sort_order).map((section, idx) => (
-              <div 
-                key={section.id} 
-                onClick={() => setActiveSection(section)}
-                className={`p-4 rounded-xl border cursor-pointer transition-all ${activeSection?.id === section.id ? 'bg-blue-50 border-blue-200 shadow-sm' : 'bg-white border-gray-100 hover:border-gray-300'} flex items-center justify-between`}
-              >
-                <div>
-                  <div className={`font-bold text-sm ${activeSection?.id === section.id ? 'text-blue-700' : 'text-gray-900'}`}>
-                    {section.section_type.charAt(0).toUpperCase() + section.section_type.slice(1)}
+            sections.map((sec, idx) => (
+              <div key={sec.id} style={{
+                background: activeSection?.id === sec.id ? '#eff6ff' : 'white',
+                border: `1px solid ${activeSection?.id === sec.id ? '#bfdbfe' : 'var(--border-default)'}`,
+                borderLeft: activeSection?.id === sec.id ? '3px solid #1d4ed8' : '1px solid var(--border-default)',
+                borderRadius: '2px',
+                padding: '0.625rem 0.75rem',
+                marginBottom: '0.375rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.375rem',
+              }} onClick={() => setActiveSection(sec)}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: activeSection?.id === sec.id ? '#1d4ed8' : 'var(--text-primary)', textTransform: 'capitalize' }}>
+                    {sec.section_type.replace(/_/g, ' ')}
                   </div>
-                  <div className="text-xs text-gray-500 mt-0.5">Section {idx + 1}</div>
+                  <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>Section {idx + 1}</div>
                 </div>
-                <button onClick={(e) => { e.stopPropagation(); handleDeleteSection(section.id); }} className="text-gray-400 hover:text-red-500 p-2"><Trash2 size={16} /></button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0 }}>
+                  <button onClick={e => { e.stopPropagation(); handleMoveSection(sec.id, 'up'); }}
+                    disabled={idx === 0}
+                    style={{ background: 'none', border: 'none', cursor: idx === 0 ? 'not-allowed' : 'pointer', color: idx === 0 ? '#d1d5db' : 'var(--text-muted)', padding: '1px' }}>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+                  </button>
+                  <button onClick={e => { e.stopPropagation(); handleMoveSection(sec.id, 'down'); }}
+                    disabled={idx === sections.length - 1}
+                    style={{ background: 'none', border: 'none', cursor: idx === sections.length - 1 ? 'not-allowed' : 'pointer', color: idx === sections.length - 1 ? '#d1d5db' : 'var(--text-muted)', padding: '1px' }}>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <button onClick={e => { e.stopPropagation(); handleDeleteSection(sec.id); }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '1px' }}
+                    onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#dc2626')}
+                    onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--text-muted)')}>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  </button>
+                </div>
               </div>
             ))
           )}
         </div>
 
-        <div className="lg:col-span-2 bg-white rounded-3xl shadow-sm border border-gray-100 p-6 min-h-[500px]">
+        {/* Section editor */}
+        <div className="card" style={{ padding: '1.25rem', minHeight: 480 }}>
           {!activeSection ? (
-            <div className="h-full flex items-center justify-center text-gray-400 flex-col gap-3">
-              <Edit size={32} />
-              <p className="text-sm">Select a section to edit its content</p>
+            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', gap: '0.5rem', minHeight: 400 }}>
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+              </svg>
+              <p style={{ fontSize: '0.875rem' }}>Select a section to edit</p>
             </div>
           ) : (
-            <SectionEditor 
-              key={activeSection.id} 
-              section={activeSection} 
-              onSave={(content) => handleUpdateSection(activeSection.id, content)} 
+            <SectionEditor
+              key={activeSection.id}
+              section={activeSection}
               saving={saving}
+              saveMsg={saveMsg}
+              onSave={data => handleSaveSection(activeSection.id, data)}
             />
           )}
         </div>
       </div>
+
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }
 
-function SectionEditor({ section, onSave, saving }: { section: any, onSave: (data: any) => void, saving: boolean }) {
-  const [data, setData] = useState<any>(section.content_json || {});
+function SectionEditor({
+  section, saving, saveMsg, onSave,
+}: {
+  section: CMSSection;
+  saving: boolean;
+  saveMsg: string;
+  onSave: (data: Record<string, unknown>) => void;
+}) {
+  const [data, setData] = useState<Record<string, unknown>>(section.content_json || {});
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSave(data);
+  const set = (k: string, v: unknown) => setData(d => ({ ...d, [k]: v }));
+
+  const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); onSave(data); };
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%', border: '1px solid var(--border-default)', borderRadius: '3px',
+    padding: '0.5rem 0.75rem', fontSize: '0.875rem', color: 'var(--text-primary)',
+    outline: 'none', boxSizing: 'border-box', background: '#fff',
   };
-
-  const updateField = (field: string, value: any) => {
-    setData({ ...data, [field]: value });
+  const labelStyle: React.CSSProperties = {
+    display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)',
+    letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.375rem',
   };
 
   return (
-    <form onSubmit={handleSave} className="flex flex-col h-full">
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-6">
-        <h3 className="font-bold text-lg text-gray-900 capitalize">{section.section_type} Settings</h3>
-        <button type="submit" disabled={saving} className="bg-blue-600 text-white px-5 py-2 rounded-xl text-sm font-bold flex items-center gap-2 hover:bg-blue-700 disabled:opacity-50">
-          <Save size={16} /> {saving ? 'Saving...' : 'Save Changes'}
-        </button>
+    <form onSubmit={handleSubmit}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-default)', paddingBottom: '0.875rem', marginBottom: '1.25rem' }}>
+        <div>
+          <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'capitalize' }}>
+            {section.section_type.replace(/_/g, ' ')} Settings
+          </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Edit the content for this section</div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          {saveMsg && <span style={{ fontSize: '0.8125rem', color: '#15803d', fontWeight: 500 }}>{saveMsg}</span>}
+          <button type="submit" disabled={saving} className="btn-primary">
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+        </div>
       </div>
-      
-      <div className="flex-1 overflow-y-auto pr-2 space-y-6">
-        {section.section_type === 'hero' && (
-          <>
+
+      {/* ── HERO ─────────────────────────────────────────────────────── */}
+      {section.section_type === 'hero' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div>
+            <label style={labelStyle}>Headline</label>
+            <input style={inputStyle} type="text" value={(data.title as string) || ''} onChange={e => set('title', e.target.value)} placeholder="Fast & Reliable International Shipping" />
+          </div>
+          <div>
+            <label style={labelStyle}>Subtitle</label>
+            <textarea style={{ ...inputStyle, resize: 'vertical' }} rows={3} value={(data.subtitle as string) || ''} onChange={e => set('subtitle', e.target.value)} placeholder="Powering seamless deliveries to 150+ countries..." />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div>
-              <label className="block text-xs font-bold text-gray-600 uppercase mb-2">Headline</label>
-              <input type="text" value={data.title || ''} onChange={e => updateField('title', e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm font-semibold" placeholder="e.g. Fast & Reliable" />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-600 uppercase mb-2">Subtitle</label>
-              <textarea value={data.subtitle || ''} onChange={e => updateField('subtitle', e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm" rows={3} placeholder="e.g. Powering seamless deliveries..." />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-2">Primary CTA Text</label>
-                <input type="text" value={data.cta_text || ''} onChange={e => updateField('cta_text', e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm font-semibold" placeholder="e.g. Ship Now" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-2">Primary CTA Link</label>
-                <input type="text" value={data.cta_link || ''} onChange={e => updateField('cta_link', e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm" placeholder="e.g. /booking" />
-              </div>
+              <label style={labelStyle}>Primary CTA Text</label>
+              <input style={inputStyle} type="text" value={(data.cta_text as string) || ''} onChange={e => set('cta_text', e.target.value)} placeholder="Ship Now" />
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-600 uppercase mb-2">Hero Background Image URL (Media Library)</label>
-              <div className="flex gap-2">
-                <input type="text" value={data.image_url || ''} onChange={e => updateField('image_url', e.target.value)} className="flex-1 border-2 border-gray-200 rounded-xl px-4 py-3 text-sm" placeholder="/images/hero.jpg" />
-                <button type="button" className="px-4 py-3 bg-gray-100 text-gray-600 text-sm font-bold rounded-xl whitespace-nowrap">Browse Media</button>
-              </div>
+              <label style={labelStyle}>Primary CTA Link</label>
+              <input style={inputStyle} type="text" value={(data.cta_link as string) || ''} onChange={e => set('cta_link', e.target.value)} placeholder="/book" />
             </div>
-          </>
-        )}
-        
-        {(section.section_type === 'services' || section.section_type === 'countries' || section.section_type === 'faq' || section.section_type === 'testimonials') && (
-          <GenericListEditor data={data} updateField={updateField} type={section.section_type} />
-        )}
-      </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div>
+              <label style={labelStyle}>Secondary CTA Text</label>
+              <input style={inputStyle} type="text" value={(data.secondary_cta_text as string) || ''} onChange={e => set('secondary_cta_text', e.target.value)} placeholder="Track Shipment" />
+            </div>
+            <div>
+              <label style={labelStyle}>Secondary CTA Link</label>
+              <input style={inputStyle} type="text" value={(data.secondary_cta_link as string) || ''} onChange={e => set('secondary_cta_link', e.target.value)} placeholder="/track" />
+            </div>
+          </div>
+          <div>
+            <label style={labelStyle}>Background Image URL</label>
+            <input style={inputStyle} type="text" value={(data.image_url as string) || ''} onChange={e => set('image_url', e.target.value)} placeholder="/images/hero-bg.jpg or a CDN URL" />
+          </div>
+        </div>
+      )}
+
+      {/* ── GENERIC LIST (services, countries, faq, testimonials) ────── */}
+      {['services', 'countries', 'faq', 'testimonials'].includes(section.section_type) && (
+        <GenericListEditor data={data} set={set} type={section.section_type} inputStyle={inputStyle} labelStyle={labelStyle} />
+      )}
     </form>
   );
 }
 
-function GenericListEditor({ data, updateField, type }: { data: any, updateField: any, type: string }) {
-  const items = data.items || [];
-  
-  const addItem = () => {
-    updateField('items', [...items, {}]);
+function GenericListEditor({
+  data, set, type, inputStyle, labelStyle,
+}: {
+  data: Record<string, unknown>;
+  set: (k: string, v: unknown) => void;
+  type: string;
+  inputStyle: React.CSSProperties;
+  labelStyle: React.CSSProperties;
+}) {
+  const items = (data.items as Record<string, unknown>[]) || [];
+
+  const addItem = () => set('items', [...items, {}]);
+  const removeItem = (idx: number) => set('items', items.filter((_, i) => i !== idx));
+  const updateItem = (idx: number, field: string, value: unknown) => {
+    const next = items.map((item, i) => i === idx ? { ...item, [field]: value } : item);
+    set('items', next);
   };
-  
-  const removeItem = (idx: number) => {
-    const newItems = [...items];
-    newItems.splice(idx, 1);
-    updateField('items', newItems);
-  };
-  
-  const updateItem = (idx: number, field: string, value: any) => {
-    const newItems = [...items];
-    newItems[idx] = { ...newItems[idx], [field]: value };
-    updateField('items', newItems);
-  };
-  
+
   return (
-    <div>
-      <div className="mb-4">
-        <label className="block text-xs font-bold text-gray-600 uppercase mb-2">Section Title (Optional)</label>
-        <input type="text" value={data.title || ''} onChange={e => updateField('title', e.target.value)} className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm font-semibold" placeholder={`e.g. Our ${type}`} />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div>
+        <label style={labelStyle}>Section Title</label>
+        <input style={inputStyle} type="text" value={(data.title as string) || ''} onChange={e => set('title', e.target.value)} placeholder={`e.g. Our ${type.charAt(0).toUpperCase() + type.slice(1)}`} />
       </div>
-      
-      <div className="flex items-center justify-between mb-4 mt-8">
-        <h4 className="font-bold text-gray-900">{type.charAt(0).toUpperCase() + type.slice(1)} Items ({items.length})</h4>
-        <button type="button" onClick={addItem} className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg flex items-center gap-1 hover:bg-blue-100">
-          <Plus size={14} /> Add Item
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.25rem' }}>
+        <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)' }}>Items ({items.length})</span>
+        <button type="button" onClick={addItem} className="btn-outline" style={{ fontSize: '0.75rem', padding: '0.25rem 0.625rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add item
         </button>
       </div>
-      
-      <div className="space-y-4">
-        {items.map((item: any, idx: number) => (
-          <div key={idx} className="p-4 border border-gray-200 rounded-2xl bg-gray-50 relative group">
-            <button type="button" onClick={() => removeItem(idx)} className="absolute -right-2 -top-2 bg-red-100 text-red-600 p-1.5 rounded-full shadow-sm hidden group-hover:block hover:bg-red-200">
-              <Trash2 size={14} />
+
+      {items.length === 0 && (
+        <div style={{ padding: '1rem', background: '#f9fafb', border: '1px dashed var(--border-default)', borderRadius: '3px', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+          No items yet — click Add item to get started.
+        </div>
+      )}
+
+      {items.map((item, idx) => (
+        <div key={idx} style={{ border: '1px solid var(--border-default)', borderRadius: '3px', padding: '0.875rem', background: '#fafafa', position: 'relative' }}>
+          <div style={{ position: 'absolute', top: '0.5rem', right: '0.5rem' }}>
+            <button type="button" onClick={() => removeItem(idx)}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 2 }}
+              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#dc2626')}
+              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--text-muted)')}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
-            
-            {type === 'faq' ? (
-              <div className="space-y-3">
-                <input type="text" value={item.question || ''} onChange={e => updateItem(idx, 'question', e.target.value)} placeholder="Question" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold" />
-                <textarea value={item.answer || ''} onChange={e => updateItem(idx, 'answer', e.target.value)} placeholder="Answer" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" rows={2} />
-              </div>
-            ) : type === 'countries' ? (
-              <div className="grid grid-cols-2 gap-3">
-                <input type="text" value={item.name || ''} onChange={e => updateItem(idx, 'name', e.target.value)} placeholder="Country Name (e.g. USA)" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold" />
-                <input type="text" value={item.flag_url || ''} onChange={e => updateItem(idx, 'flag_url', e.target.value)} placeholder="Flag Icon URL" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-              </div>
-            ) : type === 'testimonials' ? (
-              <div className="space-y-3">
-                 <input type="text" value={item.author || ''} onChange={e => updateItem(idx, 'author', e.target.value)} placeholder="Author Name" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold" />
-                 <input type="text" value={item.role || ''} onChange={e => updateItem(idx, 'role', e.target.value)} placeholder="Author Role / Company" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-                 <textarea value={item.text || ''} onChange={e => updateItem(idx, 'text', e.target.value)} placeholder="Testimonial Quote" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" rows={3} />
-               </div>
-            ) : (
-               <div className="space-y-3">
-                 <input type="text" value={item.title || ''} onChange={e => updateItem(idx, 'title', e.target.value)} placeholder="Service Title" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold" />
-                 <textarea value={item.description || ''} onChange={e => updateItem(idx, 'description', e.target.value)} placeholder="Description" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" rows={2} />
-                 <input type="text" value={item.icon || ''} onChange={e => updateItem(idx, 'icon', e.target.value)} placeholder="Icon Name or URL" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-               </div>
-            )}
           </div>
-        ))}
-      </div>
+          <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.625rem' }}>
+            Item {idx + 1}
+          </div>
+
+          {type === 'faq' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <input style={inputStyle} type="text" value={(item.question as string) || ''} onChange={e => updateItem(idx, 'question', e.target.value)} placeholder="Question" />
+              <textarea style={{ ...inputStyle, resize: 'vertical' }} rows={2} value={(item.answer as string) || ''} onChange={e => updateItem(idx, 'answer', e.target.value)} placeholder="Answer" />
+            </div>
+          )}
+
+          {type === 'countries' && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+              <input style={inputStyle} type="text" value={(item.name as string) || ''} onChange={e => updateItem(idx, 'name', e.target.value)} placeholder="Country (e.g. USA)" />
+              <input style={inputStyle} type="text" value={(item.flag_url as string) || ''} onChange={e => updateItem(idx, 'flag_url', e.target.value)} placeholder="Flag icon URL" />
+            </div>
+          )}
+
+          {type === 'testimonials' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                <input style={inputStyle} type="text" value={(item.author as string) || ''} onChange={e => updateItem(idx, 'author', e.target.value)} placeholder="Author name" />
+                <input style={inputStyle} type="text" value={(item.role as string) || ''} onChange={e => updateItem(idx, 'role', e.target.value)} placeholder="Role / Company" />
+              </div>
+              <textarea style={{ ...inputStyle, resize: 'vertical' }} rows={3} value={(item.text as string) || ''} onChange={e => updateItem(idx, 'text', e.target.value)} placeholder="Testimonial quote..." />
+            </div>
+          )}
+
+          {type === 'services' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <input style={inputStyle} type="text" value={(item.title as string) || ''} onChange={e => updateItem(idx, 'title', e.target.value)} placeholder="Service title" />
+              <textarea style={{ ...inputStyle, resize: 'vertical' }} rows={2} value={(item.description as string) || ''} onChange={e => updateItem(idx, 'description', e.target.value)} placeholder="Short description" />
+              <input style={inputStyle} type="text" value={(item.icon as string) || ''} onChange={e => updateItem(idx, 'icon', e.target.value)} placeholder="Icon name or URL" />
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

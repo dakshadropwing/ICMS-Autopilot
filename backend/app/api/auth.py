@@ -6,10 +6,18 @@ Session-6 additions:
   - Password strength enforcement on /register and /change-password
   - Client IP forwarded to login_user for audit logs
   - Stronger minimum password length on change-password (8 chars, not 6)
+
+Later additions:
+  - POST /auth/forgot-password  — sends reset code via email
+  - POST /auth/reset-password   — verifies code, sets new password
 """
 import bcrypt
+import datetime
+import hashlib
+import hmac
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -229,6 +237,103 @@ def logout_all(
 ):
     """Revoke every refresh token for the current user (all devices)."""
     refresh_service.revoke_all_for_user(db, current_user.id)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Forgot-password / reset-password
+# ---------------------------------------------------------------------------
+# We reuse the existing email_otps table with a scoped code so no new
+# migration is needed. The code is a 6-char uppercase alphanumeric token.
+
+from app.models.email_otp import EmailOTP
+from app.services.email_service import send_password_reset
+
+
+def _hash_token(token: str) -> str:
+    """HMAC-SHA256 of token, keyed with JWT_SECRET. Never store in plaintext."""
+    return hmac.new(
+        settings.JWT_SECRET.encode(),
+        token.encode(),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    token: str
+    new_password: str
+
+
+@router.post("/forgot-password", status_code=202)
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
+def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Generate a reset token and email it.
+
+    Always returns 202 — even if the email is not in the system — to prevent
+    user enumeration. The token expires in 15 minutes.
+    """
+    user = db.query(User).filter(User.email == body.email.lower()).first()
+    if user:
+        token = secrets.token_hex(3).upper()  # 6-char hex uppercase e.g. "A3F9C1"
+        code_hash = _hash_token(token)
+        expires = datetime.datetime.utcnow() + datetime.timedelta(minutes=15)
+
+        # Invalidate any existing reset OTPs for this email
+        db.query(EmailOTP).filter(
+            EmailOTP.email == body.email.lower(),
+            EmailOTP.consumed_at.is_(None),
+        ).delete(synchronize_session=False)
+
+        db.add(EmailOTP(
+            email=body.email.lower(),
+            code_hash=code_hash,
+            expires_at=expires,
+        ))
+        db.commit()
+
+        send_password_reset(
+            to_email=user.email,
+            reset_token=token,
+            full_name=user.full_name or "",
+        )
+
+    return {"message": "If that email is registered, a reset code has been sent."}
+
+
+@router.post("/reset-password", status_code=204)
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
+def reset_password(request: Request, body: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Verify reset token and set a new password."""
+    try:
+        validate_password_strength(body.new_password)
+    except PasswordStrengthError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    code_hash = _hash_token(body.token.upper())
+    otp = db.query(EmailOTP).filter(
+        EmailOTP.email == body.email.lower(),
+        EmailOTP.code_hash == code_hash,
+        EmailOTP.consumed_at.is_(None),
+        EmailOTP.expires_at > datetime.datetime.utcnow(),
+    ).first()
+
+    if not otp:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
+
+    user = db.query(User).filter(User.email == body.email.lower()).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    user.hashed_password = bcrypt.hashpw(
+        body.new_password.encode(), bcrypt.gensalt(rounds=12)
+    ).decode()
+    otp.consumed_at = datetime.datetime.utcnow()
+    db.commit()
     return None
 
 

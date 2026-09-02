@@ -1,11 +1,30 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
+
+// ── Notification types ────────────────────────────────────────────────────
+interface Notification {
+  id: number;
+  title: string;
+  message: string;
+  type: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+// ── Search result type ────────────────────────────────────────────────────
+interface SearchResult {
+  type: string;
+  id: number;
+  title: string;
+  subtitle: string;
+  url: string;
+}
 
 const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'pickup_executive', 'driver', 'crm'];
 
@@ -79,6 +98,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
+
+  // Notifications
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  // Global search
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [impersonationPending, setImpersonationPending] = useState(() => {
     if (typeof window !== 'undefined') {
       return !!new URLSearchParams(window.location.search).get('imp');
@@ -119,6 +152,71 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       try { setImpersonatingTenant(JSON.parse(stored).name ?? stored); } catch { setImpersonatingTenant(stored); }
     }
   }, []);
+
+  // ── Fetch notifications ────────────────────────────────────────────────
+  const fetchNotifications = useCallback(async () => {
+    const token = localStorage.getItem('icms_token');
+    if (!token) return;
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/notifications?limit=20`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unread_count || 0);
+      }
+    } catch { /* silent */ }
+  }, []);
+
+  useEffect(() => {
+    if (!isLoggedIn || loading) return;
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 60_000); // poll every 60s
+    return () => clearInterval(interval);
+  }, [isLoggedIn, loading, fetchNotifications]);
+
+  // Close popups on outside click
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) setSearchOpen(false);
+    }
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // ── Global search ──────────────────────────────────────────────────────
+  const handleSearch = useCallback((q: string) => {
+    setSearchQuery(q);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    if (!q.trim() || q.length < 2) { setSearchResults([]); setSearchOpen(false); return; }
+    searchTimer.current = setTimeout(async () => {
+      setSearchLoading(true);
+      const token = localStorage.getItem('icms_token');
+      try {
+        const res = await fetch(`${getApiBaseUrl()}/api/search?q=${encodeURIComponent(q)}&limit=10`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setSearchResults(data.results || []);
+          setSearchOpen(true);
+        }
+      } catch { /* silent */ }
+      setSearchLoading(false);
+    }, 300);
+  }, []);
+
+  const markAllRead = async () => {
+    const token = localStorage.getItem('icms_token');
+    await fetch(`${getApiBaseUrl()}/api/notifications/read-all`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    setUnreadCount(0);
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+  };
 
   useEffect(() => {
     if (loading) return;
@@ -399,7 +497,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <header style={{
             background: 'var(--bg-header)',
             borderBottom: '1px solid var(--border-default)',
-            padding: '0 1.5rem',
+            padding: '0 1.25rem',
             height: 48,
             display: 'flex',
             alignItems: 'center',
@@ -408,53 +506,220 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             top: 0,
             zIndex: 20,
             flexShrink: 0,
+            gap: '1rem',
           }}>
-            {/* Mobile menu toggle */}
-            <button
-              onClick={() => setNavOpen(true)}
-              aria-label="Open navigation"
-              style={{
-                display: 'none',
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-                padding: '0.25rem',
-              }}
-              className="mobile-menu-btn"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="3" y1="6" x2="21" y2="6"/>
-                <line x1="3" y1="12" x2="21" y2="12"/>
-                <line x1="3" y1="18" x2="21" y2="18"/>
-              </svg>
-            </button>
+            {/* Left: mobile menu + search */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
+              <button onClick={() => setNavOpen(true)} aria-label="Open navigation"
+                style={{ display: 'none', background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '0.25rem', flexShrink: 0 }}
+                className="mobile-menu-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                </svg>
+              </button>
 
-            {/* Breadcrumb / page path */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{tenantDisplayName}</span>
-              {pathname !== '/' && (
-                <>
-                  <span>/</span>
-                  <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
-                    {pathname.split('/').filter(Boolean).map((s: string) =>
-                      s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ')
-                    ).join(' / ')}
-                  </span>
-                </>
-              )}
+              {/* Global search */}
+              <div ref={searchRef} style={{ position: 'relative', maxWidth: 320, flex: 1 }}>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                    style={{ position: 'absolute', left: '0.6rem', color: 'var(--text-muted)', pointerEvents: 'none' }}>
+                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                  </svg>
+                  <input
+                    type="text"
+                    placeholder="Search shipments, customers, leads..."
+                    value={searchQuery}
+                    onChange={e => handleSearch(e.target.value)}
+                    onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
+                    style={{
+                      width: '100%',
+                      paddingLeft: '2rem',
+                      paddingRight: '0.75rem',
+                      paddingTop: '0.3125rem',
+                      paddingBottom: '0.3125rem',
+                      fontSize: '0.8125rem',
+                      border: '1px solid var(--border-default)',
+                      borderRadius: '3px',
+                      background: '#f9fafb',
+                      color: 'var(--text-primary)',
+                      outline: 'none',
+                    }}
+                    onFocusCapture={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onBlurCapture={e => (e.target.style.borderColor = 'var(--border-default)')}
+                  />
+                  {searchLoading && (
+                    <span style={{ position: 'absolute', right: '0.6rem', color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 600 }}>...</span>
+                  )}
+                </div>
+
+                {/* Search dropdown */}
+                {searchOpen && searchResults.length > 0 && (
+                  <div style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 4px)',
+                    left: 0,
+                    right: 0,
+                    background: 'white',
+                    border: '1px solid var(--border-default)',
+                    borderRadius: '0px',
+                    boxShadow: 'none',
+                    zIndex: 100,
+                    maxHeight: 320,
+                    overflowY: 'auto',
+                  }}>
+                    {searchResults.map((r, i) => (
+                      <Link key={i} href={r.url} onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchResults([]); }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '0.625rem',
+                          padding: '0.625rem 0.875rem',
+                          borderBottom: '1px solid #f3f4f6',
+                          textDecoration: 'none',
+                          transition: 'background 80ms',
+                        }}
+                        onMouseEnter={e => (e.currentTarget.style.background = '#f9fafb')}
+                        onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                      >
+                        <span style={{
+                          fontSize: '0.6rem',
+                          fontWeight: 700,
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          background: r.type === 'shipment' ? '#dbeafe' : r.type === 'customer' ? '#dcfce7' : r.type === 'lead' ? '#ede9fe' : '#fef3c7',
+                          color: r.type === 'shipment' ? '#1d4ed8' : r.type === 'customer' ? '#15803d' : r.type === 'lead' ? '#6d28d9' : '#92400e',
+                          padding: '2px 6px',
+                          borderRadius: '2px',
+                          flexShrink: 0,
+                          marginTop: 2,
+                        }}>{r.type}</span>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.subtitle}</div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {searchOpen && searchResults.length === 0 && !searchLoading && searchQuery.length >= 2 && (
+                  <div style={{
+                    position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0,
+                    background: 'white', border: '1px solid var(--border-default)', borderRadius: '0px',
+                    boxShadow: 'none', zIndex: 100, padding: '1rem',
+                    fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center',
+                  }}>No results for &ldquo;{searchQuery}&rdquo;</div>
+                )}
+              </div>
             </div>
 
-            {/* Right side actions */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-              </span>
-              <div style={{
-                height: 16,
-                width: 1,
-                background: 'var(--border-default)',
-              }} />
+            {/* Right: notifications + role */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+
+              {/* Notification bell */}
+              <div ref={notifRef} style={{ position: 'relative' }}>
+                <button
+                  onClick={() => { setNotifOpen(v => !v); if (!notifOpen) fetchNotifications(); }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: '0.25rem',
+                    color: 'var(--text-secondary)',
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                  onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = 'var(--text-primary)')}
+                  onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)')}
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                  </svg>
+                  {unreadCount > 0 && (
+                    <span style={{
+                      position: 'absolute',
+                      top: -1,
+                      right: -1,
+                      width: 16,
+                      height: 16,
+                      background: '#dc2626',
+                      borderRadius: '50%',
+                      fontSize: '0.6rem',
+                      fontWeight: 700,
+                      color: 'white',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>{unreadCount > 9 ? '9+' : unreadCount}</span>
+                  )}
+                </button>
+
+                {/* Notification panel */}
+                {notifOpen && (
+                  <div style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    right: 0,
+                    width: 320,
+                    background: 'white',
+                    border: '1px solid var(--border-default)',
+                    borderRadius: '0px',
+                    boxShadow: 'none',
+                    zIndex: 100,
+                    maxHeight: 420,
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}>
+                    <div style={{
+                      padding: '0.75rem 1rem',
+                      borderBottom: '1px solid var(--border-default)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}>
+                      <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        Notifications {unreadCount > 0 && <span style={{ color: '#dc2626' }}>({unreadCount})</span>}
+                      </span>
+                      {unreadCount > 0 && (
+                        <button onClick={markAllRead}
+                          style={{ fontSize: '0.75rem', color: 'var(--brand-primary)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ overflowY: 'auto', flex: 1 }}>
+                      {notifications.length === 0 ? (
+                        <div style={{ padding: '1.5rem', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                          No notifications
+                        </div>
+                      ) : notifications.map(n => (
+                        <div key={n.id} style={{
+                          padding: '0.75rem 1rem',
+                          borderBottom: '1px solid #f3f4f6',
+                          background: n.is_read ? 'transparent' : '#f0f6ff',
+                          cursor: 'default',
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+                            {!n.is_read && (
+                              <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#1d4ed8', flexShrink: 0, marginTop: 5 }} />
+                            )}
+                            <div style={{ flex: 1 }}>
+                              <div style={{ fontSize: '0.8125rem', fontWeight: n.is_read ? 400 : 600, color: 'var(--text-primary)' }}>{n.title}</div>
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.5 }}>{n.message}</div>
+                              <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                                {new Date(n.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ height: 16, width: 1, background: 'var(--border-default)' }} />
+
               <span style={{
                 fontSize: '0.6875rem',
                 fontWeight: 700,
@@ -464,9 +729,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 borderRadius: '2px',
                 letterSpacing: '0.04em',
                 textTransform: 'uppercase',
-              }}>
-                {roleTitle}
-              </span>
+              }}>{roleTitle}</span>
             </div>
           </header>
 
