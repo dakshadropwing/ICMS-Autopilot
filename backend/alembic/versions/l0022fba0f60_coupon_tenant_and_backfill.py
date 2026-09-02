@@ -51,7 +51,7 @@ def upgrade() -> None:
             conn.execute(
                 sa.text(
                     "INSERT INTO tenants (id, company_name, slug, status, is_active) "
-                    "VALUES (:tid, 'UniEx', 'uniex', 'active', 1)"
+                    "VALUES (:tid, 'UniEx', 'uniex', 'active', true)"
                 ),
                 {"tid": DEFAULT_TENANT_ID},
             )

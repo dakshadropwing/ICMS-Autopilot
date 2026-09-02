@@ -31,7 +31,7 @@ def upgrade() -> None:
         ('last_sync_error', sa.Column('last_sync_error', sa.Text(), nullable=True)),
         ('consecutive_failures', sa.Column('consecutive_failures', sa.Integer(), server_default='0', nullable=True)),
         ('next_sync_at', sa.Column('next_sync_at', sa.DateTime(), nullable=True)),
-        ('is_terminal', sa.Column('is_terminal', sa.Boolean(), server_default=sa.text('0'), nullable=True)),
+        ('is_terminal', sa.Column('is_terminal', sa.Boolean(), server_default=sa.text('false'), nullable=True)),
     ]
 
     for col_name, col in cols_to_add:

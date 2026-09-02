@@ -27,7 +27,7 @@ def upgrade() -> None:
         ('remote_area_surcharge', sa.Column('remote_area_surcharge', sa.Float(), server_default='0.0', nullable=True)),
         ('medicine_surcharge', sa.Column('medicine_surcharge', sa.Float(), server_default='0.0', nullable=True)),
         ('electronics_surcharge', sa.Column('electronics_surcharge', sa.Float(), server_default='0.0', nullable=True)),
-        ('is_remote_area', sa.Column('is_remote_area', sa.Boolean(), server_default=sa.text('0'), nullable=True)),
+        ('is_remote_area', sa.Column('is_remote_area', sa.Boolean(), server_default=sa.text('false'), nullable=True)),
         ('wallet_amount_used', sa.Column('wallet_amount_used', sa.Float(), server_default='0.0', nullable=True)),
         ('verified_scale_weight', sa.Column('verified_scale_weight', sa.Float(), nullable=True)),
         ('weight_mismatch_pct', sa.Column('weight_mismatch_pct', sa.Float(), nullable=True)),
@@ -47,7 +47,7 @@ def upgrade() -> None:
             sa.Column('user_id', sa.Integer(), sa.ForeignKey('users.id'), unique=True, nullable=False),
             sa.Column('balance', sa.Float(), default=0.0, nullable=False),
             sa.Column('currency', sa.String(length=10), server_default='INR', nullable=False),
-            sa.Column('is_active', sa.Boolean(), server_default=sa.text('1'), nullable=False),
+            sa.Column('is_active', sa.Boolean(), server_default=sa.text('true'), nullable=False),
             sa.Column('created_at', sa.DateTime(), nullable=True),
             sa.Column('updated_at', sa.DateTime(), nullable=True),
         )
