@@ -214,10 +214,13 @@ def _to_job(shipment: Shipment, leg: str) -> RunSheetJob:
     )
 
 
-def _fetch(db: Session, statuses, limit: int) -> List[Shipment]:
+def _fetch(db: Session, statuses, limit: int, tenant_id: int) -> List[Shipment]:
     return (
         db.query(Shipment)
-        .filter(Shipment.status.in_(statuses))
+        .filter(
+            Shipment.status.in_(statuses),
+            Shipment.tenant_id == tenant_id,
+        )
         .order_by(Shipment.created_at.desc())
         .limit(limit)
         .all()
@@ -232,15 +235,23 @@ def get_run_sheet(
 ):
     """Branch-wide run sheet for the logged-in field executive.
 
-    Three buckets so the portal can tab between them without re-querying:
-    pickups (collect from sender), handovers (inward-scan at the hub) and
-    deliveries (hand to consignee, POD or NDR).
+    Scoped to the current user's tenant. Three buckets so the portal can tab
+    between them without re-querying: pickups (collect from sender), handovers
+    (inward-scan at the hub) and deliveries (hand to consignee, POD or NDR).
     """
-    pickups = [_to_job(s, "pickup") for s in _fetch(db, PICKUP_STATUSES, limit)]
-    handovers = [_to_job(s, "handover") for s in _fetch(db, HANDOVER_STATUSES, limit)]
+    if not current_user.tenant_id:
+        from fastapi import HTTPException as _HTTPException, status as _status
+        raise _HTTPException(
+            status_code=_status.HTTP_400_BAD_REQUEST,
+            detail="User account is not associated with a tenant.",
+        )
+    tenant_id = current_user.tenant_id
+
+    pickups = [_to_job(s, "pickup") for s in _fetch(db, PICKUP_STATUSES, limit, tenant_id)]
+    handovers = [_to_job(s, "handover") for s in _fetch(db, HANDOVER_STATUSES, limit, tenant_id)]
 
     # Split the ndr rows back onto the leg they actually failed on.
-    delivery_rows = _fetch(db, DELIVERY_STATUSES, limit)
+    delivery_rows = _fetch(db, DELIVERY_STATUSES, limit, tenant_id)
     collected = _picked_up_ids(
         db, [s for s in delivery_rows if s.status == NDR_STATUS])
     deliveries = []
@@ -263,15 +274,22 @@ def get_field_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
 ):
-    """Day counters for the portal header."""
+    """Day counters for the portal header. Scoped to the current user's tenant."""
+    if not current_user.tenant_id:
+        from fastapi import HTTPException as _HTTPException, status as _status
+        raise _HTTPException(
+            status_code=_status.HTTP_400_BAD_REQUEST,
+            detail="User account is not associated with a tenant.",
+        )
+    tenant_id = current_user.tenant_id
     day_start = ist_today_start_utc()
 
-    pickups = _fetch(db, PICKUP_STATUSES, 300)
-    handovers = _fetch(db, HANDOVER_STATUSES, 300)
+    pickups = _fetch(db, PICKUP_STATUSES, 300, tenant_id)
+    handovers = _fetch(db, HANDOVER_STATUSES, 300, tenant_id)
 
     # Mirror the run sheet's leg split so the tab badges and these counters
     # cannot disagree.
-    delivery_rows = _fetch(db, DELIVERY_STATUSES, 300)
+    delivery_rows = _fetch(db, DELIVERY_STATUSES, 300, tenant_id)
     collected = _picked_up_ids(
         db, [s for s in delivery_rows if s.status == NDR_STATUS])
     deliveries = [s for s in delivery_rows
@@ -300,13 +318,20 @@ def get_field_summary(
 
     delivered_today = (
         db.query(Shipment)
-        .filter(Shipment.status == "delivered")
-        .filter(Shipment.updated_at >= day_start)
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            Shipment.status == "delivered",
+            Shipment.updated_at >= day_start,
+        )
         .count()
     )
     ndr_open = (
         db.query(NonDeliveryReport)
-        .filter(NonDeliveryReport.logged_at >= day_start)
+        .join(Shipment, NonDeliveryReport.shipment_id == Shipment.id)
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            NonDeliveryReport.logged_at >= day_start,
+        )
         .count()
     )
 
