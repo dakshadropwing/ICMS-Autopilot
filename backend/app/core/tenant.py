@@ -12,17 +12,31 @@ def get_current_tenant_id(
     x_tenant_id: Optional[str] = Header(default=None),
 ) -> int:
     """Resolve active tenant_id.
-    
-    For regular tenant staff/customers, returns user's tenant_id (or 1 as default).
-    For superadmins (platform owner), allows explicit X-Tenant-ID header when impersonating/filtering,
-    otherwise defaults to user's assigned tenant.
+
+    Superadmins may supply an explicit X-Tenant-ID header to scope cross-tenant
+    operations (impersonation, inspection). Without that header they fall back to
+    their own assigned tenant — or raise 400 if none is set.
+
+    All other roles MUST have a tenant_id already associated with their account.
+    There is NO silent fallback to tenant 1. An account without a tenant_id
+    is a misconfiguration, not a valid session.
     """
     if current_user.role == "superadmin" and x_tenant_id:
         try:
             return int(x_tenant_id)
         except ValueError:
-            pass
-    return current_user.tenant_id or 1
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="X-Tenant-ID header must be a valid integer.",
+            )
+
+    if not current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User account is not associated with a tenant organisation. "
+                   "Contact your platform administrator.",
+        )
+    return current_user.tenant_id
 
 
 def get_current_tenant(

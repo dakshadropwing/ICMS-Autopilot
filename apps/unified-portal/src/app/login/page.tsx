@@ -169,18 +169,18 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/90 to-[#061408]/95" />
       </div>
 
-      <div className="relative z-10 w-full max-w-md px-4 py-12 sm:px-6">
+      <div className="relative z-10 w-full max-w-md px-4 py-8 sm:px-6">
         <motion.div variants={fadeUp} initial="hidden" animate="show">
-          <div className="mb-6 text-center">
+          <div className="mb-5 text-center">
             <Link
               href="/"
-              className="glass-dark mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl transition-transform hover:scale-105"
+              className="glass-dark mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl transition-transform hover:scale-105"
               aria-label="UniEx home"
             >
-              <ShieldCheck size={28} className="text-amber-300" aria-hidden="true" />
+              <ShieldCheck size={24} className="text-amber-300" aria-hidden="true" />
             </Link>
-            <h1 className="mb-1.5 text-3xl font-bold tracking-tight text-white">UniEx ICMS</h1>
-            <p className="text-sm text-emerald-100/80">
+            <h1 className="mb-1 text-2xl font-bold tracking-tight text-white">UniEx ICMS</h1>
+            <p className="text-xs text-emerald-100/70">
               International Courier Management System
             </p>
           </div>
@@ -189,9 +189,9 @@ export default function LoginPage() {
               a flat pale slab: too opaque to refract the imagery, too washed to
               read as a card. Dark glass keeps the photograph legible through it
               and gives the white form text a high-contrast ground. */}
-          <div className="glass-dark-strong rounded-2xl p-6 sm:p-8">
+          <div className="glass-dark-strong rounded-2xl p-6 sm:p-7">
             <div
-              className="mb-6 flex rounded-lg bg-black/20 p-1"
+              className="mb-5 flex rounded-lg bg-black/20 p-1"
               role="tablist"
               aria-label="Sign in method"
             >
@@ -452,7 +452,7 @@ export default function LoginPage() {
             )}
 
             <div
-              className="mt-6 border-t border-white/12 pt-5 text-center text-xs text-emerald-100/70"
+              className="mt-5 border-t border-white/12 pt-4 text-center text-xs text-emerald-100/70"
             >
               Don&apos;t have an account?{' '}
               <Link href="/register" className="font-semibold text-emerald-300 hover:underline">

@@ -1,10 +1,13 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
-import { authApi, type UserInfo } from '@uniex/api-client';
+import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { authApi, type UserOut } from '@uniex/api-client';
+
+// UserInfo is an alias kept for any code that referenced it before this fix.
+export type UserInfo = UserOut;
 
 interface AuthContextValue {
-  user: UserInfo | null;
+  user: UserOut | null;
   isLoggedIn: boolean;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
@@ -15,42 +18,42 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserInfo | null>(null);
+  const [user, setUser] = useState<UserOut | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    refreshUser();
-  }, []);
-
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     try {
-      const token = localStorage.getItem('auth_token');
+      // The API client reads from localStorage key 'icms_token'.
+      const token = localStorage.getItem('icms_token');
       if (!token) {
         setLoading(false);
         return;
       }
-
-      const userData = await authApi.getCurrentUser();
+      const userData = await authApi.me();
       setUser(userData);
-    } catch (err) {
-      localStorage.removeItem('auth_token');
+    } catch {
+      localStorage.removeItem('icms_token');
       setUser(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    refreshUser();
+  }, [refreshUser]);
 
   const login = async (email: string, password: string) => {
-    const response = await authApi.login({
-      email,
-      password,
-    });
-    localStorage.setItem('auth_token', response.token);
-    setUser(response.user);
+    const response = await authApi.login({ email, password });
+    // Store under 'icms_token' so that all @uniex/api-client calls include the token.
+    localStorage.setItem('icms_token', response.access_token);
+    // Fetch the full user profile (TokenResponse only contains basic fields).
+    const userData = await authApi.me();
+    setUser(userData);
   };
 
   const logout = () => {
-    localStorage.removeItem('auth_token');
+    localStorage.removeItem('icms_token');
     setUser(null);
   };
 

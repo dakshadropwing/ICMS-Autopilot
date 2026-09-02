@@ -54,8 +54,11 @@ export default function NavbarClient() {
   const contactEmail = config?.email ?? null;
   const contactPhone = config?.phone ?? null;
 
-  // Admin and the field portal both ship their own chrome.
-  if (pathname.startsWith('/admin') || pathname.startsWith('/delivery')) {
+  // Admin and the field portal both ship their own chrome. The auth screens are
+  // single-purpose and self-contained: the site nav pushed the sign-in card off
+  // the fold, and the card's own logo already links home.
+  const CHROMELESS = ['/admin', '/delivery', '/login', '/register', '/customer/login'];
+  if (CHROMELESS.some((prefix) => pathname.startsWith(prefix))) {
     return null;
   }
 

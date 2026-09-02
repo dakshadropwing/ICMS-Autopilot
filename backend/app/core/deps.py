@@ -74,9 +74,15 @@ def get_tenant_id(current_user: User = Depends(get_current_user)) -> int:
     """
     if current_user.role == "superadmin":
         # Superadmin acts within their own assigned tenant unless X-Tenant-ID
-        # is used (handled by core/tenant.py).  Fall back to 1 only for the
-        # platform-owner superadmin account that pre-dates multi-tenancy.
-        return current_user.tenant_id or 1
+        # is used (handled by core/tenant.py). If the superadmin account itself
+        # has no tenant set, raise 400 — do NOT fall back to tenant 1.
+        if not current_user.tenant_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Superadmin account has no tenant_id set. "
+                       "Supply X-Tenant-ID header or contact the platform administrator.",
+            )
+        return current_user.tenant_id
     if not current_user.tenant_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
