@@ -18,12 +18,22 @@ from typing import Optional
 
 router = APIRouter(prefix="/tenant", tags=["Tenant Management"])
 
+class PublicBrandingOut(BaseModel):
+    logo_url: Optional[str] = None
+    favicon_url: Optional[str] = None
+    primary_color: Optional[str] = None
+    secondary_color: Optional[str] = None
+    theme_css: Optional[str] = None
+    white_label_portal_name: Optional[str] = None
+
+    model_config = {"from_attributes": True}
+
 class PublicConfigOut(BaseModel):
     tenant_id: int
     company_name: str
     email: Optional[str] = None
     phone: Optional[str] = None
-    branding: TenantBrandingOut
+    branding: PublicBrandingOut
     payment_mock_mode: bool
     is_production: bool
 

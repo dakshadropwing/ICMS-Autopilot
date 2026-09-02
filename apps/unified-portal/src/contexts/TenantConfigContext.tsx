@@ -40,7 +40,7 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
   useEffect(() => {
     const fetchConfig = async () => {
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'}/tenant/public/config`);
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/tenant/public/config`);
         if (res.ok) {
           const data = await res.json();
           setConfig(data);
