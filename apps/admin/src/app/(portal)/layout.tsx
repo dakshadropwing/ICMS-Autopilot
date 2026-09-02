@@ -10,7 +10,7 @@ import {
   Plus, MapPin, MessageSquare, FileText, Percent, DollarSign,
   UserCheck, ShieldCheck, Tag, Sparkles, LogOut, Menu, Search, Bell,
   TrendingUp, BarChart2, PhoneCall, CheckSquare, Settings, Image as ImageIcon,
-  XCircle, ClipboardList,
+  XCircle, ClipboardList, UserCheck2,
 } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
 
@@ -114,6 +114,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: '/shipments', label: 'Shipments', icon: <Package size={16} /> },
         { href: '/booking', label: 'Create Booking', icon: <Plus size={16} /> },
         { href: '/pickup', label: 'Pending Pickups', icon: <Truck size={16} /> },
+        { href: '/pickup-executives', label: 'Pickup Executives', icon: <UserCheck2 size={16} /> },
         { href: '/pickup-ops', label: 'Pickup Ops Console', icon: <ClipboardList size={16} /> },
         { href: '/tracking', label: 'Tracking', icon: <MapPin size={16} /> },
         { href: '/ops', label: 'Ops Console', icon: <MessageSquare size={16} /> },
