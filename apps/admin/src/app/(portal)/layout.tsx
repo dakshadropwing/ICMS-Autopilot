@@ -259,7 +259,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 w-full">
-        <header className="bg-white border-b border-gray-200 px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-sm gap-2">
+        <header className="bg-white/80 backdrop-blur-md border-b border-[var(--border-default)] px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-[0_1px_8px_rgb(37_99_235/0.06)] gap-2">
           <div className="flex items-center space-x-3 sm:space-x-4 flex-1 min-w-0">
              <button
                onClick={() => setNavOpen(true)}
@@ -286,7 +286,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden min-h-0">
           {children}
         </main>
       </div>

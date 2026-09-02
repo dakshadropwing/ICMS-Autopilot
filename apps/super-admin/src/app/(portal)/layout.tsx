@@ -61,7 +61,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <div className="min-h-screen bg-[#090C10] text-gray-200 flex flex-col font-sans">
+    <div className="min-h-screen text-white flex flex-col font-sans" style={{background:'var(--bg-page)'}}>
       {/* Impersonation Alert Banner */}
       {impersonatingTenant && (
         <div className="bg-gradient-to-r from-amber-600 to-amber-700 text-white px-6 py-2.5 flex items-center justify-between shadow-lg sticky top-0 z-50">
@@ -140,7 +140,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
         </aside>
 
         {/* Main Content Pane */}
-        <main className="flex-1 p-8 overflow-x-hidden bg-[#090C10]">
+        <main className="flex-1 p-6 lg:p-8 overflow-x-hidden min-h-0" style={{background:'var(--bg-page)'}}>
           {children}
         </main>
       </div>
