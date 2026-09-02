@@ -101,28 +101,34 @@ def require_tenant_user(current_user: User = Depends(get_current_user)) -> User:
 
 
 def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
-    """Identify the tenant based on the incoming request domain/host."""
+    """Identify the tenant based on the incoming request domain/host.
+
+    CRITICAL: Does NOT default to tenant 1. Unknown domains return None.
+    This prevents accidental cross-tenant data leaks if an unmapped domain
+    receives a request.
+    """
     from app.models.tenant import TenantDomain
     import urllib.parse
-    
+
     origin = request.headers.get("origin")
     host_header = request.headers.get("host")
-    
+
     domain = None
     if origin:
         parsed = urllib.parse.urlparse(origin)
         domain = parsed.netloc or parsed.path
     elif host_header:
         domain = host_header
-        
+
     if domain:
         # Strip port if present
         domain = domain.split(":")[0]
-        
+
         tenant_domain = db.query(TenantDomain).filter(TenantDomain.domain == domain).first()
         if tenant_domain:
             return tenant_domain.tenant_id
-            
-    # Default fallback (could be tenant 1 or None depending on strictness)
-    return 1
+
+    # Do NOT silently default to tenant 1. Return None so caller can decide behavior.
+    # For development, localhost may be mapped to a dev tenant or handled specially.
+    return None
 

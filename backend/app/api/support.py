@@ -142,7 +142,10 @@ def list_tickets(
     """List all support tickets for the current user."""
     tickets = (
         db.query(SupportTicket)
-        .filter(SupportTicket.user_id == current_user.id)
+        .filter(
+            SupportTicket.user_id == current_user.id,
+            SupportTicket.tenant_id == current_user.tenant_id,
+        )
         .order_by(SupportTicket.created_at.desc())
         .all()
     )
