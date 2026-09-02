@@ -1,8 +1,0 @@
-{
-  "extends": "../../packages/tsconfig/nextjs.json",
-  "compilerOptions": {
-    "paths": {
-      "@/*": ["./src/*"]
-    }
-  }
-}

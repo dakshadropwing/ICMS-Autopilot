@@ -512,6 +512,36 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
             detail=f"Measured chargeable weight ({chargeable:.2f} kg) exceeds booked weight ({booked_weight:.2f} kg) by >10%. Notes: {data.notes or 'N/A'}",
         ))
 
+        # P1-E: Server-side repricing — recalculate the total price based on the
+        # actual/chargeable weight so the customer is billed correctly.
+        old_price = shipment.total_price
+        try:
+            reprice_req = PricingRequest(
+                destination_country=shipment.destination_country or "India",
+                destination_postal_code=shipment.destination_pincode,
+                actual_weight=shipment.actual_weight,
+                length=shipment.length,
+                width=shipment.width,
+                height=shipment.height,
+                declared_value=float(shipment.declared_value or 0),
+                category=shipment.shipment_type,
+            )
+            reprice_resp = calculate_pricing(reprice_req, db)
+            if reprice_resp.carriers:
+                # Use the first (cheapest) option in the repricing response
+                new_total = reprice_resp.carriers[0].total_price
+                shipment.total_price = new_total
+                import logging as _log
+                _log.getLogger("icms.shipment").info(
+                    "REPRICE %s: %.2f → %.2f (chargeable %.2f kg, was booked %.2f kg)",
+                    shipment.booking_number, old_price or 0, new_total, chargeable, booked_weight,
+                )
+        except Exception as _exc:
+            import logging as _log
+            _log.getLogger("icms.shipment").warning(
+                "Repricing failed for %s after weight mismatch: %s", shipment.booking_number, _exc
+            )
+
     shipment.status = "weight_verified"
     shipment.updated_at = now
 
