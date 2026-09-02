@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     # would write live data to a throwaway file.
     ALLOW_SQLITE_FALLBACK: bool = False
     SQLITE_FALLBACK_URL: str = "sqlite:///./icms.db"
+
+    # Tenant a self-service customer is assigned to when the request carries no
+    # tenant context (mobile app / direct API, i.e. an unmapped domain). The
+    # strict domain resolver still returns None; only customer signup/login fall
+    # back to this so the customer app is not locked out of tenant-scoped routes.
+    DEFAULT_TENANT_ID: int = 1
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
     # Reduced from 30 days → 8 hours for tighter session security.

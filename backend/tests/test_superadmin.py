@@ -112,7 +112,8 @@ def test_superadmin_platform_suite(client, make_user, db):
     db.refresh(tenant_obj)
     assert tenant_obj.status == "expired"
 
-    # 9. Impersonate Tenant
+    # 9. Impersonate Tenant (two-step: mint a one-time exchange code, then
+    #    redeem it for a scoped JWT via /auth/impersonation/redeem).
     r_imp = client.post(
         f"/api/superadmin/impersonate/{new_tenant_id}",
         headers=superadmin["headers"]
@@ -120,8 +121,16 @@ def test_superadmin_platform_suite(client, make_user, db):
     assert r_imp.status_code == 200
     imp_data = r_imp.json()
     assert imp_data["tenant_id"] == new_tenant_id
-    assert "access_token" in imp_data
-    assert "email" in imp_data
+    assert "exchange_code" in imp_data
+
+    r_redeem = client.post(
+        "/api/auth/impersonation/redeem",
+        json={"code": imp_data["exchange_code"]},
+    )
+    assert r_redeem.status_code == 200, r_redeem.text
+    redeem_data = r_redeem.json()
+    assert "access_token" in redeem_data
+    assert redeem_data["tenant_id"] == new_tenant_id
 
     # 10. System Health Endpoint
     r_health = client.get("/api/superadmin/system-health", headers=superadmin["headers"])

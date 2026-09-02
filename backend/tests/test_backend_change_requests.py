@@ -10,6 +10,7 @@ def test_cash_my_transactions_and_handover(client, make_user, db):
 
     # Create shipment & cash transaction assigned to driver
     shipment = Shipment(
+        tenant_id=1,
         booking_number="ICMS-CASH-001",
         customer_id=driver["user_id"],
         sender_name="Sender One",
@@ -68,6 +69,7 @@ def test_measurements_and_weight_mismatch_exception(client, make_user, db):
     driver = make_user(role="driver")
     # Book shipment with 2.0 kg booked weight
     shipment = Shipment(
+        tenant_id=1,
         booking_number="ICMS-WEIGHT-001",
         customer_id=driver["user_id"],
         sender_name="Sender Weight",
@@ -108,6 +110,7 @@ def test_measurements_and_weight_mismatch_exception(client, make_user, db):
 def test_idempotency_key_replay(client, make_user, db):
     driver = make_user(role="driver")
     shipment = Shipment(
+        tenant_id=1,
         booking_number="ICMS-IDEM-001",
         customer_id=driver["user_id"],
         sender_name="Sender Idem",
@@ -160,6 +163,7 @@ def test_multi_status_filtering_and_operations_lookup(client, make_user, db):
     ops = make_user(role="operations")
 
     s1 = Shipment(
+        tenant_id=1,
         booking_number="ICMS-MULTI-001",
         awb_number="AWB-MULTI-001",
         customer_id=ops["user_id"],
@@ -170,6 +174,7 @@ def test_multi_status_filtering_and_operations_lookup(client, make_user, db):
         status="booked",
     )
     s2 = Shipment(
+        tenant_id=1,
         booking_number="ICMS-MULTI-002",
         awb_number="AWB-MULTI-002",
         customer_id=ops["user_id"],
@@ -214,6 +219,7 @@ def test_rider_assignment_and_my_shipments(client, make_user, db):
     driver = make_user(role="driver")
 
     shipment = Shipment(
+        tenant_id=1,
         booking_number="ICMS-ASSIGN-001",
         customer_id=ops["user_id"],
         sender_name="S1",
@@ -247,6 +253,7 @@ def test_pod_asset_upload_and_delivery_otp(client, make_user, png_bytes, db):
     driver = make_user(role="driver")
 
     shipment = Shipment(
+        tenant_id=1,
         booking_number="ICMS-POD-OTP-001",
         customer_id=driver["user_id"],
         sender_name="Sender POD",

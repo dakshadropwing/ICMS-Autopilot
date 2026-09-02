@@ -6,6 +6,7 @@ Session-6 additions:
   - Account lockout after MAX_LOGIN_ATTEMPTS failures (resets on success)
   - Password strength enforcement on registration
 """
+from datetime import timedelta
 import logging
 import threading
 import time
@@ -83,6 +84,30 @@ def _reset_attempts(email: str) -> None:
 # Public service functions
 # ---------------------------------------------------------------------------
 
+def ensure_default_tenant(db: Session) -> int:
+    """Return the default tenant id for self-service customer signups.
+
+    The mobile app / direct-API clients carry no tenant domain, so
+    `resolve_tenant_from_request` returns None (by design — it stays strict for
+    admin/CMS routes). Customers must still land in a real tenant or every
+    tenant-scoped route (booking, support, wallet pay) would 400. This assigns
+    the configured DEFAULT_TENANT_ID, creating that tenant row if it is absent.
+    """
+    from app.models.tenant import Tenant
+    tid = settings.DEFAULT_TENANT_ID
+    existing = db.query(Tenant).filter(Tenant.id == tid).first()
+    if not existing:
+        db.add(Tenant(
+            id=tid,
+            company_name="UniEx",
+            slug="uniex",
+            status="active",
+            is_active=True,
+        ))
+        db.commit()
+    return tid
+
+
 def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1) -> TokenResponse:
     """Create a new customer account.
 
@@ -110,6 +135,10 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
             detail="Email already registered",
         )
 
+    # No tenant context (mobile app / direct API) → fall back to the default
+    # tenant so the customer is not locked out of tenant-scoped routes.
+    resolved_tenant_id = request_tenant_id or ensure_default_tenant(db)
+
     hashed = get_password_hash(req.password)
     user = User(
         email=email,
@@ -119,13 +148,13 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
         role="customer",
         is_active=True,
         is_verified=False,
-        tenant_id=request_tenant_id,
+        tenant_id=resolved_tenant_id,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    logger.info("REGISTER user_id=%d email=%s tenant_id=%s", user.id, user.email, request_tenant_id)
+    logger.info("REGISTER user_id=%d email=%s tenant_id=%s", user.id, user.email, resolved_tenant_id)
 
     token = create_access_token({"sub": str(user.id), "role": user.role})
     return TokenResponse(
@@ -193,7 +222,11 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
 
     # Check Tenant status and subscription expiry (except for platform superadmin)
     if user.role != "superadmin":
-        if user.tenant_id != request_tenant_id:
+        # Only enforce the tenant boundary when the request actually resolved a
+        # tenant (a branded web portal). Mobile app / direct-API logins carry no
+        # tenant context (request_tenant_id is None) and must not be rejected —
+        # otherwise every customer-app login fails with a spurious mismatch.
+        if request_tenant_id is not None and user.tenant_id != request_tenant_id:
             logger.warning("LOGIN_FAIL_TENANT_MISMATCH email=%s request_tenant_id=%s user_tenant_id=%s", email, request_tenant_id, user.tenant_id)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,

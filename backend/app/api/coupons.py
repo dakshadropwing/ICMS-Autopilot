@@ -9,11 +9,12 @@ DELETE /api/coupons/admin/{id}  — Admin: delete coupon
 """
 import datetime
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, require_role, get_tenant_id
+from app.core.config import settings
+from app.core.deps import get_db, require_role, get_tenant_id, resolve_tenant_from_request
 from app.models.coupon import Coupon
 from app.models.user import User
 
@@ -79,10 +80,20 @@ class CouponOut(BaseModel):
 # --- Endpoints ---
 
 @router.post("/validate", response_model=CouponValidateResponse)
-def validate_coupon(req: CouponValidateRequest, db: Session = Depends(get_db)):
-    """Validate a coupon code and calculate discount amount."""
+def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = Depends(get_db)):
+    """Validate a coupon code and calculate discount amount.
+
+    Public endpoint (the customer app calls it unauthenticated), so the tenant
+    is resolved from the request domain, falling back to the default tenant for
+    the mobile app / direct-API where no tenant domain is present.
+    """
     code_clean = req.code.strip().upper()
-    coupon = db.query(Coupon).filter(Coupon.code == code_clean, Coupon.is_active == True, Coupon.tenant_id == current_user.tenant_id).first()
+    tenant_id = resolve_tenant_from_request(request, db) or settings.DEFAULT_TENANT_ID
+    coupon = db.query(Coupon).filter(
+        Coupon.code == code_clean,
+        Coupon.is_active == True,  # noqa: E712
+        Coupon.tenant_id == tenant_id,
+    ).first()
 
     if not coupon:
         return CouponValidateResponse(
