@@ -2600,8 +2600,7 @@ const NAV_CATEGORIES = [
 const ADMIN_PANEL_ROLES = ['superadmin', 'admin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver'];
 
 
-import DashboardSection from './components/DashboardSection';
 
-export default function AdminPage() {
+export default function AdminDashboardPage() {
   return <DashboardSection />;
 }

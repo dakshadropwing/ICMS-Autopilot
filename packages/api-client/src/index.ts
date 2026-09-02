@@ -8,7 +8,7 @@
  */
 
 // Core API utilities and configuration
-export { getApiBaseUrl, BASE_URL, isDevelopmentEnvironment } from './core';
+export { getApiBaseUrl, BASE_URL, isDevelopmentEnvironment, request } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
