@@ -8,11 +8,68 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # -----------------------------------------------------------------------
+      # Write the production .env from GitHub Secrets so it is never in git.
+      # -----------------------------------------------------------------------
+      - name: Write production .env from secrets
+        run: |
+          cat > backend/.env << 'EOF'
+          DATABASE_URL=${{ secrets.DATABASE_URL }}
+          ENV=production
+          JWT_SECRET=${{ secrets.JWT_SECRET }}
+          JWT_ALGORITHM=HS256
+          JWT_EXPIRE_MINUTES=480
+          REFRESH_TOKEN_DAYS=30
+          ALLOW_SQLITE_FALLBACK=false
+          PAYMENT_MOCK_MODE=false
+          RAZORPAY_KEY_ID=${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET=${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET=${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+          TWILIO_ACCOUNT_SID=${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN=${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_WHATSAPP_FROM=${{ secrets.TWILIO_WHATSAPP_FROM }}
+          TWOFACTOR_API_KEY=${{ secrets.TWOFACTOR_API_KEY }}
+          TWOFACTOR_SENDER_ID=UNIEX
+          MSG91_API_KEY=${{ secrets.MSG91_API_KEY }}
+          MSG91_SENDER_ID=UNIEX
+          MSG91_TEMPLATE_BOOKING=${{ secrets.MSG91_TEMPLATE_BOOKING }}
+          CARRIER_WEBHOOK_SECRETS=${{ secrets.CARRIER_WEBHOOK_SECRETS }}
+          FRONTEND_URL=https://uniex.santhoshv.xyz
+          ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]
+          MAX_LOGIN_ATTEMPTS=5
+          LOCKOUT_MINUTES=15
+          MIN_PASSWORD_LENGTH=8
+          REQUIRE_UPPERCASE=true
+          REQUIRE_DIGIT=true
+          UPLOAD_DIR=./uploads
+          MAX_UPLOAD_MB=10
+          SERVE_UPLOADS=true
+          STORAGE_PROVIDER=local
+          PICKUP_OTP_LENGTH=6
+          PICKUP_OTP_TTL_MINUTES=15
+          CASH_OTP_LENGTH=4
+          CASH_OTP_TTL_HOURS=48
+          OTP_MAX_ATTEMPTS=5
+          OTP_RESEND_COOLDOWN_SECONDS=30
+          OTP_MAX_RESENDS=3
+          OTP_DEBUG_LOG=false
+          AUTH_RATE_LIMIT=10/minute
+          AUTH_STRICT_RATE_LIMIT=5/minute
+          TRACKING_RATE_LIMIT=20/minute
+          WEBHOOK_RATE_LIMIT=120/minute
+          API_RATE_LIMIT=120/minute
+          RATE_LIMITS_ENABLED=true
+          ENABLE_DOCS=false
+          EOF
+
+      # -----------------------------------------------------------------------
+      # Copy source to EC2 (excludes .env — it's written above from secrets)
+      # -----------------------------------------------------------------------
       - name: Copy files via SCP
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -21,19 +78,45 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           source: "."
           target: "~/Client/Uniex"
-          rm: false 
+          rm: false
           strip_components: 0
           tar: true
 
-      - name: Rebuild and Restart Docker Containers
+      # -----------------------------------------------------------------------
+      # Rebuild and restart containers; run Alembic migrations on each deploy.
+      # -----------------------------------------------------------------------
+      - name: Rebuild, Migrate, and Restart Docker Containers
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -euo pipefail
             cd ~/Client/Uniex
-            # Restart backend and frontend
-            sudo docker compose up -d --build
-            # Prune old dangling docker images to save space
+
+            echo "=== Pulling latest code ==="
+            # code is already copied via SCP above
+
+            echo "=== Running Alembic migrations ==="
+            sudo docker compose run --rm backend \
+              sh -c "alembic upgrade head"
+
+            echo "=== Rebuilding and restarting containers ==="
+            sudo docker compose up -d --build --remove-orphans
+
+            echo "=== Waiting for backend health check ==="
+            for i in $(seq 1 12); do
+              STATUS=$(sudo docker inspect --format='{{.State.Health.Status}}' uniex_backend 2>/dev/null || echo "starting")
+              echo "  Health: $STATUS (attempt $i/12)"
+              if [ "$STATUS" = "healthy" ]; then
+                echo "  Backend is healthy."
+                break
+              fi
+              sleep 5
+            done
+
+            echo "=== Pruning dangling images ==="
             sudo docker system prune -f
+
+            echo "=== Deploy complete ==="

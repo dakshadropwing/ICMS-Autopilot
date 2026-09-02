@@ -134,19 +134,13 @@ def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int
             "booking_number": shipment.booking_number,
             "mock": False,
         }
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Razorpay connection/API error ({e}); falling back to mock mode.")
-        mock_order_id = f"mock_order_{uuid.uuid4().hex[:12]}"
-        shipment.razorpay_order_id = mock_order_id
-        db.commit()
-        return {
-            "order_id": mock_order_id,
-            "amount": amount_paise,
-            "currency": "INR",
-            "key_id": settings.RAZORPAY_KEY_ID or "mock_key",
-            "booking_number": shipment.booking_number,
-            "mock": True,
-        }
+        # Do NOT silently fall back to mock mode — surface the error so ops
+        # can investigate. A silent fallback would create unverifiable orders.
+        logger.error("Razorpay order create failed for shipment %s: %s", shipment_id, e)
+        raise HTTPException(status_code=502, detail="Could not reach the payment gateway. Please try again.")
 
 
 # ---------------------------------------------------------------------------

@@ -8,9 +8,17 @@ services:
     env_file:
       - ./backend/.env
     volumes:
-      - ./backend/icms.db:/app/icms.db
+      # Remove icms.db volume — SQLite fallback is disabled in production.
+      # All data lives in PostgreSQL at db.santhoshv.xyz.
+      - uniex_uploads:/app/uploads
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
 
   frontend:
     build:
@@ -26,4 +34,9 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+
+volumes:
+  uniex_uploads:
+    driver: local

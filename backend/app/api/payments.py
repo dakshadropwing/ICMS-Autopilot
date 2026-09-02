@@ -3,17 +3,26 @@ Payment API endpoints.
 
 POST /api/payments/create-order  — creates a Razorpay order for a shipment
 POST /api/payments/verify        — verifies payment signature and marks paid
+POST /api/payments/webhook       — Razorpay server-side webhook (async capture)
 GET  /api/payments/{shipment_id} — returns payment status for a shipment
 """
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+import hashlib
+import hmac
+import logging
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional
 
+from app.core.config import settings
 from app.core.deps import get_db, get_current_user
+from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import payment_service, notification_service
+
+logger = logging.getLogger("icms.payments")
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -25,7 +34,8 @@ class CreateOrderRequest(BaseModel):
 class VerifyPaymentRequest(BaseModel):
     razorpay_order_id: str
     razorpay_payment_id: str
-    razorpay_signature: str = ""   # empty string is fine in mock mode
+    # Signature is mandatory — empty string is not accepted.
+    razorpay_signature: str = Field(..., min_length=1)
 
 
 class PaymentStatusOut(BaseModel):
@@ -52,8 +62,17 @@ def verify_payment(
     req: VerifyPaymentRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Verify Razorpay payment signature and mark shipment as paid."""
+    # Idempotency: if same order already verified, return cached result
+    endpoint = "POST /payments/verify"
+    body_bytes = req.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        _, data = cached
+        return data
+
     shipment = payment_service.verify_and_capture(
         razorpay_order_id=req.razorpay_order_id,
         razorpay_payment_id=req.razorpay_payment_id,
@@ -62,6 +81,7 @@ def verify_payment(
         customer_id=current_user.id,
         tenant_id=current_user.tenant_id,
     )
+
     # Send payment confirmation notification
     try:
         notification_service.send_payment_confirmation(
@@ -70,15 +90,92 @@ def verify_payment(
             payment_id=shipment.payment_id or "—",
             amount=shipment.total_price or 0.0,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Payment confirmation notification failed for %s: %s", shipment.booking_number, exc)
 
-    return {
+    result = {
         "message": "Payment verified successfully",
         "booking_number": shipment.booking_number,
         "payment_status": shipment.payment_status,
         "payment_id": shipment.payment_id,
     }
+
+    if idempotency_key:
+        save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, result)
+
+    return result
+
+
+@router.post("/webhook", include_in_schema=False)
+async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
+    """
+    Razorpay server-side webhook for async payment events.
+
+    Razorpay signs each webhook with HMAC-SHA256 using the webhook secret
+    configured in the Razorpay dashboard. Set RAZORPAY_WEBHOOK_SECRET in .env.
+
+    This endpoint handles the `payment.captured` event to mark a shipment paid
+    even when the client tab closes before calling /verify.
+    """
+    webhook_secret = getattr(settings, "RAZORPAY_WEBHOOK_SECRET", "").strip()
+    if not webhook_secret:
+        # If no webhook secret is configured we cannot validate — reject all.
+        logger.warning("RAZORPAY_WEBHOOK_SECRET not set; rejecting webhook call.")
+        raise HTTPException(status_code=400, detail="Webhook not configured")
+
+    body_bytes = await request.body()
+    received_sig = request.headers.get("x-razorpay-signature", "")
+
+    # Validate HMAC-SHA256
+    expected_sig = hmac.new(
+        webhook_secret.encode("utf-8"),
+        body_bytes,
+        hashlib.sha256,
+    ).hexdigest()
+
+    if not hmac.compare_digest(expected_sig, received_sig):
+        logger.warning("Razorpay webhook signature mismatch — possible forgery.")
+        raise HTTPException(status_code=400, detail="Invalid webhook signature")
+
+    import json
+    try:
+        payload = json.loads(body_bytes)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    event = payload.get("event", "")
+    logger.info("Razorpay webhook event received: %s", event)
+
+    if event == "payment.captured":
+        payment_entity = payload.get("payload", {}).get("payment", {}).get("entity", {})
+        order_id = payment_entity.get("order_id")
+        payment_id = payment_entity.get("id")
+
+        if order_id and payment_id:
+            shipment = db.query(Shipment).filter(
+                Shipment.razorpay_order_id == order_id,
+                Shipment.payment_status != "paid",
+            ).first()
+
+            if shipment:
+                shipment.payment_status = "paid"
+                shipment.payment_id = payment_id
+                db.commit()
+                logger.info(
+                    "Webhook: marked shipment %s (order %s) as paid via payment %s",
+                    shipment.booking_number, order_id, payment_id,
+                )
+                try:
+                    notification_service.send_payment_confirmation(
+                        phone=shipment.sender_phone,
+                        booking_number=shipment.booking_number,
+                        payment_id=payment_id,
+                        amount=shipment.total_price or 0.0,
+                    )
+                except Exception as exc:
+                    logger.warning("Webhook notification failed for %s: %s", order_id, exc)
+
+    return {"status": "ok"}
 
 
 @router.get("/{shipment_id}", response_model=PaymentStatusOut)
@@ -93,7 +190,6 @@ def get_payment_status(
         Shipment.tenant_id == current_user.tenant_id,
     ).first()
     if not shipment:
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Shipment not found")
     return PaymentStatusOut(
         shipment_id=shipment.id,
