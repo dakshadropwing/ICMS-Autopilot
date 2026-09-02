@@ -55,7 +55,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         setImpersonatingTenant(result.tenant_name);
         return applyToken(result.access_token);
       })
-      .catch(() => router.replace('/super-admin'))
+      .catch(() => router.replace(process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'))
       .finally(() => setImpersonationPending(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [impersonationPending]);
@@ -75,7 +75,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       const isImpersonating = typeof window !== 'undefined' && localStorage.getItem('icms_impersonating_tenant');
       if (!isImpersonating) {
         // Canonical super-admin portal — not the deprecated /superadmin stub
-        router.replace('/super-admin');
+        router.replace(process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin');
         return;
       }
     }
@@ -86,7 +86,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     localStorage.removeItem('icms_impersonating_tenant');
     localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);
-    window.location.href = '/super-admin';
+    window.location.href = process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin';
   };
 
   if (loading || impersonationPending || !isLoggedIn) return null;
@@ -98,59 +98,59 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     {
       name: "CRM & SALES",
       items: [
-        { href: '/admin/crm', label: 'CRM Dashboard', icon: <TrendingUp size={16} /> },
-        { href: '/admin/crm/leads', label: 'Leads & Prospects', icon: <Users size={16} /> },
-        { href: '/admin/crm/pipeline', label: 'Pipeline (Kanban)', icon: <BarChart2 size={16} /> },
-        { href: '/admin/crm/followups', label: 'Follow-ups', icon: <PhoneCall size={16} /> },
-        { href: '/admin/crm/tasks', label: 'Sales Tasks', icon: <CheckSquare size={16} /> },
-        { href: '/admin/crm/quotes', label: 'Quotations', icon: <FileText size={16} /> },
-        { href: '/admin/crm/reports', label: 'CRM Analytics', icon: <BarChart3 size={16} /> },
+        { href: '/crm', label: 'CRM Dashboard', icon: <TrendingUp size={16} /> },
+        { href: '/crm/leads', label: 'Leads & Prospects', icon: <Users size={16} /> },
+        { href: '/crm/pipeline', label: 'Pipeline (Kanban)', icon: <BarChart2 size={16} /> },
+        { href: '/crm/followups', label: 'Follow-ups', icon: <PhoneCall size={16} /> },
+        { href: '/crm/tasks', label: 'Sales Tasks', icon: <CheckSquare size={16} /> },
+        { href: '/crm/quotes', label: 'Quotations', icon: <FileText size={16} /> },
+        { href: '/crm/reports', label: 'CRM Analytics', icon: <BarChart3 size={16} /> },
       ]
     },
     {
       name: "OPERATIONS",
       items: [
-        { href: '/admin', label: 'Ops Dashboard', icon: <LayoutDashboard size={16} /> },
-        { href: '/admin/shipments', label: 'Shipments', icon: <Package size={16} /> },
-        { href: '/admin/booking', label: 'Create Booking', icon: <Plus size={16} /> },
-        { href: '/admin/pickup', label: 'Pending Pickups', icon: <Truck size={16} /> },
-        { href: '/admin/pickup-ops', label: 'Pickup Ops Console', icon: <ClipboardList size={16} /> },
-        { href: '/admin/tracking', label: 'Tracking', icon: <MapPin size={16} /> },
-        { href: '/admin/ops', label: 'Ops Console', icon: <MessageSquare size={16} /> },
-        { href: '/admin/reports/day-end', label: 'Day-End Report', icon: <FileText size={16} /> },
+        { href: '/', label: 'Ops Dashboard', icon: <LayoutDashboard size={16} /> },
+        { href: '/shipments', label: 'Shipments', icon: <Package size={16} /> },
+        { href: '/booking', label: 'Create Booking', icon: <Plus size={16} /> },
+        { href: '/pickup', label: 'Pending Pickups', icon: <Truck size={16} /> },
+        { href: '/pickup-ops', label: 'Pickup Ops Console', icon: <ClipboardList size={16} /> },
+        { href: '/tracking', label: 'Tracking', icon: <MapPin size={16} /> },
+        { href: '/ops', label: 'Ops Console', icon: <MessageSquare size={16} /> },
+        { href: '/reports/day-end', label: 'Day-End Report', icon: <FileText size={16} /> },
       ]
     },
     {
       name: "FINANCE",
       items: [
-        { href: '/admin/pricing', label: 'Pricing / Rates', icon: <Percent size={16} /> },
-        { href: '/admin/invoices', label: 'Invoices', icon: <FileText size={16} /> },
-        { href: '/admin/payments', label: 'Payments', icon: <DollarSign size={16} /> },
-        { href: '/admin/reports', label: 'Financial Reports', icon: <BarChart3 size={16} /> },
+        { href: '/pricing', label: 'Pricing / Rates', icon: <Percent size={16} /> },
+        { href: '/invoices', label: 'Invoices', icon: <FileText size={16} /> },
+        { href: '/payments', label: 'Payments', icon: <DollarSign size={16} /> },
+        { href: '/reports', label: 'Financial Reports', icon: <BarChart3 size={16} /> },
       ]
     },
     {
       name: "MASTER DATA",
       items: [
-        { href: '/admin/master/senders', label: 'Sender Master', icon: <Users size={16} /> },
-        { href: '/admin/master/receivers', label: 'Receiver Master', icon: <UserCheck size={16} /> },
+        { href: '/master/senders', label: 'Sender Master', icon: <Users size={16} /> },
+        { href: '/master/receivers', label: 'Receiver Master', icon: <UserCheck size={16} /> },
       ]
     },
     {
       name: "PEOPLE",
       items: [
-        { href: '/admin/customers', label: 'Customers', icon: <Users size={16} /> },
-        { href: '/admin/staff', label: 'Staff', icon: <UserCog size={16} /> },
+        { href: '/customers', label: 'Customers', icon: <Users size={16} /> },
+        { href: '/staff', label: 'Staff', icon: <UserCog size={16} /> },
       ]
     },
     {
       name: "SYSTEM & CMS",
       items: [
-        { href: '/admin/kyc', label: 'KYC', icon: <ShieldCheck size={16} /> },
-        { href: '/admin/coupons', label: 'Coupons', icon: <Tag size={16} /> },
-        { href: '/admin/cms', label: 'CMS / Homepage', icon: <LayoutDashboard size={16} /> },
-        { href: '/admin/media', label: 'Media Library', icon: <ImageIcon size={16} /> },
-        { href: '/admin/settings', label: 'Settings', icon: <Settings size={16} /> },
+        { href: '/kyc', label: 'KYC', icon: <ShieldCheck size={16} /> },
+        { href: '/coupons', label: 'Coupons', icon: <Tag size={16} /> },
+        { href: '/cms', label: 'CMS / Homepage', icon: <LayoutDashboard size={16} /> },
+        { href: '/media', label: 'Media Library', icon: <ImageIcon size={16} /> },
+        { href: '/settings', label: 'Settings', icon: <Settings size={16} /> },
       ]
     }
   ];
@@ -206,7 +206,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-gray-500 mb-2">{category.name}</div>
               <div className="space-y-0.5">
                 {category.items.map(item => {
-                  const isActive = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href));
+                  const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
                   return (
                     <Link
                       key={item.href} 
@@ -231,7 +231,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className="pt-2">
               <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-amber-500 mb-2">PLATFORM SAAS</div>
               <a
-                href="/super-admin"
+                href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
                 className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-all"
               >
                 <Sparkles size={16} className="text-amber-400" />

@@ -11,14 +11,14 @@ import {
 } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { href: '/super-admin', label: 'Platform Dashboard', icon: Server },
-  { href: '/super-admin/tenants', label: 'Tenants & Orgs', icon: Building2 },
-  { href: '/super-admin/plans', label: 'Plans & Pricing', icon: CreditCard },
-  { href: '/super-admin/features', label: 'Feature Flags', icon: Sliders },
-  { href: '/super-admin/integrations', label: 'Global Integrations', icon: Radio },
-  { href: '/super-admin/master-data', label: 'Master Data', icon: Database },
-  { href: '/super-admin/audit-logs', label: 'Audit Logs', icon: History },
-  { href: '/super-admin/system-health', label: 'System Health', icon: Activity },
+  { href: '/', label: 'Platform Dashboard', icon: Server },
+  { href: '/tenants', label: 'Tenants & Orgs', icon: Building2 },
+  { href: '/plans', label: 'Plans & Pricing', icon: CreditCard },
+  { href: '/features', label: 'Feature Flags', icon: Sliders },
+  { href: '/integrations', label: 'Global Integrations', icon: Radio },
+  { href: '/master-data', label: 'Master Data', icon: Database },
+  { href: '/audit-logs', label: 'Audit Logs', icon: History },
+  { href: '/system-health', label: 'System Health', icon: Activity },
 ];
 
 export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {
@@ -35,7 +35,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
       return;
     }
     if (user && user.role !== 'superadmin') {
-      router.replace('/admin');
+      router.replace(process.env.NEXT_PUBLIC_ADMIN_URL || '/admin');
       return;
     }
     const imp = localStorage.getItem('icms_impersonating_tenant');
@@ -48,7 +48,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
     localStorage.removeItem('icms_impersonating_tenant');
     localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);
-    window.location.href = '/super-admin';
+    window.location.href = '/';
   };
 
   if (loading || !isLoggedIn || user?.role !== 'superadmin') {

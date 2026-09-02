@@ -111,7 +111,7 @@ export default function SuperAdminDashboardPage() {
             <span>Refresh</span>
           </button>
           <Link
-            href="/super-admin/tenants"
+            href="/tenants"
             className="flex items-center space-x-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[#090C10] rounded-xl text-xs font-black transition-transform active:scale-95 shadow-lg shadow-amber-500/20"
           >
             <Building2 size={15} />
@@ -231,7 +231,7 @@ export default function SuperAdminDashboardPage() {
               <h2 className="text-sm font-bold text-white">Top Tenant Volume & Utilization</h2>
               <p className="text-xs text-gray-400">Real-time resource utilization across active courier tenants</p>
             </div>
-            <Link href="/super-admin/tenants" className="text-xs text-amber-400 hover:underline flex items-center gap-1">
+            <Link href="/tenants" className="text-xs text-amber-400 hover:underline flex items-center gap-1">
               <span>View All</span>
               <ExternalLink size={12} />
             </Link>
@@ -284,7 +284,7 @@ export default function SuperAdminDashboardPage() {
             <h3 className="text-sm font-bold text-white mb-4">Platform Control Hub</h3>
             <div className="space-y-3">
               <Link 
-                href="/super-admin/plans" 
+                href="/plans" 
                 className="flex items-center justify-between p-3.5 bg-gray-800/40 hover:bg-gray-800 border border-gray-700/60 rounded-2xl transition-colors group"
               >
                 <div>
@@ -295,7 +295,7 @@ export default function SuperAdminDashboardPage() {
               </Link>
 
               <Link 
-                href="/super-admin/integrations" 
+                href="/integrations" 
                 className="flex items-center justify-between p-3.5 bg-gray-800/40 hover:bg-gray-800 border border-gray-700/60 rounded-2xl transition-colors group"
               >
                 <div>
@@ -306,7 +306,7 @@ export default function SuperAdminDashboardPage() {
               </Link>
 
               <Link 
-                href="/super-admin/features" 
+                href="/features" 
                 className="flex items-center justify-between p-3.5 bg-gray-800/40 hover:bg-gray-800 border border-gray-700/60 rounded-2xl transition-colors group"
               >
                 <div>
@@ -317,7 +317,7 @@ export default function SuperAdminDashboardPage() {
               </Link>
 
               <Link 
-                href="/super-admin/system-health" 
+                href="/system-health" 
                 className="flex items-center justify-between p-3.5 bg-gray-800/40 hover:bg-gray-800 border border-gray-700/60 rounded-2xl transition-colors group"
               >
                 <div>

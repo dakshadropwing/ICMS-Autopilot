@@ -21,7 +21,7 @@ export default function AdminLoginPage() {
   useEffect(() => {
     if (!user) return;
     if (user.role === 'admin' || user.role === 'superadmin') {
-      router.push('/admin');
+      router.push('/');
     }
   }, [user, router]);
 
@@ -33,7 +33,7 @@ export default function AdminLoginPage() {
       await login(form);
       const profile = await authApi.me();
       if (profile.role === 'admin' || profile.role === 'superadmin') {
-        router.push('/admin');
+        router.push('/');
       } else {
         setError('This portal is restricted to Admin staff. Please use your persona login.');
       }
