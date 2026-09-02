@@ -234,3 +234,21 @@ class ImpersonateResponse(BaseModel):
     user_id: int
     email: str
     role: str
+
+
+class ImpersonateExchangeResponse(BaseModel):
+    """Returned by POST /superadmin/impersonate/{id}. Contains NO JWT."""
+    exchange_code: str
+    tenant_id: int
+    tenant_name: str
+    expires_in: int  # seconds until code expires
+    audit_ref: str
+
+
+class ImpersonateRedeemResponse(BaseModel):
+    """Returned by POST /auth/impersonation/redeem. Contains the actual JWT."""
+    access_token: str
+    token_type: str = "bearer"
+    tenant_id: int
+    tenant_name: str
+    audit_ref: str

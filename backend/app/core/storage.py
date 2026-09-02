@@ -158,8 +158,111 @@ class LocalDiskStorage:
             pass
 
 
-_storage: Storage = LocalDiskStorage(settings.UPLOAD_DIR)
+class S3Storage:
+    """Writes to S3 or an S3-compatible backend (like Cloudflare R2)."""
 
+    def __init__(self):
+        import boto3
+        from botocore.client import Config
+        self.bucket = settings.AWS_BUCKET_NAME
+        self.s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.AWS_S3_ENDPOINT_URL,
+            config=Config(signature_version="s3v4"),
+        )
+        self.custom_domain = settings.AWS_S3_CUSTOM_DOMAIN
+
+    def save(self, upload: UploadFile, subdir: str) -> StoredFile:
+        content_type = (upload.content_type or "").split(";")[0].strip().lower()
+        if content_type not in ALLOWED_CONTENT_TYPES:
+            raise HTTPException(
+                status_code=415,
+                detail=(
+                    "Unsupported file type '{0}'. Allowed: {1}.".format(
+                        content_type or "unknown",
+                        ", ".join(sorted(ALLOWED_CONTENT_TYPES)),
+                    )
+                ),
+            )
+
+        max_bytes = int(settings.MAX_UPLOAD_MB * 1024 * 1024)
+        digest = hashlib.sha256()
+        size = 0
+
+        safe_subdir = _SAFE_NAME.sub("_", subdir).strip("._") or "misc"
+        ext = ALLOWED_CONTENT_TYPES[content_type]
+        stored_name = "{0}{1}".format(uuid.uuid4().hex, ext)
+        object_key = f"{safe_subdir}/{stored_name}"
+
+        # Read into memory since we need size limit checking and hashing before upload.
+        # Alternatively, we could stream it and fail if it exceeds limit.
+        # But this is safe since limit is small (10MB).
+        file_data = b""
+        first_chunk = True
+
+        while True:
+            chunk = upload.file.read(1024 * 1024)
+            if not chunk:
+                break
+
+            if first_chunk:
+                prefixes = _MAGIC.get(content_type, [])
+                if prefixes and not any(chunk.startswith(p) for p in prefixes):
+                    raise HTTPException(
+                        status_code=415,
+                        detail="File contents do not match the declared "
+                               "type '{0}'.".format(content_type),
+                    )
+                first_chunk = False
+
+            size += len(chunk)
+            if size > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail="File exceeds the {0} MB limit.".format(settings.MAX_UPLOAD_MB),
+                )
+            digest.update(chunk)
+            file_data += chunk
+            
+        if size == 0:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+        self.s3_client.put_object(
+            Bucket=self.bucket,
+            Key=object_key,
+            Body=file_data,
+            ContentType=content_type,
+        )
+
+        url = f"{self.custom_domain}/{object_key}" if self.custom_domain else f"{self.s3_client.meta.endpoint_url}/{self.bucket}/{object_key}"
+
+        return StoredFile(
+            url=url,
+            storage_path=object_key,
+            file_name=_sanitise(upload.filename),
+            size_bytes=size,
+            content_type=content_type,
+            checksum=digest.hexdigest(),
+        )
+
+    def delete(self, storage_path: str) -> None:
+        if storage_path:
+            try:
+                self.s3_client.delete_object(Bucket=self.bucket, Key=storage_path)
+            except Exception:
+                pass
+
+
+_local_storage = LocalDiskStorage(settings.UPLOAD_DIR)
+_s3_storage = None
 
 def get_storage() -> Storage:
-    return _storage
+    global _s3_storage
+    if settings.STORAGE_PROVIDER.lower() == "s3":
+        if _s3_storage is None:
+            _s3_storage = S3Storage()
+        return _s3_storage
+    return _local_storage

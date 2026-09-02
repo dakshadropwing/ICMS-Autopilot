@@ -292,7 +292,7 @@ def test_tamper_proof_booking_recalculation(db_session):
         total_price=100.0,  # Malicious tampered price
     )
 
-    created = create_shipment(db_session, booking_req, user.id)
+    created = create_shipment(db_session, booking_req, user.id, tenant_id=1)
 
     # Server must ignore client's 100 INR and calculate authoritative ~4513 INR (0% discount)
     assert created.total_price > 4000.0

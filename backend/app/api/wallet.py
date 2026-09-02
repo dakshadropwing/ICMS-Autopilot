@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, get_current_user
+from app.core.deps import get_db, get_current_user, get_tenant_id
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import wallet_service, audit_service, payment_service
@@ -64,8 +64,8 @@ def get_wallet_balance(
     current_user: User = Depends(get_current_user),
 ):
     """Retrieve customer's wallet balance and recent transaction history."""
-    wallet = wallet_service.get_or_create_wallet(db, current_user.id)
-    txs = wallet_service.get_wallet_history(db, current_user.id, limit=30)
+    wallet = wallet_service.get_or_create_wallet(db, current_user.id, current_user.tenant_id)
+    txs = wallet_service.get_wallet_history(db, current_user.id, current_user.tenant_id, limit=30)
     tx_list = [
         WalletTransactionOut(
             id=t.id,
@@ -94,7 +94,7 @@ def get_transactions(
     current_user: User = Depends(get_current_user),
 ):
     """List customer wallet transactions."""
-    txs = wallet_service.get_wallet_history(db, current_user.id, limit=limit)
+    txs = wallet_service.get_wallet_history(db, current_user.id, current_user.tenant_id, limit=limit)
     return [
         WalletTransactionOut(
             id=t.id,
@@ -126,6 +126,7 @@ def topup_wallet(
         transaction_type="credit",
         reference_id=body.payment_reference or "WALLET-TOPUP",
         description=f"Online Topup of ₹{body.amount:,.2f}",
+        tenant_id=current_user.tenant_id,
     )
     return get_wallet_balance(db, current_user)
 
@@ -155,6 +156,7 @@ def verify_topup(
         razorpay_signature=body.razorpay_signature,
         db=db,
         customer_id=current_user.id,
+        tenant_id=current_user.tenant_id,
         amount_hint=body.amount,
     )
     return get_wallet_balance(db, current_user)
@@ -165,9 +167,13 @@ def pay_with_wallet(
     body: WalletPayIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Apply wallet credits to pay for a shipment."""
-    shipment = db.query(Shipment).filter(Shipment.id == body.shipment_id).first()
+    """Apply wallet credits to pay for a shipment (tenant-scoped — IDOR safe)."""
+    shipment = db.query(Shipment).filter(
+        Shipment.id == body.shipment_id,
+        Shipment.tenant_id == tenant_id,
+    ).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found.")
 
@@ -185,6 +191,7 @@ def pay_with_wallet(
         transaction_type="checkout_payment",
         reference_id=shipment.booking_number,
         description=f"Payment for shipment #{shipment.booking_number}",
+        tenant_id=current_user.tenant_id,
     )
 
     shipment.wallet_amount_used = (shipment.wallet_amount_used or 0.0) + deduct_amount

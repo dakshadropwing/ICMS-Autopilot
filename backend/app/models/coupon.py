@@ -3,7 +3,7 @@ Coupon / Promo code model for discounts & promotional campaigns.
 Supports percentage discounts or fixed amount off with min order & max cap constraints.
 """
 import datetime
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey
 from app.base_class import Base
 
 
@@ -11,6 +11,9 @@ class Coupon(Base):
     __tablename__ = "coupons"
 
     id = Column(Integer, primary_key=True, index=True)
+    # Tenant that owns this coupon (multi-tenant scoping). Nullable so legacy
+    # rows keep working; new coupons are created under the admin's tenant.
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     code = Column(String, unique=True, index=True, nullable=False)
     description = Column(String, nullable=True)
     discount_type = Column(String, default="percentage")  # percentage | fixed

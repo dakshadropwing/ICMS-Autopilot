@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     # would write live data to a throwaway file.
     ALLOW_SQLITE_FALLBACK: bool = True
     SQLITE_FALLBACK_URL: str = "sqlite:///./icms.db"
+
+    # Tenant a self-service customer is assigned to when the request carries no
+    # tenant context (mobile app / direct API, i.e. an unmapped domain). The
+    # strict domain resolver still returns None; only customer signup/login fall
+    # back to this so the customer app is not locked out of tenant-scoped routes.
+    DEFAULT_TENANT_ID: int = 1
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
     # Reduced from 30 days → 8 hours for tighter session security.
@@ -134,6 +140,15 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: float = 10.0
     # Serve uploaded files from the app. Turn off when a CDN/S3 fronts them.
     SERVE_UPLOADS: bool = True
+    
+    # --- Media Storage (S3 / R2) ---
+    STORAGE_PROVIDER: str = "local" # local, s3
+    AWS_ACCESS_KEY_ID: Optional[str] = None
+    AWS_SECRET_ACCESS_KEY: Optional[str] = None
+    AWS_REGION: Optional[str] = None
+    AWS_BUCKET_NAME: Optional[str] = None
+    AWS_S3_ENDPOINT_URL: Optional[str] = None
+    AWS_S3_CUSTOM_DOMAIN: Optional[str] = None
 
     # --- Payments ---
     # Opt-in ONLY. When on (and Razorpay keys are absent) payments are

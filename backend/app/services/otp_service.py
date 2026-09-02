@@ -281,6 +281,7 @@ def verify_phone_otp_and_get_user(phone: str, otp: str, db: Session) -> User:
         user = db.query(User).filter(User.email == placeholder_email).first()
         if not user:
             from app.core.security import get_password_hash
+            from app.services.auth_service import ensure_default_tenant
             user = User(
                 email=placeholder_email,
                 phone=clean_p,
@@ -289,6 +290,7 @@ def verify_phone_otp_and_get_user(phone: str, otp: str, db: Session) -> User:
                 role="customer",
                 is_active=True,
                 is_verified=True,
+                tenant_id=ensure_default_tenant(db),
             )
             db.add(user)
             db.commit()

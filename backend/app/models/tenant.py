@@ -34,6 +34,36 @@ class Tenant(Base):
     features = relationship("TenantFeature", back_populates="tenant", cascade="all, delete-orphan")
     subscriptions = relationship("TenantSubscription", back_populates="tenant", cascade="all, delete-orphan")
     users = relationship("User", back_populates="tenant")
+    domains = relationship("TenantDomain", back_populates="tenant", cascade="all, delete-orphan")
+    branding = relationship("TenantBranding", back_populates="tenant", uselist=False, cascade="all, delete-orphan")
+
+
+class TenantDomain(Base):
+    __tablename__ = "tenant_domains"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
+    domain = Column(String, unique=True, nullable=False, index=True) # e.g. "admin.mycourier.com" or "demo.uniex.in"
+    is_primary = Column(Boolean, default=False)
+    is_verified = Column(Boolean, default=False)
+    ssl_status = Column(String, default="pending")
+
+    tenant = relationship("Tenant", back_populates="domains")
+
+
+class TenantBranding(Base):
+    __tablename__ = "tenant_branding"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), unique=True, nullable=False, index=True)
+    logo_url = Column(String, nullable=True)
+    favicon_url = Column(String, nullable=True)
+    primary_color = Column(String, default="#000000")
+    secondary_color = Column(String, default="#FFFFFF")
+    theme_css = Column(Text, nullable=True)
+    white_label_portal_name = Column(String, nullable=True) # E.g., "MyCourier Admin Portal"
+
+    tenant = relationship("Tenant", back_populates="branding")
 
 
 class Plan(Base):

@@ -67,6 +67,7 @@ def test_criterion_1_2_3_dynamic_registry_and_capabilities(client: TestClient, o
 def test_criterion_4_5_6_allocation_and_awb_demarcation(client: TestClient, ops_headers, db: Session):
     # 1. Create a post-pickup shipment
     s = Shipment(
+        tenant_id=1,
         customer_id=1,
         booking_number=f"BK-TEST-AWB-{int(datetime.datetime.utcnow().timestamp())}",
         sender_name="Sender A",
@@ -112,6 +113,7 @@ def test_criterion_4_5_6_allocation_and_awb_demarcation(client: TestClient, ops_
 # ---------------------------------------------------------------------------
 def test_criterion_7_8_9_tracking_timeline_sources_and_privacy(client: TestClient, ops_headers, db: Session):
     s = Shipment(
+        tenant_id=1,
         customer_id=1,
         booking_number=f"BK-TEST-TRK-{int(datetime.datetime.utcnow().timestamp())}",
         sender_name="Private Sender",
@@ -165,6 +167,7 @@ def test_criterion_7_8_9_tracking_timeline_sources_and_privacy(client: TestClien
 # ---------------------------------------------------------------------------
 def test_criterion_10_11_12_13_14_pipeline_resilience(db: Session):
     s = Shipment(
+        tenant_id=1,
         customer_id=1,
         booking_number=f"BK-RESIL-{int(datetime.datetime.utcnow().timestamp())}",
         sender_name="Test Resilience",

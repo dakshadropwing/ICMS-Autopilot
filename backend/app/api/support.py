@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
-from app.core.deps import get_db, get_current_user, require_role
+from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
 from app.models.support import SupportTicket, SupportTicketReply
 from app.models.notification import Notification
 from app.models.user import User
@@ -99,15 +99,17 @@ def create_ticket(
     req: TicketCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Create a new support ticket."""
     ticket_number = _generate_ticket_number()
-    while db.query(SupportTicket).filter(SupportTicket.ticket_number == ticket_number).first():
+    while db.query(SupportTicket).filter(SupportTicket.ticket_number == ticket_number, SupportTicket.tenant_id == current_user.tenant_id).first():
         ticket_number = _generate_ticket_number()
 
     ticket = SupportTicket(
         ticket_number=ticket_number,
         user_id=current_user.id,
+        tenant_id=tenant_id,
         shipment_id=req.shipment_id,
         subject=req.subject,
         message=req.message,
@@ -140,7 +142,10 @@ def list_tickets(
     """List all support tickets for the current user."""
     tickets = (
         db.query(SupportTicket)
-        .filter(SupportTicket.user_id == current_user.id)
+        .filter(
+            SupportTicket.user_id == current_user.id,
+            SupportTicket.tenant_id == current_user.tenant_id,
+        )
         .order_by(SupportTicket.created_at.desc())
         .all()
     )
@@ -152,14 +157,19 @@ def get_ticket(
     ticket_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Get a specific support ticket with replies."""
-    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id, SupportTicket.tenant_id == current_user.tenant_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    
+
     is_staff = current_user.role in ("superadmin", "admin", "pickup_executive")
+    # Customers may only see their own tickets
     if ticket.user_id != current_user.id and not is_staff:
+        raise HTTPException(status_code=403, detail="Not authorised")
+    # Staff may only see tickets from their tenant
+    if is_staff and ticket.tenant_id and ticket.tenant_id != tenant_id:
         raise HTTPException(status_code=403, detail="Not authorised")
 
     return _format_ticket(ticket)
@@ -173,7 +183,7 @@ def add_reply(
     current_user: User = Depends(get_current_user),
 ):
     """Add a reply to a support ticket."""
-    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id, SupportTicket.tenant_id == current_user.tenant_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
     # Only ticket owner or staff can reply
@@ -220,16 +230,17 @@ def list_all_tickets_admin(
     priority: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: list all customer support tickets with filters."""
-    query = db.query(SupportTicket)
+    """Admin: list customer support tickets for the current tenant, with filters."""
+    query = db.query(SupportTicket).filter(SupportTicket.tenant_id == tenant_id)
     if status:
         query = query.filter(SupportTicket.status == status)
     if category:
         query = query.filter(SupportTicket.category == category)
     if priority:
         query = query.filter(SupportTicket.priority == priority)
-    
+
     tickets = query.order_by(SupportTicket.updated_at.desc()).all()
     return [_format_ticket(t) for t in tickets]
 
@@ -240,9 +251,13 @@ def update_ticket_status_admin(
     body: StatusUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: update status of a support ticket (open, in_progress, resolved, closed)."""
-    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    """Admin: update status of a support ticket within the current tenant."""
+    ticket = db.query(SupportTicket).filter(
+        SupportTicket.id == ticket_id,
+        SupportTicket.tenant_id == tenant_id,
+    ).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
     

@@ -62,3 +62,73 @@ def require_role(*roles: str):
             )
         return current_user
     return checker
+
+
+def get_tenant_id(current_user: User = Depends(get_current_user)) -> int:
+    """Resolve tenant_id for the authenticated user.
+
+    Superadmins have no enforced tenant boundary here — they use the
+    X-Tenant-ID header mechanism in core/tenant.py for cross-tenant work.
+    For all other users, tenant_id must be set; a missing tenant_id is
+    treated as a misconfiguration, NOT silently promoted to tenant 1.
+    """
+    if current_user.role == "superadmin":
+        # Superadmin acts within their own assigned tenant unless X-Tenant-ID
+        # is used (handled by core/tenant.py).  Fall back to 1 only for the
+        # platform-owner superadmin account that pre-dates multi-tenancy.
+        return current_user.tenant_id or 1
+    if not current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User account is not associated with a tenant organisation. "
+                   "Contact your administrator.",
+        )
+    return current_user.tenant_id
+
+
+def require_tenant_user(current_user: User = Depends(get_current_user)) -> User:
+    """Dependency that ensures the current user belongs to a valid tenant.
+
+    Raises 400 if a non-superadmin user has no tenant_id set, preventing
+    unauthenticated or misconfigured accounts from accessing tenant data.
+    """
+    if current_user.role != "superadmin" and not current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User account is not associated with a tenant organisation.",
+        )
+    return current_user
+
+
+def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
+    """Identify the tenant based on the incoming request domain/host.
+
+    CRITICAL: Does NOT default to tenant 1. Unknown domains return None.
+    This prevents accidental cross-tenant data leaks if an unmapped domain
+    receives a request.
+    """
+    from app.models.tenant import TenantDomain
+    import urllib.parse
+
+    origin = request.headers.get("origin")
+    host_header = request.headers.get("host")
+
+    domain = None
+    if origin:
+        parsed = urllib.parse.urlparse(origin)
+        domain = parsed.netloc or parsed.path
+    elif host_header:
+        domain = host_header
+
+    if domain:
+        # Strip port if present
+        domain = domain.split(":")[0]
+
+        tenant_domain = db.query(TenantDomain).filter(TenantDomain.domain == domain).first()
+        if tenant_domain:
+            return tenant_domain.tenant_id
+
+    # Do NOT silently default to tenant 1. Return None so caller can decide behavior.
+    # For development, localhost may be mapped to a dev tenant or handled specially.
+    return None
+

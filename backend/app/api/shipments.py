@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.config import settings
-from app.core.deps import get_db, get_current_user, require_role
+from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.middleware import limiter
 from app.models.shipment import Shipment
@@ -61,8 +61,16 @@ STATUS_INFO = {
 }
 
 
-def _get_shipment_or_404(db: Session, shipment_id: int) -> Shipment:
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+def _get_shipment_or_404(db: Session, shipment_id: int, tenant_id: Optional[int] = None) -> Shipment:
+    """Fetch shipment by ID. If tenant_id is provided, also verify tenant ownership.
+
+    Returns 404 (not 403) on tenant mismatch to avoid disclosing shipment existence
+    to cross-tenant callers.
+    """
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if tenant_id is not None:
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
     return shipment
@@ -75,8 +83,9 @@ def book_shipment(
     req: ShipmentCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    shipment = create_shipment(db, req, current_user.id)
+    shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:
         send_booking_confirmation(
@@ -146,6 +155,7 @@ def update_measurements(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Set verified actual weight, volumetric weight, and box dimensions for a shipment."""
     endpoint = f"PATCH /shipments/{shipment_id}/measurements"
@@ -155,7 +165,7 @@ def update_measurements(
         status_code, data = cached
         return data
 
-    shipment = _get_shipment_or_404(db, shipment_id)
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     updated = update_shipment_measurements(db, shipment, body, current_user)
     out_data = ShipmentOut.model_validate(updated)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
@@ -169,6 +179,7 @@ def update_shipment_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Update shipment status and auto-create a rich tracking event."""
     endpoint = f"PATCH /shipments/{shipment_id}/status"
@@ -178,7 +189,7 @@ def update_shipment_status(
         status_code, data = cached
         return data
 
-    shipment = _get_shipment_or_404(db, shipment_id)
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     
     # Extract string status value and validate transition
     raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
@@ -242,8 +253,9 @@ def add_tracking_event(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Manually add a tracking event to a shipment."""
+    """Manually add a tracking event to a shipment (tenant-scoped)."""
     endpoint = f"POST /shipments/{shipment_id}/tracking"
     body_bytes = body.model_dump_json().encode("utf-8")
     cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
@@ -251,7 +263,7 @@ def add_tracking_event(
         status_code, data = cached
         return data
 
-    shipment = _get_shipment_or_404(db, shipment_id)
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
 
     # Sync shipment status with event status
     status_str = body.status
@@ -303,14 +315,16 @@ def update_awb(
     body: AWBUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Set or auto-generate the AWB number for a shipment.
 
     Omit `awb_number` to have one allocated. The spec requires AWB uniqueness
     to be enforced at database level; a duplicate is rejected here so the
     caller gets a clear 409 rather than an integrity error.
+    AWB uniqueness is global across tenants (carrier-issued numbers).
     """
-    shipment = _get_shipment_or_404(db, shipment_id)
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
 
     awb = (body.awb_number or "").strip()
     if not awb:

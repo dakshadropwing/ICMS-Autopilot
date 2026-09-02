@@ -54,8 +54,11 @@ class ShipmentDocReview(BaseModel):
 
 
 def _get_shipment(shipment_id: int, user: User, db: Session) -> Shipment:
-    """Return shipment if it belongs to the user, or raise 404."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    """Return shipment if it belongs to the user and tenant, or raise 404."""
+    shipment = db.query(Shipment).filter(
+        Shipment.id == shipment_id,
+        Shipment.tenant_id == user.tenant_id
+    ).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
     if user.role == "customer" and shipment.customer_id != user.id:
@@ -73,7 +76,11 @@ def download_awb(
 ):
     """Generate and stream the AWB label PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db)
-    pdf_bytes = generate_awb_pdf(shipment)
+    
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+    
+    pdf_bytes = generate_awb_pdf(shipment, branding=branding)
     filename = f"AWB_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -90,7 +97,11 @@ def download_invoice(
 ):
     """Generate and stream the commercial invoice PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db)
-    pdf_bytes = generate_invoice_pdf(shipment)
+    
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+    
+    pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
     filename = f"Invoice_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,

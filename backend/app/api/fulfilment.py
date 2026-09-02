@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.deps import get_db, get_current_user, require_role
+from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
 
 from app.core.storage import get_storage
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
@@ -200,8 +200,15 @@ class ReconcileIn(BaseModel):
 # Helpers
 # --------------------------------------------------------------------------
 
-def _shipment_or_404(db: Session, shipment_id: int) -> Shipment:
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+def _shipment_or_404(db: Session, shipment_id: int, tenant_id: Optional[int] = None) -> Shipment:
+    """Fetch shipment by ID. If tenant_id is provided, also enforce tenant boundary.
+
+    Returns 404 on mismatch (not 403) to avoid cross-tenant data disclosure.
+    """
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if tenant_id is not None:
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
     return shipment
@@ -234,9 +241,10 @@ def get_release_gate(
     shipment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Six-condition release status. Customers may view their own shipment."""
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     if current_user.role == "customer" and shipment.customer_id != current_user.id:
         raise HTTPException(status_code=404, detail="Shipment not found")
     return _gate_out(evaluate_release_gate(db, shipment))
@@ -248,12 +256,13 @@ def override_gate(
     body: ReleaseOverrideIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Authorised override of a failing release gate.
 
     Spec 7.1 requires reason, authorised user, date, time and an audit log.
     """
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     gate = override_release_gate(db, shipment, body.reason, current_user)
     audit_service.record(
         db, action="release_gate.override", actor=current_user,
@@ -280,9 +289,10 @@ def upload_pod_asset(
     kind: str = Form("signature"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Upload signature or parcel photo asset for Proof of Delivery."""
-    _shipment_or_404(db, shipment_id)
+    _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     storage = get_storage()
     stored = storage.save(file, subdir=f"pod/{shipment_id}")
     return {"url": stored.url, "kind": kind, "file_name": stored.file_name, "size_bytes": stored.size_bytes}
@@ -293,9 +303,10 @@ def issue_delivery_otp(
     shipment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Issue a customer confirmation OTP for final delivery."""
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     length = int(getattr(settings, "CASH_OTP_LENGTH", 4))
     code = cash_service._generate(length)
     shipment.delivery_otp_hash = cash_service._hash(code)
@@ -316,6 +327,7 @@ def record_pod(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Record proof of delivery and move the shipment to delivered."""
     endpoint = f"POST /shipments/{shipment_id}/pod"
@@ -325,7 +337,7 @@ def record_pod(
         status_code, data = cached
         return data
 
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     if shipment.pod:
         raise HTTPException(status_code=409, detail="POD already recorded for this shipment.")
 
@@ -409,8 +421,9 @@ def get_pod(
     shipment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     if current_user.role == "customer" and shipment.customer_id != current_user.id:
         raise HTTPException(status_code=404, detail="Shipment not found")
     if not shipment.pod:
@@ -429,6 +442,7 @@ def log_ndr(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Log a failed delivery attempt."""
     endpoint = f"POST /shipments/{shipment_id}/ndr"
@@ -438,7 +452,7 @@ def log_ndr(
         status_code, data = cached
         return data
 
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     now = datetime.datetime.utcnow()
 
     attempts = (
@@ -507,8 +521,9 @@ def list_ndr(
     shipment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     if current_user.role == "customer" and shipment.customer_id != current_user.id:
         raise HTTPException(status_code=404, detail="Shipment not found")
     return shipment.ndr_reports
@@ -523,9 +538,10 @@ def issue_pickup_otp(
     shipment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Issue customer Pickup Authorization OTP sent via WhatsApp/SMS."""
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     res = pickup_otp_service.issue_pickup_otp(db, shipment, current_user)
     return PickupOtpRequestOut.model_validate(res)
 
@@ -537,6 +553,7 @@ def verify_pickup_otp(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Pickup executive verifies customer Pickup OTP to authorize parcel handover."""
     endpoint = f"POST /shipments/{shipment_id}/verify-pickup-otp"
@@ -546,7 +563,7 @@ def verify_pickup_otp(
         status_code, data = cached
         return data
 
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     res = pickup_otp_service.verify_pickup_otp(db, shipment, body.otp, current_user)
     out_data = PickupOtpOut.model_validate(res)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))
@@ -562,9 +579,10 @@ def issue_cash_otp(
     shipment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Issue customer Cash Verification OTP sent via WhatsApp/SMS."""
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     res = cash_service.issue_cash_otp(db, shipment, current_user)
     return CashOtpRequestOut.model_validate(res)
 
@@ -576,6 +594,7 @@ def verify_cash_otp(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Rider confirms the customer's cash code and records the cash collected."""
     endpoint = f"POST /shipments/{shipment_id}/verify-cash-otp"
@@ -585,7 +604,7 @@ def verify_cash_otp(
         status_code, data = cached
         return data
 
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     txn = cash_service.verify_cash_otp(
         db, shipment, body.otp, current_user,
         amount=body.amount, branch=body.branch,
@@ -613,6 +632,7 @@ def complete_pickup(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Transition shipment to 'picked_up' once Pickup OTP and Cash conditions are satisfied."""
     endpoint = f"POST /shipments/{shipment_id}/complete-pickup"
@@ -621,7 +641,7 @@ def complete_pickup(
         status_code, data = cached
         return data
 
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     now = datetime.datetime.utcnow()
 
     # Idempotency: if already in picked_up or later stage, return success
@@ -736,9 +756,10 @@ def retry_notification(
     shipment_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
     """Safely retry failed WhatsApp notification without modifying shipment or cash state."""
-    shipment = _shipment_or_404(db, shipment_id)
+    shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     recipient_phone = shipment.sender_phone or getattr(shipment.customer, "phone", None)
     if not recipient_phone:
         raise HTTPException(status_code=400, detail="No recipient phone number on file.")
@@ -826,8 +847,9 @@ def list_cash(
     reconciled: Optional[bool] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES, "operations")),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    query = db.query(CashTransaction)
+    query = db.query(CashTransaction).join(Shipment, CashTransaction.shipment_id == Shipment.id).filter(Shipment.tenant_id == tenant_id)
     if reconciled is not None:
         query = query.filter(CashTransaction.is_reconciled.is_(reconciled))
     return query.order_by(CashTransaction.collected_at.desc()).limit(500).all()

@@ -56,6 +56,7 @@ class CarrierQuoteResponse(BaseModel):
     currency: str = "INR"
     estimated_days: str = "3-5 business days"
     source: QuoteSource = QuoteSource.RATE_CARD
+    integration_mode: str = "LIVE" # LIVE, MOCK, RATE_CARD
     capabilities: CarrierCapabilities = Field(default_factory=CarrierCapabilities)
 
 
@@ -100,6 +101,7 @@ class CarrierShipmentResponse(BaseModel):
     label_url: Optional[str] = None
     raw_response: Dict[str, Any] = Field(default_factory=dict)
     error_message: Optional[str] = None
+    integration_mode: str = "LIVE" # LIVE, MOCK, RATE_CARD
 
 
 class CarrierLabelResponse(BaseModel):

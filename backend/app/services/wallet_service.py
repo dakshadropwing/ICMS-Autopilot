@@ -16,9 +16,14 @@ from app.models.user import User
 logger = logging.getLogger("icms.wallet")
 
 
-def get_or_create_wallet(db: Session, user_id: int) -> WalletAccount:
-    """Retrieve user's wallet account or initialize it with default balance."""
-    wallet = db.query(WalletAccount).filter(WalletAccount.user_id == user_id).first()
+def get_or_create_wallet(db: Session, user_id: int, tenant_id: int) -> WalletAccount:
+    """Retrieve user's wallet account or initialize it with default balance. Tenant-isolated."""
+    wallet = (
+        db.query(WalletAccount)
+        .join(User)
+        .filter(WalletAccount.user_id == user_id, User.tenant_id == tenant_id)
+        .first()
+    )
     if not wallet:
         wallet = WalletAccount(
             user_id=user_id,
@@ -54,12 +59,20 @@ def credit_wallet(
     transaction_type: str = "credit",
     reference_id: Optional[str] = None,
     description: Optional[str] = None,
+    tenant_id: Optional[int] = None,
 ) -> WalletTransaction:
-    """Add funds to user's wallet and record transaction."""
+    """Add funds to user's wallet and record transaction. Tenant-isolated."""
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Credit amount must be positive.")
 
-    wallet = get_or_create_wallet(db, user_id)
+    # If tenant_id not provided, fetch it from user
+    if tenant_id is None:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        tenant_id = user.tenant_id
+
+    wallet = get_or_create_wallet(db, user_id, tenant_id)
     if not wallet.is_active:
         raise HTTPException(status_code=400, detail="Wallet account is suspended.")
 
@@ -89,12 +102,20 @@ def debit_wallet(
     transaction_type: str = "debit",
     reference_id: Optional[str] = None,
     description: Optional[str] = None,
+    tenant_id: Optional[int] = None,
 ) -> WalletTransaction:
-    """Debit funds from user's wallet for checkout or order deduction."""
+    """Debit funds from user's wallet for checkout or order deduction. Tenant-isolated."""
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Debit amount must be positive.")
 
-    wallet = get_or_create_wallet(db, user_id)
+    # If tenant_id not provided, fetch it from user
+    if tenant_id is None:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        tenant_id = user.tenant_id
+
+    wallet = get_or_create_wallet(db, user_id, tenant_id)
     if not wallet.is_active:
         raise HTTPException(status_code=400, detail="Wallet account is suspended.")
 
@@ -123,11 +144,12 @@ def debit_wallet(
     return tx
 
 
-def get_wallet_history(db: Session, user_id: int, limit: int = 50) -> List[WalletTransaction]:
-    """Return transaction history for user's wallet."""
+def get_wallet_history(db: Session, user_id: int, tenant_id: int, limit: int = 50) -> List[WalletTransaction]:
+    """Return transaction history for user's wallet. Tenant-isolated."""
     return (
         db.query(WalletTransaction)
-        .filter(WalletTransaction.user_id == user_id)
+        .join(User, WalletTransaction.user_id == User.id)
+        .filter(WalletTransaction.user_id == user_id, User.tenant_id == tenant_id)
         .order_by(WalletTransaction.created_at.desc())
         .limit(limit)
         .all()

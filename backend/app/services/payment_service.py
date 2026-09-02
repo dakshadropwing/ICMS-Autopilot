@@ -70,20 +70,22 @@ def _require_configured() -> None:
         )
 
 
-def create_order(shipment_id: int, db: Session, customer_id: int) -> dict:
+def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int) -> dict:
     """
     Create a Razorpay order for the given shipment.
     Returns a dict with order_id, amount, currency, key_id for the frontend.
 
-    Scoped to `customer_id`: this previously looked the shipment up by id
-    alone, so any authenticated user could open an order against anyone's
-    shipment.
+    Tenant-isolated: ensures customer can only create orders for shipments within their tenant.
     """
     _require_configured()
 
     shipment = (
         db.query(Shipment)
-        .filter(Shipment.id == shipment_id, Shipment.customer_id == customer_id)
+        .filter(
+            Shipment.id == shipment_id,
+            Shipment.customer_id == customer_id,
+            Shipment.tenant_id == tenant_id,
+        )
         .first()
     )
     if not shipment:
@@ -207,6 +209,7 @@ def verify_wallet_topup(
     razorpay_signature: str,
     db: Session,
     customer_id: int,
+    tenant_id: int,
     amount_hint: float | None = None,
 ) -> WalletTransaction:
     """Verify a wallet top-up payment and credit the wallet — idempotently.
@@ -270,6 +273,7 @@ def verify_wallet_topup(
         transaction_type="credit",
         reference_id=razorpay_order_id,
         description=f"Wallet top-up of ₹{credit_amount:,.2f} (Razorpay)",
+        tenant_id=tenant_id,
     )
 
 
@@ -279,14 +283,12 @@ def verify_and_capture(
     razorpay_signature: str,
     db: Session,
     customer_id: int,
+    tenant_id: int,
 ) -> Shipment:
     """
     Verify the Razorpay callback signature and mark the shipment as paid.
 
-    Scoped to `customer_id`: the lookup was previously by order id alone, so a
-    caller who learned or guessed another customer's razorpay_order_id could
-    mark that shipment paid — trivially so in mock mode, which skips the
-    signature check entirely.
+    Tenant-isolated: ensures payment can only be captured for shipments within the customer's tenant.
     """
     _require_configured()
 
@@ -297,6 +299,7 @@ def verify_and_capture(
             .filter(
                 Shipment.razorpay_order_id == razorpay_order_id,
                 Shipment.customer_id == customer_id,
+                Shipment.tenant_id == tenant_id,
             )
             .first()
         )
@@ -324,6 +327,7 @@ def verify_and_capture(
         .filter(
             Shipment.razorpay_order_id == razorpay_order_id,
             Shipment.customer_id == customer_id,
+            Shipment.tenant_id == tenant_id,
         )
         .first()
     )

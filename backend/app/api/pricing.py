@@ -57,7 +57,10 @@ def calculate_rate(req: PricingRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/config")
-def get_pricing_config(db: Session = Depends(get_db)):
+def get_pricing_config(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
     """Get active pricing configuration (GST %, fuel surcharge %, courier multipliers)."""
     cfg = db.query(PricingConfig).first()
     if not cfg:
@@ -65,8 +68,8 @@ def get_pricing_config(db: Session = Depends(get_db)):
         db.add(cfg)
         db.commit()
         db.refresh(cfg)
-    
-    rates = db.query(CountryRateOverride).filter(CountryRateOverride.is_active == True).all()
+
+    rates = db.query(CountryRateOverride).filter(CountryRateOverride.is_active == True, CountryRateOverride.tenant_id == current_user.tenant_id).all()
     fields = [
         "gst_percentage", "gst_mode", "fuel_surcharge_percentage",
         "volumetric_divisor", "min_chargeable_weight_kg",
@@ -121,9 +124,9 @@ def create_or_update_rate_override(
 ):
     """Admin: add or update custom per-country rate override."""
     c_name = req.country_name.strip()
-    override = db.query(CountryRateOverride).filter(CountryRateOverride.country_name.ilike(c_name)).first()
+    override = db.query(CountryRateOverride).filter(CountryRateOverride.country_name.ilike(c_name), CountryRateOverride.tenant_id == current_user.tenant_id).first()
     if not override:
-        override = CountryRateOverride(country_name=c_name)
+        override = CountryRateOverride(country_name=c_name, tenant_id=current_user.tenant_id)
         db.add(override)
 
     override.per_kg_rate = req.per_kg_rate

@@ -8,7 +8,7 @@ class CRMLead(Base):
     __tablename__ = "crm_leads"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True, default=1)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     
     # Personal info
     full_name = Column(String, nullable=False, index=True)
@@ -69,7 +69,7 @@ class CRMFollowUp(Base):
     __tablename__ = "crm_followups"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True, default=1)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     lead_id = Column(Integer, ForeignKey("crm_leads.id"), nullable=True, index=True)
     customer_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     
@@ -93,7 +93,7 @@ class CRMTask(Base):
     __tablename__ = "crm_tasks"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True, default=1)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     lead_id = Column(Integer, ForeignKey("crm_leads.id"), nullable=True, index=True)
     customer_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     
@@ -115,7 +115,7 @@ class CRMActivity(Base):
     __tablename__ = "crm_activities"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True, default=1)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     lead_id = Column(Integer, ForeignKey("crm_leads.id"), nullable=True, index=True)
     customer_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
@@ -136,7 +136,7 @@ class CRMQuotation(Base):
     __tablename__ = "crm_quotations"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True, default=1)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     quote_number = Column(String, unique=True, nullable=False, index=True)
     lead_id = Column(Integer, ForeignKey("crm_leads.id"), nullable=True, index=True)
     customer_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)

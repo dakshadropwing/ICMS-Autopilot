@@ -195,7 +195,7 @@ def _resolve_pricing(req: ShipmentCreate, db: Session):
     )
 
 
-def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> ShipmentOut:
+def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_id: int) -> ShipmentOut:
     # Price, surcharges, and weights are computed server-side — never taken from the client.
     (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
      medicine_surcharge, electronics_surcharge, is_remote, gst,
@@ -227,6 +227,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int) -> Shipm
     item_desc = req.item_description or req.description
 
     shipment = Shipment(
+        tenant_id=tenant_id,
         booking_number=booking_number,
         customer_id=customer_id,
         sender_name=req.sender_name,
@@ -337,6 +338,8 @@ def get_shipment_by_id(db: Session, shipment_id: int, current_user_or_id) -> Shi
     if isinstance(current_user_or_id, User):
         if current_user_or_id.role == "customer":
             q = q.filter(Shipment.customer_id == current_user_or_id.id)
+        if current_user_or_id.role != "superadmin":
+            q = q.filter(Shipment.tenant_id == current_user_or_id.tenant_id)
     elif isinstance(current_user_or_id, int):
         q = q.filter(Shipment.customer_id == current_user_or_id)
     shipment = q.first()
