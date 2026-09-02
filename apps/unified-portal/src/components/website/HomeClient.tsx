@@ -303,7 +303,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </div>
 
       {/* ── REDESIGNED HERO SECTION WITH REAL-WORLD IMAGE & FUNCTIONAL CALCULATOR ── */}
-      <section className="relative min-h-[620px] bg-[#0A1D0D] text-white flex items-center justify-center overflow-hidden py-14">
+      <section className="relative min-h-[640px] bg-[#0A1D0D] text-white flex items-center justify-center overflow-hidden py-16 sm:py-20">
         
         {/* Background Real-World Unsplash Logistics Imagery */}
         <div className="absolute inset-0 z-0">
@@ -547,15 +547,15 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 
                 <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#EAF5EB] flex items-center justify-center text-[#2C6E35]">
+                    <div className="w-9 h-9 rounded-xl bg-brand-light flex items-center justify-center text-brand">
                       <Calculator size={19} />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-[#171A17] tracking-wide">Live Rate Calculator</h2>
-                      <p className="text-[11px] text-[#565C56] font-medium">Instant quotes derived from official tariffs</p>
+                      <h2 className="text-lg font-bold text-ink tracking-wide">Live Rate Calculator</h2>
+                      <p className="text-[11px] text-ink-soft font-medium">Instant quotes derived from official tariffs</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-semibold uppercase tracking-widest text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full border border-[#C6E6C9]">
+                  <span className="text-[10px] font-semibold uppercase tracking-tightst text-brand bg-brand-light px-3 py-1 rounded-full border border-brand/20">
                     July 2026 Tariffs
                   </span>
                 </div>
@@ -564,7 +564,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   
                   {/* Destination Country */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                    <label className="block text-[11px] font-semibold text-ink-soft uppercase tracking-[0.14em] mb-1.5">
                       Destination Country *
                     </label>
                     <div className="relative">
@@ -572,7 +572,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         required
                         value={country}
                         onChange={e => setCountry(e.target.value)}
-                        className="w-full border border-[#CBD2CB] rounded-xl px-4 py-3 bg-white text-sm text-[#171A17] font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent transition-all"
+                        className="w-full border border-hairline rounded-xl px-4 py-3 bg-white text-sm text-ink font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
                       >
                         {(dynamicCountries.map((c: any) => c.name || c)).map((c: string) => <option key={c} value={c}>{c}</option>)}
                       </select>
@@ -588,8 +588,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           onClick={() => setCountry(c)}
                           className={`text-[11px] px-2.5 py-0.5 rounded-md border font-semibold transition-all ${
                             country === c
-                              ? 'bg-[#2C6E35] text-white border-[#2C6E35]'
-                              : 'bg-gray-50 text-[#565C56] border-gray-200 hover:border-[#2C6E35]'
+                              ? 'bg-brand text-white border-brand'
+                              : 'bg-gray-50 text-ink-soft border-gray-200 hover:border-brand'
                           }`}
                         >
                           {c}
@@ -603,39 +603,39 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     
                     {/* Actual Weight */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                      <label className="block text-[11px] font-semibold text-ink-soft uppercase tracking-[0.14em] mb-1.5">
                         Weight (kg) *
                       </label>
-                      <div className="flex items-center border border-[#CBD2CB] rounded-xl overflow-hidden bg-white">
+                      <div className="flex items-center border border-hairline rounded-xl overflow-hidden bg-white">
                         <button 
                           type="button"
                           onClick={() => setWeight(w => Math.max(0.5, parseFloat((w - 0.5).toFixed(1))))} 
-                          className="px-3 py-2.5 text-[#565C56] hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
+                          className="px-3 py-2.5 text-ink-soft hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
                         >−</button>
                         <input
                           type="number" step="0.1" min="0.1" required
                           value={weight}
                           onChange={e => setWeight(Math.max(0.1, parseFloat(e.target.value) || 0.5))}
-                          className="w-full text-center text-sm font-bold text-[#171A17] focus:outline-none"
+                          className="w-full text-center text-sm font-bold text-ink focus:outline-none"
                         />
                         <button 
                           type="button"
                           onClick={() => setWeight(w => parseFloat((w + 0.5).toFixed(1)))} 
-                          className="px-3 py-2.5 text-[#565C56] hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
+                          className="px-3 py-2.5 text-ink-soft hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
                         >+</button>
                       </div>
                     </div>
 
                     {/* Category */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                      <label className="block text-[11px] font-semibold text-ink-soft uppercase tracking-[0.14em] mb-1.5">
                         Shipment Type
                       </label>
                       <div className="relative">
                         <select
                           value={itemType}
                           onChange={e => setItemType(e.target.value)}
-                          className="w-full border border-[#CBD2CB] rounded-xl px-4 py-2.5 bg-white text-sm text-[#171A17] font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                          className="w-full border border-hairline rounded-xl px-4 py-2.5 bg-white text-sm text-ink font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-brand"
                         >
                           {ITEM_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
@@ -647,24 +647,24 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                   {/* Optional Dimensions */}
                   <div className="border-t border-gray-100 pt-3">
-                    <p className="text-[11px] font-semibold text-[#565C56] mb-2 uppercase tracking-wider">
+                    <p className="text-[11px] font-semibold text-ink-soft mb-2 uppercase tracking-tightr">
                       Dimensions (cm) <span className="font-normal text-ink-muted normal-case">(optional, for volumetric check)</span>
                     </p>
                     <div className="grid grid-cols-3 gap-2">
                       <input
                         type="number" min="1" placeholder="L cm"
                         value={length} onChange={e => setLength(e.target.value)}
-                        className="border border-[#CBD2CB] rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                        className="border border-hairline rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand"
                       />
                       <input
                         type="number" min="1" placeholder="W cm"
                         value={width} onChange={e => setWidth(e.target.value)}
-                        className="border border-[#CBD2CB] rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                        className="border border-hairline rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand"
                       />
                       <input
                         type="number" min="1" placeholder="H cm"
                         value={height} onChange={e => setHeight(e.target.value)}
-                        className="border border-[#CBD2CB] rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                        className="border border-hairline rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand"
                       />
                     </div>
                   </div>
@@ -675,7 +675,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     disabled={loading}
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
-                    className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white py-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
+                    className="w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-white py-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
                   >
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Fetching Live Rates…</> : <><Calculator size={16} /> Calculate Live Rates</>}
                   </motion.button>
@@ -699,16 +699,16 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
       {/* ── LIVE RATE CALCULATOR RESULTS ─────────────────────────────── */}
       {result && (
-        <section id="rate-calculator-results" className="py-14 bg-[#F4F9F5] border-b border-[#E1E6E1]">
+        <section id="rate-calculator-results" className="py-16 sm:py-20 bg-brand-light/40">
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             
             <div className="card flex items-center justify-between flex-wrap gap-3 p-5 rounded-xl mb-8">
               <div className="flex items-center gap-3 text-sm flex-wrap">
-                <span className="font-bold text-[#171A17]">Route: India → {result.destination_country}</span>
+                <span className="font-bold text-ink">Route: India → {result.destination_country}</span>
                 <span className="text-[#6B716B]">|</span>
-                <span className="text-[#565C56]">Actual: <strong>{result.actual_weight} kg</strong></span>
+                <span className="text-ink-soft">Actual: <strong>{result.actual_weight} kg</strong></span>
                 <span className="text-[#6B716B]">|</span>
-                <span className="text-[#2C6E35] font-bold">Chargeable Billed Weight: {result.chargeable_weight} kg</span>
+                <span className="text-brand font-bold">Chargeable Billed Weight: {result.chargeable_weight} kg</span>
                 {result.volumetric_weight > result.actual_weight && (
                   <span className="text-amber-800 text-xs font-bold bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200">
                     Volumetric Rule Applied ({result.volumetric_weight} kg)
@@ -717,7 +717,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               </div>
               <button 
                 onClick={() => setResult(null)} 
-                className="text-xs font-semibold text-[#2C6E35] hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-brand hover:underline flex items-center gap-1"
               >
                 <RefreshCw size={12} /> Modify Search
               </button>
@@ -744,38 +744,38 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>
                             {opt.courier_name}
                           </span>
-                          <span className="text-xs text-[#565C56] font-semibold">{opt.service_name}</span>
+                          <span className="text-xs text-ink-soft font-semibold">{opt.service_name}</span>
                           {opt.integration_mode && opt.integration_mode !== 'LIVE' && (
                             <span className="bg-gray-100 text-gray-500 text-[9px] font-bold px-2 py-0.5 rounded border border-gray-200 uppercase">
                               {opt.integration_mode.replace(/_/g, ' ')}
                             </span>
                           )}
                           {isCheapest && (
-                            <span className="bg-[#2C6E35] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                            <span className="bg-brand text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-tightr">
                               Best Value
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#565C56] flex items-center gap-2 pt-1 font-medium">
-                          <Clock size={13} className="text-[#2C6E35]" /> Transit Time: <strong>{opt.estimated_days}</strong>
+                        <p className="text-xs text-ink-soft flex items-center gap-2 pt-1 font-medium">
+                          <Clock size={13} className="text-brand" /> Transit Time: <strong>{opt.estimated_days}</strong>
                         </p>
                       </div>
 
                       <div className="text-right sm:text-right shrink-0">
-                        <div className="text-3xl font-bold text-[#171A17] tracking-wide">₹{opt.total.toLocaleString('en-IN')}</div>
+                        <div className="text-3xl font-bold text-ink tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
                         <p className="text-[10px] text-gray-500 font-medium mt-0.5">All-Inclusive with 18% GST</p>
                       </div>
 
                     </div>
 
-                    <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-3 gap-2 text-xs text-[#565C56] bg-gray-50/60 p-3 rounded-xl">
-                      <div><span className="font-bold text-[#171A17]">₹{opt.base_rate.toLocaleString('en-IN')}</span><br />Base Tariff</div>
-                      <div><span className="font-bold text-[#171A17]">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span><br />Fuel Surcharge</div>
-                      <div><span className="font-bold text-[#171A17]">₹{opt.gst.toLocaleString('en-IN')}</span><br />GST (18%)</div>
+                    <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-3 gap-2 text-xs text-ink-soft bg-gray-50/60 p-3 rounded-xl">
+                      <div><span className="font-bold text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span><br />Base Tariff</div>
+                      <div><span className="font-bold text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span><br />Fuel Surcharge</div>
+                      <div><span className="font-bold text-ink">₹{opt.gst.toLocaleString('en-IN')}</span><br />GST (18%)</div>
                     </div>
 
                     <div className="mt-4 flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-3 text-xs text-[#565C56] font-medium">
+                      <div className="flex items-center gap-3 text-xs text-ink-soft font-medium">
                         <span>✓ Free Doorstep Pickup</span>
                         <span>✓ Vacuum Packaging</span>
                         <span>✓ Live WhatsApp Track</span>
@@ -783,7 +783,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                       <Link
                         href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(itemType)}`}
-                        className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5"
+                        className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5"
                       >
                         Book with {opt.courier_name} <ArrowRight size={14} />
                       </Link>
@@ -799,7 +799,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       )}
 
       {/* ── INTERACTIVE LOGISTICS OPERATIONS CAROUSEL SECTION ──────────── */}
-      <section className="py-16 border-b border-hairline">
+      <section className="py-20 sm:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <motion.div 
@@ -809,13 +809,10 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
-              Visual Courier Journey
-            </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink mb-3 tracking-tight">
               Real-World Operations Gallery
             </h2>
-            <p className="text-[#565C56] text-sm">
+            <p className="text-ink-soft text-sm">
               See how your parcel is processed from doorstep pickup to final airport customs dispatch.
             </p>
           </motion.div>
@@ -905,23 +902,20 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── LOGISTICS SERVICES GRID WITH REAL UN SPLASH IMAGERY ──────────── */}
-      <section className="py-16 border-b border-hairline">
+      <section className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <motion.div 
-            className="text-center max-w-3xl mx-auto mb-12"
+            className="text-center max-w-2xl mx-auto mb-14"
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full mb-3 border border-[#C6E6C9]">
-              Specialized Shipping Solutions
-            </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] tracking-wide mb-3 leading-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink tracking-tight mb-3 leading-tight">
               Tailored for Students, Families &amp; Exporters
             </h2>
-            <p className="text-[#565C56] text-base leading-relaxed">
+            <p className="text-ink-soft text-base leading-relaxed">
               Whether sending university transcripts to the US or homemade snacks to the Gulf, we deliver with speed and care.
             </p>
           </motion.div>
@@ -946,23 +940,23 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    <span className="absolute bottom-3 left-3 text-[10px] font-semibold uppercase tracking-wider text-white bg-[#2C6E35] px-2.5 py-1 rounded-md">
+                    <span className="absolute bottom-3 left-3 text-[10px] font-semibold uppercase tracking-tightr text-white bg-brand px-2.5 py-1 rounded-md">
                       {service.tag}
                     </span>
                   </div>
 
                   <div className="p-5">
-                    <h3 className="text-base font-semibold text-[#171A17] mb-2 group-hover:text-[#2C6E35] transition-colors">
+                    <h3 className="text-base font-semibold text-ink mb-2 group-hover:text-brand transition-colors">
                       {service.title}
                     </h3>
-                    <p className="text-xs text-[#565C56] leading-relaxed mb-4 font-normal">
+                    <p className="text-xs text-ink-soft leading-relaxed mb-4 font-normal">
                       {service.desc}
                     </p>
 
                     <ul className="space-y-2 mb-4 border-t border-gray-100 pt-3">
                       {service.highlights.map((h: string, i: number) => (
-                        <li key={i} className="flex items-center gap-2 text-xs text-[#424742] font-medium">
-                          <Check size={13} className="text-[#2C6E35] shrink-0" strokeWidth={3} />
+                        <li key={i} className="flex items-center gap-2 text-xs text-ink-soft font-medium">
+                          <Check size={13} className="text-brand shrink-0" strokeWidth={3} />
                           <span>{h}</span>
                         </li>
                       ))}
@@ -973,7 +967,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 <div className="px-5 pb-5">
                   <Link
                     href={service.link}
-                    className="inline-flex items-center justify-between w-full text-xs font-bold text-[#2C6E35] group-hover:text-[#184620] pt-2 border-t border-gray-100"
+                    className="inline-flex items-center justify-between w-full text-xs font-bold text-brand group-hover:text-[#184620] pt-2 border-t border-gray-100"
                   >
                     <span>Learn details &amp; rates</span>
                     <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
@@ -987,23 +981,20 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── COUNTRY HUBS & CUSTOMS GUIDE SECTION ───────────────────── */}
-      <section className="py-16 border-b border-hairline">
+      <section className="py-20 sm:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <motion.div 
-            className="text-center max-w-3xl mx-auto mb-12"
+            className="text-center max-w-2xl mx-auto mb-14"
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
-              Global Destinations Guide
-            </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink mb-3 tracking-tight">
               Popular Shipping Routes &amp; Customs Rules
             </h2>
-            <p className="text-[#565C56] text-sm">
+            <p className="text-ink-soft text-sm">
               Click any destination to view transit times, permitted items, and starting tariffs.
             </p>
           </motion.div>
@@ -1018,15 +1009,15 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   onClick={() => setActiveHubIndex(idx)}
                   className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
                     activeHubIndex === idx
-                      ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold shadow-xs'
-                      : 'border-[#CBD2CB] bg-white text-[#171A17] hover:border-[#2C6E35]'
+                      ? 'border-brand bg-brand-light text-brand font-bold shadow-xs'
+                      : 'border-hairline bg-white text-ink hover:border-brand'
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-2xl">{hub.flag}</span>
                     <div>
                       <p className="text-sm font-bold">{hub.country}</p>
-                      <p className="text-[11px] font-medium text-[#565C56]">Transit: {hub.transit}</p>
+                      <p className="text-[11px] font-medium text-ink-soft">Transit: {hub.transit}</p>
                     </div>
                   </div>
                   <span className="text-xs font-bold">From {hub.starting}</span>
@@ -1035,31 +1026,31 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             </div>
 
             {/* Active Hub Card Details */}
-            <div className="lg:col-span-8 bg-[#F4F9F5] border border-[#CBD2CB] rounded-3xl p-6 sm:p-8">
+            <div className="lg:col-span-8 bg-[#F4F9F5] border border-hairline rounded-3xl p-6 sm:p-8">
               {(() => {
                 const hub = COUNTRY_HUBS[activeHubIndex];
                 return (
                   <div>
-                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#CBD2CB]">
+                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-hairline">
                       <div className="flex items-center gap-3">
                         <span className="text-4xl">{hub.flag}</span>
                         <div>
-                          <h3 className="text-2xl font-bold text-[#171A17] tracking-wide">{hub.country} Express Route</h3>
-                          <p className="text-xs text-[#565C56] font-medium">Direct carriers: {hub.carrier}</p>
+                          <h3 className="text-2xl font-bold text-ink tracking-tight">{hub.country} Express Route</h3>
+                          <p className="text-xs text-ink-soft font-medium">Direct carriers: {hub.carrier}</p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <span className="text-xs text-[#565C56] font-medium">Starting Rate</span>
-                        <p className="text-2xl font-bold text-[#2C6E35]">{hub.starting}</p>
+                        <span className="text-xs text-ink-soft font-medium">Starting Rate</span>
+                        <p className="text-2xl font-bold text-brand">{hub.starting}</p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
                       <div className="card p-5 rounded-xl">
-                        <h4 className="text-xs font-semibold text-[#2C6E35] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <h4 className="text-xs font-semibold text-brand uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <CheckCircle2 size={14} /> Permitted Items
                         </h4>
-                        <p className="text-xs text-[#565C56] leading-relaxed font-medium">
+                        <p className="text-xs text-ink-soft leading-relaxed font-medium">
                           {hub.allowed}
                         </p>
                       </div>
@@ -1068,14 +1059,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         <h4 className="text-xs font-semibold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <Shield size={14} /> Customs Requirements
                         </h4>
-                        <p className="text-xs text-[#565C56] leading-relaxed font-medium">
+                        <p className="text-xs text-ink-soft leading-relaxed font-medium">
                           Complimentary Commercial Invoice &amp; CSB-V filing included. Receiver ID verification required for customs entry.
                         </p>
                       </div>
                     </div>
 
                     <div className="card flex items-center justify-between p-4 rounded-md">
-                      <div className="text-xs text-[#565C56] font-medium">
+                      <div className="text-xs text-ink-soft font-medium">
                         Ready to ship to <strong>{hub.country}</strong>?
                       </div>
                       <button
@@ -1083,7 +1074,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           setCountry(hub.country);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors inline-flex items-center gap-1"
+                        className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors inline-flex items-center gap-1"
                       >
                         Calculate {hub.country} Rate <ArrowRight size={12} />
                       </button>
@@ -1099,14 +1090,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── CUSTOMER REVIEWS ────────────────────────────────────────── */}
-      <section className="py-16 bg-[#F4F9F5] border-b border-[#E1E6E1]">
+      <section className="py-20 sm:py-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           
           <div className="text-center mb-12">
-            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
-              Customer Feedback
-            </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink mb-3 tracking-tight">
               Trusted by 50,000+ Shippers
             </h2>
           </div>
@@ -1120,14 +1108,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       <Star key={idx} size={14} fill="currentColor" />
                     ))}
                   </div>
-                  <p className="text-xs text-[#424742] leading-relaxed italic mb-4 font-normal">
+                  <p className="text-xs text-ink-soft leading-relaxed italic mb-4 font-normal">
                     &ldquo;{rev.text}&rdquo;
                   </p>
                 </div>
                 <div className="border-t border-gray-100 pt-3 flex items-center justify-between text-xs">
                   <div>
-                    <p className="font-bold text-[#171A17]">{rev.name}</p>
-                    <p className="text-[11px] text-[#2C6E35] font-semibold">{rev.location}</p>
+                    <p className="font-bold text-ink">{rev.name}</p>
+                    <p className="text-[11px] text-brand font-semibold">{rev.location}</p>
                   </div>
                   <span className="text-[10px] text-gray-400">{rev.date}</span>
                 </div>
@@ -1139,14 +1127,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── FAQ ACCORDION ───────────────────────────────────────────── */}
-      <section className="py-16 border-b border-hairline">
+      <section className="py-20 sm:py-28">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           
           <div className="text-center mb-10">
-            <h2 className="text-3xl sm:text-4xl font-bold text-[#171A17] mb-2 tracking-wide">
+            <h2 className="text-3xl sm:text-4xl font-bold text-ink mb-2 tracking-tight">
               Frequently Asked Questions
             </h2>
-            <p className="text-[#565C56] text-sm">Everything you need to know about tariffs, pickup, and customs.</p>
+            <p className="text-ink-soft text-sm">Everything you need to know about tariffs, pickup, and customs.</p>
           </div>
 
           <div className="space-y-3">
@@ -1154,13 +1142,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               <div key={i} className="card rounded-xl overflow-hidden">
                 <button
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full flex items-center justify-between p-5 text-left font-bold text-sm text-[#171A17] hover:bg-[#F4F9F5] transition-colors"
+                  className="w-full flex items-center justify-between p-5 text-left font-bold text-sm text-ink hover:bg-[#F4F9F5] transition-colors"
                 >
                   <span>{faq.q}</span>
-                  <ChevronDown size={16} className={`text-[#2C6E35] transition-transform ${openFaq === i ? 'rotate-180' : ''}`} />
+                  <ChevronDown size={16} className={`text-brand transition-transform ${openFaq === i ? 'rotate-180' : ''}`} />
                 </button>
                 {openFaq === i && (
-                  <div className="p-5 pt-0 text-xs text-[#565C56] leading-relaxed border-t border-gray-100 bg-[#F4F9F5]">
+                  <div className="p-5 pt-0 text-xs text-ink-soft leading-relaxed border-t border-gray-100 bg-[#F4F9F5]">
                     {faq.a}
                   </div>
                 )}
