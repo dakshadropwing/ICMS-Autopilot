@@ -5,16 +5,72 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import {
-  LayoutDashboard, Package, Users, UserCog, Truck, BarChart3,
-  Plus, MapPin, MessageSquare, FileText, Percent, DollarSign,
-  UserCheck, ShieldCheck, Tag, Sparkles, LogOut, Menu, Search, Bell,
-  TrendingUp, BarChart2, PhoneCall, CheckSquare, Settings, Image as ImageIcon,
-  XCircle, ClipboardList, UserCheck2,
-} from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
 
 const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'pickup_executive', 'driver', 'crm'];
+
+const NAV_CATEGORIES = [
+  {
+    name: 'CRM & Sales',
+    items: [
+      { href: '/crm',           label: 'Dashboard' },
+      { href: '/crm/leads',     label: 'Leads & Prospects' },
+      { href: '/crm/pipeline',  label: 'Pipeline' },
+      { href: '/crm/followups', label: 'Follow-ups' },
+      { href: '/crm/tasks',     label: 'Sales Tasks' },
+      { href: '/crm/quotes',    label: 'Quotations' },
+      { href: '/crm/reports',   label: 'CRM Analytics' },
+    ],
+  },
+  {
+    name: 'Operations',
+    items: [
+      { href: '/',               label: 'Overview' },
+      { href: '/shipments',      label: 'Shipments' },
+      { href: '/booking',        label: 'New Booking' },
+      { href: '/pickup',         label: 'Pending Pickups' },
+      { href: '/pickup-executives', label: 'Pickup Executives' },
+      { href: '/pickup-ops',     label: 'Pickup Console' },
+      { href: '/tracking',       label: 'Tracking' },
+      { href: '/ops',            label: 'Ops Console' },
+      { href: '/reports/day-end',label: 'Day-End Report' },
+    ],
+  },
+  {
+    name: 'Finance',
+    items: [
+      { href: '/pricing',  label: 'Pricing & Rates' },
+      { href: '/invoices', label: 'Invoices' },
+      { href: '/payments', label: 'Payments' },
+      { href: '/reports',  label: 'Financial Reports' },
+    ],
+  },
+  {
+    name: 'Master Data',
+    items: [
+      { href: '/master/senders',   label: 'Sender Addresses' },
+      { href: '/master/receivers', label: 'Receiver Addresses' },
+    ],
+  },
+  {
+    name: 'People',
+    items: [
+      { href: '/customers', label: 'Customers' },
+      { href: '/staff',     label: 'Staff' },
+      { href: '/kyc',       label: 'KYC Queue' },
+    ],
+  },
+  {
+    name: 'Content & System',
+    items: [
+      { href: '/coupons',  label: 'Coupons' },
+      { href: '/cms',      label: 'CMS' },
+      { href: '/media',    label: 'Media Library' },
+      { href: '/support',  label: 'Support Desk' },
+      { href: '/settings', label: 'Settings' },
+    ],
+  },
+];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, isLoggedIn, logout, applyToken } = useAuth();
@@ -23,8 +79,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
-
-  // Detect impersonation code in URL and redeem it before running auth guard
   const [impersonationPending, setImpersonationPending] = useState(() => {
     if (typeof window !== 'undefined') {
       return !!new URLSearchParams(window.location.search).get('imp');
@@ -38,7 +92,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const code = searchParams.get('imp');
     if (!code) { setImpersonationPending(false); return; }
 
-    // Remove from URL immediately so it never lingers
     const clean = new URL(window.location.href);
     clean.searchParams.delete('imp');
     window.history.replaceState({}, '', clean.toString());
@@ -69,12 +122,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (loading) return;
-    if (impersonationPending) return; // Wait for redemption to settle
+    if (impersonationPending) return;
     if (!isLoggedIn) { router.replace('/login'); return; }
     if (user?.role === 'superadmin') {
       const isImpersonating = typeof window !== 'undefined' && localStorage.getItem('icms_impersonating_tenant');
       if (!isImpersonating) {
-        // Canonical super-admin portal — not the deprecated /superadmin stub
         router.replace(process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin');
         return;
       }
@@ -91,206 +143,346 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading || impersonationPending || !isLoggedIn) return null;
 
-  const roleTitle = user?.role === 'superadmin' ? 'superadmin' : user?.role || 'admin';
-  const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Tenant Admin';
+  const roleTitle = {
+    superadmin: 'Super Admin',
+    admin: 'Admin',
+    operations: 'Operations',
+    finance: 'Finance',
+    pickup_executive: 'Pickup Executive',
+    crm: 'CRM',
+  }[user?.role ?? ''] ?? 'Admin';
 
-  const NAV_CATEGORIES = [
-    {
-      name: "CRM & SALES",
-      items: [
-        { href: '/crm', label: 'CRM Dashboard', icon: <TrendingUp size={16} /> },
-        { href: '/crm/leads', label: 'Leads & Prospects', icon: <Users size={16} /> },
-        { href: '/crm/pipeline', label: 'Pipeline (Kanban)', icon: <BarChart2 size={16} /> },
-        { href: '/crm/followups', label: 'Follow-ups', icon: <PhoneCall size={16} /> },
-        { href: '/crm/tasks', label: 'Sales Tasks', icon: <CheckSquare size={16} /> },
-        { href: '/crm/quotes', label: 'Quotations', icon: <FileText size={16} /> },
-        { href: '/crm/reports', label: 'CRM Analytics', icon: <BarChart3 size={16} /> },
-      ]
-    },
-    {
-      name: "OPERATIONS",
-      items: [
-        { href: '/', label: 'Ops Dashboard', icon: <LayoutDashboard size={16} /> },
-        { href: '/shipments', label: 'Shipments', icon: <Package size={16} /> },
-        { href: '/booking', label: 'Create Booking', icon: <Plus size={16} /> },
-        { href: '/pickup', label: 'Pending Pickups', icon: <Truck size={16} /> },
-        { href: '/pickup-executives', label: 'Pickup Executives', icon: <UserCheck2 size={16} /> },
-        { href: '/pickup-ops', label: 'Pickup Ops Console', icon: <ClipboardList size={16} /> },
-        { href: '/tracking', label: 'Tracking', icon: <MapPin size={16} /> },
-        { href: '/ops', label: 'Ops Console', icon: <MessageSquare size={16} /> },
-        { href: '/reports/day-end', label: 'Day-End Report', icon: <FileText size={16} /> },
-      ]
-    },
-    {
-      name: "FINANCE",
-      items: [
-        { href: '/pricing', label: 'Pricing / Rates', icon: <Percent size={16} /> },
-        { href: '/invoices', label: 'Invoices', icon: <FileText size={16} /> },
-        { href: '/payments', label: 'Payments', icon: <DollarSign size={16} /> },
-        { href: '/reports', label: 'Financial Reports', icon: <BarChart3 size={16} /> },
-      ]
-    },
-    {
-      name: "MASTER DATA",
-      items: [
-        { href: '/master/senders', label: 'Sender Master', icon: <Users size={16} /> },
-        { href: '/master/receivers', label: 'Receiver Master', icon: <UserCheck size={16} /> },
-      ]
-    },
-    {
-      name: "PEOPLE",
-      items: [
-        { href: '/customers', label: 'Customers', icon: <Users size={16} /> },
-        { href: '/staff', label: 'Staff', icon: <UserCog size={16} /> },
-      ]
-    },
-    {
-      name: "SYSTEM & CMS",
-      items: [
-        { href: '/kyc', label: 'KYC', icon: <ShieldCheck size={16} /> },
-        { href: '/coupons', label: 'Coupons', icon: <Tag size={16} /> },
-        { href: '/cms', label: 'CMS / Homepage', icon: <LayoutDashboard size={16} /> },
-        { href: '/media', label: 'Media Library', icon: <ImageIcon size={16} /> },
-        { href: '/settings', label: 'Settings', icon: <Settings size={16} /> },
-      ]
-    }
-  ];
+  const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
 
   return (
-    <div className="min-h-screen bg-[#F4F6F8] flex flex-col font-sans">
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--bg-page)' }}>
+
       {/* Impersonation banner */}
       {impersonatingTenant && (
-        <div className="bg-gradient-to-r from-amber-600 to-amber-700 text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold z-50 sticky top-0">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={14} />
-            <span>Impersonation Active — acting as <strong>{impersonatingTenant}</strong></span>
-          </div>
+        <div style={{
+          background: '#92400e',
+          color: '#fffbeb',
+          padding: '0.5rem 1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          position: 'sticky',
+          top: 0,
+          zIndex: 60,
+          borderBottom: '1px solid #78350f',
+        }}>
+          <span>Impersonation active — acting as <strong>{impersonatingTenant}</strong></span>
           <button
             onClick={handleExitImpersonation}
-            className="flex items-center gap-1.5 px-3 py-1 bg-white text-amber-900 rounded-lg font-black hover:bg-white/90 transition-all"
+            style={{
+              background: 'rgba(255,255,255,0.15)',
+              border: '1px solid rgba(255,255,255,0.3)',
+              color: '#fffbeb',
+              padding: '0.25rem 0.75rem',
+              borderRadius: '2px',
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
           >
-            <XCircle size={13} /> Exit
+            Exit impersonation
           </button>
         </div>
       )}
 
-      <div className="flex flex-1 min-h-0">
-      {navOpen && (
-        <div
-          onClick={() => setNavOpen(false)}
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          aria-hidden
-        />
-      )}
+      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
 
-      <aside
-        className={`${navOpen ? 'flex' : 'hidden'} lg:flex
-          w-64 bg-[#131720] text-gray-300 flex-col h-screen flex-shrink-0
-          fixed top-0 left-0 z-50
-          lg:sticky lg:top-0`}
-      >
-        <div className="px-6 py-6 border-b border-gray-800">
-          <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.4)]">
-              <Package size={20} className="text-white" strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-white font-bold text-lg tracking-tight leading-none">{tenantDisplayName}</div>
-              <div className="text-gray-400 font-medium text-[10px] mt-1 leading-none">Tenant Admin</div>
+        {/* Mobile overlay */}
+        {navOpen && (
+          <div
+            onClick={() => setNavOpen(false)}
+            style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.5)' }}
+            aria-hidden
+          />
+        )}
+
+        {/* Sidebar */}
+        <aside style={{
+          width: 220,
+          background: 'var(--bg-sidebar)',
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100vh',
+          position: 'sticky',
+          top: 0,
+          flexShrink: 0,
+          borderRight: '1px solid var(--border-sidebar)',
+          zIndex: 50,
+        }}
+          className={navOpen ? 'sidebar-open' : ''}
+        >
+          {/* Brand */}
+          <div style={{
+            padding: '1.125rem 1rem',
+            borderBottom: '1px solid var(--border-sidebar)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+              <div style={{
+                width: 28,
+                height: 28,
+                background: 'var(--brand-primary)',
+                borderRadius: '2px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                </svg>
+              </div>
+              <div>
+                <div style={{ color: '#f9fafb', fontWeight: 700, fontSize: '0.875rem', lineHeight: 1.2 }}>{tenantDisplayName}</div>
+                <div style={{ color: '#6b7280', fontSize: '0.65rem', fontWeight: 500, marginTop: 2 }}>{roleTitle}</div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <nav className="flex-1 px-4 py-6 space-y-6 overflow-y-auto custom-scrollbar-dark">
-          {NAV_CATEGORIES.map(category => (
-            <div key={category.name}>
-              <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-gray-500 mb-2">{category.name}</div>
-              <div className="space-y-0.5">
-                {category.items.map(item => {
+          {/* Nav */}
+          <nav style={{ flex: 1, overflowY: 'auto', padding: '0.75rem 0.5rem' }} className="sidebar-scroll">
+            {NAV_CATEGORIES.map(cat => (
+              <div key={cat.name} style={{ marginBottom: '1.25rem' }}>
+                <div style={{
+                  padding: '0 0.625rem',
+                  fontSize: '0.625rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  color: '#4b5563',
+                  marginBottom: '0.25rem',
+                }}>
+                  {cat.name}
+                </div>
+                {cat.items.map(item => {
                   const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
                   return (
                     <Link
-                      key={item.href} 
+                      key={item.href}
                       href={item.href}
                       onClick={() => setNavOpen(false)}
-                      className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-colors text-left
-                        ${isActive 
-                          ? 'bg-blue-600 text-white font-bold shadow-[0_2px_8px_rgba(37,99,235,0.25)]' 
-                          : 'text-gray-400 hover:text-white hover:bg-gray-800 font-medium'}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        padding: '0.375rem 0.625rem',
+                        fontSize: '0.8125rem',
+                        fontWeight: isActive ? 600 : 400,
+                        color: isActive ? '#f9fafb' : '#9ca3af',
+                        borderRadius: '2px',
+                        borderLeft: isActive ? '2px solid #1d4ed8' : '2px solid transparent',
+                        background: isActive ? '#1f2937' : 'transparent',
+                        transition: 'all 100ms ease',
+                        textDecoration: 'none',
+                        marginBottom: '1px',
+                      }}
+                      onMouseEnter={e => {
+                        if (!isActive) {
+                          (e.currentTarget as HTMLElement).style.color = '#e5e7eb';
+                          (e.currentTarget as HTMLElement).style.background = '#1a2332';
+                        }
+                      }}
+                      onMouseLeave={e => {
+                        if (!isActive) {
+                          (e.currentTarget as HTMLElement).style.color = '#9ca3af';
+                          (e.currentTarget as HTMLElement).style.background = 'transparent';
+                        }
+                      }}
                     >
-                      <div className={`${isActive ? 'text-white' : 'text-gray-500 group-hover:text-gray-300'}`}>
-                        {item.icon}
-                      </div>
-                      <span>{item.label}</span>
+                      {item.label}
                     </Link>
                   );
                 })}
               </div>
-            </div>
-          ))}
-          {user?.role === 'superadmin' && (
-            <div className="pt-2">
-              <div className="px-3 text-[10px] uppercase tracking-widest font-bold text-amber-500 mb-2">PLATFORM SAAS</div>
-              <a
-                href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
-                className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-all"
-              >
-                <Sparkles size={16} className="text-amber-400" />
-                <span>Super Admin Portal</span>
-              </a>
-            </div>
-          )}
-        </nav>
+            ))}
 
-        <div className="px-6 py-5 bg-[#0F1219] flex justify-between items-center gap-3 mt-auto border-t border-gray-800">
-          <div className="flex items-center space-x-3 min-w-0 flex-1">
-            <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-inner flex-shrink-0">
-              {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+            {user?.role === 'superadmin' && (
+              <div style={{ marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid #1f2937' }}>
+                <div style={{
+                  padding: '0 0.625rem',
+                  fontSize: '0.625rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  color: '#b45309',
+                  marginBottom: '0.25rem',
+                }}>
+                  Platform
+                </div>
+                <a
+                  href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '0.375rem 0.625rem',
+                    fontSize: '0.8125rem',
+                    fontWeight: 500,
+                    color: '#d97706',
+                    borderRadius: '2px',
+                    background: '#1c1608',
+                    border: '1px solid #292008',
+                    textDecoration: 'none',
+                  }}
+                >
+                  Super Admin Portal
+                </a>
+              </div>
+            )}
+          </nav>
+
+          {/* User footer */}
+          <div style={{
+            padding: '0.875rem 1rem',
+            borderTop: '1px solid var(--border-sidebar)',
+            background: '#0d1117',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.5rem',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
+              <div style={{
+                width: 26,
+                height: 26,
+                background: '#1d4ed8',
+                borderRadius: '2px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: '0.6875rem',
+                fontWeight: 700,
+                flexShrink: 0,
+              }}>
+                {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+              </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ color: '#f9fafb', fontSize: '0.75rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {user?.full_name ?? user?.email ?? 'Admin'}
+                </div>
+                <div style={{ color: '#6b7280', fontSize: '0.65rem', fontWeight: 500 }}>{roleTitle}</div>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-white text-xs font-bold truncate">{user?.full_name ?? user?.email ?? 'Admin'}</div>
-              <div className="text-gray-500 text-[10px] font-medium truncate">{roleTitle}</div>
-            </div>
+            <button
+              onClick={logout}
+              aria-label="Sign out"
+              title="Sign out"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#6b7280',
+                cursor: 'pointer',
+                padding: '0.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                flexShrink: 0,
+              }}
+              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#d1d5db')}
+              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = '#6b7280')}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+              </svg>
+            </button>
           </div>
-          <button onClick={logout} aria-label="Log out" className="text-gray-500 hover:text-white transition-colors flex-shrink-0">
-            <LogOut size={16} />
-          </button>
+        </aside>
+
+        {/* Main content area */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+
+          {/* Top header */}
+          <header style={{
+            background: 'var(--bg-header)',
+            borderBottom: '1px solid var(--border-default)',
+            padding: '0 1.5rem',
+            height: 48,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            position: 'sticky',
+            top: 0,
+            zIndex: 20,
+            flexShrink: 0,
+          }}>
+            {/* Mobile menu toggle */}
+            <button
+              onClick={() => setNavOpen(true)}
+              aria-label="Open navigation"
+              style={{
+                display: 'none',
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--text-secondary)',
+                cursor: 'pointer',
+                padding: '0.25rem',
+              }}
+              className="mobile-menu-btn"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="3" y1="6" x2="21" y2="6"/>
+                <line x1="3" y1="12" x2="21" y2="12"/>
+                <line x1="3" y1="18" x2="21" y2="18"/>
+              </svg>
+            </button>
+
+            {/* Breadcrumb / page path */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{tenantDisplayName}</span>
+              {pathname !== '/' && (
+                <>
+                  <span>/</span>
+                  <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                    {pathname.split('/').filter(Boolean).map((s: string) =>
+                      s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ')
+                    ).join(' / ')}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {/* Right side actions */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+              </span>
+              <div style={{
+                height: 16,
+                width: 1,
+                background: 'var(--border-default)',
+              }} />
+              <span style={{
+                fontSize: '0.6875rem',
+                fontWeight: 700,
+                color: 'var(--brand-primary)',
+                background: 'var(--brand-muted)',
+                padding: '0.125rem 0.5rem',
+                borderRadius: '2px',
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+              }}>
+                {roleTitle}
+              </span>
+            </div>
+          </header>
+
+          {/* Page content */}
+          <main style={{ flex: 1, padding: '1.5rem', overflowX: 'hidden', minHeight: 0 }}>
+            {children}
+          </main>
+
         </div>
-      </aside>
-
-      <div className="flex-1 flex flex-col min-w-0 w-full">
-        <header className="bg-white/80 backdrop-blur-md border-b border-[var(--border-default)] px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-[0_1px_8px_rgb(37_99_235/0.06)] gap-2">
-          <div className="flex items-center space-x-3 sm:space-x-4 flex-1 min-w-0">
-             <button
-               onClick={() => setNavOpen(true)}
-               aria-label="Open navigation"
-               className="lg:hidden p-2 -ml-2 text-gray-500 hover:text-gray-900 transition-colors flex-shrink-0"
-             >
-               <Menu size={20} />
-             </button>
-             
-             <form className="relative max-w-md w-full hidden sm:block sm:ml-4">
-               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
-               <input
-                 type="text"
-                 placeholder="Search globally..."
-                 className="w-full pl-10 pr-4 py-2 bg-[#F4F6F8] border border-transparent rounded-xl text-sm font-medium focus:bg-white focus:border-blue-500 outline-none transition-all"
-               />
-             </form>
-          </div>
-
-          <div className="flex items-center space-x-4">
-             <button className="text-gray-500 hover:text-gray-900 transition-colors">
-               <Bell size={20} />
-             </button>
-          </div>
-        </header>
-
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden min-h-0">
-          {children}
-        </main>
       </div>
-      </div>
+
+      <style>{`
+        @media (max-width: 1023px) {
+          .mobile-menu-btn { display: flex !important; }
+        }
+      `}</style>
     </div>
   );
 }
