@@ -19,7 +19,11 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@uniex/auth": ["../../packages/auth/src/index.ts"],
+      "@uniex/tenant-config": ["../../packages/tenant-config/src/index.ts"],
+      "@uniex/api-client": ["../../packages/api-client/src/index.ts"],
+      "@uniex/shared-ui": ["../../packages/shared-ui/src/index.ts"]
     }
   },
   "include": [

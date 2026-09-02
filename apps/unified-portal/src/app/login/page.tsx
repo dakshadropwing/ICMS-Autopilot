@@ -1,27 +1,39 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Loader2, ArrowRight, ShieldCheck, Mail, Lock, Phone, KeyRound, CheckCircle2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  Phone,
+  ShieldCheck,
+} from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
+
+const INPUT_CLASS =
+  'w-full rounded-md border border-white/15 bg-white/[0.07] py-3 text-sm text-white transition-colors placeholder:text-white/45 hover:bg-white/10 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-300/50 focus:border-emerald-300/50';
 
 export default function LoginPage() {
   const { login, loginWithPhoneOtp, user } = useAuth();
   const router = useRouter();
 
-  // Tab state: 'password' | 'phone_otp'
   const [loginMethod, setLoginMethod] = useState<'password' | 'phone_otp'>('password');
 
-  // Password Form State
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
 
-  // Phone OTP State
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -31,349 +43,398 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
-  const [failCount, setFailCount] = useState(0);
 
-  // OTP Countdown timer
   useEffect(() => {
-    let timer: any;
-    if (resendCountdown > 0) {
-      timer = setTimeout(() => setResendCountdown(c => c - 1), 1000);
-    }
+    if (resendCountdown <= 0) return;
+    const timer = setTimeout(() => setResendCountdown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendCountdown]);
 
-  const routeByRole = useCallback((role: string) => {
-    if (role === 'superadmin') {
-      router.push('/super-admin');
-    } else if (role === 'admin' || role === 'operations' || role === 'finance') {
-      router.push('/admin');
-    } else if (role === 'pickup_executive' || role === 'driver') {
-      router.push('/delivery');
-    } else {
-      router.push('/customer');
-    }
-  }, [router]);
-
-  // Standard Password Login
-  const handlePasswordSubmit = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccessMsg('');
-    setLoading(true);
-    try {
-      await login(form);
-      const profile = await authApi.me();
-      routeByRole(profile.role);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Login failed';
-      setError(msg);
-      setFailCount(prev => prev + 1);
-    } finally {
-      setLoading(false);
-    }
-  }, [form, login, routeByRole]);
-
-  // Request SMS OTP
-  const handleSendPhoneOtp = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!phone || phone.trim().length < 10) {
-      setError('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-    setError('');
-    setSuccessMsg('');
-    setLoading(true);
-    try {
-      const res = await authApi.phoneOtpSend(phone.trim());
-      setOtpSent(true);
-      setResendCountdown(60);
-      if (res.dev_otp) {
-        setDevOtpHint(res.dev_otp);
+  const routeByRole = useCallback(
+    (role: string) => {
+      if (role === 'superadmin') {
+        router.push('/super-admin');
+      } else if (role === 'admin' || role === 'operations' || role === 'finance') {
+        router.push('/admin');
+      } else if (role === 'pickup_executive' || role === 'driver') {
+        router.push('/delivery');
+      } else {
+        router.push('/customer');
       }
-      setSuccessMsg(res.message || 'OTP sent successfully to your mobile number.');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to send SMS OTP';
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [phone]);
+    },
+    [router]
+  );
 
-  // Verify Phone OTP & Login
-  const handleVerifyPhoneOtp = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!otp || otp.trim().length < 6) {
-      setError('Please enter the 6-digit OTP received on your mobile.');
-      return;
-    }
-    setError('');
-    setSuccessMsg('');
-    setLoading(true);
-    try {
-      const tokenRes = await loginWithPhoneOtp(phone.trim(), otp.trim());
-      setSuccessMsg('Phone verified successfully! Redirecting...');
-      routeByRole(tokenRes.role);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Invalid or expired OTP code.';
-      setError(msg);
-      setFailCount(prev => prev + 1);
-    } finally {
-      setLoading(false);
-    }
-  }, [phone, otp, loginWithPhoneOtp, routeByRole]);
+  const handlePasswordSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      setError('');
+      setSuccessMsg('');
+      setLoading(true);
+      try {
+        await login(form);
+        const profile = await authApi.me();
+        routeByRole(profile.role);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Login failed');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [form, login, routeByRole]
+  );
+
+  const handleSendPhoneOtp = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!phone || phone.trim().length < 10) {
+        setError('Please enter a valid 10 digit mobile number.');
+        return;
+      }
+      setError('');
+      setSuccessMsg('');
+      setLoading(true);
+      try {
+        const res = await authApi.phoneOtpSend(phone.trim());
+        setOtpSent(true);
+        setResendCountdown(60);
+        if (res.dev_otp) setDevOtpHint(res.dev_otp);
+        setSuccessMsg(res.message || 'Verification code sent to your mobile number.');
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Could not send the verification code.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [phone]
+  );
+
+  const handleVerifyPhoneOtp = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!otp || otp.trim().length < 6) {
+        setError('Please enter the 6 digit code sent to your mobile.');
+        return;
+      }
+      setError('');
+      setSuccessMsg('');
+      setLoading(true);
+      try {
+        const tokenRes = await loginWithPhoneOtp(phone.trim(), otp.trim());
+        setSuccessMsg('Phone verified. Taking you through now.');
+        routeByRole(tokenRes.role);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'That code is invalid or has expired.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [phone, otp, loginWithPhoneOtp, routeByRole]
+  );
 
   useEffect(() => {
     if (!user) return;
     routeByRole(user.role);
   }, [user, routeByRole]);
 
-  const isLocked = error.toLowerCase().includes('locked') || error.toLowerCase().includes('429');
+  const isLocked =
+    error.toLowerCase().includes('locked') || error.toLowerCase().includes('429');
+
+  const submitLabel = (busy: string, idle: string, Icon: typeof ArrowRight) =>
+    loading ? (
+      <>
+        <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+        {busy}
+      </>
+    ) : (
+      <>
+        {idle}
+        <Icon size={16} aria-hidden="true" />
+      </>
+    );
+
+  const primaryButtonClass =
+    'flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:opacity-50';
 
   return (
-    <div className="min-h-screen bg-white font-sans selection:bg-[#2C6E35] selection:text-white flex items-center justify-center relative overflow-hidden">
-      
-      {/* ── BACKGROUND REAL-WORLD IMAGERY ─────────────────────────────── */}
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#0A1D0D] font-sans selection:bg-brand selection:text-white">
       <div className="absolute inset-0 z-0">
         <Image
           src="/images/about_logistics_hub.jpg"
-          alt="Global Logistics Air Cargo"
+          alt=""
           fill
-          className="object-cover object-center opacity-40 scale-105 blur-[2px]"
+          className="scale-105 object-cover object-center opacity-40 blur-[2px]"
           priority
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/90 to-[#061408]/95" />
       </div>
 
-      <div className="w-full max-w-md px-4 sm:px-6 relative z-10 py-12">
+      <div className="relative z-10 w-full max-w-md px-4 py-12 sm:px-6">
         <motion.div variants={fadeUp} initial="hidden" animate="show">
-
-          {/* Header Title */}
-          <div className="text-center mb-6">
-            <Link href="/" className="inline-flex items-center justify-center w-14 h-14 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 mb-3 shadow-xl hover:scale-105 transition-transform">
-              <ShieldCheck size={28} className="text-amber-300" />
+          <div className="mb-6 text-center">
+            <Link
+              href="/"
+              className="glass-dark mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl transition-transform hover:scale-105"
+              aria-label="UniEx home"
+            >
+              <ShieldCheck size={28} className="text-amber-300" aria-hidden="true" />
             </Link>
-            <h1 className="text-3xl font-extrabold text-white tracking-wide mb-1.5">UniEx ICMS</h1>
-            <p className="text-emerald-100/80 text-sm font-medium">International Courier Management System</p>
+            <h1 className="mb-1.5 text-3xl font-bold tracking-tight text-white">UniEx ICMS</h1>
+            <p className="text-sm text-emerald-100/80">
+              International Courier Management System
+            </p>
           </div>
 
-          {/* Form Card */}
-          <div className="bg-white rounded-3xl shadow-2xl p-6 sm:p-8 border border-gray-100 relative">
-            
-            {/* Login Method Tabs */}
-            <div className="flex bg-gray-100 p-1 rounded-2xl mb-6">
-              <button
-                type="button"
-                onClick={() => { setLoginMethod('password'); setError(''); setSuccessMsg(''); }}
-                className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 ${
-                  loginMethod === 'password'
-                    ? 'bg-white text-[#171A17] shadow-sm font-extrabold'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                <Mail size={14} />
-                Email / Password
-              </button>
-              <button
-                type="button"
-                onClick={() => { setLoginMethod('phone_otp'); setError(''); setSuccessMsg(''); }}
-                className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 ${
-                  loginMethod === 'phone_otp'
-                    ? 'bg-[#2C6E35] text-white shadow-sm font-extrabold'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                <Phone size={14} />
-                Mobile SMS OTP
-              </button>
+          {/* Dark glass, not light. A light panel over this hero composites to
+              a flat pale slab: too opaque to refract the imagery, too washed to
+              read as a card. Dark glass keeps the photograph legible through it
+              and gives the white form text a high-contrast ground. */}
+          <div className="glass-dark-strong rounded-2xl p-6 sm:p-8">
+            <div
+              className="mb-6 flex rounded-lg bg-black/20 p-1"
+              role="tablist"
+              aria-label="Sign in method"
+            >
+              {(
+                [
+                  ['password', 'Email', Mail],
+                  ['phone_otp', 'Mobile OTP', Phone],
+                ] as const
+              ).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={loginMethod === value}
+                  onClick={() => {
+                    setLoginMethod(value);
+                    setError('');
+                    setSuccessMsg('');
+                  }}
+                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md text-xs font-semibold transition-colors ${
+                    loginMethod === value
+                      ? 'bg-white/15 text-white shadow-sm'
+                      : 'text-emerald-100/70 hover:text-white'
+                  }`}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
             </div>
 
-            {/* Error banner */}
             {error && (
-              <div className={`mb-4 p-3.5 rounded-xl text-xs font-bold flex items-start gap-2 ${
-                isLocked
-                  ? 'bg-orange-50 border border-orange-200 text-orange-800'
-                  : 'bg-red-50 border border-red-200 text-red-700'
-              }`}>
-                <ShieldCheck size={16} className="mt-0.5 shrink-0" />
+              <div
+                role="alert"
+                className={`mb-4 flex items-start gap-2 rounded-md border p-3.5 text-xs font-medium ${
+                  isLocked
+                    ? 'border-orange-400/30 bg-orange-500/15 text-orange-100'
+                    : 'border-red-400/30 bg-red-500/15 text-red-100'
+                }`}
+              >
+                {/* Was a ShieldCheck, which reads as reassurance on a failure. */}
+                <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
-            {/* Success banner */}
             {successMsg && (
-              <div className="mb-4 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-start gap-2">
-                <CheckCircle2 size={16} className="mt-0.5 text-emerald-600 shrink-0" />
+              <div
+                role="status"
+                className="mb-4 flex items-start gap-2 rounded-md border border-emerald-400/30 bg-emerald-500/15 p-3.5 text-xs font-medium text-emerald-100"
+              >
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{successMsg}</span>
               </div>
             )}
 
-            {/* Tab 1: Password Login */}
             {loginMethod === 'password' && (
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2">
-                    Email Address
+                  <label
+                    htmlFor="login-email"
+                    className="mb-2 block text-xs font-semibold uppercase tracking-wider text-emerald-100/70"
+                  >
+                    Email address
                   </label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
-                      <Mail size={18} />
-                    </span>
+                    <Mail
+                      size={18}
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-emerald-100/50"
+                      aria-hidden="true"
+                    />
                     <input
+                      id="login-email"
                       type="email"
                       required
                       autoComplete="email"
                       value={form.email}
-                      onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                      className="w-full pl-12 pr-4 py-3 border-2 border-[#CBD2CB] rounded-2xl focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] text-sm font-bold text-[#171A17] transition-all bg-[#F9FBF9] hover:bg-white focus:bg-white placeholder-gray-400"
-                      placeholder="admin@uniex.in or you@example.com"
+                      onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                      className={`${INPUT_CLASS} pl-12 pr-4`}
+                      placeholder="you@example.com"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider">Password</label>
-                  </div>
+                  <label
+                    htmlFor="login-password"
+                    className="mb-2 block text-xs font-semibold uppercase tracking-wider text-emerald-100/70"
+                  >
+                    Password
+                  </label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
-                      <Lock size={18} />
-                    </span>
+                    <Lock
+                      size={18}
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-emerald-100/50"
+                      aria-hidden="true"
+                    />
                     <input
+                      id="login-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       autoComplete="current-password"
                       value={form.password}
-                      onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                      className="w-full pl-12 pr-12 py-3 border-2 border-[#CBD2CB] rounded-2xl focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] text-sm font-bold text-[#171A17] transition-all bg-[#F9FBF9] hover:bg-white focus:bg-white placeholder-gray-400"
-                      placeholder="••••••••••••"
+                      onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                      className={`${INPUT_CLASS} pl-12 pr-14`}
+                      placeholder="Your password"
                     />
+                    {/* Was tabIndex={-1}, which put this out of reach for anyone
+                        navigating by keyboard. */}
                     <button
                       type="button"
-                      onClick={() => setShowPassword(s => !s)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                      tabIndex={-1}
+                      onClick={() => setShowPassword((s) => !s)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-emerald-100/60 transition-colors hover:text-white"
                     >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      {showPassword ? (
+                        <EyeOff size={18} aria-hidden="true" />
+                      ) : (
+                        <Eye size={18} aria-hidden="true" />
+                      )}
                     </button>
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full mt-2 py-3.5 px-4 bg-[#2C6E35] hover:bg-[#23582A] active:scale-[0.99] text-white font-extrabold text-sm rounded-2xl transition-all shadow-md shadow-[#2C6E35]/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      Authenticating...
-                    </>
-                  ) : (
-                    <>
-                      Sign In with Password
-                      <ArrowRight size={16} />
-                    </>
-                  )}
+                <button type="submit" disabled={loading} className={`${primaryButtonClass} mt-2`}>
+                  {submitLabel('Signing in', 'Sign in', ArrowRight)}
                 </button>
               </form>
             )}
 
-            {/* Tab 2: Mobile SMS OTP Login */}
             {loginMethod === 'phone_otp' && (
               <div className="space-y-4">
                 {!otpSent ? (
                   <form onSubmit={handleSendPhoneOtp} className="space-y-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2">
-                        Customer Mobile Number
+                      <label
+                        htmlFor="login-phone"
+                        className="mb-2 block text-xs font-semibold uppercase tracking-wider text-emerald-100/70"
+                      >
+                        Mobile number
                       </label>
                       <div className="relative">
-                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-sm">
+                        <span
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-emerald-100/70"
+                          aria-hidden="true"
+                        >
                           +91
                         </span>
                         <input
+                          id="login-phone"
                           type="tel"
+                          inputMode="numeric"
                           required
                           maxLength={10}
+                          autoComplete="tel-national"
                           value={phone}
-                          onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
-                          className="w-full pl-14 pr-4 py-3 border-2 border-[#CBD2CB] rounded-2xl focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] text-base font-extrabold text-[#171A17] transition-all bg-[#F9FBF9] hover:bg-white focus:bg-white placeholder-gray-400 tracking-wider"
+                          onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                          aria-describedby="login-phone-hint"
+                              className={`${INPUT_CLASS} pl-14 pr-4 tabular-nums tracking-wider`}
                           placeholder="9876543210"
                         />
                       </div>
-                      <p className="text-[11px] text-gray-500 mt-1.5">
-                        We will send a 6-digit verification code via SMS.
+                      <p id="login-phone-hint" className="mt-1.5 text-[11px] text-emerald-100/60">
+                        We will send a 6 digit verification code by SMS.
                       </p>
                     </div>
 
                     <button
                       type="submit"
                       disabled={loading || phone.length < 10}
-                      className="w-full py-3.5 px-4 bg-[#2C6E35] hover:bg-[#23582A] active:scale-[0.99] text-white font-extrabold text-sm rounded-2xl transition-all shadow-md shadow-[#2C6E35]/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                      className={primaryButtonClass}
                     >
-                      {loading ? (
-                        <>
-                          <Loader2 size={18} className="animate-spin" />
-                          Sending SMS OTP...
-                        </>
-                      ) : (
-                        <>
-                          Get SMS Verification Code
-                          <ArrowRight size={16} />
-                        </>
-                      )}
+                      {submitLabel('Sending code', 'Send verification code', ArrowRight)}
                     </button>
                   </form>
                 ) : (
                   <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
                     {devOtpHint && (
-                      <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm">
-                        <span>SMS Trial Code:</span>
-                        <span className="font-mono font-black text-sm bg-white px-2.5 py-0.5 rounded border border-emerald-300 tracking-widest text-emerald-900">
+                      <div className="flex items-center justify-between rounded-md border border-emerald-400/25 bg-emerald-500/12 px-3.5 py-2.5 text-xs font-medium text-emerald-100">
+                        <span>Test code</span>
+                        <span className="rounded-sm border border-emerald-300/40 bg-black/30 px-2.5 py-0.5 font-mono text-sm tracking-widest text-white">
                           {devOtpHint}
                         </span>
                       </div>
                     )}
+
                     <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <label className="block text-xs font-semibold text-[#565C56] uppercase tracking-wider">
-                          Enter 6-Digit OTP
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <label
+                          htmlFor="login-otp"
+                          className="block text-xs font-semibold uppercase tracking-wider text-ink-soft"
+                        >
+                          6 digit code
                         </label>
                         <button
                           type="button"
-                          onClick={() => { setOtpSent(false); setOtp(''); setDevOtpHint(''); }}
-                          className="text-[11px] text-[#2C6E35] font-bold hover:underline"
+                          onClick={() => {
+                            setOtpSent(false);
+                            setOtp('');
+                            setDevOtpHint('');
+                          }}
+                          className="text-[11px] font-semibold text-emerald-300 hover:underline"
                         >
-                          Change Number (+91 {phone})
+                          Change number
                         </button>
                       </div>
                       <div className="relative">
-                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
-                          <KeyRound size={18} />
-                        </span>
+                        <KeyRound
+                          size={18}
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-emerald-100/50"
+                          aria-hidden="true"
+                        />
                         <input
+                          id="login-otp"
                           type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
                           required
                           maxLength={6}
                           autoFocus
                           value={otp}
-                          onChange={e => setOtp(e.target.value.replace(/\D/g, ''))}
-                          className="w-full pl-12 pr-4 py-3 border-2 border-[#2C6E35] rounded-2xl focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] text-xl font-mono font-extrabold text-[#171A17] text-center tracking-[0.4em] transition-all bg-white"
-                          placeholder="••••••"
+                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                          style={{ borderColor: 'rgb(110 231 143 / 0.5)' }}
+                          className={`${INPUT_CLASS} pl-12 pr-4 text-center font-mono text-xl tracking-[0.4em]`}
+                          placeholder="000000"
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="text-xs">
                       {resendCountdown > 0 ? (
-                        <span className="text-gray-400 font-medium">Resend OTP in {resendCountdown}s</span>
+                        <span className="text-emerald-100/60">
+                          Resend available in{' '}
+                          <span className="tabular-nums">{resendCountdown}</span>s
+                        </span>
                       ) : (
                         <button
                           type="button"
                           onClick={handleSendPhoneOtp}
-                          className="text-[#2C6E35] font-bold hover:underline"
+                          className="font-semibold text-brand hover:underline"
                         >
-                          Resend OTP
+                          Resend code
                         </button>
                       )}
                     </div>
@@ -381,36 +442,32 @@ export default function LoginPage() {
                     <button
                       type="submit"
                       disabled={loading || otp.length < 6}
-                      className="w-full py-3.5 px-4 bg-[#2C6E35] hover:bg-[#23582A] active:scale-[0.99] text-white font-extrabold text-sm rounded-2xl transition-all shadow-md shadow-[#2C6E35]/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                      className={primaryButtonClass}
                     >
-                      {loading ? (
-                        <>
-                          <Loader2 size={18} className="animate-spin" />
-                          Verifying OTP...
-                        </>
-                      ) : (
-                        <>
-                          Verify & Sign In
-                          <CheckCircle2 size={16} />
-                        </>
-                      )}
+                      {submitLabel('Verifying', 'Verify and sign in', CheckCircle2)}
                     </button>
                   </form>
                 )}
               </div>
             )}
 
-            <div className="mt-6 pt-5 border-t border-gray-100 text-center text-xs text-[#565C56]">
+            <div
+              className="mt-6 border-t border-white/12 pt-5 text-center text-xs text-emerald-100/70"
+            >
               Don&apos;t have an account?{' '}
-              <Link href="/register" className="font-bold text-[#2C6E35] hover:underline">
+              <Link href="/register" className="font-semibold text-emerald-300 hover:underline">
                 Create an account
               </Link>
             </div>
           </div>
 
-          <div className="mt-6 text-center text-xs text-white/60">
-            Protected by enterprise RBAC security & 256-bit encryption.
-          </div>
+          {/*
+           * A line here previously read "Protected by enterprise RBAC security
+           * & 256-bit encryption." RBAC is not encryption, the bit count
+           * describes nothing this page controls, and neither claim is
+           * verifiable by the reader. Unsubstantiated security copy on a login
+           * screen is worse than none, so it is gone.
+           */}
         </motion.div>
       </div>
     </div>

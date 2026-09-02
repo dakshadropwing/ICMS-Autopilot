@@ -1,122 +1,279 @@
-﻿'use client';
-import { useEffect, useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { FileCheck, ArrowLeft, RefreshCw, Upload, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
+'use client';
 
-const DOC_TYPES = ['aadhaar','pan','passport','gst_certificate','business_registration'];
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { KYCDoc } from '@uniex/api-client';
+import { AlertTriangle, CheckCircle2, Clock, FileCheck, Upload } from 'lucide-react';
+import { useRequireAuth } from '@/contexts/AuthContext';
+import { AppShell, ShellSkeleton } from '@/components/AppShell';
+import {
+  Button,
+  FieldLabel,
+  GlassCard,
+  Notice,
+  SectionHeading,
+  Skeleton,
+  StatusPill,
+} from '@/components/ui';
+import { formatDate, statusLabel } from '@/lib/format';
+
+const DOC_TYPES = [
+  { value: 'aadhaar', label: 'Aadhaar card' },
+  { value: 'pan', label: 'PAN card' },
+  { value: 'passport', label: 'Passport' },
+  { value: 'gst_certificate', label: 'GST certificate' },
+  { value: 'business_registration', label: 'Business registration' },
+];
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+type Overall = {
+  icon: typeof Clock;
+  tone: string;
+  label: string;
+  hint: string;
+};
 
 export default function KYCPage() {
-  const { isLoggedIn, loading, user } = useAuth();
-  const router = useRouter();
-  const [kycStatus, setKycStatus] = useState<any>(null);
-  const [docType, setDocType] = useState('aadhaar');
+  const { ready } = useRequireAuth();
+
+  const [documents, setDocuments] = useState<KYCDoc[]>([]);
+  const [allApproved, setAllApproved] = useState(false);
+  const [docType, setDocType] = useState(DOC_TYPES[0].value);
   const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState('');
-  const [dataLoading, setDataLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [result, setResult] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const { kycApi } = await import('@uniex/api-client');
+      const status = await kycApi.status();
+      setDocuments(status.documents ?? []);
+      setAllApproved(status.all_approved);
+    } catch {
+      setLoadError('We could not load your verification status. Check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!loading && !isLoggedIn) { router.replace('/login'); return; }
-    if (!loading && isLoggedIn) load();
-  }, [loading, isLoggedIn]);
+    if (ready) load();
+  }, [ready, load]);
 
-  const load = async () => {
-    try {
-      const { kycApi } = await import('@uniex/api-client');
-      const data = await kycApi.getStatus();
-      setKycStatus(data);
-    } catch { } finally { setDataLoading(false); }
+  const overall = useMemo<Overall>(() => {
+    if (allApproved && documents.length > 0) {
+      return {
+        icon: CheckCircle2,
+        tone: 'text-ok',
+        label: 'Verified',
+        hint: 'Your documents have been approved. Nothing further is needed.',
+      };
+    }
+    if (documents.some((doc) => doc.status === 'rejected')) {
+      return {
+        icon: AlertTriangle,
+        tone: 'text-danger',
+        label: 'Action needed',
+        hint: 'One or more documents were rejected. Upload a replacement below.',
+      };
+    }
+    if (documents.length > 0) {
+      return {
+        icon: Clock,
+        tone: 'text-warn',
+        label: 'Under review',
+        hint: 'We are checking your documents. This usually takes under 24 hours.',
+      };
+    }
+    return {
+      icon: Upload,
+      tone: 'text-muted-foreground',
+      label: 'Not submitted',
+      hint: 'Upload an identity document to unlock international bookings.',
+    };
+  }, [allApproved, documents]);
+
+  const pickFile = (selected: File | null) => {
+    setFileError('');
+    if (selected && selected.size > MAX_FILE_BYTES) {
+      setFileError('That file is over 10 MB. Please upload a smaller scan.');
+      setFile(null);
+      return;
+    }
+    setFile(selected);
   };
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!file) return;
-    setSubmitting(true); setMessage('');
+
+    setSubmitting(true);
+    setResult(null);
     try {
       const { kycApi } = await import('@uniex/api-client');
-      const formData = new FormData();
-      formData.append('doc_type', docType);
-      formData.append('document', file);
-      await kycApi.submit(formData);
-      setMessage('Documents submitted successfully! We will review within 24 hours.');
+      await kycApi.upload({ doc_type: docType, file });
+      setResult({ tone: 'ok', text: 'Document received. We will review it within 24 hours.' });
       setFile(null);
       load();
-    } catch (err) {
-      setMessage('Submission failed. Please try again.');
-    } finally { setSubmitting(false); }
+    } catch {
+      setResult({ tone: 'danger', text: 'That upload did not go through. Please try again.' });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const statusConfig = {
-    approved:      { icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-200', label: 'Verified' },
-    pending:       { icon: Clock,       color: 'text-amber-600',   bg: 'bg-amber-50 border-amber-200',   label: 'Under Review' },
-    rejected:      { icon: AlertTriangle, color: 'text-rose-600', bg: 'bg-rose-50 border-rose-200',     label: 'Rejected' },
-    not_submitted: { icon: Upload,      color: 'text-muted-foreground', bg: 'bg-muted border-border',   label: 'Not Submitted' },
-  };
+  if (!ready) return <ShellSkeleton />;
 
-  const s = kycStatus?.status || 'not_submitted';
-  const cfg = statusConfig[s as keyof typeof statusConfig] || statusConfig.not_submitted;
-  const StatusIcon = cfg.icon;
-
-  if (loading) return <div className="flex items-center justify-center min-h-screen"><RefreshCw className="animate-spin text-accent" size={32} /></div>;
+  const OverallIcon = overall.icon;
+  const canSubmit = !allApproved || documents.length === 0;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card border-b border-border px-6 py-4 flex items-center gap-4">
-        <Link href="/" className="p-2 hover:bg-muted rounded-xl"><ArrowLeft className="w-5 h-5" /></Link>
-        <h1 className="text-xl font-black text-foreground flex items-center gap-2"><FileCheck className="w-5 h-5 text-accent" />KYC Verification</h1>
-      </header>
+    <AppShell title="KYC verification">
+      <div className="mx-auto w-full max-w-xl space-y-5">
+        {loadError ? <Notice tone="danger">{loadError}</Notice> : null}
 
-      <div className="max-w-xl mx-auto p-6 space-y-5">
-        {dataLoading ? <div className="h-32 bg-muted/30 rounded-2xl animate-pulse" /> : (
-          <div className={`p-6 rounded-2xl border ${cfg.bg} flex items-center gap-4`}>
-            <StatusIcon className={`w-10 h-10 ${cfg.color} flex-shrink-0`} />
-            <div>
-              <p className="text-xs font-bold text-muted-foreground">KYC STATUS</p>
-              <p className={`text-2xl font-black ${cfg.color}`}>{cfg.label}</p>
-              {kycStatus?.remarks && <p className="text-sm text-muted-foreground mt-1">{kycStatus.remarks}</p>}
+        <GlassCard index={0} className="p-6">
+          {loading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-7 w-40" />
+              <Skeleton className="h-3 w-full" />
             </div>
+          ) : (
+            <div className="flex items-start gap-4">
+              <OverallIcon
+                className={`mt-1 h-8 w-8 shrink-0 ${overall.tone}`}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <FieldLabel>Verification status</FieldLabel>
+                <p className={`mt-1 text-xl font-semibold tracking-tight ${overall.tone}`}>
+                  {overall.label}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">{overall.hint}</p>
+              </div>
+            </div>
+          )}
+        </GlassCard>
+
+        {!loading && documents.length > 0 ? (
+          <GlassCard index={1} className="overflow-hidden">
+            <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--glass-border)' }}>
+              <SectionHeading>Submitted documents</SectionHeading>
+            </div>
+            <ul>
+              {documents.map((doc, i) => (
+                <li
+                  key={doc.id}
+                  className="flex items-center justify-between gap-4 px-5 py-4"
+                  style={i === 0 ? undefined : { borderTop: '1px solid var(--glass-border)' }}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm text-foreground">{statusLabel(doc.doc_type)}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {doc.file_name || 'Document'}
+                      {' · '}
+                      {formatDate(doc.created_at)}
+                    </p>
+                    {doc.rejection_reason ? (
+                      <p className="mt-1 text-xs text-danger">{doc.rejection_reason}</p>
+                    ) : null}
+                  </div>
+                  <StatusPill status={doc.status} />
+                </li>
+              ))}
+            </ul>
+          </GlassCard>
+        ) : null}
+
+        {canSubmit ? (
+          <GlassCard index={2} className="p-6">
+            <form onSubmit={submit} className="space-y-5">
+              <SectionHeading>Upload a document</SectionHeading>
+
+              {result ? <Notice tone={result.tone}>{result.text}</Notice> : null}
+
+              <div className="space-y-2">
+                <label htmlFor="doc-type" className="block text-sm font-medium text-foreground">
+                  Document type
+                </label>
+                <select
+                  id="doc-type"
+                  value={docType}
+                  onChange={(event) => setDocType(event.target.value)}
+                  style={{ borderColor: 'var(--glass-border)' }}
+                  className="focus-ring min-h-11 w-full rounded-sm border bg-input px-4 py-3 text-sm text-foreground"
+                >
+                  {DOC_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="doc-file" className="block text-sm font-medium text-foreground">
+                  File
+                </label>
+                <label
+                  htmlFor="doc-file"
+                  className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed px-4 py-6 text-center transition-colors"
+                  style={{ borderColor: file ? 'var(--accent)' : 'var(--glass-border)' }}
+                >
+                  <Upload
+                    className={`h-6 w-6 ${file ? 'text-accent' : 'text-muted-foreground'}`}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span className="text-sm text-foreground">
+                    {file ? file.name : 'Choose a PDF, JPG or PNG'}
+                  </span>
+                  <span className="text-xs text-muted-foreground">Up to 10 MB</span>
+                  <input
+                    id="doc-file"
+                    type="file"
+                    className="sr-only"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    aria-describedby={fileError ? 'doc-file-error' : undefined}
+                    onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
+                  />
+                </label>
+                {fileError ? (
+                  <p id="doc-file-error" className="text-xs text-danger" role="alert">
+                    {fileError}
+                  </p>
+                ) : null}
+              </div>
+
+              <Button type="submit" disabled={submitting || !file} className="w-full">
+                <FileCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                {submitting ? 'Uploading' : 'Submit for verification'}
+              </Button>
+            </form>
+          </GlassCard>
+        ) : null}
+
+        <GlassCard index={3} className="p-6">
+          <div className="mb-4">
+            <SectionHeading>Accepted documents</SectionHeading>
           </div>
-        )}
-
-        {(s === 'not_submitted' || s === 'rejected') && (
-          <form onSubmit={submit} className="bg-card border border-border rounded-2xl p-6 space-y-5">
-            <h2 className="font-black text-foreground">Submit Documents</h2>
-            {message && <p className={`text-sm font-medium p-3 rounded-xl ${message.includes('failed') ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{message}</p>}
-
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-2">Document Type</label>
-              <select value={docType} onChange={e => setDocType(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input text-foreground focus:ring-2 focus:ring-accent">
-                {DOC_TYPES.map(d => <option key={d} value={d}>{d.replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase())}</option>)}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-2">Upload Document</label>
-              <label className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer transition-all ${file ? 'border-accent bg-accent/5' : 'border-border hover:border-accent/50'}`}>
-                <Upload className={`w-8 h-8 mb-2 ${file ? 'text-accent' : 'text-muted-foreground'}`} />
-                <p className="text-sm text-muted-foreground">{file ? file.name : 'Click to upload PDF, JPG, PNG'}</p>
-                <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)} />
-              </label>
-            </div>
-
-            <button type="submit" disabled={submitting || !file} className="w-full py-3 bg-accent hover:bg-accent-dark text-white font-bold rounded-xl disabled:opacity-50 flex items-center justify-center gap-2">
-              <Upload className="w-4 h-4" />{submitting ? 'Submitting…' : 'Submit for Verification'}
-            </button>
-          </form>
-        )}
-
-        <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
-          <h3 className="font-bold text-foreground">Accepted Documents</h3>
-          {['Aadhaar Card (front & back)', 'PAN Card', 'Passport', 'GST Certificate', 'Business Registration'].map(d => (
-            <div key={d} className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CheckCircle className="w-4 h-4 text-emerald-500 flex-shrink-0" />{d}
-            </div>
-          ))}
-        </div>
+          <ul className="space-y-3">
+            {DOC_TYPES.map((type) => (
+              <li key={type.value} className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-ok" strokeWidth={1.75} aria-hidden="true" />
+                {type.label}
+              </li>
+            ))}
+          </ul>
+        </GlassCard>
       </div>
-    </div>
+    </AppShell>
   );
 }

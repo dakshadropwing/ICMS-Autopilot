@@ -42,25 +42,66 @@ const STATUS_HUMAN: Record<string, string> = {
   booked:           'Booking confirmed',
   confirmed:        'Pickup scheduled',
   assigned:         'Pickup assigned',
+  pickup_assigned:  'Pickup assigned',
   picked_up:        'Package picked up',
+  received_hub:     'Inward at Central Hub',
+  weight_verified:  'Weight verified by hub',
+  awb_generated:    'Air Waybill generated',
+  vendor_allocated: 'Linehaul allocated',
   dispatched:       'Heading to the airport',
   in_transit:       'Your package is on the way',
+  customs_cleared:  'Customs cleared at port',
   out_for_delivery: 'Out for delivery — arriving soon',
   delivered:        'Successfully delivered  ✓',
   cancelled:        'Shipment cancelled',
+  on_hold:          'Shipment on hold',
+  ndr:              'Delivery exception (NDR)',
+};
+
+const STATUS_SHORT: Record<string, string> = {
+  pending:          'Pending',
+  booked:           'Booked',
+  confirmed:        'Scheduled',
+  assigned:         'Pickup Assigned',
+  pickup_assigned:  'Pickup Assigned',
+  picked_up:        'Picked Up',
+  received_hub:     'Hub Inward',
+  weight_verified:  'Weight Verified',
+  awb_generated:    'AWB Ready',
+  vendor_allocated: 'Linehaul Allocated',
+  dispatched:       'Dispatched',
+  in_transit:       'In Transit',
+  customs_cleared:  'Customs Cleared',
+  out_for_delivery: 'Out for Delivery',
+  delivered:        'Delivered',
+  cancelled:        'Cancelled',
+  on_hold:          'On Hold',
+  ndr:              'NDR Issue',
+  returned:         'Returned',
+  return_to_origin: 'RTO',
 };
 
 const STATUS_PILL: Record<string, string> = {
-  pending:          'bg-amber-50   text-amber-700',
-  booked:           'bg-blue-50    text-blue-700',
-  confirmed:        'bg-blue-50    text-blue-700',
-  assigned:         'bg-blue-50    text-blue-700',
-  picked_up:        'bg-violet-50  text-violet-700',
-  dispatched:       'bg-orange-50  text-orange-700',
-  in_transit:       'bg-orange-50  text-orange-700',
-  out_for_delivery: 'bg-sky-50     text-sky-700',
-  delivered:        'bg-[#EAF5EB]  text-[#2C6E35]',
-  cancelled:        'bg-red-50     text-red-700',
+  pending:          'bg-amber-50 text-amber-700 border-amber-200/60',
+  booked:           'bg-blue-50 text-blue-700 border-blue-200/60',
+  confirmed:        'bg-blue-50 text-blue-700 border-blue-200/60',
+  assigned:         'bg-blue-50 text-blue-700 border-blue-200/60',
+  pickup_assigned:  'bg-blue-50 text-blue-700 border-blue-200/60',
+  picked_up:        'bg-violet-50 text-violet-700 border-violet-200/60',
+  received_hub:     'bg-indigo-50 text-indigo-700 border-indigo-200/60',
+  weight_verified:  'bg-cyan-50 text-cyan-700 border-cyan-200/60',
+  awb_generated:    'bg-teal-50 text-teal-700 border-teal-200/60',
+  vendor_allocated: 'bg-purple-50 text-purple-700 border-purple-200/60',
+  dispatched:       'bg-orange-50 text-orange-700 border-orange-200/60',
+  in_transit:       'bg-orange-50 text-orange-700 border-orange-200/60',
+  customs_cleared:  'bg-emerald-50 text-emerald-700 border-emerald-200/60',
+  out_for_delivery: 'bg-sky-50 text-sky-700 border-sky-200/60',
+  delivered:        'bg-[#EAF5EB] text-[#2C6E35] border-[#2C6E35]/20',
+  cancelled:        'bg-red-50 text-red-700 border-red-200/60',
+  on_hold:          'bg-amber-50 text-amber-700 border-amber-200/60',
+  ndr:              'bg-rose-50 text-rose-700 border-rose-200/60',
+  returned:         'bg-gray-100 text-gray-700 border-gray-200',
+  return_to_origin: 'bg-gray-100 text-gray-700 border-gray-200',
 };
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -230,8 +271,8 @@ function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
 function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
   const from  = shipment.sender_city ?? 'India';
   const to    = shipment.receiver_country;
-  const human = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
-  const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600';
+  const statusLabel = STATUS_SHORT[shipment.status] ?? shipment.status.replace(/_/g, ' ');
+  const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600 border-gray-200';
   const isCompleted = shipment.status === 'delivered' || shipment.status === 'cancelled';
 
   const sendAgainParams = new URLSearchParams({
@@ -241,52 +282,55 @@ function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
   });
 
   return (
-    <div className="group flex items-center gap-3 px-4 py-3.5 rounded-2xl hover:bg-white hover:shadow-[var(--shadow-card)] transition-all -mx-1">
+    <div className="group flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl hover:bg-white hover:shadow-[var(--shadow-card)] transition-all">
       <Link
         href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
-        className="flex items-center gap-3 flex-1 min-w-0"
+        className="flex items-center gap-3.5 flex-1 min-w-0"
       >
-        <div className="w-8 h-8 bg-[#F9FBF9] rounded-xl flex items-center justify-center shrink-0 border border-gray-100 group-hover:border-[#EAF5EB] transition-colors">
-          <Package size={14} className="text-[#2C6E35]" strokeWidth={2} />
+        <div className="w-9 h-9 bg-[#F9FBF9] rounded-xl flex items-center justify-center shrink-0 border border-gray-100 group-hover:border-[#EAF5EB] transition-colors">
+          <Package size={15} className="text-[#2C6E35]" strokeWidth={2} />
         </div>
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1 text-[#171A17] font-semibold text-sm leading-tight">
-            <span className="truncate">{from}</span>
+          <div className="flex items-center gap-1.5 text-[#171A17] font-semibold text-sm leading-snug">
+            <span className="truncate max-w-[120px] sm:max-w-none">{from}</span>
             <ChevronRight size={11} className="text-gray-300 shrink-0" strokeWidth={3} />
-            <span className="truncate">{to}</span>
+            <span className="truncate max-w-[120px] sm:max-w-none text-[#171A17] font-bold">{to}</span>
           </div>
-          <div className="flex items-center gap-1.5 mt-0.5">
+          <div className="flex items-center gap-1.5 mt-0.5 text-xs text-[#8A928A]">
             {shipment.courier_name && (
-              <span className="text-xs text-[#9CA39C]">{shipment.courier_name}</span>
+              <span className="font-medium text-[#565C56]">{shipment.courier_name}</span>
             )}
-            {shipment.courier_name && <span className="text-gray-200 text-xs">·</span>}
-            <span className="text-xs text-[#9CA39C]">{fmtDate(shipment.created_at)}</span>
+            {shipment.courier_name && <span>·</span>}
+            <span>{fmtDate(shipment.created_at)}</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          <span className={`hidden sm:inline text-xs font-medium px-2.5 py-1 rounded-full ${pill}`}>
-            {human}
+        <div className="shrink-0 flex items-center">
+          <span className={`inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full border whitespace-nowrap capitalize ${pill}`}>
+            {statusLabel}
           </span>
         </div>
       </Link>
 
-      {isCompleted ? (
-        <Link
-          href={`/book?${sendAgainParams.toString()}`}
-          className="shrink-0 flex items-center gap-1 text-xs font-bold text-[#2C6E35] border border-[#EAF5EB] bg-[#EAF5EB] hover:bg-[#2C6E35] hover:text-white px-2.5 py-1.5 rounded-xl transition-all"
-          title="Send again to same destination"
-        >
-          <RefreshCw size={11} strokeWidth={2.5} /> Again
-        </Link>
-      ) : (
-        <ArrowRight
-          size={14}
-          className="shrink-0 text-gray-300 group-hover:text-[#2C6E35] transition-colors"
-          strokeWidth={2}
-        />
-      )}
+      <div className="shrink-0 pl-1">
+        {isCompleted ? (
+          <Link
+            href={`/book?${sendAgainParams.toString()}`}
+            className="flex items-center gap-1 text-xs font-bold text-[#2C6E35] border border-[#2C6E35]/20 bg-[#EAF5EB] hover:bg-[#2C6E35] hover:text-white px-2.5 py-1 rounded-xl transition-all"
+            title="Send again to same destination"
+          >
+            <RefreshCw size={11} strokeWidth={2.5} /> Again
+          </Link>
+        ) : (
+          <Link
+            href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-300 hover:text-[#2C6E35] hover:bg-[#EAF5EB] transition-colors"
+          >
+            <ArrowRight size={14} strokeWidth={2.5} />
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
@@ -1205,64 +1249,66 @@ export default function DashboardPage() {
             </motion.section>
 
             {/* SHIPMENTS LAYOUT */}
-            <div className="lg:grid lg:grid-cols-[1fr_380px] lg:gap-8 lg:items-start">
-              <div>
-                {fetching ? (
-                  <motion.section
-                    className="mb-10"
-                    variants={fadeUp}
-                    initial="hidden"
-                    animate="show"
-                  >
-                    <div className="h-5 w-44 bg-gray-100 rounded-lg animate-pulse mb-4" />
-                    <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] p-5 space-y-4 animate-pulse">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 bg-gray-100 rounded-xl" />
-                        <div className="flex-1 space-y-2">
-                          <div className="h-4 w-40 bg-gray-100 rounded-lg" />
-                          <div className="h-3 w-28 bg-gray-100 rounded-lg" />
+            <div className={`grid grid-cols-1 gap-8 items-start ${activeShipments.length > 0 ? 'lg:grid-cols-12' : 'lg:grid-cols-1'}`}>
+              {activeShipments.length > 0 ? (
+                <div className="lg:col-span-7 min-w-0">
+                  {fetching ? (
+                    <motion.section
+                      className="mb-10"
+                      variants={fadeUp}
+                      initial="hidden"
+                      animate="show"
+                    >
+                      <div className="h-5 w-44 bg-gray-100 rounded-lg animate-pulse mb-4" />
+                      <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] p-5 space-y-4 animate-pulse">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 bg-gray-100 rounded-xl" />
+                          <div className="flex-1 space-y-2">
+                            <div className="h-4 w-40 bg-gray-100 rounded-lg" />
+                            <div className="h-3 w-28 bg-gray-100 rounded-lg" />
+                          </div>
+                          <div className="h-6 w-24 bg-gray-100 rounded-full" />
                         </div>
-                        <div className="h-6 w-24 bg-gray-100 rounded-full" />
                       </div>
-                    </div>
-                  </motion.section>
-                ) : fetchError ? (
-                  <section className="mb-10">
-                    <div className="bg-red-50 border border-red-100 rounded-3xl p-6 text-center">
-                      <p className="text-sm text-red-600 font-semibold mb-3">
-                        Failed to load shipments: {fetchError}
-                      </p>
-                      <button
-                        onClick={loadShipments}
-                        className="px-4 py-2 bg-red-600 text-white text-xs font-bold rounded-xl"
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  </section>
-                ) : activeShipments.length > 0 ? (
-                  <motion.section
-                    className="mb-10"
-                    variants={fadeUp}
-                    initial="hidden"
-                    animate="show"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest">
-                        Active Shipments ({activeShipments.length})
-                      </h2>
-                    </div>
+                    </motion.section>
+                  ) : fetchError ? (
+                    <section className="mb-10">
+                      <div className="bg-red-50 border border-red-100 rounded-3xl p-6 text-center">
+                        <p className="text-sm text-red-600 font-semibold mb-3">
+                          Failed to load shipments: {fetchError}
+                        </p>
+                        <button
+                          onClick={loadShipments}
+                          className="px-4 py-2 bg-red-600 text-white text-xs font-bold rounded-xl"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    </section>
+                  ) : (
+                    <motion.section
+                      className="mb-10"
+                      variants={fadeUp}
+                      initial="hidden"
+                      animate="show"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest">
+                          Active Shipments ({activeShipments.length})
+                        </h2>
+                      </div>
 
-                    <div className="space-y-4">
-                      {activeShipments.map(s => (
-                        <ActiveShipmentCard key={s.id} shipment={s} />
-                      ))}
-                    </div>
-                  </motion.section>
-                ) : null}
-              </div>
+                      <div className="space-y-4">
+                        {activeShipments.map(s => (
+                          <ActiveShipmentCard key={s.id} shipment={s} />
+                        ))}
+                      </div>
+                    </motion.section>
+                  )}
+                </div>
+              ) : null}
 
-              <div>
+              <div className={activeShipments.length > 0 ? "lg:col-span-5 min-w-0" : "w-full min-w-0"}>
                 {!fetching && !fetchError && (
                   <motion.section
                     className="mb-10"
@@ -1277,7 +1323,7 @@ export default function DashboardPage() {
                     </div>
 
                     {hasShipments ? (
-                      <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] px-3 py-2">
+                      <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] p-2">
                         <div className="divide-y divide-gray-50">
                           {recentShipments.map(s => (
                             <RecentShipmentRow key={s.id} shipment={s} />

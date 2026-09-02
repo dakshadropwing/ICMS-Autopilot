@@ -268,7 +268,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
       } else {
         detail = err.message || JSON.stringify(err);
       }
-    } catch {}
+    } catch { }
     throw new Error(detail);
   }
   if (res.status === 204) return undefined as T;
@@ -510,7 +510,7 @@ function AssignPickupModal({
           setSelectedPartnerId(String(data[0].id));
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (mounted) setLoadingPartners(false);
       });
@@ -1203,23 +1203,23 @@ export function ReportsSection() {
                   <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
                   <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
-                      <th className="px-5 py-2 text-left">Country</th>
-                      <th className="px-5 py-2 text-right">Shipments</th>
-                      <th className="px-5 py-2 text-right">Revenue</th>
-                    </tr></thead>
-                    <tbody className="divide-y divide-gray-50">
-                      {shipmentReport.by_country.slice(0, 10).map((r) => (
-                        <tr key={r.country} className="hover:bg-[#2C6E35]/5 transition-colors duration-300">
-                          <td className="px-5 py-2.5 font-medium text-gray-800">{r.country}</td>
-                          <td className="px-5 py-2.5 text-right text-gray-600">{r.count}</td>
-                          <td className="px-5 py-2.5 text-right font-semibold text-gray-900">{fmtCurr(r.revenue)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    <table className="w-full text-sm">
+                      <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
+                        <th className="px-5 py-2 text-left">Country</th>
+                        <th className="px-5 py-2 text-right">Shipments</th>
+                        <th className="px-5 py-2 text-right">Revenue</th>
+                      </tr></thead>
+                      <tbody className="divide-y divide-gray-50">
+                        {shipmentReport.by_country.slice(0, 10).map((r) => (
+                          <tr key={r.country} className="hover:bg-[#2C6E35]/5 transition-colors duration-300">
+                            <td className="px-5 py-2.5 font-medium text-gray-800">{r.country}</td>
+                            <td className="px-5 py-2.5 text-right text-gray-600">{r.count}</td>
+                            <td className="px-5 py-2.5 text-right font-semibold text-gray-900">{fmtCurr(r.revenue)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </div>
 
@@ -1234,23 +1234,23 @@ export function ReportsSection() {
                   <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
                   <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
-                      <th className="px-5 py-2 text-left">Courier</th>
-                      <th className="px-5 py-2 text-right">Shipments</th>
-                      <th className="px-5 py-2 text-right">Revenue</th>
-                    </tr></thead>
-                    <tbody className="divide-y divide-gray-50">
-                      {shipmentReport.by_courier.map((r) => (
-                        <tr key={r.courier} className="hover:bg-[#2C6E35]/5 transition-colors duration-300">
-                          <td className="px-5 py-2.5 font-medium text-gray-800">{r.courier}</td>
-                          <td className="px-5 py-2.5 text-right text-gray-600">{r.count}</td>
-                          <td className="px-5 py-2.5 text-right font-semibold text-gray-900">{fmtCurr(r.revenue)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    <table className="w-full text-sm">
+                      <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
+                        <th className="px-5 py-2 text-left">Courier</th>
+                        <th className="px-5 py-2 text-right">Shipments</th>
+                        <th className="px-5 py-2 text-right">Revenue</th>
+                      </tr></thead>
+                      <tbody className="divide-y divide-gray-50">
+                        {shipmentReport.by_courier.map((r) => (
+                          <tr key={r.courier} className="hover:bg-[#2C6E35]/5 transition-colors duration-300">
+                            <td className="px-5 py-2.5 font-medium text-gray-800">{r.courier}</td>
+                            <td className="px-5 py-2.5 text-right text-gray-600">{r.count}</td>
+                            <td className="px-5 py-2.5 text-right font-semibold text-gray-900">{fmtCurr(r.revenue)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </div>
             </div>
@@ -1612,11 +1612,10 @@ export function KYCSection() {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
-                filter === f
-                  ? 'bg-[#2C6E35] text-white shadow-sm'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-              }`}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${filter === f
+                ? 'bg-[#2C6E35] text-white shadow-sm'
+                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                }`}
             >
               {f}
             </button>
@@ -1674,9 +1673,8 @@ export function KYCSection() {
                       )}
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                        doc.status === 'approved' ? 'bg-green-100 text-green-800' : doc.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${doc.status === 'approved' ? 'bg-green-100 text-green-800' : doc.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
+                        }`}>
                         {doc.status}
                       </span>
                     </td>
@@ -1852,11 +1850,10 @@ export function SupportSection() {
             <button
               key={s}
               onClick={() => setFilterStatus(s)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
-                filterStatus === s
-                  ? 'bg-[#2C6E35] text-white shadow-sm'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-              }`}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${filterStatus === s
+                ? 'bg-[#2C6E35] text-white shadow-sm'
+                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                }`}
             >
               {s.replace(/_/g, ' ')}
             </button>
@@ -1910,9 +1907,8 @@ export function SupportSection() {
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                        t.status === 'resolved' || t.status === 'closed' ? 'bg-green-100 text-green-800' : t.status === 'in_progress' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${t.status === 'resolved' || t.status === 'closed' ? 'bg-green-100 text-green-800' : t.status === 'in_progress' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+                        }`}>
                         {t.status.replace(/_/g, ' ')}
                       </span>
                     </td>
@@ -1971,11 +1967,10 @@ export function SupportSection() {
                 activeTicket.replies.map((r: any) => (
                   <div
                     key={r.id}
-                    className={`p-3 rounded-xl text-xs ${
-                      r.is_staff_reply
-                        ? 'bg-[#EAF5EB] text-[#171A17] ml-6 border border-[#2C6E35]/20'
-                        : 'bg-gray-100 text-gray-800 mr-6'
-                    }`}
+                    className={`p-3 rounded-xl text-xs ${r.is_staff_reply
+                      ? 'bg-[#EAF5EB] text-[#171A17] ml-6 border border-[#2C6E35]/20'
+                      : 'bg-gray-100 text-gray-800 mr-6'
+                      }`}
                   >
                     <div className="flex items-center justify-between font-bold mb-1">
                       <span>{r.is_staff_reply ? 'UniEx Staff Desk' : 'Customer'}</span>
@@ -2600,7 +2595,6 @@ const NAV_CATEGORIES = [
 const ADMIN_PANEL_ROLES = ['superadmin', 'admin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver'];
 
 
-import DashboardSection from './components/DashboardSection';
 
 export default function AdminPage() {
   return <DashboardSection />;

@@ -1,97 +1,179 @@
-﻿'use client';
-import { useEffect, useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Package, RefreshCw, ArrowLeft, Search, Eye } from 'lucide-react';
+'use client';
 
-const STATUS_COLORS: Record<string, string> = {
-  delivered:  'bg-emerald-50 text-emerald-700',
-  in_transit: 'bg-sky-50 text-sky-700',
-  picked_up:  'bg-blue-50 text-blue-700',
-  pending:    'bg-amber-50 text-amber-700',
-  failed:     'bg-rose-50 text-rose-700',
-};
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import type { ShipmentOut } from '@uniex/api-client';
+import { ChevronRight, Package, RefreshCw, Search } from 'lucide-react';
+import { useRequireAuth } from '@/contexts/AuthContext';
+import { AppShell, ShellSkeleton } from '@/components/AppShell';
+import {
+  Button,
+  EmptyState,
+  GlassCard,
+  Notice,
+  RowSkeleton,
+  StatusPill,
+} from '@/components/ui';
+import { formatDate, statusLabel } from '@/lib/format';
+
+const FILTERS = ['all', 'pending', 'in_transit', 'delivered', 'failed'] as const;
 
 export default function ShipmentsPage() {
-  const { isLoggedIn, loading } = useAuth();
-  const router = useRouter();
-  const [shipments, setShipments] = useState<any[]>([]);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [dataLoading, setDataLoading] = useState(true);
+  const { ready } = useRequireAuth();
 
-  useEffect(() => {
-    if (!loading && !isLoggedIn) { router.replace('/login'); return; }
-    if (!loading && isLoggedIn) load();
-  }, [loading, isLoggedIn, statusFilter]);
+  const [shipments, setShipments] = useState<ShipmentOut[]>([]);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const load = async () => {
-    setDataLoading(true);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
     try {
       const { shipmentsApi } = await import('@uniex/api-client');
-      const data = await shipmentsApi.list(statusFilter !== 'all' ? { status: statusFilter } : {});
-      setShipments(data);
-    } catch { /* silent */ } finally { setDataLoading(false); }
-  };
+      setShipments(await shipmentsApi.list());
+    } catch {
+      setError('We could not load your shipments. Check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const filtered = shipments.filter(s =>
-    s.awb_number?.toLowerCase().includes(search.toLowerCase()) ||
-    s.destination_address?.toLowerCase().includes(search.toLowerCase())
-  );
+  useEffect(() => {
+    if (ready) load();
+  }, [ready, load]);
 
-  if (loading) return <div className="flex items-center justify-center min-h-screen"><RefreshCw className="animate-spin text-accent" size={32} /></div>;
+  // Filtering happens here rather than server-side: the list endpoint returns
+  // the caller's own shipments and takes no query parameters.
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return shipments.filter((shipment) => {
+      if (filter !== 'all' && shipment.status !== filter) return false;
+      if (!needle) return true;
+      return [
+        shipment.booking_number,
+        shipment.awb_number,
+        shipment.receiver_name,
+        shipment.receiver_city,
+        shipment.receiver_address,
+      ]
+        .filter(Boolean)
+        .some((field) => String(field).toLowerCase().includes(needle));
+    });
+  }, [shipments, query, filter]);
+
+  if (!ready) return <ShellSkeleton />;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card border-b border-border px-6 py-4 flex items-center gap-4">
-        <Link href="/" className="p-2 hover:bg-muted rounded-xl"><ArrowLeft className="w-5 h-5" /></Link>
-        <h1 className="text-xl font-black text-foreground flex items-center gap-2"><Package className="w-5 h-5 text-accent" />My Shipments</h1>
-        <button onClick={load} className="ml-auto text-sm text-accent font-bold flex items-center gap-1"><RefreshCw className="w-4 h-4" />Refresh</button>
-      </header>
+    <AppShell
+      title="Shipments"
+      actions={
+        <Button variant="ghost" onClick={load} disabled={loading} className="px-3">
+          <RefreshCw
+            className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span className="hidden sm:inline">Refresh</span>
+        </Button>
+      }
+    >
+      <div className="mx-auto w-full max-w-4xl space-y-5">
+        {error ? <Notice tone="danger">{error}</Notice> : null}
 
-      <div className="max-w-4xl mx-auto p-6 space-y-4">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by AWB or destination"
-            className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-card text-foreground focus:ring-2 focus:ring-accent" />
-        </div>
-
-        <div className="flex gap-2 flex-wrap">
-          {['all','pending','in_transit','delivered','failed'].map(s => (
-            <button key={s} onClick={() => setStatusFilter(s)}
-              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${statusFilter === s ? 'bg-accent text-white' : 'bg-card border border-border text-muted-foreground hover:text-foreground'}`}>
-              {s === 'all' ? 'All' : s.replace(/_/g,' ')}
-            </button>
-          ))}
-        </div>
-
-        {dataLoading ? (
-          <div className="space-y-3">{[...Array(5)].map((_, i) => <div key={i} className="h-16 bg-muted/30 rounded-xl animate-pulse" />)}</div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-16 bg-card border border-border rounded-2xl">
-            <Package className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-            <p className="text-muted-foreground">No shipments found</p>
-          </div>
-        ) : (
-          <div className="bg-card border border-border rounded-2xl overflow-hidden">
-            <div className="divide-y divide-border">
-              {filtered.map(s => (
-                <Link key={s.id} href={`/shipments/${s.id}`} className="flex items-center justify-between px-6 py-4 hover:bg-muted/30 transition-colors">
-                  <div>
-                    <p className="font-bold text-foreground font-mono">{s.awb_number}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{s.destination_address}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${STATUS_COLORS[s.status] || 'bg-gray-50 text-gray-700'}`}>{s.status?.replace(/_/g,' ')}</span>
-                    <Eye className="w-4 h-4 text-muted-foreground" />
-                  </div>
-                </Link>
-              ))}
+        <div className="rise space-y-4">
+          <div>
+            <label htmlFor="shipment-search" className="mb-2 block text-sm font-medium text-foreground">
+              Search shipments
+            </label>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <input
+                id="shipment-search"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Booking number, AWB, or destination"
+                style={{ borderColor: 'var(--glass-border)' }}
+                className="glass focus-ring min-h-11 w-full rounded-sm border py-3 pl-11 pr-4 text-sm text-foreground placeholder:text-muted-foreground"
+              />
             </div>
           </div>
-        )}
+
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+            {FILTERS.map((value) => {
+              const active = filter === value;
+              return (
+                <button
+                  key={value}
+                  onClick={() => setFilter(value)}
+                  aria-pressed={active}
+                  className={`focus-ring min-h-11 rounded-sm px-4 text-sm transition-colors ${
+                    active
+                      ? 'bg-accent font-medium text-white'
+                      : 'glass glass-interactive text-muted-foreground'
+                  }`}
+                >
+                  {value === 'all' ? 'All' : statusLabel(value)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <GlassCard index={1} className="overflow-hidden">
+          {loading ? (
+            <RowSkeleton rows={5} />
+          ) : visible.length === 0 ? (
+            <EmptyState
+              icon={Package}
+              title={shipments.length === 0 ? 'No shipments yet' : 'Nothing matches those filters'}
+              hint={
+                shipments.length === 0
+                  ? 'Once you book a shipment it will appear here with its live status.'
+                  : 'Try a different status or clear the search box.'
+              }
+            />
+          ) : (
+            <ul>
+              {visible.map((shipment, i) => (
+                <li
+                  key={shipment.id}
+                  style={i === 0 ? undefined : { borderTop: '1px solid var(--glass-border)' }}
+                >
+                  <Link
+                    href={`/shipments/${shipment.id}`}
+                    className="glass-interactive focus-ring flex items-center gap-4 px-5 py-4"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-mono text-sm font-medium text-foreground">
+                        {shipment.booking_number}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {shipment.receiver_name}
+                        {shipment.receiver_city ? `, ${shipment.receiver_city}` : ''}
+                        {' · '}
+                        {formatDate(shipment.created_at)}
+                      </p>
+                    </div>
+                    <StatusPill status={shipment.status} />
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-muted-foreground"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </GlassCard>
       </div>
-    </div>
+    </AppShell>
   );
 }

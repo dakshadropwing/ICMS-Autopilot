@@ -114,21 +114,21 @@ function TrackContent() {
     : null;
 
   return (
-    <div className="min-h-screen bg-white flex flex-col font-sans">
+    <div className="min-h-dvh bg-white flex flex-col font-sans">
       <WhatsAppButton message={result ? `Hi${companyName ? ` ${companyName}` : ''}, I want updates for booking: ${result.booking_number}` : undefined} />
 
       {/* ── HERO TRACKING SEARCH SECTION ───────────────────────────────────── */}
       <section className="relative py-24 text-white overflow-hidden bg-[#0A1F0D]">
         {/* Animated Mesh & Grain */}
         <div className="absolute inset-0 z-0 opacity-40">
-          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-[#2C6E35] rounded-full blur-[100px] animate-pulse-slow"></div>
-          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-[#1A4A22] rounded-full blur-[120px] animate-pulse-slow delay-1000"></div>
+          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-brand rounded-full blur-[100px] opacity-70" aria-hidden="true" />
+          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-brand-dark rounded-full blur-[120px] opacity-70" aria-hidden="true" />
           <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay"></div>
         </div>
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center relative z-10">
           
-          <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/20 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6 shadow-xl">
+          <div className="glass-dark inline-flex items-center gap-2 text-emerald-200 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6">
             <ShieldCheck size={14} className="text-amber-300" /> Live Air Courier Tracking
           </div>
 
@@ -140,30 +140,33 @@ function TrackContent() {
           </p>
 
           {/* Search bar */}
-          <div className="flex flex-col sm:flex-row rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-xl p-2 max-w-xl mx-auto gap-2">
+          <form role="search" onSubmit={e => { e.preventDefault(); handleTrack(); }} className="glass-dark flex flex-col sm:flex-row rounded-2xl overflow-hidden p-2 max-w-xl mx-auto gap-2">
             <div className="flex-1 flex items-center px-4">
               <Search size={20} className="text-emerald-200 shrink-0 mr-3" />
+              <label htmlFor="track-reference" className="sr-only">
+                Booking number or AWB
+              </label>
               <input
-                type="text"
+                id="track-reference"
+                type="search"
                 value={trackingId}
                 onChange={e => setTrackingId(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleTrack()}
-                placeholder="Enter booking number or AWB…"
-                className="w-full py-3 text-base text-white font-bold bg-transparent focus:outline-none placeholder-emerald-100/50 tracking-wide"
+                placeholder="Enter booking number or AWB"
+                className="w-full py-3 text-base text-white bg-transparent focus:outline-none placeholder-emerald-100/60"
               />
             </div>
             <button
-              onClick={() => handleTrack()}
+              type="submit"
               disabled={loading}
-              className="bg-white hover:bg-emerald-50 disabled:opacity-60 text-[#0A1F0D] px-8 py-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-lg shrink-0 tracking-wide"
+              className="bg-white hover:bg-emerald-50 disabled:opacity-60 text-[#0A1F0D] px-8 min-h-12 rounded-md font-semibold text-sm flex items-center justify-center gap-2 transition-[background-color,transform] duration-150 active:scale-[0.98] shrink-0"
             >
-              {loading ? <Loader2 size={18} className="animate-spin text-[#2C6E35]" /> : null}
-              {loading ? 'Locating…' : 'Track Now'}
+              {loading ? <Loader2 size={18} className="animate-spin text-brand" aria-hidden="true" /> : null}
+              {loading ? 'Searching' : 'Track'}
             </button>
-          </div>
+          </form>
 
           {error && (
-            <div className="mt-4 max-w-xl mx-auto bg-red-500/20 border border-red-400/40 rounded-xl px-5 py-3 text-red-200 text-xs font-bold">
+            <div role="alert" className="mt-4 max-w-xl mx-auto bg-red-950/60 backdrop-blur-xl border border-red-400/40 rounded-md px-5 py-3 text-red-100 text-xs font-medium">
               {error}
             </div>
           )}
@@ -177,7 +180,7 @@ function TrackContent() {
           <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
 
             {/* Summary card */}
-            <div className="bg-white rounded-[2rem] border border-[#E1E6E1] p-6 sm:p-10 mb-8 shadow-2xl shadow-emerald-900/5 relative overflow-hidden">
+            <div className="card rounded-2xl p-6 sm:p-10 mb-8 relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#2C6E35] to-[#84E184]" />
               
               <div className="flex items-start justify-between flex-wrap gap-4 mb-8 border-b border-gray-100 pb-6">
@@ -283,8 +286,9 @@ function TrackContent() {
 export default function TrackPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center text-xs text-gray-500 font-bold">
-        <Loader2 size={24} className="animate-spin text-[#2C6E35] mr-2" /> Loading Live Tracking…
+      <div className="min-h-dvh flex items-center justify-center gap-2 text-xs text-ink-soft">
+        <Loader2 size={20} className="animate-spin text-brand" aria-hidden="true" />
+        Loading tracking
       </div>
     }>
       <TrackContent />

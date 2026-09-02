@@ -134,7 +134,7 @@ export default function ProfilePage() {
 
   if (loading || fetching) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAF8]">
+      <div className="min-h-dvh flex items-center justify-center bg-canvas">
         <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
       </div>
     );
@@ -143,7 +143,7 @@ export default function ProfilePage() {
   const memberSince = profile ? new Date(profile.created_at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : '';
 
   return (
-    <div className="min-h-screen bg-[#F8FAF8] py-12 px-4">
+    <div className="min-h-dvh py-12 px-4">
       <div className="max-w-2xl mx-auto">
         {/* Header card */}
         <div className="bg-[#2C6E35] rounded-2xl p-6 text-white mb-6 flex items-center space-x-5">
@@ -163,14 +163,14 @@ export default function ProfilePage() {
         </div>
 
         {/* Profile form */}
-        <div className="bg-white rounded-2xl border border-[#E5E8E5] shadow-sm p-6 mb-5">
+        <div className="card rounded-xl p-6 mb-5">
           <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center space-x-2">
             <User size={18} className="text-[#2C6E35]" />
             <span>Personal Information</span>
           </h2>
           <form onSubmit={handleProfileSave} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Email address</label>
+              <p className="block text-sm font-medium text-ink mb-1.5">Email address</p>
               <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 bg-[#F8FAF8]">
                 <Mail size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <span className="text-sm text-gray-500">{profile?.email}</span>
@@ -178,10 +178,11 @@ export default function ProfilePage() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Full name</label>
+              <label htmlFor="profile-fullname" className="block text-sm font-medium text-ink mb-1.5">Full name</label>
               <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
                 <User size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input
+                  id="profile-fullname"
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -191,10 +192,11 @@ export default function ProfilePage() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone number</label>
+              <label htmlFor="profile-phone" className="block text-sm font-medium text-ink mb-1.5">Phone number</label>
               <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
                 <Phone size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input
+                  id="profile-phone"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -227,44 +229,44 @@ export default function ProfilePage() {
         </div>
 
         {/* Password form */}
-        <div className="bg-white rounded-2xl border border-[#E5E8E5] shadow-sm p-6 mb-5">
+        <div className="card rounded-xl p-6 mb-5">
           <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center space-x-2">
             <Lock size={18} className="text-[#2C6E35]" />
             <span>Change Password</span>
           </h2>
           <form onSubmit={handlePasswordChange} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Current password</label>
+              <label htmlFor="profile-current-pw" className="block text-sm font-medium text-ink mb-1.5">Current password</label>
               <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
-                <input type={showCurrent ? 'text' : 'password'} value={currentPassword}
+                <input id="profile-current-pw" type={showCurrent ? 'text' : 'password'} value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Current password"
                   className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900" />
-                <button type="button" onClick={() => setShowCurrent(!showCurrent)} className="text-gray-400 hover:text-gray-600">
+                <button type="button" onClick={() => setShowCurrent(!showCurrent)} aria-label={showCurrent ? 'Hide current password' : 'Show current password'} aria-pressed={showCurrent} className="text-gray-400 hover:text-gray-600">
                   {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">New password</label>
+              <label htmlFor="profile-new-pw" className="block text-sm font-medium text-ink mb-1.5">New password</label>
               <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
-                <input type={showNew ? 'text' : 'password'} value={newPassword}
+                <input id="profile-new-pw" type={showNew ? 'text' : 'password'} value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min 6 characters"
                   className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900" />
-                <button type="button" onClick={() => setShowNew(!showNew)} className="text-gray-400 hover:text-gray-600">
+                <button type="button" onClick={() => setShowNew(!showNew)} aria-label={showNew ? 'Hide new password' : 'Show new password'} aria-pressed={showNew} className="text-gray-400 hover:text-gray-600">
                   {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Confirm new password</label>
+              <label htmlFor="profile-confirm-pw" className="block text-sm font-medium text-ink mb-1.5">Confirm new password</label>
               <div className={`flex items-center border rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 transition-all ${
                 confirmPassword && confirmPassword !== newPassword ? 'border-red-300 bg-red-50/30' : 'border-[#E5E8E5] focus-within:border-[#2C6E35]'}`}>
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
-                <input type="password" value={confirmPassword}
+                <input id="profile-confirm-pw" type="password" value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Repeat new password"
                   className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900" />
@@ -294,7 +296,7 @@ export default function ProfilePage() {
         </div>
 
         {/* Account info card */}
-        <div className="bg-white rounded-2xl border border-[#E5E8E5] shadow-sm p-6">
+        <div className="card rounded-xl p-6">
           <h2 className="text-base font-bold text-gray-900 mb-4">Account Details</h2>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>

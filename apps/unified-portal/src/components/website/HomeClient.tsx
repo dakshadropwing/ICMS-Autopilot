@@ -171,7 +171,7 @@ interface ShipmentOut {
 const TRACK_STATUSES: Record<string,string> = {
   pending:'Waiting for pickup', booked:'Booking confirmed', confirmed:'Pickup scheduled',
   assigned:'Pickup assigned', picked_up:'Package picked up', dispatched:'Heading to airport',
-  in_transit:'On the way', out_for_delivery:'Out for delivery — arriving soon',
+  in_transit:'On the way', out_for_delivery:'Out for delivery, arriving soon',
   delivered:'Delivered ✓', cancelled:'Shipment cancelled',
 };
 const TRACK_PILL: Record<string,string> = {
@@ -279,16 +279,23 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col font-sans selection:bg-[#2C6E35] selection:text-white">
+    <div className="min-h-dvh flex flex-col font-sans selection:bg-brand selection:text-white">
       <WhatsAppButton />
 
       {/* ── CONTINUOUS MARQUEE TICKER TAPE BANNER ──────────────────────── */}
       <div className="bg-[#0B230F] text-emerald-300 text-xs font-semibold py-2.5 overflow-hidden border-b border-emerald-900/80 shadow-md">
         <div className="animate-marquee whitespace-nowrap flex items-center gap-12">
+          {/* The second copy is purely for the seamless loop, so it is hidden
+              from assistive tech rather than read out twice. */}
           {TICKER_ITEMS.concat(TICKER_ITEMS).map((item, idx) => (
-            <span key={idx} className="flex items-center gap-2.5 shrink-0 text-emerald-100 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1" />
-              <item.Icon size={16} className="text-amber-400" strokeWidth={2.5} />
+            <span
+              key={idx}
+              aria-hidden={idx >= TICKER_ITEMS.length ? 'true' : undefined}
+              className="flex items-center gap-2.5 shrink-0 text-emerald-100 font-medium"
+            >
+              {/* The icon already marks each item; the extra amber dot that sat
+                  here was pure decoration. */}
+              <item.Icon size={16} className="text-amber-400" strokeWidth={2} aria-hidden="true" />
               <span>{item.text}</span>
             </span>
           ))}
@@ -301,7 +308,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         {/* Background Real-World Unsplash Logistics Imagery */}
         <div className="absolute inset-0 z-0">
           <Image
-            src="{heroData?.image_url || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&q=85&auto=format&fit=crop"}"
+            src={heroData?.image_url || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&q=85&auto=format&fit=crop"}
             alt="Global Air Cargo Logistics Hub"
             fill
             className="object-cover object-center opacity-30 scale-105"
@@ -323,18 +330,21 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               animate="show"
             >
               <motion.div variants={staggerItem}>
-                <div className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5 shadow-inner">
-                  <Award size={14} className="text-amber-300" />
-                  Official Master Rate Cards · July 2026 Tariffs
+                <div className="glass-dark inline-flex items-center gap-2 text-emerald-200 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5">
+                  <Award size={14} className="text-amber-300" aria-hidden="true" />
+                  Official Master Rate Cards, July 2026
                 </div>
               </motion.div>
 
               <motion.h1 
                 variants={staggerItem}
-                className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.05] tracking-wide mb-5 text-white"
+                className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.05] tracking-tight mb-5 text-white"
               >
                 {heroData?.title?.split("\n")[0] || "Ship Internationally."}<br />
-                <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
+                {/* The second line was a three-stop gradient clipped to the
+                    text. Emphasis now comes from colour alone, which survives
+                    high-contrast mode and forced-colours. */}
+                <span className="text-emerald-300">
                   {heroData?.title?.split("\n")[1] || "Direct Verified Rates."}
                 </span>
               </motion.h1>
@@ -346,27 +356,33 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 {heroData?.subtitle || "Compare live rates from DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy. Free doorstep pickup & vacuum packaging included."}
               </motion.p>
 
-              {/* Quick Track Input — inline result, no page navigation */}
+              {/* Quick track input. Result renders inline, no page navigation. */}
               <motion.div variants={staggerItem} className="mb-10">
+                <label htmlFor="hero-track" className="sr-only">
+                  Tracking or AWB number
+                </label>
                 <form
                   onSubmit={handleTrack}
-                  className="flex items-center bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-2 max-w-lg shadow-[var(--shadow-card)] focus-within:bg-white/15 focus-within:border-emerald-400/50 transition-all"
+                  className="glass-dark flex items-center rounded-2xl p-2 max-w-lg transition-all"
                 >
-                  <Search className="text-emerald-200 ml-3 mr-2 shrink-0" size={20} />
+                  <Search className="text-emerald-200 ml-3 mr-2 shrink-0" size={20} aria-hidden="true" />
                   <input
+                    id="hero-track"
                     type="text"
                     value={trackQuery}
                     onChange={e => { setTrackQuery(e.target.value); setTrackResult(null); setTrackError(''); }}
-                    placeholder="Enter Tracking or AWB Number..."
-                    className="bg-transparent text-white placeholder-emerald-100/60 font-medium text-base w-full focus:outline-none px-2 py-1"
+                    placeholder="Enter tracking or AWB number"
+                    className="bg-transparent text-white placeholder-emerald-100/70 font-medium text-base w-full focus:outline-none px-2 py-1"
                     required
                   />
                   <button
                     type="submit"
                     disabled={trackLoading || !trackQuery.trim()}
-                    className="bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-50 text-white px-6 py-3.5 rounded-xl font-bold transition-all shadow-md flex items-center gap-2 shrink-0"
+                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-6 min-h-11 rounded-xl font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center gap-2 shrink-0"
                   >
-                    {trackLoading ? <Loader2 size={16} className="animate-spin" /> : null}
+                    {trackLoading ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    ) : null}
                     Track
                   </button>
                 </form>
@@ -382,9 +398,12 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       className="mt-3 max-w-lg"
                     >
                       {trackError ? (
-                        <div className="bg-red-900/60 backdrop-blur-md border border-red-500/40 rounded-2xl px-4 py-3.5 flex items-start gap-3">
-                          <AlertCircle size={16} className="text-red-300 shrink-0 mt-0.5" />
-                          <p className="text-red-200 text-sm font-medium">{trackError}</p>
+                        <div
+                          role="alert"
+                          className="bg-red-950/70 backdrop-blur-xl border border-red-400/40 rounded-2xl px-4 py-3.5 flex items-start gap-3"
+                        >
+                          <AlertCircle size={16} className="text-red-300 shrink-0 mt-0.5" aria-hidden="true" />
+                          <p className="text-red-100 text-sm font-medium">{trackError}</p>
                         </div>
                       ) : trackResult ? (() => {
                         const s = trackResult;
@@ -395,7 +414,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           (a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
                         )[0];
                         return (
-                          <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl overflow-hidden">
+                          <div className="glass-dark-strong rounded-2xl overflow-hidden">
                             {/* Status header */}
                             <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-3">
                               <div>
@@ -502,15 +521,15 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
               {/* Floating Glassmorphism Badges */}
               <motion.div variants={staggerItem} className="grid grid-cols-3 gap-3 border-t border-emerald-800/60 pt-6">
-                <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
+                <div className="glass-dark p-3 rounded-xl">
                   <p className="text-xl font-bold text-amber-300">18+ Yrs</p>
                   <p className="text-[11px] text-emerald-200/80">Chennai Hub since 2006</p>
                 </div>
-                <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
+                <div className="glass-dark p-3 rounded-xl">
                   <p className="text-xl font-bold text-emerald-300">50,000+</p>
                   <p className="text-[11px] text-emerald-200/80">Delivered Globally</p>
                 </div>
-                <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
+                <div className="glass-dark p-3 rounded-xl">
                   <p className="text-xl font-bold text-white">220+</p>
                   <p className="text-[11px] text-emerald-200/80">Active Air Routes</p>
                 </div>
@@ -524,7 +543,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              <div className="bg-white rounded-3xl p-6 sm:p-8 text-[#171A17] shadow-2xl border border-emerald-100 relative">
+              <div className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
                 
                 <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
                   <div className="flex items-center gap-2.5">
@@ -555,14 +574,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         onChange={e => setCountry(e.target.value)}
                         className="w-full border border-[#CBD2CB] rounded-xl px-4 py-3 bg-white text-sm text-[#171A17] font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent transition-all"
                       >
-                        {(dynamicCountries.map((c: any) => c.name || c)).map(c => <option key={c} value={c}>{c}</option>)}
+                        {(dynamicCountries.map((c: any) => c.name || c)).map((c: string) => <option key={c} value={c}>{c}</option>)}
                       </select>
                       <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />
                     </div>
 
                     {/* Quick Popular Country Chips */}
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {(dynamicCountries.slice(0, 6).map((c: any) => c.name || c)).map(c => (
+                      {(dynamicCountries.slice(0, 6).map((c: any) => c.name || c)).map((c: string) => (
                         <button
                           key={c}
                           type="button"
@@ -629,7 +648,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   {/* Optional Dimensions */}
                   <div className="border-t border-gray-100 pt-3">
                     <p className="text-[11px] font-semibold text-[#565C56] mb-2 uppercase tracking-wider">
-                      Dimensions (cm) <span className="font-normal text-gray-500 normal-case">— optional, for volumetric check</span>
+                      Dimensions (cm) <span className="font-normal text-ink-muted normal-case">(optional, for volumetric check)</span>
                     </p>
                     <div className="grid grid-cols-3 gap-2">
                       <input
@@ -683,7 +702,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         <section id="rate-calculator-results" className="py-14 bg-[#F4F9F5] border-b border-[#E1E6E1]">
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             
-            <div className="flex items-center justify-between flex-wrap gap-3 bg-white p-5 rounded-2xl border border-[#CBD2CB] mb-8 shadow-xs">
+            <div className="card flex items-center justify-between flex-wrap gap-3 p-5 rounded-xl mb-8">
               <div className="flex items-center gap-3 text-sm flex-wrap">
                 <span className="font-bold text-[#171A17]">Route: India → {result.destination_country}</span>
                 <span className="text-[#6B716B]">|</span>
@@ -714,8 +733,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     key={i}
                     variants={staggerItem}
                     whileHover={{ y: -3 }}
-                    className={`bg-white rounded-2xl p-6 border-2 transition-all ${
-                      isCheapest ? 'border-[#2C6E35] shadow-lg bg-emerald-50/20' : 'border-[#CBD2CB] shadow-xs'
+                    className={`card rounded-xl p-6 transition-all ${
+                      isCheapest ? 'ring-2 ring-brand' : ''
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -780,7 +799,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       )}
 
       {/* ── INTERACTIVE LOGISTICS OPERATIONS CAROUSEL SECTION ──────────── */}
-      <section className="py-16 bg-white border-b border-[#E1E6E1]">
+      <section className="py-16 border-b border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <motion.div 
@@ -828,7 +847,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </AnimatePresence>
 
                 {/* Stage Tag Overlay */}
-                <div className="absolute top-5 left-5 bg-black/60 backdrop-blur-md text-amber-300 text-xs font-semibold px-3.5 py-1.5 rounded-full border border-white/20">
+                <div className="glass-dark-strong absolute top-5 left-5 text-amber-200 text-xs font-semibold px-3.5 py-1.5 rounded-full">
                   {CAROUSEL_SLIDES[currentSlide].tag}
                 </div>
               </div>
@@ -886,7 +905,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── LOGISTICS SERVICES GRID WITH REAL UN SPLASH IMAGERY ──────────── */}
-      <section className="py-16 bg-[#F9FBF9] border-b border-[#E1E6E1]">
+      <section className="py-16 border-b border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <motion.div 
@@ -908,7 +927,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {dynamicServices.map((service) => (
+            {dynamicServices.map((service: any) => (
               <motion.div
                 key={service.title}
                 variants={fadeUp}
@@ -916,7 +935,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 whileInView="show"
                 viewport={VIEW_ONCE}
                 whileHover={{ y: -6 }}
-                className={`rounded-2xl border ${service.bg} bg-white shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
+                className="card hover-lift rounded-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
               >
                 <div>
                   <div className="relative h-44 w-full overflow-hidden">
@@ -941,7 +960,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     </p>
 
                     <ul className="space-y-2 mb-4 border-t border-gray-100 pt-3">
-                      {service.highlights.map((h, i) => (
+                      {service.highlights.map((h: string, i: number) => (
                         <li key={i} className="flex items-center gap-2 text-xs text-[#424742] font-medium">
                           <Check size={13} className="text-[#2C6E35] shrink-0" strokeWidth={3} />
                           <span>{h}</span>
@@ -968,7 +987,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── COUNTRY HUBS & CUSTOMS GUIDE SECTION ───────────────────── */}
-      <section className="py-16 bg-white border-b border-[#E1E6E1]">
+      <section className="py-16 border-b border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <motion.div 
@@ -1036,7 +1055,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
-                      <div className="bg-white p-5 rounded-2xl border border-[#CBD2CB]">
+                      <div className="card p-5 rounded-xl">
                         <h4 className="text-xs font-semibold text-[#2C6E35] uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <CheckCircle2 size={14} /> Permitted Items
                         </h4>
@@ -1045,7 +1064,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                         </p>
                       </div>
 
-                      <div className="bg-white p-5 rounded-2xl border border-[#CBD2CB]">
+                      <div className="card p-5 rounded-xl">
                         <h4 className="text-xs font-semibold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <Shield size={14} /> Customs Requirements
                         </h4>
@@ -1055,7 +1074,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-[#CBD2CB]">
+                    <div className="card flex items-center justify-between p-4 rounded-md">
                       <div className="text-xs text-[#565C56] font-medium">
                         Ready to ship to <strong>{hub.country}</strong>?
                       </div>
@@ -1093,8 +1112,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {dynamicTestimonials.map((rev, i) => (
-              <div key={i} className="bg-white p-6 rounded-2xl border border-[#CBD2CB] shadow-xs flex flex-col justify-between">
+            {dynamicTestimonials.map((rev: any, i: number) => (
+              <div key={i} className="card p-6 rounded-xl flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-1 text-amber-400 mb-3">
                     {[...Array(rev.rating)].map((_, idx) => (
@@ -1120,7 +1139,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── FAQ ACCORDION ───────────────────────────────────────────── */}
-      <section className="py-16 bg-white border-b border-[#E1E6E1]">
+      <section className="py-16 border-b border-hairline">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           
           <div className="text-center mb-10">
@@ -1131,8 +1150,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           </div>
 
           <div className="space-y-3">
-            {dynamicFaq.map((faq, i) => (
-              <div key={i} className="border border-[#CBD2CB] rounded-2xl overflow-hidden bg-white">
+            {dynamicFaq.map((faq: any, i: number) => (
+              <div key={i} className="card rounded-xl overflow-hidden">
                 <button
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
                   className="w-full flex items-center justify-between p-5 text-left font-bold text-sm text-[#171A17] hover:bg-[#F4F9F5] transition-colors"

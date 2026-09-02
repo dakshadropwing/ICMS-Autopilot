@@ -1,136 +1,269 @@
-﻿'use client';
-import { useEffect, useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Headphones, ArrowLeft, RefreshCw, Plus, MessageSquare, Clock, CheckCircle } from 'lucide-react';
+'use client';
 
-const PRIORITY_COLORS: Record<string, string> = {
-  high:   'bg-rose-50 text-rose-700',
-  medium: 'bg-amber-50 text-amber-700',
-  low:    'bg-sky-50 text-sky-700',
-};
+import { useCallback, useEffect, useState } from 'react';
+import type { SupportTicket } from '@uniex/api-client';
+import { MessageSquare, Plus, RefreshCw, X } from 'lucide-react';
+import { useRequireAuth } from '@/contexts/AuthContext';
+import { AppShell, ShellSkeleton } from '@/components/AppShell';
+import {
+  Button,
+  EmptyState,
+  GlassCard,
+  Notice,
+  RowSkeleton,
+  SectionHeading,
+  StatusPill,
+} from '@/components/ui';
+import { formatDate, statusLabel } from '@/lib/format';
+
+/** Values mirror TicketPriority and TicketCategory on the backend. */
+const PRIORITIES = ['low', 'normal', 'high'] as const;
+
+const CATEGORIES = [
+  'general',
+  'tracking',
+  'pickup',
+  'delivery',
+  'payment',
+  'refund',
+  'complaint',
+  'technical',
+];
 
 export default function SupportPage() {
-  const { isLoggedIn, loading } = useAuth();
-  const router = useRouter();
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [showForm, setShowForm] = useState(false);
+  const { ready } = useRequireAuth();
+
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [formOpen, setFormOpen] = useState(false);
   const [subject, setSubject] = useState('');
-  const [description, setDesc] = useState('');
-  const [priority, setPriority] = useState('medium');
-  const [submitting, setSubmitting] = useState(false);
-  const [dataLoading, setDataLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [priority, setPriority] = useState<(typeof PRIORITIES)[number]>('normal');
+  const [category, setCategory] = useState('general');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [result, setResult] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const { supportApi } = await import('@uniex/api-client');
+      setTickets(await supportApi.listTickets());
+    } catch {
+      setLoadError('We could not load your tickets. Check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!loading && !isLoggedIn) { router.replace('/login'); return; }
-    if (!loading && isLoggedIn) load();
-  }, [loading, isLoggedIn]);
+    if (ready) load();
+  }, [ready, load]);
 
-  const load = async () => {
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!subject.trim() || !message.trim()) return;
+
+    setSubmitting(true);
+    setResult(null);
     try {
       const { supportApi } = await import('@uniex/api-client');
-      const data = await supportApi.list();
-      setTickets(data);
-    } catch { } finally { setDataLoading(false); }
-  };
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!subject || !description) return;
-    setSubmitting(true); setMessage('');
-    try {
-      const { supportApi } = await import('@uniex/api-client');
-      await supportApi.create({ subject, description, priority });
-      setMessage('Ticket raised! We will respond within 24 hours.');
-      setSubject(''); setDesc(''); setShowForm(false);
+      await supportApi.createTicket({
+        subject: subject.trim(),
+        message: message.trim(),
+        priority,
+        category,
+      });
+      setResult({ tone: 'ok', text: 'Ticket raised. We will respond within 24 hours.' });
+      setSubject('');
+      setMessage('');
+      setPriority('normal');
+      setCategory('general');
+      setFormOpen(false);
       load();
-    } catch { setMessage('Failed to raise ticket.'); } finally { setSubmitting(false); }
+    } catch {
+      setResult({ tone: 'danger', text: 'We could not raise that ticket. Please try again.' });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const statusIcon = (s: string) => s === 'resolved'
-    ? <CheckCircle className="w-4 h-4 text-emerald-500" />
-    : <Clock className="w-4 h-4 text-amber-500" />;
-
-  if (loading) return <div className="flex items-center justify-center min-h-screen"><RefreshCw className="animate-spin text-accent" size={32} /></div>;
+  if (!ready) return <ShellSkeleton />;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card border-b border-border px-6 py-4 flex items-center gap-4">
-        <Link href="/" className="p-2 hover:bg-muted rounded-xl"><ArrowLeft className="w-5 h-5" /></Link>
-        <h1 className="text-xl font-black text-foreground flex items-center gap-2"><Headphones className="w-5 h-5 text-accent" />Support</h1>
-        <button onClick={() => setShowForm(!showForm)} className="ml-auto flex items-center gap-2 px-4 py-2 bg-accent hover:bg-accent-dark text-white rounded-xl text-sm font-bold">
-          <Plus className="w-4 h-4" />New Ticket
-        </button>
-      </header>
+    <AppShell
+      title="Support"
+      actions={
+        <>
+          <Button variant="ghost" onClick={load} disabled={loading} className="px-3">
+            <RefreshCw
+              className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="sr-only">Refresh tickets</span>
+          </Button>
+          <Button onClick={() => setFormOpen((open) => !open)} aria-expanded={formOpen}>
+            {formOpen ? (
+              <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">{formOpen ? 'Cancel' : 'New ticket'}</span>
+          </Button>
+        </>
+      }
+    >
+      <div className="mx-auto w-full max-w-2xl space-y-5">
+        {loadError ? <Notice tone="danger">{loadError}</Notice> : null}
+        {result && !formOpen ? <Notice tone={result.tone}>{result.text}</Notice> : null}
 
-      <div className="max-w-2xl mx-auto p-6 space-y-5">
-        {message && <p className={`text-sm font-medium p-3 rounded-xl ${message.includes('Failed') ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{message}</p>}
+        {formOpen ? (
+          <GlassCard index={0} className="p-6">
+            <form onSubmit={submit} className="space-y-5">
+              <SectionHeading>Raise a ticket</SectionHeading>
 
-        {showForm && (
-          <form onSubmit={submit} className="bg-card border border-border rounded-2xl p-6 space-y-4">
-            <h2 className="font-black text-foreground">Raise a Support Ticket</h2>
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-2">Subject</label>
-              <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="What is your issue?" required
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input text-foreground focus:ring-2 focus:ring-accent" />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-2">Priority</label>
-              <div className="flex gap-2">
-                {['low','medium','high'].map(p => (
-                  <button key={p} type="button" onClick={() => setPriority(p)}
-                    className={`px-4 py-2 rounded-xl text-sm font-bold border transition-all capitalize ${priority === p ? 'bg-accent text-white border-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}>
-                    {p}
-                  </button>
-                ))}
+              {result ? <Notice tone={result.tone}>{result.text}</Notice> : null}
+
+              <div className="space-y-2">
+                <label htmlFor="ticket-subject" className="block text-sm font-medium text-foreground">
+                  Subject
+                </label>
+                <input
+                  id="ticket-subject"
+                  value={subject}
+                  onChange={(event) => setSubject(event.target.value)}
+                  required
+                  maxLength={120}
+                  placeholder="Shipment has not moved since Tuesday"
+                  style={{ borderColor: 'var(--glass-border)' }}
+                  className="focus-ring min-h-11 w-full rounded-sm border bg-input px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground"
+                />
               </div>
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-2">Description</label>
-              <textarea value={description} onChange={e => setDesc(e.target.value)} placeholder="Describe your issue in detail…" rows={4} required
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input text-foreground focus:ring-2 focus:ring-accent" />
-            </div>
-            <div className="flex gap-2">
-              <button type="submit" disabled={submitting} className="px-6 py-2.5 bg-accent text-white font-bold rounded-xl disabled:opacity-50">
-                {submitting ? 'Submitting…' : 'Submit Ticket'}
-              </button>
-              <button type="button" onClick={() => setShowForm(false)} className="px-6 py-2.5 border border-border rounded-xl text-muted-foreground font-bold">Cancel</button>
-            </div>
-          </form>
-        )}
 
-        {dataLoading ? (
-          <div className="space-y-3">{[...Array(3)].map((_, i) => <div key={i} className="h-20 bg-muted/30 rounded-xl animate-pulse" />)}</div>
-        ) : tickets.length === 0 ? (
-          <div className="text-center py-16 bg-card border border-border rounded-2xl">
-            <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-            <p className="text-muted-foreground">No support tickets yet</p>
-            <button onClick={() => setShowForm(true)} className="mt-4 px-4 py-2 bg-accent text-white font-bold rounded-xl text-sm">Raise a Ticket</button>
-          </div>
-        ) : (
-          <div className="bg-card border border-border rounded-2xl overflow-hidden">
-            <div className="divide-y divide-border">
-              {tickets.map(t => (
-                <div key={t.id} className="px-6 py-4 flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    {statusIcon(t.status)}
-                    <div>
-                      <p className="font-bold text-foreground text-sm">{t.subject}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">#{t.ticket_number} · {new Date(t.created_at).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2 flex-shrink-0">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${PRIORITY_COLORS[t.priority] || ''}`}>{t.priority}</span>
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${t.status === 'resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{t.status}</span>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label htmlFor="ticket-category" className="block text-sm font-medium text-foreground">
+                    Category
+                  </label>
+                  <select
+                    id="ticket-category"
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                    style={{ borderColor: 'var(--glass-border)' }}
+                    className="focus-ring min-h-11 w-full rounded-sm border bg-input px-4 py-3 text-sm text-foreground"
+                  >
+                    {CATEGORIES.map((value) => (
+                      <option key={value} value={value}>
+                        {statusLabel(value)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="block text-sm font-medium text-foreground">Priority</span>
+                  <div className="flex gap-2" role="group" aria-label="Priority">
+                    {PRIORITIES.map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setPriority(value)}
+                        aria-pressed={priority === value}
+                        className={`focus-ring min-h-11 flex-1 rounded-sm px-3 text-sm capitalize transition-colors ${
+                          priority === value
+                            ? 'bg-accent font-medium text-white'
+                            : 'glass glass-interactive text-muted-foreground'
+                        }`}
+                      >
+                        {value}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              ))}
-            </div>
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="ticket-message" className="block text-sm font-medium text-foreground">
+                  Details
+                </label>
+                <textarea
+                  id="ticket-message"
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                  required
+                  rows={5}
+                  placeholder="Include the booking number and what you expected to happen."
+                  aria-describedby="ticket-message-hint"
+                  style={{ borderColor: 'var(--glass-border)' }}
+                  className="focus-ring w-full rounded-sm border bg-input px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground"
+                />
+                <p id="ticket-message-hint" className="text-xs text-muted-foreground">
+                  The more detail you give, the faster we can resolve it.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <Button type="submit" disabled={submitting || !subject.trim() || !message.trim()}>
+                  {submitting ? 'Submitting' : 'Submit ticket'}
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setFormOpen(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </GlassCard>
+        ) : null}
+
+        <GlassCard index={1} className="overflow-hidden">
+          <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--glass-border)' }}>
+            <SectionHeading>Your tickets</SectionHeading>
           </div>
-        )}
+
+          {loading ? (
+            <RowSkeleton rows={3} />
+          ) : tickets.length === 0 ? (
+            <EmptyState
+              icon={MessageSquare}
+              title="No tickets yet"
+              hint="Raise one and our team will pick it up within 24 hours."
+              action={<Button onClick={() => setFormOpen(true)}>Raise a ticket</Button>}
+            />
+          ) : (
+            <ul>
+              {tickets.map((ticket, i) => (
+                <li
+                  key={ticket.id}
+                  className="flex flex-wrap items-start justify-between gap-3 px-5 py-4"
+                  style={i === 0 ? undefined : { borderTop: '1px solid var(--glass-border)' }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">{ticket.subject}</p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <span className="font-mono">{ticket.ticket_number}</span>
+                      {' · '}
+                      {formatDate(ticket.created_at)}
+                    </p>
+                    {ticket.replies?.length ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {ticket.replies.length}{' '}
+                        {ticket.replies.length === 1 ? 'reply' : 'replies'}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs capitalize text-muted-foreground">
+                      {ticket.priority}
+                    </span>
+                    <StatusPill status={ticket.status} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </GlassCard>
       </div>
-    </div>
+    </AppShell>
   );
 }

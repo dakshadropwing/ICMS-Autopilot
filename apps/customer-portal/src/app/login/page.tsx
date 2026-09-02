@@ -1,69 +1,101 @@
-﻿'use client';
+'use client';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Eye, EyeOff, Package } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { Package, Eye, EyeOff } from 'lucide-react';
+import { Button, Notice } from '@/components/ui';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPw, setShowPw] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true); setError('');
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setError('');
     try {
       await login(email, password);
       router.replace('/');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : 'Could not sign in. Check your details and try again.');
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-accent/10 border-2 border-accent/30 mb-4">
-            <Package className="w-8 h-8 text-accent" />
+    <div className="flex min-h-dvh items-center justify-center p-5">
+      <div className="w-full max-w-sm">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-md bg-accent/15">
+            <Package className="h-6 w-6 text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <h1 className="text-3xl font-black text-foreground">UNiEx Portal</h1>
-          <p className="text-muted-foreground mt-1">Sign in to track your shipments</p>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">UNiEx Portal</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Sign in to track shipments and manage your wallet.
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-card border border-border rounded-2xl p-8 space-y-5 shadow-sm">
-          {error && (
-            <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl">
-              <p className="text-sm text-rose-700 font-medium">{error}</p>
-            </div>
-          )}
-          <div>
-            <label className="block text-sm font-bold text-foreground mb-2">Email</label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} required
-              className="w-full px-4 py-3 rounded-xl bg-input border border-border text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-accent focus:border-transparent transition-colors"
-              placeholder="you@company.com" />
+        <form onSubmit={handleSubmit} className="glass rise space-y-5 rounded-lg p-6">
+          {error ? <Notice tone="danger">{error}</Notice> : null}
+
+          <div className="space-y-2">
+            <label htmlFor="email" className="block text-sm font-medium text-foreground">
+              Email
+            </label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              autoComplete="email"
+              placeholder="you@company.com"
+              style={{ borderColor: 'var(--glass-border)' }}
+              className="focus-ring min-h-11 w-full rounded-sm border bg-input px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground"
+            />
           </div>
-          <div>
-            <label className="block text-sm font-bold text-foreground mb-2">Password</label>
+
+          <div className="space-y-2">
+            <label htmlFor="password" className="block text-sm font-medium text-foreground">
+              Password
+            </label>
             <div className="relative">
-              <input type={showPw ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required
-                className="w-full px-4 py-3 pr-12 rounded-xl bg-input border border-border text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-accent focus:border-transparent transition-colors"
-                placeholder="••••••••" />
-              <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground">
-                {showPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                autoComplete="current-password"
+                style={{ borderColor: 'var(--glass-border)' }}
+                className="focus-ring min-h-11 w-full rounded-sm border bg-input py-3 pl-4 pr-14 text-sm text-foreground placeholder:text-muted-foreground"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="focus-ring absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Eye className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
-          <button type="submit" disabled={loading}
-            className="w-full py-3 rounded-xl bg-accent hover:bg-accent-dark text-white font-bold text-base transition-all disabled:opacity-50">
-            {loading ? 'Signing in…' : 'Sign In'}
-          </button>
+
+          <Button type="submit" disabled={submitting} className="w-full">
+            {submitting ? 'Signing in' : 'Sign in'}
+          </Button>
         </form>
       </div>
     </div>

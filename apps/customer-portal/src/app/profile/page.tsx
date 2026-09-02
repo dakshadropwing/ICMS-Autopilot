@@ -1,115 +1,277 @@
-﻿'use client';
+'use client';
+
 import { useEffect, useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { User, ArrowLeft, RefreshCw, Save, LogOut, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, LogOut, Save } from 'lucide-react';
+import { useAuth, useRequireAuth } from '@/contexts/AuthContext';
+import { AppShell, ShellSkeleton } from '@/components/AppShell';
+import { Button, FieldLabel, GlassCard, Notice, SectionHeading } from '@/components/ui';
+
+const MIN_PASSWORD_LENGTH = 8;
 
 export default function ProfilePage() {
-  const { user, isLoggedIn, loading, logout } = useAuth();
+  const { ready } = useRequireAuth();
+  const { user, logout, refresh } = useAuth();
   const router = useRouter();
-  const [name, setName] = useState('');
+
+  const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [currentPw, setCurrentPw] = useState('');
-  const [newPw, setNewPw] = useState('');
-  const [showPw, setShowPw] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileResult, setProfileResult] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(
+    null
+  );
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  // Each field owns its own visibility, so revealing one never exposes the other.
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordResult, setPasswordResult] = useState<{
+    tone: 'ok' | 'danger';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (!loading && !isLoggedIn) { router.replace('/login'); return; }
-    if (user) { setName(user.name || ''); setPhone((user as any).phone || ''); }
-  }, [loading, isLoggedIn, user]);
+    if (user) {
+      setFullName(user.full_name ?? '');
+      setPhone(user.phone ?? '');
+    }
+  }, [user]);
 
-  const saveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true); setMessage('');
+  const saveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSavingProfile(true);
+    setProfileResult(null);
     try {
-      const { adminApi } = await import('@uniex/api-client');
-      await adminApi.updateProfile({ name, phone });
-      setMessage('Profile updated successfully!');
-    } catch { setMessage('Failed to update profile.'); } finally { setSaving(false); }
+      const { usersApi } = await import('@uniex/api-client');
+      await usersApi.updateMe({ full_name: fullName.trim(), phone: phone.trim() || null });
+      await refresh();
+      setProfileResult({ tone: 'ok', text: 'Your details have been saved.' });
+    } catch {
+      setProfileResult({ tone: 'danger', text: 'We could not save those changes. Please try again.' });
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
-  const changePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentPw || !newPw) return;
-    setSaving(true); setMessage('');
+  const changePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setPasswordResult({
+        tone: 'danger',
+        text: `Your new password needs at least ${MIN_PASSWORD_LENGTH} characters.`,
+      });
+      return;
+    }
+
+    setChangingPassword(true);
+    setPasswordResult(null);
     try {
       const { authApi } = await import('@uniex/api-client');
-      await authApi.changePassword({ current_password: currentPw, new_password: newPw });
-      setMessage('Password changed! Please sign in again.');
-      setTimeout(() => { logout(); router.replace('/login'); }, 2000);
-    } catch { setMessage('Failed to change password. Check current password.'); } finally { setSaving(false); }
+      await authApi.changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setPasswordResult({ tone: 'ok', text: 'Password changed. Signing you out now.' });
+      setCurrentPassword('');
+      setNewPassword('');
+      setTimeout(() => {
+        logout();
+        router.replace('/login');
+      }, 1800);
+    } catch {
+      setPasswordResult({
+        tone: 'danger',
+        text: 'That did not work. Check your current password and try again.',
+      });
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
-  if (loading) return <div className="flex items-center justify-center min-h-screen"><RefreshCw className="animate-spin text-accent" size={32} /></div>;
+  if (!ready) return <ShellSkeleton />;
+
+  const initial = (user?.full_name || user?.email || '?').charAt(0).toUpperCase();
+
+  const inputClass =
+    'focus-ring min-h-11 w-full rounded-sm border bg-input px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground';
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card border-b border-border px-6 py-4 flex items-center gap-4">
-        <Link href="/" className="p-2 hover:bg-muted rounded-xl"><ArrowLeft className="w-5 h-5" /></Link>
-        <h1 className="text-xl font-black text-foreground flex items-center gap-2"><User className="w-5 h-5 text-accent" />My Profile</h1>
-        <button onClick={() => { logout(); router.replace('/login'); }} className="ml-auto flex items-center gap-2 px-4 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-sm font-bold transition-all">
-          <LogOut className="w-4 h-4" />Sign Out
-        </button>
-      </header>
+    <AppShell title="Profile">
+      <div className="mx-auto w-full max-w-xl space-y-5">
+        <GlassCard index={0} className="flex items-center gap-4 p-6">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-accent/15 text-xl font-semibold text-accent">
+            {initial}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-base font-semibold tracking-tight text-foreground">
+              {user?.full_name || 'Your account'}
+            </p>
+            <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
+            <span className="mt-1.5 inline-block rounded-full bg-info-surface px-2.5 py-0.5 text-xs font-medium text-info">
+              Customer
+            </span>
+          </div>
+        </GlassCard>
 
-      <div className="max-w-xl mx-auto p-6 space-y-5">
-        <div className="bg-card border border-border rounded-2xl p-6 flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center text-2xl font-black text-accent">
-            {user?.name?.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <p className="font-black text-foreground text-lg">{user?.name}</p>
-            <p className="text-muted-foreground text-sm">{user?.email}</p>
-            <span className="inline-block mt-1 px-2 py-0.5 bg-sky-50 text-sky-700 text-xs font-bold rounded-full">Customer</span>
-          </div>
-        </div>
+        <GlassCard index={1} className="p-6">
+          <form onSubmit={saveProfile} className="space-y-5">
+            <SectionHeading>Personal details</SectionHeading>
 
-        {message && <p className={`text-sm font-medium p-3 rounded-xl ${message.includes('Failed') || message.includes('failed') ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{message}</p>}
+            {profileResult ? <Notice tone={profileResult.tone}>{profileResult.text}</Notice> : null}
 
-        <form onSubmit={saveProfile} className="bg-card border border-border rounded-2xl p-6 space-y-4">
-          <h2 className="font-black text-foreground">Personal Information</h2>
-          <div>
-            <label className="block text-sm font-bold text-foreground mb-2">Full Name</label>
-            <input value={name} onChange={e => setName(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-border bg-input text-foreground focus:ring-2 focus:ring-accent" />
-          </div>
-          <div>
-            <label className="block text-sm font-bold text-foreground mb-2">Email</label>
-            <input value={user?.email || ''} disabled className="w-full px-4 py-3 rounded-xl border border-border bg-muted text-muted-foreground cursor-not-allowed" />
-          </div>
-          <div>
-            <label className="block text-sm font-bold text-foreground mb-2">Phone</label>
-            <input value={phone} onChange={e => setPhone(e.target.value)} className="w-full px-4 py-3 rounded-xl border border-border bg-input text-foreground focus:ring-2 focus:ring-accent" />
-          </div>
-          <button type="submit" disabled={saving} className="flex items-center gap-2 px-5 py-2.5 bg-accent text-white font-bold rounded-xl disabled:opacity-50">
-            <Save className="w-4 h-4" />{saving ? 'Saving…' : 'Save Changes'}
-          </button>
-        </form>
+            <div className="space-y-2">
+              <label htmlFor="full-name" className="block text-sm font-medium text-foreground">
+                Full name
+              </label>
+              <input
+                id="full-name"
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                autoComplete="name"
+                style={{ borderColor: 'var(--glass-border)' }}
+                className={inputClass}
+              />
+            </div>
 
-        <form onSubmit={changePassword} className="bg-card border border-border rounded-2xl p-6 space-y-4">
-          <h2 className="font-black text-foreground">Change Password</h2>
-          {['Current Password', 'New Password'].map((lbl, idx) => (
-            <div key={lbl}>
-              <label className="block text-sm font-bold text-foreground mb-2">{lbl}</label>
+            <div className="space-y-2">
+              <label htmlFor="phone" className="block text-sm font-medium text-foreground">
+                Phone
+              </label>
+              <input
+                id="phone"
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                autoComplete="tel"
+                placeholder="Optional"
+                style={{ borderColor: 'var(--glass-border)' }}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <FieldLabel>Email</FieldLabel>
+              <p className="text-sm text-foreground">{user?.email}</p>
+              <p className="text-xs text-muted-foreground">
+                Contact support if you need to change the email on your account.
+              </p>
+            </div>
+
+            <Button type="submit" disabled={savingProfile}>
+              <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              {savingProfile ? 'Saving' : 'Save changes'}
+            </Button>
+          </form>
+        </GlassCard>
+
+        <GlassCard index={2} className="p-6">
+          <form onSubmit={changePassword} className="space-y-5">
+            <SectionHeading>Change password</SectionHeading>
+
+            {passwordResult ? (
+              <Notice tone={passwordResult.tone}>{passwordResult.text}</Notice>
+            ) : null}
+
+            <div className="space-y-2">
+              <label htmlFor="current-password" className="block text-sm font-medium text-foreground">
+                Current password
+              </label>
               <div className="relative">
-                <input type={showPw ? 'text' : 'password'} value={idx === 0 ? currentPw : newPw}
-                  onChange={e => idx === 0 ? setCurrentPw(e.target.value) : setNewPw(e.target.value)}
-                  className="w-full px-4 py-3 pr-12 rounded-xl border border-border bg-input text-foreground focus:ring-2 focus:ring-accent" />
-                {idx === 1 && (
-                  <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground">
-                    {showPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
-                )}
+                <input
+                  id="current-password"
+                  type={showCurrent ? 'text' : 'password'}
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                  style={{ borderColor: 'var(--glass-border)' }}
+                  className={`${inputClass} pr-14`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrent((visible) => !visible)}
+                  aria-label={showCurrent ? 'Hide current password' : 'Show current password'}
+                  aria-pressed={showCurrent}
+                  className="focus-ring absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground"
+                >
+                  {showCurrent ? (
+                    <EyeOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
-          ))}
-          <button type="submit" disabled={saving || !currentPw || !newPw} className="px-5 py-2.5 border border-border text-foreground font-bold rounded-xl disabled:opacity-50 hover:border-accent hover:text-accent transition-all">
-            Update Password
-          </button>
-        </form>
+
+            <div className="space-y-2">
+              <label htmlFor="new-password" className="block text-sm font-medium text-foreground">
+                New password
+              </label>
+              <div className="relative">
+                <input
+                  id="new-password"
+                  type={showNew ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LENGTH}
+                  required
+                  aria-describedby="new-password-hint"
+                  style={{ borderColor: 'var(--glass-border)' }}
+                  className={`${inputClass} pr-14`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNew((visible) => !visible)}
+                  aria-label={showNew ? 'Hide new password' : 'Show new password'}
+                  aria-pressed={showNew}
+                  className="focus-ring absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground"
+                >
+                  {showNew ? (
+                    <EyeOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              <p id="new-password-hint" className="text-xs text-muted-foreground">
+                At least {MIN_PASSWORD_LENGTH} characters. You will be signed out afterwards.
+              </p>
+            </div>
+
+            <Button
+              type="submit"
+              variant="ghost"
+              disabled={changingPassword || !currentPassword || !newPassword}
+            >
+              {changingPassword ? 'Updating' : 'Update password'}
+            </Button>
+          </form>
+        </GlassCard>
+
+        {/* Sign out sits in its own card, away from the save buttons above. */}
+        <GlassCard index={3} className="flex flex-wrap items-center justify-between gap-4 p-6">
+          <div>
+            <p className="text-sm font-medium text-foreground">Sign out</p>
+            <p className="text-sm text-muted-foreground">
+              You will need your password to sign back in.
+            </p>
+          </div>
+          <Button
+            variant="danger"
+            onClick={() => {
+              logout();
+              router.replace('/login');
+            }}
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Sign out
+          </Button>
+        </GlassCard>
       </div>
-    </div>
+    </AppShell>
   );
 }

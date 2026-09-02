@@ -1,122 +1,143 @@
-﻿'use client';
+'use client';
+
 import { useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-import { Search, Package, MapPin, Clock, CheckCircle, AlertTriangle, RefreshCw, ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import type { ShipmentOut } from '@uniex/api-client';
+import { Search } from 'lucide-react';
+import { useRequireAuth } from '@/contexts/AuthContext';
+import { AppShell, ShellSkeleton } from '@/components/AppShell';
+import { Timeline } from '@/components/Timeline';
+import {
+  Button,
+  FieldLabel,
+  GlassCard,
+  Notice,
+  SectionHeading,
+  StatusPill,
+} from '@/components/ui';
+import { formatDate } from '@/lib/format';
 
 export default function TrackPage() {
-  const { isLoggedIn, loading } = useAuth();
-  const router = useRouter();
-  const [awb, setAwb] = useState('');
-  const [tracking, setTracking] = useState<any>(null);
-  const [events, setEvents] = useState<any[]>([]);
+  const { ready } = useRequireAuth();
+
+  const [reference, setReference] = useState('');
+  const [shipment, setShipment] = useState<ShipmentOut | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!loading && !isLoggedIn) router.replace('/login');
-  }, [loading, isLoggedIn, router]);
+  const search = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const value = reference.trim();
+    if (!value) return;
 
-  const search = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!awb.trim()) return;
-    setSearching(true); setError(''); setTracking(null);
+    setSearching(true);
+    setError('');
+    setShipment(null);
     try {
-      const { shipmentsApi } = await import('@uniex/api-client');
-      const results = await shipmentsApi.list({ awb_number: awb.trim() });
-      if (!results.length) { setError('No shipment found for AWB: ' + awb); return; }
-      const shipment = results[0];
-      setTracking(shipment);
-      const evts = await shipmentsApi.getTracking(shipment.id);
-      setEvents(evts);
+      const { trackingApi } = await import('@uniex/api-client');
+      // The tracking endpoint is keyed on booking number and returns the
+      // shipment with its events already attached.
+      setShipment(await trackingApi.get(value));
     } catch {
-      setError('Failed to fetch tracking info. Please try again.');
+      setError(`No shipment found for ${value}. Check the number and try again.`);
     } finally {
       setSearching(false);
     }
   };
 
-  const statusIcon = (status: string) => {
-    switch (status) {
-      case 'delivered':  return <CheckCircle className="w-5 h-5 text-emerald-500" />;
-      case 'in_transit': return <Package className="w-5 h-5 text-sky-500" />;
-      case 'failed':     return <AlertTriangle className="w-5 h-5 text-rose-500" />;
-      default:           return <Clock className="w-5 h-5 text-amber-500" />;
-    }
-  };
-
-  if (loading) return <div className="flex items-center justify-center min-h-screen"><RefreshCw className="animate-spin text-accent" size={32} /></div>;
+  if (!ready) return <ShellSkeleton />;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-card border-b border-border px-6 py-4 flex items-center gap-4">
-        <Link href="/" className="p-2 hover:bg-muted rounded-xl"><ArrowLeft className="w-5 h-5" /></Link>
-        <h1 className="text-xl font-black text-foreground flex items-center gap-2"><Search className="w-5 h-5 text-accent" />Track Shipment</h1>
-      </header>
-
-      <div className="max-w-2xl mx-auto p-6 space-y-6">
-        <form onSubmit={search} className="flex gap-3">
-          <input value={awb} onChange={e => setAwb(e.target.value)} placeholder="Enter AWB / tracking number"
-            className="flex-1 px-4 py-3 rounded-xl border border-border bg-card text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-accent" />
-          <button type="submit" disabled={searching} className="px-6 py-3 bg-accent hover:bg-accent-dark text-white font-bold rounded-xl disabled:opacity-50 flex items-center gap-2">
-            {searching ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-            Track
-          </button>
+    <AppShell title="Track">
+      <div className="mx-auto w-full max-w-2xl space-y-5">
+        <form onSubmit={search} className="rise space-y-2">
+          <label htmlFor="tracking-reference" className="block text-sm font-medium text-foreground">
+            Booking number
+          </label>
+          <div className="flex gap-3">
+            <input
+              id="tracking-reference"
+              type="text"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder="For example UX240117045"
+              aria-describedby="tracking-hint"
+              style={{ borderColor: 'var(--glass-border)' }}
+              className="glass focus-ring min-h-11 flex-1 rounded-sm border px-4 py-3 font-mono text-sm text-foreground placeholder:font-sans placeholder:text-muted-foreground"
+            />
+            <Button type="submit" disabled={searching || !reference.trim()}>
+              <Search
+                className={`h-4 w-4 ${searching ? 'animate-pulse' : ''}`}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              Track
+            </Button>
+          </div>
+          <p id="tracking-hint" className="text-xs text-muted-foreground">
+            Find this on your booking confirmation. It is not the carrier AWB number.
+          </p>
         </form>
 
-        {error && <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 text-sm font-medium">{error}</div>}
+        {error ? <Notice tone="danger">{error}</Notice> : null}
 
-        {tracking && (
-          <div className="space-y-4">
-            <div className="bg-card border border-border rounded-2xl p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <p className="text-xs text-muted-foreground font-bold">AWB NUMBER</p>
-                  <p className="font-black font-mono text-xl text-foreground">{tracking.awb_number}</p>
+        {shipment ? (
+          <>
+            <GlassCard index={0} className="p-6">
+              <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <FieldLabel>Booking number</FieldLabel>
+                  <p className="mt-1 font-mono text-lg font-semibold tracking-tight text-foreground">
+                    {shipment.booking_number}
+                  </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  {statusIcon(tracking.status)}
-                  <span className="font-bold text-foreground capitalize">{tracking.status?.replace(/_/g,' ')}</span>
-                </div>
+                <StatusPill status={shipment.status} />
               </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground">From</p>
-                  <p className="font-medium text-foreground">{tracking.origin_address}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">To</p>
-                  <p className="font-medium text-foreground">{tracking.destination_address}</p>
-                </div>
-              </div>
-            </div>
 
-            {events.length > 0 && (
-              <div className="bg-card border border-border rounded-2xl p-6">
-                <h2 className="font-black text-foreground mb-4">Tracking Timeline</h2>
-                <div className="space-y-4">
-                  {events.map((evt: any, i: number) => (
-                    <div key={i} className="flex gap-4">
-                      <div className="flex flex-col items-center">
-                        <div className="w-3 h-3 rounded-full bg-accent mt-1 flex-shrink-0" />
-                        {i < events.length - 1 && <div className="w-0.5 flex-1 bg-border mt-1" />}
-                      </div>
-                      <div className="pb-4">
-                        <p className="font-bold text-foreground text-sm">{evt.status?.replace(/_/g,' ')}</p>
-                        {evt.location && <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5"><MapPin className="w-3 h-3" />{evt.location}</p>}
-                        {evt.remarks && <p className="text-xs text-muted-foreground mt-0.5">{evt.remarks}</p>}
-                        <p className="text-xs text-muted-foreground mt-1">{new Date(evt.timestamp || evt.created_at).toLocaleString()}</p>
-                      </div>
-                    </div>
-                  ))}
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
+                <div className="min-w-0">
+                  <dt>
+                    <FieldLabel>From</FieldLabel>
+                  </dt>
+                  <dd className="mt-1 truncate text-sm text-foreground">
+                    {shipment.sender_city || shipment.sender_address || shipment.sender_name}
+                  </dd>
                 </div>
+                <div className="min-w-0">
+                  <dt>
+                    <FieldLabel>To</FieldLabel>
+                  </dt>
+                  <dd className="mt-1 truncate text-sm text-foreground">
+                    {shipment.receiver_city || shipment.receiver_address || shipment.receiver_name}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt>
+                    <FieldLabel>Carrier</FieldLabel>
+                  </dt>
+                  <dd className="mt-1 truncate text-sm text-foreground">
+                    {shipment.courier_name || 'Not assigned'}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt>
+                    <FieldLabel>Booked</FieldLabel>
+                  </dt>
+                  <dd className="mt-1 truncate text-sm text-foreground">
+                    {formatDate(shipment.created_at)}
+                  </dd>
+                </div>
+              </dl>
+            </GlassCard>
+
+            <GlassCard index={1} className="p-6">
+              <div className="mb-5">
+                <SectionHeading>Tracking history</SectionHeading>
               </div>
-            )}
-          </div>
-        )}
+              <Timeline events={shipment.tracking_events ?? []} />
+            </GlassCard>
+          </>
+        ) : null}
       </div>
-    </div>
+    </AppShell>
   );
 }
