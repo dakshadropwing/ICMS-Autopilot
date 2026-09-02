@@ -1,11 +1,12 @@
 import type { NextConfig } from "next";
+import path from "path";
 
 const nextConfig: NextConfig = {
-  output: 'standalone',
+  output: "standalone",
+  // Tell Next.js to trace workspace packages from the monorepo root so the
+  // standalone output correctly bundles @uniex/* packages.
+  outputFileTracingRoot: path.join(__dirname, "../../"),
   images: {
-    // Disable server-side image optimization — the Pi can't fetch external URLs
-    // from Unsplash/Pexels at build/request time (blocked by CDN IP filters).
-    // Images load directly from their source URL in the browser instead.
     unoptimized: true,
   },
 };
