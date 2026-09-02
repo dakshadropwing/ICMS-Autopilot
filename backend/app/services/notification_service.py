@@ -173,8 +173,14 @@ def _mask_phone(phone: str) -> str:
     return "****"
 
 
-def send_twofactor_sms(to_phone: str, message: str) -> Dict[str, Any]:
-    """Send an SMS via 2Factor.in forcing SMS channel (never VOICE)."""
+def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dict[str, Any]:
+    """Send an SMS via 2Factor.in forcing SMS channel (never VOICE).
+
+    `otp_code` must be supplied explicitly when using 2Factor's OTP API path.
+    If omitted, the message is sent as a plain transactional SMS (non-OTP path).
+    Extracting a code from message body via regex is intentionally avoided —
+    it is fragile and can produce wrong codes when the message contains amounts.
+    """
     key = (getattr(settings, "TWOFACTOR_API_KEY", "") or os.getenv("TWOFACTOR_API_KEY", "")).strip()
     if not key:
         return {
@@ -186,8 +192,9 @@ def send_twofactor_sms(to_phone: str, message: str) -> Dict[str, Any]:
         }
 
     norm = normalize_phone_e164(to_phone).lstrip("+")
-    digits = re.findall(r"\b\d{4,6}\b", message)
-    otp_code = digits[0] if digits else "123456"
+    # Use the explicitly supplied OTP code; never extract from message body.
+    if not otp_code:
+        otp_code = "TRANSACTIONAL"  # non-OTP path
 
     template = os.getenv("TWOFACTOR_TEMPLATE_NAME", "").strip()
     if template:
@@ -305,9 +312,9 @@ def send_msg91_sms(to_phone: str, message: str) -> Dict[str, Any]:
         }
 
 
-def send_sms(to_phone: str, message: str) -> Dict[str, Any]:
+def send_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dict[str, Any]:
     """Send SMS using 2Factor if configured, falling back to MSG91, or stub log."""
-    res_2fa = send_twofactor_sms(to_phone, message)
+    res_2fa = send_twofactor_sms(to_phone, message, otp_code=otp_code)
     if res_2fa.get("success"):
         return res_2fa
     if res_2fa.get("status") != "NOT_CONFIGURED":
@@ -339,8 +346,16 @@ _send_msg91_sms = send_msg91_sms
 _send_twofactor_sms = send_twofactor_sms
 
 
-def send_multichannel_notification(to_phone: str, message: str, sms_fallback_text: Optional[str] = None) -> Dict[str, Any]:
-    """Attempts WhatsApp first; if WhatsApp is unconfigured or fails, falls back to SMS if configured."""
+def send_multichannel_notification(
+    to_phone: str,
+    message: str,
+    sms_fallback_text: Optional[str] = None,
+    otp_code: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Attempts WhatsApp first; if WhatsApp is unconfigured or fails, falls back to SMS.
+
+    `otp_code` is forwarded to the SMS provider explicitly (not extracted from body).
+    """
     wa_result = send_twilio_whatsapp(to_phone, message)
     if isinstance(wa_result, bool):
         if wa_result:
@@ -351,7 +366,7 @@ def send_multichannel_notification(to_phone: str, message: str, sms_fallback_tex
 
     if is_sms_configured():
         sms_text = sms_fallback_text or message
-        sms_result = send_sms(to_phone, sms_text)
+        sms_result = send_sms(to_phone, sms_text, otp_code=otp_code)
         if isinstance(sms_result, bool):
             if sms_result:
                 return {"success": True, "status": "SENT", "channel": "sms", "message_id": None, "error": None}
@@ -376,7 +391,7 @@ def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_nu
         f"Please share this OTP with the UniEx pickup executive to authorize parcel handover for booking *{booking_number}*."
     )
     sms_text = f"UniEx Pickup OTP: {otp_code}. Share this code with your pickup executive for booking {booking_number}."
-    return send_multichannel_notification(phone, message, sms_text)
+    return send_multichannel_notification(phone, message, sms_text, otp_code=otp_code)
 
 
 def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, amount: float) -> Dict[str, Any]:
@@ -390,7 +405,7 @@ def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_numb
         f"Share this OTP only to confirm the cash collection of ₹{amount:,.2f} for booking *{booking_number}*."
     )
     sms_text = f"UniEx Cash OTP: {otp_code}. Share only to confirm cash payment of Rs.{amount:.0f} for booking {booking_number}."
-    return send_multichannel_notification(phone, message, sms_text)
+    return send_multichannel_notification(phone, message, sms_text, otp_code=otp_code)
 
 
 def send_pickup_confirmed_notification(phone: Optional[str], booking_number: str, pickup_time_str: Optional[str] = None) -> Dict[str, Any]:

@@ -179,13 +179,20 @@ def create_carrier_shipment(
             "label_url": existing.label_url,
         }
 
-    # Resolve carrier code from shipment.courier_name
-    courier_str = (shipment.courier_name or "dhl").lower()
-    carrier_code = "dhl"
-    for code in ("dhl", "fedex", "ups", "aramex", "dpd", "atlantic", "test_carrier"):
-        if code in courier_str:
-            carrier_code = code
-            break
+    # Resolve carrier code from shipment.carrier_code (canonical) or fall back
+    # to exact-match lookup against the registry by display name.
+    # Substring matching on courier_name was vulnerable to injection.
+    carrier_code = getattr(shipment, "carrier_code", None)
+    if not carrier_code:
+        # Exact case-insensitive match against registry keys
+        courier_str = (shipment.courier_name or "").strip().lower()
+        for registered_code in carrier_registry.keys():
+            if registered_code.lower() == courier_str:
+                carrier_code = registered_code
+                break
+        # Final fallback: use DHL if nothing matches
+        if not carrier_code:
+            carrier_code = "dhl"
 
     adapter = carrier_registry.get(carrier_code)
     if not adapter:

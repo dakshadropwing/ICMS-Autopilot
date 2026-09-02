@@ -71,10 +71,16 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     Failed attempts are also counted per-email; after MAX_LOGIN_ATTEMPTS
     (default 5) the account is locked for LOCKOUT_MINUTES (default 15 min).
     """
-    client_ip = (
-        request.headers.get("x-forwarded-for")
-        or (request.client.host if request.client else "unknown")
-    )
+    # Use the rightmost trusted IP from X-Forwarded-For to resist header
+    # spoofing. Our reverse proxy (Nginx/ALB) appends the real client IP as
+    # the last entry, so we take that. If no proxy header exists, fall back
+    # to the direct connection address.
+    _forwarded = request.headers.get("x-forwarded-for", "")
+    if _forwarded:
+        # Last entry is appended by our trusted proxy — cannot be forged by client.
+        client_ip = _forwarded.split(",")[-1].strip()
+    else:
+        client_ip = request.client.host if request.client else "unknown"
     request_tenant_id = resolve_tenant_from_request(request, db)
     return login_user(db, req, client_ip=client_ip, request_tenant_id=request_tenant_id)
 

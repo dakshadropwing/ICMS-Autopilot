@@ -1,0 +1,64 @@
+/**
+ * KYC (Know Your Customer) document management APIs
+ */
+
+import { request } from './core';
+import type { KYCDoc } from './types';
+
+export const kycApi = {
+  upload: async (
+    input:
+      | {
+          doc_type: string;
+          file?: File | null;
+          file_url?: string;
+          file_name?: string;
+        }
+      | FormData
+  ) => {
+    let formData: FormData;
+    if (input instanceof FormData) {
+      formData = input;
+    } else {
+      formData = new FormData();
+      formData.append('doc_type', input.doc_type);
+      if (input.file) {
+        formData.append('file', input.file, input.file_name || input.file.name);
+      } else if (input.file_url && input.file_url.startsWith('data:')) {
+        const res = await fetch(input.file_url);
+        const blob = await res.blob();
+        formData.append(
+          'file',
+          blob,
+          input.file_name || `${input.doc_type}_document`
+        );
+      } else {
+        throw new Error('Please select a valid document file.');
+      }
+    }
+    return request<KYCDoc>('/api/kyc/upload', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  list: () => request<KYCDoc[]>('/api/kyc/'),
+
+  status: () =>
+    request<{ all_approved: boolean; documents: KYCDoc[] }>(
+      '/api/kyc/status'
+    ),
+
+  adminPending: () => request<KYCDoc[]>('/api/kyc/admin/pending'),
+
+  adminAll: (status?: string) =>
+    request<KYCDoc[]>(
+      `/api/kyc/admin/all${status ? `?status=${status}` : ''}`
+    ),
+
+  adminReview: (id: number, data: { status: string; rejection_reason?: string }) =>
+    request<KYCDoc>(`/api/kyc/admin/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+};

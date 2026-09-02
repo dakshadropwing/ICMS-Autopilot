@@ -5,6 +5,9 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_db, get_current_user, require_role
 from app.core.tenant import get_current_tenant_id, require_tenant_feature
 from app.models.user import User
+
+# CRM is an internal sales tool — customers must never access it.
+_CRM_ROLES = ("superadmin", "admin", "finance", "operations")
 from app.schemas.crm import (
     LeadCreate, LeadUpdate, LeadStageUpdate, LeadConvertRequest, LeadOut,
     FollowUpCreate, FollowUpUpdate, FollowUpOut,
@@ -22,7 +25,7 @@ router = APIRouter(prefix="/crm", tags=["CRM"])
 @router.get("/dashboard", response_model=CrmDashboardStats)
 def get_crm_dashboard(
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     return crm_service.get_crm_dashboard(tenant_id=tenant_id, db=db)
@@ -36,7 +39,7 @@ def list_leads(
     source: Optional[str] = Query(None),
     assigned_id: Optional[int] = Query(None),
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     leads = crm_service.list_leads(
@@ -59,7 +62,7 @@ def list_leads(
 def create_lead(
     lead_in: LeadCreate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     lead = crm_service.create_lead(tenant_id=tenant_id, lead_in=lead_in, user_id=current_user.id, db=db)
@@ -72,7 +75,7 @@ def create_lead(
 def get_lead(
     lead_id: int,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     lead = db.query(crm_service.CRMLead).filter(
@@ -91,7 +94,7 @@ def update_lead(
     lead_id: int,
     lead_in: LeadUpdate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     lead = crm_service.update_lead(tenant_id=tenant_id, lead_id=lead_id, lead_in=lead_in, user_id=current_user.id, db=db)
@@ -105,7 +108,7 @@ def update_lead_stage(
     lead_id: int,
     stage_in: LeadStageUpdate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     lead = crm_service.update_lead_stage(tenant_id=tenant_id, lead_id=lead_id, stage_in=stage_in, user_id=current_user.id, db=db)
@@ -119,7 +122,7 @@ def convert_lead(
     lead_id: int,
     convert_in: LeadConvertRequest,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     customer = crm_service.convert_lead_to_customer(
@@ -142,7 +145,7 @@ def convert_lead(
 @router.get("/pipeline")
 def get_pipeline(
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     return crm_service.get_pipeline_kanban(tenant_id=tenant_id, db=db)
@@ -153,7 +156,7 @@ def get_pipeline(
 def list_followups(
     status: Optional[str] = Query(None),
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     followups = crm_service.list_followups(tenant_id=tenant_id, db=db, status_filter=status)
@@ -171,7 +174,7 @@ def list_followups(
 def create_followup(
     f_in: FollowUpCreate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     f = crm_service.create_followup(tenant_id=tenant_id, f_in=f_in, user_id=current_user.id, db=db)
@@ -186,7 +189,7 @@ def update_followup(
     followup_id: int,
     f_in: FollowUpUpdate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     f = crm_service.update_followup(tenant_id=tenant_id, followup_id=followup_id, f_in=f_in, user_id=current_user.id, db=db)
@@ -201,7 +204,7 @@ def update_followup(
 def list_tasks(
     status: Optional[str] = Query(None),
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     tasks = crm_service.list_tasks(tenant_id=tenant_id, db=db, status_filter=status)
@@ -218,7 +221,7 @@ def list_tasks(
 def create_task(
     t_in: TaskCreate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     t = crm_service.create_task(tenant_id=tenant_id, t_in=t_in, user_id=current_user.id, db=db)
@@ -233,7 +236,7 @@ def update_task(
     task_id: int,
     t_in: TaskUpdate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     t = crm_service.update_task(tenant_id=tenant_id, task_id=task_id, t_in=t_in, user_id=current_user.id, db=db)
@@ -249,7 +252,7 @@ def list_activities(
     lead_id: Optional[int] = Query(None),
     customer_id: Optional[int] = Query(None),
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     acts = crm_service.list_activities(tenant_id=tenant_id, db=db, lead_id=lead_id, customer_id=customer_id)
@@ -265,7 +268,7 @@ def list_activities(
 def create_activity(
     act_in: ActivityCreate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     a = crm_service.create_activity(tenant_id=tenant_id, act_in=act_in, user_id=current_user.id, db=db)
@@ -279,7 +282,7 @@ def create_activity(
 def create_quote(
     q_in: QuotationCreate,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     return crm_service.create_crm_quotation(tenant_id=tenant_id, q_in=q_in, user_id=current_user.id, db=db)
@@ -290,7 +293,7 @@ def accept_quote(
     quote_id: int,
     book_in: QuotationAcceptRequest,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     shipment = crm_service.accept_quotation_and_book(
@@ -314,7 +317,7 @@ def accept_quote(
 def get_customer_360(
     customer_id: int,
     tenant_id: int = Depends(get_current_tenant_id),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
     return crm_service.get_customer_360(tenant_id=tenant_id, customer_id=customer_id, db=db)

@@ -1,0 +1,10 @@
+{
+  "name": "@uniex/tsconfig",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared TypeScript configuration for UNiEx monorepo",
+  "files": [
+    "base.json",
+    "nextjs.json"
+  ]
+}

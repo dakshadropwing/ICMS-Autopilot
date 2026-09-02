@@ -1,0 +1,149 @@
+/**
+ * Customer Relationship Management APIs
+ */
+
+import { request } from './core';
+import type {
+  CRMLead,
+  CRMFollowUp,
+  CRMTask,
+  CRMActivity,
+  CRMQuotation,
+  CRMDashboardStats,
+  Customer360Data,
+} from './types';
+
+export const crmApi = {
+  getDashboard: () => request<CRMDashboardStats>('/api/crm/dashboard'),
+
+  listLeads: (params?: {
+    query?: string;
+    stage?: string;
+    source?: string;
+    assigned_id?: number;
+  }) => {
+    const q = new URLSearchParams();
+    if (params?.query) q.set('query', params.query);
+    if (params?.stage) q.set('stage', params.stage);
+    if (params?.source) q.set('source', params.source);
+    if (params?.assigned_id) q.set('assigned_id', String(params.assigned_id));
+    return request<CRMLead[]>(`/api/crm/leads?${q.toString()}`);
+  },
+
+  createLead: (data: Partial<CRMLead>) =>
+    request<CRMLead>('/api/crm/leads', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getLead: (id: number) => request<CRMLead>(`/api/crm/leads/${id}`),
+
+  updateLead: (id: number, data: Partial<CRMLead>) =>
+    request<CRMLead>(`/api/crm/leads/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  updateLeadStage: (
+    id: number,
+    data: {
+      pipeline_stage: string;
+      notes?: string;
+      lost_reason?: string;
+    }
+  ) =>
+    request<CRMLead>(`/api/crm/leads/${id}/stage`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  convertLead: (
+    id: number,
+    data: {
+      create_new_customer?: boolean;
+      existing_customer_id?: number;
+      customer_name?: string;
+      customer_email?: string;
+      customer_phone?: string;
+      password?: string;
+    }
+  ) =>
+    request<{
+      success: boolean;
+      message: string;
+      customer_id: number;
+    }>(`/api/crm/leads/${id}/convert`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getPipeline: () =>
+    request<
+      Record<
+        string,
+        { stage: string; count: number; total_value: number; leads: any[] }
+      >
+    >('/api/crm/pipeline'),
+
+  listFollowups: (status?: string) =>
+    request<CRMFollowUp[]>(`/api/crm/followups${status ? `?status=${status}` : ''}`),
+
+  createFollowup: (data: Partial<CRMFollowUp>) =>
+    request<CRMFollowUp>('/api/crm/followups', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateFollowup: (id: number, data: Partial<CRMFollowUp>) =>
+    request<CRMFollowUp>(`/api/crm/followups/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  listTasks: (status?: string) =>
+    request<CRMTask[]>(`/api/crm/tasks${status ? `?status=${status}` : ''}`),
+
+  createTask: (data: Partial<CRMTask>) =>
+    request<CRMTask>('/api/crm/tasks', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateTask: (id: number, data: Partial<CRMTask>) =>
+    request<CRMTask>(`/api/crm/tasks/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  listActivities: (params?: { lead_id?: number; customer_id?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.lead_id) q.set('lead_id', String(params.lead_id));
+    if (params?.customer_id) q.set('customer_id', String(params.customer_id));
+    return request<CRMActivity[]>(`/api/crm/activities?${q.toString()}`);
+  },
+
+  createActivity: (data: Partial<CRMActivity>) =>
+    request<CRMActivity>('/api/crm/activities', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  createQuote: (data: any) =>
+    request<CRMQuotation>('/api/crm/quotes', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  acceptQuote: (id: number, data: any) =>
+    request<{
+      success: boolean;
+      booking_number: string;
+      shipment_id: number;
+    }>(`/api/crm/quotes/${id}/accept`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getCustomer360: (customerId: number) =>
+    request<Customer360Data>(`/api/crm/customers/${customerId}/360`),
+};

@@ -1,0 +1,172 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { UploadCloud, Image as ImageIcon, Trash2, Copy, FileText, Search, ExternalLink } from 'lucide-react';
+import { apiFetch } from '@/lib/apiFetch';
+
+export default function MediaLibraryPage() {
+  const [assets, setAssets] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [search, setSearch] = useState('');
+  
+  useEffect(() => {
+    loadMedia();
+  }, []);
+
+  const loadMedia = async () => {
+    setLoading(true);
+    try {
+      const data = await apiFetch<any[]>('/api/media');
+      setAssets(data);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0) return;
+    const file = e.target.files[0];
+    
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('category', 'cms');
+
+      const newAsset = await apiFetch<any>('/api/media', {
+        method: 'POST',
+        body: formData,
+        headers: {
+          // Prevent default Content-Type so browser sets boundary for multipart
+        }
+      });
+      
+      setAssets([newAsset, ...assets]);
+    } catch (e) {
+      console.error('Upload failed', e);
+      alert('Failed to upload file.');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('Are you sure you want to permanently delete this file?')) return;
+    
+    try {
+      await apiFetch(`/api/media/${id}`, { method: 'DELETE' });
+      setAssets(assets.filter(a => a.id !== id));
+    } catch (e) {
+      console.error(e);
+      alert('Failed to delete file.');
+    }
+  };
+
+  const copyToClipboard = (url: string) => {
+    navigator.clipboard.writeText(url);
+    alert('URL copied to clipboard!');
+  };
+
+  const filteredAssets = assets.filter(a => a.original_name.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Media Library</h2>
+          <p className="text-xs text-gray-500 mt-1">Manage your tenant's public assets, images, and documents.</p>
+        </div>
+        
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <input 
+              type="file" 
+              id="fileUpload" 
+              className="hidden" 
+              onChange={handleFileUpload} 
+              disabled={uploading}
+              accept="image/*,application/pdf"
+            />
+            <label 
+              htmlFor="fileUpload"
+              className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer transition-all ${uploading ? 'bg-gray-100 text-gray-400' : 'bg-[#2C6E35] text-white hover:bg-[#1A4A22]'}`}
+            >
+              <UploadCloud size={16} /> {uploading ? 'Uploading...' : 'Upload File'}
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 min-h-[500px]">
+        <div className="flex items-center gap-4 mb-6">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <input 
+              type="text" 
+              placeholder="Search files..." 
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#2C6E35]/20 focus:bg-white transition-all"
+            />
+          </div>
+          <div className="text-xs text-gray-500 font-medium">
+            {filteredAssets.length} item{filteredAssets.length !== 1 && 's'}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[#2C6E35]"></div>
+            <p className="text-sm">Loading media...</p>
+          </div>
+        ) : filteredAssets.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
+            <ImageIcon size={48} className="text-gray-200" />
+            <p className="text-sm font-medium">No media files found</p>
+            <p className="text-xs">Upload images to use them in your CMS pages.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {filteredAssets.map(asset => (
+              <div key={asset.id} className="group border border-gray-100 rounded-2xl overflow-hidden bg-gray-50 hover:shadow-md transition-all relative">
+                
+                <div className="aspect-square bg-gray-100 flex items-center justify-center relative overflow-hidden">
+                  {asset.content_type.startsWith('image/') ? (
+                    <img src={asset.url} alt={asset.original_name} className="object-cover w-full h-full" />
+                  ) : (
+                    <FileText size={32} className="text-gray-300" />
+                  )}
+                  
+                  {/* Hover Overlay */}
+                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
+                    <button onClick={() => copyToClipboard(asset.url)} className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all">
+                      <Copy size={12} /> Copy URL
+                    </button>
+                    <a href={asset.url} target="_blank" rel="noreferrer" className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all delay-75">
+                      <ExternalLink size={12} /> Open
+                    </a>
+                  </div>
+                </div>
+                
+                <div className="p-3">
+                  <p className="text-xs font-bold text-gray-900 truncate" title={asset.original_name}>{asset.original_name}</p>
+                  <div className="flex items-center justify-between mt-1">
+                    <p className="text-[10px] text-gray-500 uppercase">{(asset.size_bytes / 1024).toFixed(1)} KB</p>
+                    <button onClick={() => handleDelete(asset.id)} className="text-gray-400 hover:text-red-500 transition-colors">
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </div>
+                
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

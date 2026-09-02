@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Development convenience: if DATABASE_URL is unreachable, fall back to a
     # local SQLite file. Forced off in production — a silent fallback there
     # would write live data to a throwaway file.
-    ALLOW_SQLITE_FALLBACK: bool = True
+    ALLOW_SQLITE_FALLBACK: bool = False
     SQLITE_FALLBACK_URL: str = "sqlite:///./icms.db"
 
     # Tenant a self-service customer is assigned to when the request carries no
@@ -159,6 +159,9 @@ class Settings(BaseSettings):
     # also exported into the real process environment.
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
+    # Webhook secret from Razorpay dashboard — required for /api/payments/webhook.
+    # Set this in .env; leave blank to disable webhook endpoint.
+    RAZORPAY_WEBHOOK_SECRET: str = ""
 
     # --- Notifications / Twilio / 2Factor ---
     TWILIO_ACCOUNT_SID: str = ""
@@ -231,6 +234,14 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL still contains the placeholder password")
         if len(self.JWT_SECRET) < 32:
             problems.append("JWT_SECRET must be at least 32 characters")
+
+        # Refuse PAYMENT_MOCK_MODE in production — it bypasses signature verification.
+        if getattr(self, "PAYMENT_MOCK_MODE", False):
+            problems.append("PAYMENT_MOCK_MODE must be False in production")
+
+        # Refuse SQLite fallback in production — data loss risk on container restart.
+        if getattr(self, "ALLOW_SQLITE_FALLBACK", False):
+            problems.append("ALLOW_SQLITE_FALLBACK must be False in production")
 
         if problems:
             sep = chr(10) + "  - "

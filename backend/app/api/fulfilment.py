@@ -4,7 +4,10 @@ Implements project-details.pdf 5.7 (NDR), 5.8 (POD), 7.1 (release control)
 and 7.3 (cash control).
 """
 import datetime
+import logging
 from typing import List, Optional
+
+logger = logging.getLogger("icms.fulfilment")
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
@@ -313,9 +316,23 @@ def issue_delivery_otp(
     shipment.delivery_otp_expires_at = datetime.datetime.utcnow() + datetime.timedelta(hours=24)
     shipment.delivery_otp_attempts = 0
     db.commit()
+
+    # Send OTP to customer out-of-band only — NEVER return it in the response.
+    # Returning it to the field executive would defeat the security purpose of the OTP.
+    try:
+        notification_service.send_cash_otp_notification(
+            phone=shipment.sender_phone,
+            otp_code=code,
+            booking_number=shipment.booking_number,
+            amount=shipment.total_price or 0.0,
+        )
+    except Exception as exc:
+        logger.warning("Delivery OTP notification failed for %s: %s", shipment.booking_number, exc)
+
     return {
         "booking_number": shipment.booking_number,
-        "otp": code,
+        "status": "otp_sent",
+        "message": "Delivery OTP sent to the customer's registered phone. Ask the customer to share it.",
         "expires_at": shipment.delivery_otp_expires_at,
     }
 

@@ -1,0 +1,23 @@
+{
+  "name": "@uniex/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Generated API client for UNiEx backend",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "generate": "echo 'To be implemented with openapi-generator or similar'"
+  },
+  "devDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@uniex/auth": "workspace:*"
+  }
+}
