@@ -1,162 +1,134 @@
-"use strict";
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.notificationsApi = exports.superadminApi = void 0;
-var core_1 = require("./core");
-exports.superadminApi = {
-    getDashboard: function () {
-        return (0, core_1.request)('/api/superadmin/dashboard');
+import { request } from './core';
+export const superadminApi = {
+    getDashboard: () => request('/api/superadmin/dashboard'),
+    listTenants: (status) => request(`/api/superadmin/tenants${status ? `?status=${status}` : ''}`),
+    createTenant: (data) => request('/api/superadmin/tenants', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    getTenant: (id) => request(`/api/superadmin/tenants/${id}`),
+    updateTenant: (id, data) => request(`/api/superadmin/tenants/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    updateTenantStatus: (id, status) => request(`/api/superadmin/tenants/${id}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+    }),
+    listFeatures: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/features`),
+    updateFeature: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/features`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    batchUpdateFeatures: (tenantId, flags) => request(`/api/superadmin/tenants/${tenantId}/features/batch`, {
+        method: 'POST',
+        body: JSON.stringify(flags),
+    }),
+    listPlans: () => request('/api/superadmin/plans'),
+    createPlan: (data) => request('/api/superadmin/plans', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updatePlan: (id, data) => request(`/api/superadmin/plans/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    listIntegrations: () => request('/api/superadmin/integrations'),
+    updateIntegration: (providerCode, data) => request(`/api/superadmin/integrations/${providerCode}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    testIntegration: (providerCode, data) => request(`/api/superadmin/integrations/${providerCode}/test`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    getExpiringTenants: () => request('/api/superadmin/expiring-tenants'),
+    triggerExpirationScan: () => request('/api/superadmin/maintenance/check-expirations', { method: 'POST' }),
+    sendAIReminder: (data) => request('/api/superadmin/reminders/send', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    listMasterData: (category) => request(`/api/superadmin/master-data${category ? `?category=${category}` : ''}`),
+    createMasterData: (data) => request('/api/superadmin/master-data', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    listAuditLogs: (tenantId) => request(`/api/superadmin/audit-logs${tenantId ? `?tenant_id=${tenantId}` : ''}`),
+    getSystemHealth: () => request('/api/superadmin/system-health'),
+    impersonateTenant: (tenantId) => request(`/api/superadmin/impersonate/${tenantId}`, {
+        method: 'POST',
+    }),
+    getBranding: (tenantId) => request('/api/tenant/branding', {
+        headers: { 'X-Tenant-ID': String(tenantId) },
+    }),
+    updateBranding: (tenantId, data) => request('/api/tenant/branding', {
+        method: 'PATCH',
+        headers: { 'X-Tenant-ID': String(tenantId) },
+        body: JSON.stringify(data),
+    }),
+    getDomains: (tenantId) => request('/api/tenant/domains', {
+        headers: { 'X-Tenant-ID': String(tenantId) },
+    }),
+    addDomain: (tenantId, data) => request('/api/tenant/domains', {
+        method: 'POST',
+        headers: { 'X-Tenant-ID': String(tenantId) },
+        body: JSON.stringify(data),
+    }),
+    deleteDomain: (tenantId, domainId) => request(`/api/tenant/domains/${domainId}`, {
+        method: 'DELETE',
+        headers: { 'X-Tenant-ID': String(tenantId) },
+    }),
+    // ── Tenant Users ──────────────────────────────────────────────────────────
+    listTenantUsers: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/users`),
+    inviteTenantUser: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/users`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateTenantUser: (tenantId, userId, data) => request(`/api/superadmin/tenants/${tenantId}/users/${userId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deactivateTenantUser: (tenantId, userId) => request(`/api/superadmin/tenants/${tenantId}/users/${userId}`, { method: 'DELETE' }),
+    // ── Subscription lifecycle ────────────────────────────────────────────────
+    getTenantSubscription: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/subscription`),
+    extendSubscription: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/subscription/extend`, { method: 'POST', body: JSON.stringify(data) }),
+    changeSubscriptionPlan: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/subscription/change-plan`, { method: 'POST', body: JSON.stringify(data) }),
+    cancelSubscription: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/subscription/cancel`, { method: 'POST', body: JSON.stringify(data) }),
+    // ── Audit logs paginated ──────────────────────────────────────────────────
+    listAuditLogsPaginated: (params) => {
+        const q = new URLSearchParams();
+        Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '')
+            q.set(k, String(v)); });
+        return request(`/api/superadmin/audit-logs/paginated?${q.toString()}`);
     },
-    listTenants: function (status) {
-        return (0, core_1.request)("/api/superadmin/tenants".concat(status ? "?status=".concat(status) : ''));
-    },
-    createTenant: function (data) {
-        return (0, core_1.request)('/api/superadmin/tenants', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
-    getTenant: function (id) {
-        return (0, core_1.request)("/api/superadmin/tenants/".concat(id));
-    },
-    updateTenant: function (id, data) {
-        return (0, core_1.request)("/api/superadmin/tenants/".concat(id), {
-            method: 'PATCH',
-            body: JSON.stringify(data),
-        });
-    },
-    updateTenantStatus: function (id, status) {
-        return (0, core_1.request)("/api/superadmin/tenants/".concat(id, "/status"), {
-            method: 'POST',
-            body: JSON.stringify({ status: status }),
-        });
-    },
-    listFeatures: function (tenantId) {
-        return (0, core_1.request)("/api/superadmin/tenants/".concat(tenantId, "/features"));
-    },
-    updateFeature: function (tenantId, data) {
-        return (0, core_1.request)("/api/superadmin/tenants/".concat(tenantId, "/features"), {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
-    batchUpdateFeatures: function (tenantId, flags) {
-        return (0, core_1.request)("/api/superadmin/tenants/".concat(tenantId, "/features/batch"), {
-            method: 'POST',
-            body: JSON.stringify(flags),
-        });
-    },
-    listPlans: function () { return (0, core_1.request)('/api/superadmin/plans'); },
-    createPlan: function (data) {
-        return (0, core_1.request)('/api/superadmin/plans', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
-    updatePlan: function (id, data) {
-        return (0, core_1.request)("/api/superadmin/plans/".concat(id), {
-            method: 'PATCH',
-            body: JSON.stringify(data),
-        });
-    },
-    listIntegrations: function () {
-        return (0, core_1.request)('/api/superadmin/integrations');
-    },
-    updateIntegration: function (providerCode, data) {
-        return (0, core_1.request)("/api/superadmin/integrations/".concat(providerCode), {
-            method: 'PATCH',
-            body: JSON.stringify(data),
-        });
-    },
-    testIntegration: function (providerCode, data) {
-        return (0, core_1.request)("/api/superadmin/integrations/".concat(providerCode, "/test"), {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
-    getExpiringTenants: function () {
-        return (0, core_1.request)('/api/superadmin/expiring-tenants');
-    },
-    triggerExpirationScan: function () {
-        return (0, core_1.request)('/api/superadmin/maintenance/check-expirations', { method: 'POST' });
-    },
-    sendAIReminder: function (data) {
-        return (0, core_1.request)('/api/superadmin/reminders/send', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
-    listMasterData: function (category) {
-        return (0, core_1.request)("/api/superadmin/master-data".concat(category ? "?category=".concat(category) : ''));
-    },
-    createMasterData: function (data) {
-        return (0, core_1.request)('/api/superadmin/master-data', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
-    listAuditLogs: function (tenantId) {
-        return (0, core_1.request)("/api/superadmin/audit-logs".concat(tenantId ? "?tenant_id=".concat(tenantId) : ''));
-    },
-    getSystemHealth: function () {
-        return (0, core_1.request)('/api/superadmin/system-health');
-    },
-    impersonateTenant: function (tenantId) {
-        return (0, core_1.request)("/api/superadmin/impersonate/".concat(tenantId), {
-            method: 'POST',
-        });
-    },
-    getBranding: function (tenantId) {
-        return (0, core_1.request)('/api/tenant/branding', {
-            headers: { 'X-Tenant-ID': String(tenantId) },
-        });
-    },
-    updateBranding: function (tenantId, data) {
-        return (0, core_1.request)('/api/tenant/branding', {
-            method: 'PATCH',
-            headers: { 'X-Tenant-ID': String(tenantId) },
-            body: JSON.stringify(data),
-        });
-    },
-    getDomains: function (tenantId) {
-        return (0, core_1.request)('/api/tenant/domains', {
-            headers: { 'X-Tenant-ID': String(tenantId) },
-        });
-    },
-    addDomain: function (tenantId, data) {
-        return (0, core_1.request)('/api/tenant/domains', {
-            method: 'POST',
-            headers: { 'X-Tenant-ID': String(tenantId) },
-            body: JSON.stringify(data),
-        });
-    },
-    deleteDomain: function (tenantId, domainId) {
-        return (0, core_1.request)("/api/tenant/domains/".concat(domainId), {
-            method: 'DELETE',
-            headers: { 'X-Tenant-ID': String(tenantId) },
-        });
-    },
+    // ── KYC ──────────────────────────────────────────────────────────────────
+    listTenantKYC: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/kyc`),
+    reviewKYCDocument: (docId, data) => request(`/api/superadmin/kyc/${docId}/review`, { method: 'POST', body: JSON.stringify(data) }),
+    // ── Sessions ──────────────────────────────────────────────────────────────
+    listSessions: () => request('/api/superadmin/sessions'),
+    revokeSession: (sessionId) => request(`/api/superadmin/sessions/${sessionId}`, { method: 'DELETE' }),
+    // ── Operators / Access Control ────────────────────────────────────────────
+    listOperators: () => request('/api/superadmin/operators'),
+    inviteOperator: (data) => request('/api/superadmin/operators/invite', { method: 'POST', body: JSON.stringify(data) }),
+    updateOperator: (operatorId, data) => request(`/api/superadmin/operators/${operatorId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    // ── Billing ───────────────────────────────────────────────────────────────
+    getBillingSummary: () => request('/api/superadmin/billing/summary'),
+    // ── Master Data CRUD ──────────────────────────────────────────────────────
+    updateMasterData: (itemId, data) => request(`/api/superadmin/master-data/${itemId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deactivateMasterData: (itemId) => request(`/api/superadmin/master-data/${itemId}`, { method: 'DELETE' }),
 };
-exports.notificationsApi = {
-    list: function (limit) {
-        if (limit === void 0) { limit = 50; }
-        return (0, core_1.request)("/api/notifications?limit=".concat(limit));
-    },
-    markRead: function (id) {
-        return (0, core_1.request)("/api/notifications/".concat(id, "/read"), { method: 'PATCH' });
-    },
-    markAllRead: function () {
-        return (0, core_1.request)('/api/notifications/read-all', {
-            method: 'POST',
-        });
-    },
-    sendAIReminder: function (data) {
-        return (0, core_1.request)('/api/notifications/ai-reminder', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
+export const notificationsApi = {
+    list: (limit = 50) => request(`/api/notifications?limit=${limit}`),
+    markRead: (id) => request(`/api/notifications/${id}/read`, { method: 'PATCH' }),
+    markAllRead: () => request('/api/notifications/read-all', {
+        method: 'POST',
+    }),
+    sendAIReminder: (data) => request('/api/notifications/ai-reminder', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
 };
 //# sourceMappingURL=superadmin.js.map

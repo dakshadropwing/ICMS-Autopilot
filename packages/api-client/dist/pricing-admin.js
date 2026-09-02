@@ -1,23 +1,16 @@
-"use strict";
 /**
  * Pricing administration APIs
  */
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.pricingAdminApi = void 0;
-var core_1 = require("./core");
-exports.pricingAdminApi = {
-    getConfig: function () { return (0, core_1.request)('/api/pricing/config'); },
-    updateConfig: function (data) {
-        return (0, core_1.request)('/api/pricing/config', {
-            method: 'PATCH',
-            body: JSON.stringify(data),
-        });
-    },
-    createOverride: function (data) {
-        return (0, core_1.request)('/api/pricing/rate-override', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
+import { request } from './core';
+export const pricingAdminApi = {
+    getConfig: () => request('/api/pricing/config'),
+    updateConfig: (data) => request('/api/pricing/config', {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    createOverride: (data) => request('/api/pricing/rate-override', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
 };
 //# sourceMappingURL=pricing-admin.js.map

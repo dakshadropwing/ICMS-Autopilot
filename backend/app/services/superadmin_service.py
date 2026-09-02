@@ -595,6 +595,578 @@ def create_global_master_data(m_in: GlobalMasterDataCreate, admin_user: User, db
     return m
 
 
+# ─── Tenant Users ──────────────────────────────────────────────────────────
+
+def _log_audit(db: Session, action: str, actor: User, tenant_id: Optional[int] = None,
+               entity_type: Optional[str] = None, entity_id: Optional[str] = None,
+               old_val: Optional[str] = None, new_val: Optional[str] = None,
+               reason: Optional[str] = None) -> None:
+    """Helper to write an audit log entry."""
+    entry = AuditLog(
+        tenant_id=tenant_id,
+        actor_id=actor.id,
+        actor_email=actor.email,
+        actor_role=actor.role,
+        action=action,
+        entity_type=entity_type,
+        entity_id=str(entity_id) if entity_id is not None else None,
+        old_value=old_val,
+        new_value=new_val,
+        reason=reason,
+    )
+    db.add(entry)
+    # caller commits
+
+
+def list_tenant_users(tenant_id: int, db: Session) -> List[User]:
+    """List all non-superadmin users belonging to a tenant."""
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    return (
+        db.query(User)
+        .filter(User.tenant_id == tenant_id, User.role != "superadmin")
+        .order_by(User.created_at.desc())
+        .all()
+    )
+
+
+def invite_tenant_user(tenant_id: int, user_in, admin_user: User, db: Session) -> dict:
+    """Create a new user under a tenant. Auto-generates password if not supplied."""
+    import secrets as _sec
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    allowed_roles = {"admin", "pickup_executive", "customer"}
+    if user_in.role not in allowed_roles:
+        raise HTTPException(status_code=422, detail=f"Role must be one of: {allowed_roles}")
+
+    existing = db.query(User).filter(User.email == user_in.email).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="A user with this email already exists")
+
+    raw_password = user_in.password or _sec.token_urlsafe(12)
+    new_user = User(
+        tenant_id=tenant_id,
+        email=user_in.email,
+        full_name=user_in.full_name,
+        phone=user_in.phone,
+        role=user_in.role,
+        hashed_password=get_password_hash(raw_password),
+        is_active=True,
+        is_verified=False,
+    )
+    db.add(new_user)
+    db.flush()
+
+    _log_audit(db, action="tenant_user_invited", actor=admin_user, tenant_id=tenant_id,
+               entity_type="user", entity_id=new_user.id,
+               new_val=json.dumps({"email": user_in.email, "role": user_in.role}))
+    db.commit()
+    db.refresh(new_user)
+
+    return {
+        "success": True,
+        "user_id": new_user.id,
+        "email": new_user.email,
+        "role": new_user.role,
+        "temp_password": raw_password if not user_in.password else None,
+        "message": "User invited successfully. Share the temporary password securely.",
+    }
+
+
+def update_tenant_user(tenant_id: int, user_id: int, user_in, admin_user: User, db: Session) -> dict:
+    """Update role/status/name of a tenant user with safety guards."""
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found in this tenant")
+    if user.role == "superadmin":
+        raise HTTPException(status_code=403, detail="Cannot modify a super admin account through this endpoint")
+
+    if user_in.is_active is False and user.role == "admin":
+        active_admins = db.query(User).filter(
+            User.tenant_id == tenant_id, User.role == "admin", User.is_active == True
+        ).count()
+        if active_admins <= 1:
+            raise HTTPException(
+                status_code=422,
+                detail="Cannot deactivate the only active administrator of this tenant"
+            )
+
+    old_snapshot = json.dumps({"role": user.role, "is_active": user.is_active})
+    if user_in.role is not None:
+        user.role = user_in.role
+    if user_in.is_active is not None:
+        user.is_active = user_in.is_active
+    if user_in.full_name is not None:
+        user.full_name = user_in.full_name
+    if user_in.phone is not None:
+        user.phone = user_in.phone
+
+    new_snapshot = json.dumps({"role": user.role, "is_active": user.is_active})
+    _log_audit(db, action="tenant_user_updated", actor=admin_user, tenant_id=tenant_id,
+               entity_type="user", entity_id=user.id, old_val=old_snapshot, new_val=new_snapshot)
+    db.commit()
+    return {"success": True, "user_id": user.id, "email": user.email,
+            "role": user.role, "is_active": user.is_active}
+
+
+def deactivate_tenant_user(tenant_id: int, user_id: int, admin_user: User, db: Session) -> dict:
+    """Deactivate a tenant user. Never hard-deletes."""
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.role == "superadmin":
+        raise HTTPException(status_code=403, detail="Cannot deactivate a super admin")
+
+    if user.role == "admin":
+        active_admins = db.query(User).filter(
+            User.tenant_id == tenant_id, User.role == "admin", User.is_active == True
+        ).count()
+        if active_admins <= 1:
+            raise HTTPException(
+                status_code=422,
+                detail="Cannot deactivate the only active administrator of this tenant"
+            )
+
+    user.is_active = False
+    _log_audit(db, action="tenant_user_deactivated", actor=admin_user, tenant_id=tenant_id,
+               entity_type="user", entity_id=user.id,
+               new_val=json.dumps({"email": user.email, "role": user.role}))
+    db.commit()
+    return {"success": True, "message": f"User {user.email} deactivated"}
+
+
+# ─── Subscription lifecycle ─────────────────────────────────────────────────
+
+def get_tenant_subscription(tenant_id: int, db: Session):
+    """Return the most recent subscription for a tenant."""
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    sub = (
+        db.query(TenantSubscription)
+        .filter(TenantSubscription.tenant_id == tenant_id)
+        .order_by(TenantSubscription.start_date.desc())
+        .first()
+    )
+    if not sub:
+        raise HTTPException(status_code=404, detail="No subscription found for this tenant")
+    if sub.plan:
+        sub.__dict__["plan_name"] = sub.plan.name
+    return sub
+
+
+def extend_subscription(tenant_id: int, extend_in, admin_user: User, db: Session) -> dict:
+    """Extend subscription by N months."""
+    if extend_in.months < 1 or extend_in.months > 24:
+        raise HTTPException(status_code=422, detail="Extension must be between 1 and 24 months")
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    now = datetime.datetime.utcnow()
+    base = tenant.subscription_ends_at if tenant.subscription_ends_at and tenant.subscription_ends_at > now else now
+    new_end = base + datetime.timedelta(days=30 * extend_in.months)
+
+    old_end = tenant.subscription_ends_at
+    tenant.subscription_ends_at = new_end
+
+    sub = (
+        db.query(TenantSubscription)
+        .filter(TenantSubscription.tenant_id == tenant_id)
+        .order_by(TenantSubscription.start_date.desc())
+        .first()
+    )
+    if sub:
+        sub.renewal_date = new_end
+        sub.status = "active"
+
+    if tenant.status in ("expired", "suspended"):
+        tenant.status = "active"
+        tenant.is_active = True
+
+    _log_audit(
+        db, action="subscription_extended", actor=admin_user, tenant_id=tenant_id,
+        entity_type="tenant_subscription", entity_id=tenant_id,
+        old_val=json.dumps({"subscription_ends_at": old_end.isoformat() if old_end else None}),
+        new_val=json.dumps({"subscription_ends_at": new_end.isoformat(), "months_added": extend_in.months}),
+        reason=extend_in.reason,
+    )
+    db.commit()
+    return {
+        "success": True,
+        "tenant_id": tenant_id,
+        "months_extended": extend_in.months,
+        "new_expiry": new_end.isoformat(),
+        "status": tenant.status,
+    }
+
+
+def change_subscription_plan(tenant_id: int, change_in, admin_user: User, db: Session) -> dict:
+    """Change a tenant's plan."""
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    new_plan = db.query(Plan).filter(Plan.id == change_in.plan_id, Plan.is_active == True).first()
+    if not new_plan:
+        raise HTTPException(status_code=404, detail="Plan not found or not active")
+
+    old_plan_id = tenant.plan_id
+    old_plan_name = tenant.plan.name if tenant.plan else "None"
+    tenant.plan_id = new_plan.id
+
+    sub = (
+        db.query(TenantSubscription)
+        .filter(TenantSubscription.tenant_id == tenant_id)
+        .order_by(TenantSubscription.start_date.desc())
+        .first()
+    )
+    if sub:
+        sub.plan_id = new_plan.id
+        sub.amount = new_plan.price_monthly
+
+    _log_audit(
+        db, action="subscription_plan_changed", actor=admin_user, tenant_id=tenant_id,
+        entity_type="tenant_subscription", entity_id=tenant_id,
+        old_val=json.dumps({"plan_id": old_plan_id, "plan_name": old_plan_name}),
+        new_val=json.dumps({"plan_id": new_plan.id, "plan_name": new_plan.name}),
+        reason=change_in.reason,
+    )
+    db.commit()
+    return {
+        "success": True,
+        "tenant_id": tenant_id,
+        "old_plan": old_plan_name,
+        "new_plan": new_plan.name,
+        "new_plan_id": new_plan.id,
+    }
+
+
+def cancel_subscription(tenant_id: int, cancel_in, admin_user: User, db: Session) -> dict:
+    """Cancel a tenant subscription."""
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    sub = (
+        db.query(TenantSubscription)
+        .filter(TenantSubscription.tenant_id == tenant_id)
+        .order_by(TenantSubscription.start_date.desc())
+        .first()
+    )
+    if sub:
+        if sub.status == "cancelled":
+            raise HTTPException(status_code=422, detail="Subscription is already cancelled")
+        sub.status = "cancelled"
+        sub.cancelled_at = datetime.datetime.utcnow()
+
+    _log_audit(
+        db, action="subscription_cancelled", actor=admin_user, tenant_id=tenant_id,
+        entity_type="tenant_subscription", entity_id=tenant_id,
+        new_val=json.dumps({"cancelled_at": datetime.datetime.utcnow().isoformat()}),
+        reason=cancel_in.reason,
+    )
+    db.commit()
+    return {
+        "success": True,
+        "tenant_id": tenant_id,
+        "message": "Subscription cancelled. Tenant retains access until expiry date.",
+        "expiry": tenant.subscription_ends_at.isoformat() if tenant.subscription_ends_at else None,
+    }
+
+
+# ─── Audit logs paginated ────────────────────────────────────────────────────
+
+def list_audit_logs_paginated(
+    db: Session,
+    tenant_id: Optional[int] = None,
+    action: Optional[str] = None,
+    actor_email: Optional[str] = None,
+    entity_type: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> dict:
+    q = db.query(AuditLog)
+    if tenant_id:
+        q = q.filter(AuditLog.tenant_id == tenant_id)
+    if action:
+        q = q.filter(AuditLog.action.ilike(f"%{action}%"))
+    if actor_email:
+        q = q.filter(AuditLog.actor_email.ilike(f"%{actor_email}%"))
+    if entity_type:
+        q = q.filter(AuditLog.entity_type == entity_type)
+    if date_from:
+        try:
+            df = datetime.datetime.fromisoformat(date_from)
+            q = q.filter(AuditLog.created_at >= df)
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            dt = datetime.datetime.fromisoformat(date_to)
+            q = q.filter(AuditLog.created_at <= dt)
+        except ValueError:
+            pass
+
+    total = q.count()
+    pages = max(1, (total + page_size - 1) // page_size)
+    items = q.order_by(AuditLog.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "pages": pages,
+    }
+
+
+# ─── KYC ───────────────────────────────────────────────────────────────────
+
+def list_tenant_kyc(tenant_id: int, db: Session) -> List:
+    """List KYC documents for users in a tenant."""
+    from app.models.kyc import KYCDocument
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    tenant_user_ids = [u.id for u in db.query(User.id).filter(User.tenant_id == tenant_id).all()]
+    if not tenant_user_ids:
+        return []
+
+    docs = db.query(KYCDocument).filter(KYCDocument.user_id.in_(tenant_user_ids)).all()
+    result = []
+    for doc in docs:
+        user = db.query(User).filter(User.id == doc.user_id).first()
+        reviewer = db.query(User).filter(User.id == doc.reviewed_by_id).first() if doc.reviewed_by_id else None
+        result.append({
+            "id": doc.id,
+            "user_id": doc.user_id,
+            "user_email": user.email if user else None,
+            "doc_type": doc.doc_type,
+            "status": doc.status,
+            "rejection_reason": doc.rejection_reason,
+            "reviewed_at": doc.reviewed_at,
+            "reviewed_by_email": reviewer.email if reviewer else None,
+            "created_at": doc.created_at,
+        })
+    return result
+
+
+def review_kyc_document(doc_id: int, review_in, admin_user: User, db: Session) -> dict:
+    """Approve or reject a KYC document."""
+    from app.models.kyc import KYCDocument
+    if review_in.status not in ("approved", "rejected"):
+        raise HTTPException(status_code=422, detail="Status must be 'approved' or 'rejected'")
+    if review_in.status == "rejected" and not review_in.rejection_reason:
+        raise HTTPException(status_code=422, detail="Rejection reason required")
+
+    doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="KYC document not found")
+
+    old_status = doc.status
+    doc.status = review_in.status
+    doc.reviewed_by_id = admin_user.id
+    doc.reviewed_at = datetime.datetime.utcnow()
+    if review_in.rejection_reason:
+        doc.rejection_reason = review_in.rejection_reason
+
+    user = db.query(User).filter(User.id == doc.user_id).first()
+    _log_audit(
+        db, action=f"kyc_{review_in.status}", actor=admin_user,
+        tenant_id=user.tenant_id if user else None,
+        entity_type="kyc_document", entity_id=doc_id,
+        old_val=json.dumps({"status": old_status}),
+        new_val=json.dumps({"status": review_in.status, "reason": review_in.rejection_reason}),
+    )
+    db.commit()
+    return {"success": True, "doc_id": doc_id, "status": doc.status}
+
+
+# ─── Sessions ────────────────────────────────────────────────────────────────
+
+def list_superadmin_sessions(db: Session) -> List:
+    """List active super admin sessions from the tracking table."""
+    from app.models.superadmin import SuperAdminSession
+    return (
+        db.query(SuperAdminSession)
+        .filter(SuperAdminSession.is_revoked == False)
+        .order_by(SuperAdminSession.last_activity_at.desc())
+        .limit(100)
+        .all()
+    )
+
+
+def revoke_superadmin_session(session_id: int, admin_user: User, db: Session) -> dict:
+    """Revoke a specific super admin session."""
+    from app.models.superadmin import SuperAdminSession
+    session = db.query(SuperAdminSession).filter(SuperAdminSession.id == session_id).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    session.is_revoked = True
+    session.revoked_at = datetime.datetime.utcnow()
+    _log_audit(db, action="session_revoked", actor=admin_user,
+               entity_type="superadmin_session", entity_id=session_id)
+    db.commit()
+    return {"success": True, "session_id": session_id, "message": "Session revoked"}
+
+
+# ─── Operators ───────────────────────────────────────────────────────────────
+
+def list_operators(db: Session) -> List[User]:
+    """List all super admin operator accounts."""
+    return db.query(User).filter(User.role == "superadmin").order_by(User.created_at.desc()).all()
+
+
+def invite_operator(op_in, admin_user: User, db: Session) -> dict:
+    """Create a new super admin operator account."""
+    import secrets as _sec
+
+    existing = db.query(User).filter(User.email == op_in.email).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="A user with this email already exists")
+
+    raw_password = op_in.password or _sec.token_urlsafe(16)
+    new_op = User(
+        tenant_id=None,
+        email=op_in.email,
+        full_name=op_in.full_name,
+        role="superadmin",
+        hashed_password=get_password_hash(raw_password),
+        is_active=True,
+        is_verified=True,
+    )
+    db.add(new_op)
+    db.flush()
+    _log_audit(db, action="operator_invited", actor=admin_user,
+               entity_type="user", entity_id=new_op.id,
+               new_val=json.dumps({"email": op_in.email, "role": "superadmin"}))
+    db.commit()
+    db.refresh(new_op)
+    return {
+        "success": True,
+        "user_id": new_op.id,
+        "email": new_op.email,
+        "temp_password": raw_password if not op_in.password else None,
+        "message": "Operator account created. Share credentials securely.",
+    }
+
+
+def update_operator(operator_id: int, op_in, admin_user: User, db: Session) -> dict:
+    """Activate/deactivate or update an operator. Cannot self-deactivate."""
+    if operator_id == admin_user.id:
+        raise HTTPException(status_code=422, detail="Cannot modify your own operator account through this endpoint")
+
+    op = db.query(User).filter(User.id == operator_id, User.role == "superadmin").first()
+    if not op:
+        raise HTTPException(status_code=404, detail="Operator not found")
+
+    if op_in.is_active is not None:
+        if op_in.is_active is False:
+            active_count = db.query(User).filter(User.role == "superadmin", User.is_active == True).count()
+            if active_count <= 1:
+                raise HTTPException(status_code=422, detail="Cannot deactivate the only active super admin operator")
+        op.is_active = op_in.is_active
+
+    _log_audit(db, action="operator_updated", actor=admin_user,
+               entity_type="user", entity_id=operator_id,
+               new_val=json.dumps({"is_active": op.is_active}))
+    db.commit()
+    return {"success": True, "operator_id": operator_id, "is_active": op.is_active}
+
+
+# ─── Billing ─────────────────────────────────────────────────────────────────
+
+def get_billing_summary(db: Session) -> dict:
+    """Build billing summary from TenantSubscription records."""
+    subs = db.query(TenantSubscription).all()
+
+    total_revenue = 0.0
+    active_count = trial_count = cancelled_count = expired_count = 0
+    rows = []
+
+    for sub in subs:
+        tenant = db.query(Tenant).filter(Tenant.id == sub.tenant_id).first()
+        if not tenant:
+            continue
+
+        if sub.status == "active":
+            total_revenue += sub.amount * sub.duration_months
+            active_count += 1
+        elif sub.status in ("trialing",):
+            trial_count += 1
+        elif sub.status == "cancelled":
+            cancelled_count += 1
+        elif sub.status == "expired":
+            expired_count += 1
+
+        rows.append({
+            "tenant_id": tenant.id,
+            "company_name": tenant.company_name,
+            "slug": tenant.slug,
+            "plan_name": sub.plan.name if sub.plan else None,
+            "status": sub.status,
+            "amount": sub.amount,
+            "currency": sub.currency,
+            "billing_cycle": sub.billing_cycle,
+            "start_date": sub.start_date,
+            "renewal_date": sub.renewal_date,
+            "cancelled_at": sub.cancelled_at,
+        })
+
+    return {
+        "total_subscription_revenue_inr": round(total_revenue, 2),
+        "active_subscriptions": active_count,
+        "trial_subscriptions": trial_count,
+        "cancelled_subscriptions": cancelled_count,
+        "expired_subscriptions": expired_count,
+        "subscription_rows": rows,
+    }
+
+
+# ─── Master Data CRUD ────────────────────────────────────────────────────────
+
+def update_global_master_data(item_id: int, m_in, admin_user: User, db: Session):
+    """Edit a master data entry. Audited."""
+    item = db.query(GlobalMasterData).filter(GlobalMasterData.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Master data item not found")
+
+    old = json.dumps({"name": item.name, "is_active": item.is_active})
+    if m_in.name is not None:
+        item.name = m_in.name
+    if m_in.is_active is not None:
+        item.is_active = m_in.is_active
+    if m_in.metadata_json is not None:
+        item.metadata_json = m_in.metadata_json
+
+    _log_audit(db, action="master_data_updated", actor=admin_user,
+               entity_type="global_master_data", entity_id=item_id,
+               old_val=old, new_val=json.dumps({"name": item.name, "is_active": item.is_active}))
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+def deactivate_global_master_data(item_id: int, admin_user: User, db: Session) -> dict:
+    """Soft-deactivate a master data entry. Never hard-deletes."""
+    item = db.query(GlobalMasterData).filter(GlobalMasterData.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Master data item not found")
+    item.is_active = False
+    _log_audit(db, action="master_data_deactivated", actor=admin_user,
+               entity_type="global_master_data", entity_id=item_id)
+    db.commit()
+    return {"success": True, "item_id": item_id, "message": "Master data entry deactivated"}
+
+
 # --- Audit Logs ---
 def list_platform_audit_logs(db: Session, tenant_id: Optional[int] = None) -> List[AuditLog]:
     q = db.query(AuditLog)

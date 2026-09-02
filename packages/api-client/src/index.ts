@@ -125,6 +125,15 @@ export type {
   ExpiringTenantInfo,
   SuperAdminDashboardData,
   SystemHealthData,
+  TenantUserOut,
+  TenantUserInvite,
+  TenantSubscription,
+  AuditLogPage,
+  KYCDocOut,
+  SuperAdminSessionOut,
+  OperatorOut,
+  BillingSubscriptionRow,
+  BillingSummaryOut,
 
   // Carriers
   CarrierCapabilities,
