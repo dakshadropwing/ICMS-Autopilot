@@ -191,73 +191,60 @@ class ShiprocketAdapter(CarrierAdapter):
         )
 
     # ------------------------------------------------------------------ #
-    # Quote
+    # Quote helpers
     # ------------------------------------------------------------------ #
 
-    def get_quote(self, request: CarrierQuoteRequest) -> Optional[CarrierQuoteResponse]:
-        """Fetch live rates from Shiprocket serviceability API."""
-        if not self._has_creds():
-            return None
-
-        # Shiprocket serviceability uses Indian pincodes for domestic,
-        # or country codes for international.
+    def _serviceability_params(self, request: CarrierQuoteRequest) -> Dict[str, Any]:
+        """Build params for the Shiprocket serviceability GET call."""
         is_international = request.destination_country.strip().lower() not in ("india", "in")
-
         payload: Dict[str, Any] = {
             "weight": round(request.weight_kg, 3),
             "cod": 0,
             "declared_value": int(request.customs_value or 500),
             "pickup_postcode": request.origin_pincode or "600001",
         }
-
         if is_international:
-            # Shiprocket international: is_international=1 + destination_country_code
-            # delivery_postcode should be the origin pincode (domestic pickup leg)
             payload["is_international"] = 1
             payload["destination_country_code"] = _country_iso2(request.destination_country)
             payload["delivery_postcode"] = request.origin_pincode or "600001"
         else:
             payload["delivery_postcode"] = request.destination_pincode or "110001"
+        return payload
 
+    def _fetch_couriers(self, request: CarrierQuoteRequest) -> List[Dict]:
+        """Call Shiprocket serviceability and return raw courier list."""
+        if not self._has_creds():
+            return []
         try:
-            # Serviceability is a GET with query params
-            resp = self._get("/courier/serviceability/", params=payload)
+            resp = self._get("/courier/serviceability/", params=self._serviceability_params(request))
         except Exception as exc:
             logger.warning("Shiprocket serviceability request failed: %s", exc)
-            return None
-
+            return []
         if not resp.is_success:
             logger.warning("Shiprocket serviceability HTTP %d: %s", resp.status_code, resp.text[:200])
-            return None
-
+            return []
         data = resp.json()
-        couriers = (
-            data.get("data", {}).get("available_courier_companies") or
-            data.get("available_courier_companies") or
-            []
+        return (
+            data.get("data", {}).get("available_courier_companies")
+            or data.get("available_courier_companies")
+            or []
         )
 
-        if not couriers:
-            logger.info("Shiprocket: no couriers available for route %s→%s",
-                        request.origin_pincode, request.destination_country)
-            return None
-
-        # Pick the cheapest available courier
-        best = min(couriers, key=lambda c: float(c.get("freight_charge", c.get("rate", 9999))))
-
-        base = float(best.get("freight_charge", best.get("rate", 0)))
-        fuel = float(best.get("fuel_surcharge", 0))
+    @staticmethod
+    def _courier_to_quote(c: Dict, caps: "CarrierCapabilities") -> CarrierQuoteResponse:
+        """Convert a single Shiprocket courier dict to a CarrierQuoteResponse."""
+        base = float(c.get("freight_charge", c.get("rate", 0)))
+        fuel = float(c.get("fuel_surcharge", 0))
         gst = round((base + fuel) * 0.18, 2)
         total = round(base + fuel + gst, 2)
-        eta = best.get("estimated_delivery_days") or best.get("etd") or "3-7"
-        service_name = best.get("courier_name", "Shiprocket Standard")
-        service_code = str(best.get("courier_company_id", "SR_STD"))
-
+        eta = c.get("estimated_delivery_days") or c.get("etd") or "3-7"
+        courier_name = c.get("courier_name", "Shiprocket")
+        service_code = f"SR_{c.get('courier_company_id', 'STD')}"
         return CarrierQuoteResponse(
             carrier_code="shiprocket",
-            carrier_name="Shiprocket",
+            carrier_name=f"{courier_name} (via Shiprocket)",
             service_code=service_code,
-            service_name=service_name,
+            service_name=courier_name,
             base_rate=base,
             fuel_surcharge=fuel,
             gst=gst,
@@ -266,8 +253,38 @@ class ShiprocketAdapter(CarrierAdapter):
             estimated_days=f"{eta} business days" if str(eta).isdigit() else str(eta),
             source=QuoteSource.LIVE_API,
             integration_mode="LIVE",
-            capabilities=self.get_capabilities(),
+            capabilities=caps,
         )
+
+    # ------------------------------------------------------------------ #
+    # Quote — single (cheapest)
+    # ------------------------------------------------------------------ #
+
+    def get_quote(self, request: CarrierQuoteRequest) -> Optional[CarrierQuoteResponse]:
+        """Return the cheapest Shiprocket courier for this route."""
+        couriers = self._fetch_couriers(request)
+        if not couriers:
+            logger.info("Shiprocket: no couriers available for %s→%s",
+                        request.origin_pincode, request.destination_country)
+            return None
+        best = min(couriers, key=lambda c: float(c.get("freight_charge", c.get("rate", 9999))))
+        return self._courier_to_quote(best, self.get_capabilities())
+
+    # ------------------------------------------------------------------ #
+    # Quote — all sub-carriers (used by registry for full comparison)
+    # ------------------------------------------------------------------ #
+
+    def get_all_quotes(self, request: CarrierQuoteRequest) -> List[CarrierQuoteResponse]:
+        """Return ALL Shiprocket couriers for this route, sorted by price."""
+        couriers = self._fetch_couriers(request)
+        if not couriers:
+            return []
+        caps = self.get_capabilities()
+        quotes = [self._courier_to_quote(c, caps) for c in couriers]
+        quotes.sort(key=lambda q: q.total_rate)
+        logger.info("Shiprocket: %d courier options for %s→%s",
+                    len(quotes), request.origin_pincode, request.destination_country)
+        return quotes
 
     # ------------------------------------------------------------------ #
     # Create shipment
