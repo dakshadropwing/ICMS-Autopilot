@@ -181,6 +181,12 @@ class Settings(BaseSettings):
     ARAMEX_ACCOUNT_PIN: str = ""
     UPS_CLIENT_ID: str = ""
     UPS_CLIENT_SECRET: str = ""
+    # Shiprocket (email+password auth — token auto-refreshed every 24 h)
+    SHIPROCKET_EMAIL: str = ""
+    SHIPROCKET_PASSWORD: str = ""
+    # Skynet
+    SKYNET_EMAIL: str = ""
+    SKYNET_PASSWORD: str = ""
 
     # --- Carrier webhooks ---
     # JSON map of carrier code -> shared secret, e.g.

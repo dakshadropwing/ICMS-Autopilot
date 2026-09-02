@@ -15,8 +15,10 @@ from app.carriers.base import (
 from app.carriers.dhl import DHLAdapter
 from app.carriers.dpd import DPDAdapter
 from app.carriers.fedex import FedExAdapter
+from app.carriers.skynet import SkynetAdapter
 from app.carriers.test_carrier import TestCarrierAdapter
 from app.carriers.ups import UPSAdapter
+from app.carriers.shiprocket import ShiprocketAdapter
 
 logger = logging.getLogger("icms.carrier.registry")
 
@@ -36,7 +38,9 @@ class CarrierRegistry:
             AramexAdapter(),
             DPDAdapter(),
             AtlanticAdapter(),
+            SkynetAdapter(),
             TestCarrierAdapter(),
+            ShiprocketAdapter(),
         ]
         for adapter in defaults:
             self.register(adapter)
