@@ -1,0 +1,35 @@
+# Dependencies — never copy these; the Dockerfile installs them fresh
+node_modules
+**/node_modules
+**/.pnpm-store
+
+# Next.js build output — Docker rebuilds from source
+**/.next
+**/out
+
+# Dev / test artefacts
+**/.git
+**/.github
+**/.turbo
+**/coverage
+**/__tests__
+**/*.test.*
+**/*.spec.*
+
+# Env files — never bake secrets into images
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Misc junk
+**/*.log
+**/npm-debug.log*
+**/pnpm-debug.log*
+.DS_Store
+screenshots
+*.sql.gz
+*.xlsx
+*.pdf
+*.docx
+*.tex
+*.aux
