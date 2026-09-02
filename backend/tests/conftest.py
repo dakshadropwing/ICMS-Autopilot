@@ -17,7 +17,7 @@ import pytest
 _TMP = tempfile.mkdtemp(prefix="uniex-tests-")
 os.environ.update({
     "ENV": "development",
-    "DATABASE_URL": "sqlite:///" + os.path.join(_TMP, "test.db").replace("\\", "/"),
+    "DATABASE_URL": "postgresql://uniex:postgres@localhost:5432/uniex_test",
     "ALLOW_SQLITE_FALLBACK": "false",
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
     "UPLOAD_DIR": os.path.join(_TMP, "uploads"),
@@ -51,9 +51,12 @@ def _schema():
     """
     cfg = Config(os.path.join(BACKEND_DIR, "alembic.ini"))
     cfg.set_main_option("script_location", os.path.join(BACKEND_DIR, "alembic"))
-    command.upgrade(cfg, "head")
+    
     from app.database import Base, engine
     import app.models  # noqa: F401
+    Base.metadata.drop_all(bind=engine)
+    
+    command.upgrade(cfg, "head")
     Base.metadata.create_all(bind=engine)
     yield
 

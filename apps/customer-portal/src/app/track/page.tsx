@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
@@ -24,13 +24,11 @@ export default function TrackPage() {
     if (!awb.trim()) return;
     setSearching(true); setError(''); setTracking(null);
     try {
-      const { shipmentsApi } = await import('@uniex/api-client');
-      const results = await shipmentsApi.list({ awb_number: awb.trim() });
-      if (!results.length) { setError('No shipment found for AWB: ' + awb); return; }
-      const shipment = results[0];
+      const { trackingApi } = await import('@uniex/api-client');
+      const shipment = await trackingApi.get(awb.trim());
+      if (!shipment) { setError('No shipment found for AWB: ' + awb); return; }
       setTracking(shipment);
-      const evts = await shipmentsApi.getTracking(shipment.id);
-      setEvents(evts);
+      setEvents(shipment.tracking_events || []);
     } catch {
       setError('Failed to fetch tracking info. Please try again.');
     } finally {

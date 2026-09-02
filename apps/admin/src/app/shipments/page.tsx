@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
 import { useRouter } from 'next/navigation';
-import { shipmentsApi, type ShipmentInfo } from '@uniex/api-client';
+import { adminApi, type ShipmentAdminOut as ShipmentInfo } from '@uniex/api-client';
 import {
   Package, RefreshCw, AlertCircle, Plus, Search, Filter, Eye, CheckCircle, Clock, AlertTriangle, Truck
 } from 'lucide-react';
@@ -35,10 +35,12 @@ export default function ShipmentsPage() {
   const loadShipments = async () => {
     setDataLoading(true);
     try {
-      const data = await shipmentsApi.list({
-        status: statusFilter !== 'all' ? statusFilter : undefined,
-      });
-      setShipments(data);
+      const data = await adminApi.getShipments(
+        0, 
+        50, 
+        statusFilter !== 'all' ? statusFilter : undefined
+      );
+      setShipments(data as ShipmentInfo[]);
     } catch (err) {
       console.error('Failed to load shipments:', err);
     } finally {

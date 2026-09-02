@@ -35,9 +35,11 @@ export default function CustomersPage() {
   const loadCustomers = async () => {
     setDataLoading(true);
     try {
-      const data = await adminApi.getUsers({
-        kyc_status: kycFilter !== 'all' ? kycFilter : undefined,
-      });
+      const data = await adminApi.getUsers(
+        0, 
+        50, 
+        kycFilter !== 'all' ? kycFilter : undefined
+      );
       setCustomers(data);
     } catch (err) {
       console.error('Failed to load customers:', err);

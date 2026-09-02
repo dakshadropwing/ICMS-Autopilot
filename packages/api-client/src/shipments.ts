@@ -67,9 +67,9 @@ export const addressesApi = {
 export const adminApi = {
   getStats: () => request<AdminStats>('/api/admin/stats'),
 
-  getShipments: (skip = 0, limit = 50) =>
+  getShipments: (skip = 0, limit = 50, status?: string) =>
     request<ShipmentAdminOut[]>(
-      `/api/admin/shipments?skip=${skip}&limit=${limit}`
+      `/api/admin/shipments?skip=${skip}&limit=${limit}${status ? `&status=${status}` : ''}`
     ),
 
   updateStatus: (id: number, data: StatusUpdate) =>
@@ -93,8 +93,8 @@ export const adminApi = {
       body: JSON.stringify(data),
     }),
 
-  getUsers: (skip = 0, limit = 50) =>
-    request<any[]>(`/api/admin/users?skip=${skip}&limit=${limit}`),
+  getUsers: (skip = 0, limit = 50, kyc_status?: string) =>
+    request<any[]>(`/api/admin/users?skip=${skip}&limit=${limit}${kyc_status ? `&kyc_status=${kyc_status}` : ''}`),
 
   getAddresses: (skip = 0, limit = 100) =>
     request<SavedAddress[]>(

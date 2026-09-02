@@ -1,0 +1,997 @@
+/**
+ * Type definitions for all API responses and requests
+ */
+export interface TokenResponse {
+    access_token: string;
+    token_type: string;
+    user_id: number;
+    email: string;
+    full_name: string | null;
+    role: string;
+}
+export interface RegisterPayload {
+    email: string;
+    password: string;
+    full_name?: string;
+    phone?: string;
+}
+export interface LoginPayload {
+    email: string;
+    password: string;
+}
+export interface ProfileUpdate {
+    full_name?: string | null;
+    phone?: string | null;
+    tracking_alerts?: boolean;
+}
+export interface UserOut {
+    id: number;
+    email: string;
+    full_name: string | null;
+    phone: string | null;
+    role: string;
+    is_active: boolean;
+    is_verified: boolean;
+    tracking_alerts?: boolean;
+    created_at: string;
+}
+export interface PricingRequest {
+    destination_country: string;
+    actual_weight: number;
+    length?: number;
+    width?: number;
+    height?: number;
+    category?: string;
+}
+export interface CourierOption {
+    courier_name: string;
+    service_name: string;
+    estimated_days: string;
+    actual_weight: number;
+    volumetric_weight: number;
+    chargeable_weight: number;
+    base_rate: number;
+    fuel_surcharge: number;
+    total_before_gst: number;
+    gst: number;
+    total: number;
+    currency: string;
+}
+export interface PricingResponse {
+    destination_country: string;
+    destination_postal_code?: string;
+    is_remote?: boolean;
+    remote_area_surcharge?: number;
+    postal_verification_status?: string;
+    postal_verification_message?: string;
+    actual_weight: number;
+    volumetric_weight: number;
+    chargeable_weight: number;
+    options: CourierOption[];
+}
+export interface ShipmentCreate {
+    sender_name: string;
+    sender_phone?: string;
+    sender_email?: string;
+    sender_address?: string;
+    sender_pincode?: string;
+    sender_city?: string;
+    sender_state?: string;
+    sender_lat?: number;
+    sender_lng?: number;
+    receiver_name: string;
+    receiver_phone?: string;
+    receiver_email?: string;
+    receiver_address?: string;
+    receiver_city?: string;
+    receiver_state?: string;
+    receiver_pincode?: string;
+    receiver_country: string;
+    receiver_lat?: number;
+    receiver_lng?: number;
+    actual_weight: number;
+    length?: number;
+    width?: number;
+    height?: number;
+    category?: string;
+    item_description?: string;
+    declared_value?: number;
+    courier_name?: string;
+    service_name?: string;
+    total_price?: number;
+    estimated_days?: string;
+    pickup_date?: string;
+    pickup_slot?: string;
+    coupon_code?: string;
+    payment_mode?: string;
+}
+export interface TrackingEvent {
+    id: number;
+    status: string;
+    location: string | null;
+    description: string | null;
+    timestamp: string;
+}
+export interface ShipmentOut {
+    id: number;
+    booking_number: string;
+    customer_id: number;
+    sender_name: string;
+    sender_phone: string | null;
+    sender_email: string | null;
+    sender_address: string | null;
+    sender_pincode: string | null;
+    sender_city: string | null;
+    sender_state: string | null;
+    receiver_name: string;
+    receiver_phone: string | null;
+    receiver_address: string | null;
+    receiver_city: string | null;
+    receiver_country: string;
+    actual_weight: number;
+    volumetric_weight: number | null;
+    chargeable_weight: number | null;
+    category: string | null;
+    courier_name: string | null;
+    service_name: string | null;
+    total_price: number | null;
+    estimated_days: string | null;
+    currency: string;
+    status: string;
+    awb_number: string | null;
+    carrier_awb?: string | null;
+    pickup_date: string | null;
+    pickup_slot: string | null;
+    payment_mode: string | null;
+    payment_status: string | null;
+    payment_id: string | null;
+    payment_reference: string | null;
+    razorpay_order_id: string | null;
+    is_pickup_otp_verified?: boolean;
+    pickup_verified_at?: string | null;
+    whatsapp_pickup_status?: string | null;
+    whatsapp_pickup_msg_id?: string | null;
+    created_at: string;
+    updated_at: string;
+    tracking_events: TrackingEvent[];
+}
+export interface ShipmentAdminOut extends ShipmentOut {
+    user_email: string | null;
+}
+export interface StatusUpdate {
+    status: string;
+    description?: string;
+    location?: string;
+}
+export interface TrackingEventCreate {
+    status: string;
+    location?: string;
+    description?: string;
+}
+export interface AWBUpdate {
+    awb_number: string;
+}
+export interface AdminStats {
+    total_shipments: number;
+    pending_count: number;
+    in_transit_count: number;
+    delivered_count: number;
+    total_revenue: number;
+}
+export interface ReportsOverview {
+    total_revenue: number;
+    monthly_revenue: number;
+    total_shipments: number;
+    monthly_shipments: number;
+    pending_count: number;
+    in_transit_count: number;
+    delivered_count: number;
+    cancelled_count: number;
+    total_users: number;
+    active_users: number;
+    top_countries: {
+        country: string;
+        count: number;
+    }[];
+    revenue_by_status: {
+        status: string;
+        revenue: number;
+    }[];
+}
+export interface DayEndReport {
+    date: string;
+    total_bookings: number;
+    pending: number;
+    total_revenue: number;
+    net_revenue?: number;
+    gst_collected?: number;
+    carrier_costs?: number;
+    gross_profit?: number;
+    gross_margin_percentage?: number;
+    staff_incentives?: number;
+    picked_up: number;
+    in_transit: number;
+    delivered: number;
+    cancelled: number;
+    ndr: number;
+    cash_collected: number;
+    cash_unreconciled: number;
+}
+export interface SavedAddress {
+    id: number;
+    user_id?: number;
+    label?: string | null;
+    full_name: string;
+    phone?: string | null;
+    address_line1: string;
+    city: string;
+    state?: string | null;
+    pincode?: string | null;
+    country: string;
+    is_default: boolean;
+}
+export type AddressOut = SavedAddress;
+export interface SavedAddressCreate {
+    label?: string;
+    full_name: string;
+    phone?: string;
+    address_line1: string;
+    city: string;
+    state?: string;
+    pincode?: string;
+    country?: string;
+    is_default?: boolean;
+}
+export type AddressCreate = SavedAddressCreate;
+export interface CreateOrderResponse {
+    order_id: string;
+    amount: number;
+    currency: string;
+    key_id: string;
+    booking_number: string;
+    mock: boolean;
+}
+export interface VerifyPaymentPayload {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+}
+export interface KYCDoc {
+    id: number;
+    user_id: number;
+    user_email?: string | null;
+    user_name?: string | null;
+    doc_type: string;
+    file_url: string;
+    file_name: string | null;
+    status: string;
+    rejection_reason: string | null;
+    created_at: string;
+}
+export interface SupportTicket {
+    id: number;
+    ticket_number: string;
+    user_id: number;
+    user_email?: string | null;
+    user_name?: string | null;
+    subject: string;
+    message: string;
+    status: string;
+    priority: string;
+    category: string;
+    shipment_id: number | null;
+    created_at: string;
+    updated_at: string;
+    replies: Array<{
+        id: number;
+        message: string;
+        is_staff_reply: number;
+        created_at: string;
+    }>;
+}
+export interface CouponValidateRequest {
+    code: string;
+    order_amount: number;
+}
+export interface CouponValidateResponse {
+    valid: boolean;
+    code: string;
+    discount_type: string;
+    discount_value: number;
+    discount_amount: number;
+    final_amount: number;
+    message: string;
+}
+export interface Coupon {
+    id: number;
+    code: string;
+    description?: string | null;
+    discount_type: string;
+    discount_value: number;
+    min_order_amount: number;
+    max_discount_amount?: number | null;
+    is_active: boolean;
+    usage_count: number;
+    max_uses?: number | null;
+    valid_until?: string | null;
+    created_at: string;
+}
+export interface CouponCreate {
+    code: string;
+    description?: string;
+    discount_type?: string;
+    discount_value: number;
+    min_order_amount?: number;
+    max_discount_amount?: number;
+    is_active?: boolean;
+    max_uses?: number;
+    valid_until?: string;
+}
+export interface PricingConfig {
+    gst_percentage: number;
+    fuel_surcharge_percentage: number;
+    dhl_multiplier: number;
+    fedex_multiplier: number;
+    ups_multiplier: number;
+    aramex_multiplier: number;
+    country_overrides: Array<{
+        id: number;
+        country_name: string;
+        per_kg_rate: number;
+        documents_base_rate: number;
+        estimated_days: string;
+        is_active: boolean;
+    }>;
+}
+export type RunSheetLeg = 'pickup' | 'handover' | 'delivery';
+export interface RunSheetJob {
+    id: number;
+    booking_number: string;
+    awb_number: string | null;
+    status: string;
+    leg: RunSheetLeg;
+    contact_name: string;
+    contact_phone: string | null;
+    address: string | null;
+    city: string | null;
+    pincode: string | null;
+    country: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    counterparty_name: string | null;
+    pickup_date: string | null;
+    pickup_slot: string | null;
+    actual_weight: number | null;
+    chargeable_weight: number | null;
+    category: string | null;
+    special_instructions: string | null;
+    is_pickup_otp_verified?: boolean;
+    whatsapp_pickup_status?: string | null;
+    is_cash: boolean;
+    amount_due: number | null;
+    is_cash_collected: boolean;
+    currency: string;
+    payment_mode: string | null;
+    payment_status: string | null;
+    is_pod_recorded: boolean;
+    ndr_attempts: number;
+    last_ndr_reason: string | null;
+    rescheduled_date: string | null;
+    created_at: string | null;
+    updated_at: string | null;
+}
+export interface RunSheet {
+    pickups: RunSheetJob[];
+    handovers: RunSheetJob[];
+    deliveries: RunSheetJob[];
+    generated_at: string;
+}
+export interface FieldSummary {
+    pending_pickups: number;
+    awaiting_handover: number;
+    pending_deliveries: number;
+    cash_to_collect: number;
+    cash_collected_today: number;
+    delivered_today: number;
+    ndr_open: number;
+}
+export interface PodPayload {
+    receiver_name: string;
+    receiver_phone?: string | null;
+    receiver_relationship?: string | null;
+    signature_url?: string | null;
+    photo_url?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    vendor_name?: string | null;
+    remarks?: string | null;
+    delivery_otp?: string | null;
+}
+export interface PodOut {
+    shipment_id: number;
+    awb_number: string | null;
+    receiver_name: string;
+    receiver_phone: string | null;
+    receiver_relationship: string | null;
+    signature_url: string | null;
+    photo_url: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    gps_status: string;
+    remarks: string | null;
+    delivered_at: string;
+}
+export type NdrReason = (typeof NDR_REASONS)[number];
+export type NdrAction = (typeof NDR_ACTIONS)[number];
+export declare const NDR_REASONS: readonly ["customer_unavailable", "wrong_address", "phone_unreachable", "customer_refused", "payment_issue", "customs_issue", "restricted_item", "other"];
+export declare const NDR_ACTIONS: readonly ["retry_delivery", "contact_customer", "reschedule", "hold", "return_to_origin", "escalate"];
+export interface NdrPayload {
+    reason: NdrReason;
+    action_taken: NdrAction;
+    location?: string | null;
+    rider_remarks?: string | null;
+    vendor_name?: string | null;
+    rescheduled_date?: string | null;
+}
+export interface NdrOut {
+    id: number;
+    shipment_id: number;
+    awb_number: string | null;
+    attempt_number: number;
+    reason: string;
+    action_taken: string;
+    location: string | null;
+    rider_remarks: string | null;
+    rescheduled_date: string | null;
+    logged_at: string;
+}
+export interface PickupOtpRequestOut {
+    booking_number: string;
+    status: string;
+    channel: string;
+    expires_in_seconds: number;
+    resends_remaining: number;
+}
+export interface PickupOtpOut {
+    booking_number: string;
+    is_pickup_otp_verified: boolean;
+    verified_at?: string | null;
+    message: string;
+}
+export interface CashOtpRequestOut {
+    booking_number: string;
+    amount_due: number;
+    status: string;
+    channel: string;
+    expires_in_seconds: number;
+    resends_remaining: number;
+}
+export interface CashOtpPayload {
+    otp: string;
+    amount?: number | null;
+    branch?: string | null;
+    receipt_number?: string | null;
+    remarks?: string | null;
+}
+export interface CashTxnOut {
+    id: number;
+    transaction_ref: string;
+    shipment_id: number;
+    booking_number: string | null;
+    amount: number;
+    is_otp_verified: boolean;
+    is_reconciled: boolean;
+    collected_at: string;
+}
+export interface CompletePickupOut {
+    shipment_id: number;
+    booking_number: string;
+    status: string;
+    is_pickup_otp_verified: boolean;
+    payment_status: string;
+    picked_up_at: string;
+    whatsapp_status: string;
+    message: string;
+}
+export interface RetryNotificationOut {
+    shipment_id: number;
+    booking_number: string;
+    whatsapp_status: string;
+    channel: string;
+    message_id?: string | null;
+    error?: string | null;
+}
+export interface FieldStatusUpdate {
+    status: string;
+    title?: string;
+    description?: string;
+    location?: string;
+    source?: string;
+}
+export interface CRMLead {
+    id: number;
+    tenant_id: number;
+    full_name: string;
+    phone: string;
+    alternate_phone?: string | null;
+    email?: string | null;
+    company_name?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string;
+    customer_type?: string;
+    business_type?: string | null;
+    shipment_category?: string;
+    expected_shipment_volume?: number;
+    expected_monthly_shipments?: number;
+    preferred_destination_countries?: string | null;
+    preferred_service?: string;
+    estimated_monthly_value?: number;
+    source: string;
+    assigned_user_id?: number | null;
+    assigned_user_name?: string | null;
+    pipeline_stage: string;
+    status: string;
+    priority: string;
+    lead_score: number;
+    score_category: string;
+    expected_conversion_date?: string | null;
+    last_contacted_at?: string | null;
+    next_follow_up_at?: string | null;
+    tags?: string | null;
+    notes?: string | null;
+    lost_reason?: string | null;
+    converted_customer_id?: number | null;
+    converted_at?: string | null;
+    created_at: string;
+    updated_at: string;
+}
+export interface CRMFollowUp {
+    id: number;
+    tenant_id: number;
+    lead_id?: number | null;
+    lead_name?: string | null;
+    lead_phone?: string | null;
+    customer_id?: number | null;
+    title: string;
+    type: string;
+    assigned_user_id?: number | null;
+    assigned_user_name?: string | null;
+    due_date: string;
+    due_time?: string | null;
+    priority: string;
+    status: string;
+    notes?: string | null;
+    outcome?: string | null;
+    completed_at?: string | null;
+    created_at: string;
+}
+export interface CRMTask {
+    id: number;
+    tenant_id: number;
+    lead_id?: number | null;
+    lead_name?: string | null;
+    customer_id?: number | null;
+    title: string;
+    description?: string | null;
+    assigned_user_id?: number | null;
+    assigned_user_name?: string | null;
+    priority: string;
+    due_date?: string | null;
+    status: string;
+    completed_at?: string | null;
+    created_at: string;
+}
+export interface CRMActivity {
+    id: number;
+    tenant_id: number;
+    lead_id?: number | null;
+    customer_id?: number | null;
+    user_id?: number | null;
+    user_name?: string | null;
+    activity_type: string;
+    notes: string;
+    outcome?: string | null;
+    next_action?: string | null;
+    channel: string;
+    direction: string;
+    created_at: string;
+}
+export interface CRMQuotation {
+    id: number;
+    tenant_id: number;
+    quote_number: string;
+    lead_id?: number | null;
+    customer_id?: number | null;
+    origin_country: string;
+    destination_country: string;
+    actual_weight: number;
+    length: number;
+    width: number;
+    height: number;
+    chargeable_weight: number;
+    category: string;
+    courier_name?: string | null;
+    service_name: string;
+    estimated_days: string;
+    base_rate: number;
+    fuel_surcharge: number;
+    gst_amount: number;
+    insurance_amount: number;
+    discount_amount: number;
+    final_total: number;
+    currency: string;
+    status: string;
+    notes?: string | null;
+    converted_shipment_id?: number | null;
+    created_at: string;
+}
+export interface CRMDashboardStats {
+    total_leads: number;
+    new_leads: number;
+    qualified_leads: number;
+    followups_today: number;
+    overdue_followups: number;
+    converted_leads: number;
+    lost_leads: number;
+    conversion_rate_pct: number;
+    pipeline_value_inr: number;
+    expected_revenue_inr: number;
+    leads_by_source: {
+        source: string;
+        count: number;
+    }[];
+    leads_by_stage: {
+        stage: string;
+        count: number;
+    }[];
+    conversion_trend: {
+        month: string;
+        leads: number;
+        converted: number;
+    }[];
+    salesperson_performance: {
+        salesperson: string;
+        leads: number;
+        won: number;
+        value: number;
+    }[];
+}
+export interface Customer360Data {
+    customer: {
+        id: number;
+        full_name: string;
+        email: string;
+        phone: string;
+        role: string;
+        is_active: boolean;
+        is_verified: boolean;
+        created_at: string;
+    };
+    shipments: any[];
+    payments_summary: {
+        total_shipments: number;
+        delivered_shipments: number;
+        total_spent_inr: number;
+        outstanding_inr: number;
+    };
+    crm_activities: any[];
+    followups: any[];
+    tasks: any[];
+    quotes: any[];
+    kyc_documents: any[];
+    support_tickets: any[];
+    timeline: {
+        timestamp: string;
+        type: string;
+        title: string;
+        description: string;
+    }[];
+}
+export interface TenantInfo {
+    id: number;
+    company_name: string;
+    slug: string;
+    legal_name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string;
+    gst_number?: string | null;
+    status: string;
+    is_active: boolean;
+    plan_id?: number | null;
+    plan_name?: string;
+    created_at: string;
+    activation_date?: string | null;
+    subscription_ends_at?: string | null;
+    last_payment_date?: string | null;
+    is_expired?: boolean;
+    days_until_expiration?: number | null;
+    users_count: number;
+    shipments_count: number;
+    customers_count: number;
+    features?: {
+        id?: number;
+        key: string;
+        enabled: boolean;
+        config?: string;
+    }[];
+}
+export interface SaaSPlan {
+    id: number;
+    name: string;
+    code: string;
+    price_monthly: number;
+    price_annual: number;
+    max_users: number;
+    max_shipments_per_month: number;
+    max_customers: number;
+    features: string;
+    is_active: boolean;
+    created_at: string;
+}
+export interface GlobalIntegrationItem {
+    id: number;
+    provider_code: string;
+    name: string;
+    category: string;
+    is_enabled: boolean;
+    environment: string;
+    credentials_json?: string;
+    supported_services: string;
+    supported_countries: string;
+    updated_at: string;
+}
+export interface MasterDataItem {
+    id: number;
+    category: string;
+    code: string;
+    name: string;
+    parent_code?: string | null;
+    metadata_json: string;
+    is_active: boolean;
+}
+export interface PlatformAuditLog {
+    id: number;
+    tenant_id?: number | null;
+    actor_id?: number | null;
+    actor_email?: string | null;
+    actor_role?: string | null;
+    action: string;
+    entity_type?: string | null;
+    entity_id?: string | null;
+    old_value?: string | null;
+    new_value?: string | null;
+    reason?: string | null;
+    created_at: string;
+}
+export interface ExpiringTenantInfo {
+    tenant_id: number;
+    company_name: string;
+    slug: string;
+    email?: string | null;
+    phone?: string | null;
+    status: string;
+    plan_name: string;
+    subscription_ends_at?: string | null;
+    days_remaining: number;
+    is_expired: boolean;
+    reminder_sent_at?: string | null;
+}
+export interface SuperAdminDashboardData {
+    total_tenants: number;
+    active_tenants: number;
+    trial_tenants: number;
+    suspended_tenants: number;
+    expired_tenants: number;
+    expiring_soon_tenants: number;
+    total_users: number;
+    total_customers: number;
+    total_shipments: number;
+    today_shipments: number;
+    monthly_shipments: number;
+    platform_revenue_inr: number;
+    active_integrations: number;
+    system_health_status: string;
+    tenant_growth: {
+        month: string;
+        tenants: number;
+    }[];
+    usage_by_tenant: {
+        tenant_id: number;
+        company_name: string;
+        status: string;
+        shipments: number;
+        users: number;
+    }[];
+    expiring_tenants: ExpiringTenantInfo[];
+}
+export interface SystemHealthData {
+    overall_status: string;
+    database: {
+        status: string;
+        type: string;
+        pool: string;
+    };
+    api_server: {
+        status: string;
+        framework: string;
+        version: string;
+    };
+    integrations: {
+        provider: string;
+        category: string;
+        status: string;
+        environment: string;
+    }[];
+    memory_usage_mb: number;
+    timestamp: string;
+}
+export interface CarrierCapabilities {
+    quote: boolean;
+    create_shipment: boolean;
+    generate_label: boolean;
+    tracking: boolean;
+    webhook: boolean;
+    schedule_pickup: boolean;
+    cancel_shipment: boolean;
+    health_check: boolean;
+}
+export interface CarrierRegistryItem {
+    carrier_code: string;
+    display_name: string;
+    enabled: boolean;
+    credential_status: 'LIVE' | 'IMPLEMENTED' | 'CREDENTIAL_REQUIRED' | 'RATE_CARD_ONLY' | 'UNSUPPORTED';
+    is_live_api_active: boolean;
+    capabilities: CarrierCapabilities;
+}
+export interface CarrierQuoteOption {
+    carrier_code: string;
+    carrier_name: string;
+    service_code: string;
+    service_name: string;
+    base_rate: number;
+    fuel_surcharge: number;
+    gst: number;
+    total_rate: number;
+    currency: string;
+    estimated_days: string;
+    source: 'RATE_CARD' | 'LIVE_API';
+    capabilities: CarrierCapabilities;
+}
+export interface CarrierEligibleOptionsResponse {
+    shipment_id: number;
+    booking_number: string;
+    current_status: string;
+    master_awb?: string | null;
+    carrier_awb?: string | null;
+    selected_carrier?: string | null;
+    carrier_shipment?: {
+        carrier_code: string;
+        carrier_service?: string | null;
+        carrier_tracking_number: string;
+        status: string;
+        label_format?: string | null;
+        label_url?: string | null;
+    } | null;
+    options: CarrierQuoteOption[];
+}
+export interface CarrierAllocateResponse {
+    success: boolean;
+    shipment_id: number;
+    courier_name: string;
+    service_name?: string | null;
+    status: string;
+}
+export interface CarrierCreateShipmentResponse {
+    success: boolean;
+    carrier_code: string;
+    carrier_awb: string;
+    carrier_shipment_id?: string | null;
+    status: string;
+    label_url?: string | null;
+    message?: string;
+    note?: string;
+}
+export interface CarrierLabelResponse {
+    shipment_id: number;
+    carrier_code: string;
+    carrier_awb: string;
+    format: string;
+    content?: string | null;
+    url?: string | null;
+}
+export interface CarrierTrackingSyncResponse {
+    success: boolean;
+    carrier_code: string;
+    carrier_awb: string;
+    checkpoints_synced: number;
+    new_events_added: number;
+    current_status: string;
+}
+export interface CarrierHealthResponse {
+    carrier_code: string;
+    display_name: string;
+    status: string;
+    is_live_api_active: boolean;
+    last_checked_at: string;
+    details?: string | null;
+}
+export interface CarrierTrackingTelemetry {
+    total_tracked_shipments: number;
+    active_tracked_shipments: number;
+    healthy_active: number;
+    degraded_active: number;
+    credential_required: number;
+    carriers: Record<string, {
+        total: number;
+        active: number;
+    }>;
+    telemetry_timestamp: string;
+}
+export interface CarrierShipmentTrackingStatus {
+    shipment_id: number;
+    booking_number: string;
+    master_awb: string | null;
+    uniex_status: string;
+    carrier_code: string | null;
+    carrier_name: string | null;
+    carrier_awb: string | null;
+    carrier_raw_status: string | null;
+    last_sync_at: string | null;
+    last_successful_sync_at: string | null;
+    sync_status: string;
+    sync_error: string | null;
+    is_terminal: boolean;
+    next_sync_at: string | null;
+    timeline_events_count: number;
+    latest_checkpoint?: {
+        status: string;
+        title: string;
+        location: string | null;
+        timestamp: string;
+        source: string;
+        raw_status?: string | null;
+    } | null;
+}
+export interface WalletTransaction {
+    id: number;
+    amount: number;
+    transaction_type: string;
+    reference_id?: string | null;
+    description?: string | null;
+    balance_after: number;
+    created_at: string;
+}
+export interface WalletSummary {
+    user_id: number;
+    balance: number;
+    currency: string;
+    is_active: boolean;
+    transactions: WalletTransaction[];
+}
+export interface StaffIncentiveItem {
+    id: number;
+    user_id: number;
+    staff_name: string;
+    role: string;
+    shipment_id?: number | null;
+    booking_number?: string | null;
+    event_type: string;
+    amount: number;
+    status: string;
+    notes?: string | null;
+    created_at: string;
+    paid_at?: string | null;
+}
+export interface StaffIncentiveSummary {
+    total_accrued: number;
+    total_paid: number;
+    total_incentives_count: number;
+    items: StaffIncentiveItem[];
+}
+//# sourceMappingURL=types.d.ts.map

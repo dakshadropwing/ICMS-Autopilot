@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
 import { useRouter } from 'next/navigation';
-import { carrierApi, type CarrierInfo } from '@uniex/api-client';
+import { carrierApi, type CarrierRegistryItem } from '@uniex/api-client';
 import {
   Truck, RefreshCw, AlertCircle, Search, CheckCircle, AlertTriangle, Settings, Eye
 } from 'lucide-react';
@@ -13,7 +13,7 @@ export default function CarriersPage() {
   const { user, loading, isLoggedIn } = useAuth();
   const { tenant } = useTenant();
   const router = useRouter();
-  const [carriers, setCarriers] = useState<CarrierInfo[]>([]);
+  const [carriers, setCarriers] = useState<CarrierRegistryItem[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [testingCarrier, setTestingCarrier] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export default function CarriersPage() {
     setDataLoading(true);
     try {
       const data = await carrierApi.getRegistry();
-      setCarriers(data);
+      setCarriers(data.carriers);
     } catch (err) {
       console.error('Failed to load carriers:', err);
     } finally {

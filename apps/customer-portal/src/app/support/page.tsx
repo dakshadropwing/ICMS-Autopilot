@@ -1,6 +1,7 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTenant } from '@/contexts/TenantContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Headphones, ArrowLeft, RefreshCw, Plus, MessageSquare, Clock, CheckCircle } from 'lucide-react';
@@ -22,6 +23,8 @@ export default function SupportPage() {
   const [submitting, setSubmitting] = useState(false);
   const [dataLoading, setDataLoading] = useState(true);
   const [message, setMessage] = useState('');
+
+  const { tenant } = useTenant();
 
   useEffect(() => {
     if (!loading && !isLoggedIn) { router.replace('/login'); return; }
@@ -66,6 +69,21 @@ export default function SupportPage() {
       </header>
 
       <div className="max-w-2xl mx-auto p-6 space-y-5">
+        {(tenant?.branding?.contact_email || tenant?.branding?.contact_phone) && (
+          <div className="bg-accent/10 border border-accent/20 rounded-2xl p-4 flex gap-4 items-center">
+             <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center flex-shrink-0">
+               <Headphones className="w-5 h-5 text-accent" />
+             </div>
+             <div>
+               <p className="font-bold text-foreground text-sm">Need immediate help?</p>
+               <p className="text-sm text-muted-foreground">
+                 {tenant.branding.contact_email && <span>Email: {tenant.branding.contact_email}</span>}
+                 {tenant.branding.contact_email && tenant.branding.contact_phone && <span className="mx-2">•</span>}
+                 {tenant.branding.contact_phone && <span>Phone: {tenant.branding.contact_phone}</span>}
+               </p>
+             </div>
+          </div>
+        )}
         {message && <p className={`text-sm font-medium p-3 rounded-xl ${message.includes('Failed') ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{message}</p>}
 
         {showForm && (

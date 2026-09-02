@@ -8,6 +8,8 @@ import {
   ArrowLeft, Building2, Mail, Phone, MapPin, Calendar, Users,
   Package, RefreshCw, AlertCircle, CheckCircle, Save
 } from 'lucide-react';
+import { TenantDomainManager } from './DomainManager';
+import { TenantBrandingManager } from './BrandingManager';
 
 export default function TenantDetailPage() {
   const params = useParams();
@@ -20,6 +22,24 @@ export default function TenantDetailPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const [impersonating, setImpersonating] = useState(false);
+  const [exchangeCode, setExchangeCode] = useState('');
+
+  const handleImpersonate = async () => {
+    if (!tenant) return;
+    setImpersonating(true);
+    setError('');
+    setExchangeCode('');
+    try {
+      const res = await superadminApi.impersonateTenant(tenant.id);
+      setExchangeCode(res.exchange_code);
+    } catch (err: any) {
+      setError(err.message || 'Failed to generate impersonation code');
+    } finally {
+      setImpersonating(false);
+    }
+  };
 
   useEffect(() => {
     if (loading) return;
@@ -216,7 +236,7 @@ export default function TenantDetailPage() {
               disabled={saving || tenant.status === status}
               className="px-4 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-sm font-bold transition-all disabled:opacity-50"
             >
-              {saving ? (
+              {saving && tenant.status !== status ? (
                 <RefreshCw className="w-4 h-4 inline mr-1 animate-spin" />
               ) : null}
               Set to {status}
@@ -225,15 +245,39 @@ export default function TenantDetailPage() {
         </div>
       </div>
 
+      {/* Branding and Domains */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <TenantDomainManager tenantId={tenant.id} />
+        <TenantBrandingManager tenantId={tenant.id} />
+      </div>
+
       {/* Impersonation */}
       <div className="p-6 rounded-lg border border-amber-500/30 bg-amber-500/5 space-y-4">
         <h2 className="font-bold text-amber-300 text-sm uppercase tracking-wider">Impersonate Tenant</h2>
         <p className="text-xs text-gray-400">
           Access this tenant's admin panel as a super admin for debugging and support purposes.
         </p>
-        <button className="px-4 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 text-sm font-bold transition-all">
+        <button
+          onClick={handleImpersonate}
+          disabled={impersonating}
+          className="px-4 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 text-sm font-bold transition-all disabled:opacity-50"
+        >
+          {impersonating ? (
+            <RefreshCw className="w-4 h-4 inline mr-1 animate-spin" />
+          ) : null}
           Generate Impersonation Code
         </button>
+        {exchangeCode && (
+          <div className="mt-4 p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+            <p className="text-sm text-amber-200 mb-2 font-bold">Impersonation Code Generated</p>
+            <code className="block p-3 bg-gray-900 rounded text-amber-300 break-all select-all font-mono text-sm">
+              {exchangeCode}
+            </code>
+            <p className="text-xs text-gray-400 mt-2">
+              Use this code in the Tenant Admin login screen. It will expire in 5 minutes.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTenant } from '@/contexts/TenantContext';
 import { useRouter } from 'next/navigation';
 import { LogIn } from 'lucide-react';
 
 export default function LoginPage() {
+  const { tenant } = useTenant();
   const { user, loading, isLoggedIn, login } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -52,7 +54,7 @@ export default function LoginPage() {
           <div className="mb-8">
             <h1 className="text-3xl font-black text-foreground flex items-center gap-2">
               <LogIn className="w-8 h-8 text-accent" />
-              Admin Login
+              {tenant?.branding?.name ? `${tenant.branding.name} Admin` : 'Admin Login'}
             </h1>
             <p className="text-muted-foreground text-sm mt-2">Logistics operations dashboard</p>
           </div>

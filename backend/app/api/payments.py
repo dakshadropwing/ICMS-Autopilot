@@ -152,10 +152,18 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
         payment_id = payment_entity.get("id")
 
         if order_id and payment_id:
-            shipment = db.query(Shipment).filter(
+            notes = payment_entity.get("notes", {})
+            tenant_id_str = notes.get("tenant_id")
+            
+            q = db.query(Shipment).filter(
                 Shipment.razorpay_order_id == order_id,
                 Shipment.payment_status != "paid",
-            ).first()
+            )
+            
+            if tenant_id_str and tenant_id_str.isdigit():
+                q = q.filter(Shipment.tenant_id == int(tenant_id_str))
+                
+            shipment = q.first()
 
             if shipment:
                 shipment.payment_status = "paid"

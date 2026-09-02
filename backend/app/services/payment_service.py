@@ -120,6 +120,7 @@ def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int
             "notes": {
                 "shipment_id": str(shipment_id),
                 "booking_number": shipment.booking_number,
+                "tenant_id": str(tenant_id),
             },
         })
 

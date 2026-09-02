@@ -1,0 +1,58 @@
+/**
+ * Customer Relationship Management APIs
+ */
+import type { CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation, CRMDashboardStats, Customer360Data } from './types';
+export declare const crmApi: {
+    getDashboard: () => Promise<CRMDashboardStats>;
+    listLeads: (params?: {
+        query?: string;
+        stage?: string;
+        source?: string;
+        assigned_id?: number;
+    }) => Promise<CRMLead[]>;
+    createLead: (data: Partial<CRMLead>) => Promise<CRMLead>;
+    getLead: (id: number) => Promise<CRMLead>;
+    updateLead: (id: number, data: Partial<CRMLead>) => Promise<CRMLead>;
+    updateLeadStage: (id: number, data: {
+        pipeline_stage: string;
+        notes?: string;
+        lost_reason?: string;
+    }) => Promise<CRMLead>;
+    convertLead: (id: number, data: {
+        create_new_customer?: boolean;
+        existing_customer_id?: number;
+        customer_name?: string;
+        customer_email?: string;
+        customer_phone?: string;
+        password?: string;
+    }) => Promise<{
+        success: boolean;
+        message: string;
+        customer_id: number;
+    }>;
+    getPipeline: () => Promise<Record<string, {
+        stage: string;
+        count: number;
+        total_value: number;
+        leads: any[];
+    }>>;
+    listFollowups: (status?: string) => Promise<CRMFollowUp[]>;
+    createFollowup: (data: Partial<CRMFollowUp>) => Promise<CRMFollowUp>;
+    updateFollowup: (id: number, data: Partial<CRMFollowUp>) => Promise<CRMFollowUp>;
+    listTasks: (status?: string) => Promise<CRMTask[]>;
+    createTask: (data: Partial<CRMTask>) => Promise<CRMTask>;
+    updateTask: (id: number, data: Partial<CRMTask>) => Promise<CRMTask>;
+    listActivities: (params?: {
+        lead_id?: number;
+        customer_id?: number;
+    }) => Promise<CRMActivity[]>;
+    createActivity: (data: Partial<CRMActivity>) => Promise<CRMActivity>;
+    createQuote: (data: any) => Promise<CRMQuotation>;
+    acceptQuote: (id: number, data: any) => Promise<{
+        success: boolean;
+        booking_number: string;
+        shipment_id: number;
+    }>;
+    getCustomer360: (customerId: number) => Promise<Customer360Data>;
+};
+//# sourceMappingURL=crm.d.ts.map

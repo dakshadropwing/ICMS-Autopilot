@@ -7,10 +7,20 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space-grotesk' });
 
-export const metadata: Metadata = {
-  title: 'Admin | UNiEx',
-  description: 'Tenant administration dashboard for logistics operations',
-};
+import { getTenantConfig } from '@uniex/tenant-config';
+import { headers } from 'next/headers';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const host = headers().get('host') || undefined;
+  const config = await getTenantConfig(host);
+  return {
+    title: config ? `Admin | ${config.branding.name}` : 'Admin Portal',
+    description: 'Tenant administration dashboard for logistics operations',
+    icons: {
+      icon: config?.branding.favicon_url || '/favicon.ico'
+    }
+  };
+}
 
 export default function RootLayout({
   children,

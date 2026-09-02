@@ -1,10 +1,12 @@
-﻿'use client';
+'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTenant } from '@/contexts/TenantContext';
 import { Package, Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
+  const { tenant } = useTenant();
   const { login } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -30,10 +32,14 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-accent/10 border-2 border-accent/30 mb-4">
-            <Package className="w-8 h-8 text-accent" />
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-accent/10 border-2 border-accent/30 mb-4 overflow-hidden">
+            {tenant?.branding?.logo_url ? (
+              <img src={tenant.branding.logo_url} alt="Logo" className="w-full h-full object-contain" />
+            ) : (
+              <Package className="w-8 h-8 text-accent" />
+            )}
           </div>
-          <h1 className="text-3xl font-black text-foreground">UNiEx Portal</h1>
+          <h1 className="text-3xl font-black text-foreground">{tenant?.branding?.name || 'Customer Portal'}</h1>
           <p className="text-muted-foreground mt-1">Sign in to track your shipments</p>
         </div>
 

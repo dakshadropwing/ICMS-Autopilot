@@ -175,6 +175,36 @@ export const superadminApi = {
     }>(`/api/superadmin/impersonate/${tenantId}`, {
       method: 'POST',
     }),
+
+  getBranding: (tenantId: number) =>
+    request<any>('/api/tenant/branding', {
+      headers: { 'X-Tenant-ID': String(tenantId) },
+    }),
+
+  updateBranding: (tenantId: number, data: any) =>
+    request<any>('/api/tenant/branding', {
+      method: 'PATCH',
+      headers: { 'X-Tenant-ID': String(tenantId) },
+      body: JSON.stringify(data),
+    }),
+
+  getDomains: (tenantId: number) =>
+    request<any[]>('/api/tenant/domains', {
+      headers: { 'X-Tenant-ID': String(tenantId) },
+    }),
+
+  addDomain: (tenantId: number, data: { domain: string; is_primary?: boolean }) =>
+    request<any>('/api/tenant/domains', {
+      method: 'POST',
+      headers: { 'X-Tenant-ID': String(tenantId) },
+      body: JSON.stringify(data),
+    }),
+
+  deleteDomain: (tenantId: number, domainId: number) =>
+    request<any>(`/api/tenant/domains/${domainId}`, {
+      method: 'DELETE',
+      headers: { 'X-Tenant-ID': String(tenantId) },
+    }),
 };
 
 export const notificationsApi = {

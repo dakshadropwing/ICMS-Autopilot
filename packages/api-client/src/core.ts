@@ -4,10 +4,10 @@
 
 export function getApiBaseUrl(): string {
   if (
-    process.env.NEXT_PUBLIC_API_URL &&
-    process.env.NEXT_PUBLIC_API_URL !== 'http://localhost:8000'
+    process.env['NEXT_PUBLIC_API_URL'] &&
+    process.env['NEXT_PUBLIC_API_URL'] !== 'http://localhost:8000'
   ) {
-    return process.env.NEXT_PUBLIC_API_URL;
+    return process.env['NEXT_PUBLIC_API_URL'];
   }
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
@@ -21,12 +21,12 @@ export function getApiBaseUrl(): string {
       const parts = host.split('.');
       if (parts.length >= 2) {
         const rootDomain = parts.slice(-2).join('.');
-        const apiSub = process.env.NEXT_PUBLIC_API_SUBDOMAIN || 'api';
+        const apiSub = process.env['NEXT_PUBLIC_API_SUBDOMAIN'] || 'api';
         return `${protocol}//${apiSub}.${rootDomain}`;
       }
     }
   }
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+  return process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:8000';
 }
 
 export const BASE_URL = getApiBaseUrl();
@@ -37,7 +37,7 @@ function getToken(): string | null {
 }
 
 export function isDevelopmentEnvironment(): boolean {
-  if (process.env.NODE_ENV === 'development') return true;
+  if (process.env['NODE_ENV'] === 'development') return true;
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     if (

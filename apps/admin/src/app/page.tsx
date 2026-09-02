@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
 import { useRouter } from 'next/navigation';
-import { adminApi, type AdminDashboardStats } from '@uniex/api-client';
+import { adminApi, type AdminStats } from '@uniex/api-client';
 import {
   RefreshCw, TrendingUp, Users, Package, Zap, Settings, BarChart3, Truck, CreditCard, AlertCircle
 } from 'lucide-react';
@@ -14,7 +14,7 @@ export default function DashboardPage() {
   const { user, loading, isLoggedIn } = useAuth();
   const { tenant } = useTenant();
   const router = useRouter();
-  const [stats, setStats] = useState<AdminDashboardStats | null>(null);
+  const [stats, setStats] = useState<AdminStats | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function DashboardPage() {
       {/* Sidebar */}
       <div className="fixed top-0 left-0 w-64 h-screen bg-card border-r border-border p-6 overflow-y-auto hidden md:block">
         <div className="mb-8">
-          <h1 className="text-xl font-black text-foreground">Admin</h1>
+          <h1 className="text-xl font-black text-foreground">{tenant?.branding?.name ? `${tenant.branding.name} Admin` : 'Admin'}</h1>
           <p className="text-xs text-muted-foreground mt-1">Logistics Operations</p>
         </div>
 

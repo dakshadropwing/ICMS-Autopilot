@@ -1,11 +1,12 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTenant } from '@/contexts/TenantContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Package, Wallet, FileCheck, Headphones, Search, User, LogOut,
-  TrendingUp, Clock, CheckCircle, AlertTriangle, ArrowRight, RefreshCw
+  TrendingUp, Clock, CheckCircle, AlertTriangle, ArrowRight, RefreshCw, MapPin
 } from 'lucide-react';
 
 const NAV = [
@@ -13,12 +14,14 @@ const NAV = [
   { href: '/track',     label: 'Track',      icon: Search },
   { href: '/shipments', label: 'Shipments',  icon: Package },
   { href: '/wallet',    label: 'Wallet',     icon: Wallet },
+  { href: '/addresses', label: 'Addresses',  icon: MapPin },
   { href: '/kyc',       label: 'KYC',        icon: FileCheck },
   { href: '/support',   label: 'Support',    icon: Headphones },
   { href: '/profile',   label: 'Profile',    icon: User },
 ];
 
 export default function DashboardPage() {
+  const { tenant } = useTenant();
   const { user, loading, isLoggedIn, logout } = useAuth();
   const router = useRouter();
   const [stats, setStats] = useState<any>(null);
@@ -35,7 +38,7 @@ export default function DashboardPage() {
     try {
       const { shipmentsApi, walletApi } = await import('@uniex/api-client');
       const [shipments, balance] = await Promise.all([
-        shipmentsApi.list({}),
+        shipmentsApi.list(),
         walletApi.getBalance(),
       ]);
       const total = shipments.length;
@@ -68,11 +71,15 @@ export default function DashboardPage() {
       <aside className="w-64 bg-card border-r border-border flex-shrink-0 hidden md:flex flex-col">
         <div className="p-6 border-b border-border">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
-              <Package className="w-5 h-5 text-accent" />
+            <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center overflow-hidden">
+              {tenant?.branding?.logo_url ? (
+                <img src={tenant.branding.logo_url} alt="Logo" className="w-full h-full object-contain" />
+              ) : (
+                <Package className="w-5 h-5 text-accent" />
+              )}
             </div>
             <div>
-              <p className="font-black text-foreground text-sm">UNiEx Portal</p>
+              <p className="font-black text-foreground text-sm">{tenant?.branding?.name || 'Customer Portal'}</p>
               <p className="text-xs text-muted-foreground truncate w-32">{user?.name}</p>
             </div>
           </div>

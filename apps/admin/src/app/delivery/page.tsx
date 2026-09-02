@@ -1,16 +1,16 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
 import { useRouter } from 'next/navigation';
-import { fieldApi, type DeliveryInfo } from '@uniex/api-client';
+import { fieldApi, type RunSheetJob } from '@uniex/api-client';
 import { Truck, RefreshCw, AlertCircle, MapPin, Camera, CheckCircle } from 'lucide-react';
 
 export default function DeliveryPage() {
   const { user, loading, isLoggedIn } = useAuth();
   const { tenant } = useTenant();
   const router = useRouter();
-  const [deliveries, setDeliveries] = useState<DeliveryInfo[]>([]);
+  const [deliveries, setDeliveries] = useState<RunSheetJob[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -23,8 +23,8 @@ export default function DeliveryPage() {
   const loadDeliveries = async () => {
     setDataLoading(true);
     try {
-      const data = await fieldApi.runSheet({ type: 'delivery' });
-      setDeliveries(data);
+      const data = await fieldApi.runSheet();
+      setDeliveries(data.deliveries);
     } catch (err) {
       console.error('Failed to load deliveries:', err);
     } finally {

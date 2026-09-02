@@ -1,47 +1,70 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
-import { useAuth } from './AuthContext';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { getTenantConfig, TenantConfig } from '@uniex/tenant-config';
 
-interface TenantInfo {
-  id: string;
-}
+type TenantContextType = {
+  tenant: TenantConfig | null;
+  isLoading: boolean;
+};
 
-interface TenantContextValue {
-  tenant: TenantInfo | null;
-  loading: boolean;
-}
-
-const TenantContext = createContext<TenantContextValue | null>(null);
+const TenantContext = createContext<TenantContextType>({
+  tenant: null,
+  isLoading: true,
+});
 
 export function TenantProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
-  const [tenant, setTenant] = useState<TenantInfo | null>(null);
+  const [tenant, setTenant] = useState<TenantConfig | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (user?.tenant_id) {
-      setTenant({ id: user.tenant_id });
-    } else {
-      setTenant(null);
+    async function initTenant() {
+      try {
+        const config = await getTenantConfig();
+        setTenant(config);
+        
+        if (config?.branding) {
+          const root = document.documentElement;
+          if (config.branding.primary_color) {
+            root.style.setProperty('--accent', config.branding.primary_color);
+            root.style.setProperty('--accent-dark', config.branding.primary_color);
+          }
+          if (config.branding.secondary_color) {
+            root.style.setProperty('--secondary-color', config.branding.secondary_color);
+          }
+          
+          if (config.branding.name) {
+            document.title = `${config.branding.name} | Customer Portal`;
+          }
+          
+          if (config.branding.favicon_url) {
+            const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
+            if (link) {
+              link.href = config.branding.favicon_url;
+            } else {
+              const newLink = document.createElement('link');
+              newLink.rel = 'icon';
+              newLink.href = config.branding.favicon_url;
+              document.head.appendChild(newLink);
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load tenant configuration', error);
+      } finally {
+        setIsLoading(false);
+      }
     }
-  }, [user]);
+    initTenant();
+  }, []);
 
   return (
-    <TenantContext.Provider
-      value={{
-        tenant,
-        loading: !user,
-      }}
-    >
+    <TenantContext.Provider value={{ tenant, isLoading }}>
       {children}
     </TenantContext.Provider>
   );
 }
 
 export function useTenant() {
-  const context = useContext(TenantContext);
-  if (!context) {
-    throw new Error('useTenant must be used within TenantProvider');
-  }
-  return context;
+  return useContext(TenantContext);
 }

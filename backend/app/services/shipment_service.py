@@ -359,7 +359,7 @@ def _mask_name(name: Optional[str]) -> Optional[str]:
     return " ".join(parts)
 
 
-def resolve_shipment(db: Session, query: str) -> Optional[Shipment]:
+def resolve_shipment(db: Session, query: str, tenant_id: Optional[int] = None) -> Optional[Shipment]:
     """Find a shipment by booking number, AWB, invoice number, or numeric id.
 
     Tracking previously worked only on `booking_number`, so a customer holding
@@ -368,33 +368,35 @@ def resolve_shipment(db: Session, query: str) -> Optional[Shipment]:
     if not query:
         return None
     needle = query.strip()
+    
+    def _apply_tenant(q):
+        return q.filter(Shipment.tenant_id == tenant_id) if tenant_id is not None else q
 
-    shipment = (
+    shipment = _apply_tenant(
         db.query(Shipment)
         .filter(Shipment.booking_number == needle)
-        .first()
-    )
+    ).first()
     if shipment:
         return shipment
 
-    shipment = db.query(Shipment).filter(Shipment.awb_number == needle).first()
+    shipment = _apply_tenant(db.query(Shipment).filter(Shipment.awb_number == needle)).first()
     if shipment:
         return shipment
 
-    shipment = db.query(Shipment).filter(Shipment.invoice_number == needle).first()
+    shipment = _apply_tenant(db.query(Shipment).filter(Shipment.invoice_number == needle)).first()
     if shipment:
         return shipment
 
     # Bare digits are treated as an internal shipment id last, so a numeric
     # booking or AWB can never be shadowed by an id collision.
     if needle.isdigit():
-        return db.query(Shipment).filter(Shipment.id == int(needle)).first()
+        return _apply_tenant(db.query(Shipment).filter(Shipment.id == int(needle))).first()
     return None
 
 
-def get_public_tracking(db: Session, query: str) -> PublicTrackingOut:
+def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None) -> PublicTrackingOut:
     """Public tracking view — deliberately excludes PII, pricing and payment ids."""
-    shipment = resolve_shipment(db, query)
+    shipment = resolve_shipment(db, query, tenant_id=tenant_id)
     if not shipment:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found"

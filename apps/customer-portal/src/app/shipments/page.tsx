@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
@@ -30,15 +30,17 @@ export default function ShipmentsPage() {
     setDataLoading(true);
     try {
       const { shipmentsApi } = await import('@uniex/api-client');
-      const data = await shipmentsApi.list(statusFilter !== 'all' ? { status: statusFilter } : {});
+      const data = await shipmentsApi.list();
       setShipments(data);
     } catch { /* silent */ } finally { setDataLoading(false); }
   };
 
-  const filtered = shipments.filter(s =>
-    s.awb_number?.toLowerCase().includes(search.toLowerCase()) ||
-    s.destination_address?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = shipments.filter(s => {
+    const matchesSearch = s.awb_number?.toLowerCase().includes(search.toLowerCase()) ||
+      s.destination_address?.toLowerCase().includes(search.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || s.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   if (loading) return <div className="flex items-center justify-center min-h-screen"><RefreshCw className="animate-spin text-accent" size={32} /></div>;
 
@@ -47,7 +49,10 @@ export default function ShipmentsPage() {
       <header className="bg-card border-b border-border px-6 py-4 flex items-center gap-4">
         <Link href="/" className="p-2 hover:bg-muted rounded-xl"><ArrowLeft className="w-5 h-5" /></Link>
         <h1 className="text-xl font-black text-foreground flex items-center gap-2"><Package className="w-5 h-5 text-accent" />My Shipments</h1>
-        <button onClick={load} className="ml-auto text-sm text-accent font-bold flex items-center gap-1"><RefreshCw className="w-4 h-4" />Refresh</button>
+        <div className="ml-auto flex items-center gap-4">
+          <button onClick={load} className="text-sm text-accent font-bold flex items-center gap-1"><RefreshCw className="w-4 h-4" />Refresh</button>
+          <Link href="/shipments/create" className="px-4 py-2 bg-accent text-white rounded-xl text-sm font-bold shadow-sm hover:bg-accent/90 transition-all">New Shipment</Link>
+        </div>
       </header>
 
       <div className="max-w-4xl mx-auto p-6 space-y-4">

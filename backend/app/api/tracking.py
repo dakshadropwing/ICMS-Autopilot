@@ -33,7 +33,13 @@ def track_shipment(
     Rate limited because booking numbers are guessable (ICMS-YYYYMMDD-NNNN,
     10,000 combinations per day) and this endpoint needs no authentication.
     """
-    return get_public_tracking(db, query)
+    from app.core.deps import resolve_tenant_from_request
+    tenant_id = resolve_tenant_from_request(request, db)
+    if tenant_id is None:
+        # Unknown or invalid domain
+        raise HTTPException(status_code=404, detail="Shipment not found")
+        
+    return get_public_tracking(db, query, tenant_id=tenant_id)
 
 
 # ---------------------------------------------------------------------------

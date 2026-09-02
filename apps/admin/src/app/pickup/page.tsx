@@ -1,10 +1,10 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenant } from '@/contexts/TenantContext';
 import { useRouter } from 'next/navigation';
-import { fieldApi, type RunSheetItem } from '@uniex/api-client';
+import { fieldApi, type RunSheetJob } from '@uniex/api-client';
 import {
   Truck, RefreshCw, AlertCircle, MapPin, CheckCircle
 } from 'lucide-react';
@@ -13,7 +13,7 @@ export default function PickupPage() {
   const { user, loading, isLoggedIn } = useAuth();
   const { tenant } = useTenant();
   const router = useRouter();
-  const [runSheet, setRunSheet] = useState<RunSheetItem[]>([]);
+  const [runSheet, setRunSheet] = useState<RunSheetJob[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [summary, setSummary] = useState<any>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export default function PickupPage() {
         fieldApi.runSheet(),
         fieldApi.summary(),
       ]);
-      setRunSheet(sheet);
+      setRunSheet(sheet.pickups);
       setSummary(summaryData);
     } catch (err) {
       console.error('Failed to load run sheet:', err);
