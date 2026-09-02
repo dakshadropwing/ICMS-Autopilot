@@ -31,6 +31,7 @@ from app.services.shipment_service import (
     validate_status_transition,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
+from app.services import notification_service
 
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
@@ -229,17 +230,29 @@ def update_shipment_status(
     db.commit()
     db.refresh(shipment)
 
-    # Notify customer by email (no-op if EMAIL_ENABLED=false)
+    # Notify customer by email + WhatsApp/SMS (no-ops if not configured)
     customer = db.query(User).filter(User.id == shipment.customer_id).first()
-    if customer and customer.email and getattr(customer, 'tracking_alerts', True):
-        send_status_update(
-            to_email=customer.email,
-            customer_name=customer.full_name or customer.email,
-            booking_number=shipment.booking_number,
-            new_status=status_str,
-            receiver_name=shipment.receiver_name,
-            receiver_country=shipment.receiver_country,
-        )
+    if customer:
+        if customer.email and getattr(customer, 'tracking_alerts', True):
+            send_status_update(
+                to_email=customer.email,
+                customer_name=customer.full_name or customer.email,
+                booking_number=shipment.booking_number,
+                new_status=status_str,
+                receiver_name=shipment.receiver_name,
+                receiver_country=shipment.receiver_country,
+            )
+        # WhatsApp / SMS fallback — sender phone preferred, customer phone as fallback
+        phone = shipment.sender_phone or getattr(customer, 'phone', None)
+        if phone:
+            try:
+                notification_service.send_status_update(
+                    phone=phone,
+                    booking_number=shipment.booking_number,
+                    new_status=status_str,
+                )
+            except Exception:
+                pass
 
     out_data = ShipmentOut.model_validate(shipment)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, out_data.model_dump(mode="json"))

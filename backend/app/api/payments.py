@@ -21,6 +21,7 @@ from app.core.idempotency import get_cached_idempotency_response, save_idempoten
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import payment_service, notification_service
+from app.services.email_service import send_payment_confirmation as send_payment_email
 
 logger = logging.getLogger("icms.payments")
 
@@ -82,7 +83,7 @@ def verify_payment(
         tenant_id=current_user.tenant_id,
     )
 
-    # Send payment confirmation notification
+    # WhatsApp / SMS payment confirmation
     try:
         notification_service.send_payment_confirmation(
             phone=shipment.sender_phone,
@@ -91,7 +92,20 @@ def verify_payment(
             amount=shipment.total_price or 0.0,
         )
     except Exception as exc:
-        logger.warning("Payment confirmation notification failed for %s: %s", shipment.booking_number, exc)
+        logger.warning("Payment WhatsApp notification failed for %s: %s", shipment.booking_number, exc)
+
+    # Email payment receipt
+    if current_user.email:
+        try:
+            send_payment_email(
+                to_email=current_user.email,
+                customer_name=current_user.full_name or current_user.email,
+                booking_number=shipment.booking_number,
+                payment_id=shipment.payment_id or "—",
+                amount=shipment.total_price or 0.0,
+            )
+        except Exception as exc:
+            logger.warning("Payment email failed for %s: %s", shipment.booking_number, exc)
 
     result = {
         "message": "Payment verified successfully",

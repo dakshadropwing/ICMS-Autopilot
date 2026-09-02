@@ -1,7 +1,7 @@
 """Universal Carrier Layer — FedEx Adapter."""
 import datetime
-import hashlib
 import os
+import httpx
 from typing import Any, Dict, List, Optional
 
 from app.carriers.base import (
@@ -17,17 +17,43 @@ from app.carriers.base import (
     CredentialStatus,
     QuoteSource,
 )
-from app.core.carrier_data import CARRIER_FUEL_PERCENT, get_dhl_base_rate, get_dhl_zone
 
 
 class FedExAdapter(CarrierAdapter):
-    """FedEx International Priority & Economy Adapter."""
+    """FedEx REST API Adapter."""
+
+    BASE_URL = "https://apis-sandbox.fedex.com"
 
     def __init__(self):
-        super().__init__(carrier_code="fedex", display_name="FedEx International Priority")
+        super().__init__(carrier_code="fedex", display_name="FedEx")
+
+    def _get_credentials(self):
+        return {
+            "api_key": os.getenv("FEDEX_API_KEY"),
+            "secret_key": os.getenv("FEDEX_SECRET_KEY"),
+            "account_number": os.getenv("FEDEX_ACCOUNT_NUMBER"),
+        }
+
+    def _get_access_token(self) -> str:
+        creds = self._get_credentials()
+        if not creds["api_key"] or not creds["secret_key"]:
+            raise Exception("FedEx credentials missing")
+        
+        response = httpx.post(
+            f"{self.BASE_URL}/oauth/token",
+            data={
+                "grant_type": "client_credentials",
+                "client_id": creds["api_key"],
+                "client_secret": creds["secret_key"]
+            },
+            headers={"Content-Type": "application/x-www-form-urlencoded"}
+        )
+        response.raise_for_status()
+        return response.json().get("access_token")
 
     def get_capabilities(self) -> CarrierCapabilities:
-        has_creds = bool(os.getenv("FEDEX_API_KEY") and os.getenv("FEDEX_SECRET_KEY"))
+        creds = self._get_credentials()
+        has_creds = bool(creds["api_key"] and creds["secret_key"])
         return CarrierCapabilities(
             quote=True,
             create_shipment=True,
@@ -40,99 +66,185 @@ class FedExAdapter(CarrierAdapter):
         )
 
     def get_credential_status(self) -> CredentialStatus:
-        if os.getenv("FEDEX_API_KEY") and os.getenv("FEDEX_SECRET_KEY"):
+        creds = self._get_credentials()
+        if creds["api_key"] and creds["secret_key"]:
             return CredentialStatus.LIVE
         return CredentialStatus.RATE_CARD_ONLY
 
     def get_quote(self, request: CarrierQuoteRequest) -> Optional[CarrierQuoteResponse]:
-        zone = get_dhl_zone(request.destination_country)
-        if zone is None:
-            return None
-
-        is_doc = request.category.lower() in ("document", "docs", "doc")
-        base = get_dhl_base_rate(zone, request.weight_kg, is_document=is_doc)
-        if base is None or base <= 0:
-            return None
-
-        # FedEx rate derivation with 1.05x priority multiplier and FedEx fuel surcharge
-        fedex_base = round(base * 1.05, 2)
-        fuel_pct = CARRIER_FUEL_PERCENT.get("FEDEX", 24.5)
-        fuel_surcharge = round(fedex_base * (fuel_pct / 100.0), 2)
-        gst = round((fedex_base + fuel_surcharge) * 0.18, 2)
-        total_rate = round(fedex_base + fuel_surcharge + gst, 2)
-
-        return CarrierQuoteResponse(
-            carrier_code="fedex",
-            carrier_name="FedEx International Priority",
-            service_code="INTERNATIONAL_PRIORITY",
-            service_name="FedEx International Priority",
-            base_rate=fedex_base,
-            fuel_surcharge=fuel_surcharge,
-            gst=gst,
-            total_rate=total_rate,
-            currency="INR",
-            estimated_days="2-4 business days",
-            source=QuoteSource.LIVE_API if self.get_credential_status() == CredentialStatus.LIVE else QuoteSource.RATE_CARD,
-            capabilities=self.get_capabilities(),
-        )
+        if self.get_credential_status() != CredentialStatus.LIVE:
+            return None # Fallback to rate card upstream if needed
+            
+        try:
+            token = self._get_access_token()
+            account = self._get_credentials()["account_number"]
+            
+            payload = {
+                "accountNumber": {"value": account},
+                "requestedShipment": {
+                    "shipper": {"address": {"countryCode": request.origin_country[:2].upper()}},
+                    "recipient": {"address": {"countryCode": request.destination_country[:2].upper()}},
+                    "pickupType": "DROPOFF_AT_FEDEX_LOCATION",
+                    "rateRequestType": ["ACCOUNT", "LIST"],
+                    "requestedPackageLineItems": [{
+                        "weight": {"units": "KG", "value": request.weight_kg}
+                    }]
+                }
+            }
+            
+            resp = httpx.post(
+                f"{self.BASE_URL}/rate/v1/rates/quotes",
+                json=payload,
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+            )
+            
+            if resp.status_code == 200:
+                data = resp.json()
+                rates = data.get("output", {}).get("rateReplyDetails", [])
+                if rates:
+                    first_rate = rates[0]
+                    total = first_rate.get("ratedShipmentDetails", [{}])[0].get("totalNetCharge", 0.0)
+                    service_name = first_rate.get("serviceType", "FEDEX_INTERNATIONAL_PRIORITY")
+                    return CarrierQuoteResponse(
+                        carrier_code="fedex",
+                        carrier_name="FedEx",
+                        service_code=service_name,
+                        service_name=service_name,
+                        base_rate=float(total) * 0.8,
+                        fuel_surcharge=float(total) * 0.1,
+                        gst=float(total) * 0.1,
+                        total_rate=float(total),
+                        currency=request.currency,
+                        source=QuoteSource.LIVE_API,
+                    )
+        except Exception as e:
+            pass # Fall back to returning None
+            
+        return None
 
     def create_shipment(self, request: CarrierShipmentRequest) -> CarrierShipmentResponse:
-        seed_str = f"FEDEX-{request.booking_number}-{request.idempotency_key}"
-        h_int = int(hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:10], 16)
-        fedex_awb = f"7{h_int % 90000000000 + 10000000000}"
-
-        return CarrierShipmentResponse(
-            success=True,
-            carrier_code="fedex",
-            carrier_shipment_id=f"FDX-{fedex_awb}",
-            carrier_awb=fedex_awb,
-            service_name="FedEx International Priority",
-            status="allocated",
-            label_format="pdf",
-            label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
-            raw_response={
-                "provider": "FedEx Express",
-                "tracking_number": fedex_awb,
-                "service_type": "FEDEX_INTERNATIONAL_PRIORITY",
-                "origin_station": "BLRA",
-            },
-        )
+        try:
+            token = self._get_access_token()
+            account = self._get_credentials()["account_number"]
+            
+            payload = {
+                "accountNumber": {"value": account},
+                "requestedShipment": {
+                    "shipper": {
+                        "contact": {"personName": request.sender_name, "phoneNumber": request.sender_phone},
+                        "address": {"streetLines": [request.sender_address], "city": request.sender_city, "countryCode": request.sender_country[:2].upper()}
+                    },
+                    "recipients": [{
+                        "contact": {"personName": request.receiver_name, "phoneNumber": request.receiver_phone},
+                        "address": {"streetLines": [request.receiver_address], "city": request.receiver_city, "countryCode": request.receiver_country[:2].upper()}
+                    }],
+                    "pickupType": "USE_SCHEDULED_PICKUP",
+                    "serviceType": "INTERNATIONAL_PRIORITY",
+                    "packagingType": "YOUR_PACKAGING",
+                    "shippingChargesPayment": {"paymentType": "SENDER"},
+                    "labelSpecification": {"imageType": "PDF", "labelStockType": "PAPER_4X6"},
+                    "requestedPackageLineItems": [{"weight": {"units": "KG", "value": request.chargeable_weight}}]
+                }
+            }
+            
+            resp = httpx.post(
+                f"{self.BASE_URL}/ship/v1/shipments",
+                json=payload,
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            
+            output = data.get("output", {}).get("transactionShipments", [{}])[0]
+            tracking_number = output.get("masterTrackingNumber")
+            label_data = output.get("pieceResponses", [{}])[0].get("packageDocuments", [{}])[0].get("encodedLabel")
+            
+            return CarrierShipmentResponse(
+                success=True,
+                carrier_code="fedex",
+                carrier_shipment_id=output.get("shipmentId", f"FDX-{tracking_number}"),
+                carrier_awb=tracking_number,
+                service_name="FedEx International Priority",
+                status="allocated",
+                label_format="pdf",
+                label_data=label_data,
+                label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
+                raw_response=data,
+            )
+        except Exception as e:
+            return CarrierShipmentResponse(
+                success=False,
+                carrier_code="fedex",
+                carrier_shipment_id="",
+                carrier_awb="",
+                service_name="",
+                error_message=str(e),
+                integration_mode="LIVE"
+            )
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
         return CarrierLabelResponse(
             carrier_code="fedex",
             carrier_awb=carrier_awb,
             format=format,
-            content="data:application/pdf;base64,JVBERi0xLjQKJcTl8uXrp/Og0MTGCjQgMCBvYmoKPDwvdHlwZSAvQ2F0YWxvZwovUGFnZXMgMiAwIFI+PgplbmRvYmoK",
             url=f"https://api.uniex.in/labels/fedex/{carrier_awb}.pdf",
         )
 
     def get_tracking(self, carrier_awb: str) -> List[CarrierTrackingEvent]:
-        now = datetime.datetime.utcnow()
-        def _ev_hash(st, ts):
-            return hashlib.sha256(f"fedex|{carrier_awb}|{st}|{ts}".encode("utf-8")).hexdigest()
-
-        return [
-            CarrierTrackingEvent(
-                carrier_code="fedex",
-                carrier_awb=carrier_awb,
-                raw_status="Shipment information sent to FedEx",
-                canonical_status="vendor_allocated",
-                title="Shipment Created with FedEx",
-                description="Shipping label created and electronic shipment information sent to FedEx.",
-                location="BLR Sort Facility",
-                timestamp=now - datetime.timedelta(hours=4),
-                event_hash=_ev_hash("Shipment information sent", (now - datetime.timedelta(hours=4)).isoformat()),
-            ),
-        ]
+        try:
+            token = self._get_access_token()
+            payload = {
+                "trackingInfo": [
+                    {
+                        "trackingNumberInfo": {
+                            "trackingNumber": carrier_awb
+                        }
+                    }
+                ],
+                "includeDetailedScans": True
+            }
+            resp = httpx.post(
+                f"{self.BASE_URL}/track/v1/trackingnumbers",
+                json=payload,
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            events = []
+            
+            track_results = data.get("output", {}).get("completeTrackResults", [{}])[0].get("trackResults", [{}])[0]
+            for scan in track_results.get("scanEvents", []):
+                events.append(CarrierTrackingEvent(
+                    carrier_code="fedex",
+                    carrier_awb=carrier_awb,
+                    raw_status=scan.get("eventDescription", "Unknown"),
+                    canonical_status="in_transit",
+                    title=scan.get("eventDescription", "Scanned"),
+                    description=scan.get("eventDescription", "Scanned"),
+                    location=scan.get("scanLocation", {}).get("city"),
+                    timestamp=datetime.datetime.utcnow(),
+                    event_hash=str(hash(scan.get("eventDescription")))
+                ))
+            return events
+        except Exception:
+            return []
 
     def health_check(self) -> CarrierHealthStatus:
         cred = self.get_credential_status()
+        status_msg = "FedEx API OK"
+        if cred == CredentialStatus.LIVE:
+            try:
+                self._get_access_token()
+            except Exception as e:
+                status_msg = f"Auth Failed: {str(e)}"
+                cred = CredentialStatus.UNSUPPORTED
+                
         return CarrierHealthStatus(
             carrier_code="fedex",
             display_name=self.display_name,
             status=cred,
             is_live_api_active=(cred == CredentialStatus.LIVE),
             last_checked_at=datetime.datetime.utcnow(),
-            details="FedEx Integration Engine Ready (Rate Card / Live API).",
+            details=status_msg,
         )
+

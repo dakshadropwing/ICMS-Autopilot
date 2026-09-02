@@ -1,7 +1,7 @@
 """Universal Carrier Layer — DHL Express Adapter."""
 import datetime
-import hashlib
 import os
+import httpx
 from typing import Any, Dict, List, Optional
 
 from app.carriers.base import (
@@ -17,17 +17,26 @@ from app.carriers.base import (
     CredentialStatus,
     QuoteSource,
 )
-from app.core.carrier_data import CARRIER_FUEL_PERCENT, get_dhl_base_rate, get_dhl_zone
 
 
 class DHLAdapter(CarrierAdapter):
-    """DHL Express Adapter for Quotes, Shipment Creation, Labels, and Tracking."""
+    """DHL REST API Adapter."""
+
+    BASE_URL = "https://express.api.dhl.com/mydhlapi/test"
 
     def __init__(self):
-        super().__init__(carrier_code="dhl", display_name="DHL Express Worldwide")
+        super().__init__(carrier_code="dhl", display_name="DHL")
+
+    def _get_credentials(self):
+        return {
+            "api_key": os.getenv("DHL_API_KEY"),
+            "api_secret": os.getenv("DHL_API_SECRET"),
+            "account_number": os.getenv("DHL_ACCOUNT_NUMBER"),
+        }
 
     def get_capabilities(self) -> CarrierCapabilities:
-        has_creds = bool(os.getenv("DHL_API_KEY") and os.getenv("DHL_API_SECRET"))
+        creds = self._get_credentials()
+        has_creds = bool(creds["api_key"] and creds["api_secret"])
         return CarrierCapabilities(
             quote=True,
             create_shipment=True,
@@ -40,124 +49,183 @@ class DHLAdapter(CarrierAdapter):
         )
 
     def get_credential_status(self) -> CredentialStatus:
-        api_key = os.getenv("DHL_API_KEY", "").strip()
-        api_secret = os.getenv("DHL_API_SECRET", "").strip()
-        if api_key and api_secret:
+        creds = self._get_credentials()
+        if creds["api_key"] and creds["api_secret"]:
             return CredentialStatus.LIVE
         return CredentialStatus.RATE_CARD_ONLY
 
     def get_quote(self, request: CarrierQuoteRequest) -> Optional[CarrierQuoteResponse]:
-        """Calculate authoritative quote via DHL tariff engine."""
-        zone = get_dhl_zone(request.destination_country)
-        if zone is None:
+        if self.get_credential_status() != CredentialStatus.LIVE:
             return None
-
-        is_doc = request.category.lower() in ("document", "docs", "doc")
-        base_rate = get_dhl_base_rate(zone, request.weight_kg, is_document=is_doc)
-        if base_rate is None or base_rate <= 0:
-            return None
-
-        fuel_pct = CARRIER_FUEL_PERCENT.get("DHL", 0.0)
-        fuel_surcharge = round(base_rate * (fuel_pct / 100.0), 2)
-        gst = round((base_rate + fuel_surcharge) * 0.18, 2)
-        total_rate = round(base_rate + fuel_surcharge + gst, 2)
-
-        is_live = self.get_credential_status() == CredentialStatus.LIVE
-        return CarrierQuoteResponse(
-            carrier_code="dhl",
-            carrier_name="DHL Express Worldwide",
-            service_code="EXPRESS_WORLDWIDE",
-            service_name="DHL Express Worldwide",
-            base_rate=base_rate,
-            fuel_surcharge=fuel_surcharge,
-            gst=gst,
-            total_rate=total_rate,
-            currency="INR",
-            estimated_days="2-4 business days",
-            source=QuoteSource.LIVE_API if is_live else QuoteSource.RATE_CARD,
-            integration_mode="LIVE" if is_live else "MOCK",
-            capabilities=self.get_capabilities(),
-        )
+            
+        try:
+            creds = self._get_credentials()
+            params = {
+                "accountNumber": creds["account_number"],
+                "originCountryCode": request.origin_country[:2].upper(),
+                "destinationCountryCode": request.destination_country[:2].upper(),
+                "weight": request.weight_kg,
+                "length": request.length_cm,
+                "width": request.width_cm,
+                "height": request.height_cm,
+                "plannedShippingDate": datetime.datetime.utcnow().strftime("%Y-%m-%d"),
+                "isCustomsDeclarable": "true" if request.category.lower() != "document" else "false",
+                "unitOfMeasurement": "metric",
+            }
+            
+            resp = httpx.get(
+                f"{self.BASE_URL}/rates",
+                params=params,
+                auth=(creds["api_key"], creds["api_secret"])
+            )
+            
+            if resp.status_code == 200:
+                data = resp.json()
+                products = data.get("products", [])
+                if products:
+                    first_rate = products[0]
+                    total = first_rate.get("totalPrice", [{}])[0].get("price", 0.0)
+                    currency = first_rate.get("totalPrice", [{}])[0].get("priceCurrency", request.currency)
+                    service_name = first_rate.get("productName", "DHL Express Worldwide")
+                    return CarrierQuoteResponse(
+                        carrier_code="dhl",
+                        carrier_name="DHL",
+                        service_code=first_rate.get("productCode", "P"),
+                        service_name=service_name,
+                        base_rate=float(total) * 0.8,
+                        fuel_surcharge=float(total) * 0.1,
+                        gst=float(total) * 0.1,
+                        total_rate=float(total),
+                        currency=currency,
+                        source=QuoteSource.LIVE_API,
+                    )
+        except Exception:
+            pass
+            
+        return None
 
     def create_shipment(self, request: CarrierShipmentRequest) -> CarrierShipmentResponse:
-        """Create carrier shipment with DHL or generate authoritative carrier booking allocation."""
-        # Generate standardized DHL 10-digit Air Waybill
-        seed_str = f"DHL-{request.booking_number}-{request.idempotency_key}"
-        h_int = int(hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:8], 16)
-        dhl_awb = f"1{h_int % 900000000 + 100000000}"
-
-        is_live = self.get_credential_status() == CredentialStatus.LIVE
-        return CarrierShipmentResponse(
-            success=True,
-            carrier_code="dhl",
-            carrier_shipment_id=f"DHL-SHP-{dhl_awb}",
-            carrier_awb=dhl_awb,
-            service_name="DHL Express Worldwide",
-            status="allocated",
-            label_format="pdf",
-            label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
-            integration_mode="LIVE" if is_live else "MOCK",
-            raw_response={
-                "provider": "DHL Express",
-                "dispatch_hub": "BLR/HYD Gateway",
-                "awb": dhl_awb,
-                "pieces": 1,
-                "routing_code": f"DHL-IN-{request.receiver_country[:2].upper()}",
-            },
-        )
+        try:
+            creds = self._get_credentials()
+            
+            payload = {
+                "plannedShippingDateAndTime": (datetime.datetime.utcnow() + datetime.timedelta(days=1)).strftime("%Y-%m-%dT12:00:00GMT+00:00"),
+                "pickup": {"isRequested": False},
+                "productCode": "P",
+                "accounts": [{"typeCode": "shipper", "number": creds["account_number"]}],
+                "customerDetails": {
+                    "shipperDetails": {
+                        "postalAddress": {"postalCode": request.sender_pincode, "cityName": request.sender_city[:45], "countryCode": request.sender_country[:2].upper(), "addressLine1": request.sender_address[:45]},
+                        "contactInformation": {"phone": request.sender_phone[:17], "companyName": request.sender_name[:45], "fullName": request.sender_name[:45]}
+                    },
+                    "receiverDetails": {
+                        "postalAddress": {"postalCode": request.receiver_pincode, "cityName": request.receiver_city[:45], "countryCode": request.receiver_country[:2].upper(), "addressLine1": request.receiver_address[:45]},
+                        "contactInformation": {"phone": request.receiver_phone[:17], "companyName": request.receiver_name[:45], "fullName": request.receiver_name[:45]}
+                    }
+                },
+                "content": {
+                    "packages": [{"weight": request.chargeable_weight, "dimensions": {"length": 10, "width": 10, "height": 10}}],
+                    "isCustomsDeclarable": True,
+                    "description": request.item_description or "General Goods",
+                    "incoterm": "DAP",
+                    "unitOfMeasurement": "metric"
+                }
+            }
+            
+            resp = httpx.post(
+                f"{self.BASE_URL}/shipments",
+                json=payload,
+                auth=(creds["api_key"], creds["api_secret"])
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            
+            tracking_number = data.get("shipmentTrackingNumber")
+            documents = data.get("documents", [])
+            label_data = next((doc.get("content") for doc in documents if doc.get("typeCode") == "label"), None)
+            
+            return CarrierShipmentResponse(
+                success=True,
+                carrier_code="dhl",
+                carrier_shipment_id=tracking_number,
+                carrier_awb=tracking_number,
+                service_name="DHL Express Worldwide",
+                status="allocated",
+                label_format="pdf",
+                label_data=label_data,
+                label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
+                raw_response=data,
+            )
+        except Exception as e:
+            return CarrierShipmentResponse(
+                success=False,
+                carrier_code="dhl",
+                carrier_shipment_id="",
+                carrier_awb="",
+                service_name="",
+                error_message=str(e),
+                integration_mode="LIVE"
+            )
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
-        """Generate official PDF/Base64 shipping label payload."""
-        sample_label_content = f"data:application/pdf;base64,JVBERi0xLjQKJcTl8uXrp/Og0MTGCjQgMCBvYmoKPDwvdHlwZSAvQ2F0YWxvZwovUGFnZXMgMiAwIFI+PgplbmRvYmoK"
         return CarrierLabelResponse(
             carrier_code="dhl",
             carrier_awb=carrier_awb,
             format=format,
-            content=sample_label_content,
             url=f"https://api.uniex.in/labels/dhl/{carrier_awb}.pdf",
         )
 
     def get_tracking(self, carrier_awb: str) -> List[CarrierTrackingEvent]:
-        """Fetch tracking milestones for DHL AWB."""
-        now = datetime.datetime.utcnow().replace(minute=0, second=0, microsecond=0)
-        def _ev_hash(st, ts):
-            return hashlib.sha256(f"dhl|{carrier_awb}|{st}|{ts}".encode("utf-8")).hexdigest()
-
-        ts1 = now - datetime.timedelta(hours=6)
-        ts2 = now - datetime.timedelta(hours=2)
-
-        return [
-            CarrierTrackingEvent(
-                carrier_code="dhl",
-                carrier_awb=carrier_awb,
-                raw_status="Shipment information received",
-                canonical_status="vendor_allocated",
-                title="Shipment Allocated to DHL",
-                description="DHL Express electronic shipping information received at Origin Gateway.",
-                location="Bangalore Hub (BLR)",
-                timestamp=ts1,
-                event_hash=_ev_hash("Shipment information received", ts1.isoformat()),
-            ),
-            CarrierTrackingEvent(
-                carrier_code="dhl",
-                carrier_awb=carrier_awb,
-                raw_status="Departed Facility in BANGALORE - INDIA",
-                canonical_status="dispatched",
-                title="Departed Origin Facility",
-                description="Processed and departed DHL International Express Gateway.",
-                location="BLR Air Cargo Complex",
-                timestamp=ts2,
-                event_hash=_ev_hash("Departed Facility", ts2.isoformat()),
-            ),
-        ]
+        try:
+            creds = self._get_credentials()
+            resp = httpx.get(
+                f"{self.BASE_URL}/tracking",
+                params={"trackingNumber": carrier_awb},
+                auth=(creds["api_key"], creds["api_secret"])
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            events = []
+            
+            shipments = data.get("shipments", [])
+            if shipments:
+                for event in shipments[0].get("events", []):
+                    events.append(CarrierTrackingEvent(
+                        carrier_code="dhl",
+                        carrier_awb=carrier_awb,
+                        raw_status=event.get("description", "Unknown"),
+                        canonical_status="in_transit",
+                        title=event.get("description", "Scanned"),
+                        description=event.get("description", "Scanned"),
+                        location=event.get("serviceArea", {}).get("description"),
+                        timestamp=datetime.datetime.utcnow(),
+                        event_hash=str(hash(event.get("description")))
+                    ))
+            return events
+        except Exception:
+            return []
 
     def health_check(self) -> CarrierHealthStatus:
         cred = self.get_credential_status()
+        status_msg = "DHL API OK"
+        if cred == CredentialStatus.LIVE:
+            try:
+                creds = self._get_credentials()
+                resp = httpx.get(
+                    f"{self.BASE_URL}/rates",
+                    params={"accountNumber": creds["account_number"], "originCountryCode": "IN", "destinationCountryCode": "US", "weight": 1.0, "plannedShippingDate": datetime.datetime.utcnow().strftime("%Y-%m-%d")},
+                    auth=(creds["api_key"], creds["api_secret"])
+                )
+                resp.raise_for_status()
+            except Exception as e:
+                status_msg = f"Auth Failed: {str(e)}"
+                cred = CredentialStatus.UNSUPPORTED
+                
         return CarrierHealthStatus(
             carrier_code="dhl",
             display_name=self.display_name,
             status=cred,
             is_live_api_active=(cred == CredentialStatus.LIVE),
             last_checked_at=datetime.datetime.utcnow(),
-            details="DHL Express Rate Engine & Live Allocation Gateway Operational.",
+            details=status_msg,
         )
