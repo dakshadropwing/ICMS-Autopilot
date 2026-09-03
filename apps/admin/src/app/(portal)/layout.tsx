@@ -28,6 +28,27 @@ interface SearchResult {
 
 const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'pickup_executive', 'driver', 'crm'];
 
+// Field staff (pickup executives, drivers) get almost no access to the
+// admin/finance/CRM endpoints the full nav below points at — showing them
+// the whole menu just produces a wall of 403s. They get a small nav of
+// only the pages that actually work for their role.
+const FIELD_STAFF_ROLES = ['pickup_executive', 'driver'];
+
+const FIELD_NAV_CATEGORIES = [
+  {
+    name: 'Field',
+    items: [
+      { href: '/my-pickups', label: 'My Pickups' },
+    ],
+  },
+  {
+    name: 'Support',
+    items: [
+      { href: '/support', label: 'Support Desk' },
+    ],
+  },
+];
+
 const NAV_CATEGORIES = [
   {
     name: 'CRM & Sales',
@@ -50,6 +71,7 @@ const NAV_CATEGORIES = [
       { href: '/pickup',         label: 'Pending Pickups' },
       { href: '/pickup-executives', label: 'Pickup Executives' },
       { href: '/pickup-ops',     label: 'Pickup Console' },
+      { href: '/my-pickups',     label: 'My Pickups' },
       { href: '/tracking',       label: 'Tracking' },
       { href: '/ops',            label: 'Ops Console' },
       { href: '/reports/day-end',label: 'Day-End Report' },
@@ -230,7 +252,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
     }
     if (user && !ADMIN_PANEL_ROLES.includes(user.role)) { router.replace('/'); }
-  }, [loading, isLoggedIn, user, router, impersonationPending]);
+    // Field staff can't use the default dashboard (it calls admin/finance
+    // endpoints they're not authorized for) — send them straight to the
+    // page that actually works for their role.
+    if (user && FIELD_STAFF_ROLES.includes(user.role) && pathname === '/') {
+      router.replace('/my-pickups');
+    }
+  }, [loading, isLoggedIn, user, router, impersonationPending, pathname]);
 
   const handleExitImpersonation = () => {
     localStorage.removeItem('icms_impersonating_tenant');
@@ -251,6 +279,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }[user?.role ?? ''] ?? 'Admin';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
+  const navCategories = user && FIELD_STAFF_ROLES.includes(user.role) ? FIELD_NAV_CATEGORIES : NAV_CATEGORIES;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--bg-page)' }}>
@@ -345,7 +374,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           {/* Nav */}
           <nav style={{ flex: 1, overflowY: 'auto', padding: '0.75rem 0.5rem' }} className="sidebar-scroll">
-            {NAV_CATEGORIES.map(cat => (
+            {navCategories.map(cat => (
               <div key={cat.name} style={{ marginBottom: '1.25rem' }}>
                 <div style={{
                   padding: '0 0.625rem',

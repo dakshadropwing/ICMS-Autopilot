@@ -39,7 +39,7 @@ export default function PickupOpsPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [updatingAwb, setUpdatingAwb] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   if (user && !ALLOWED_ROLES.includes(user.role)) {
     return (
@@ -68,10 +68,12 @@ export default function PickupOpsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchShipments(); }, [token]);
 
-  const handleUpdateStatus = async (awb: string, newStatus: string) => {
-    setUpdatingAwb(awb);
+  const handleUpdateStatus = async (shipmentId: number, newStatus: string) => {
+    setUpdatingId(shipmentId);
     try {
-      await fetch(`${getApiBaseUrl()}/api/shipments/${awb}/status`, {
+      // The backend route is PATCH /shipments/{shipment_id}/status keyed on
+      // the numeric id — not the AWB string, which the endpoint can't parse.
+      const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/status`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -79,9 +81,16 @@ export default function PickupOpsPage() {
         },
         body: JSON.stringify({ status: newStatus, location: 'Operations Hub' }),
       });
-      setShipments(prev => prev.map(s => s.awb_number === awb ? { ...s, status: newStatus } : s));
+      if (!res.ok) {
+        let detail = `Update failed (${res.status})`;
+        try { detail = (await res.json())?.detail || detail; } catch { /* ignore */ }
+        throw new Error(detail);
+      }
+      setShipments(prev => prev.map(s => s.id === shipmentId ? { ...s, status: newStatus } : s));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Could not update shipment status.');
     } finally {
-      setUpdatingAwb(null);
+      setUpdatingId(null);
     }
   };
 
@@ -206,10 +215,10 @@ export default function PickupOpsPage() {
                     </div>
                   </div>
                   {s.status !== 'picked_up' && (
-                    <button onClick={() => handleUpdateStatus(s.awb_number, 'picked_up')}
-                      disabled={updatingAwb === s.awb_number}
+                    <button onClick={() => handleUpdateStatus(s.id, 'picked_up')}
+                      disabled={updatingId === s.id}
                       className="mt-4 w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
-                      {updatingAwb === s.awb_number
+                      {updatingId === s.id
                         ? <RefreshCw size={13} className="animate-spin" />
                         : <CheckCircle2 size={13} />}
                       Mark Picked Up
@@ -259,7 +268,7 @@ export default function PickupOpsPage() {
                       }`}>{s.status.replace('_', ' ')}</span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <select value={s.status} onChange={e => handleUpdateStatus(s.awb_number, e.target.value)}
+                      <select value={s.status} onChange={e => handleUpdateStatus(s.id, e.target.value)}
                         className="px-2 py-1 border border-gray-300 rounded-lg text-[11px] font-medium bg-white focus:ring-1 focus:ring-emerald-500">
                         <option value="booked">Booked</option>
                         <option value="pickup_assigned">Pickup Assigned</option>
