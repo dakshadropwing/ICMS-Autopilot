@@ -149,7 +149,7 @@ export default function NavbarClient() {
               {/* Book Now CTA — desktop */}
               <Link
                 href="/book"
-                className="hidden md:inline-flex items-center gap-1.5 bg-[var(--brand-blue,#2C6E35)] hover:bg-[var(--brand-blue-dark,#1A4A22)] text-[var(--brand-blue-text,#ffffff)] text-sm font-bold px-5 py-2.5 rounded-xl transition-all duration-200 shadow-md hover:shadow-lg hover:-translate-y-0.5 whitespace-nowrap active:scale-95"
+                className="book-now-btn hidden md:inline-flex items-center gap-1.5 text-sm font-bold px-5 py-2.5 rounded-xl transition-all duration-200 shadow-md hover:shadow-lg hover:-translate-y-0.5 whitespace-nowrap active:scale-95"
               >
                 <Package size={15} strokeWidth={2.2} />
                 Book Now
@@ -252,7 +252,7 @@ export default function NavbarClient() {
                 <Link
                   href="/book"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-center gap-2 w-full bg-[var(--brand-blue,#2C6E35)] hover:bg-[var(--brand-blue-dark,#1A4A22)] text-[var(--brand-blue-text,#ffffff)] font-bold py-3 rounded-xl text-sm transition-all duration-200 shadow-sm active:scale-[0.98]"
+                  className="book-now-btn flex items-center justify-center gap-2 w-full font-bold py-3 rounded-xl text-sm transition-all duration-200 shadow-sm active:scale-[0.98]"
                 >
                   <Package size={15} strokeWidth={2.2} />
                   Book Now

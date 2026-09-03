@@ -40,11 +40,13 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
   useEffect(() => {
     const fetchConfig = async () => {
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/tenant/public/config`);
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        const res = await fetch(`${apiUrl}/api/tenant/public/config`);
+
         if (res.ok) {
           const data = await res.json();
           setConfig(data);
-          
+
           // Apply dynamic branding variables to the document
           if (data.branding?.primary_color) {
             const primary = data.branding.primary_color;
@@ -66,6 +68,7 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
                             + 0.587 * parseInt(h.slice(2,4),16)/255
                             + 0.114 * parseInt(h.slice(4,6),16)/255;
             document.documentElement.style.setProperty('--brand-blue-text', luminance > 0.55 ? '#0F2B13' : '#ffffff');
+            console.log(`[TenantConfig] Applied branding: primary=${primary}, text=${luminance > 0.55 ? '#0F2B13' : '#ffffff'}`);
           }
           if (data.branding?.theme_css) {
             const style = document.createElement('style');
@@ -84,9 +87,11 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
           if (data.branding?.white_label_portal_name) {
             document.title = data.branding.white_label_portal_name;
           }
+        } else {
+          console.warn(`[TenantConfig] API returned ${res.status} - using default branding`);
         }
       } catch (error) {
-        console.error('Failed to fetch public tenant config:', error);
+        console.warn('Failed to fetch public tenant config - using default branding:', error);
       } finally {
         setLoading(false);
       }

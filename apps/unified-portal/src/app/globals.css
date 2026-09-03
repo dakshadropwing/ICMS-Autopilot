@@ -21,6 +21,11 @@
   --brand-light:        #e1fee7;   /* tint background */
   --brand-accent:       #16ed06;   /* bright accent */
 
+  /* Tenant Branding (set by TenantConfigContext, fallback to default brand colors) */
+  --brand-blue:         #2C6E35;   /* primary button color */
+  --brand-blue-dark:    #1A4A22;   /* button hover/active state */
+  --brand-blue-text:    #ffffff;   /* button text color (auto-adjusted for contrast) */
+
   /* Surface */
   --bg-page:            #eaf5eb;
   --bg-secondary:       #F2F6F2;
@@ -131,6 +136,16 @@ h1, h2, h3, h4, h5, h6 {
   gap: 0.4rem;
 }
 .btn-primary:hover { background-color: var(--brand-dark); }
+
+/* ── Book Now Button (tenant-branded, adaptive contrast) ─────────────────── */
+.book-now-btn {
+  background-color: var(--brand-blue);
+  color: var(--brand-blue-text);
+  transition: background-color var(--transition-base);
+}
+.book-now-btn:hover {
+  background-color: var(--brand-blue-dark);
+}
 
 .btn-outline {
   background-color: #fff;
