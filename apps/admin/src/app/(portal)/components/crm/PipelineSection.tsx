@@ -83,7 +83,7 @@ export default function PipelineSection() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <RefreshCw className="animate-spin text-[#2C6E35]" size={32} />
+        <RefreshCw className="animate-spin text-[#1d4ed8]" size={32} />
         <span className="ml-3 text-gray-600 font-medium">Loading Kanban Pipeline...</span>
       </div>
     );
@@ -92,7 +92,7 @@ export default function PipelineSection() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+      <div className="flex items-center justify-between bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
         <div>
           <h2 className="text-xl font-bold text-[#171A17]">Sales Pipeline (Kanban)</h2>
           <p className="text-xs text-gray-500 mt-0.5">Track deal momentum across 8 sales qualification stages.</p>
@@ -107,7 +107,7 @@ export default function PipelineSection() {
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl flex items-center justify-between">
+        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
           <span className="text-sm">{error}</span>
           <button onClick={loadPipeline} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold">
             Retry
@@ -125,7 +125,7 @@ export default function PipelineSection() {
           return (
             <div
               key={stageName}
-              className={`min-w-[280px] max-w-[280px] flex-shrink-0 flex flex-col rounded-3xl border p-4 shadow-sm ${
+              className={`min-w-[280px] max-w-[280px] flex-shrink-0 flex flex-col rounded-xl border p-4 shadow-sm ${
                 isWon ? 'bg-emerald-50/40 border-emerald-200' :
                 isLost ? 'bg-red-50/40 border-red-200' :
                 'bg-gray-50/80 border-gray-200/80'
@@ -135,7 +135,7 @@ export default function PipelineSection() {
               <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-200/60">
                 <div>
                   <h3 className="text-xs font-bold text-[#171A17] uppercase tracking-wider">{stageName}</h3>
-                  <span className="text-[11px] font-bold text-[#2C6E35]">₹{col.total_value.toLocaleString()}</span>
+                  <span className="text-[11px] font-bold text-[#1d4ed8]">₹{col.total_value.toLocaleString()}</span>
                 </div>
                 <span className="w-6 h-6 rounded-full bg-white text-gray-700 flex items-center justify-center text-xs font-bold shadow-xs border border-gray-200">
                   {col.count}
@@ -148,7 +148,7 @@ export default function PipelineSection() {
                   col.leads.map((lead) => (
                     <div
                       key={lead.id}
-                      className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all space-y-2.5"
+                      className="bg-white p-4 rounded-lg border border-gray-100 shadow-sm hover:shadow-md transition-all space-y-2.5"
                     >
                       <div className="flex justify-between items-start">
                         <div className="font-bold text-sm text-[#171A17] line-clamp-1">{lead.full_name}</div>
@@ -184,7 +184,7 @@ export default function PipelineSection() {
                         <button
                           disabled={stageName === STAGES[STAGES.length - 1]}
                           onClick={() => moveStage(lead.id, stageName, 'next')}
-                          className="p-1 rounded-lg text-gray-400 hover:text-[#2C6E35] hover:bg-[#2C6E35]/10 disabled:opacity-20"
+                          className="p-1 rounded-lg text-gray-400 hover:text-[#1d4ed8] hover:bg-[#1d4ed8]/10 disabled:opacity-20"
                           title="Next stage"
                         >
                           <ChevronRight size={16} />

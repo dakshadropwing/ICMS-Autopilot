@@ -103,14 +103,14 @@ export default function FollowupsSection() {
   return (
     <div className="space-y-6">
       {/* Header & Tabs */}
-      <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#171A17]">Follow-up Reminders</h2>
           <p className="text-xs text-gray-500 mt-0.5">Stay on top of every customer engagement milestone.</p>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex bg-gray-100 p-1 rounded-2xl">
+          <div className="flex bg-gray-100 p-1 rounded-lg">
             {(['all', 'today', 'overdue', 'completed'] as const).map((tab) => (
               <button
                 key={tab}
@@ -126,7 +126,7 @@ export default function FollowupsSection() {
 
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-2xl font-bold text-xs shadow-md transition-all"
+            className="flex items-center space-x-2 px-4 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-lg font-bold text-xs shadow-md transition-all"
           >
             <Plus size={16} />
             <span>Schedule</span>
@@ -135,26 +135,26 @@ export default function FollowupsSection() {
       </div>
 
       {actionError && (
-        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
           <AlertCircle size={14} /> {actionError}
           <button onClick={() => setActionError('')} className="ml-auto text-red-400 hover:text-red-600"><X size={12} /></button>
         </div>
       )}
 
       {/* Follow-ups List */}
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
         {loading ? (
           <div className="p-12 text-center">
-            <RefreshCw className="animate-spin mx-auto text-[#2C6E35]" size={24} />
+            <RefreshCw className="animate-spin mx-auto text-[#1d4ed8]" size={24} />
           </div>
         ) : filtered.length > 0 ? (
           filtered.map((item) => (
             <div key={item.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50/60 transition-colors">
               <div className="flex items-start space-x-4">
-                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center text-white flex-shrink-0 ${
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 ${
                   item.type === 'WhatsApp' ? 'bg-emerald-600' :
                   item.type === 'Email' ? 'bg-blue-600' :
-                  'bg-[#2C6E35]'
+                  'bg-[#1d4ed8]'
                 }`}>
                   {item.type === 'WhatsApp' ? <MessageSquare size={18} /> :
                    item.type === 'Email' ? <Mail size={18} /> :
@@ -208,8 +208,8 @@ export default function FollowupsSection() {
 
       {/* Schedule Follow-up Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl space-y-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="bg-white rounded-xl max-w-md w-full p-8 shadow-2xl space-y-6">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <h3 className="text-xl font-bold text-[#171A17]">Schedule Follow-up</h3>
               <button onClick={() => setShowAddModal(false)} className="text-gray-400 hover:text-gray-600">
@@ -223,7 +223,7 @@ export default function FollowupsSection() {
                 <select
                   value={newForm.lead_id || ''}
                   onChange={(e) => setNewForm({ ...newForm, lead_id: e.target.value ? Number(e.target.value) : undefined })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
                 >
                   <option value="">Select a lead...</option>
                   {leads.map((l) => (
@@ -240,7 +240,7 @@ export default function FollowupsSection() {
                   placeholder="e.g. Call for rate card discount review"
                   value={newForm.title}
                   onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
                 />
               </div>
 
@@ -250,7 +250,7 @@ export default function FollowupsSection() {
                   <select
                     value={newForm.type}
                     onChange={(e) => setNewForm({ ...newForm, type: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
                   >
                     <option value="Call">Call</option>
                     <option value="WhatsApp">WhatsApp</option>
@@ -264,7 +264,7 @@ export default function FollowupsSection() {
                   <select
                     value={newForm.priority}
                     onChange={(e) => setNewForm({ ...newForm, priority: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -282,7 +282,7 @@ export default function FollowupsSection() {
                     required
                     value={newForm.due_date}
                     onChange={(e) => setNewForm({ ...newForm, due_date: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
                   />
                 </div>
                 <div>
@@ -291,7 +291,7 @@ export default function FollowupsSection() {
                     type="time"
                     value={newForm.due_time}
                     onChange={(e) => setNewForm({ ...newForm, due_time: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
                   />
                 </div>
               </div>
@@ -303,7 +303,7 @@ export default function FollowupsSection() {
                   placeholder="Key discussion points..."
                   value={newForm.notes}
                   onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
                 />
               </div>
 
@@ -318,7 +318,7 @@ export default function FollowupsSection() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 py-2.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
                   {submitting ? 'Scheduling...' : 'Schedule'}
                 </button>
