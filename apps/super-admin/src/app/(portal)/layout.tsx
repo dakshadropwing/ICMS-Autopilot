@@ -319,8 +319,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   }, []);
 
   const handleExitImpersonation = useCallback(() => {
+    // Only remove the impersonation key — never remove the super-admin's own JWT
     localStorage.removeItem('icms_impersonating_tenant');
-    localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);
     window.location.href = '/';
   }, []);

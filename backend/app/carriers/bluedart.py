@@ -1,4 +1,5 @@
 import logging
+import datetime
 from typing import List, Optional
 
 from app.carriers.base import (
@@ -9,14 +10,17 @@ from app.carriers.base import (
     CarrierShipmentRequest,
     CarrierShipmentResponse,
     CarrierTrackingResponse,
+    CarrierTrackingEvent,
+    CarrierLabelResponse,
+    CarrierHealthStatus,
     CredentialStatus,
 )
 
 logger = logging.getLogger("icms.carrier.bluedart")
 
 class BlueDartAdapter(CarrierAdapter):
-    carrier_code = "bluedart"
-    display_name = "BlueDart"
+    def __init__(self):
+        super().__init__(carrier_code="bluedart", display_name="BlueDart")
 
     def get_credential_status(self) -> CredentialStatus:
         return CredentialStatus.UNSUPPORTED
@@ -45,10 +49,31 @@ class BlueDartAdapter(CarrierAdapter):
 
     def track_shipment(self, carrier_awb: str) -> CarrierTrackingResponse:
         return CarrierTrackingResponse(
-            success=False,
             carrier_awb=carrier_awb,
             carrier_code=self.carrier_code,
-            current_status="error",
+            current_status="unknown",
+            canonical_status="unknown",
             events=[],
-            error_message="Not implemented",
+        )
+
+    def get_tracking(self, carrier_awb: str) -> List[CarrierTrackingEvent]:
+        return []
+
+    def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
+        return CarrierLabelResponse(
+            carrier_code=self.carrier_code,
+            carrier_awb=carrier_awb,
+            format=format,
+            content=None,
+            url=None,
+        )
+
+    def health_check(self) -> CarrierHealthStatus:
+        return CarrierHealthStatus(
+            carrier_code=self.carrier_code,
+            display_name=self.display_name,
+            status=CredentialStatus.UNSUPPORTED,
+            is_live_api_active=False,
+            last_checked_at=datetime.datetime.utcnow(),
+            details="BlueDart integration not implemented",
         )

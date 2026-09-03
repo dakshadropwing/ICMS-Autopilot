@@ -142,7 +142,7 @@ function ReceiptContent() {
                 <span className="font-bold text-lg">UniEx Courier</span>
               </div>
               <div className="text-white/60 text-xs">UniEx International Courier & Freight Services</div>
-              <div className="text-white/60 text-xs mt-0.5">GSTIN: TA-1234567890 | uniexam@gmail.com</div>
+              <div className="text-white/60 text-xs mt-0.5">GSTIN: 33AADCU0475Q1ZP | uniexam@gmail.com</div>
             </div>
             <div className="text-right">
               <div className="text-xs text-white/60 uppercase tracking-wider mb-1">Tax Invoice</div>

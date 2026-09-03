@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
@@ -15,11 +14,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={inter.variable}>
       <body>
-        <TenantConfigProvider>
-          <AuthProvider>
-            {children}
-          </AuthProvider>
-        </TenantConfigProvider>
+        {/* Note: TenantConfigProvider is intentionally absent here.
+            The super-admin app operates in a platform-wide context
+            and has no tenant domain to resolve. */}
+        <AuthProvider>
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

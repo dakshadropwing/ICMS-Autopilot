@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, Suspense, useEffect, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, Check } from 'lucide-react';
+import { Loader2, Check, RefreshCw } from 'lucide-react';
+import { getApiBaseUrl } from '@/lib/api';
 
 const PACKAGING_OPTIONS = [
   { label: 'No packaging', extra: 0 },
@@ -22,12 +23,24 @@ const DELIVERY_WINDOW_OPTIONS = [
   { label: 'By 9:00', extra: 3000 },
 ];
 
-const COURIER_OPTIONS = [
+// Fallback static options used when backend quote fails
+const COURIER_FALLBACK = [
   { badge: 'BEST SAVE', badgeColor: '#2C6E35', name: 'UPS Worldwide', provider: 'UPS', days: '5-7 days', multiplier: 0.85 },
-  { badge: '4-STARS', badgeColor: '#f59e0b', name: 'DHL Express', provider: 'DHL', days: '2-3 days', multiplier: 1.15, recommended: true },
-  { badge: '4.5 DAYS', badgeColor: '#6366f1', name: 'FedEx International', provider: 'FEDEX', days: '3-5 days', multiplier: 1.1 },
+  { badge: 'POPULAR', badgeColor: '#f59e0b', name: 'DHL Express', provider: 'DHL', days: '2-3 days', multiplier: 1.15, recommended: true },
+  { badge: 'RELIABLE', badgeColor: '#6366f1', name: 'FedEx International', provider: 'FEDEX', days: '3-5 days', multiplier: 1.1 },
   { badge: 'PREMIUM', badgeColor: '#6b7280', name: 'On-Board Courier', provider: 'OBC', days: '1-2 days', contact: true },
 ];
+
+interface CourierOption {
+  badge: string;
+  badgeColor: string;
+  name: string;
+  provider: string;
+  days: string;
+  total: number;
+  recommended?: boolean;
+  contact?: boolean;
+}
 
 function CustomiseContent() {
   const params = useSearchParams();
@@ -36,7 +49,6 @@ function CustomiseContent() {
   const planParam = params.get('plan') ?? 'Standard';
   const countryParam = params.get('country') ?? 'United States';
   const weightParam = parseFloat(params.get('weight') ?? '2.5');
-  const totalParam = parseFloat(params.get('total') ?? '4260');
   const courierParam = params.get('courier') ?? 'DHL Express';
   const daysParam = params.get('days') ?? '3-5 Business Days';
 
@@ -46,17 +58,67 @@ function CustomiseContent() {
   const [deliveryWindow, setDeliveryWindow] = useState(0);
   const [pincode, setPincode] = useState('');
   const [selectedCourier, setSelectedCourier] = useState(1); // DHL by default
+  const [courierOptions, setCourierOptions] = useState<CourierOption[]>([]);
+  const [quoteFetching, setQuoteFetching] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
 
-  const baseTotal = totalParam;
   const packagingExtra = PACKAGING_OPTIONS[packaging].extra;
   const insuranceExtra = INSURANCE_OPTIONS[insurance].extra;
   const windowExtra = DELIVERY_WINDOW_OPTIONS[deliveryWindow].extra;
-  const adjustedTotal = baseTotal * (weight / weightParam) + packagingExtra + insuranceExtra + windowExtra;
+  const addOnExtra = packagingExtra + insuranceExtra + windowExtra;
 
   const chargeableWeight = (weight * 0.95).toFixed(1);
 
-  const selectedC = COURIER_OPTIONS[selectedCourier];
-  const courierTotal = adjustedTotal * (selectedC.multiplier ?? 1);
+  // Fetch real quotes from backend
+  const fetchQuotes = useCallback(async (w: number, country: string) => {
+    setQuoteFetching(true);
+    setQuoteError('');
+    try {
+      const BASE = getApiBaseUrl();
+      const res = await fetch(`${BASE}/api/pricing/calculate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ destination_country: country, actual_weight: w }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const badgeMap: Record<string, string> = { DHL: '2-3 days', FedEx: '3-5 days', UPS: '5-7 days', Aramex: '4-6 days', Skynet: '3-5 days' };
+      const badgeColors: Record<string, string> = { DHL: '#f59e0b', FedEx: '#6366f1', UPS: '#2C6E35', Aramex: '#ef4444', Skynet: '#8b5cf6' };
+      // Map API courier options to display format
+      const opts: CourierOption[] = (data.options ?? []).map((opt: {courier_name: string; service_name: string; total: number; estimated_days: string}, i: number) => ({
+        badge: i === 0 ? 'BEST SAVE' : opt.courier_name.toUpperCase().slice(0, 7),
+        badgeColor: badgeColors[opt.courier_name] ?? '#6b7280',
+        name: `${opt.courier_name} ${opt.service_name}`,
+        provider: opt.courier_name,
+        days: opt.estimated_days,
+        total: Math.round(opt.total),
+        recommended: opt.courier_name === 'DHL',
+      }));
+      // Always append OBC as the premium contact-only option
+      opts.push({ badge: 'PREMIUM', badgeColor: '#6b7280', name: 'On-Board Courier', provider: 'OBC', days: '1-2 days', total: 0, contact: true });
+      setCourierOptions(opts);
+      setSelectedCourier(Math.max(0, opts.findIndex(o => o.recommended)));
+    } catch (err) {
+      setQuoteError('Live rates unavailable — showing estimated prices.');
+      // Fall back to static options with params-derived base price
+      const fallbackBase = parseFloat(params.get('total') ?? '4260');
+      setCourierOptions(COURIER_FALLBACK.map(c => ({
+        ...c,
+        total: c.contact ? 0 : Math.round(fallbackBase * (c.multiplier ?? 1)),
+      })));
+    } finally {
+      setQuoteFetching(false);
+    }
+  }, [params]);
+
+  // Fetch on mount and when weight changes (debounced)
+  useEffect(() => {
+    const timer = setTimeout(() => fetchQuotes(weight, countryParam), 400);
+    return () => clearTimeout(timer);
+  }, [weight, countryParam, fetchQuotes]);
+
+  const selectedC = courierOptions[selectedCourier] ?? { name: courierParam, days: daysParam, total: 0 };
+  const courierTotal = (selectedC.total ?? 0) + addOnExtra;
 
   return (
     <div className="min-h-screen bg-white pb-20">
@@ -178,11 +240,23 @@ function CustomiseContent() {
               {/* Selected total */}
               <div className="mb-4">
                 <p className="text-xs text-gray-400 uppercase font-bold tracking-widest mb-1">Worldwide</p>
-                <p className="text-3xl font-bold text-gray-900">
-                  ₹{Math.round(selectedC.contact ? 0 : courierTotal).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                  {selectedC.contact && <span className="text-base font-normal text-gray-500">Contact for price</span>}
-                </p>
-                <p className="text-xs text-gray-500 mt-1">{selectedC.name} · {selectedC.days}</p>
+                {quoteFetching ? (
+                  <div className="flex items-center gap-2">
+                    <RefreshCw size={18} className="animate-spin text-[#2C6E35]" />
+                    <span className="text-sm text-gray-500">Fetching live rates…</span>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-3xl font-bold text-gray-900">
+                      {selectedC.contact
+                        ? <span className="text-base font-normal text-gray-500">Contact for price</span>
+                        : <>₹{Math.round(courierTotal).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</>
+                      }
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">{selectedC.name} · {selectedC.days}</p>
+                  </>
+                )}
+                {quoteError && <p className="text-xs text-amber-600 mt-1">{quoteError}</p>}
               </div>
 
               <p className="text-sm font-bold text-gray-700 mb-3">
@@ -191,7 +265,13 @@ function CustomiseContent() {
 
               {/* Courier cards */}
               <div className="space-y-2">
-                {COURIER_OPTIONS.map((c, i) => (
+                {quoteFetching ? (
+                  <div className="space-y-2">
+                    {[1, 2, 3].map(n => (
+                      <div key={n} className="h-14 bg-gray-100 rounded-xl animate-pulse" />
+                    ))}
+                  </div>
+                ) : courierOptions.map((c, i) => (
                   <button
                     key={c.name}
                     onClick={() => !c.contact && setSelectedCourier(i)}
@@ -218,7 +298,7 @@ function CustomiseContent() {
                       {c.contact
                         ? <span className="text-sm text-gray-500 font-medium">Contact</span>
                         : <span className="text-sm font-bold text-gray-900">
-                            ₹{Math.round(adjustedTotal * (c.multiplier ?? 1)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                            ₹{Math.round((c.total ?? 0) + addOnExtra).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                           </span>
                       }
                     </div>
@@ -229,10 +309,10 @@ function CustomiseContent() {
               {/* Next button */}
               <div className="mt-6">
                 <button
+                  disabled={quoteFetching || !selectedC.name}
                   onClick={() => {
-                    const c = COURIER_OPTIONS[selectedCourier];
-                    const total = Math.round(adjustedTotal * (c.multiplier ?? 1));
-                    router.push(`/book?plan=${planParam}&courier=${encodeURIComponent(c.name)}&service=${encodeURIComponent(c.name)}&country=${encodeURIComponent(countryParam)}&weight=${weight}&total=${total}&days=${encodeURIComponent(c.days)}`);
+                    const total = Math.round(courierTotal);
+                    router.push(`/book?plan=${planParam}&courier=${encodeURIComponent(selectedC.name)}&service=${encodeURIComponent(selectedC.name)}&country=${encodeURIComponent(countryParam)}&weight=${weight}&total=${total}&days=${encodeURIComponent(selectedC.days)}`);
                   }}
                   className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-md"
                 >

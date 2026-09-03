@@ -31,7 +31,7 @@ const FAQ = [
   { q: 'Are these live rates or estimates?', a: 'Live rates pulled from the courier\'s pricing API the moment you calculate. What you see is what you pay (subject to final weight verification at pickup).' },
   { q: 'What is volumetric weight?', a: 'Couriers charge based on whichever is greater — actual weight or volumetric weight (L×W×H cm ÷ 5000). Enter dimensions to see the exact chargeable weight.' },
   { q: 'Is GST included?', a: 'Yes. All prices shown are all-inclusive: base rate + fuel surcharge + 18% GST. No surprises at checkout.' },
-  { q: 'How do I pay?', a: 'After booking, our team will collect payment at pickup or via bank transfer. Online payment integration is coming soon.' },
+  { q: 'How do I pay?', a: 'We accept online payment via Razorpay (credit/debit cards, UPI, net banking) as well as cash on pickup. After booking, a secure payment link is sent to your registered mobile and email.' },
 ];
 
 // ─── Shared Styles ────────────────────────────────────────────────────────

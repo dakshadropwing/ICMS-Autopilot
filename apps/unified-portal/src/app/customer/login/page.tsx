@@ -13,7 +13,7 @@ export default function CustomerLoginPage() {
   const { login, user } = useAuth();
   const router = useRouter();
 
-  const [form, setForm] = useState({ email: 'jebakumar45@gmail.com', password: '' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 

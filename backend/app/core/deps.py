@@ -4,6 +4,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.core.security import decode_access_token
+from app.core.config import settings
 from app.models.user import User
 
 security = HTTPBearer(auto_error=False)
@@ -134,7 +135,13 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
         if tenant_domain:
             return tenant_domain.tenant_id
 
-    # Do NOT silently default to tenant 1. Return None so caller can decide behavior.
-    # For development, localhost may be mapped to a dev tenant or handled specially.
+    # In development mode, fall back to DEFAULT_TENANT_ID so localhost
+    # requests can resolve tenant branding without DB domain entries.
+    if settings.ENV in ("development", "dev"):
+        default_id = getattr(settings, "DEFAULT_TENANT_ID", None)
+        if default_id:
+            return int(default_id)
+
+    # Do NOT silently default to tenant 1 in production. Return None so caller can decide behavior.
     return None
 

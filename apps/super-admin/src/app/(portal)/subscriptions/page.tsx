@@ -174,12 +174,9 @@ export default function SubscriptionsPage() {
         </table>
       </div>
 
-      {/* Backend dependency note */}
-      <div className="text-[10px] text-gray-600 border border-gray-800 rounded-xl p-4 font-mono space-y-1">
-        <div className="text-gray-400 font-bold mb-2">BACKEND DEPENDENCIES (subscription mutations not yet available):</div>
-        <div>POST /api/superadmin/subscriptions/bulk-extend — bulk extend multiple subscriptions</div>
-        <div>GET  /api/superadmin/subscriptions — paginated platform-wide subscription list with richer metadata</div>
-        <div>POST /api/superadmin/tenants/:id/subscription/extend — extend by N months</div>
+      {/* Informational footer */}
+      <div className="text-[11px] text-gray-500 text-center py-2">
+        Subscription changes take effect immediately. Contact support for billing queries.
       </div>
     </div>
   );

@@ -101,7 +101,9 @@ export default function TenantsPage() {
     if (!confirm('Start impersonation session for this tenant?')) return;
     try {
       const res = await superadminApi.impersonateTenant(tenantId);
-      window.location.href = `/admin?imp=${res.exchange_code}`;
+      // Redirect to admin app using the env-configured URL (falls back to same-origin /admin)
+      const adminBase = process.env.NEXT_PUBLIC_ADMIN_APP_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3001` : 'http://localhost:3001');
+      window.location.href = `${adminBase}?imp=${res.exchange_code}`;
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Impersonation failed');
     }
