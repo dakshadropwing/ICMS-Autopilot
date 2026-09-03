@@ -211,6 +211,84 @@ def assign_pickup(
     return out
 
 
+class AssignDeliveryIn(BaseModel):
+    rider_id: Optional[int] = None
+    executive_name: Optional[str] = None
+    notes: Optional[str] = None
+
+
+# Statuses from which a delivery assignment makes sense.
+_ASSIGNABLE_FOR_DELIVERY = {
+    "customs_cleared", "in_transit", "arrived_destination",
+    "out_for_delivery", "ndr",
+}
+
+
+@router.patch("/shipments/{shipment_id}/assign-delivery", response_model=ShipmentAdminOut)
+def assign_delivery(
+    shipment_id: int,
+    body: AssignDeliveryIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Assign a delivery executive and transition the shipment to out_for_delivery."""
+    shipment = db.query(Shipment).filter(
+        Shipment.id == shipment_id,
+        Shipment.tenant_id == tenant_id,
+    ).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    if shipment.status not in _ASSIGNABLE_FOR_DELIVERY:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Cannot assign delivery: shipment is in '{shipment.status}'. "
+                f"Expected one of: {', '.join(sorted(_ASSIGNABLE_FOR_DELIVERY))}."
+            ),
+        )
+
+    rider_user = None
+    if body.rider_id:
+        rider_user = db.query(User).filter(User.id == body.rider_id).first()
+        if not rider_user:
+            raise HTTPException(status_code=404, detail=f"Rider with ID {body.rider_id} not found.")
+        shipment.assigned_rider_id = rider_user.id
+        shipment.assigned_at = datetime.datetime.utcnow()
+
+    exec_name = (
+        (rider_user.full_name or rider_user.email)
+        if rider_user
+        else (body.executive_name or "Delivery Executive")
+    )
+
+    shipment.status = "out_for_delivery"
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    note_text = f"Delivery assigned to {exec_name}"
+    if body.notes:
+        note_text += f". Notes: {body.notes}"
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="out_for_delivery",
+        title="Delivery Executive Assigned",
+        source="Operations",
+        location=shipment.receiver_city or "Destination",
+        description=note_text,
+        timestamp=datetime.datetime.utcnow(),
+    ))
+    db.commit()
+    db.refresh(shipment)
+
+    out = ShipmentAdminOut.model_validate(shipment)
+    if shipment.customer:
+        out.user_email = shipment.customer.email
+    if shipment.assigned_rider:
+        out.assigned_rider_name = shipment.assigned_rider.full_name or shipment.assigned_rider.email
+    return out
+
 
 # ---------------------------------------------------------------------------
 # Stats (legacy)

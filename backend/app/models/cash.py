@@ -49,6 +49,11 @@ class CashTransaction(Base):
     collected_at = Column(DateTime, default=datetime.datetime.utcnow,
                           nullable=False, index=True)
 
+    # --- Cash handover to hub manager -----------------------------------
+    is_handed_over = Column(Boolean, default=False, nullable=False, index=True)
+    handed_over_at = Column(DateTime, nullable=True)
+    handed_over_to_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+
     # --- Daily reconciliation -------------------------------------------
     is_reconciled = Column(Boolean, default=False, nullable=False, index=True)
     reconciled_at = Column(DateTime, nullable=True)
@@ -60,6 +65,7 @@ class CashTransaction(Base):
     shipment = relationship("Shipment", back_populates="cash_transactions")
     customer = relationship("User", foreign_keys=[customer_id])
     collector = relationship("User", foreign_keys=[collector_id])
+    handed_over_to = relationship("User", foreign_keys=[handed_over_to_id])
     reconciled_by = relationship("User", foreign_keys=[reconciled_by_id])
 
 

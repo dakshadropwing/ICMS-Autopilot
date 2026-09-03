@@ -181,6 +181,9 @@ class CashTxnOut(BaseModel):
     receipt_number: Optional[str] = None
     remarks: Optional[str] = None
     is_otp_verified: bool
+    is_handed_over: bool = False
+    handed_over_at: Optional[datetime.datetime] = None
+    handed_over_to_id: Optional[int] = None
     is_reconciled: bool
     collected_at: datetime.datetime
 
@@ -323,7 +326,7 @@ def issue_delivery_otp(
     # Returning it to the field executive would defeat the security purpose of the OTP.
     try:
         notification_service.send_cash_otp_notification(
-            phone=shipment.sender_phone,
+            phone=shipment.receiver_phone or shipment.sender_phone,
             otp_code=code,
             booking_number=shipment.booking_number,
             amount=shipment.total_price or 0.0,
@@ -888,6 +891,7 @@ def handover_cash(
         db=db,
         collector_id=current_user.id,
         transaction_ids=body.transaction_ids,
+        hub_manager_id=body.hub_manager_id,
         hub_manager_name=hub_manager_name,
         note=body.note,
     )

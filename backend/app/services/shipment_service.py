@@ -468,6 +468,10 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
 
     booked_weight = shipment.chargeable_weight or shipment.actual_weight or 0.0
 
+    # Preserve original booked weight on first measurement only
+    if shipment.booked_chargeable_weight is None:
+        shipment.booked_chargeable_weight = booked_weight
+
     shipment.actual_weight = data.actual_weight
 
     computed_volumetric = data.volumetric_weight
@@ -501,6 +505,12 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
 
     shipment.chargeable_weight = chargeable
     now = data.measured_at or datetime.datetime.utcnow()
+
+    # Record the doorstep-measured values separately so both booked and measured
+    # weights remain available for audits and the run-sheet card.
+    shipment.measured_actual_weight = data.actual_weight
+    shipment.measured_chargeable_weight = chargeable
+    shipment.measured_at = now
 
     # Mismatch detection (threshold: 10%)
     if booked_weight > 0 and (chargeable > booked_weight * 1.10):
@@ -569,10 +579,10 @@ VALID_TRANSITIONS = {
     "booked": {"pickup_assigned", "picked_up", "cancelled"},
     "pending": {"pickup_assigned", "picked_up", "cancelled", "booked", "confirmed"},
     "confirmed": {"pickup_assigned", "picked_up", "cancelled"},
-    "pickup_assigned": {"picked_up", "pickup_assigned", "ndr", "on_hold", "cancelled"},
-    "picked_up": {"received_hub", "on_hold", "ndr", "cancelled"},
+    "pickup_assigned": {"picked_up", "pickup_assigned", "weight_verified", "ndr", "on_hold", "cancelled"},
+    "picked_up": {"received_hub", "weight_verified", "on_hold", "ndr", "cancelled"},
     "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
-    "weight_verified": {"awb_generated", "vendor_allocated", "on_hold", "cancelled"},
+    "weight_verified": {"received_hub", "awb_generated", "vendor_allocated", "on_hold", "cancelled"},
     "awb_generated": {"vendor_allocated", "dispatched", "on_hold", "cancelled"},
     "vendor_allocated": {"dispatched", "in_transit", "on_hold", "cancelled"},
     "manifested": {"dispatched", "in_transit", "on_hold", "cancelled"},
