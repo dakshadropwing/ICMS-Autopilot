@@ -160,6 +160,10 @@ jobs:
             sudo docker compose run --rm backend \
               sh -c "alembic upgrade head"
 
+            echo "=== Seeding production tenant-domain mappings ==="
+            sudo docker compose run --rm backend \
+              sh -c "python seed_tenant_domains.py"
+
             echo "=== Rebuilding and restarting containers ==="
             sudo docker compose up -d --build --remove-orphans
 

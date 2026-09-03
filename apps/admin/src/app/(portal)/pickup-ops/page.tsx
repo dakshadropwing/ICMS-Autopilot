@@ -18,7 +18,7 @@ import { useAuth } from '@/contexts/AuthContext';
 
 interface ShipmentItem {
   id: number;
-  awb_number: string;
+  awb_number: string | null;
   sender_name: string;
   sender_phone?: string;
   origin_city: string;
@@ -89,7 +89,7 @@ export default function PickupOpsPage() {
 
   const filteredShipments = shipments.filter(s => {
     const matchesSearch =
-      s.awb_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (s.awb_number ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.sender_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.destination_country.toLowerCase().includes(searchQuery.toLowerCase());
     return statusFilter === 'all' ? matchesSearch : matchesSearch && s.status === statusFilter;
