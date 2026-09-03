@@ -38,6 +38,19 @@ router = APIRouter(prefix="/shipments", tags=["shipments"])
 
 ADMIN_OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
 
+# AWB assignment and manual tracking-event injection are admin/ops-grade
+# actions — a pickup executive's job is scoped to completing a pickup via
+# the OTP-gated /shipments/{id}/complete-pickup endpoint (fulfilment.py),
+# not to allocating carrier AWB numbers or writing arbitrary tracking
+# history. `driver` is left in place; only `pickup_executive` is narrowed.
+AWB_TRACKING_ROLES = tuple(r for r in ADMIN_OPS_ROLES if r != "pickup_executive")
+
+# A pickup executive may use the generic status endpoint for exactly one
+# purpose — marking a shipment picked up — everything else (delivered,
+# on_hold, cancelled, stage-skipping, etc.) is admin/ops-only. See the
+# in-function check in update_shipment_status below.
+FIELD_ALLOWED_STATUS_TARGETS = {"picked_up"}
+
 STATUS_INFO = {
     "booked": ("Booking Confirmed", "Shipment booked successfully. Awaiting pickup."),
     "pickup_assigned": ("Pickup Assigned", "Pickup executive assigned to collect package."),
@@ -195,6 +208,14 @@ def update_shipment_status(
     # Extract string status value and validate transition
     raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
     status_str = validate_status_transition(shipment.status, raw_status)
+
+    if current_user.role == "pickup_executive" and status_str not in FIELD_ALLOWED_STATUS_TARGETS:
+        raise HTTPException(
+            status_code=403,
+            detail="Pickup executives may only mark a shipment as picked up here. "
+                   "Use the pickup-completion flow for OTP/cash verification.",
+        )
+
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
@@ -264,7 +285,7 @@ def add_tracking_event(
     shipment_id: int,
     body: TrackingEventCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
     tenant_id: int = Depends(get_tenant_id),
 ):
@@ -327,7 +348,7 @@ def update_awb(
     shipment_id: int,
     body: AWBUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*ADMIN_OPS_ROLES)),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Set or auto-generate the AWB number for a shipment.
