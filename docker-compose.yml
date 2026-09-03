@@ -1,20 +1,35 @@
 # ─────────────────────────────────────────────────────────────────────────────
-#  UniEx — Docker Compose (production)
+#  UniEx — Docker Compose (production — self-hosted, no AWS)
 #
 #  Services:
-#    backend      → port 8000   (FastAPI)
-#    portal       → port 3000   (Main customer portal + public site)
-#    admin        → port 3001   (Tenant admin panel)
-#    super-admin  → port 3002   (Platform / white-label console)
+#    postgres     → internal only  (PostgreSQL 16)
+#    backend      → port 8000      (FastAPI)
+#    portal       → port 3000      (Main customer portal + public site)
+#    admin        → port 3001      (Tenant admin panel)
+#    super-admin  → port 3002      (Platform / white-label console)
 #
-#  All three Next.js apps build from the monorepo root so that @uniex/*
-#  workspace packages are available at build time.
-#
-#  NEXT_PUBLIC_* vars are baked into the JS bundle — update them here and
-#  rebuild to change URLs.
+#  Run:  docker compose up -d --build
 # ─────────────────────────────────────────────────────────────────────────────
 
 services:
+
+  # ── PostgreSQL database ─────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: uniex_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: uniex
+      POSTGRES_USER: uniex
+      POSTGRES_PASSWORD: uniex_pass
+    volumes:
+      - uniex_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uniex -d uniex"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   # ── FastAPI backend ─────────────────────────────────────────────────────────
   backend:
@@ -25,16 +40,23 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://uniex:uniex_pass@postgres:5432/uniex
+      ENV: production
+      ALLOW_SQLITE_FALLBACK: "false"
     volumes:
       - uniex_uploads:/app/uploads
     ports:
       - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 20s
+      start_period: 30s
 
   # ── Main customer portal (port 3000) ────────────────────────────────────────
   portal:
@@ -81,7 +103,6 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
         NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
-        # Admin app URL — used by impersonation redirect in tenants page
         NEXT_PUBLIC_ADMIN_APP_URL: https://adminuniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
         NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
@@ -96,5 +117,7 @@ services:
         condition: service_healthy
 
 volumes:
+  uniex_pgdata:
+    driver: local
   uniex_uploads:
     driver: local
