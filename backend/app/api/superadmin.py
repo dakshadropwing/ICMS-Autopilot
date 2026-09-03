@@ -15,6 +15,7 @@ from app.schemas.superadmin import (
     ExpiringTenantOut, AIReminderRequest, AIReminderResponse
 )
 from app.services import superadmin_service
+import app.schemas.superadmin as schemas
 
 router = APIRouter(prefix="/superadmin", tags=["Super Admin Platform"])
 
@@ -279,3 +280,226 @@ def impersonate_tenant(
         superadmin_user=superadmin,
         db=db,
     )
+
+
+# ─── Tenant Users ───────────────────────────────────────────────────────────
+
+@router.get("/tenants/{tenant_id}/users", response_model=List[schemas.TenantUserOut])
+def list_tenant_users(
+    tenant_id: int,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.list_tenant_users(tenant_id=tenant_id, db=db)
+
+
+@router.post("/tenants/{tenant_id}/users", status_code=status.HTTP_201_CREATED)
+def invite_tenant_user(
+    tenant_id: int,
+    user_in: schemas.TenantUserInvite,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.invite_tenant_user(
+        tenant_id=tenant_id, user_in=user_in, admin_user=superadmin, db=db
+    )
+
+
+@router.patch("/tenants/{tenant_id}/users/{user_id}")
+def update_tenant_user(
+    tenant_id: int,
+    user_id: int,
+    user_in: schemas.TenantUserUpdate,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.update_tenant_user(
+        tenant_id=tenant_id, user_id=user_id, user_in=user_in, admin_user=superadmin, db=db
+    )
+
+
+@router.delete("/tenants/{tenant_id}/users/{user_id}")
+def deactivate_tenant_user(
+    tenant_id: int,
+    user_id: int,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.deactivate_tenant_user(
+        tenant_id=tenant_id, user_id=user_id, admin_user=superadmin, db=db
+    )
+
+
+# ─── Subscription lifecycle ──────────────────────────────────────────────────
+
+@router.post("/tenants/{tenant_id}/subscription/extend")
+def extend_subscription(
+    tenant_id: int,
+    extend_in: schemas.SubscriptionExtend,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.extend_subscription(
+        tenant_id=tenant_id, extend_in=extend_in, admin_user=superadmin, db=db
+    )
+
+
+@router.post("/tenants/{tenant_id}/subscription/change-plan")
+def change_subscription_plan(
+    tenant_id: int,
+    change_in: schemas.SubscriptionChangePlan,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.change_subscription_plan(
+        tenant_id=tenant_id, change_in=change_in, admin_user=superadmin, db=db
+    )
+
+
+@router.post("/tenants/{tenant_id}/subscription/cancel")
+def cancel_subscription(
+    tenant_id: int,
+    cancel_in: schemas.SubscriptionCancel,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.cancel_subscription(
+        tenant_id=tenant_id, cancel_in=cancel_in, admin_user=superadmin, db=db
+    )
+
+
+@router.get("/tenants/{tenant_id}/subscription", response_model=schemas.SubscriptionOut)
+def get_tenant_subscription(
+    tenant_id: int,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.get_tenant_subscription(tenant_id=tenant_id, db=db)
+
+
+# ─── Audit logs (paginated + filtered) ─────────────────────────────────────
+
+@router.get("/audit-logs/paginated", response_model=schemas.AuditLogPage)
+def list_audit_logs_paginated(
+    tenant_id: Optional[int] = Query(None),
+    action: Optional[str] = Query(None),
+    actor_email: Optional[str] = Query(None),
+    entity_type: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.list_audit_logs_paginated(
+        db=db, tenant_id=tenant_id, action=action, actor_email=actor_email,
+        entity_type=entity_type, date_from=date_from, date_to=date_to,
+        page=page, page_size=page_size,
+    )
+
+
+# ─── KYC super-admin ────────────────────────────────────────────────────────
+
+@router.get("/tenants/{tenant_id}/kyc", response_model=List[schemas.KYCDocOut])
+def list_tenant_kyc(
+    tenant_id: int,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.list_tenant_kyc(tenant_id=tenant_id, db=db)
+
+
+@router.post("/kyc/{doc_id}/review")
+def review_kyc_document(
+    doc_id: int,
+    review_in: schemas.KYCReviewIn,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.review_kyc_document(
+        doc_id=doc_id, review_in=review_in, admin_user=superadmin, db=db
+    )
+
+
+# ─── Sessions ────────────────────────────────────────────────────────────────
+
+@router.get("/sessions", response_model=List[schemas.SuperAdminSessionOut])
+def list_sessions(
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.list_superadmin_sessions(db=db)
+
+
+@router.delete("/sessions/{session_id}")
+def revoke_session(
+    session_id: int,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.revoke_superadmin_session(
+        session_id=session_id, admin_user=superadmin, db=db
+    )
+
+
+# ─── Operators / Access Control ──────────────────────────────────────────────
+
+@router.get("/operators", response_model=List[schemas.OperatorOut])
+def list_operators(
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.list_operators(db=db)
+
+
+@router.post("/operators/invite", status_code=status.HTTP_201_CREATED)
+def invite_operator(
+    op_in: schemas.OperatorInvite,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.invite_operator(op_in=op_in, admin_user=superadmin, db=db)
+
+
+@router.patch("/operators/{operator_id}")
+def update_operator(
+    operator_id: int,
+    op_in: schemas.OperatorRoleUpdate,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.update_operator(
+        operator_id=operator_id, op_in=op_in, admin_user=superadmin, db=db
+    )
+
+
+# ─── Billing ─────────────────────────────────────────────────────────────────
+
+@router.get("/billing/summary", response_model=schemas.BillingSummaryOut)
+def get_billing_summary(
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.get_billing_summary(db=db)
+
+
+# ─── Master Data CRUD ────────────────────────────────────────────────────────
+
+@router.patch("/master-data/{item_id}", response_model=schemas.GlobalMasterDataOut)
+def update_master_data(
+    item_id: int,
+    m_in: schemas.GlobalMasterDataUpdate,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.update_global_master_data(item_id=item_id, m_in=m_in, admin_user=superadmin, db=db)
+
+
+@router.delete("/master-data/{item_id}")
+def deactivate_master_data(
+    item_id: int,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.deactivate_global_master_data(item_id=item_id, admin_user=superadmin, db=db)

@@ -444,7 +444,7 @@ export default function FeaturesPage() {
                 <span>Disable All</span>
               </button>
               <Link
-                href={`/super-admin/tenants/${activeTenant.id}`}
+                href={`/tenants/${activeTenant.id}`}
                 className="px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5"
               >
                 <ExternalLink size={13} />

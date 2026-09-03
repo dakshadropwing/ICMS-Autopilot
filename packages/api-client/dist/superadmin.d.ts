@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData } from './types';
+import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, OperatorOut, BillingSummaryOut } from './types';
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -94,6 +94,108 @@ export declare const superadminApi: {
         is_primary?: boolean;
     }) => Promise<any>;
     deleteDomain: (tenantId: number, domainId: number) => Promise<any>;
+    listTenantUsers: (tenantId: number) => Promise<TenantUserOut[]>;
+    inviteTenantUser: (tenantId: number, data: TenantUserInvite) => Promise<{
+        success: boolean;
+        user_id: number;
+        email: string;
+        role: string;
+        temp_password?: string;
+        message: string;
+    }>;
+    updateTenantUser: (tenantId: number, userId: number, data: Partial<TenantUserInvite>) => Promise<{
+        success: boolean;
+        user_id: number;
+        email: string;
+        role: string;
+        is_active: boolean;
+    }>;
+    deactivateTenantUser: (tenantId: number, userId: number) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
+    getTenantSubscription: (tenantId: number) => Promise<TenantSubscription>;
+    extendSubscription: (tenantId: number, data: {
+        months: number;
+        reason?: string;
+    }) => Promise<{
+        success: boolean;
+        months_extended: number;
+        new_expiry: string;
+        status: string;
+    }>;
+    changeSubscriptionPlan: (tenantId: number, data: {
+        plan_id: number;
+        reason?: string;
+    }) => Promise<{
+        success: boolean;
+        old_plan: string;
+        new_plan: string;
+        new_plan_id: number;
+    }>;
+    cancelSubscription: (tenantId: number, data: {
+        reason?: string;
+    }) => Promise<{
+        success: boolean;
+        message: string;
+        expiry?: string;
+    }>;
+    listAuditLogsPaginated: (params: {
+        tenant_id?: number;
+        action?: string;
+        actor_email?: string;
+        entity_type?: string;
+        date_from?: string;
+        date_to?: string;
+        page?: number;
+        page_size?: number;
+    }) => Promise<AuditLogPage>;
+    listTenantKYC: (tenantId: number) => Promise<KYCDocOut[]>;
+    reviewKYCDocument: (docId: number, data: {
+        status: string;
+        rejection_reason?: string;
+    }) => Promise<{
+        success: boolean;
+        doc_id: number;
+        status: string;
+    }>;
+    listSessions: () => Promise<SuperAdminSessionOut[]>;
+    revokeSession: (sessionId: number) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
+    listOperators: () => Promise<OperatorOut[]>;
+    inviteOperator: (data: {
+        email: string;
+        full_name: string;
+        role?: string;
+        password?: string;
+    }) => Promise<{
+        success: boolean;
+        user_id: number;
+        email: string;
+        temp_password?: string;
+        message: string;
+    }>;
+    updateOperator: (operatorId: number, data: {
+        is_active?: boolean;
+        role?: string;
+    }) => Promise<{
+        success: boolean;
+        operator_id: number;
+        is_active: boolean;
+    }>;
+    getBillingSummary: () => Promise<BillingSummaryOut>;
+    updateMasterData: (itemId: number, data: {
+        name?: string;
+        is_active?: boolean;
+        metadata_json?: string;
+    }) => Promise<MasterDataItem>;
+    deactivateMasterData: (itemId: number) => Promise<{
+        success: boolean;
+        item_id: number;
+        message: string;
+    }>;
 };
 export declare const notificationsApi: {
     list: (limit?: number) => Promise<{

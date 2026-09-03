@@ -12,6 +12,14 @@ import type {
   ExpiringTenantInfo,
   SuperAdminDashboardData,
   SystemHealthData,
+  TenantUserOut,
+  TenantUserInvite,
+  TenantSubscription,
+  AuditLogPage,
+  KYCDocOut,
+  SuperAdminSessionOut,
+  OperatorOut,
+  BillingSummaryOut,
 } from './types';
 
 export const superadminApi = {
@@ -205,6 +213,125 @@ export const superadminApi = {
       method: 'DELETE',
       headers: { 'X-Tenant-ID': String(tenantId) },
     }),
+
+  // ── Tenant Users ──────────────────────────────────────────────────────────
+
+  listTenantUsers: (tenantId: number) =>
+    request<TenantUserOut[]>(`/api/superadmin/tenants/${tenantId}/users`),
+
+  inviteTenantUser: (tenantId: number, data: TenantUserInvite) =>
+    request<{
+      success: boolean; user_id: number; email: string; role: string;
+      temp_password?: string; message: string;
+    }>(`/api/superadmin/tenants/${tenantId}/users`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateTenantUser: (tenantId: number, userId: number, data: Partial<TenantUserInvite>) =>
+    request<{ success: boolean; user_id: number; email: string; role: string; is_active: boolean }>(
+      `/api/superadmin/tenants/${tenantId}/users/${userId}`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
+
+  deactivateTenantUser: (tenantId: number, userId: number) =>
+    request<{ success: boolean; message: string }>(
+      `/api/superadmin/tenants/${tenantId}/users/${userId}`,
+      { method: 'DELETE' }
+    ),
+
+  // ── Subscription lifecycle ────────────────────────────────────────────────
+
+  getTenantSubscription: (tenantId: number) =>
+    request<TenantSubscription>(`/api/superadmin/tenants/${tenantId}/subscription`),
+
+  extendSubscription: (tenantId: number, data: { months: number; reason?: string }) =>
+    request<{ success: boolean; months_extended: number; new_expiry: string; status: string }>(
+      `/api/superadmin/tenants/${tenantId}/subscription/extend`,
+      { method: 'POST', body: JSON.stringify(data) }
+    ),
+
+  changeSubscriptionPlan: (tenantId: number, data: { plan_id: number; reason?: string }) =>
+    request<{ success: boolean; old_plan: string; new_plan: string; new_plan_id: number }>(
+      `/api/superadmin/tenants/${tenantId}/subscription/change-plan`,
+      { method: 'POST', body: JSON.stringify(data) }
+    ),
+
+  cancelSubscription: (tenantId: number, data: { reason?: string }) =>
+    request<{ success: boolean; message: string; expiry?: string }>(
+      `/api/superadmin/tenants/${tenantId}/subscription/cancel`,
+      { method: 'POST', body: JSON.stringify(data) }
+    ),
+
+  // ── Audit logs paginated ──────────────────────────────────────────────────
+
+  listAuditLogsPaginated: (params: {
+    tenant_id?: number; action?: string; actor_email?: string;
+    entity_type?: string; date_from?: string; date_to?: string;
+    page?: number; page_size?: number;
+  }) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') q.set(k, String(v)); });
+    return request<AuditLogPage>(`/api/superadmin/audit-logs/paginated?${q.toString()}`);
+  },
+
+  // ── KYC ──────────────────────────────────────────────────────────────────
+
+  listTenantKYC: (tenantId: number) =>
+    request<KYCDocOut[]>(`/api/superadmin/tenants/${tenantId}/kyc`),
+
+  reviewKYCDocument: (docId: number, data: { status: string; rejection_reason?: string }) =>
+    request<{ success: boolean; doc_id: number; status: string }>(
+      `/api/superadmin/kyc/${docId}/review`,
+      { method: 'POST', body: JSON.stringify(data) }
+    ),
+
+  // ── Sessions ──────────────────────────────────────────────────────────────
+
+  listSessions: () =>
+    request<SuperAdminSessionOut[]>('/api/superadmin/sessions'),
+
+  revokeSession: (sessionId: number) =>
+    request<{ success: boolean; message: string }>(
+      `/api/superadmin/sessions/${sessionId}`,
+      { method: 'DELETE' }
+    ),
+
+  // ── Operators / Access Control ────────────────────────────────────────────
+
+  listOperators: () =>
+    request<OperatorOut[]>('/api/superadmin/operators'),
+
+  inviteOperator: (data: { email: string; full_name: string; role?: string; password?: string }) =>
+    request<{ success: boolean; user_id: number; email: string; temp_password?: string; message: string }>(
+      '/api/superadmin/operators/invite',
+      { method: 'POST', body: JSON.stringify(data) }
+    ),
+
+  updateOperator: (operatorId: number, data: { is_active?: boolean; role?: string }) =>
+    request<{ success: boolean; operator_id: number; is_active: boolean }>(
+      `/api/superadmin/operators/${operatorId}`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
+
+  // ── Billing ───────────────────────────────────────────────────────────────
+
+  getBillingSummary: () =>
+    request<BillingSummaryOut>('/api/superadmin/billing/summary'),
+
+  // ── Master Data CRUD ──────────────────────────────────────────────────────
+
+  updateMasterData: (itemId: number, data: { name?: string; is_active?: boolean; metadata_json?: string }) =>
+    request<MasterDataItem>(`/api/superadmin/master-data/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deactivateMasterData: (itemId: number) =>
+    request<{ success: boolean; item_id: number; message: string }>(
+      `/api/superadmin/master-data/${itemId}`,
+      { method: 'DELETE' }
+    ),
 };
 
 export const notificationsApi = {

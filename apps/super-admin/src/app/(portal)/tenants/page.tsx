@@ -232,7 +232,7 @@ export default function TenantsPage() {
                           <KeyRound size={14} />
                         </button>
                         <Link
-                          href={`/super-admin/tenants/${t.id}`}
+                          href={`/tenants/${t.id}`}
                           className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-white rounded-lg font-bold text-xs transition-colors"
                         >
                           Manage

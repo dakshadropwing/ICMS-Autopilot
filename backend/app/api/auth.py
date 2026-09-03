@@ -90,7 +90,26 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     else:
         client_ip = request.client.host if request.client else "unknown"
     request_tenant_id = resolve_tenant_from_request(request, db)
-    return login_user(db, req, client_ip=client_ip, request_tenant_id=request_tenant_id)
+    token_response = login_user(db, req, client_ip=client_ip, request_tenant_id=request_tenant_id)
+
+    # Track superadmin sessions for audit / revocation
+    if token_response and getattr(token_response, "role", None) == "superadmin":
+        from app.models.superadmin import SuperAdminSession
+        import datetime as _dt
+        _user = db.query(User).filter(User.email == req.email).first()
+        if _user:
+            _session = SuperAdminSession(
+                user_id=_user.id,
+                user_email=_user.email,
+                ip_address=client_ip,
+                user_agent=request.headers.get("user-agent"),
+                created_at=_dt.datetime.utcnow(),
+                last_activity_at=_dt.datetime.utcnow(),
+            )
+            db.add(_session)
+            db.commit()
+
+    return token_response
 
 
 @router.get("/me", response_model=UserOut)

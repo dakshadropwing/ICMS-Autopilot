@@ -18,11 +18,14 @@ export default function SuperAdminDashboardPage() {
   const [sendingReminder, setSendingReminder] = useState(false);
   const [successNotice, setSuccessNotice] = useState('');
 
+  const [loadError, setLoadError] = useState('');
+
   const loadData = () => {
     setLoading(true);
+    setLoadError('');
     superadminApi.getDashboard()
       .then(setStats)
-      .catch(() => {})
+      .catch((e: any) => setLoadError(e.message || 'Failed to load dashboard data'))
       .finally(() => setLoading(false));
   };
 
@@ -71,6 +74,17 @@ export default function SuperAdminDashboardPage() {
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-gray-400 text-sm font-medium">Aggregating platform metrics...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError && !stats) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="text-center max-w-sm">
+          <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 text-sm mb-4">{loadError}</div>
+          <button onClick={loadData} className="px-4 py-2 bg-amber-500 text-[#090C10] rounded-xl text-xs font-black">Retry</button>
         </div>
       </div>
     );
@@ -264,8 +278,8 @@ export default function SuperAdminDashboardPage() {
                     <td className="py-3.5 text-right font-mono text-gray-300">{t.shipments}</td>
                     <td className="py-3.5 text-right font-mono text-gray-300">{t.users}</td>
                     <td className="py-3.5 text-right">
-                      <Link 
-                        href={`/super-admin/tenants/${t.tenant_id}`}
+                      <Link
+                        href={`/tenants/${t.tenant_id}`}
                         className="text-amber-400 hover:text-amber-300 font-bold"
                       >
                         Manage →
