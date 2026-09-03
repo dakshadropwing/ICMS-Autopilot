@@ -43,8 +43,8 @@ services:
       dockerfile: apps/unified-portal/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
     image: uniex_portal:latest
     container_name: uniex_portal
     restart: unless-stopped
@@ -62,8 +62,8 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
         NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
     image: uniex_admin:latest
     container_name: uniex_admin
     restart: unless-stopped
@@ -81,8 +81,10 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
         NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        # Admin app URL — used by impersonation redirect in tenants page
+        NEXT_PUBLIC_ADMIN_APP_URL: https://adminuniex.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
         NEXT_PUBLIC_PLATFORM_NAME: UniEx Platform
     image: uniex_superadmin:latest
     container_name: uniex_superadmin
