@@ -47,7 +47,7 @@ STATS_ROLES = ("superadmin", "admin", "operations")
 @router.get("/shipments", response_model=List[ShipmentAdminOut])
 def list_all_shipments(
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=500),
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
@@ -338,7 +338,7 @@ def get_stats(
 @router.get("/users", response_model=List[UserOut])
 def list_all_users(
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),

@@ -22,11 +22,18 @@ from app.models.tenant import Tenant, TenantDomain
 PRIMARY_TENANT_ID = 1
 
 # All hostnames the frontend apps are served from in production.
+# Both naming schemes are live in DNS (short form and "*uniex" form point at
+# the same Cloudflare-proxied host) — map both so resolve_tenant_from_request
+# (which checks the browser's Origin header first) matches whichever one is
+# actually being used to reach the app.
 PRODUCTION_DOMAINS = [
     "uniex.santhoshv.xyz",        # unified-portal (customer-facing)
-    "adminuniex.santhoshv.xyz",   # tenant admin panel
-    "superadminuniex.santhoshv.xyz",  # platform / super-admin console
-    "pickupuniex.santhoshv.xyz",  # field/delivery portal
+    "adminuniex.santhoshv.xyz",   # tenant admin panel (long form)
+    "admin.santhoshv.xyz",        # tenant admin panel (short form, actually in use)
+    "superadminuniex.santhoshv.xyz",  # platform / super-admin console (long form)
+    "superadmin.santhoshv.xyz",   # platform / super-admin console (short form)
+    "pickupuniex.santhoshv.xyz",  # field/delivery portal (long form)
+    "pickup.santhoshv.xyz",       # field/delivery portal (short form)
     "apiuniex.santhoshv.xyz",     # backend API host itself (Host header fallback)
 ]
 
