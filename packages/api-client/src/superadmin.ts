@@ -20,6 +20,7 @@ import type {
   SuperAdminSessionOut,
   OperatorOut,
   BillingSummaryOut,
+  TenantIntegrationOverride,
 } from './types';
 
 export const superadminApi = {
@@ -331,6 +332,31 @@ export const superadminApi = {
     request<{ success: boolean; item_id: number; message: string }>(
       `/api/superadmin/master-data/${itemId}`,
       { method: 'DELETE' }
+    ),
+
+  // ── Tenant Integration Overrides ──────────────────────────────────────────
+
+  listTenantIntegrations: (tenantId: number) =>
+    request<TenantIntegrationOverride[]>(`/api/superadmin/tenants/${tenantId}/integrations`),
+
+  updateTenantIntegration: (tenantId: number, providerCode: string, data: {
+    is_enabled?: boolean;
+    environment?: string;
+    api_key?: string;
+    api_secret?: string;
+    account_number?: string;
+    webhook_secret?: string;
+    config_json?: string;
+  }) =>
+    request<{ success: boolean; provider_code: string; has_custom_credentials: boolean; credentials_masked: Record<string, string>; is_enabled: boolean; environment: string }>(
+      `/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
+
+  testTenantIntegration: (tenantId: number, providerCode: string) =>
+    request<{ success: boolean; provider_code: string; message: string; latency_ms: number }>(
+      `/api/superadmin/tenants/${tenantId}/integrations/${providerCode}/test`,
+      { method: 'POST', body: JSON.stringify({}) }
     ),
 };
 

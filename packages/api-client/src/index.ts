@@ -155,6 +155,9 @@ export type {
   // Incentives
   StaffIncentiveItem,
   StaffIncentiveSummary,
+
+  // Tenant Integration Overrides
+  TenantIntegrationOverride,
 } from './types';
 
 // Constants

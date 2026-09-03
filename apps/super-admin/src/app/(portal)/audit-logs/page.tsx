@@ -1,94 +1,98 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { superadminApi, PlatformAuditLog } from '@/lib/api';
-import { History, RefreshCw, Search, X, ChevronRight, Eye } from 'lucide-react';
+import { superadminApi, AuditLogPage } from '@/lib/api';
+import { RefreshCw, Search, X, ChevronRight, Eye, ChevronLeft } from 'lucide-react';
+import { PageHeader, ErrorState, SkeletonTable } from '@/components/ui';
+
+type AuditLog = AuditLogPage['items'][number];
+
+function actionBadge(action: string) {
+  if (action.includes('impersonat')) return 'badge badge-warning';
+  if (action.includes('create') || action.includes('provision')) return 'badge badge-success';
+  if (action.includes('delete') || action.includes('suspend') || action.includes('lock')) return 'badge badge-error';
+  if (action.includes('update') || action.includes('change')) return 'badge badge-info';
+  return 'badge badge-neutral';
+}
 
 export default function AuditLogsPage() {
-  const [logs, setLogs] = useState<PlatformAuditLog[]>([]);
+  const [page, setPage] = useState<AuditLogPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
-  const [detail, setDetail] = useState<PlatformAuditLog | null>(null);
+  const [entityTypeFilter, setEntityTypeFilter] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [detail, setDetail] = useState<AuditLog | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (pageNum = 1) => {
     setLoading(true); setError('');
     try {
-      const data = await superadminApi.listAuditLogs();
-      setLogs(data || []);
-    } catch (e: any) { setError(e.message || 'Failed to load audit logs'); setLogs([]); }
-    finally { setLoading(false); }
-  }, []);
+      const data = await superadminApi.listAuditLogsPaginated({
+        action: actionFilter || undefined,
+        actor_email: search || undefined,
+        entity_type: entityTypeFilter || undefined,
+        page: pageNum,
+        page_size: 50,
+      });
+      setPage(data);
+      setCurrentPage(pageNum);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load audit logs');
+    } finally { setLoading(false); }
+  }, [search, actionFilter, entityTypeFilter]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => { load(1); }, 300);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [load]);
 
-  const filtered = logs.filter(log => {
-    const matchSearch = !search ||
-      (log.actor_email || '').toLowerCase().includes(search.toLowerCase()) ||
-      log.action.toLowerCase().includes(search.toLowerCase()) ||
-      (log.entity_type || '').toLowerCase().includes(search.toLowerCase());
-    const matchAction = !actionFilter || log.action === actionFilter;
-    const matchRole = !roleFilter || log.actor_role === roleFilter;
-    return matchSearch && matchAction && matchRole;
-  });
-
-  const uniqueActions = Array.from(new Set(logs.map(l => l.action))).sort();
-  const uniqueRoles = Array.from(new Set(logs.map(l => l.actor_role).filter((r): r is string => !!r))).sort();
-
-  const actionColor = (action: string) => {
-    if (action.includes('impersonat')) return 'bg-amber-500/10 text-amber-300 border-amber-500/20';
-    if (action.includes('create') || action.includes('provision')) return 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20';
-    if (action.includes('delete') || action.includes('suspend') || action.includes('lock')) return 'bg-red-500/10 text-red-300 border-red-500/20';
-    if (action.includes('update') || action.includes('change')) return 'bg-blue-500/10 text-blue-300 border-blue-500/20';
-    return 'bg-gray-800 text-gray-300 border-gray-700';
-  };
+  const logs = page?.items ?? [];
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Detail Drawer */}
+    <div className="space-y-5">
+      {/* Detail drawer */}
       {detail && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex justify-end">
-          <div className="w-full max-w-lg bg-[#0E131B] border-l border-gray-800 h-full overflow-y-auto shadow-2xl">
-            <div className="sticky top-0 bg-[#0E131B] border-b border-gray-800 p-5 flex items-center justify-between">
-              <h2 className="font-black text-white text-sm">Audit Entry #{detail.id}</h2>
-              <button onClick={() => setDetail(null)} className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
-                <X size={18} />
-              </button>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', justifyContent: 'flex-end' }}>
+          <div className="panel h-full overflow-y-auto shadow-2xl" style={{ width: '100%', maxWidth: 480, borderRadius: 0, borderRight: 'none', borderTop: 'none', borderBottom: 'none' }}>
+            <div style={{ position: 'sticky', top: 0, background: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h2 style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-1)' }}>Audit Entry #{detail.id}</h2>
+              <button onClick={() => setDetail(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
-            <div className="p-5 space-y-5 text-xs">
+            <div style={{ padding: 20 }} className="space-y-4">
               {[
-                { label: 'When', value: new Date(detail.created_at).toLocaleString() },
-                { label: 'Actor', value: detail.actor_email || 'System' },
-                { label: 'Actor Role', value: detail.actor_role || '—' },
-                { label: 'Action', value: detail.action },
+                { label: 'When',        value: new Date(detail.created_at).toLocaleString() },
+                { label: 'Actor',       value: detail.actor_email || 'System' },
+                { label: 'Actor Role',  value: detail.actor_role || '—' },
+                { label: 'Action',      value: detail.action },
                 { label: 'Entity Type', value: detail.entity_type || '—' },
-                { label: 'Entity ID', value: detail.entity_id || '—' },
-                { label: 'Tenant ID', value: detail.tenant_id ? String(detail.tenant_id) : '—' },
-                { label: 'Reason', value: detail.reason || '—' },
+                { label: 'Entity ID',   value: detail.entity_id || '—' },
+                { label: 'Tenant ID',   value: detail.tenant_id ? String(detail.tenant_id) : '—' },
+                { label: 'Reason',      value: detail.reason || '—' },
               ].map(({ label, value }) => (
-                <div key={label} className="border-b border-gray-800/60 pb-3 last:border-0">
-                  <div className="text-gray-500 uppercase tracking-wider text-[9px] font-bold mb-1">{label}</div>
-                  <div className="text-white font-medium break-all">{value}</div>
+                <div key={label} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 12 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>{label}</div>
+                  <div style={{ fontSize: 13, color: 'var(--text-1)', wordBreak: 'break-all' }}>{value}</div>
                 </div>
               ))}
               {detail.old_value && (
-                <div className="border-b border-gray-800/60 pb-3">
-                  <div className="text-gray-500 uppercase tracking-wider text-[9px] font-bold mb-1">Previous Value</div>
-                  <pre className="text-gray-300 text-[10px] bg-[#141B26] p-3 rounded-xl overflow-x-auto whitespace-pre-wrap">{detail.old_value}</pre>
+                <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 12 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>Previous Value</div>
+                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 6, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>{detail.old_value}</pre>
                 </div>
               )}
               {detail.new_value && (
                 <div>
-                  <div className="text-gray-500 uppercase tracking-wider text-[9px] font-bold mb-1">New Value</div>
-                  <pre className="text-gray-300 text-[10px] bg-[#141B26] p-3 rounded-xl overflow-x-auto whitespace-pre-wrap">{detail.new_value}</pre>
+                  <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>New Value</div>
+                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 6, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>{detail.new_value}</pre>
                 </div>
               )}
               {detail.tenant_id && (
-                <div className="pt-3 border-t border-gray-800">
-                  <Link href={`/tenants/${detail.tenant_id}`} className="flex items-center gap-1.5 text-amber-400 hover:underline text-xs font-bold">
+                <div style={{ paddingTop: 8 }}>
+                  <Link href={`/tenants/${detail.tenant_id}`} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--info-text)', textDecoration: 'none', fontWeight: 500 }}>
                     <ChevronRight size={13} />View Tenant {detail.tenant_id}
                   </Link>
                 </div>
@@ -98,106 +102,86 @@ export default function AuditLogsPage() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-white">Audit Logs</h1>
-          <p className="text-xs text-gray-400 mt-1">Immutable platform-wide action history. {logs.length} events loaded.</p>
-        </div>
-        <button onClick={load} className="flex items-center gap-2 px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-xs font-bold border border-gray-700">
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh
-        </button>
-      </div>
+      <PageHeader
+        title="Audit Logs"
+        subtitle={`Immutable platform-wide action history${page ? ` — ${page.total} total events` : ''}`}
+        actions={
+          <button onClick={() => load(1)} className="btn btn-secondary">
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh
+          </button>
+        }
+      />
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-[#111620] border border-gray-800/80 rounded-2xl p-4">
-        <div className="relative flex-1 min-w-0">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search actor, action, entity..."
-            className="w-full bg-[#18202C] border border-gray-700 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-amber-400"
-          />
+      <div className="panel p-3" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 180 }}>
+          <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-4)' }} />
+          <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Filter by actor email…" className="input" style={{ paddingLeft: 30 }} />
         </div>
-        <select
-          value={actionFilter}
-          onChange={e => setActionFilter(e.target.value)}
-          className="bg-[#18202C] border border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-300 focus:outline-none focus:border-amber-400"
-        >
-          <option value="">All Actions</option>
-          {uniqueActions.map(a => <option key={a} value={a}>{a}</option>)}
-        </select>
-        <select
-          value={roleFilter}
-          onChange={e => setRoleFilter(e.target.value)}
-          className="bg-[#18202C] border border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-300 focus:outline-none focus:border-amber-400"
-        >
-          <option value="">All Roles</option>
-          {uniqueRoles.map(r => <option key={r} value={r}>{r}</option>)}
-        </select>
-        {(search || actionFilter || roleFilter) && (
-          <button onClick={() => { setSearch(''); setActionFilter(''); setRoleFilter(''); }} className="text-xs text-gray-500 hover:text-white flex items-center gap-1">
-            <X size={13} />Clear
+        <input type="text" value={actionFilter} onChange={e => setActionFilter(e.target.value)} placeholder="Action filter…" className="input" style={{ flex: '0 0 160px' }} />
+        <input type="text" value={entityTypeFilter} onChange={e => setEntityTypeFilter(e.target.value)} placeholder="Entity type…" className="input" style={{ flex: '0 0 140px' }} />
+        {(search || actionFilter || entityTypeFilter) && (
+          <button onClick={() => { setSearch(''); setActionFilter(''); setEntityTypeFilter(''); }} className="btn btn-ghost btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <X size={12} />Clear
           </button>
         )}
       </div>
 
-      {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs">{error}</div>
+      {error && <ErrorState compact message={error} onRetry={() => load(1)} />}
+
+      {loading ? <SkeletonTable rows={8} /> : (
+        <div className="panel overflow-hidden">
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>When</th><th>Actor</th><th>Action</th><th>Entity</th><th>Tenant</th><th>Detail</th>
+                  <th style={{ textAlign: 'right' }}>View</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.length === 0 ? (
+                  <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-4)' }}>No audit events match the current filters.</td></tr>
+                ) : logs.map(log => (
+                  <tr key={log.id} style={{ cursor: 'pointer' }} onClick={() => setDetail(log)}>
+                    <td style={{ whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{log.actor_email || 'System'}</div>
+                      {log.actor_role && <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase' }}>{log.actor_role}</div>}
+                    </td>
+                    <td><span className={actionBadge(log.action)} style={{ fontFamily: 'monospace' }}>{log.action}</span></td>
+                    <td style={{ color: 'var(--text-2)' }}>{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
+                    <td>
+                      {log.tenant_id
+                        ? <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--info-text)' }}>#{log.tenant_id}</span>
+                        : <span style={{ color: 'var(--text-4)' }}>—</span>
+                      }
+                    </td>
+                    <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>
+                      {log.reason || log.new_value || '—'}
+                    </td>
+                    <td style={{ textAlign: 'right' }} onClick={e => { e.stopPropagation(); setDetail(log); }}>
+                      <button className="btn btn-ghost btn-sm p-1.5"><Eye size={13} /></button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
-      <div className="bg-[#111620] border border-gray-800/80 rounded-2xl overflow-hidden">
-        <table className="w-full text-xs">
-          <thead className="bg-[#141B26] border-b border-gray-800">
-            <tr className="text-gray-400 text-[10px] uppercase tracking-wider">
-              <th className="py-3.5 px-5 text-left">When</th>
-              <th className="py-3.5 px-5 text-left">Actor</th>
-              <th className="py-3.5 px-5 text-left">Action</th>
-              <th className="py-3.5 px-5 text-left">Entity</th>
-              <th className="py-3.5 px-5 text-left">Tenant</th>
-              <th className="py-3.5 px-5 text-left">Detail</th>
-              <th className="py-3.5 px-5 text-right">View</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-800/60">
-            {loading ? (
-              <tr><td colSpan={7} className="py-12 text-center text-gray-500"><RefreshCw className="animate-spin mx-auto mb-2 text-amber-400" size={18} />Loading audit logs...</td></tr>
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={7} className="py-12 text-center text-gray-500">No audit events match the current filters.</td></tr>
-            ) : filtered.map(log => (
-              <tr key={log.id} className="hover:bg-gray-800/20 transition-colors cursor-pointer" onClick={() => setDetail(log)}>
-                <td className="py-3.5 px-5 text-gray-400 whitespace-nowrap">{new Date(log.created_at).toLocaleString()}</td>
-                <td className="py-3.5 px-5">
-                  <div className="font-bold text-white">{log.actor_email || 'System'}</div>
-                  {log.actor_role && <div className="text-[9px] text-amber-400 uppercase">{log.actor_role}</div>}
-                </td>
-                <td className="py-3.5 px-5">
-                  <span className={`px-2 py-0.5 rounded font-mono text-[10px] border ${actionColor(log.action)}`}>{log.action}</span>
-                </td>
-                <td className="py-3.5 px-5 text-gray-300">{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
-                <td className="py-3.5 px-5">
-                  {log.tenant_id
-                    ? <span className="text-amber-400 font-mono text-[10px]">#{log.tenant_id}</span>
-                    : <span className="text-gray-600">—</span>
-                  }
-                </td>
-                <td className="py-3.5 px-5 text-gray-500 max-w-xs truncate">{log.reason || log.new_value || '—'}</td>
-                <td className="py-3.5 px-5 text-right" onClick={e => { e.stopPropagation(); setDetail(log); }}>
-                  <button className="p-1.5 text-gray-500 hover:text-amber-400 hover:bg-amber-500/10 rounded-lg transition-colors">
-                    <Eye size={13} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {filtered.length > 0 && (
-        <div className="text-center text-xs text-gray-600">
-          Showing {filtered.length} of {logs.length} entries.{' '}
-          {logs.length >= 100 && 'Pagination and date-range filtering require backend API enhancement.'}
+      {page && page.pages > 1 && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-3)' }}>
+          <span>Page {page.page} of {page.pages} ({page.total} total)</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => load(currentPage - 1)} disabled={currentPage <= 1 || loading} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <ChevronLeft size={12} />Prev
+            </button>
+            <button onClick={() => load(currentPage + 1)} disabled={currentPage >= page.pages || loading} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              Next<ChevronRight size={12} />
+            </button>
+          </div>
         </div>
       )}
     </div>

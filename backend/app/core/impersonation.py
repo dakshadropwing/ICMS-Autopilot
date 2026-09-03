@@ -1,5 +1,5 @@
 """
-Secure impersonation exchange code store.
+Secure impersonation exchange code store — PostgreSQL-backed.
 
 Exchange codes are single-use, 5-minute TTL tokens that let the super admin
 open a tenant admin session without ever exposing the underlying JWT in a URL
@@ -11,73 +11,74 @@ Flow:
        → returns { exchange_code, tenant_id, tenant_name, expires_in }
   2. Super admin frontend opens admin.{domain}?imp={exchange_code}
   3. Admin app: on mount, calls POST /api/auth/impersonation/redeem with the code
-       → backend looks up code, deletes it (single-use), returns { access_token, ... }
+       → backend looks up code atomically (UPDATE...RETURNING), returns { access_token, ... }
   4. Admin app stores the JWT, shows impersonation banner, removes ?imp from URL
 
 The code in the URL is safe: it is a random hex UUID (not decodable), expires
 in 5 minutes, is single-use, and resolves to a tenant-scoped JWT only.
-
-Production note: This store is in-process and is lost on process restart.
-For multi-instance deployments, replace with Redis (SETEX + DEL).
 """
 import datetime
 import uuid
-from dataclasses import dataclass, field
-from typing import Optional
 
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+from sqlalchemy import update
 
-@dataclass
-class ImpersonationSession:
-    exchange_code: str
-    access_token: str
-    tenant_id: int
-    tenant_name: str
-    superadmin_email: str
-    audit_ref: str
-    expires_at: datetime.datetime = field(
-        default_factory=lambda: datetime.datetime.utcnow() + datetime.timedelta(minutes=5)
-    )
-
-
-_store: dict[str, ImpersonationSession] = {}
+from app.models.impersonation import ImpersonationCode
 
 _TTL_MINUTES = 5
 
 
 def create_exchange_code(
+    db: Session,
     access_token: str,
     tenant_id: int,
     tenant_name: str,
     superadmin_email: str,
-) -> ImpersonationSession:
-    _purge_expired()
+) -> ImpersonationCode:
     code = uuid.uuid4().hex + uuid.uuid4().hex  # 64 hex chars
     audit_ref = uuid.uuid4().hex[:16]
-    session = ImpersonationSession(
-        exchange_code=code,
+    expires_at = datetime.datetime.utcnow() + datetime.timedelta(minutes=_TTL_MINUTES)
+
+    obj = ImpersonationCode(
+        code=code,
         access_token=access_token,
         tenant_id=tenant_id,
         tenant_name=tenant_name,
         superadmin_email=superadmin_email,
         audit_ref=audit_ref,
+        expires_at=expires_at,
     )
-    _store[code] = session
-    return session
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return obj
 
 
-def redeem_exchange_code(code: str) -> Optional[ImpersonationSession]:
-    """Validate and consume a code. Returns None if invalid, expired, or already used."""
-    _purge_expired()
-    session = _store.pop(code, None)
-    if session is None:
-        return None
-    if datetime.datetime.utcnow() > session.expires_at:
-        return None
-    return session
+def redeem_exchange_code(db: Session, code: str) -> ImpersonationCode:
+    """Atomic single-use redemption via UPDATE...RETURNING.
+
+    Raises HTTPException 400 if the code is invalid, already used, or expired.
+    """
+    result = db.execute(
+        update(ImpersonationCode)
+        .where(
+            ImpersonationCode.code == code,
+            ImpersonationCode.redeemed_at.is_(None),
+            ImpersonationCode.expires_at > datetime.datetime.utcnow(),
+        )
+        .values(redeemed_at=datetime.datetime.utcnow())
+        .returning(ImpersonationCode)
+    )
+    row = result.first()
+    if row is None:
+        raise HTTPException(400, "Code is invalid, expired, or already used")
+    db.commit()
+    return row[0]
 
 
-def _purge_expired() -> None:
-    now = datetime.datetime.utcnow()
-    expired = [k for k, v in _store.items() if now > v.expires_at]
-    for k in expired:
-        del _store[k]
+def purge_expired_codes(db: Session) -> None:
+    """Delete rows that expired more than 1 day ago."""
+    cutoff = datetime.datetime.utcnow() - datetime.timedelta(days=1)
+    db.query(ImpersonationCode).filter(ImpersonationCode.expires_at < cutoff).delete()
+    db.commit()

@@ -437,6 +437,45 @@ class BillingSummaryOut(BaseModel):
     subscription_rows: List[BillingSubscriptionRow]
 
 
+# ─── Tenant Integration Overrides ────────────────────────────────────────────
+
+class TenantIntegrationOverrideOut(BaseModel):
+    id: Optional[int] = None
+    tenant_id: int
+    provider_code: str
+    provider_name: Optional[str] = None
+    is_enabled: bool
+    environment: str
+    # NEVER include credentials_json raw
+    has_custom_credentials: bool  # True if credentials_json != "{}"
+    credentials_masked: dict  # e.g. {"api_key": "****abc123", "has_secret": true}
+    config_json: Optional[str] = None
+    last_tested_at: Optional[datetime] = None
+    last_test_success: Optional[bool] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class TenantIntegrationOverrideUpdate(BaseModel):
+    is_enabled: Optional[bool] = None
+    environment: Optional[str] = None
+    api_key: Optional[str] = None
+    api_secret: Optional[str] = None
+    account_number: Optional[str] = None
+    webhook_secret: Optional[str] = None
+    config_json: Optional[str] = None
+
+
+class TenantIntegrationTestResult(BaseModel):
+    success: bool
+    provider_code: str
+    message: str
+    latency_ms: float
+
+
 # ─── Master Data ─────────────────────────────────────────────────────────────
 
 class GlobalMasterDataUpdate(BaseModel):

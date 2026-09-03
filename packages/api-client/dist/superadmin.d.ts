@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, OperatorOut, BillingSummaryOut } from './types';
+import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -195,6 +195,29 @@ export declare const superadminApi: {
         success: boolean;
         item_id: number;
         message: string;
+    }>;
+    listTenantIntegrations: (tenantId: number) => Promise<TenantIntegrationOverride[]>;
+    updateTenantIntegration: (tenantId: number, providerCode: string, data: {
+        is_enabled?: boolean;
+        environment?: string;
+        api_key?: string;
+        api_secret?: string;
+        account_number?: string;
+        webhook_secret?: string;
+        config_json?: string;
+    }) => Promise<{
+        success: boolean;
+        provider_code: string;
+        has_custom_credentials: boolean;
+        credentials_masked: Record<string, string>;
+        is_enabled: boolean;
+        environment: string;
+    }>;
+    testTenantIntegration: (tenantId: number, providerCode: string) => Promise<{
+        success: boolean;
+        provider_code: string;
+        message: string;
+        latency_ms: number;
     }>;
 };
 export declare const notificationsApi: {

@@ -1,58 +1,207 @@
 'use client';
 
-import React from 'react';
-import { Lock, AlertCircle } from 'lucide-react';
-
-const ROLES = [
-  { name: 'Platform Owner', description: 'Full access to all platform controls including destructive operations and financial settings.', color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
-  { name: 'Platform Administrator', description: 'Manage tenants, plans, integrations, and platform configuration. Cannot perform destructive platform operations.', color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
-  { name: 'Platform Operations', description: 'View and manage tenant lifecycle, subscriptions, and send reminders. Read-only access to financial data.', color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
-  { name: 'Platform Support', description: 'Read tenant details, view audit logs, and use impersonation for troubleshooting. Cannot modify platform configuration.', color: 'text-emerald-400', bg: 'bg-emerald-500/10 border-emerald-500/20' },
-  { name: 'Read Only / Auditor', description: 'View-only access to all platform data. Cannot make any modifications. Suitable for compliance auditors.', color: 'text-gray-400', bg: 'bg-gray-800 border-gray-700' },
-];
+import React, { useEffect, useState, useCallback } from 'react';
+import { superadminApi, OperatorOut } from '@/lib/api';
+import { Lock, RefreshCw, Plus, UserCheck, UserX, X, Loader2 } from 'lucide-react';
+import { PageHeader, ErrorState, EmptyState, ConfirmModal } from '@/components/ui';
 
 export default function AccessControlPage() {
-  return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div>
-        <h1 className="text-2xl font-black text-white">Access Control</h1>
-        <p className="text-xs text-gray-400 mt-1">Super Admin role definitions and operator access management</p>
-      </div>
+  const [operators, setOperators] = useState<OperatorOut[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [inviteModal, setInviteModal] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteName, setInviteName] = useState('');
+  const [inviting, setInviting] = useState(false);
+  const [inviteResult, setInviteResult] = useState<{ temp_password?: string; email: string } | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<OperatorOut | null>(null);
+  const [toggling, setToggling] = useState(false);
 
-      <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl flex items-start gap-3">
-        <AlertCircle size={16} className="text-amber-400 mt-0.5 shrink-0" />
-        <div className="text-xs text-amber-400">
-          <strong>Backend API Required:</strong> Super Admin role management requires a dedicated access control API.
-          The role definitions below represent the intended authorization model. Connect the backend to enable operator management.
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const data = await superadminApi.listOperators();
+      setOperators(data || []);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load operators');
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const showNotice = (msg: string) => { setNotice(msg); setTimeout(() => setNotice(''), 6000); };
+
+  const handleInvite = async () => {
+    if (!inviteEmail || !inviteName) { setError('Email and full name are required'); return; }
+    setInviting(true); setError('');
+    try {
+      const res = await superadminApi.inviteOperator({ email: inviteEmail, full_name: inviteName });
+      setInviteResult({ temp_password: res.temp_password, email: res.email });
+      setInviteEmail(''); setInviteName('');
+      showNotice(`Operator ${res.email} created successfully.`);
+      load();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to invite operator');
+    } finally { setInviting(false); }
+  };
+
+  const handleToggle = async (op: OperatorOut) => {
+    setToggling(true); setError('');
+    try {
+      await superadminApi.updateOperator(op.id, { is_active: !op.is_active });
+      setOperators(prev => prev.map(o => o.id === op.id ? { ...o, is_active: !op.is_active } : o));
+      showNotice(`Operator ${op.email} ${op.is_active ? 'deactivated' : 'activated'}.`);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to update operator');
+    } finally {
+      setToggling(false);
+      setToggleTarget(null);
+    }
+  };
+
+  const activeCount = operators.filter(o => o.is_active).length;
+
+  return (
+    <div className="space-y-5">
+      {/* Invite Modal */}
+      {inviteModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Invite Super Admin Operator</h3>
+              <button onClick={() => { setInviteModal(false); setInviteResult(null); setError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+            </div>
+
+            {inviteResult ? (
+              <div className="space-y-4">
+                <div className="rounded-md px-4 py-3" style={{ background: 'var(--success-bg)', border: '1px solid var(--success-border)', color: 'var(--success-text)', fontSize: 13 }}>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Operator created: {inviteResult.email}</div>
+                  {inviteResult.temp_password && (
+                    <div>
+                      Temporary password: <code style={{ background: 'var(--surface)', padding: '1px 6px', borderRadius: 4, fontFamily: 'monospace', color: 'var(--text-1)' }}>{inviteResult.temp_password}</code>
+                      <div style={{ marginTop: 4, fontSize: 11, opacity: 0.8 }}>Share this securely. It will not be shown again.</div>
+                    </div>
+                  )}
+                </div>
+                <button onClick={() => { setInviteModal(false); setInviteResult(null); }} className="btn btn-primary w-full justify-center">Done</button>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Full Name</label>
+                  <input className="input" type="text" value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Jane Smith" />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Email Address</label>
+                  <input className="input" type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="jane@company.com" />
+                </div>
+                <div className="rounded-md px-3 py-2.5 text-xs" style={{ background: 'var(--info-bg)', border: '1px solid var(--info-border)', color: 'var(--info-text)' }}>
+                  A temporary password will be generated. Share it through a secure channel.
+                </div>
+                {error && <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{error}</div>}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button onClick={() => { setInviteModal(false); setError(''); }} className="btn btn-secondary">Cancel</button>
+                  <button onClick={handleInvite} disabled={inviting} className="btn btn-primary">
+                    {inviting && <Loader2 size={13} className="animate-spin" />}
+                    {inviting ? 'Creating…' : 'Create Operator'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Toggle Confirm */}
+      <ConfirmModal
+        open={!!toggleTarget}
+        title={`${toggleTarget?.is_active ? 'Deactivate' : 'Activate'} Operator`}
+        description={toggleTarget
+          ? toggleTarget.is_active
+            ? `Deactivating ${toggleTarget.email} will prevent them from logging in.`
+            : `Activating ${toggleTarget.email} will restore their platform access.`
+          : ''}
+        confirmLabel={toggleTarget?.is_active ? 'Deactivate' : 'Activate'}
+        confirmVariant={toggleTarget?.is_active ? 'danger' : 'primary'}
+        loading={toggling}
+        onConfirm={() => toggleTarget && handleToggle(toggleTarget)}
+        onCancel={() => setToggleTarget(null)}
+      />
+
+      <PageHeader
+        title="Access Control"
+        subtitle={`Super admin operators — ${activeCount} active of ${operators.length} total`}
+        actions={
+          <>
+            <button onClick={load} className="btn btn-secondary">
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh
+            </button>
+            <button onClick={() => { setInviteModal(true); setInviteResult(null); setError(''); }} className="btn btn-primary">
+              <Plus size={14} />Invite Operator
+            </button>
+          </>
+        }
+      />
+
+      {notice && (
+        <div className="flex items-center gap-2 px-4 py-3 rounded-lg border text-sm font-medium"
+          style={{ background: 'var(--success-bg)', borderColor: 'var(--success-border)', color: 'var(--success-text)' }}>
+          {notice}
+        </div>
+      )}
+      {error && !inviteModal && !toggleTarget && <ErrorState compact message={error} onRetry={load} />}
+
+      {/* Role definitions */}
+      <div className="panel p-4" style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--error-bg)', border: '1px solid var(--error-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <Lock size={16} style={{ color: 'var(--error-text)' }} />
+        </div>
+        <div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--error-text)' }}>Platform Owner / Super Admin</div>
+          <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>Full access to all platform controls including tenant management, subscriptions, billing, integrations, impersonation, and operator management.</p>
         </div>
       </div>
 
-      {/* Role Definitions */}
-      <div className="space-y-4">
-        <h2 className="text-xs font-black uppercase tracking-wider text-gray-400">Platform Operator Roles</h2>
-        {ROLES.map(role => (
-          <div key={role.name} className={`${role.bg} border rounded-2xl p-5 flex items-start gap-4`}>
-            <div className={`p-2 rounded-xl bg-[#111620] shrink-0`}>
-              <Lock size={16} className={role.color} />
-            </div>
-            <div>
-              <div className={`font-bold text-sm ${role.color}`}>{role.name}</div>
-              <p className="text-xs text-gray-400 mt-1">{role.description}</p>
-            </div>
+      {loading ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '60px 0' }}>
+          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-4)' }} />
+        </div>
+      ) : operators.length === 0 ? (
+        <div className="panel">
+          <EmptyState icon={Lock} title="No operators" description="Invite the first super admin operator above." />
+        </div>
+      ) : (
+        <div className="panel overflow-hidden">
+          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-subtle)' }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Operators</span>
+            <span style={{ fontSize: 11, color: 'var(--text-4)' }}>{operators.length} total</span>
           </div>
-        ))}
-      </div>
-
-      {/* Backend contract */}
-      <div className="text-[10px] text-gray-600 border border-gray-800 rounded-xl p-4 font-mono space-y-1">
-        <div className="text-gray-400 font-bold mb-2">REQUIRED BACKEND API CONTRACT:</div>
-        <div>GET  /api/superadmin/access-control/operators — list super admin operators (id, email, role, is_active, last_login)</div>
-        <div>POST /api/superadmin/access-control/operators/invite — invite new operator (email, role)</div>
-        <div>PATCH /api/superadmin/access-control/operators/:id/role — change operator role (requires owner)</div>
-        <div>PATCH /api/superadmin/access-control/operators/:id/status — activate/deactivate operator</div>
-        <div>GET  /api/superadmin/access-control/roles — list available roles with permission matrices</div>
-        <div className="pt-2 border-t border-gray-800">Note: Frontend must NOT be the sole security boundary. All role checks must be enforced server-side.</div>
-      </div>
+          {operators.map(op => (
+            <div key={op.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
+              <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Lock size={15} style={{ color: 'var(--text-3)' }} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 600, color: 'var(--text-1)' }}>{op.full_name || op.email}</span>
+                  <span className="badge badge-error">Super Admin</span>
+                  {!op.is_active && <span className="badge badge-neutral">INACTIVE</span>}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{op.email}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 1 }}>Added {new Date(op.created_at).toLocaleDateString()}</div>
+              </div>
+              <button
+                onClick={() => setToggleTarget(op)}
+                className={op.is_active ? 'btn btn-danger btn-sm' : 'btn btn-sm'}
+                style={!op.is_active ? { background: 'var(--success-bg)', color: 'var(--success-text)', border: '1px solid var(--success-border)', display: 'flex', alignItems: 'center', gap: 5 } : { display: 'flex', alignItems: 'center', gap: 5 }}
+              >
+                {op.is_active ? <><UserX size={12} />Deactivate</> : <><UserCheck size={12} />Activate</>}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

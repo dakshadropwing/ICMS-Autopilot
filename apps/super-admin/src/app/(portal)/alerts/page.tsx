@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { superadminApi, TenantInfo, SystemHealthData, ExpiringTenantInfo } from '@/lib/api';
-import { BellRing, RefreshCw, AlertTriangle, AlertCircle, Info, CheckCircle2, Server, Building2, Send } from 'lucide-react';
+import { superadminApi, SystemHealthData, ExpiringTenantInfo } from '@/lib/api';
+import { BellRing, RefreshCw, AlertTriangle, AlertCircle, Info, CheckCircle2, Loader2 } from 'lucide-react';
+import { PageHeader, ErrorState } from '@/components/ui';
 
 type AlertSeverity = 'critical' | 'warning' | 'info';
 type PlatformAlert = {
@@ -20,17 +21,9 @@ type PlatformAlert = {
 };
 
 function SeverityIcon({ severity }: { severity: AlertSeverity }) {
-  if (severity === 'critical') return <AlertCircle size={16} className="text-red-400 shrink-0" />;
-  if (severity === 'warning') return <AlertTriangle size={16} className="text-amber-400 shrink-0" />;
-  return <Info size={16} className="text-blue-400 shrink-0" />;
-}
-
-function SeverityBadge({ severity }: { severity: AlertSeverity }) {
-  const cls =
-    severity === 'critical' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
-    severity === 'warning' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
-    'bg-blue-500/10 text-blue-400 border-blue-500/20';
-  return <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase border ${cls}`}>{severity}</span>;
+  if (severity === 'critical') return <AlertCircle size={15} style={{ color: 'var(--error-text)', flexShrink: 0 }} />;
+  if (severity === 'warning') return <AlertTriangle size={15} style={{ color: 'var(--warning-text)', flexShrink: 0 }} />;
+  return <Info size={15} style={{ color: 'var(--info-text)', flexShrink: 0 }} />;
 }
 
 export default function AlertsPage() {
@@ -38,91 +31,46 @@ export default function AlertsPage() {
   const [alerts, setAlerts] = useState<PlatformAlert[]>([]);
   const [error, setError] = useState('');
 
-  const buildAlerts = (
-    expiringTenants: ExpiringTenantInfo[],
-    health: SystemHealthData | null,
-  ): PlatformAlert[] => {
+  const buildAlerts = (expiring: ExpiringTenantInfo[], health: SystemHealthData | null): PlatformAlert[] => {
     const result: PlatformAlert[] = [];
     const now = new Date().toISOString();
 
-    // Health alerts
     if (health) {
       if (health.overall_status !== 'healthy' && health.overall_status !== 'ok') {
-        result.push({
-          id: 'health-degraded',
-          severity: 'critical',
-          title: 'Platform Health Degraded',
-          description: `Overall platform status is "${health.overall_status}". Check System Health for details.`,
-          source: 'System Monitor',
-          action_href: '/system-health',
-          action_label: 'View Health',
-          timestamp: health.timestamp || now,
-        });
+        result.push({ id: 'health-degraded', severity: 'critical', title: 'Platform Health Degraded', description: `Overall status: "${health.overall_status}". Check System Health.`, source: 'System Monitor', action_href: '/system-health', action_label: 'View Health', timestamp: health.timestamp || now });
       }
       if (health.database.status !== 'healthy' && health.database.status !== 'ok') {
-        result.push({
-          id: 'db-degraded',
-          severity: 'critical',
-          title: 'Database Status Degraded',
-          description: `Database reports status: ${health.database.status}`,
-          source: 'System Monitor',
-          action_href: '/system-health',
-          action_label: 'View Health',
-          timestamp: health.timestamp || now,
-        });
+        result.push({ id: 'db-degraded', severity: 'critical', title: 'Database Status Degraded', description: `Database: ${health.database.status}`, source: 'System Monitor', action_href: '/system-health', action_label: 'View Health', timestamp: health.timestamp || now });
       }
       health.integrations.forEach(intg => {
         if (intg.status !== 'healthy' && intg.status !== 'ok' && intg.status !== 'configured') {
-          result.push({
-            id: `integration-${intg.provider}`,
-            severity: 'warning',
-            title: `Integration Issue: ${intg.provider}`,
-            description: `${intg.provider} (${intg.category}) is reporting status: ${intg.status}`,
-            source: 'Integration Monitor',
-            action_href: '/integrations',
-            action_label: 'View Integrations',
-            timestamp: now,
-          });
+          result.push({ id: `integration-${intg.provider}`, severity: 'warning', title: `Integration Issue: ${intg.provider}`, description: `${intg.provider} (${intg.category}) status: ${intg.status}`, source: 'Integration Monitor', action_href: '/integrations', action_label: 'View Integrations', timestamp: now });
         }
       });
     }
 
-    // Expiring tenant alerts
-    expiringTenants.forEach(t => {
+    expiring.forEach(t => {
       result.push({
         id: `expiry-${t.tenant_id}`,
         severity: t.is_expired ? 'critical' : t.days_remaining <= 7 ? 'warning' : 'info',
-        title: t.is_expired ? `Tenant Expired & Locked: ${t.company_name}` : `Subscription Expiring: ${t.company_name}`,
-        description: t.is_expired
-          ? `Tenant access has been locked. Subscription ended ${t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString() : 'recently'}.`
-          : `Subscription ends in ${t.days_remaining} day(s) on ${t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString() : 'soon'}.`,
-        source: 'Subscription Monitor',
-        tenant_id: t.tenant_id,
-        tenant_name: t.company_name,
-        action_href: `/tenants/${t.tenant_id}?tab=subscription`,
-        action_label: 'View Subscription',
-        timestamp: now,
+        title: t.is_expired ? `Tenant Expired: ${t.company_name}` : `Expiring: ${t.company_name}`,
+        description: t.is_expired ? `Locked. Subscription ended ${t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString() : 'recently'}.` : `Expires in ${t.days_remaining}d.`,
+        source: 'Subscription Monitor', tenant_id: t.tenant_id, tenant_name: t.company_name,
+        action_href: `/tenants/${t.tenant_id}?tab=subscription`, action_label: 'View Subscription', timestamp: now,
       });
     });
 
-    return result.sort((a, b) => {
-      const order = { critical: 0, warning: 1, info: 2 };
-      return order[a.severity] - order[b.severity];
-    });
+    return result.sort((a, b) => ({ critical: 0, warning: 1, info: 2 }[a.severity] - { critical: 0, warning: 1, info: 2 }[b.severity]));
   };
 
   const load = async () => {
     setLoading(true); setError('');
     try {
-      const [dashboard, health] = await Promise.allSettled([
-        superadminApi.getDashboard(),
-        superadminApi.getSystemHealth(),
-      ]);
+      const [dashboard, health] = await Promise.allSettled([superadminApi.getDashboard(), superadminApi.getSystemHealth()]);
       const dashData = dashboard.status === 'fulfilled' ? dashboard.value : null;
       const healthData = health.status === 'fulfilled' ? health.value : null;
-      const expiring = dashData?.expiring_tenants || [];
-      setAlerts(buildAlerts(expiring, healthData));
-    } catch (e: any) { setError(e.message || 'Failed to load alerts'); }
+      setAlerts(buildAlerts(dashData?.expiring_tenants || [], healthData));
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Failed to load alerts'); }
     finally { setLoading(false); }
   };
 
@@ -132,72 +80,68 @@ export default function AlertsPage() {
   const warning = alerts.filter(a => a.severity === 'warning');
   const info = alerts.filter(a => a.severity === 'info');
 
-  return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-white">Platform Alerts</h1>
-          <p className="text-xs text-gray-400 mt-1">Actionable platform issues requiring operator attention</p>
-        </div>
-        <button onClick={load} className="flex items-center gap-2 px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-xs font-bold border border-gray-700">
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh
-        </button>
-      </div>
+  const alertBg = (s: AlertSeverity) =>
+    s === 'critical' ? { background: 'var(--error-bg)', borderColor: 'var(--error-border)' } :
+    s === 'warning' ? { background: 'var(--warning-bg)', borderColor: 'var(--warning-border)' } :
+    { background: 'var(--info-bg)', borderColor: 'var(--info-border)' };
 
-      {/* Counts */}
-      <div className="grid grid-cols-3 gap-4">
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Platform Alerts"
+        subtitle="Actionable platform issues requiring operator attention"
+        actions={
+          <button onClick={load} className="btn btn-secondary">
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh
+          </button>
+        }
+      />
+
+      {/* Summary */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
         {[
-          { label: 'Critical', count: critical.length, color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
-          { label: 'Warning', count: warning.length, color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
-          { label: 'Info', count: info.length, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
-        ].map(({ label, count, color, bg }) => (
-          <div key={label} className={`${bg} border rounded-2xl p-5 text-center`}>
-            <div className={`text-3xl font-black ${color}`}>{count}</div>
-            <div className="text-[10px] text-gray-500 mt-1 uppercase tracking-wider">{label}</div>
+          { label: 'Critical', count: critical.length, style: { background: 'var(--error-bg)', borderColor: 'var(--error-border)', color: 'var(--error-text)' } },
+          { label: 'Warning',  count: warning.length,  style: { background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', color: 'var(--warning-text)' } },
+          { label: 'Info',     count: info.length,     style: { background: 'var(--info-bg)', borderColor: 'var(--info-border)', color: 'var(--info-text)' } },
+        ].map(({ label, count, style }) => (
+          <div key={label} className="panel p-5 text-center" style={style}>
+            <div style={{ fontSize: 28, fontWeight: 700 }}>{count}</div>
+            <div style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 4 }}>{label}</div>
           </div>
         ))}
       </div>
 
-      {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs">{error}</div>
-      )}
+      {error && <ErrorState compact message={error} onRetry={load} />}
 
       {loading ? (
-        <div className="py-16 text-center text-gray-500"><RefreshCw className="animate-spin mx-auto mb-2 text-amber-400" size={20} />Loading alerts...</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '60px 0' }}>
+          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-4)' }} />
+        </div>
       ) : alerts.length === 0 ? (
-        <div className="py-16 text-center bg-[#111620] border border-gray-800/80 rounded-2xl">
-          <CheckCircle2 size={32} className="mx-auto text-emerald-400 mb-3" />
-          <div className="text-sm font-bold text-white">All Clear</div>
-          <div className="text-xs text-gray-400 mt-1">No active platform alerts.</div>
+        <div className="panel py-16 text-center">
+          <CheckCircle2 size={32} style={{ color: 'var(--success-text)', margin: '0 auto 12px' }} />
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-1)' }}>All Clear</div>
+          <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>No active platform alerts.</div>
         </div>
       ) : (
         <div className="space-y-3">
           {alerts.map(alert => (
-            <div
-              key={alert.id}
-              className={`bg-[#111620] border rounded-2xl p-5 flex items-start gap-4 ${
-                alert.severity === 'critical' ? 'border-red-500/30' :
-                alert.severity === 'warning' ? 'border-amber-500/30' :
-                'border-gray-800/80'
-              }`}
-            >
+            <div key={alert.id} className="panel p-4" style={{ ...alertBg(alert.severity), display: 'flex', alignItems: 'flex-start', gap: 12 }}>
               <SeverityIcon severity={alert.severity} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <span className="font-bold text-white text-xs">{alert.title}</span>
-                  <SeverityBadge severity={alert.severity} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-1)' }}>{alert.title}</span>
+                  <span className={`badge ${alert.severity === 'critical' ? 'badge-error' : alert.severity === 'warning' ? 'badge-warning' : 'badge-info'}`}>
+                    {alert.severity}
+                  </span>
                 </div>
-                <p className="text-xs text-gray-400">{alert.description}</p>
-                <div className="flex items-center gap-3 mt-2 text-[10px] text-gray-600">
-                  <span>Source: {alert.source}</span>
-                  {alert.tenant_name && <span>Tenant: {alert.tenant_name}</span>}
+                <p style={{ fontSize: 12, color: 'var(--text-2)' }}>{alert.description}</p>
+                <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 4 }}>
+                  Source: {alert.source}{alert.tenant_name ? ` · ${alert.tenant_name}` : ''}
                 </div>
               </div>
               {alert.action_href && (
-                <Link
-                  href={alert.action_href}
-                  className="shrink-0 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-white rounded-xl text-xs font-bold transition-colors"
-                >
+                <Link href={alert.action_href} className="btn btn-secondary btn-sm" style={{ flexShrink: 0 }}>
                   {alert.action_label || 'View'}
                 </Link>
               )}

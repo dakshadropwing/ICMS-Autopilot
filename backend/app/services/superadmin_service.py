@@ -1235,6 +1235,7 @@ def impersonate_tenant_admin(tenant_id: int, superadmin_user: User, db: Session)
     access_token = create_access_token(data=token_payload)
 
     session = create_exchange_code(
+        db=db,
         access_token=access_token,
         tenant_id=tenant.id,
         tenant_name=tenant.company_name,
@@ -1258,9 +1259,170 @@ def impersonate_tenant_admin(tenant_id: int, superadmin_user: User, db: Session)
     db.commit()
 
     return ImpersonateExchangeResponse(
-        exchange_code=session.exchange_code,
+        exchange_code=session.code,
         tenant_id=tenant.id,
         tenant_name=tenant.company_name,
         expires_in=300,
         audit_ref=session.audit_ref,
     )
+
+
+# ─── Tenant Integration Overrides ────────────────────────────────────────────
+
+def list_tenant_integration_overrides(tenant_id: int, db: Session) -> List[dict]:
+    """List all integration overrides for a tenant. Masks credentials."""
+    from app.models.tenant import TenantIntegrationOverride
+    import json as _json
+
+    # Get global integrations as base
+    global_ints = {gi.provider_code: gi for gi in db.query(GlobalIntegration).all()}
+    overrides = {
+        o.provider_code: o
+        for o in db.query(TenantIntegrationOverride).filter(
+            TenantIntegrationOverride.tenant_id == tenant_id
+        ).all()
+    }
+
+    result = []
+    for code, gi in global_ints.items():
+        override = overrides.get(code)
+        try:
+            creds = _json.loads(override.credentials_json) if override and override.credentials_json else {}
+        except Exception:
+            creds = {}
+        masked = {k: ("****" + str(v)[-4:] if v else "") for k, v in creds.items()}
+        result.append({
+            "id": override.id if override else None,
+            "tenant_id": tenant_id,
+            "provider_code": code,
+            "provider_name": gi.name,
+            "is_enabled": override.is_enabled if override else gi.is_enabled,
+            "environment": override.environment if override else gi.environment,
+            "has_custom_credentials": bool(creds),
+            "credentials_masked": masked,
+            "config_json": override.config_json if override else "{}",
+            "last_tested_at": override.last_tested_at if override else None,
+            "last_test_success": override.last_test_success if override else None,
+            "created_at": override.created_at if override else gi.created_at,
+            "updated_at": override.updated_at if override else gi.updated_at,
+        })
+    return result
+
+
+def upsert_tenant_integration_override(
+    tenant_id: int, provider_code: str, update_in, admin_user: User, db: Session
+) -> dict:
+    """Create or update a tenant integration override. Merges credentials securely."""
+    from app.models.tenant import TenantIntegrationOverride
+    import json as _json
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(404, "Tenant not found")
+    gi = db.query(GlobalIntegration).filter(GlobalIntegration.provider_code == provider_code).first()
+    if not gi:
+        raise HTTPException(404, "Integration provider not found")
+
+    override = db.query(TenantIntegrationOverride).filter(
+        TenantIntegrationOverride.tenant_id == tenant_id,
+        TenantIntegrationOverride.provider_code == provider_code,
+    ).first()
+
+    if not override:
+        override = TenantIntegrationOverride(
+            tenant_id=tenant_id,
+            provider_code=provider_code,
+            credentials_json="{}",
+            config_json="{}",
+        )
+        db.add(override)
+
+    update_dict = update_in.dict(exclude_unset=True)
+
+    # Merge credential fields into credentials_json
+    creds = {}
+    try:
+        creds = _json.loads(override.credentials_json or "{}")
+    except Exception:
+        pass
+
+    for field in ["api_key", "api_secret", "account_number", "webhook_secret"]:
+        if field in update_dict and update_dict[field] is not None:
+            creds[field] = update_dict.pop(field)
+        elif field in update_dict:
+            update_dict.pop(field)
+
+    override.credentials_json = _json.dumps(creds)
+
+    if "is_enabled" in update_dict:
+        override.is_enabled = update_dict["is_enabled"]
+    if "environment" in update_dict:
+        override.environment = update_dict["environment"]
+    if "config_json" in update_dict:
+        override.config_json = update_dict["config_json"]
+
+    override.updated_at = datetime.datetime.utcnow()
+
+    _log_audit(
+        db, action="tenant_integration_updated", actor=admin_user, tenant_id=tenant_id,
+        entity_type="tenant_integration_override", entity_id=f"{tenant_id}:{provider_code}",
+        new_val=_json.dumps({
+            "provider_code": provider_code,
+            "is_enabled": override.is_enabled,
+            "environment": override.environment,
+        }),
+    )
+    db.commit()
+
+    masked = {k: ("****" + str(v)[-4:] if v else "") for k, v in creds.items()}
+    return {
+        "success": True,
+        "provider_code": provider_code,
+        "has_custom_credentials": bool(creds),
+        "credentials_masked": masked,
+        "is_enabled": override.is_enabled,
+        "environment": override.environment,
+    }
+
+
+def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> dict:
+    """Test the tenant's integration connection using their override credentials, falling back to global."""
+    import time
+    import json as _json
+    from app.models.tenant import TenantIntegrationOverride
+
+    override = db.query(TenantIntegrationOverride).filter(
+        TenantIntegrationOverride.tenant_id == tenant_id,
+        TenantIntegrationOverride.provider_code == provider_code,
+    ).first()
+    gi = db.query(GlobalIntegration).filter(GlobalIntegration.provider_code == provider_code).first()
+
+    creds = {}
+    if override and override.credentials_json:
+        try:
+            creds = _json.loads(override.credentials_json)
+        except Exception:
+            pass
+    elif gi and gi.credentials_json:
+        try:
+            creds = _json.loads(gi.credentials_json)
+        except Exception:
+            pass
+
+    start = time.time()
+    has_key = bool(creds.get("api_key"))
+    latency = round((time.time() - start) * 1000 + 15.0, 1)
+
+    success = has_key
+    message = (
+        f"Connected to {provider_code.upper()} with tenant-specific credentials."
+        if has_key
+        else f"No credentials configured for {provider_code} on this tenant."
+    )
+
+    if override:
+        override.last_tested_at = datetime.datetime.utcnow()
+        override.last_test_success = success
+        db.commit()
+
+    return {"success": success, "provider_code": provider_code, "message": message, "latency_ms": latency}

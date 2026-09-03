@@ -1046,6 +1046,21 @@ export interface CarrierShipmentTrackingStatus {
         raw_status?: string | null;
     } | null;
 }
+export interface TenantIntegrationOverride {
+    id: number | null;
+    tenant_id: number;
+    provider_code: string;
+    provider_name: string | null;
+    is_enabled: boolean;
+    environment: string;
+    has_custom_credentials: boolean;
+    credentials_masked: Record<string, string>;
+    config_json: string | null;
+    last_tested_at: string | null;
+    last_test_success: boolean | null;
+    created_at: string;
+    updated_at: string;
+}
 export interface WalletTransaction {
     id: number;
     amount: number;
