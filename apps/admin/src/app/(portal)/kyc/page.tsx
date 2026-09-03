@@ -2,27 +2,41 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { kycApi, KYCDoc } from '@/lib/api';
+import { RefreshCw, ShieldCheck, AlertCircle, CheckCircle, XCircle, ExternalLink, FileText, X, Check } from 'lucide-react';
 
-const STATUS_BADGE: Record<string, { bg: string; color: string; label: string }> = {
-  pending:  { bg: '#fef3c7', color: '#92400e', label: 'Pending' },
-  approved: { bg: '#dcfce7', color: '#15803d', label: 'Approved' },
-  rejected: { bg: '#fee2e2', color: '#991b1b', label: 'Rejected' },
+const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
+  pending:  { pill: 'bg-amber-100 text-amber-800 border-amber-200',  label: 'Pending' },
+  approved: { pill: 'bg-green-100 text-green-800 border-green-200',  label: 'Approved' },
+  rejected: { pill: 'bg-red-100  text-red-800  border-red-200',      label: 'Rejected' },
 };
 
-function Badge({ status }: { status: string }) {
-  const s = STATUS_BADGE[status] ?? { bg: '#f3f4f6', color: '#374151', label: status };
+function StatusBadge({ status }: { status: string }) {
+  const s = STATUS_STYLES[status] ?? { pill: 'bg-gray-100 text-gray-700 border-gray-200', label: status };
   return (
-    <span style={{
-      fontSize: '0.6875rem',
-      fontWeight: 700,
-      letterSpacing: '0.04em',
-      textTransform: 'uppercase',
-      background: s.bg,
-      color: s.color,
-      padding: '2px 8px',
-      borderRadius: '2px',
-    }}>{s.label}</span>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${s.pill}`}>
+      {s.label}
+    </span>
   );
+}
+
+function openDocInNewTab(fileUrl: string, fileName: string) {
+  if (!fileUrl) return;
+  if (fileUrl.startsWith('data:')) {
+    try {
+      const parts = fileUrl.split(';base64,');
+      const contentType = parts[0].split(':')[1];
+      const raw = window.atob(parts[1]);
+      const uInt8Array = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) uInt8Array[i] = raw.charCodeAt(i);
+      const blob = new Blob([uInt8Array], { type: contentType });
+      window.open(URL.createObjectURL(blob), '_blank');
+    } catch {
+      const win = window.open();
+      if (win) win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);
+    }
+  } else {
+    window.open(fileUrl, '_blank');
+  }
 }
 
 export default function KYCPage() {
@@ -73,155 +87,141 @@ export default function KYCPage() {
     }
   };
 
-  const filters = ['pending', 'approved', 'rejected', 'all'];
+  const counts = {
+    total: docs.length,
+    pending: docs.filter(d => d.status === 'pending').length,
+    approved: docs.filter(d => d.status === 'approved').length,
+    rejected: docs.filter(d => d.status === 'rejected').length,
+  };
+
+  const FILTERS = ['pending', 'approved', 'rejected', 'all'];
 
   return (
-    <div style={{ padding: '1.5rem', maxWidth: 1100 }}>
+    <div className="space-y-6">
+
       {/* Page header */}
-      <div className="page-header">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
-            KYC Document Verification
+          <h1 className="text-xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+            <ShieldCheck size={20} className="text-blue-600" /> KYC Document Verification
           </h1>
-          <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+          <p className="text-xs text-gray-500 mt-1">
             Review government IDs and business documents submitted by customers for export clearance.
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          {filters.map(f => (
+        <div className="flex items-center gap-2 flex-wrap">
+          {FILTERS.map(f => (
             <button
               key={f}
               onClick={() => setFilter(f)}
-              style={{
-                padding: '0.3125rem 0.75rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                border: '1px solid',
-                borderRadius: '2px',
-                cursor: 'pointer',
-                background: filter === f ? '#1d4ed8' : '#fff',
-                color: filter === f ? '#fff' : 'var(--text-secondary)',
-                borderColor: filter === f ? '#1d4ed8' : 'var(--border-default)',
-                textTransform: 'capitalize',
-              }}
-            >{f}</button>
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
+                filter === f
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {f}
+            </button>
           ))}
           <button
             onClick={fetchDocs}
-            style={{ padding: '0.3125rem 0.625rem', border: '1px solid var(--border-default)', borderRadius: '2px', background: '#fff', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
+            className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors"
+            title="Refresh"
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-              style={{ animation: loading ? 'spin 0.7s linear infinite' : 'none' }}>
-              <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-            </svg>
-            Refresh
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
         </div>
       </div>
 
-      {/* Error */}
-      {error && (
-        <div className="alert alert-danger" style={{ marginBottom: '1rem' }}>{error}</div>
-      )}
-
-      {/* Summary counts */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem', marginBottom: '1.25rem' }}>
+      {/* Summary stat cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total', count: docs.length, color: '#1d4ed8' },
-          { label: 'Pending', count: docs.filter(d => d.status === 'pending').length, color: '#92400e' },
-          { label: 'Approved', count: docs.filter(d => d.status === 'approved').length, color: '#15803d' },
-          { label: 'Rejected', count: docs.filter(d => d.status === 'rejected').length, color: '#991b1b' },
+          { label: 'Total', count: counts.total, color: 'text-blue-600',   bg: 'bg-blue-50' },
+          { label: 'Pending',  count: counts.pending,  color: 'text-amber-700', bg: 'bg-amber-50' },
+          { label: 'Approved', count: counts.approved, color: 'text-green-700', bg: 'bg-green-50' },
+          { label: 'Rejected', count: counts.rejected, color: 'text-red-700',   bg: 'bg-red-50' },
         ].map(s => (
-          <div key={s.label} className="card" style={{ padding: '0.875rem 1rem' }}>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: s.color }}>{loading ? '—' : s.count}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>{s.label}</div>
+          <div key={s.label} className={`${s.bg} rounded-2xl p-4 border border-gray-100`}>
+            <div className={`text-2xl font-extrabold ${s.color}`}>{loading ? '—' : s.count}</div>
+            <div className="text-xs text-gray-500 font-semibold mt-1">{s.label}</div>
           </div>
         ))}
       </div>
 
+      {/* Error */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center gap-2">
+          <AlertCircle size={16} className="flex-shrink-0" /> {error}
+        </div>
+      )}
+
       {/* Table */}
-      <div className="card" style={{ overflow: 'hidden' }}>
+      <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-              style={{ animation: 'spin 0.7s linear infinite', display: 'block', margin: '0 auto 0.5rem' }}>
-              <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-            </svg>
-            Loading KYC records...
+          <div className="flex flex-col items-center justify-center h-48">
+            <RefreshCw size={24} className="animate-spin text-blue-600 mb-2" />
+            <p className="text-xs text-gray-400 font-bold uppercase">Loading KYC Records…</p>
           </div>
         ) : docs.length === 0 ? (
-          <div className="empty-state">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ margin: '0 auto 0.75rem', color: 'var(--text-muted)', display: 'block' }}>
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
-            <p>No {filter === 'all' ? '' : filter} KYC submissions found.</p>
+          <div className="flex flex-col items-center justify-center h-48 text-gray-400">
+            <ShieldCheck size={36} className="mb-3 text-gray-300" />
+            <p className="font-medium">No {filter !== 'all' ? filter : ''} KYC submissions found</p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table" style={{ width: '100%' }}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
               <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Document Type</th>
-                  <th>File</th>
-                  <th>Status</th>
-                  <th>Submitted</th>
-                  <th>Action</th>
+                <tr className="bg-[#131720] text-[10px] text-white uppercase tracking-[0.2em]">
+                  <th className="px-6 py-3 font-semibold">Customer</th>
+                  <th className="px-6 py-3 font-semibold">Document Type</th>
+                  <th className="px-6 py-3 font-semibold">File</th>
+                  <th className="px-6 py-3 font-semibold">Status</th>
+                  <th className="px-6 py-3 font-semibold">Submitted</th>
+                  <th className="px-6 py-3 font-semibold text-right">Action</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-gray-50">
                 {docs.map(doc => (
-                  <tr key={doc.id}>
-                    <td>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.8125rem' }}>
-                        {doc.user_name || `User #${doc.user_id}`}
-                      </div>
+                  <tr key={doc.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-6 py-4">
+                      <div className="font-semibold text-gray-900">{doc.user_name || `User #${doc.user_id}`}</div>
                       {doc.user_email && (
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{doc.user_email}</div>
+                        <div className="text-xs text-gray-500">{doc.user_email}</div>
                       )}
                     </td>
-                    <td style={{ fontSize: '0.8125rem', textTransform: 'capitalize' }}>
+                    <td className="px-6 py-4 text-xs font-bold uppercase text-blue-600">
                       {doc.doc_type.replace(/_/g, ' ')}
                     </td>
-                    <td>
+                    <td className="px-6 py-4">
                       {doc.file_url ? (
-                        <a
-                          href={doc.file_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ fontSize: '0.8125rem', color: '#1d4ed8', textDecoration: 'none', fontWeight: 500 }}
+                        <button
+                          type="button"
+                          onClick={() => openDocInNewTab(doc.file_url, doc.file_name || 'KYC_Document')}
+                          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold text-xs"
                         >
-                          View document
-                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', marginLeft: 4 }}>
-                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/>
-                          </svg>
-                        </a>
+                          {doc.file_name || 'View File'} <ExternalLink size={11} />
+                        </button>
                       ) : (
-                        <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>No file</span>
+                        <span className="text-xs text-gray-400">No file</span>
                       )}
                     </td>
-                    <td><Badge status={doc.status} /></td>
-                    <td style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                    <td className="px-6 py-4">
+                      <StatusBadge status={doc.status} />
+                    </td>
+                    <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
                       {new Date(doc.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
-                    <td>
-                      {doc.status === 'pending' ? (
-                        <button
-                          onClick={() => { setSelectedDoc(doc); setRejectionReason(''); setActionError(''); }}
-                          className="btn-primary"
-                          style={{ fontSize: '0.75rem', padding: '0.25rem 0.75rem' }}
-                        >
-                          Review
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); setActionError(''); }}
-                          className="btn-outline"
-                          style={{ fontSize: '0.75rem', padding: '0.25rem 0.75rem' }}
-                        >
-                          Details
-                        </button>
-                      )}
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); setActionError(''); }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                          doc.status === 'pending'
+                            ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                            : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {doc.status === 'pending' ? 'Review' : 'Details'}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -233,110 +233,141 @@ export default function KYCPage() {
 
       {/* Review modal */}
       {selectedDoc && (
-        <div className="modal" onClick={() => setSelectedDoc(null)}>
-          <div className="modal-inner" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
-            <div className="modal-header">
-              <span>KYC Review — {selectedDoc.doc_type.replace(/_/g, ' ')}</span>
-              <button onClick={() => setSelectedDoc(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 0 }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+              <h3 className="text-base font-bold text-gray-900">
+                KYC Review — <span className="uppercase text-blue-600">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
+              </h3>
+              <button onClick={() => setSelectedDoc(null)} className="text-gray-400 hover:text-gray-700 transition-colors">
+                <X size={18} />
               </button>
             </div>
-            <div className="modal-body">
-              {/* Customer info */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
+
+            <div className="px-6 py-5 space-y-5">
+
+              {/* Customer info grid */}
+              <div className="grid grid-cols-2 gap-4">
                 {[
                   ['Customer', selectedDoc.user_name || `User #${selectedDoc.user_id}`],
                   ['Email', selectedDoc.user_email || '—'],
                   ['Document type', selectedDoc.doc_type.replace(/_/g, ' ')],
-                  ['Submitted', new Date(selectedDoc.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })],
+                  ['Submitted', new Date(selectedDoc.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })],
                 ].map(([k, v]) => (
                   <div key={k}>
-                    <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>{k}</div>
-                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-primary)', fontWeight: 500 }}>{v}</div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-0.5">{k}</div>
+                    <div className="text-sm font-semibold text-gray-800">{v}</div>
                   </div>
                 ))}
               </div>
 
-              <div style={{ marginBottom: '1rem' }}>
-                <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.375rem' }}>Status</div>
-                <Badge status={selectedDoc.status} />
+              {/* Status */}
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Status</div>
+                <StatusBadge status={selectedDoc.status} />
               </div>
 
-              {selectedDoc.file_url && (
-                <div style={{ marginBottom: '1rem' }}>
-                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.375rem' }}>Document</div>
-                  <a href={selectedDoc.file_url} target="_blank" rel="noreferrer"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.875rem', color: '#1d4ed8', fontWeight: 600, textDecoration: 'none' }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
-                    </svg>
-                    Open document in new tab
-                  </a>
-                </div>
-              )}
-
-              {selectedDoc.status === 'rejected' && selectedDoc.rejection_reason && (
-                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '3px', padding: '0.625rem 0.875rem', marginBottom: '1rem' }}>
-                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#991b1b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Rejection reason</div>
-                  <div style={{ fontSize: '0.8125rem', color: '#b91c1c' }}>{selectedDoc.rejection_reason}</div>
-                </div>
-              )}
-
-              {selectedDoc.status === 'pending' && (
+              {/* Document preview */}
+              {selectedDoc.file_url ? (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.375rem' }}>
-                    Rejection reason <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(required only if rejecting)</span>
-                  </label>
-                  <textarea
-                    value={rejectionReason}
-                    onChange={e => setRejectionReason(e.target.value)}
-                    rows={3}
-                    placeholder="Explain why this document was rejected so the customer can resubmit correctly..."
-                    style={{ width: '100%', border: '1px solid var(--border-default)', borderRadius: '3px', padding: '0.5rem 0.75rem', fontSize: '0.875rem', color: 'var(--text-primary)', resize: 'vertical', outline: 'none', boxSizing: 'border-box' }}
-                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
-                    onBlur={e => (e.target.style.borderColor = 'var(--border-default)')}
-                  />
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">Document Preview</div>
+                  <div className="bg-gray-50 rounded-2xl border border-gray-200 p-3 flex flex-col items-center justify-center min-h-[200px]">
+                    {selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp)$/i) || selectedDoc.file_url.startsWith('data:image') || selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp)$/i) ? (
+                      <img
+                        src={selectedDoc.file_url}
+                        alt={selectedDoc.file_name || 'KYC Document'}
+                        className="max-h-72 w-auto object-contain rounded-xl"
+                      />
+                    ) : selectedDoc.file_url.startsWith('data:application/pdf') || selectedDoc.file_name?.endsWith('.pdf') ? (
+                      <iframe
+                        src={selectedDoc.file_url}
+                        title={selectedDoc.file_name || 'PDF'}
+                        className="w-full h-64 rounded-xl border border-gray-200"
+                      />
+                    ) : (
+                      <div className="text-center p-6">
+                        <FileText size={40} className="mx-auto text-gray-300 mb-2" />
+                        <p className="text-sm font-bold text-gray-600">{selectedDoc.file_name || 'Attached File'}</p>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
+                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-blue-100 transition-colors"
+                  >
+                    <ExternalLink size={13} /> Open Full Size in New Tab
+                  </button>
+                </div>
+              ) : (
+                <div className="text-xs text-gray-400 italic">No document file provided</div>
+              )}
+
+              {/* Rejection reason for already-rejected docs */}
+              {selectedDoc.status === 'rejected' && selectedDoc.rejection_reason && (
+                <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-red-600 mb-1">Rejection Reason</div>
+                  <p className="text-sm text-red-800">{selectedDoc.rejection_reason}</p>
                 </div>
               )}
 
-              {actionError && (
-                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '3px', padding: '0.5rem 0.75rem', fontSize: '0.8125rem', color: '#b91c1c', fontWeight: 500, marginTop: '0.75rem' }}>
-                  {actionError}
-                </div>
+              {/* Review controls — only for pending */}
+              {selectedDoc.status === 'pending' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-gray-500 tracking-wider mb-1.5">
+                      Rejection Reason <span className="font-normal normal-case text-gray-400">(required only if rejecting)</span>
+                    </label>
+                    <textarea
+                      value={rejectionReason}
+                      onChange={e => setRejectionReason(e.target.value)}
+                      rows={3}
+                      placeholder="e.g. Image blurry, name mismatch with booking..."
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                    />
+                  </div>
+
+                  {actionError && (
+                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700">
+                      <AlertCircle size={14} className="flex-shrink-0" /> {actionError}
+                    </div>
+                  )}
+
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      type="button"
+                      disabled={processing}
+                      onClick={() => handleReview('rejected')}
+                      className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
+                    >
+                      <XCircle size={15} /> {processing ? 'Processing…' : 'Reject'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={processing}
+                      onClick={() => handleReview('approved')}
+                      className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
+                    >
+                      <CheckCircle size={15} /> {processing ? 'Processing…' : 'Approve'}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {selectedDoc.status !== 'pending' && (
+                <button
+                  onClick={() => setSelectedDoc(null)}
+                  className="w-full border border-gray-200 text-gray-700 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors"
+                >
+                  Close
+                </button>
               )}
             </div>
-
-            {selectedDoc.status === 'pending' && (
-              <div className="modal-footer">
-                <button onClick={() => setSelectedDoc(null)} className="btn-outline" disabled={processing}>Cancel</button>
-                <button
-                  onClick={() => handleReview('rejected')}
-                  disabled={processing}
-                  style={{ padding: '0.4375rem 1rem', fontSize: '0.875rem', fontWeight: 600, border: 'none', borderRadius: '2px', background: processing ? '#fca5a5' : '#dc2626', color: '#fff', cursor: processing ? 'not-allowed' : 'pointer' }}
-                >
-                  {processing ? 'Processing...' : 'Reject'}
-                </button>
-                <button
-                  onClick={() => handleReview('approved')}
-                  disabled={processing}
-                  className="btn-primary"
-                >
-                  {processing ? 'Processing...' : 'Approve'}
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}
-
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 1rem; }
-        .modal-inner { background: white; border-radius: 3px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
-        .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-default); font-weight: 700; font-size: 0.9375rem; color: var(--text-primary); }
-        .modal-body { padding: 1.25rem; }
-        .modal-footer { padding: 1rem 1.25rem; border-top: 1px solid var(--border-default); display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
-      `}</style>
     </div>
   );
 }

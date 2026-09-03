@@ -37,6 +37,8 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [bookError, setBookError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   // Accept & Book Form
   const [bookForm, setBookForm] = useState({
@@ -58,40 +60,18 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   const loadQuotes = useCallback(async () => {
     setLoading(true);
     try {
-      // Load recent activities / quotations
-      const res = await crmApi.listActivities();
-      setQuotes([]);
+      const data = await crmApi.listQuotes(initialLead?.id);
+      setQuotes(data || []);
     } catch (e: any) {
       setQuotes([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [initialLead?.id]);
 
   useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await crmApi.listActivities();
-        if (isMounted) {
-          setQuotes([]);
-        }
-      } catch (e: any) {
-        if (isMounted) {
-          setQuotes([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-    load();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    loadQuotes();
+  }, [loadQuotes]);
 
   const handleCreateQuote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +92,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       });
       setQuotes([q, ...quotes]);
       setShowCreateModal(false);
-      alert(`Quote #${q.quote_number} generated successfully! Total: Rs. ${q.final_total}`);
+      setSuccessMsg(`Quote #${q.quote_number} generated successfully! Total: ₹${q.final_total}`);
     } catch (err: any) {
       setFormError(err.message || 'Failed to calculate quote using rate engine');
     } finally {
@@ -129,11 +109,11 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
         ...bookForm,
         receiver_country: showAcceptModal.destination_country,
       });
-      alert(`Quotation Accepted! Booking #${res.booking_number} created successfully.`);
+      setSuccessMsg(`Booking #${res.booking_number} created successfully.`);
       setShowAcceptModal(null);
       loadQuotes();
     } catch (err: any) {
-      alert(err.message || 'Failed to accept quote and book');
+      setBookError(err.message || 'Failed to accept quote and book');
     } finally {
       setBookingLoading(false);
     }
@@ -148,6 +128,12 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
           <p className="text-xs text-gray-500 mt-0.5">Real-time international tariff quotes connected to linehaul pricing engine.</p>
         </div>
 
+        {successMsg && (
+          <div className="flex items-center gap-2 mt-3 sm:mt-0 px-4 py-2.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs font-semibold text-emerald-700">
+            <CheckCircle2 size={14} /> {successMsg}
+            <button onClick={() => setSuccessMsg('')} className="ml-1 text-emerald-500 hover:text-emerald-700"><X size={12} /></button>
+          </div>
+        )}
         <button
           onClick={() => setShowCreateModal(true)}
           className="flex items-center space-x-2 px-5 py-2.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-2xl font-bold text-sm shadow-md transition-all hover:scale-105"
@@ -190,6 +176,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   <button
                     onClick={() => {
                       setBookForm({ ...bookForm, receiver_country: q.destination_country });
+                      setBookError('');
                       setShowAcceptModal(q);
                     }}
                     className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center space-x-1.5"
@@ -345,6 +332,11 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               </button>
             </div>
 
+            {bookError && (
+                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700">
+                  <AlertCircle size={14} /> {bookError}
+                </div>
+              )}
             <form onSubmit={handleAcceptAndBook} className="space-y-4">
               <h4 className="text-xs font-bold uppercase text-gray-400 tracking-wider">Receiver Information</h4>
               <div>

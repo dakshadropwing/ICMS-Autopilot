@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { adminApi, ReportsOverview, ShipmentAdminOut } from '@/lib/api';
 import { Package, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, ArrowUp, RefreshCw, AlertCircle } from 'lucide-react';
 
@@ -251,7 +252,7 @@ export default function DashboardSection() {
       <div className="bg-white rounded-[24px] shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 overflow-hidden">
         <div className="p-6 border-b border-gray-100 flex items-center justify-between">
           <h3 className="text-[15px] font-extrabold text-[#171A17]">Recent Shipments</h3>
-          <button className="text-[13px] font-bold text-blue-600 hover:text-blue-800 transition-colors">View all →</button>
+          <Link href="/shipments" className="text-[13px] font-bold text-blue-600 hover:text-blue-800 transition-colors">View all →</Link>
         </div>
         
         <div className="overflow-x-auto">

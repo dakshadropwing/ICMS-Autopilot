@@ -22,7 +22,7 @@ export default function ReceiverMasterSection() {
     setError(null);
     try {
       const data = await adminApi.getAddresses();
-      setAddresses(data || []);
+      setAddresses((data || []).filter((a: any) => a.label === 'Receiver'));
     } catch (err: any) {
       setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
       setAddresses([]);
@@ -32,31 +32,8 @@ export default function ReceiverMasterSection() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await adminApi.getAddresses();
-        if (isMounted) {
-          setAddresses(data || []);
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
-          setAddresses([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-    load();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    fetchAddresses();
+  }, [fetchAddresses]);
 
   const filtered = addresses.filter(a => 
     a.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -73,7 +50,7 @@ export default function ReceiverMasterSection() {
       setFormData({ full_name: '', phone: '', address_line1: '', address_line2: '', city: '', state: '', country: '', postal_code: '' });
       fetchAddresses();
     } catch (err: any) {
-      alert(err.message || 'Failed to add receiver');
+      setError(err.message || 'Failed to add receiver');
     } finally {
       setAdding(false);
     }

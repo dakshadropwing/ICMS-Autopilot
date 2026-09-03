@@ -47,6 +47,7 @@ export declare const crmApi: {
         customer_id?: number;
     }) => Promise<CRMActivity[]>;
     createActivity: (data: Partial<CRMActivity>) => Promise<CRMActivity>;
+    listQuotes: (leadId?: number) => Promise<CRMQuotation[]>;
     createQuote: (data: any) => Promise<CRMQuotation>;
     acceptQuote: (id: number, data: any) => Promise<{
         success: boolean;

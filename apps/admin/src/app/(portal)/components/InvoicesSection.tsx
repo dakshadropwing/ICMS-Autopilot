@@ -14,7 +14,7 @@ export default function InvoicesSection() {
     setLoading(true);
     setError(null);
     try {
-      const data = await adminApi.getShipments(0, 100);
+      const data = await adminApi.getShipments(0, 200);
       setShipments(data || []);
     } catch (err: any) {
       setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
@@ -25,31 +25,8 @@ export default function InvoicesSection() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await adminApi.getShipments(0, 100);
-        if (isMounted) {
-          setShipments(data || []);
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
-          setShipments([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-    load();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    fetchShipments();
+  }, [fetchShipments]);
 
   const filtered = shipments.filter(s => 
     s.booking_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -63,7 +40,7 @@ export default function InvoicesSection() {
       setDownloadingId(shipmentId);
       await documentsApi.downloadInvoice(shipmentId, bookingNumber);
     } catch (err: any) {
-      alert(err.message || 'Failed to download invoice');
+      setError(err.message || 'Failed to download invoice');
     } finally {
       setDownloadingId(null);
     }

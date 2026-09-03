@@ -21,6 +21,8 @@ export default function TasksSection() {
   });
   const [submitting, setSubmitting] = useState(false);
 
+  const [taskError, setTaskError] = useState('');
+
   const loadTasks = useCallback(async () => {
     setLoading(true);
     try {
@@ -39,34 +41,8 @@ export default function TasksSection() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const [tData, lData] = await Promise.all([
-          crmApi.listTasks(),
-          crmApi.listLeads(),
-        ]);
-        if (isMounted) {
-          setTasks(tData || []);
-          setLeads(lData || []);
-        }
-      } catch (e: any) {
-        if (isMounted) {
-          setTasks([]);
-          setLeads([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-    load();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    loadTasks();
+  }, [loadTasks]);
 
   const handleToggleStatus = async (task: CRMTask) => {
     const newStatus = task.status === 'completed' ? 'pending' : 'completed';
@@ -74,7 +50,7 @@ export default function TasksSection() {
       await crmApi.updateTask(task.id, { status: newStatus });
       loadTasks();
     } catch (err: any) {
-      alert(err.message || 'Failed to update task');
+      setTaskError(err.message || 'Failed to update task');
     }
   };
 
@@ -82,6 +58,7 @@ export default function TasksSection() {
     e.preventDefault();
     if (!newForm.title) return;
     setSubmitting(true);
+    setTaskError('');
     try {
       await crmApi.createTask({
         ...newForm,
@@ -97,7 +74,7 @@ export default function TasksSection() {
       });
       loadTasks();
     } catch (err: any) {
-      alert(err.message || 'Failed to create task');
+      setTaskError(err.message || 'Failed to create task');
     } finally {
       setSubmitting(false);
     }
@@ -119,6 +96,13 @@ export default function TasksSection() {
           <span>Add Task</span>
         </button>
       </div>
+
+      {taskError && (
+        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+          <AlertCircle size={14} /> {taskError}
+          <button onClick={() => setTaskError('')} className="ml-auto text-red-400 hover:text-red-600"><X size={12} /></button>
+        </div>
+      )}
 
       {/* Task List */}
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">

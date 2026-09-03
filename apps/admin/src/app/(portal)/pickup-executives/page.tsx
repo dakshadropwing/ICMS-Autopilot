@@ -666,7 +666,6 @@ export default function PickupExecutivesPage() {
                           </button>
                           <button
                             onClick={async () => {
-                              if (!confirm(`${pe.is_active ? 'Deactivate' : 'Activate'} ${pe.full_name || pe.email}?`)) return;
                               try {
                                 await apiFetch(`/api/admin/users/${pe.id}`, {
                                   method: 'PATCH',
@@ -674,7 +673,7 @@ export default function PickupExecutivesPage() {
                                 });
                                 load();
                               } catch (err: unknown) {
-                                alert(err instanceof Error ? err.message : 'Failed');
+                                setError(err instanceof Error ? err.message : 'Failed to update user status');
                               }
                             }}
                             title={pe.is_active ? 'Deactivate' : 'Activate'}

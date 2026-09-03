@@ -1447,6 +1447,8 @@ export function CustomersSection() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [searchQ, setSearchQ] = useState('');
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const load = useCallback(() => {
     setLoading(true); setError('');
@@ -1458,16 +1460,51 @@ export function CustomersSection() {
 
   useEffect(() => { load(); }, [load]);
 
+  const handleToggleActive = async (u: AdminUser) => {
+    setTogglingId(u.id);
+    try {
+      await apiFetch(`/api/admin/users/${u.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_active: !u.is_active }),
+      });
+      load();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to update customer status');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const filtered = searchQ
+    ? users.filter((u) =>
+        u.email.toLowerCase().includes(searchQ.toLowerCase()) ||
+        (u.full_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
+        (u.phone ?? '').includes(searchQ)
+      )
+    : users;
+
   return (
     <div>
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Customers</h2>
           <p className="text-sm text-gray-500 mt-0.5">All registered customer accounts</p>
         </div>
-        <button onClick={load} className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors">
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Search email, name, phone…"
+              className="pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 w-52"
+            />
+          </div>
+          <button onClick={load} className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -1479,10 +1516,10 @@ export function CustomersSection() {
       <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
-        ) : users.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
             <Users size={36} className="mb-3 text-gray-300" />
-            <p className="font-medium">No customers yet</p>
+            <p className="font-medium">{searchQ ? 'No matching customers' : 'No customers yet'}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -1494,9 +1531,10 @@ export function CustomersSection() {
                 <th className="px-6 py-3 text-left font-semibold">Phone</th>
                 <th className="px-6 py-3 text-left font-semibold">Status</th>
                 <th className="px-6 py-3 text-left font-semibold">Joined</th>
+                <th className="px-6 py-3 text-left font-semibold">Action</th>
               </tr></thead>
               <tbody className="divide-y divide-gray-50">
-                {users.map((u, idx) => (
+                {filtered.map((u, idx) => (
                   <tr key={u.id} className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/30">
                     <td className="px-6 py-3 text-xs text-gray-400">{idx + 1}</td>
                     <td className="px-6 py-3 font-medium text-gray-900">{u.email}</td>
@@ -1508,6 +1546,19 @@ export function CustomersSection() {
                       </span>
                     </td>
                     <td className="px-6 py-3 text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+                    <td className="px-6 py-3">
+                      <button
+                        onClick={() => handleToggleActive(u)}
+                        disabled={togglingId === u.id}
+                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors disabled:opacity-50 ${
+                          u.is_active
+                            ? 'border-red-200 text-red-600 hover:bg-red-50'
+                            : 'border-green-200 text-green-700 hover:bg-green-50'
+                        }`}
+                      >
+                        {togglingId === u.id ? '…' : u.is_active ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1515,8 +1566,10 @@ export function CustomersSection() {
           </div>
         )}
       </div>
-      {!loading && users.length > 0 && (
-        <p className="text-xs text-gray-400 mt-2 text-right">{users.length} customers</p>
+      {!loading && (
+        <p className="text-xs text-gray-400 mt-2 text-right">
+          {filtered.length !== users.length ? `${filtered.length} of ${users.length}` : users.length} customers
+        </p>
       )}
     </div>
   );
@@ -1560,6 +1613,7 @@ export function KYCSection() {
   const [selectedDoc, setSelectedDoc] = useState<KYCDoc | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [processing, setProcessing] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const fetchDocs = useCallback(async () => {
     setLoading(true);
@@ -1581,9 +1635,10 @@ export function KYCSection() {
   const handleReview = async (status: 'approved' | 'rejected') => {
     if (!selectedDoc) return;
     if (status === 'rejected' && !rejectionReason.trim()) {
-      alert('Please specify a rejection reason for the customer.');
+      setActionError('Please specify a rejection reason for the customer.');
       return;
     }
+    setActionError('');
     setProcessing(true);
     try {
       await kycApi.adminReview(selectedDoc.id, {
@@ -1594,7 +1649,7 @@ export function KYCSection() {
       setRejectionReason('');
       fetchDocs();
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Failed to update KYC status');
+      setActionError(e instanceof Error ? e.message : 'Failed to update KYC status');
     } finally {
       setProcessing(false);
     }
@@ -1683,7 +1738,7 @@ export function KYCSection() {
                     <td className="px-6 py-4 text-xs text-gray-400">{new Date(doc.created_at).toLocaleDateString('en-IN')}</td>
                     <td className="px-6 py-4 text-right">
                       <button
-                        onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); }}
+                        onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); setActionError(''); }}
                         className="bg-[#171A17] hover:bg-[#2C6E35] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors"
                       >
                         Review
@@ -1755,6 +1810,12 @@ export function KYCSection() {
               />
             </div>
 
+            {actionError && (
+              <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700">
+                <AlertCircle size={14} className="flex-shrink-0" /> {actionError}
+              </div>
+            )}
+
             <div className="flex gap-3 pt-2">
               <button
                 type="button"
@@ -1762,7 +1823,7 @@ export function KYCSection() {
                 onClick={() => handleReview('rejected')}
                 className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
               >
-                <X size={14} /> Reject Document
+                <X size={14} /> {processing ? 'Processing…' : 'Reject Document'}
               </button>
               <button
                 type="button"
@@ -1770,7 +1831,7 @@ export function KYCSection() {
                 onClick={() => handleReview('approved')}
                 className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2.5 rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-1 shadow-md"
               >
-                <Check size={14} /> Approve Document
+                <Check size={14} /> {processing ? 'Processing…' : 'Approve Document'}
               </button>
             </div>
           </div>
@@ -1791,6 +1852,7 @@ export function SupportSection() {
   const [staffReply, setStaffReply] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [ticketActionError, setTicketActionError] = useState('');
 
   const fetchTickets = useCallback(async () => {
     setLoading(true);
@@ -1813,6 +1875,7 @@ export function SupportSection() {
     e.preventDefault();
     if (!activeTicket || !staffReply.trim()) return;
     setSendingReply(true);
+    setTicketActionError('');
     try {
       await supportApi.reply(activeTicket.id, staffReply.trim());
       setStaffReply('');
@@ -1820,7 +1883,7 @@ export function SupportSection() {
       setActiveTicket(updated);
       fetchTickets();
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Failed to send reply');
+      setTicketActionError(e instanceof Error ? e.message : 'Failed to send reply');
     } finally {
       setSendingReply(false);
     }
@@ -1829,12 +1892,13 @@ export function SupportSection() {
   const handleStatusChange = async (newStatus: string) => {
     if (!activeTicket) return;
     setUpdatingStatus(true);
+    setTicketActionError('');
     try {
       const updated = await supportApi.adminUpdateStatus(activeTicket.id, newStatus);
       setActiveTicket(updated);
       fetchTickets();
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Failed to update status');
+      setTicketActionError(e instanceof Error ? e.message : 'Failed to update status');
     } finally {
       setUpdatingStatus(false);
     }
@@ -1919,7 +1983,7 @@ export function SupportSection() {
                     <td className="px-6 py-4 text-xs text-gray-400">{new Date(t.updated_at).toLocaleDateString('en-IN')}</td>
                     <td className="px-6 py-4 text-right">
                       <button
-                        onClick={() => setActiveTicket(t)}
+                        onClick={() => { setActiveTicket(t); setTicketActionError(''); }}
                         className="bg-[#171A17] hover:bg-[#2C6E35] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors"
                       >
                         Respond ({t.replies.length})
@@ -1987,6 +2051,12 @@ export function SupportSection() {
               )}
             </div>
 
+            {ticketActionError && (
+              <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs font-semibold text-red-700">
+                <AlertCircle size={13} className="flex-shrink-0" /> {ticketActionError}
+              </div>
+            )}
+
             {/* Staff Reply Box */}
             <form onSubmit={handleSendReply} className="pt-3 border-t border-gray-100 flex gap-2">
               <input
@@ -2003,7 +2073,7 @@ export function SupportSection() {
                 className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
               >
                 <Send size={14} />
-                <span>Send Reply</span>
+                <span>{sendingReply ? 'Sending…' : 'Send Reply'}</span>
               </button>
             </form>
           </div>
@@ -2262,6 +2332,7 @@ export function CouponsAdminSection() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
@@ -2319,12 +2390,13 @@ export function CouponsAdminSection() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this promo code?')) return;
     try {
       await couponsApi.adminDelete(id);
+      setDeletingId(null);
       loadCoupons();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
+      setDeletingId(null);
     }
   };
 
@@ -2388,13 +2460,30 @@ export function CouponsAdminSection() {
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end">
-                <button
-                  onClick={() => handleDelete(c.id)}
-                  className="text-xs text-red-600 font-semibold hover:underline"
-                >
-                  Delete
-                </button>
+              <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end gap-2">
+                {deletingId === c.id ? (
+                  <>
+                    <button
+                      onClick={() => setDeletingId(null)}
+                      className="text-xs text-gray-500 font-semibold hover:underline"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => handleDelete(c.id)}
+                      className="text-xs bg-red-600 text-white font-bold px-3 py-1 rounded-lg hover:bg-red-700 transition-colors"
+                    >
+                      Confirm Delete
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => setDeletingId(c.id)}
+                    className="text-xs text-red-600 font-semibold hover:underline"
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </div>
           ))}

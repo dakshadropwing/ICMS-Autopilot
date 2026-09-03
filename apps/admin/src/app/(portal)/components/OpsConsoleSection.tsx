@@ -42,31 +42,8 @@ export default function OpsConsoleSection() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await adminApi.getShipments(0, 100);
-        if (isMounted) {
-          setShipments(data || []);
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
-          setShipments([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-    load();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    fetchShipments();
+  }, [fetchShipments]);
 
   const filtered = shipments.filter(s => 
     (s.booking_number && s.booking_number.toLowerCase().includes(searchTerm.toLowerCase())) ||
@@ -83,8 +60,8 @@ export default function OpsConsoleSection() {
       setAwbModal(null);
       setAwbValue('');
       fetchShipments();
-    } catch (err) {
-      alert('Failed to set AWB');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to set AWB');
     } finally {
       setSubmitting(false);
     }
@@ -104,8 +81,8 @@ export default function OpsConsoleSection() {
       setEventLocation('');
       setEventDesc('');
       fetchShipments();
-    } catch (err) {
-      alert('Failed to add tracking event');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to add tracking event');
     } finally {
       setSubmitting(false);
     }
@@ -120,7 +97,7 @@ export default function OpsConsoleSection() {
       const data = await carrierApi.getEligibleOptions(shipmentId);
       setCarrierData(data);
     } catch (err: any) {
-      alert(err.message || 'Failed to load carrier options');
+      setError(err.message || 'Failed to load carrier options');
       setCarrierModal(null);
     } finally {
       setLoadingCarrier(false);

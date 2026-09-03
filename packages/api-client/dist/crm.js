@@ -64,6 +64,10 @@ export const crmApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    listQuotes: (leadId) => {
+        const q = leadId ? `?lead_id=${leadId}` : '';
+        return request(`/api/crm/quotes${q}`);
+    },
     createQuote: (data) => request('/api/crm/quotes', {
         method: 'POST',
         body: JSON.stringify(data),

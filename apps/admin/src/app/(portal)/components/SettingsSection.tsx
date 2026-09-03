@@ -12,7 +12,7 @@
  * stores, so it is the only one offered.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, usersApi } from '@/lib/api';
 import { Save, Shield, Bell, User, Key, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -61,6 +61,10 @@ export default function SettingsSection() {
   });
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileMsg, setProfileMsg] = useState<Feedback>(null);
+
+  useEffect(() => {
+    if (user) setProfile({ full_name: user.full_name || '', phone: user.phone || '' });
+  }, [user?.full_name, user?.phone]);
 
   const [password, setPassword] = useState({ current: '', new: '', confirm: '' });
   const [passwordBusy, setPasswordBusy] = useState(false);

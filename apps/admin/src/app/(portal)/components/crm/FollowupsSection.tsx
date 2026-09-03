@@ -26,6 +26,8 @@ export default function FollowupsSection() {
   });
   const [submitting, setSubmitting] = useState(false);
 
+  const [actionError, setActionError] = useState('');
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -44,46 +46,19 @@ export default function FollowupsSection() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const [fData, lData] = await Promise.all([
-          crmApi.listFollowups(),
-          crmApi.listLeads(),
-        ]);
-        if (isMounted) {
-          setFollowups(fData || []);
-          setLeads(lData || []);
-        }
-      } catch (e: any) {
-        if (isMounted) {
-          setFollowups([]);
-          setLeads([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-    load();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    loadData();
+  }, [loadData]);
 
   const handleMarkComplete = async (id: number) => {
-    const outcome = prompt('Enter follow-up outcome/notes:');
-    if (outcome === null) return;
+    setActionError('');
     try {
       await crmApi.updateFollowup(id, {
         status: 'completed',
-        outcome: outcome || 'Follow-up completed successfully.',
+        outcome: 'Follow-up completed successfully.',
       });
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to complete follow-up');
+      setActionError(err.message || 'Failed to complete follow-up');
     }
   };
 
@@ -108,7 +83,7 @@ export default function FollowupsSection() {
       });
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to schedule follow-up');
+      setActionError(err.message || 'Failed to schedule follow-up');
     } finally {
       setSubmitting(false);
     }
@@ -158,6 +133,13 @@ export default function FollowupsSection() {
           </button>
         </div>
       </div>
+
+      {actionError && (
+        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+          <AlertCircle size={14} /> {actionError}
+          <button onClick={() => setActionError('')} className="ml-auto text-red-400 hover:text-red-600"><X size={12} /></button>
+        </div>
+      )}
 
       {/* Follow-ups List */}
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">

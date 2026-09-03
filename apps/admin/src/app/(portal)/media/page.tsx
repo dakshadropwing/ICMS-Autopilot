@@ -9,6 +9,9 @@ export default function MediaLibraryPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState('');
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   
   useEffect(() => {
     loadMedia();
@@ -45,9 +48,8 @@ export default function MediaLibraryPage() {
       });
       
       setAssets([newAsset, ...assets]);
-    } catch (e) {
-      console.error('Upload failed', e);
-      alert('Failed to upload file.');
+    } catch (e: any) {
+      setError(e?.message || 'Failed to upload file.');
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -55,20 +57,20 @@ export default function MediaLibraryPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to permanently delete this file?')) return;
-    
+    if (deletingId !== id) { setDeletingId(id); return; }
+    setDeletingId(null);
     try {
       await apiFetch(`/api/media/${id}`, { method: 'DELETE' });
       setAssets(assets.filter(a => a.id !== id));
-    } catch (e) {
-      console.error(e);
-      alert('Failed to delete file.');
+    } catch (e: any) {
+      setError(e?.message || 'Failed to delete file.');
     }
   };
 
   const copyToClipboard = (url: string) => {
     navigator.clipboard.writeText(url);
-    alert('URL copied to clipboard!');
+    setCopied(url);
+    setTimeout(() => setCopied(''), 2000);
   };
 
   const filteredAssets = assets.filter(a => a.original_name.toLowerCase().includes(search.toLowerCase()));
@@ -100,6 +102,13 @@ export default function MediaLibraryPage() {
           </div>
         </div>
       </div>
+
+      {error && (
+        <div className="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+          <span>{error}</span>
+          <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-2">✕</button>
+        </div>
+      )}
 
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 min-h-[500px]">
         <div className="flex items-center gap-4 mb-6">
@@ -144,7 +153,7 @@ export default function MediaLibraryPage() {
                   {/* Hover Overlay */}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
                     <button onClick={() => copyToClipboard(asset.url)} className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all">
-                      <Copy size={12} /> Copy URL
+                      <Copy size={12} /> {copied === asset.url ? 'Copied!' : 'Copy URL'}
                     </button>
                     <a href={asset.url} target="_blank" rel="noreferrer" className="bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-white transform translate-y-2 group-hover:translate-y-0 transition-all delay-75">
                       <ExternalLink size={12} /> Open
@@ -156,9 +165,16 @@ export default function MediaLibraryPage() {
                   <p className="text-xs font-bold text-gray-900 truncate" title={asset.original_name}>{asset.original_name}</p>
                   <div className="flex items-center justify-between mt-1">
                     <p className="text-[10px] text-gray-500 uppercase">{(asset.size_bytes / 1024).toFixed(1)} KB</p>
-                    <button onClick={() => handleDelete(asset.id)} className="text-gray-400 hover:text-red-500 transition-colors">
-                      <Trash2 size={12} />
-                    </button>
+                    {deletingId === asset.id ? (
+                      <span className="flex items-center gap-1">
+                        <button onClick={() => handleDelete(asset.id)} className="text-[10px] font-bold text-red-600 hover:text-red-800">Delete</button>
+                        <button onClick={() => setDeletingId(null)} className="text-[10px] text-gray-400 hover:text-gray-600">Cancel</button>
+                      </span>
+                    ) : (
+                      <button onClick={() => handleDelete(asset.id)} className="text-gray-400 hover:text-red-500 transition-colors" title="Delete">
+                        <Trash2 size={12} />
+                      </button>
+                    )}
                   </div>
                 </div>
                 
