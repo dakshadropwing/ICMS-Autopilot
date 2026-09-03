@@ -95,7 +95,7 @@ export default function MediaLibraryPage() {
             />
             <label 
               htmlFor="fileUpload"
-              className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer transition-all ${uploading ? 'bg-gray-100 text-gray-400' : 'bg-[#2C6E35] text-white hover:bg-[#1A4A22]'}`}
+              className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer transition-all ${uploading ? 'bg-gray-100 text-gray-400' : 'bg-[#1d4ed8] text-white hover:bg-[#1e40af]'}`}
             >
               <UploadCloud size={16} /> {uploading ? 'Uploading...' : 'Upload File'}
             </label>
@@ -104,13 +104,13 @@ export default function MediaLibraryPage() {
       </div>
 
       {error && (
-        <div className="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700">
+        <div className="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
           <span>{error}</span>
           <button onClick={() => setError('')} className="text-red-400 hover:text-red-600 ml-2">✕</button>
         </div>
       )}
 
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 min-h-[500px]">
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 min-h-[500px]">
         <div className="flex items-center gap-4 mb-6">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -119,7 +119,7 @@ export default function MediaLibraryPage() {
               placeholder="Search files..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#2C6E35]/20 focus:bg-white transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#1d4ed8]/20 focus:bg-white transition-all"
             />
           </div>
           <div className="text-xs text-gray-500 font-medium">
@@ -129,7 +129,7 @@ export default function MediaLibraryPage() {
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[#2C6E35]"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[#1d4ed8]"></div>
             <p className="text-sm">Loading media...</p>
           </div>
         ) : filteredAssets.length === 0 ? (
@@ -141,7 +141,7 @@ export default function MediaLibraryPage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {filteredAssets.map(asset => (
-              <div key={asset.id} className="group border border-gray-100 rounded-2xl overflow-hidden bg-gray-50 hover:shadow-md transition-all relative">
+              <div key={asset.id} className="group border border-gray-100 rounded-lg overflow-hidden bg-gray-50 hover:shadow-md transition-all relative">
                 
                 <div className="aspect-square bg-gray-100 flex items-center justify-center relative overflow-hidden">
                   {asset.content_type.startsWith('image/') ? (

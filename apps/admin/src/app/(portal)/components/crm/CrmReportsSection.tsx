@@ -39,7 +39,7 @@ export default function CrmReportsSection() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <RefreshCw className="animate-spin text-[#2C6E35]" size={32} />
+        <RefreshCw className="animate-spin text-[#1d4ed8]" size={32} />
         <span className="ml-3 text-gray-600 font-medium">Generating CRM Reports...</span>
       </div>
     );
@@ -48,7 +48,7 @@ export default function CrmReportsSection() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex justify-between items-center">
+      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex justify-between items-center">
         <div>
           <h2 className="text-xl font-bold text-[#171A17]">CRM Intelligence & Conversion Reports</h2>
           <p className="text-xs text-gray-500 mt-0.5">Comprehensive analysis of sales funnels, team revenue and channel attribution.</p>
@@ -58,9 +58,9 @@ export default function CrmReportsSection() {
       {/* Grid of Report Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Funnel Conversion Breakdown */}
-        <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
+        <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm space-y-4">
           <div className="flex items-center space-x-2 text-[#171A17] font-bold">
-            <Target size={18} className="text-[#2C6E35]" />
+            <Target size={18} className="text-[#1d4ed8]" />
             <h3>Sales Funnel Conversion</h3>
           </div>
 
@@ -78,7 +78,7 @@ export default function CrmReportsSection() {
                 </div>
                 <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
                   <div
-                    className="bg-[#2C6E35] h-full rounded-full transition-all duration-500"
+                    className="bg-[#1d4ed8] h-full rounded-full transition-all duration-500"
                     style={{ width: `${Math.max(4, f.pct)}%` }}
                   />
                 </div>
@@ -88,9 +88,9 @@ export default function CrmReportsSection() {
         </div>
 
         {/* Lead Source Acquisition ROI */}
-        <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
+        <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm space-y-4">
           <div className="flex items-center space-x-2 text-[#171A17] font-bold">
-            <PieChart size={18} className="text-[#2C6E35]" />
+            <PieChart size={18} className="text-[#1d4ed8]" />
             <h3>Lead Channel Attribution</h3>
           </div>
 

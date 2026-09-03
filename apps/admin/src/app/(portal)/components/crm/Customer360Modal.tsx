@@ -44,12 +44,12 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
   }, [customerId]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-8 shadow-2xl space-y-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+      <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-8 shadow-2xl space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-gray-100 pb-5">
           <div className="flex items-center space-x-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#171A17] to-[#2C6E35] text-white flex items-center justify-center font-black text-xl shadow-md">
+            <div className="w-14 h-14 rounded-lg bg-gradient-to-br from-[#171A17] to-[#1d4ed8] text-white flex items-center justify-center font-black text-xl shadow-md">
               {data?.customer.full_name?.charAt(0) || 'C'}
             </div>
             <div>
@@ -77,13 +77,13 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
 
         {loading ? (
           <div className="py-20 text-center">
-            <RefreshCw className="animate-spin mx-auto text-[#2C6E35]" size={28} />
+            <RefreshCw className="animate-spin mx-auto text-[#1d4ed8]" size={28} />
             <p className="text-xs text-gray-500 mt-2 font-semibold">Aggregating Customer 360 records...</p>
           </div>
         ) : data ? (
           <>
             {/* Quick Metrics Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-2xl">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-lg">
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400">Total Bookings</span>
                 <div className="text-xl font-black text-[#171A17] mt-0.5">{data.payments_summary.total_shipments}</div>
@@ -94,7 +94,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400">Lifetime Revenue</span>
-                <div className="text-xl font-black text-[#2C6E35] mt-0.5">₹{data.payments_summary.total_spent_inr.toLocaleString()}</div>
+                <div className="text-xl font-black text-[#1d4ed8] mt-0.5">₹{data.payments_summary.total_spent_inr.toLocaleString()}</div>
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400">Open Tickets</span>
@@ -120,7 +120,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                     activeTab === tab.id
-                      ? 'bg-[#2C6E35] text-white shadow-xs'
+                      ? 'bg-[#1d4ed8] text-white shadow-xs'
                       : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
                   }`}
                 >
@@ -154,13 +154,13 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               <div className="space-y-2">
                 {data.shipments.length > 0 ? (
                   data.shipments.map((s) => (
-                    <div key={s.id} className="p-4 bg-gray-50 rounded-2xl flex justify-between items-center text-xs border border-gray-100">
+                    <div key={s.id} className="p-4 bg-gray-50 rounded-lg flex justify-between items-center text-xs border border-gray-100">
                       <div>
                         <div className="font-bold text-sm text-[#171A17]">#{s.booking_number}</div>
                         <div className="text-gray-500 mt-0.5">Receiver: {s.receiver_name} · Destination: {s.receiver_country}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-sm text-[#2C6E35]">₹{s.total_price?.toLocaleString()}</div>
+                        <div className="font-bold text-sm text-[#1d4ed8]">₹{s.total_price?.toLocaleString()}</div>
                         <span className="px-2 py-0.5 bg-white rounded font-bold text-[10px] uppercase border border-gray-200 mt-1 inline-block">
                           {s.status}
                         </span>
@@ -177,13 +177,13 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               <div className="space-y-2">
                 {data.quotes.length > 0 ? (
                   data.quotes.map((q) => (
-                    <div key={q.id} className="p-4 bg-gray-50 rounded-2xl flex justify-between items-center text-xs border border-gray-100">
+                    <div key={q.id} className="p-4 bg-gray-50 rounded-lg flex justify-between items-center text-xs border border-gray-100">
                       <div>
                         <div className="font-bold text-sm text-[#171A17]">#{q.quote_number}</div>
                         <div className="text-gray-500 mt-0.5">Destination: {q.destination_country}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-sm text-[#2C6E35]">₹{q.final_total?.toLocaleString()}</div>
+                        <div className="font-bold text-sm text-[#1d4ed8]">₹{q.final_total?.toLocaleString()}</div>
                         <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-bold text-[10px] uppercase mt-1 inline-block">
                           {q.status}
                         </span>
@@ -200,7 +200,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               <div className="space-y-3 relative pl-4 before:absolute before:left-1 before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200">
                 {data.timeline.map((event, idx) => (
                   <div key={idx} className="relative pl-6">
-                    <div className="absolute left-0 top-1 w-2.5 h-2.5 rounded-full bg-[#2C6E35] border-2 border-white shadow-xs" />
+                    <div className="absolute left-0 top-1 w-2.5 h-2.5 rounded-full bg-[#1d4ed8] border-2 border-white shadow-xs" />
                     <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 text-xs">
                       <div className="flex justify-between items-center text-gray-400 mb-0.5">
                         <span className="font-bold text-gray-700">{event.title}</span>
