@@ -2,9 +2,9 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-# Install system dependencies
+# No build-essential needed — all wheels in requirements.txt ship pre-compiled
+# binaries (psycopg2-binary, bcrypt, etc.), so we keep the image minimal.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
     curl \
     && rm -rf /var/lib/apt/lists/*
 

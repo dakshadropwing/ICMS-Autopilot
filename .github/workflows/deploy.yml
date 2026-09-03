@@ -149,6 +149,13 @@ jobs:
             set -euo pipefail
             cd ~/Client/Uniex
 
+            echo "=== Freeing disk space before build ==="
+            # Remove all stopped containers, dangling images, unused networks,
+            # and the entire build cache so the fresh build has room to work.
+            sudo docker system prune -af --volumes 2>/dev/null || true
+            sudo docker builder prune -af 2>/dev/null || true
+            df -h /
+
             echo "=== Running Alembic migrations ==="
             sudo docker compose run --rm backend \
               sh -c "alembic upgrade head"
