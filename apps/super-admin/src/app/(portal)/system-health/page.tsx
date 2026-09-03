@@ -2,28 +2,22 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { superadminApi, SystemHealthData } from '@/lib/api';
-import {
-  Activity, Server, Database, Radio, RefreshCw,
-  CheckCircle2, AlertCircle, Cpu, XCircle, Clock,
-} from 'lucide-react';
+import { Activity, Server, Database, RefreshCw, CheckCircle2, AlertCircle, Cpu, XCircle, Loader2 } from 'lucide-react';
+import { PageHeader, ErrorState } from '@/components/ui';
+
+function statusBadge(status: string) {
+  const ok = status === 'healthy' || status === 'ok' || status === 'configured';
+  const degraded = status === 'degraded' || status === 'partial';
+  if (ok) return 'badge badge-success';
+  if (degraded) return 'badge badge-warning';
+  return 'badge badge-error';
+}
 
 function StatusDot({ status }: { status: string }) {
   const ok = status === 'healthy' || status === 'ok' || status === 'configured';
   const degraded = status === 'degraded' || status === 'partial';
-  return (
-    <span className={`inline-block w-2 h-2 rounded-full ${ok ? 'bg-emerald-400' : degraded ? 'bg-amber-400' : 'bg-red-400'}`} />
-  );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const ok = status === 'healthy' || status === 'ok' || status === 'configured';
-  const degraded = status === 'degraded' || status === 'partial';
-  const cls = ok
-    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-    : degraded
-    ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-    : 'bg-red-500/10 text-red-400 border-red-500/20';
-  return <span className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase border ${cls}`}>{status}</span>;
+  const color = ok ? 'var(--success-text)' : degraded ? 'var(--warning-text)' : 'var(--error-text)';
+  return <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }} />;
 }
 
 export default function SystemHealthPage() {
@@ -38,15 +32,14 @@ export default function SystemHealthPage() {
       const data = await superadminApi.getSystemHealth();
       setHealth(data);
       setLastRefreshed(new Date());
-    } catch (e: any) {
-      setError(e.message || 'Failed to fetch system health');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to fetch system health');
       setHealth(null);
     } finally { setLoading(false); }
   }, []);
 
   useEffect(() => {
     loadHealth();
-    // Poll every 60 seconds
     const interval = setInterval(loadHealth, 60_000);
     return () => clearInterval(interval);
   }, [loadHealth]);
@@ -55,154 +48,102 @@ export default function SystemHealthPage() {
   const isDegraded = health?.overall_status === 'degraded';
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-white">System Health</h1>
-          <p className="text-xs text-gray-400 mt-1">
-            Real-time platform infrastructure telemetry. Auto-refreshes every 60 seconds.
-            {lastRefreshed && <span className="ml-2 text-gray-600">Last: {lastRefreshed.toLocaleTimeString()}</span>}
-          </p>
-        </div>
-        <button
-          onClick={loadHealth}
-          className="flex items-center gap-2 px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-xs font-bold border border-gray-700"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh Now
-        </button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="System Health"
+        subtitle={`Real-time platform telemetry — auto-refreshes every 60s${lastRefreshed ? ` · Last: ${lastRefreshed.toLocaleTimeString()}` : ''}`}
+        actions={
+          <button onClick={loadHealth} className="btn btn-secondary">
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh
+          </button>
+        }
+      />
 
-      {error && (
-        <div className="p-5 bg-red-500/10 border border-red-500/30 rounded-2xl flex items-start gap-3">
-          <XCircle size={18} className="text-red-400 shrink-0 mt-0.5" />
-          <div>
-            <div className="text-red-400 font-bold text-sm">Health Check Failed</div>
-            <div className="text-xs text-red-300 mt-1">{error}</div>
-            <button onClick={loadHealth} className="mt-3 px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 rounded-lg text-xs font-bold transition-colors">
-              Retry
-            </button>
-          </div>
-        </div>
-      )}
+      {error && <ErrorState compact message={error} onRetry={loadHealth} />}
 
       {loading && !health ? (
-        <div className="py-20 text-center text-gray-500">
-          <RefreshCw className="animate-spin mx-auto text-amber-400 mb-3" size={28} />
-          <span className="text-sm">Polling platform telemetry...</span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '60px 0' }}>
+          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-4)' }} />
+          <span style={{ fontSize: 13, color: 'var(--text-3)' }}>Polling platform telemetry…</span>
         </div>
       ) : health ? (
-        <div className="space-y-6">
-          {/* Overall Status */}
-          <div className={`p-6 border rounded-2xl flex items-center justify-between ${
-            isHealthy ? 'bg-emerald-950/30 border-emerald-500/30' :
-            isDegraded ? 'bg-amber-950/30 border-amber-500/30' :
-            'bg-red-950/30 border-red-500/30'
-          }`}>
-            <div className="flex items-center gap-4">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                isHealthy ? 'bg-emerald-500/10 text-emerald-400' :
-                isDegraded ? 'bg-amber-500/10 text-amber-400' :
-                'bg-red-500/10 text-red-400'
-              }`}>
+        <div className="space-y-5">
+          {/* Overall status */}
+          <div className="panel p-5" style={{
+            background: isHealthy ? 'var(--success-bg)' : isDegraded ? 'var(--warning-bg)' : 'var(--error-bg)',
+            borderColor: isHealthy ? 'var(--success-border)' : isDegraded ? 'var(--warning-border)' : 'var(--error-border)',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{
+                width: 42, height: 42, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: isHealthy ? 'var(--success-text)' : isDegraded ? 'var(--warning-text)' : 'var(--error-text)',
+              }}>
                 {isHealthy ? <CheckCircle2 size={24} /> : isDegraded ? <AlertCircle size={24} /> : <XCircle size={24} />}
               </div>
               <div>
-                <h3 className="text-base font-black text-white">
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>
                   {isHealthy ? 'All Systems Operational' : isDegraded ? 'Platform Partially Degraded' : 'Platform Issues Detected'}
                 </h3>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
                   Verified at {new Date(health.timestamp).toLocaleTimeString()}
                 </p>
               </div>
             </div>
-            <StatusBadge status={health.overall_status} />
+            <span className={statusBadge(health.overall_status)}>{health.overall_status}</span>
           </div>
 
           {/* Core Infrastructure */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-[#111620] border border-gray-800/80 rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between text-gray-400 text-xs">
-                <span className="font-bold uppercase tracking-wider">Database</span>
-                <Database size={16} className="text-blue-400" />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+            {[
+              { label: 'Database', icon: Database, status: health.database.status, detail: health.database.type, extra: health.database.pool ? `Pool: ${health.database.pool}` : '' },
+              { label: 'API Server', icon: Server, status: health.api_server.status, detail: health.api_server.framework, extra: health.api_server.version ? `v${health.api_server.version}` : '' },
+              { label: 'Memory', icon: Cpu, status: health.memory_usage_mb > 512 ? 'degraded' : 'healthy', detail: `${health.memory_usage_mb} MB RSS`, extra: health.memory_usage_mb > 512 ? 'High usage' : 'Normal' },
+            ].map(({ label, icon: Icon, status, detail, extra }) => (
+              <div key={label} className="panel p-4 space-y-3">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+                  <Icon size={15} style={{ color: 'var(--text-4)' }} />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <StatusDot status={status} />
+                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', textTransform: 'capitalize' }}>{status}</span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{detail}</div>
+                {extra && <div style={{ fontSize: 11, color: 'var(--text-4)', fontFamily: 'monospace' }}>{extra}</div>}
               </div>
-              <div className="flex items-center gap-2">
-                <StatusDot status={health.database.status} />
-                <span className="text-sm font-black text-white capitalize">{health.database.status}</span>
-              </div>
-              <div className="text-[11px] text-gray-500">{health.database.type}</div>
-              {health.database.pool && (
-                <div className="text-[10px] text-gray-600 font-mono">Pool: {health.database.pool}</div>
-              )}
-            </div>
-
-            <div className="bg-[#111620] border border-gray-800/80 rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between text-gray-400 text-xs">
-                <span className="font-bold uppercase tracking-wider">API Server</span>
-                <Server size={16} className="text-emerald-400" />
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusDot status={health.api_server.status} />
-                <span className="text-sm font-black text-white capitalize">{health.api_server.status}</span>
-              </div>
-              <div className="text-[11px] text-gray-500">{health.api_server.framework}</div>
-              {health.api_server.version && (
-                <div className="text-[10px] text-gray-600 font-mono">v{health.api_server.version}</div>
-              )}
-            </div>
-
-            <div className="bg-[#111620] border border-gray-800/80 rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between text-gray-400 text-xs">
-                <span className="font-bold uppercase tracking-wider">Memory</span>
-                <Cpu size={16} className="text-amber-400" />
-              </div>
-              <div className="text-sm font-black text-white">{health.memory_usage_mb} MB</div>
-              <div className="text-[11px] text-gray-500">Process RSS</div>
-              <div className={`text-[10px] font-bold ${health.memory_usage_mb > 512 ? 'text-amber-400' : 'text-emerald-400'}`}>
-                {health.memory_usage_mb > 512 ? 'High usage' : 'Normal'}
-              </div>
-            </div>
+            ))}
           </div>
 
-          {/* Integrations */}
+          {/* Integration health */}
           {health.integrations.length > 0 && (
-            <div className="bg-[#111620] border border-gray-800/80 rounded-2xl p-6 space-y-4">
-              <h3 className="text-xs font-black uppercase tracking-wider text-gray-400">Integration Health</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {health.integrations.map((item, idx) => {
-                  const ok = item.status === 'healthy' || item.status === 'ok' || item.status === 'configured';
-                  return (
-                    <div
-                      key={idx}
-                      className={`p-4 rounded-xl border flex items-center justify-between transition-colors ${
-                        ok ? 'bg-[#141B26] border-gray-800' : 'bg-amber-950/20 border-amber-500/20'
-                      }`}
-                    >
-                      <div>
-                        <div className="font-bold text-white text-xs">{item.provider}</div>
-                        <div className="text-[9px] text-gray-500 uppercase tracking-wider mt-0.5">{item.category}</div>
-                        <div className="text-[9px] text-gray-600 capitalize mt-0.5">{item.environment}</div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <StatusDot status={item.status} />
-                        <span className={`text-[9px] font-bold capitalize ${ok ? 'text-emerald-400' : 'text-amber-400'}`}>
-                          {item.status}
-                        </span>
-                      </div>
+            <div className="panel overflow-hidden">
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Integration Health</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 1, padding: 12 }}>
+                {health.integrations.map((item, idx) => (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', margin: 2 }}>
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{item.provider}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase', marginTop: 1 }}>{item.category}</div>
                     </div>
-                  );
-                })}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <StatusDot status={item.status} />
+                      <span style={{ fontSize: 10, color: 'var(--text-3)', textTransform: 'capitalize' }}>{item.status}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
 
-          {/* Degraded alert */}
           {!isHealthy && (
-            <div className="p-5 bg-amber-500/5 border border-amber-500/20 rounded-2xl flex items-start gap-3">
-              <AlertCircle size={16} className="text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-amber-400">
-                <strong>Platform degradation detected.</strong> Review the components above and check your infrastructure.
-                Alert the on-call engineer if degradation persists beyond 5 minutes.
-              </div>
+            <div className="panel p-4" style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <AlertCircle size={14} style={{ color: 'var(--warning-text)', flexShrink: 0, marginTop: 1 }} />
+              <p style={{ fontSize: 12, color: 'var(--warning-text)' }}>
+                <strong>Platform degradation detected.</strong> Review the components above and notify on-call engineer if degradation persists beyond 5 minutes.
+              </p>
             </div>
           )}
         </div>

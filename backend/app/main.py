@@ -29,6 +29,7 @@ for _stream in (sys.stdout, sys.stderr):
 
 
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -66,10 +67,20 @@ logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
 # NOTE: Schema is managed by Alembic migrations — do NOT call create_all() here.
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from app.core.scheduler import start_scheduler, stop_scheduler
+    start_scheduler()
+    yield
+    stop_scheduler()
+
+
 # ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
 app = FastAPI(
+    lifespan=lifespan,
     title="ICMS – International Courier Management System API",
     version="1.1.0",
     description="Backend API for UniEx Express International Courier",

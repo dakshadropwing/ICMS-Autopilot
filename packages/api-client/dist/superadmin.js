@@ -119,6 +119,10 @@ export const superadminApi = {
         body: JSON.stringify(data),
     }),
     deactivateMasterData: (itemId) => request(`/api/superadmin/master-data/${itemId}`, { method: 'DELETE' }),
+    // ── Tenant Integration Overrides ──────────────────────────────────────────
+    listTenantIntegrations: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/integrations`),
+    updateTenantIntegration: (tenantId, providerCode, data) => request(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    testTenantIntegration: (tenantId, providerCode) => request(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}/test`, { method: 'POST', body: JSON.stringify({}) }),
 };
 export const notificationsApi = {
     list: (limit = 50) => request(`/api/notifications?limit=${limit}`),

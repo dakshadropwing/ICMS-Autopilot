@@ -1,11 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { 
-  Network, Edit2, CheckCircle2, XCircle, AlertCircle, 
-  ExternalLink, Key, Zap, RefreshCw, ShieldCheck, Activity
-} from 'lucide-react';
+import { Network, Edit2, CheckCircle2, XCircle, Key, RefreshCw, Activity, X, Loader2 } from 'lucide-react';
 import { superadminApi, GlobalIntegrationItem } from '@/lib/api';
+import { PageHeader, EmptyState, SkeletonCard } from '@/components/ui';
 
 export default function IntegrationsPage() {
   const [integrations, setIntegrations] = useState<GlobalIntegrationItem[]>([]);
@@ -14,54 +12,28 @@ export default function IntegrationsPage() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string; latency_ms: number } | null>(null);
-
-  // Form State
   const [form, setForm] = useState({
-    name: '',
-    is_enabled: true,
-    environment: 'sandbox',
-    api_key: '',
-    api_secret: '',
-    account_number: '',
-    meter_number: '',
-    webhook_secret: '',
-    supported_services: '*',
-    supported_countries: '*',
+    name: '', is_enabled: true, environment: 'sandbox',
+    api_key: '', api_secret: '', account_number: '', meter_number: '',
+    webhook_secret: '', supported_services: '*', supported_countries: '*',
   });
 
   const loadIntegrations = () => {
     setLoading(true);
-    superadminApi.listIntegrations()
-      .then(setIntegrations)
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    superadminApi.listIntegrations().then(setIntegrations).catch(() => {}).finally(() => setLoading(false));
   };
 
-  useEffect(() => {
-    loadIntegrations();
-  }, []);
+  useEffect(() => { loadIntegrations(); }, []);
 
   const handleOpenConfig = (item: GlobalIntegrationItem) => {
     setSelectedInt(item);
     setTestResult(null);
-
-    let parsedCreds: any = {};
-    try {
-      if (item.credentials_json) {
-        parsedCreds = JSON.parse(item.credentials_json);
-      }
-    } catch (e) {
-      parsedCreds = {};
-    }
-
+    let parsedCreds: Record<string, string> = {};
+    try { if (item.credentials_json) parsedCreds = JSON.parse(item.credentials_json); } catch {}
     setForm({
-      name: item.name,
-      is_enabled: item.is_enabled,
-      environment: item.environment || 'sandbox',
-      api_key: parsedCreds.api_key || '',
-      api_secret: parsedCreds.api_secret || '',
-      account_number: parsedCreds.account_number || '',
-      meter_number: parsedCreds.meter_number || '',
+      name: item.name, is_enabled: item.is_enabled, environment: item.environment || 'sandbox',
+      api_key: parsedCreds.api_key || '', api_secret: parsedCreds.api_secret || '',
+      account_number: parsedCreds.account_number || '', meter_number: parsedCreds.meter_number || '',
       webhook_secret: parsedCreds.webhook_secret || '',
       supported_services: item.supported_services || '*',
       supported_countries: item.supported_countries || '*',
@@ -76,269 +48,180 @@ export default function IntegrationsPage() {
       await superadminApi.updateIntegration(selectedInt.provider_code, form);
       setSelectedInt(null);
       loadIntegrations();
-    } catch (err: any) {
-      alert(err.message || 'Failed to save credentials');
-    } finally {
-      setSaving(false);
-    }
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to save credentials');
+    } finally { setSaving(false); }
   };
 
   const handleTestConnection = async () => {
     if (!selectedInt) return;
-    setTesting(true);
-    setTestResult(null);
+    setTesting(true); setTestResult(null);
     try {
       const res = await superadminApi.testIntegration(selectedInt.provider_code, {
-        environment: form.environment,
-        api_key: form.api_key,
-        api_secret: form.api_secret,
-        account_number: form.account_number,
+        environment: form.environment, api_key: form.api_key,
+        api_secret: form.api_secret, account_number: form.account_number,
       });
       setTestResult(res);
-    } catch (err: any) {
-      setTestResult({
-        success: false,
-        message: err.message || 'Connection handshake failed',
-        latency_ms: 0,
-      });
-    } finally {
-      setTesting(false);
-    }
+    } catch (err: unknown) {
+      setTestResult({ success: false, message: err instanceof Error ? err.message : 'Connection failed', latency_ms: 0 });
+    } finally { setTesting(false); }
   };
 
-  const categories = ['courier', 'payment', 'messaging'];
+  const categoryLabel = (cat: string) =>
+    cat === 'courier' ? 'Linehaul & Carrier Integrations' :
+    cat === 'payment' ? 'Payment Gateways' :
+    'Messaging & Notifications';
+
+  const inp = 'input';
+  const lbl = 'block text-xs font-semibold mb-1.5';
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-white tracking-tight">Global Courier & Payment Gateways</h1>
-          <p className="text-gray-400 text-xs mt-1">Configure live API credentials for FedEx, DHL, UPS, Aramex, Razorpay & Twilio</p>
+    <div className="space-y-6">
+      <PageHeader
+        title="Integrations"
+        subtitle="Configure API credentials for FedEx, DHL, UPS, Razorpay, Twilio, and more"
+        actions={
+          <button onClick={loadIntegrations} className="btn btn-secondary">
+            <RefreshCw size={13} />Refresh
+          </button>
+        }
+      />
+
+      {loading ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+          {[1,2,3,4,5,6].map(i => <SkeletonCard key={i} />)}
         </div>
-        <button
-          onClick={loadIntegrations}
-          className="flex items-center space-x-2 px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-xs font-bold transition-colors border border-gray-700 self-start"
-        >
-          <RefreshCw size={14} />
-          <span>Refresh Providers</span>
-        </button>
-      </div>
-
-      {/* Categories */}
-      {categories.map((cat) => {
-        const catIntegrations = integrations.filter(i => i.category === cat);
-        if (catIntegrations.length === 0) return null;
-
-        return (
-          <div key={cat} className="space-y-4">
-            <h2 className="text-xs font-black uppercase tracking-wider text-amber-400">
-              {cat === 'courier' ? 'International Linehauls & Express Carriers' :
-               cat === 'payment' ? 'Payment Gateways & Settlement Pipelines' :
-               'Transactional Messaging & Notifications'}
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {catIntegrations.map((item) => (
-                <div 
-                  key={item.id}
-                  className="bg-[#111620] border border-gray-800/80 hover:border-gray-700 rounded-3xl p-5 transition-all flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2.5 bg-amber-500/10 text-amber-400 rounded-xl">
-                          <Network size={18} />
+      ) : integrations.length === 0 ? (
+        <div className="panel">
+          <EmptyState icon={Network} title="No integrations configured" description="Integrations will appear here once set up." />
+        </div>
+      ) : (
+        ['courier', 'payment', 'messaging'].map(cat => {
+          const items = integrations.filter(i => i.category === cat);
+          if (!items.length) return null;
+          return (
+            <div key={cat} className="space-y-3">
+              <h2 style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>
+                {categoryLabel(cat)}
+              </h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+                {items.map(item => (
+                  <div key={item.id} className="panel p-4" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Network size={15} style={{ color: 'var(--text-3)' }} />
                         </div>
                         <div>
-                          <h3 className="font-bold text-sm text-white">{item.name}</h3>
-                          <span className="text-[10px] font-mono text-gray-400">{item.provider_code}</span>
+                          <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-1)' }}>{item.name}</div>
+                          <div style={{ fontSize: 10, fontFamily: 'monospace', color: 'var(--text-4)' }}>{item.provider_code}</div>
                         </div>
                       </div>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                        item.is_enabled ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-gray-800 text-gray-400'
-                      }`}>
-                        {item.is_enabled ? 'Active' : 'Disabled'}
+                      <span className={item.is_enabled ? 'badge badge-success' : 'badge badge-neutral'}>
+                        {item.is_enabled ? 'Active' : 'Off'}
                       </span>
                     </div>
-
-                    <div className="space-y-2 text-xs text-gray-400 my-4 bg-[#18202C] p-3 rounded-2xl border border-gray-800">
-                      <div className="flex justify-between">
-                        <span>Environment:</span>
-                        <span className="font-mono text-white capitalize">{item.environment}</span>
+                    <div style={{ fontSize: 12, color: 'var(--text-3)', background: 'var(--surface-subtle)', borderRadius: 6, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Environment</span>
+                        <span style={{ fontWeight: 500, color: 'var(--text-2)', textTransform: 'capitalize' }}>{item.environment}</span>
                       </div>
-                      <div className="flex justify-between">
-                        <span>Status:</span>
-                        <span className={item.is_enabled ? 'text-emerald-400 font-bold' : 'text-gray-500'}>
-                          {item.is_enabled ? 'Live Gateway Connected' : 'Unconfigured'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Updated:</span>
-                        <span className="text-gray-400">{new Date(item.updated_at).toLocaleDateString()}</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Updated</span>
+                        <span style={{ fontWeight: 500, color: 'var(--text-2)' }}>{new Date(item.updated_at).toLocaleDateString()}</span>
                       </div>
                     </div>
-                  </div>
-
-                  <div className="pt-2">
-                    <button
-                      onClick={() => handleOpenConfig(item)}
-                      className="w-full flex items-center justify-center gap-2 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-xl text-xs font-bold transition-colors"
-                    >
-                      <Key size={13} />
-                      <span>Configure API Credentials</span>
+                    <button onClick={() => handleOpenConfig(item)} className="btn btn-secondary w-full justify-center" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Key size={13} />Configure Credentials
                     </button>
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-
-      {/* DYNAMIC CREDENTIALS & HANDSHAKE TESTER MODAL */}
-      {selectedInt && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#111620] border border-gray-800 rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-gray-800 pb-4">
-              <div>
-                <h2 className="text-lg font-black text-white">Configure {selectedInt.name}</h2>
-                <p className="text-xs text-gray-400 font-mono">{selectedInt.provider_code.toUpperCase()} Gateway Integration</p>
+                ))}
               </div>
-              <button onClick={() => setSelectedInt(null)} className="text-gray-400 hover:text-white">✕</button>
             </div>
+          );
+        })
+      )}
 
+      {/* Config Modal */}
+      {selectedInt && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="panel p-6 w-full max-w-xl shadow-xl" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 20 }}>
+              <div>
+                <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>Configure {selectedInt.name}</h2>
+                <p style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-3)', marginTop: 2 }}>{selectedInt.provider_code.toUpperCase()}</p>
+              </div>
+              <button onClick={() => setSelectedInt(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+            </div>
             <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
-                  <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Status</label>
-                  <select
-                    value={form.is_enabled ? 'true' : 'false'}
-                    onChange={(e) => setForm(prev => ({ ...prev, is_enabled: e.target.value === 'true' }))}
-                    className="w-full bg-[#18202C] border border-gray-700 rounded-xl p-2.5 text-xs text-white"
-                  >
-                    <option value="true">Enabled (Active)</option>
+                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Status</label>
+                  <select className={inp} value={form.is_enabled ? 'true' : 'false'} onChange={e => setForm(p => ({ ...p, is_enabled: e.target.value === 'true' }))}>
+                    <option value="true">Enabled</option>
                     <option value="false">Disabled</option>
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Environment</label>
-                  <select
-                    value={form.environment}
-                    onChange={(e) => setForm(prev => ({ ...prev, environment: e.target.value }))}
-                    className="w-full bg-[#18202C] border border-gray-700 rounded-xl p-2.5 text-xs text-white"
-                  >
+                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Environment</label>
+                  <select className={inp} value={form.environment} onChange={e => setForm(p => ({ ...p, environment: e.target.value }))}>
                     <option value="sandbox">Sandbox / Test</option>
                     <option value="production">Production (Live)</option>
                   </select>
                 </div>
               </div>
-
               <div>
-                <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
-                  API Key / Client ID *
-                </label>
-                <input
-                  type="password"
-                  placeholder="Enter API Key"
-                  value={form.api_key}
-                  onChange={(e) => setForm(prev => ({ ...prev, api_key: e.target.value }))}
-                  className="w-full bg-[#18202C] border border-gray-700 rounded-xl p-2.5 text-xs font-mono text-white"
-                />
+                <label className={lbl} style={{ color: 'var(--text-2)' }}>API Key / Client ID</label>
+                <input className={inp} type="password" placeholder="Enter API Key" value={form.api_key} onChange={e => setForm(p => ({ ...p, api_key: e.target.value }))} style={{ fontFamily: 'monospace' }} />
               </div>
-
               <div>
-                <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
-                  API Secret / Password *
-                </label>
-                <input
-                  type="password"
-                  placeholder="Enter API Secret or Private Key"
-                  value={form.api_secret}
-                  onChange={(e) => setForm(prev => ({ ...prev, api_secret: e.target.value }))}
-                  className="w-full bg-[#18202C] border border-gray-700 rounded-xl p-2.5 text-xs font-mono text-white"
-                />
+                <label className={lbl} style={{ color: 'var(--text-2)' }}>API Secret / Password</label>
+                <input className={inp} type="password" placeholder="Enter API Secret" value={form.api_secret} onChange={e => setForm(p => ({ ...p, api_secret: e.target.value }))} style={{ fontFamily: 'monospace' }} />
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
-                  <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
-                    Account / Shipper Number
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 51008742"
-                    value={form.account_number}
-                    onChange={(e) => setForm(prev => ({ ...prev, account_number: e.target.value }))}
-                    className="w-full bg-[#18202C] border border-gray-700 rounded-xl p-2.5 text-xs font-mono text-white"
-                  />
+                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Account Number</label>
+                  <input className={inp} type="text" placeholder="e.g. 51008742" value={form.account_number} onChange={e => setForm(p => ({ ...p, account_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
-                    Meter Number (FedEx) / Webhook Key
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 11904721"
-                    value={form.meter_number}
-                    onChange={(e) => setForm(prev => ({ ...prev, meter_number: e.target.value }))}
-                    className="w-full bg-[#18202C] border border-gray-700 rounded-xl p-2.5 text-xs font-mono text-white"
-                  />
+                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Meter / Webhook Key</label>
+                  <input className={inp} type="text" placeholder="e.g. 11904721" value={form.meter_number} onChange={e => setForm(p => ({ ...p, meter_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />
                 </div>
               </div>
 
-              {/* TEST CONNECTION HANDSHAKE */}
-              <div className="p-4 bg-[#18202C] rounded-2xl border border-gray-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Activity size={16} className="text-amber-400" />
-                    <span className="text-xs font-bold text-white">Connection Verification Handshake</span>
+              {/* Test connection */}
+              <div className="panel p-4 space-y-3">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Activity size={14} style={{ color: 'var(--text-3)' }} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Connection Test</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleTestConnection}
-                    disabled={testing || !form.api_key}
-                    className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold transition-all disabled:opacity-40"
-                  >
-                    {testing ? 'Testing...' : 'Test Connection'}
+                  <button type="button" onClick={handleTestConnection} disabled={testing || !form.api_key} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    {testing && <Loader2 size={11} className="animate-spin" />}
+                    {testing ? 'Testing…' : 'Test Connection'}
                   </button>
                 </div>
-
                 {testResult && (
-                  <div className={`p-3 rounded-xl text-xs flex items-start gap-2.5 ${
-                    testResult.success 
-                      ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300' 
-                      : 'bg-red-500/10 border border-red-500/30 text-red-300'
-                  }`}>
-                    {testResult.success ? (
-                      <CheckCircle2 size={16} className="text-emerald-400 shrink-0 mt-0.5" />
-                    ) : (
-                      <XCircle size={16} className="text-red-400 shrink-0 mt-0.5" />
-                    )}
+                  <div className="flex items-start gap-3 p-3 rounded-md" style={{
+                    background: testResult.success ? 'var(--success-bg)' : 'var(--error-bg)',
+                    border: `1px solid ${testResult.success ? 'var(--success-border)' : 'var(--error-border)'}`,
+                    color: testResult.success ? 'var(--success-text)' : 'var(--error-text)',
+                    fontSize: 12,
+                  }}>
+                    {testResult.success ? <CheckCircle2 size={14} style={{ flexShrink: 0, marginTop: 1 }} /> : <XCircle size={14} style={{ flexShrink: 0, marginTop: 1 }} />}
                     <div>
-                      <div className="font-bold">{testResult.message}</div>
-                      {testResult.latency_ms > 0 && (
-                        <div className="text-[10px] text-gray-400 mt-1">Roundtrip Latency: {testResult.latency_ms} ms</div>
-                      )}
+                      <div style={{ fontWeight: 600 }}>{testResult.message}</div>
+                      {testResult.latency_ms > 0 && <div style={{ fontSize: 11, marginTop: 2, opacity: 0.8 }}>Latency: {testResult.latency_ms}ms</div>}
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-gray-800">
-                <button
-                  type="button"
-                  onClick={() => setSelectedInt(null)}
-                  className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-bold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-[#090C10] rounded-xl text-xs font-black shadow-md shadow-amber-500/20"
-                >
-                  {saving ? 'Saving Credentials...' : 'Save & Activate Integration'}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                <button type="button" onClick={() => setSelectedInt(null)} className="btn btn-secondary">Cancel</button>
+                <button type="submit" disabled={saving} className="btn btn-primary">
+                  {saving && <Loader2 size={13} className="animate-spin" />}
+                  {saving ? 'Saving…' : 'Save & Activate'}
                 </button>
               </div>
             </form>

@@ -1,4 +1,5 @@
-from app.models.tenant import Tenant, Plan, TenantSubscription, TenantFeature, GlobalIntegration, GlobalMasterData
+from app.models.tenant import Tenant, Plan, TenantSubscription, TenantFeature, GlobalIntegration, GlobalMasterData, TenantIntegrationOverride
+from app.models.impersonation import ImpersonationCode
 from app.models.user import User
 from app.models.crm import CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation
 from app.models.shipment import Shipment
@@ -65,4 +66,6 @@ __all__ = [
     "WalletAccount",
     "WalletTransaction",
     "StaffIncentive",
+    "TenantIntegrationOverride",
+    "ImpersonationCode",
 ]

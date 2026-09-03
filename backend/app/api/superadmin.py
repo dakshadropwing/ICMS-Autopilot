@@ -503,3 +503,40 @@ def deactivate_master_data(
     db: Session = Depends(get_db),
 ):
     return superadmin_service.deactivate_global_master_data(item_id=item_id, admin_user=superadmin, db=db)
+
+
+# ─── Tenant Integration Overrides ────────────────────────────────────────────
+
+@router.get("/tenants/{tenant_id}/integrations")
+def list_tenant_integrations(
+    tenant_id: int,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.list_tenant_integration_overrides(tenant_id=tenant_id, db=db)
+
+
+@router.patch("/tenants/{tenant_id}/integrations/{provider_code}")
+def update_tenant_integration(
+    tenant_id: int,
+    provider_code: str,
+    update_in: schemas.TenantIntegrationOverrideUpdate,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.upsert_tenant_integration_override(
+        tenant_id=tenant_id, provider_code=provider_code,
+        update_in=update_in, admin_user=superadmin, db=db,
+    )
+
+
+@router.post("/tenants/{tenant_id}/integrations/{provider_code}/test")
+def test_tenant_integration(
+    tenant_id: int,
+    provider_code: str,
+    superadmin: User = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.test_tenant_integration(
+        tenant_id=tenant_id, provider_code=provider_code, db=db
+    )

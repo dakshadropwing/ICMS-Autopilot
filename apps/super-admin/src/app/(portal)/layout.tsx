@@ -1,55 +1,53 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
-  ShieldAlert, Server, Building2, CreditCard, Sliders,
-  Radio, Database, History, Activity, LogOut, Sparkles,
-  XCircle, ChevronDown, ChevronRight, LayoutDashboard,
-  Users2, Receipt, Globe, Lock, Monitor, BellRing, Wrench,
-  KeyRound, Eye, Plus,
+  ShieldAlert, Building2, CreditCard, Sliders,
+  Radio, Database, History, Activity, LogOut, Zap,
+  XCircle, LayoutDashboard, Receipt, Globe, Lock,
+  Monitor, BellRing, Wrench, KeyRound, Menu, X, ChevronLeft,
+  ChevronRight as ChevronRightIcon, Loader2,
 } from 'lucide-react';
+import { ToastProvider } from '@/components/ui';
 
-type NavGroup = {
-  label: string;
-  items: { href: string; label: string; icon: React.ElementType }[];
-};
+type NavItem = { href: string; label: string; icon: React.ElementType; badge?: string };
+type NavGroup = { label: string; items: NavItem[] };
 
-const NAV_GROUPS: NavGroup[] = [
+const NAV: NavGroup[] = [
   {
-    label: 'OVERVIEW',
+    label: 'Overview',
     items: [
       { href: '/', label: 'Dashboard', icon: LayoutDashboard },
       { href: '/system-health', label: 'System Health', icon: Activity },
     ],
   },
   {
-    label: 'TENANTS',
+    label: 'Tenants',
     items: [
       { href: '/tenants', label: 'All Tenants', icon: Building2 },
     ],
   },
   {
-    label: 'COMMERCIAL',
+    label: 'Commercial',
     items: [
       { href: '/plans', label: 'Plans', icon: CreditCard },
-      { href: '/subscriptions', label: 'Subscriptions', icon: Receipt },
-      { href: '/billing', label: 'Billing', icon: CreditCard },
+      { href: '/billing', label: 'Billing', icon: Receipt },
     ],
   },
   {
-    label: 'PLATFORM',
+    label: 'Platform',
     items: [
       { href: '/features', label: 'Features', icon: Sliders },
       { href: '/integrations', label: 'Integrations', icon: Radio },
       { href: '/master-data', label: 'Master Data', icon: Database },
-      { href: '/domains', label: 'Domains / White Label', icon: Globe },
+      { href: '/domains', label: 'Domains', icon: Globe },
     ],
   },
   {
-    label: 'SECURITY',
+    label: 'Security',
     items: [
       { href: '/audit-logs', label: 'Audit Logs', icon: History },
       { href: '/access-control', label: 'Access Control', icon: Lock },
@@ -58,188 +56,375 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'OPERATIONS',
+    label: 'Operations',
     items: [
-      { href: '/alerts', label: 'Alerts', icon: BellRing },
+      { href: '/alerts', label: 'Alerts', icon: BellRing, badge: 'live' },
       { href: '/maintenance', label: 'Maintenance', icon: Wrench },
     ],
   },
 ];
 
-function NavItem({ href, label, icon: Icon, active }: { href: string; label: string; icon: React.ElementType; active: boolean }) {
+function SidebarNavItem({ item, active, collapsed }: { item: NavItem; active: boolean; collapsed: boolean }) {
   return (
     <Link
-      href={href}
-      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-        active
-          ? 'bg-amber-500 text-[#0E131B] font-black shadow shadow-amber-500/20'
-          : 'text-gray-400 hover:text-white hover:bg-gray-800/60'
-      }`}
+      href={item.href}
+      title={collapsed ? item.label : undefined}
+      style={{
+        display: 'flex', alignItems: 'center', gap: collapsed ? 0 : 8,
+        padding: collapsed ? '8px' : '7px 10px',
+        borderRadius: 6, fontSize: 13, fontWeight: 500,
+        textDecoration: 'none', transition: 'background 120ms ease, color 120ms ease',
+        justifyContent: collapsed ? 'center' : 'flex-start',
+        color: active ? 'var(--nav-text-active)' : 'var(--nav-text)',
+        background: active ? 'var(--nav-item-active)' : 'transparent',
+        position: 'relative',
+      }}
+      onMouseEnter={e => {
+        if (!active) {
+          (e.currentTarget as HTMLElement).style.background = 'var(--nav-item-hover)';
+          (e.currentTarget as HTMLElement).style.color = 'var(--nav-text-hover)';
+        }
+      }}
+      onMouseLeave={e => {
+        if (!active) {
+          (e.currentTarget as HTMLElement).style.background = 'transparent';
+          (e.currentTarget as HTMLElement).style.color = 'var(--nav-text)';
+        }
+      }}
     >
-      <Icon size={14} />
-      <span>{label}</span>
+      {active && !collapsed && (
+        <span
+          style={{
+            position: 'absolute', left: 0, top: '20%', bottom: '20%',
+            width: 2, background: 'var(--nav-active-accent)', borderRadius: '0 2px 2px 0',
+          }}
+        />
+      )}
+      <item.icon size={15} style={{ flexShrink: 0 }} />
+      {!collapsed && (
+        <>
+          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {item.label}
+          </span>
+          {item.badge && (
+            <span style={{
+              fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
+              background: 'rgba(52,211,153,0.15)', color: '#34D399',
+              padding: '2px 6px', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 4,
+            }}>
+              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#34D399', display: 'inline-block' }} />
+              {item.badge}
+            </span>
+          )}
+        </>
+      )}
+      {collapsed && item.badge && (
+        <span style={{
+          position: 'absolute', top: 4, right: 4, width: 6, height: 6,
+          borderRadius: '50%', background: '#34D399',
+        }} />
+      )}
     </Link>
   );
 }
 
-export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {
+function Sidebar({
+  collapsed,
+  onCollapse,
+  pathname,
+  user,
+  logout,
+  onClose,
+  mobile = false,
+}: {
+  collapsed: boolean;
+  onCollapse?: () => void;
+  pathname: string;
+  user: { full_name?: string | null; email?: string | null; role?: string | null } | null;
+  logout: () => void;
+  onClose?: () => void;
+  mobile?: boolean;
+}) {
+  const isActive = (href: string) =>
+    href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
+  const initials = ((user?.full_name || user?.email || 'S').charAt(0)).toUpperCase();
+  const w = mobile ? 240 : collapsed ? 60 : 220;
+
+  return (
+    <aside style={{
+      display: 'flex', flexDirection: 'column', height: '100%',
+      width: w, background: 'var(--nav-bg)',
+      borderRight: '1px solid var(--nav-border)',
+      transition: 'width 200ms ease',
+    }}>
+      {/* Brand */}
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 10,
+        padding: collapsed && !mobile ? '14px 0' : '14px 16px',
+        justifyContent: collapsed && !mobile ? 'center' : 'flex-start',
+        borderBottom: '1px solid var(--nav-border)',
+      }}>
+        <div style={{
+          width: 30, height: 30, borderRadius: 8,
+          background: 'var(--accent-light)', border: '1px solid var(--accent-border)', display: 'flex',
+          alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+        }}>
+          <Zap size={14} style={{ color: 'var(--accent)' }} />
+        </div>
+        {(!collapsed || mobile) && (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)', lineHeight: 1 }}>
+              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--nav-text)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Super Admin
+            </div>
+          </div>
+        )}
+        {mobile && onClose && (
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 4 }}>
+            <X size={16} />
+          </button>
+        )}
+        {!mobile && !collapsed && onCollapse && (
+          <button onClick={onCollapse} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 4, marginLeft: 'auto' }}>
+            <ChevronLeft size={14} />
+          </button>
+        )}
+      </div>
+
+      {/* Expand when collapsed */}
+      {collapsed && !mobile && (
+        <div style={{ padding: '8px 0', borderBottom: '1px solid var(--nav-border)', display: 'flex', justifyContent: 'center' }}>
+          <button onClick={onCollapse} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 6 }}>
+            <ChevronRightIcon size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Nav */}
+      <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 8px 0' }}>
+        {NAV.map(group => (
+          <div key={group.label} style={{ marginBottom: 16 }}>
+            {(!collapsed || mobile) && (
+              <div style={{
+                fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em',
+                color: 'var(--nav-text)', padding: '0 10px', marginBottom: 4, opacity: 0.6,
+              }}>
+                {group.label}
+              </div>
+            )}
+            {collapsed && !mobile && (
+              <div style={{ height: 1, background: 'var(--nav-border)', margin: '0 8px 8px' }} />
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {group.items.map(item => (
+                <SidebarNavItem
+                  key={item.href}
+                  item={item}
+                  active={isActive(item.href)}
+                  collapsed={collapsed && !mobile}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* User */}
+      <div style={{ borderTop: '1px solid var(--nav-border)', padding: 10 }}>
+        {collapsed && !mobile ? (
+          <button
+            onClick={logout}
+            title="Logout"
+            style={{
+              width: 40, height: 40, borderRadius: 8,
+              background: 'var(--surface-subtle)', border: '1px solid var(--border)', cursor: 'pointer',
+              color: 'var(--text-1)', fontSize: 12, fontWeight: 700,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            {initials}
+          </button>
+        ) : (
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 8,
+            padding: '8px 10px', background: 'var(--surface-subtle)',
+            borderRadius: 8, border: '1px solid var(--border)',
+          }}>
+            <div style={{
+              width: 30, height: 30, borderRadius: 8, background: 'var(--border-strong)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 12, fontWeight: 700, color: 'var(--text-1)', flexShrink: 0,
+            }}>
+              {initials}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.full_name || 'Super Admin'}
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.email}
+              </div>
+            </div>
+            <button
+              onClick={logout}
+              title="Logout"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 4, flexShrink: 0 }}
+            >
+              <LogOut size={13} />
+            </button>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, isLoggedIn, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('sa_sidebar_collapsed') === 'true';
+    }
+    return false;
+  });
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (loading) return;
     if (!isLoggedIn) { router.replace('/login'); return; }
-    if (user && user.role !== 'superadmin') {
-      router.replace(process.env.NEXT_PUBLIC_ADMIN_URL || '/admin');
-      return;
-    }
+    if (user && user.role !== 'superadmin') { router.replace('/'); return; }
     const imp = localStorage.getItem('icms_impersonating_tenant');
     if (imp) setImpersonatingTenant(imp);
   }, [loading, isLoggedIn, user, router]);
 
-  const handleExitImpersonation = () => {
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, []);
+
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed(prev => {
+      const next = !prev;
+      localStorage.setItem('sa_sidebar_collapsed', String(next));
+      return next;
+    });
+  }, []);
+
+  const handleExitImpersonation = useCallback(() => {
     localStorage.removeItem('icms_impersonating_tenant');
     localStorage.removeItem('icms_token');
     setImpersonatingTenant(null);
     window.location.href = '/';
-  };
-
-  const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
-    return pathname === href || pathname.startsWith(href + '/');
-  };
+  }, []);
 
   if (loading || !isLoggedIn || user?.role !== 'superadmin') {
     return (
-      <div className="min-h-screen bg-[#0B0E14] text-white flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
-        <span className="ml-3 text-sm text-gray-300 font-medium">Verifying super admin access...</span>
+      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-3)' }} />
+        <span style={{ fontSize: 14, color: 'var(--text-3)' }}>Verifying access…</span>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen text-white flex flex-col" style={{ background: 'var(--bg-page, #090C10)' }}>
-      {/* Impersonation Banner */}
-      {impersonatingTenant && (
-        <div className="bg-amber-600 text-white px-6 py-2.5 flex items-center justify-between sticky top-0 z-50 shadow-lg">
-          <div className="flex items-center gap-2 text-xs font-bold">
-            <ShieldAlert size={15} />
-            <span>IMPERSONATION ACTIVE — Acting as <strong>{impersonatingTenant}</strong></span>
-            <span className="ml-2 px-2 py-0.5 bg-amber-900/50 rounded text-[10px]">All actions are audited</span>
+    <ToastProvider>
+      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+        {/* Impersonation Banner */}
+        {impersonatingTenant && (
+          <div style={{
+            background: 'var(--warning-bg)', borderBottom: '1px solid var(--warning-border)',
+            padding: '8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            gap: 12, position: 'sticky', top: 0, zIndex: 50,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: 'var(--warning-text)', minWidth: 0 }}>
+              <ShieldAlert size={14} style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                IMPERSONATION ACTIVE — <strong>{impersonatingTenant}</strong> — All actions are audited
+              </span>
+            </div>
+            <button onClick={handleExitImpersonation} className="btn btn-sm btn-secondary" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
+              <XCircle size={12} />Exit
+            </button>
           </div>
+        )}
+
+        {/* Mobile header */}
+        <header style={{
+          display: 'none',
+          background: 'var(--surface)', borderBottom: '1px solid var(--border)',
+          padding: '10px 16px', alignItems: 'center', gap: 10, position: 'sticky', top: 0, zIndex: 40,
+        }}
+          className="mobile-header"
+        >
           <button
-            onClick={handleExitImpersonation}
-            className="flex items-center gap-1.5 px-3 py-1 bg-white text-amber-900 rounded-lg text-xs font-black hover:bg-amber-50 transition-all"
+            onClick={() => setMobileOpen(true)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: 4 }}
           >
-            <XCircle size={13} />
-            Exit Impersonation
+            <Menu size={20} />
           </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Zap size={16} style={{ color: 'var(--text-1)' }} />
+            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)' }}>
+              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
+            </span>
+          </div>
+        </header>
+
+        <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+          {/* Desktop sidebar */}
+          <div style={{ position: 'sticky', top: 0, height: '100vh', flexShrink: 0 }} className="desktop-sidebar">
+            <Sidebar
+              collapsed={collapsed}
+              onCollapse={toggleCollapsed}
+              pathname={pathname}
+              user={user}
+              logout={logout}
+            />
+          </div>
+
+          {/* Mobile sidebar overlay */}
+          {mobileOpen && (
+            <>
+              <div
+                style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.5)' }}
+                onClick={() => setMobileOpen(false)}
+              />
+              <div style={{ position: 'fixed', inset: '0 auto 0 0', zIndex: 50, boxShadow: '4px 0 24px rgba(0,0,0,0.3)' }}>
+                <Sidebar
+                  collapsed={false}
+                  pathname={pathname}
+                  user={user}
+                  logout={logout}
+                  onClose={() => setMobileOpen(false)}
+                  mobile
+                />
+              </div>
+            </>
+          )}
+
+          {/* Main content */}
+          <main style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
+            <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto' }}>
+              {children}
+            </div>
+          </main>
         </div>
-      )}
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar */}
-        <aside className="w-56 bg-[#0E131B] border-r border-gray-800/60 flex flex-col sticky top-0 h-screen overflow-y-auto flex-shrink-0">
-          {/* Brand */}
-          <div className="px-4 pt-5 pb-4 border-b border-gray-800/60">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-amber-500 flex items-center justify-center text-[#0E131B] shrink-0">
-                <Sparkles size={15} />
-              </div>
-              <div>
-                <div className="font-extrabold text-white text-sm leading-none">
-                  {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'Platform'}
-                </div>
-                <div className="text-[9px] font-bold text-amber-400 uppercase tracking-widest mt-0.5">
-                  Super Admin
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Onboard quick action */}
-          <div className="px-3 pt-3">
-            <Link
-              href="/tenants"
-              className="flex items-center justify-center gap-1.5 w-full py-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-bold transition-all"
-            >
-              <Plus size={13} />
-              Onboard Tenant
-            </Link>
-          </div>
-
-          {/* Navigation Groups */}
-          <nav className="flex-1 px-3 py-3 space-y-4">
-            {NAV_GROUPS.map((group) => {
-              const isGroupCollapsed = collapsed[group.label];
-              const hasActiveItem = group.items.some(i => isActive(i.href));
-              return (
-                <div key={group.label}>
-                  <button
-                    onClick={() => setCollapsed(prev => ({ ...prev, [group.label]: !prev[group.label] }))}
-                    className="flex items-center justify-between w-full px-1 mb-1 group"
-                  >
-                    <span className={`text-[9px] font-black uppercase tracking-widest transition-colors ${
-                      hasActiveItem ? 'text-amber-400' : 'text-gray-600 group-hover:text-gray-400'
-                    }`}>
-                      {group.label}
-                    </span>
-                    {isGroupCollapsed
-                      ? <ChevronRight size={10} className="text-gray-600" />
-                      : <ChevronDown size={10} className="text-gray-600" />
-                    }
-                  </button>
-                  {!isGroupCollapsed && (
-                    <div className="space-y-0.5">
-                      {group.items.map((item) => (
-                        <NavItem
-                          key={item.href}
-                          href={item.href}
-                          label={item.label}
-                          icon={item.icon}
-                          active={isActive(item.href)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
-
-          {/* User Profile */}
-          <div className="px-3 pb-4 pt-2 border-t border-gray-800/60">
-            <div className="flex items-center gap-2.5 p-2.5 bg-[#141A24] rounded-xl">
-              <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 text-xs font-black shrink-0">
-                {(user.full_name || user.email || 'S').charAt(0).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-bold text-white truncate">{user.full_name || 'Super Admin'}</div>
-                <div className="text-[9px] text-gray-500 truncate">{user.email}</div>
-              </div>
-              <button
-                onClick={logout}
-                className="p-1 text-gray-500 hover:text-red-400 rounded transition-colors shrink-0"
-                title="Logout"
-              >
-                <LogOut size={14} />
-              </button>
-            </div>
-          </div>
-        </aside>
-
-        {/* Main Content */}
-        <main className="flex-1 overflow-y-auto min-h-0" style={{ background: 'var(--bg-page, #090C10)' }}>
-          <div className="p-6 lg:p-8 max-w-screen-2xl mx-auto">
-            {children}
-          </div>
-        </main>
+        <style>{`
+          @media (max-width: 1023px) {
+            .desktop-sidebar { display: none !important; }
+            .mobile-header { display: flex !important; }
+          }
+        `}</style>
       </div>
-    </div>
+    </ToastProvider>
   );
 }

@@ -98,6 +98,7 @@ export type {
   WalletSummary,
   StaffIncentiveItem,
   StaffIncentiveSummary,
+  TenantIntegrationOverride,
 } from '@uniex/api-client';
 
 // Re-export all API namespaces

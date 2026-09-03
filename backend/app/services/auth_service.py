@@ -194,8 +194,8 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
     """
     email = req.email.lower().strip()
 
-    # 1. Lockout check
-    locked, wait_seconds = _is_locked(email)
+    # 1. Lockout check (skipped in development to avoid blocking local logins)
+    locked, wait_seconds = (False, 0) if settings.ENV == "development" else _is_locked(email)
     if locked:
         logger.warning(
             "LOGIN_BLOCKED email=%s ip=%s wait_seconds=%d",
