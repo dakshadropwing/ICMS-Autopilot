@@ -47,7 +47,6 @@ const CATEGORIES: FeatureCategory[] = [
     items: [
       { key: 'razorpay', label: 'Razorpay Online Checkout', description: 'UPI, cards, net banking with HMAC-SHA256 signature verification' },
       { key: 'cash_on_pickup', label: 'Cash on Pickup + OTP', description: '4-digit SMS OTP verification on collection by field staff' },
-      { key: 'stripe', label: 'Stripe International Cards', description: 'Cross-border USD/EUR/GBP credit card processing' },
     ],
   },
   {
