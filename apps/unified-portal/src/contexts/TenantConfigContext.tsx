@@ -88,10 +88,14 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
             document.title = data.branding.white_label_portal_name;
           }
         } else {
-          console.warn(`[TenantConfig] API returned ${res.status} - using default branding`);
+          // Silently fall back to defaults for missing endpoints
+          if (res.status !== 404) {
+            console.warn(`[TenantConfig] API returned ${res.status} - using default branding`);
+          }
         }
       } catch (error) {
-        console.warn('Failed to fetch public tenant config - using default branding:', error);
+        // Silently fall back to defaults on network errors
+        // The default CSS variables in globals.css will be used
       } finally {
         setLoading(false);
       }
