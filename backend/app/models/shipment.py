@@ -1,11 +1,15 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, Date, DateTime, Boolean, Text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, Date, DateTime, Boolean, Text, Index
 from sqlalchemy.orm import relationship
 from app.base_class import Base
 
 
 class Shipment(Base):
     __tablename__ = "shipments"
+    __table_args__ = (
+        Index("ix_shipments_tenant_status_created", "tenant_id", "status", "created_at"),
+        Index("ix_shipments_customer_created", "customer_id", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)

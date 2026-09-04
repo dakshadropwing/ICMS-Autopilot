@@ -1,7 +1,7 @@
 import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload, joinedload
 
 from app.core.deps import get_db, require_role, get_tenant_id
 from app.models.shipment import Shipment
@@ -43,7 +43,12 @@ def list_shipments_ops(
             q = q.filter(Shipment.status.in_(values))
 
     shipments = (
-        q.order_by(Shipment.created_at.desc())
+        q.options(
+            selectinload(Shipment.tracking_events),
+            joinedload(Shipment.customer),
+            joinedload(Shipment.assigned_rider),
+        )
+        .order_by(Shipment.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
@@ -80,7 +85,12 @@ def list_my_shipments(
         q = q.filter(Shipment.pickup_date == p_str)
 
     shipments = (
-        q.order_by(Shipment.created_at.desc())
+        q.options(
+            selectinload(Shipment.tracking_events),
+            joinedload(Shipment.customer),
+            joinedload(Shipment.assigned_rider),
+        )
+        .order_by(Shipment.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()

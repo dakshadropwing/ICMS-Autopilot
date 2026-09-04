@@ -32,32 +32,49 @@ def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
     today_start = datetime.datetime(now.year, now.month, now.day)
     month_start = datetime.datetime(now.year, now.month, 1)
 
-    # 1. Fast Tenant Counts
-    total_tenants = db.query(Tenant).count()
-    active_tenants = db.query(Tenant).filter(Tenant.status == "active").count()
-    trial_tenants = db.query(Tenant).filter(Tenant.status == "trial").count()
-    suspended_tenants = db.query(Tenant).filter(Tenant.status == "suspended").count()
-    expired_tenants = db.query(Tenant).filter(Tenant.status == "expired").count()
+    # 1. Single-query Tenant status distribution
+    tenant_status_counts = dict(
+        db.query(Tenant.status, func.count(Tenant.id))
+        .group_by(Tenant.status)
+        .all()
+    )
+    total_tenants = sum(tenant_status_counts.values())
+    active_tenants = tenant_status_counts.get("active", 0)
+    trial_tenants = tenant_status_counts.get("trial", 0)
+    suspended_tenants = tenant_status_counts.get("suspended", 0)
+    expired_tenants = tenant_status_counts.get("expired", 0)
 
-    # 2. Fast User & Shipment Counts
-    total_users = db.query(User).count()
-    total_customers = db.query(User).filter(User.role == "customer").count()
-    total_shipments = db.query(Shipment).count()
-    today_shipments = db.query(Shipment).filter(Shipment.created_at >= today_start).count()
-    monthly_shipments = db.query(Shipment).filter(Shipment.created_at >= month_start).count()
+    # 2. Single-query User distribution
+    user_role_counts = dict(
+        db.query(User.role, func.count(User.id))
+        .group_by(User.role)
+        .all()
+    )
+    total_users = sum(user_role_counts.values())
+    total_customers = user_role_counts.get("customer", 0)
 
+    # 3. Aggregated Shipment metrics & revenue in single query
+    total_shipments = db.query(func.count(Shipment.id)).scalar() or 0
+    today_shipments = db.query(func.count(Shipment.id)).filter(Shipment.created_at >= today_start).scalar() or 0
+    monthly_shipments = db.query(func.count(Shipment.id)).filter(Shipment.created_at >= month_start).scalar() or 0
     platform_rev = db.query(func.sum(Shipment.total_price)).filter(Shipment.payment_status == "paid").scalar() or 0.0
-    active_integrations = db.query(GlobalIntegration).filter(GlobalIntegration.is_enabled == True).count()
+    active_integrations = db.query(func.count(GlobalIntegration.id)).filter(GlobalIntegration.is_enabled == True).scalar() or 0
 
-    # 3. Expiring tenants (within 7 days or already expired)
+    # 4. Expiring tenants (within 7 days or already expired) with plan joined
+    from sqlalchemy.orm import joinedload
     expiring_soon_threshold = now + datetime.timedelta(days=7)
-    expiring_rows = db.query(Tenant).filter(
-        Tenant.subscription_ends_at != None,
-        or_(
-            Tenant.subscription_ends_at <= expiring_soon_threshold,
-            Tenant.status == "expired"
+    expiring_rows = (
+        db.query(Tenant)
+        .options(joinedload(Tenant.plan))
+        .filter(
+            Tenant.subscription_ends_at != None,
+            or_(
+                Tenant.subscription_ends_at <= expiring_soon_threshold,
+                Tenant.status == "expired"
+            )
         )
-    ).all()
+        .all()
+    )
 
     expiring_list = []
     for t in expiring_rows:
@@ -82,18 +99,34 @@ def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
         {"month": "Aug", "tenants": total_tenants},
     ]
 
-    # Usage by tenant (Fast single aggregation)
-    usage_by_tenant = []
-    for t in db.query(Tenant).limit(10).all():
-        s_count = db.query(Shipment).filter(Shipment.tenant_id == t.id).count()
-        u_count = db.query(User).filter(User.tenant_id == t.id).count()
-        usage_by_tenant.append({
+    # 5. Usage by tenant (Bulk grouped aggregations — replaces N+1 loops)
+    top_tenants = db.query(Tenant).limit(10).all()
+    top_tenant_ids = [t.id for t in top_tenants]
+
+    shipment_counts_by_tenant = dict(
+        db.query(Shipment.tenant_id, func.count(Shipment.id))
+        .filter(Shipment.tenant_id.in_(top_tenant_ids))
+        .group_by(Shipment.tenant_id)
+        .all()
+    ) if top_tenant_ids else {}
+
+    user_counts_by_tenant = dict(
+        db.query(User.tenant_id, func.count(User.id))
+        .filter(User.tenant_id.in_(top_tenant_ids))
+        .group_by(User.tenant_id)
+        .all()
+    ) if top_tenant_ids else {}
+
+    usage_by_tenant = [
+        {
             "tenant_id": t.id,
             "company_name": t.company_name,
             "status": t.status,
-            "shipments": s_count,
-            "users": u_count,
-        })
+            "shipments": shipment_counts_by_tenant.get(t.id, 0),
+            "users": user_counts_by_tenant.get(t.id, 0),
+        }
+        for t in top_tenants
+    ]
 
     return SuperAdminDashboardStats(
         total_tenants=total_tenants,

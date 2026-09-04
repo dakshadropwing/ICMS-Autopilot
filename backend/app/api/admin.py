@@ -2,7 +2,7 @@ import datetime
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload, joinedload
 from sqlalchemy import func
 from typing import List, Optional
 
@@ -74,7 +74,12 @@ def list_all_shipments(
             q = q.filter(Shipment.status.in_(expanded))
 
     shipments = (
-        q.order_by(Shipment.created_at.desc())
+        q.options(
+            selectinload(Shipment.tracking_events),
+            joinedload(Shipment.customer),
+            joinedload(Shipment.assigned_rider),
+        )
+        .order_by(Shipment.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
@@ -99,6 +104,11 @@ def list_pending_pickups(
     """Return tenant's shipments with status booked, pending, or confirmed that need pickup assignment."""
     shipments = (
         db.query(Shipment)
+        .options(
+            selectinload(Shipment.tracking_events),
+            joinedload(Shipment.customer),
+            joinedload(Shipment.assigned_rider),
+        )
         .filter(Shipment.tenant_id == tenant_id)
         .filter(Shipment.status.in_(["booked", "pending", "confirmed"]))
         .order_by(Shipment.created_at.desc())

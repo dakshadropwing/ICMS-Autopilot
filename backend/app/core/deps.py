@@ -46,7 +46,20 @@ def get_current_user(
     user_id: int = payload.get("sub")
     if user_id is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
-    user = db.query(User).filter(User.id == int(user_id)).first()
+
+    from app.core.cache import user_cache
+    cache_key = f"user:{user_id}"
+    cached_user = user_cache.get(cache_key)
+    if cached_user is not None:
+        # Re-attach to the active db session
+        user = db.merge(cached_user, load=False)
+    else:
+        user = db.query(User).filter(User.id == int(user_id)).first()
+        if user is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        if user.is_active:
+            user_cache.set(cache_key, user, ttl_seconds=120)
+
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     if not user.is_active:
@@ -131,8 +144,15 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
         # Strip port if present
         domain = domain.split(":")[0]
 
+        from app.core.cache import tenant_cache
+        cache_key = f"domain:{domain}"
+        cached_id = tenant_cache.get(cache_key)
+        if cached_id is not None:
+            return cached_id
+
         tenant_domain = db.query(TenantDomain).filter(TenantDomain.domain == domain).first()
         if tenant_domain:
+            tenant_cache.set(cache_key, tenant_domain.tenant_id, ttl_seconds=300)
             return tenant_domain.tenant_id
 
     # In development mode, fall back to DEFAULT_TENANT_ID so localhost

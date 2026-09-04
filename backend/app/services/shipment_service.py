@@ -4,7 +4,7 @@ import random
 import re
 import string
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload, joinedload
 from fastapi import HTTPException, status
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
@@ -372,7 +372,10 @@ def get_user_shipments(
     if date_to:
         q = q.filter(Shipment.created_at <= date_to + datetime.timedelta(days=1))
 
-    q = q.order_by(Shipment.created_at.desc())
+    q = q.options(
+        selectinload(Shipment.tracking_events),
+        joinedload(Shipment.customer),
+    ).order_by(Shipment.created_at.desc())
     if skip is not None and skip > 0:
         q = q.offset(skip)
     if limit is not None and limit > 0:

@@ -18,11 +18,18 @@ import logging
 import os
 import re
 from typing import Any, Dict, Optional
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 from app.core.config import settings
 
 logger = logging.getLogger("icms.notifications")
+_notif_executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="uniex_notif_worker")
+
+
+def _run_in_background(fn, *args, **kwargs):
+    """Execute notification call in background worker thread so API responds in < 50ms."""
+    _notif_executor.submit(fn, *args, **kwargs)
 
 
 def normalize_phone_e164(phone: Optional[str], default_country: str = "IN") -> str:
@@ -124,7 +131,7 @@ def send_twilio_whatsapp(to_phone: str, message: str) -> Dict[str, Any]:
     to_wa = f"whatsapp:{norm_phone}"
     url_acc = main_acc_sid if main_acc_sid else sid
     try:
-        with httpx.Client(timeout=12.0) as client:
+        with httpx.Client(timeout=4.0) as client:
             resp = client.post(
                 f"https://api.twilio.com/2010-04-01/Accounts/{url_acc}/Messages.json",
                 auth=(sid, token),
@@ -205,7 +212,7 @@ def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = No
 
     masked_phone = _mask_phone(to_phone)
     try:
-        with httpx.Client(timeout=10.0) as client:
+        with httpx.Client(timeout=4.0) as client:
             resp = client.get(url)
             if resp.is_success:
                 res_data = resp.json()
@@ -275,7 +282,7 @@ def send_msg91_sms(to_phone: str, message: str) -> Dict[str, Any]:
 
     norm = normalize_phone_e164(to_phone).lstrip("+")
     try:
-        with httpx.Client(timeout=10.0) as client:
+        with httpx.Client(timeout=4.0) as client:
             resp = client.post(
                 "https://api.msg91.com/api/v5/flow/",
                 headers={"authkey": key, "Content-Type": "application/json"},
