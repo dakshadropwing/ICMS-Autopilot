@@ -490,6 +490,7 @@ def send_status_update(
     status_emoji = {
         "picked_up": "📦",
         "in_transit": "✈️",
+        "customs_delay": "🛃",
         "out_for_delivery": "🚚",
         "delivered": "✅",
         "cancelled": "❌",

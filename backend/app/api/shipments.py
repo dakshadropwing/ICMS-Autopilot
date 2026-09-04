@@ -63,6 +63,7 @@ STATUS_INFO = {
     "dispatched": ("Dispatched to Airport Hub", "Package handed over to air cargo departure terminal."),
     "in_transit": ("In Transit", "Shipment is in transit on international flight."),
     "arrived_destination": ("Arrived in Destination Country", "Aircraft landed and shipment received at port of entry."),
+    "customs_delay": ("Customs Delay", "Shipment held in destination customs. Clearance in progress."),
     "customs_cleared": ("Customs Cleared", "Customs duty assessment complete and cleared for import."),
     "out_for_delivery": ("Out for Delivery", "Shipment is out with courier executive for final delivery."),
     "delivered": ("Delivered", "Shipment successfully delivered to recipient."),

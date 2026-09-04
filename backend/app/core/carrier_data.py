@@ -49,6 +49,7 @@ _COMMON_ALIASES = {
     "netherlands": 7, "nl": 7, "holland": 7, "belgium": 7, "be": 7, "austria": 7, "at": 7,
     "switzerland": 7, "ch": 7, "poland": 7, "pl": 7, "romania": 7, "ro": 7, "hungary": 7, "hu": 7,
     "portugal": 7, "pt": 7, "denmark": 7, "dk": 7, "sweden": 7, "se": 7, "finland": 7, "fi": 7,
+    "czech republic": 7, "czechia": 7, "cz": 7, "slovakia": 7, "sk": 7,
     # Zone 14: Australia
     "australia": 14, "au": 14,
     # Zone 1: South Asia & Nearby

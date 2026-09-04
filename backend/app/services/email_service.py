@@ -85,6 +85,7 @@ STATUS_HUMAN = {
     "picked_up":         "Picked Up",
     "dispatched":        "Dispatched",
     "in_transit":        "In Transit",
+    "customs_delay":     "Customs Delay",
     "out_for_delivery":  "Out for Delivery",
     "delivered":         "Delivered",
     "cancelled":         "Cancelled",
@@ -168,7 +169,7 @@ def send_status_update(
         return
 
     human = STATUS_HUMAN.get(new_status, new_status.replace("_", " ").title())
-    badge_cls = "green" if new_status == "delivered" else "amber" if new_status in ("picked_up", "in_transit", "out_for_delivery") else ""
+    badge_cls = "green" if new_status == "delivered" else "amber" if new_status in ("picked_up", "in_transit", "customs_delay", "out_for_delivery") else ""
     subject = f"Shipment Update: {human} — {booking_number}"
 
     html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>

@@ -20,6 +20,7 @@ class ShipmentStatus(str, Enum):
     dispatched = "dispatched"
     in_transit = "in_transit"
     arrived_destination = "arrived_destination"
+    customs_delay = "customs_delay"
     customs_cleared = "customs_cleared"
     out_for_delivery = "out_for_delivery"
     delivered = "delivered"
