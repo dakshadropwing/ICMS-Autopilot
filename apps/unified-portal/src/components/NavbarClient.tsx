@@ -26,11 +26,6 @@ export default function NavbarClient() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { config } = useTenantConfig();
 
-  // Close the menu on navigation so it never survives a route change.
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
   // Escape closes the menu, matching the visible close control.
   useEffect(() => {
     if (!mobileOpen) return;
@@ -262,7 +257,6 @@ export default function NavbarClient() {
                 </Link>
               )}
 
-              <div className="mt-2 border-t border-hairline pt-3">
               <div className="px-3 pt-2">
                 <Link
                   href="/book"
