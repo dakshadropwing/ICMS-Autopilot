@@ -5,15 +5,14 @@
     ".env.local",
     ".env.production"
   ],
-  "pipeline": {
+  "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "outputs": [
         ".next/**",
         "dist/**",
         "build/**"
-      ],
-      "cacheKey": "TURBO_FRAMEWORK=nextjs"
+      ]
     },
     "dev": {
       "cache": false,

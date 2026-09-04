@@ -878,6 +878,105 @@ export interface SystemHealthData {
   timestamp: string;
 }
 
+// ---- SuperAdmin (extended) ----
+
+export interface TenantUserOut {
+  id: number;
+  email: string;
+  full_name?: string | null;
+  phone?: string | null;
+  role: string;
+  is_active: boolean;
+  is_verified: boolean;
+  created_at: string;
+}
+
+export interface TenantUserInvite {
+  email: string;
+  full_name: string;
+  role?: string;
+  phone?: string;
+  password?: string;
+}
+
+export interface TenantSubscription {
+  id: number;
+  tenant_id: number;
+  plan_id: number;
+  plan_name?: string | null;
+  status: string;
+  billing_cycle: string;
+  duration_months: number;
+  amount: number;
+  currency: string;
+  start_date?: string | null;
+  renewal_date?: string | null;
+  cancelled_at?: string | null;
+}
+
+export interface AuditLogPage {
+  items: PlatformAuditLog[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface KYCDocOut {
+  id: number;
+  user_id: number;
+  user_email?: string | null;
+  doc_type: string;
+  status: string;
+  rejection_reason?: string | null;
+  reviewed_at?: string | null;
+  reviewed_by_email?: string | null;
+  created_at: string;
+}
+
+export interface SuperAdminSessionOut {
+  id: number;
+  user_id: number;
+  user_email: string;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  created_at: string;
+  last_activity_at?: string | null;
+  is_revoked: boolean;
+}
+
+export interface OperatorOut {
+  id: number;
+  email: string;
+  full_name?: string | null;
+  role: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface BillingSubscriptionRow {
+  tenant_id: number;
+  company_name: string;
+  slug: string;
+  plan_name?: string | null;
+  status: string;
+  amount: number;
+  currency: string;
+  billing_cycle: string;
+  start_date?: string | null;
+  renewal_date?: string | null;
+  cancelled_at?: string | null;
+}
+
+export interface BillingSummaryOut {
+  total_subscription_revenue_inr: number;
+  active_subscriptions: number;
+  trial_subscriptions: number;
+  cancelled_subscriptions: number;
+  expired_subscriptions: number;
+  subscription_rows: BillingSubscriptionRow[];
+}
+
 // ---- Carriers ----
 export interface CarrierCapabilities {
   quote: boolean;
@@ -1014,6 +1113,23 @@ export interface CarrierShipmentTrackingStatus {
   } | null;
 }
 
+// ---- Tenant Integration Overrides ----
+export interface TenantIntegrationOverride {
+  id: number | null;
+  tenant_id: number;
+  provider_code: string;
+  provider_name: string | null;
+  is_enabled: boolean;
+  environment: string;
+  has_custom_credentials: boolean;
+  credentials_masked: Record<string, string>;
+  config_json: string | null;
+  last_tested_at: string | null;
+  last_test_success: boolean | null;
+  created_at: string;
+  updated_at: string;
+}
+
 // ---- Wallet ----
 export interface WalletTransaction {
   id: number;
@@ -1055,3 +1171,5 @@ export interface StaffIncentiveSummary {
   total_incentives_count: number;
   items: StaffIncentiveItem[];
 }
+
+

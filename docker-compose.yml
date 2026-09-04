@@ -1,4 +1,37 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  UniEx — Docker Compose (production — self-hosted, no AWS)
+#
+#  Services:
+#    postgres     → internal only  (PostgreSQL 16)
+#    backend      → port 8000      (FastAPI)
+#    portal       → port 3000      (Main customer portal + public site)
+#    admin        → port 3001      (Tenant admin panel)
+#    super-admin  → port 3002      (Platform / white-label console)
+#
+#  Run:  docker compose up -d --build
+# ─────────────────────────────────────────────────────────────────────────────
+
 services:
+
+  # ── PostgreSQL database ─────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: uniex_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: uniex
+      POSTGRES_USER: uniex
+      POSTGRES_PASSWORD: uniex_pass
+    volumes:
+      - uniex_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uniex -d uniex"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── FastAPI backend ─────────────────────────────────────────────────────────
   backend:
     build:
       context: ./backend
@@ -7,29 +40,35 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://uniex:uniex_pass@postgres:5432/uniex
+      ENV: production
+      ALLOW_SQLITE_FALLBACK: "false"
     volumes:
-      # Remove icms.db volume — SQLite fallback is disabled in production.
-      # All data lives in PostgreSQL at db.santhoshv.xyz.
       - uniex_uploads:/app/uploads
     ports:
       - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 20s
+      start_period: 30s
 
-  frontend:
+  # ── Main customer portal (port 3000) ────────────────────────────────────────
+  portal:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/unified-portal/Dockerfile
       args:
-        # Passed at BUILD time so Next.js can inline it into the JS bundle.
-        # NEXT_PUBLIC_* vars are baked in by `next build` and cannot be
-        # changed at container runtime.
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
-    container_name: uniex_frontend
+        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
+    image: uniex_portal:latest
+    container_name: uniex_portal
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -37,6 +76,48 @@ services:
       backend:
         condition: service_healthy
 
+  # ── Tenant admin panel (port 3001) ──────────────────────────────────────────
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
+        NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
+    image: uniex_admin:latest
+    container_name: uniex_admin
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ── Super-admin platform console (port 3002) ────────────────────────────────
+  super-admin:
+    build:
+      context: .
+      dockerfile: apps/super-admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
+        NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_APP_URL: https://adminuniex.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
+        NEXT_PUBLIC_PLATFORM_NAME: UniEx Platform
+    image: uniex_superadmin:latest
+    container_name: uniex_superadmin
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
+  uniex_pgdata:
+    driver: local
   uniex_uploads:
     driver: local

@@ -36,7 +36,7 @@ function getToken(): string | null {
 }
 
 export function isDevelopmentEnvironment(): boolean {
-  if (process.env.NODE_ENV === 'development') return true;
+  if (process.env['NODE_ENV'] === 'development') return true;
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     if (

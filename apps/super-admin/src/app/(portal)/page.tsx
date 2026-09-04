@@ -1,0 +1,337 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Building2, Users, Package, TrendingUp, ShieldAlert,
+  ExternalLink, Zap, RefreshCw, AlertTriangle, Send, CheckCircle2,
+  Clock, Server, Loader2, X
+} from 'lucide-react';
+import { superadminApi, SuperAdminDashboardData, ExpiringTenantInfo } from '@/lib/api';
+import { PageHeader, SkeletonCard, ErrorState } from '@/components/ui';
+
+function statusBadge(status: string) {
+  const map: Record<string, string> = {
+    active: 'badge badge-success',
+    trial: 'badge badge-warning',
+    expired: 'badge badge-error',
+    suspended: 'badge badge-error',
+  };
+  return map[status] ?? 'badge badge-neutral';
+}
+
+export default function SuperAdminDashboardPage() {
+  const [stats, setStats] = useState<SuperAdminDashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [scanning, setScanning] = useState(false);
+  const [reminderModal, setReminderModal] = useState<ExpiringTenantInfo | null>(null);
+  const [reminderMessage, setReminderMessage] = useState('');
+  const [sendingReminder, setSendingReminder] = useState(false);
+  const [successNotice, setSuccessNotice] = useState('');
+  const [loadError, setLoadError] = useState('');
+
+  const loadData = () => {
+    setLoading(true);
+    setLoadError('');
+    superadminApi.getDashboard()
+      .then(setStats)
+      .catch((e: { message?: string }) => setLoadError(e.message || 'Failed to load dashboard data'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { loadData(); }, []);
+
+  const handleScanExpirations = async () => {
+    setScanning(true);
+    try {
+      const res = await superadminApi.triggerExpirationScan();
+      setSuccessNotice(`Scan complete: ${res.locked_count} expired tenant account(s) locked.`);
+      loadData();
+      setTimeout(() => setSuccessNotice(''), 5000);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Scan failed');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleSendReminder = async () => {
+    if (!reminderModal) return;
+    setSendingReminder(true);
+    try {
+      const res = await superadminApi.sendAIReminder({
+        tenant_id: reminderModal.tenant_id,
+        channel: 'all',
+        custom_message: reminderMessage || undefined,
+      });
+      setSuccessNotice(`AI Renewal Reminder dispatched to ${res.tenant_name}!`);
+      setReminderModal(null);
+      setReminderMessage('');
+      loadData();
+      setTimeout(() => setSuccessNotice(''), 5000);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to send reminder');
+    } finally {
+      setSendingReminder(false);
+    }
+  };
+
+  if (loading && !stats) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Platform Dashboard" subtitle="Loading metrics…" />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16 }}>
+          {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError && !stats) {
+    return (
+      <div>
+        <PageHeader title="Platform Dashboard" />
+        <ErrorState title="Failed to load dashboard" message={loadError} onRetry={loadData} />
+      </div>
+    );
+  }
+
+  const kpis = [
+    { label: 'Total Tenants',    value: stats?.total_tenants ?? 0,            icon: Building2,   color: 'var(--info-text)',    bg: 'var(--info-bg)' },
+    { label: 'Active Tenants',   value: stats?.active_tenants ?? 0,           icon: Zap,         color: 'var(--success-text)', bg: 'var(--success-bg)' },
+    { label: 'Platform Users',   value: stats?.total_users ?? 0,              icon: Users,       color: 'var(--info-text)',    bg: 'var(--info-bg)' },
+    { label: 'Total Shipments',  value: stats?.total_shipments ?? 0,          icon: Package,     color: 'var(--text-2)',       bg: 'var(--surface-subtle)' },
+    { label: 'Platform GMV',     value: `₹${(stats?.platform_revenue_inr ?? 0).toLocaleString('en-IN')}`, icon: TrendingUp, color: 'var(--success-text)', bg: 'var(--success-bg)' },
+    { label: 'Expiring / Expired', value: stats?.expiring_tenants?.length ?? 0, icon: ShieldAlert, color: 'var(--error-text)', bg: 'var(--error-bg)' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Platform Dashboard"
+        subtitle="Multi-tenant SaaS platform telemetry and control"
+        actions={
+          <>
+            <button
+              onClick={handleScanExpirations}
+              disabled={scanning}
+              className="btn btn-secondary"
+              title="Scan all tenants for subscription expiration"
+            >
+              {scanning ? <Loader2 size={13} className="animate-spin" /> : <Clock size={13} />}
+              {scanning ? 'Scanning…' : 'Scan Expirations'}
+            </button>
+            <button onClick={loadData} className="btn btn-secondary">
+              <RefreshCw size={13} />Refresh
+            </button>
+            <Link href="/tenants" className="btn btn-primary">
+              <Building2 size={14} />Onboard Tenant
+            </Link>
+          </>
+        }
+      />
+
+      {successNotice && (
+        <div className="flex items-center gap-3 px-4 py-3 rounded-lg border"
+          style={{ background: 'var(--success-bg)', borderColor: 'var(--success-border)', color: 'var(--success-text)' }}>
+          <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
+          <span className="text-sm font-medium">{successNotice}</span>
+        </div>
+      )}
+
+      {/* KPI Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        {kpis.map((kpi, idx) => {
+          const Icon = kpi.icon;
+          return (
+            <div key={idx} className="panel p-4">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 500 }}>{kpi.label}</span>
+                <div style={{ width: 28, height: 28, borderRadius: 6, background: kpi.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon size={14} style={{ color: kpi.color }} />
+                </div>
+              </div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-1)' }}>{kpi.value}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Expiring Tenants */}
+      {stats?.expiring_tenants && stats.expiring_tenants.length > 0 && (
+        <div className="panel overflow-hidden">
+          <div style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '16px 20px', borderBottom: '1px solid var(--border)',
+            background: 'var(--error-bg)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <AlertTriangle size={15} style={{ color: 'var(--error-text)', flexShrink: 0 }} />
+              <div>
+                <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--error-text)' }}>Subscription Expiration Alerts</p>
+                <p style={{ fontSize: 11, color: 'var(--text-3)' }}>Tenants expiring soon or locked due to non-payment</p>
+              </div>
+            </div>
+            <span className="badge badge-error">{stats.expiring_tenants.length} Action Needed</span>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Organization</th>
+                  <th>Plan</th>
+                  <th>Expiration</th>
+                  <th>Status</th>
+                  <th>Last Reminder</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.expiring_tenants.map(t => (
+                  <tr key={t.tenant_id}>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-1)' }}>{t.company_name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{t.email || t.slug}</div>
+                    </td>
+                    <td>{t.plan_name}</td>
+                    <td>{t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString() : 'N/A'}</td>
+                    <td>
+                      {t.is_expired
+                        ? <span className="badge badge-error">EXPIRED</span>
+                        : <span className="badge badge-warning">Expires in {t.days_remaining}d</span>
+                      }
+                    </td>
+                    <td style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                      {t.reminder_sent_at ? new Date(t.reminder_sent_at).toLocaleString() : 'Not sent'}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <button
+                        onClick={() => {
+                          setReminderModal(t);
+                          setReminderMessage(`Dear ${t.company_name} Team, your subscription expires on ${t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString() : 'soon'}. Please complete renewal to prevent portal lockout.`);
+                        }}
+                        className="btn btn-sm btn-secondary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                      >
+                        <Send size={11} />Send Reminder
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tenant Usage + Quick Links */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16 }}>
+        <div className="panel overflow-hidden">
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Top Tenants by Volume</p>
+              <p style={{ fontSize: 11, color: 'var(--text-3)' }}>Shipment and user utilization across tenants</p>
+            </div>
+            <Link href="/tenants" className="btn btn-ghost btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              View All <ExternalLink size={11} />
+            </Link>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Tenant</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Shipments</th>
+                  <th style={{ textAlign: 'right' }}>Users</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats?.usage_by_tenant?.map(t => (
+                  <tr key={t.tenant_id}>
+                    <td>{t.company_name}</td>
+                    <td><span className={statusBadge(t.status)}>{t.status}</span></td>
+                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.shipments}</td>
+                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.users}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      <Link href={`/tenants/${t.tenant_id}`} className="btn btn-ghost btn-sm">Manage →</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Quick links */}
+        <div className="panel p-5 space-y-2">
+          <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 8 }}>Platform Controls</p>
+          {[
+            { href: '/plans',         label: 'Plans & Pricing',           sub: 'SaaS tiers and quotas' },
+            { href: '/integrations',  label: 'Carrier & Payment APIs',    sub: 'FedEx, DHL, Razorpay' },
+            { href: '/features',      label: 'Feature Matrix',            sub: 'Per-tenant feature flags' },
+            { href: '/system-health', label: 'System Health',             sub: 'DB and API telemetry', icon: Server },
+          ].map(item => (
+            <Link
+              key={item.href}
+              href={item.href}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)',
+                textDecoration: 'none', transition: 'background 120ms ease',
+              }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--surface-subtle)'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
+            >
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{item.label}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{item.sub}</div>
+              </div>
+              <span style={{ color: 'var(--text-4)', fontSize: 12 }}>→</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* AI Reminder Modal */}
+      {reminderModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="panel p-6 w-full max-w-lg shadow-xl space-y-4">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Send AI Renewal Notice</h3>
+              <button onClick={() => setReminderModal(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+            </div>
+            <p style={{ fontSize: 13, color: 'var(--text-2)' }}>
+              Dispatches automated renewal notification to <strong>{reminderModal.company_name}</strong> via Email, WhatsApp, and In-App.
+            </p>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Message
+              </label>
+              <textarea
+                value={reminderMessage}
+                onChange={e => setReminderMessage(e.target.value)}
+                rows={4}
+                className="input"
+                style={{ resize: 'vertical' }}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button onClick={() => setReminderModal(null)} className="btn btn-secondary">Cancel</button>
+              <button
+                onClick={handleSendReminder}
+                disabled={sendingReminder}
+                className="btn btn-primary"
+                style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+              >
+                {sendingReminder ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                {sendingReminder ? 'Sending…' : 'Dispatch Now'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

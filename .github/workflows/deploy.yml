@@ -19,37 +19,85 @@ jobs:
       - name: Write production .env from secrets
         run: |
           cat > backend/.env << 'EOF'
+          # ── Database ──────────────────────────────────────────────────────
           DATABASE_URL=${{ secrets.DATABASE_URL }}
+          ALLOW_SQLITE_FALLBACK=false
+          DEFAULT_TENANT_ID=1
+
+          # ── Environment ───────────────────────────────────────────────────
           ENV=production
+
+          # ── Auth ──────────────────────────────────────────────────────────
           JWT_SECRET=${{ secrets.JWT_SECRET }}
           JWT_ALGORITHM=HS256
           JWT_EXPIRE_MINUTES=480
           REFRESH_TOKEN_DAYS=30
-          ALLOW_SQLITE_FALLBACK=false
-          PAYMENT_MOCK_MODE=false
-          RAZORPAY_KEY_ID=${{ secrets.RAZORPAY_KEY_ID }}
-          RAZORPAY_KEY_SECRET=${{ secrets.RAZORPAY_KEY_SECRET }}
-          RAZORPAY_WEBHOOK_SECRET=${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
-          TWILIO_ACCOUNT_SID=${{ secrets.TWILIO_ACCOUNT_SID }}
-          TWILIO_AUTH_TOKEN=${{ secrets.TWILIO_AUTH_TOKEN }}
-          TWILIO_WHATSAPP_FROM=${{ secrets.TWILIO_WHATSAPP_FROM }}
-          TWOFACTOR_API_KEY=${{ secrets.TWOFACTOR_API_KEY }}
-          TWOFACTOR_SENDER_ID=UNIEX
-          MSG91_API_KEY=${{ secrets.MSG91_API_KEY }}
-          MSG91_SENDER_ID=UNIEX
-          MSG91_TEMPLATE_BOOKING=${{ secrets.MSG91_TEMPLATE_BOOKING }}
-          CARRIER_WEBHOOK_SECRETS=${{ secrets.CARRIER_WEBHOOK_SECRETS }}
-          FRONTEND_URL=https://uniex.santhoshv.xyz
-          ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]
+
+          # ── Security ──────────────────────────────────────────────────────
           MAX_LOGIN_ATTEMPTS=5
           LOCKOUT_MINUTES=15
           MIN_PASSWORD_LENGTH=8
           REQUIRE_UPPERCASE=true
           REQUIRE_DIGIT=true
+
+          # ── CORS / URLs ───────────────────────────────────────────────────
+          FRONTEND_URL=https://uniex.santhoshv.xyz
+          ALLOWED_ORIGINS=["https://uniex.santhoshv.xyz","https://adminuniex.santhoshv.xyz","https://superadminuniex.santhoshv.xyz","https://pickupuniex.santhoshv.xyz"]
+
+          # ── Payments ──────────────────────────────────────────────────────
+          PAYMENT_MOCK_MODE=false
+          RAZORPAY_KEY_ID=${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET=${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET=${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+
+          # ── Notifications: Twilio WhatsApp ────────────────────────────────
+          TWILIO_ACCOUNT_SID=${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN=${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_WHATSAPP_FROM=${{ secrets.TWILIO_WHATSAPP_FROM }}
+
+          # ── Notifications: 2Factor SMS (primary) ──────────────────────────
+          TWOFACTOR_API_KEY=${{ secrets.TWOFACTOR_API_KEY }}
+          TWOFACTOR_SENDER_ID=UNIEX
+
+          # ── Notifications: MSG91 SMS (fallback) ───────────────────────────
+          MSG91_API_KEY=${{ secrets.MSG91_API_KEY }}
+          MSG91_SENDER_ID=UNIEX
+          MSG91_TEMPLATE_BOOKING=${{ secrets.MSG91_TEMPLATE_BOOKING }}
+
+          # ── Email: SMTP ───────────────────────────────────────────────────
+          EMAIL_ENABLED=true
+          EMAIL_HOST=${{ secrets.EMAIL_HOST }}
+          EMAIL_PORT=587
+          EMAIL_FROM=${{ secrets.EMAIL_FROM }}
+          EMAIL_USER=${{ secrets.EMAIL_USER }}
+          EMAIL_PASS=${{ secrets.EMAIL_PASS }}
+
+          # ── Carrier API credentials ───────────────────────────────────────
+          DHL_API_KEY=${{ secrets.DHL_API_KEY }}
+          DHL_API_SECRET=${{ secrets.DHL_API_SECRET }}
+          FEDEX_API_KEY=${{ secrets.FEDEX_API_KEY }}
+          FEDEX_SECRET_KEY=${{ secrets.FEDEX_SECRET_KEY }}
+          SKYNET_EMAIL=${{ secrets.SKYNET_EMAIL }}
+          SKYNET_PASSWORD=${{ secrets.SKYNET_PASSWORD }}
+          ARAMEX_USERNAME=${{ secrets.ARAMEX_USERNAME }}
+          ARAMEX_PASSWORD=${{ secrets.ARAMEX_PASSWORD }}
+          ARAMEX_ACCOUNT_NUMBER=${{ secrets.ARAMEX_ACCOUNT_NUMBER }}
+          ARAMEX_ACCOUNT_PIN=${{ secrets.ARAMEX_ACCOUNT_PIN }}
+          UPS_CLIENT_ID=${{ secrets.UPS_CLIENT_ID }}
+          UPS_CLIENT_SECRET=${{ secrets.UPS_CLIENT_SECRET }}
+          SHIPROCKET_EMAIL=${{ secrets.SHIPROCKET_EMAIL }}
+          SHIPROCKET_PASSWORD=${{ secrets.SHIPROCKET_PASSWORD }}
+
+          # ── Carrier webhooks ──────────────────────────────────────────────
+          CARRIER_WEBHOOK_SECRETS=${{ secrets.CARRIER_WEBHOOK_SECRETS }}
+
+          # ── Storage ───────────────────────────────────────────────────────
+          STORAGE_PROVIDER=local
           UPLOAD_DIR=./uploads
           MAX_UPLOAD_MB=10
           SERVE_UPLOADS=true
-          STORAGE_PROVIDER=local
+
+          # ── OTP config ────────────────────────────────────────────────────
           PICKUP_OTP_LENGTH=6
           PICKUP_OTP_TTL_MINUTES=15
           CASH_OTP_LENGTH=4
@@ -58,17 +106,22 @@ jobs:
           OTP_RESEND_COOLDOWN_SECONDS=30
           OTP_MAX_RESENDS=3
           OTP_DEBUG_LOG=false
+
+          # ── Rate limiting ─────────────────────────────────────────────────
           AUTH_RATE_LIMIT=10/minute
           AUTH_STRICT_RATE_LIMIT=5/minute
           TRACKING_RATE_LIMIT=20/minute
           WEBHOOK_RATE_LIMIT=120/minute
           API_RATE_LIMIT=120/minute
           RATE_LIMITS_ENABLED=true
+
+          # ── Misc ──────────────────────────────────────────────────────────
           ENABLE_DOCS=false
           EOF
 
       # -----------------------------------------------------------------------
-      # Copy source to EC2 (excludes .env — it's written above from secrets)
+      # Copy source to EC2 (excludes .env — it's written above from secrets).
+      # Uses tar so large node_modules aren't copied (they're in .dockerignore).
       # -----------------------------------------------------------------------
       - name: Copy files via SCP
         uses: appleboy/scp-action@v0.1.7
@@ -83,7 +136,8 @@ jobs:
           tar: true
 
       # -----------------------------------------------------------------------
-      # Rebuild and restart containers; run Alembic migrations on each deploy.
+      # On EC2: migrate DB → rebuild containers → health-check → prune.
+      # If the new backend fails health checks, the old container keeps running.
       # -----------------------------------------------------------------------
       - name: Rebuild, Migrate, and Restart Docker Containers
         uses: appleboy/ssh-action@v1.0.3
@@ -95,26 +149,45 @@ jobs:
             set -euo pipefail
             cd ~/Client/Uniex
 
-            echo "=== Pulling latest code ==="
-            # code is already copied via SCP above
+            echo "=== Freeing disk space before build ==="
+            # Remove all stopped containers, dangling images, unused networks,
+            # and the entire build cache so the fresh build has room to work.
+            sudo docker system prune -af --volumes 2>/dev/null || true
+            sudo docker builder prune -af 2>/dev/null || true
+            df -h /
 
             echo "=== Running Alembic migrations ==="
             sudo docker compose run --rm backend \
               sh -c "alembic upgrade head"
 
+            echo "=== Seeding production tenant-domain mappings ==="
+            sudo docker compose run --rm backend \
+              sh -c "python seed_tenant_domains.py"
+
             echo "=== Rebuilding and restarting containers ==="
             sudo docker compose up -d --build --remove-orphans
 
-            echo "=== Waiting for backend health check ==="
+            echo "=== Waiting for backend health check (up to 60s) ==="
+            HEALTHY=false
             for i in $(seq 1 12); do
               STATUS=$(sudo docker inspect --format='{{.State.Health.Status}}' uniex_backend 2>/dev/null || echo "starting")
               echo "  Health: $STATUS (attempt $i/12)"
               if [ "$STATUS" = "healthy" ]; then
-                echo "  Backend is healthy."
+                HEALTHY=true
+                echo "  Backend is healthy — deploy successful!"
                 break
               fi
               sleep 5
             done
+
+            if [ "$HEALTHY" = "false" ]; then
+              echo "ERROR: Backend did not become healthy. Printing last 50 log lines:"
+              sudo docker logs --tail 50 uniex_backend
+              exit 1
+            fi
+
+            echo "=== Container status ==="
+            sudo docker compose ps
 
             echo "=== Pruning dangling images ==="
             sudo docker system prune -f

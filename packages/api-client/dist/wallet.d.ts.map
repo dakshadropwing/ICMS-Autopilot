@@ -1,0 +1,1 @@
+{"version":3,"file":"wallet.d.ts","sourceRoot":"","sources":["../src/wallet.ts"],"names":[],"mappings":"AAAA;;GAEG;AAGH,OAAO,KAAK,EAAE,iBAAiB,EAAE,aAAa,EAAE,MAAM,SAAS,CAAC;AAEhE,eAAO,MAAM,SAAS;;;oBAMJ,MAAM,sBAAsB,MAAM;iCAMrB,MAAM,UAAU,MAAM;iBAEtC,OAAO;qBACH,MAAM;wBACH,MAAM;wBACN,MAAM;8BACA,MAAM;wBACZ,MAAM;;CAK3B,CAAC"}

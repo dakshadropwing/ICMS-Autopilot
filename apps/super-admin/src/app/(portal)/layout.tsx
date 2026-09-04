@@ -1,0 +1,430 @@
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter, usePathname } from 'next/navigation';
+import Link from 'next/link';
+import {
+  ShieldAlert, Building2, CreditCard, Sliders,
+  Radio, Database, History, Activity, LogOut, Zap,
+  XCircle, LayoutDashboard, Receipt, Globe, Lock,
+  Monitor, BellRing, Wrench, KeyRound, Menu, X, ChevronLeft,
+  ChevronRight as ChevronRightIcon, Loader2,
+} from 'lucide-react';
+import { ToastProvider } from '@/components/ui';
+
+type NavItem = { href: string; label: string; icon: React.ElementType; badge?: string };
+type NavGroup = { label: string; items: NavItem[] };
+
+const NAV: NavGroup[] = [
+  {
+    label: 'Overview',
+    items: [
+      { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/system-health', label: 'System Health', icon: Activity },
+    ],
+  },
+  {
+    label: 'Tenants',
+    items: [
+      { href: '/tenants', label: 'All Tenants', icon: Building2 },
+    ],
+  },
+  {
+    label: 'Commercial',
+    items: [
+      { href: '/plans', label: 'Plans', icon: CreditCard },
+      { href: '/billing', label: 'Billing', icon: Receipt },
+    ],
+  },
+  {
+    label: 'Platform',
+    items: [
+      { href: '/features', label: 'Features', icon: Sliders },
+      { href: '/integrations', label: 'Integrations', icon: Radio },
+      { href: '/master-data', label: 'Master Data', icon: Database },
+      { href: '/domains', label: 'Domains', icon: Globe },
+    ],
+  },
+  {
+    label: 'Security',
+    items: [
+      { href: '/audit-logs', label: 'Audit Logs', icon: History },
+      { href: '/access-control', label: 'Access Control', icon: Lock },
+      { href: '/sessions', label: 'Sessions', icon: Monitor },
+      { href: '/impersonation', label: 'Impersonation', icon: KeyRound },
+    ],
+  },
+  {
+    label: 'Operations',
+    items: [
+      { href: '/alerts', label: 'Alerts', icon: BellRing, badge: 'live' },
+      { href: '/maintenance', label: 'Maintenance', icon: Wrench },
+    ],
+  },
+];
+
+function SidebarNavItem({ item, active, collapsed }: { item: NavItem; active: boolean; collapsed: boolean }) {
+  return (
+    <Link
+      href={item.href}
+      title={collapsed ? item.label : undefined}
+      style={{
+        display: 'flex', alignItems: 'center', gap: collapsed ? 0 : 8,
+        padding: collapsed ? '8px' : '7px 10px',
+        borderRadius: 6, fontSize: 13, fontWeight: 500,
+        textDecoration: 'none', transition: 'background 120ms ease, color 120ms ease',
+        justifyContent: collapsed ? 'center' : 'flex-start',
+        color: active ? 'var(--nav-text-active)' : 'var(--nav-text)',
+        background: active ? 'var(--nav-item-active)' : 'transparent',
+        position: 'relative',
+      }}
+      onMouseEnter={e => {
+        if (!active) {
+          (e.currentTarget as HTMLElement).style.background = 'var(--nav-item-hover)';
+          (e.currentTarget as HTMLElement).style.color = 'var(--nav-text-hover)';
+        }
+      }}
+      onMouseLeave={e => {
+        if (!active) {
+          (e.currentTarget as HTMLElement).style.background = 'transparent';
+          (e.currentTarget as HTMLElement).style.color = 'var(--nav-text)';
+        }
+      }}
+    >
+      {active && !collapsed && (
+        <span
+          style={{
+            position: 'absolute', left: 0, top: '20%', bottom: '20%',
+            width: 2, background: 'var(--nav-active-accent)', borderRadius: '0 2px 2px 0',
+          }}
+        />
+      )}
+      <item.icon size={15} style={{ flexShrink: 0 }} />
+      {!collapsed && (
+        <>
+          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {item.label}
+          </span>
+          {item.badge && (
+            <span style={{
+              fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
+              background: 'rgba(52,211,153,0.15)', color: '#34D399',
+              padding: '2px 6px', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 4,
+            }}>
+              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#34D399', display: 'inline-block' }} />
+              {item.badge}
+            </span>
+          )}
+        </>
+      )}
+      {collapsed && item.badge && (
+        <span style={{
+          position: 'absolute', top: 4, right: 4, width: 6, height: 6,
+          borderRadius: '50%', background: '#34D399',
+        }} />
+      )}
+    </Link>
+  );
+}
+
+function Sidebar({
+  collapsed,
+  onCollapse,
+  pathname,
+  user,
+  logout,
+  onClose,
+  mobile = false,
+}: {
+  collapsed: boolean;
+  onCollapse?: () => void;
+  pathname: string;
+  user: { full_name?: string | null; email?: string | null; role?: string | null } | null;
+  logout: () => void;
+  onClose?: () => void;
+  mobile?: boolean;
+}) {
+  const isActive = (href: string) =>
+    href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
+  const initials = ((user?.full_name || user?.email || 'S').charAt(0)).toUpperCase();
+  const w = mobile ? 240 : collapsed ? 60 : 220;
+
+  return (
+    <aside style={{
+      display: 'flex', flexDirection: 'column', height: '100%',
+      width: w, background: 'var(--nav-bg)',
+      borderRight: '1px solid var(--nav-border)',
+      transition: 'width 200ms ease',
+    }}>
+      {/* Brand */}
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 10,
+        padding: collapsed && !mobile ? '14px 0' : '14px 16px',
+        justifyContent: collapsed && !mobile ? 'center' : 'flex-start',
+        borderBottom: '1px solid var(--nav-border)',
+      }}>
+        <div style={{
+          width: 30, height: 30, borderRadius: 8,
+          background: 'var(--accent-light)', border: '1px solid var(--accent-border)', display: 'flex',
+          alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+        }}>
+          <Zap size={14} style={{ color: 'var(--accent)' }} />
+        </div>
+        {(!collapsed || mobile) && (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)', lineHeight: 1 }}>
+              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--nav-text)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Super Admin
+            </div>
+          </div>
+        )}
+        {mobile && onClose && (
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 4 }}>
+            <X size={16} />
+          </button>
+        )}
+        {!mobile && !collapsed && onCollapse && (
+          <button onClick={onCollapse} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 4, marginLeft: 'auto' }}>
+            <ChevronLeft size={14} />
+          </button>
+        )}
+      </div>
+
+      {/* Expand when collapsed */}
+      {collapsed && !mobile && (
+        <div style={{ padding: '8px 0', borderBottom: '1px solid var(--nav-border)', display: 'flex', justifyContent: 'center' }}>
+          <button onClick={onCollapse} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 6 }}>
+            <ChevronRightIcon size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Nav */}
+      <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 8px 0' }}>
+        {NAV.map(group => (
+          <div key={group.label} style={{ marginBottom: 16 }}>
+            {(!collapsed || mobile) && (
+              <div style={{
+                fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em',
+                color: 'var(--nav-text)', padding: '0 10px', marginBottom: 4, opacity: 0.6,
+              }}>
+                {group.label}
+              </div>
+            )}
+            {collapsed && !mobile && (
+              <div style={{ height: 1, background: 'var(--nav-border)', margin: '0 8px 8px' }} />
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {group.items.map(item => (
+                <SidebarNavItem
+                  key={item.href}
+                  item={item}
+                  active={isActive(item.href)}
+                  collapsed={collapsed && !mobile}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* User */}
+      <div style={{ borderTop: '1px solid var(--nav-border)', padding: 10 }}>
+        {collapsed && !mobile ? (
+          <button
+            onClick={logout}
+            title="Logout"
+            style={{
+              width: 40, height: 40, borderRadius: 8,
+              background: 'var(--surface-subtle)', border: '1px solid var(--border)', cursor: 'pointer',
+              color: 'var(--text-1)', fontSize: 12, fontWeight: 700,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            {initials}
+          </button>
+        ) : (
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 8,
+            padding: '8px 10px', background: 'var(--surface-subtle)',
+            borderRadius: 8, border: '1px solid var(--border)',
+          }}>
+            <div style={{
+              width: 30, height: 30, borderRadius: 8, background: 'var(--border-strong)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 12, fontWeight: 700, color: 'var(--text-1)', flexShrink: 0,
+            }}>
+              {initials}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.full_name || 'Super Admin'}
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--nav-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.email}
+              </div>
+            </div>
+            <button
+              onClick={logout}
+              title="Logout"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--nav-text)', padding: 4, flexShrink: 0 }}
+            >
+              <LogOut size={13} />
+            </button>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+export default function PortalLayout({ children }: { children: React.ReactNode }) {
+  const { user, loading, isLoggedIn, logout } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('sa_sidebar_collapsed') === 'true';
+    }
+    return false;
+  });
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!isLoggedIn) { router.replace('/login'); return; }
+    if (user && user.role !== 'superadmin') { router.replace('/'); return; }
+    const imp = localStorage.getItem('icms_impersonating_tenant');
+    if (imp) setImpersonatingTenant(imp);
+  }, [loading, isLoggedIn, user, router]);
+
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, []);
+
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed(prev => {
+      const next = !prev;
+      localStorage.setItem('sa_sidebar_collapsed', String(next));
+      return next;
+    });
+  }, []);
+
+  const handleExitImpersonation = useCallback(() => {
+    // Only remove the impersonation key — never remove the super-admin's own JWT
+    localStorage.removeItem('icms_impersonating_tenant');
+    setImpersonatingTenant(null);
+    window.location.href = '/';
+  }, []);
+
+  if (loading || !isLoggedIn || user?.role !== 'superadmin') {
+    return (
+      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-3)' }} />
+        <span style={{ fontSize: 14, color: 'var(--text-3)' }}>Verifying access…</span>
+      </div>
+    );
+  }
+
+  return (
+    <ToastProvider>
+      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+        {/* Impersonation Banner */}
+        {impersonatingTenant && (
+          <div style={{
+            background: 'var(--warning-bg)', borderBottom: '1px solid var(--warning-border)',
+            padding: '8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            gap: 12, position: 'sticky', top: 0, zIndex: 50,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: 'var(--warning-text)', minWidth: 0 }}>
+              <ShieldAlert size={14} style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                IMPERSONATION ACTIVE — <strong>{impersonatingTenant}</strong> — All actions are audited
+              </span>
+            </div>
+            <button onClick={handleExitImpersonation} className="btn btn-sm btn-secondary" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
+              <XCircle size={12} />Exit
+            </button>
+          </div>
+        )}
+
+        {/* Mobile header */}
+        <header style={{
+          display: 'none',
+          background: 'var(--surface)', borderBottom: '1px solid var(--border)',
+          padding: '10px 16px', alignItems: 'center', gap: 10, position: 'sticky', top: 0, zIndex: 40,
+        }}
+          className="mobile-header"
+        >
+          <button
+            onClick={() => setMobileOpen(true)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: 4 }}
+          >
+            <Menu size={20} />
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Zap size={16} style={{ color: 'var(--text-1)' }} />
+            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)' }}>
+              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
+            </span>
+          </div>
+        </header>
+
+        <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+          {/* Desktop sidebar */}
+          <div style={{ position: 'sticky', top: 0, height: '100vh', flexShrink: 0 }} className="desktop-sidebar">
+            <Sidebar
+              collapsed={collapsed}
+              onCollapse={toggleCollapsed}
+              pathname={pathname}
+              user={user}
+              logout={logout}
+            />
+          </div>
+
+          {/* Mobile sidebar overlay */}
+          {mobileOpen && (
+            <>
+              <div
+                style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.5)' }}
+                onClick={() => setMobileOpen(false)}
+              />
+              <div style={{ position: 'fixed', inset: '0 auto 0 0', zIndex: 50, boxShadow: '4px 0 24px rgba(0,0,0,0.3)' }}>
+                <Sidebar
+                  collapsed={false}
+                  pathname={pathname}
+                  user={user}
+                  logout={logout}
+                  onClose={() => setMobileOpen(false)}
+                  mobile
+                />
+              </div>
+            </>
+          )}
+
+          {/* Main content */}
+          <main style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
+            <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto' }}>
+              {children}
+            </div>
+          </main>
+        </div>
+
+        <style>{`
+          @media (max-width: 1023px) {
+            .desktop-sidebar { display: none !important; }
+            .mobile-header { display: flex !important; }
+          }
+        `}</style>
+      </div>
+    </ToastProvider>
+  );
+}

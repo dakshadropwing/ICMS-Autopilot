@@ -1,0 +1,81 @@
+/**
+ * Customer Relationship Management APIs
+ */
+import { request } from './core';
+export const crmApi = {
+    getDashboard: () => request('/api/crm/dashboard'),
+    listLeads: (params) => {
+        const q = new URLSearchParams();
+        if (params?.query)
+            q.set('query', params.query);
+        if (params?.stage)
+            q.set('stage', params.stage);
+        if (params?.source)
+            q.set('source', params.source);
+        if (params?.assigned_id)
+            q.set('assigned_id', String(params.assigned_id));
+        return request(`/api/crm/leads?${q.toString()}`);
+    },
+    createLead: (data) => request('/api/crm/leads', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    getLead: (id) => request(`/api/crm/leads/${id}`),
+    updateLead: (id, data) => request(`/api/crm/leads/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    updateLeadStage: (id, data) => request(`/api/crm/leads/${id}/stage`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    convertLead: (id, data) => request(`/api/crm/leads/${id}/convert`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    getPipeline: () => request('/api/crm/pipeline'),
+    listFollowups: (status) => request(`/api/crm/followups${status ? `?status=${status}` : ''}`),
+    createFollowup: (data) => request('/api/crm/followups', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateFollowup: (id, data) => request(`/api/crm/followups/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    listTasks: (status) => request(`/api/crm/tasks${status ? `?status=${status}` : ''}`),
+    createTask: (data) => request('/api/crm/tasks', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateTask: (id, data) => request(`/api/crm/tasks/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    listActivities: (params) => {
+        const q = new URLSearchParams();
+        if (params?.lead_id)
+            q.set('lead_id', String(params.lead_id));
+        if (params?.customer_id)
+            q.set('customer_id', String(params.customer_id));
+        return request(`/api/crm/activities?${q.toString()}`);
+    },
+    createActivity: (data) => request('/api/crm/activities', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    listQuotes: (leadId) => {
+        const q = leadId ? `?lead_id=${leadId}` : '';
+        return request(`/api/crm/quotes${q}`);
+    },
+    createQuote: (data) => request('/api/crm/quotes', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    acceptQuote: (id, data) => request(`/api/crm/quotes/${id}/accept`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    getCustomer360: (customerId) => request(`/api/crm/customers/${customerId}/360`),
+};
+//# sourceMappingURL=crm.js.map

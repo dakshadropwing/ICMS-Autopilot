@@ -181,6 +181,9 @@ class CashTxnOut(BaseModel):
     receipt_number: Optional[str] = None
     remarks: Optional[str] = None
     is_otp_verified: bool
+    is_handed_over: bool = False
+    handed_over_at: Optional[datetime.datetime] = None
+    handed_over_to_id: Optional[int] = None
     is_reconciled: bool
     collected_at: datetime.datetime
 
@@ -189,7 +192,9 @@ class CashTxnOut(BaseModel):
 
 class CashHandoverIn(BaseModel):
     transaction_ids: List[int]
-    hub_manager_name: str
+    # P1-G fix: require an authenticated hub-manager user ID instead of a free-text name.
+    # The name is derived from the looked-up user so it cannot be forged.
+    hub_manager_id: int
     note: Optional[str] = None
 
 
@@ -321,7 +326,7 @@ def issue_delivery_otp(
     # Returning it to the field executive would defeat the security purpose of the OTP.
     try:
         notification_service.send_cash_otp_notification(
-            phone=shipment.sender_phone,
+            phone=shipment.receiver_phone or shipment.sender_phone,
             otp_code=code,
             booking_number=shipment.booking_number,
             amount=shipment.total_price or 0.0,
@@ -661,8 +666,8 @@ def complete_pickup(
     shipment = _shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     now = datetime.datetime.utcnow()
 
-    # Idempotency: if already in picked_up or later stage, return success
-    if shipment.status in ("picked_up", "received_hub", "weight_verified", "awb_generated", "in_transit", "delivered"):
+    # Idempotency: already picked_up → return success (safe to retry)
+    if shipment.status == "picked_up":
         out_data = CompletePickupOut(
             shipment_id=shipment.id,
             booking_number=shipment.booking_number,
@@ -674,6 +679,23 @@ def complete_pickup(
             message="Shipment pickup already completed.",
         )
         return out_data
+
+    # P1-B fix: post-hub states (received_hub, weight_verified, awb_generated, …) mean
+    # the shipment has been processed at the hub — a fresh complete_pickup call is a logic
+    # error, not an idempotent retry.  Raise 409 so the caller gets a visible error instead
+    # of a silent "already done" that hides the inconsistency.
+    _HUB_PROCESSED = {"received_hub", "weight_verified", "awb_generated", "vendor_allocated",
+                      "manifested", "dispatched", "in_transit", "customs_cleared",
+                      "arrived_destination", "out_for_delivery", "delivered",
+                      "return_to_origin"}
+    if shipment.status in _HUB_PROCESSED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Shipment is already in '{shipment.status}' state — it has been processed "
+                "at the hub and is past the pickup stage. complete_pickup cannot be called again."
+            ),
+        )
 
     # Gate 1: Pickup OTP Verification Check
     if not shipment.is_pickup_otp_verified:
@@ -841,19 +863,43 @@ def handover_cash(
     body: CashHandoverIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
 ):
-    """Hand over collected cash to a hub manager."""
+    """Hand over collected cash to an authenticated hub manager.
+
+    P1-G fix: hub_manager_id must resolve to a real user with role 'hub_manager'
+    or 'admin' in the same tenant — prevents forged free-text names.
+    """
+    hub_manager = (
+        db.query(User)
+        .filter(
+            User.id == body.hub_manager_id,
+            User.tenant_id == tenant_id,
+            User.role.in_(["hub_manager", "admin", "operations"]),
+            User.is_active.is_(True),
+        )
+        .first()
+    )
+    if not hub_manager:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="hub_manager_id does not match an active hub manager in this tenant.",
+        )
+
+    hub_manager_name = hub_manager.full_name or hub_manager.email or str(body.hub_manager_id)
     res = cash_service.handover_rider_cash(
         db=db,
         collector_id=current_user.id,
         transaction_ids=body.transaction_ids,
-        hub_manager_name=body.hub_manager_name,
+        hub_manager_id=body.hub_manager_id,
+        hub_manager_name=hub_manager_name,
         note=body.note,
     )
     audit_service.record(
         db, action="cash.handover", actor=current_user,
         entity_type="cash_transaction",
-        new_value={"ids": body.transaction_ids, "hub_manager": body.hub_manager_name},
+        new_value={"ids": body.transaction_ids, "hub_manager_id": body.hub_manager_id,
+                   "hub_manager": hub_manager_name},
         reason=body.note, commit=True,
     )
     return res

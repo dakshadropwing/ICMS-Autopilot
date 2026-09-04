@@ -17,7 +17,7 @@ import pytest
 _TMP = tempfile.mkdtemp(prefix="uniex-tests-")
 os.environ.update({
     "ENV": "development",
-    "DATABASE_URL": "sqlite:///" + os.path.join(_TMP, "test.db").replace("\\", "/"),
+    "DATABASE_URL": "postgresql://uniex:postgres@localhost:5432/uniex_test",
     "ALLOW_SQLITE_FALLBACK": "false",
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
     "UPLOAD_DIR": os.path.join(_TMP, "uploads"),
@@ -51,10 +51,40 @@ def _schema():
     """
     cfg = Config(os.path.join(BACKEND_DIR, "alembic.ini"))
     cfg.set_main_option("script_location", os.path.join(BACKEND_DIR, "alembic"))
-    command.upgrade(cfg, "head")
+    
     from app.database import Base, engine
     import app.models  # noqa: F401
+    # Use raw SQL DROP SCHEMA...CASCADE so untracked tables (e.g. media_assets)
+    # with FKs to known tables do not block the teardown.
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE"))
+        conn.execute(text("CREATE SCHEMA public"))
+
+    command.upgrade(cfg, "head")
     Base.metadata.create_all(bind=engine)
+
+    # Reset all sequences so explicit-id seed inserts (e.g. migration l0022) don't
+    # leave the sequence behind and cause duplicate-key errors on the first auto-id insert.
+    with engine.begin() as conn:
+        result = conn.execute(text(
+            "SELECT sequence_name FROM information_schema.sequences "
+            "WHERE sequence_schema = 'public'"
+        ))
+        seq_names = [row[0] for row in result]
+        for seq in seq_names:
+            # derive table name from sequence name (SQLAlchemy: <table>_<col>_seq)
+            parts = seq.rsplit("_", 2)
+            if len(parts) == 3:
+                tbl = parts[0]
+                try:
+                    # is_called=false: set sequence start to max(id)+1.
+                    # If table is empty COALESCE(NULL,0)+1 = 1, so next call returns 1.
+                    # If table has rows with max id=N, next call returns N+1.
+                    conn.execute(text(
+                        f"SELECT setval('{seq}', COALESCE((SELECT MAX(id) FROM {tbl}), 0) + 1, false)"
+                    ))
+                except Exception:
+                    pass  # table may not exist yet or table name mismatch
     yield
 
 

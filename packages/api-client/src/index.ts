@@ -125,6 +125,15 @@ export type {
   ExpiringTenantInfo,
   SuperAdminDashboardData,
   SystemHealthData,
+  TenantUserOut,
+  TenantUserInvite,
+  TenantSubscription,
+  AuditLogPage,
+  KYCDocOut,
+  SuperAdminSessionOut,
+  OperatorOut,
+  BillingSubscriptionRow,
+  BillingSummaryOut,
 
   // Carriers
   CarrierCapabilities,
@@ -146,6 +155,9 @@ export type {
   // Incentives
   StaffIncentiveItem,
   StaffIncentiveSummary,
+
+  // Tenant Integration Overrides
+  TenantIntegrationOverride,
 } from './types';
 
 // Constants

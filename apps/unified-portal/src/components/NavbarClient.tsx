@@ -263,6 +263,18 @@ export default function NavbarClient() {
               )}
 
               <div className="mt-2 border-t border-hairline pt-3">
+              <div className="px-3 pt-2">
+                <Link
+                  href="/book"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-md bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
+                >
+                  <Package size={14} strokeWidth={2} aria-hidden="true" />
+                  Book Now
+                </Link>
+              </div>
+
+              <div className="mt-2 border-t border-hairline pt-3">
                 {isLoggedIn ? (
                   <div className="flex items-center justify-between gap-3 px-3 py-2">
                     <div className="flex min-w-0 items-center gap-2">

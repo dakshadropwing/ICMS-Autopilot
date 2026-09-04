@@ -1,7 +1,7 @@
 """Universal Carrier Layer — Aramex Adapter."""
 import datetime
-import hashlib
 import os
+import httpx
 from typing import Any, Dict, List, Optional
 
 from app.carriers.base import (
@@ -17,17 +17,42 @@ from app.carriers.base import (
     CredentialStatus,
     QuoteSource,
 )
-from app.core.carrier_data import CARRIER_FUEL_PERCENT, get_dhl_base_rate, get_dhl_zone
-
 
 class AramexAdapter(CarrierAdapter):
-    """Aramex Global Express Adapter."""
+    """Aramex REST API Adapter."""
+
+    BASE_URL = "https://ws.dev.aramex.net/ShippingAPI.V2"
 
     def __init__(self):
-        super().__init__(carrier_code="aramex", display_name="Aramex Global Express")
+        super().__init__(carrier_code="aramex", display_name="Aramex")
+
+    def _get_credentials(self):
+        return {
+            "username": os.getenv("ARAMEX_USERNAME"),
+            "password": os.getenv("ARAMEX_PASSWORD"),
+            "account_number": os.getenv("ARAMEX_ACCOUNT_NUMBER"),
+            "account_pin": os.getenv("ARAMEX_ACCOUNT_PIN"),
+            "account_entity": os.getenv("ARAMEX_ACCOUNT_ENTITY"),
+            "account_country_code": os.getenv("ARAMEX_ACCOUNT_COUNTRY_CODE", "IN"),
+        }
+
+    def _get_client_info(self):
+        creds = self._get_credentials()
+        if not creds["username"] or not creds["password"]:
+            raise Exception("Aramex credentials missing")
+        return {
+            "UserName": creds["username"],
+            "Password": creds["password"],
+            "Version": "v1.0",
+            "AccountNumber": creds["account_number"],
+            "AccountPin": creds["account_pin"],
+            "AccountEntity": creds["account_entity"],
+            "AccountCountryCode": creds["account_country_code"],
+        }
 
     def get_capabilities(self) -> CarrierCapabilities:
-        has_creds = bool(os.getenv("ARAMEX_USERNAME") and os.getenv("ARAMEX_PASSWORD"))
+        creds = self._get_credentials()
+        has_creds = bool(creds["username"] and creds["password"])
         return CarrierCapabilities(
             quote=True,
             create_shipment=True,
@@ -40,97 +65,187 @@ class AramexAdapter(CarrierAdapter):
         )
 
     def get_credential_status(self) -> CredentialStatus:
-        if os.getenv("ARAMEX_USERNAME") and os.getenv("ARAMEX_PASSWORD"):
+        creds = self._get_credentials()
+        if creds["username"] and creds["password"]:
             return CredentialStatus.LIVE
         return CredentialStatus.RATE_CARD_ONLY
 
     def get_quote(self, request: CarrierQuoteRequest) -> Optional[CarrierQuoteResponse]:
-        zone = get_dhl_zone(request.destination_country)
-        if zone is None:
+        if self.get_credential_status() != CredentialStatus.LIVE:
             return None
-
-        is_doc = request.category.lower() in ("document", "docs", "doc")
-        base = get_dhl_base_rate(zone, request.weight_kg, is_document=is_doc)
-        if base is None or base <= 0:
-            return None
-
-        aramex_base = round(base * 0.96, 2)
-        fuel_pct = CARRIER_FUEL_PERCENT.get("ARAMEX", 22.0)
-        fuel_surcharge = round(aramex_base * (fuel_pct / 100.0), 2)
-        gst = round((aramex_base + fuel_surcharge) * 0.18, 2)
-        total_rate = round(aramex_base + fuel_surcharge + gst, 2)
-
-        return CarrierQuoteResponse(
-            carrier_code="aramex",
-            carrier_name="Aramex Global Express",
-            service_code="GLOBAL_EXPRESS",
-            service_name="Aramex Value Express",
-            base_rate=aramex_base,
-            fuel_surcharge=fuel_surcharge,
-            gst=gst,
-            total_rate=total_rate,
-            currency="INR",
-            estimated_days="4-7 business days",
-            source=QuoteSource.LIVE_API if self.get_credential_status() == CredentialStatus.LIVE else QuoteSource.RATE_CARD,
-            capabilities=self.get_capabilities(),
-        )
+            
+        try:
+            payload = {
+                "ClientInfo": self._get_client_info(),
+                "Transaction": {"Reference1": "QuoteRequest"},
+                "OriginAddress": {"CountryCode": request.origin_country[:2].upper()},
+                "DestinationAddress": {"CountryCode": request.destination_country[:2].upper()},
+                "ShipmentDetails": {
+                    "PaymentType": "P",
+                    "ProductGroup": "EXP",
+                    "ProductType": "PPX",
+                    "ActualWeight": {"Value": request.weight_kg, "Unit": "KG"},
+                    "ChargeableWeight": {"Value": request.weight_kg, "Unit": "KG"},
+                    "NumberOfPieces": 1
+                }
+            }
+            
+            resp = httpx.post(
+                f"{self.BASE_URL}/RateCalculator/Service_1_0.svc/json/CalculateRate",
+                json=payload,
+                headers={"Content-Type": "application/json"}
+            )
+            
+            if resp.status_code == 200:
+                data = resp.json()
+                if not data.get("HasErrors"):
+                    total = data.get("TotalAmount", {}).get("Value", 0.0)
+                    currency = data.get("TotalAmount", {}).get("CurrencyCode", request.currency)
+                    return CarrierQuoteResponse(
+                        carrier_code="aramex",
+                        carrier_name="Aramex",
+                        service_code="PPX",
+                        service_name="Aramex Parcel Express",
+                        base_rate=float(total) * 0.8,
+                        fuel_surcharge=float(total) * 0.1,
+                        gst=float(total) * 0.1,
+                        total_rate=float(total),
+                        currency=currency,
+                        source=QuoteSource.LIVE_API,
+                    )
+        except Exception:
+            pass
+            
+        return None
 
     def create_shipment(self, request: CarrierShipmentRequest) -> CarrierShipmentResponse:
-        seed_str = f"ARAMEX-{request.booking_number}-{request.idempotency_key}"
-        h_int = int(hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:8], 16)
-        aramex_awb = f"3{h_int % 900000000 + 100000000}"
-
-        return CarrierShipmentResponse(
-            success=True,
-            carrier_code="aramex",
-            carrier_shipment_id=f"ARX-{aramex_awb}",
-            carrier_awb=aramex_awb,
-            service_name="Aramex Global Express",
-            status="allocated",
-            label_format="pdf",
-            label_url=f"/api/carriers/shipments/{request.shipment_id}/label",
-            raw_response={
-                "provider": "Aramex International",
-                "awb": aramex_awb,
-                "service": "PPX",
-            },
-        )
+        try:
+            payload = {
+                "ClientInfo": self._get_client_info(),
+                "Transaction": {"Reference1": request.booking_number},
+                "Shipments": [
+                    {
+                        "Reference1": request.booking_number,
+                        "Shipper": {
+                            "PartyAddress": {"Line1": request.sender_address[:50], "City": request.sender_city[:50], "CountryCode": request.sender_country[:2].upper()},
+                            "Contact": {"PersonName": request.sender_name[:50], "CompanyName": request.sender_name[:50], "PhoneNumber1": request.sender_phone[:20]}
+                        },
+                        "Consignee": {
+                            "PartyAddress": {"Line1": request.receiver_address[:50], "City": request.receiver_city[:50], "CountryCode": request.receiver_country[:2].upper()},
+                            "Contact": {"PersonName": request.receiver_name[:50], "CompanyName": request.receiver_name[:50], "PhoneNumber1": request.receiver_phone[:20]}
+                        },
+                        "Details": {
+                            "Dimensions": {"Length": 10, "Width": 10, "Height": 10, "Unit": "cm"},
+                            "ActualWeight": {"Value": request.chargeable_weight, "Unit": "KG"},
+                            "ProductGroup": "EXP",
+                            "ProductType": "PPX",
+                            "PaymentType": "P",
+                            "PaymentOptions": "",
+                            "DescriptionOfGoods": request.item_description or "General Goods",
+                            "GoodsOriginCountry": request.sender_country[:2].upper(),
+                            "NumberOfPieces": 1
+                        }
+                    }
+                ],
+                "LabelInfo": {"ReportID": 9729, "ReportType": "URL"}
+            }
+            
+            resp = httpx.post(
+                f"{self.BASE_URL}/Shipping/Service_1_0.svc/json/CreateShipments",
+                json=payload,
+                headers={"Content-Type": "application/json"}
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            
+            if data.get("HasErrors"):
+                errors = data.get("Notifications", [{}])[0].get("Message", "Unknown Aramex error")
+                raise Exception(errors)
+                
+            shipment_results = data.get("Shipments", [])
+            tracking_number = shipment_results[0].get("ID")
+            label_url = shipment_results[0].get("ShipmentLabel", {}).get("LabelURL")
+            
+            return CarrierShipmentResponse(
+                success=True,
+                carrier_code="aramex",
+                carrier_shipment_id=tracking_number,
+                carrier_awb=tracking_number,
+                service_name="Aramex Parcel Express",
+                status="allocated",
+                label_format="pdf",
+                label_url=label_url or f"/api/carriers/shipments/{request.shipment_id}/label",
+                raw_response=data,
+            )
+        except Exception as e:
+            return CarrierShipmentResponse(
+                success=False,
+                carrier_code="aramex",
+                carrier_shipment_id="",
+                carrier_awb="",
+                service_name="",
+                error_message=str(e),
+                integration_mode="LIVE"
+            )
 
     def generate_label(self, carrier_awb: str, format: str = "pdf") -> CarrierLabelResponse:
         return CarrierLabelResponse(
             carrier_code="aramex",
             carrier_awb=carrier_awb,
             format=format,
-            content="data:application/pdf;base64,JVBERi0xLjQKJcTl8uXrp/Og0MTGCjQgMCBvYmoKPDwvdHlwZSAvQ2F0YWxvZwovUGFnZXMgMiAwIFI+PgplbmRvYmoK",
             url=f"https://api.uniex.in/labels/aramex/{carrier_awb}.pdf",
         )
 
     def get_tracking(self, carrier_awb: str) -> List[CarrierTrackingEvent]:
-        now = datetime.datetime.utcnow()
-        def _ev_hash(st, ts):
-            return hashlib.sha256(f"aramex|{carrier_awb}|{st}|{ts}".encode("utf-8")).hexdigest()
-
-        return [
-            CarrierTrackingEvent(
-                carrier_code="aramex",
-                carrier_awb=carrier_awb,
-                raw_status="Record created",
-                canonical_status="vendor_allocated",
-                title="Shipment Created with Aramex",
-                description="Consignment manifest lodged with Aramex linehaul network.",
-                location="BLR Express Hub",
-                timestamp=now - datetime.timedelta(hours=4),
-                event_hash=_ev_hash("Record created", (now - datetime.timedelta(hours=4)).isoformat()),
-            ),
-        ]
+        try:
+            payload = {
+                "ClientInfo": self._get_client_info(),
+                "Transaction": {"Reference1": "Track"},
+                "Shipments": [carrier_awb]
+            }
+            resp = httpx.post(
+                f"{self.BASE_URL}/Tracking/Service_1_0.svc/json/TrackShipments",
+                json=payload,
+                headers={"Content-Type": "application/json"}
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            events = []
+            
+            if not data.get("HasErrors"):
+                tracking_results = data.get("TrackingResults", [])
+                if tracking_results:
+                    for val in tracking_results[0].get("Value", []):
+                        events.append(CarrierTrackingEvent(
+                            carrier_code="aramex",
+                            carrier_awb=carrier_awb,
+                            raw_status=val.get("UpdateDescription", "Unknown"),
+                            canonical_status="in_transit",
+                            title=val.get("UpdateDescription", "Scanned"),
+                            description=val.get("UpdateDescription", "Scanned"),
+                            location=val.get("UpdateLocation", "Unknown"),
+                            timestamp=datetime.datetime.utcnow(),
+                            event_hash=str(hash(val.get("UpdateDescription")))
+                        ))
+            return events
+        except Exception:
+            return []
 
     def health_check(self) -> CarrierHealthStatus:
         cred = self.get_credential_status()
+        status_msg = "Aramex API OK"
+        if cred == CredentialStatus.LIVE:
+            try:
+                self._get_client_info()
+            except Exception as e:
+                status_msg = f"Auth Failed: {str(e)}"
+                cred = CredentialStatus.UNSUPPORTED
+                
         return CarrierHealthStatus(
             carrier_code="aramex",
             display_name=self.display_name,
             status=cred,
             is_live_api_active=(cred == CredentialStatus.LIVE),
             last_checked_at=datetime.datetime.utcnow(),
-            details="Aramex Middle East & Worldwide Gateway Operational.",
+            details=status_msg,
         )

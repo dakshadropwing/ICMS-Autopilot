@@ -209,6 +209,12 @@ class ShipmentOut(BaseModel):
     scale_photo_url: Optional[str] = None
     package_photo_url: Optional[str] = None
 
+    # Booked vs Measured weights
+    booked_chargeable_weight: Optional[float] = None
+    measured_actual_weight: Optional[float] = None
+    measured_chargeable_weight: Optional[float] = None
+    measured_at: Optional[datetime.datetime] = None
+
     status: str
     awb_number: Optional[str] = None
     carrier_awb: Optional[str] = None

@@ -6,10 +6,18 @@ Session-6 additions:
   - Password strength enforcement on /register and /change-password
   - Client IP forwarded to login_user for audit logs
   - Stronger minimum password length on change-password (8 chars, not 6)
+
+Later additions:
+  - POST /auth/forgot-password  — sends reset code via email
+  - POST /auth/reset-password   — verifies code, sets new password
 """
 import bcrypt
+import datetime
+import hashlib
+import hmac
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -82,7 +90,26 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     else:
         client_ip = request.client.host if request.client else "unknown"
     request_tenant_id = resolve_tenant_from_request(request, db)
-    return login_user(db, req, client_ip=client_ip, request_tenant_id=request_tenant_id)
+    token_response = login_user(db, req, client_ip=client_ip, request_tenant_id=request_tenant_id)
+
+    # Track superadmin sessions for audit / revocation
+    if token_response and getattr(token_response, "role", None) == "superadmin":
+        from app.models.superadmin import SuperAdminSession
+        import datetime as _dt
+        _user = db.query(User).filter(User.email == req.email).first()
+        if _user:
+            _session = SuperAdminSession(
+                user_id=_user.id,
+                user_email=_user.email,
+                ip_address=client_ip,
+                user_agent=request.headers.get("user-agent"),
+                created_at=_dt.datetime.utcnow(),
+                last_activity_at=_dt.datetime.utcnow(),
+            )
+            db.add(_session)
+            db.commit()
+
+    return token_response
 
 
 @router.get("/me", response_model=UserOut)
@@ -232,6 +259,103 @@ def logout_all(
     return None
 
 
+# ---------------------------------------------------------------------------
+# Forgot-password / reset-password
+# ---------------------------------------------------------------------------
+# We reuse the existing email_otps table with a scoped code so no new
+# migration is needed. The code is a 6-char uppercase alphanumeric token.
+
+from app.models.email_otp import EmailOTP
+from app.services.email_service import send_password_reset
+
+
+def _hash_token(token: str) -> str:
+    """HMAC-SHA256 of token, keyed with JWT_SECRET. Never store in plaintext."""
+    return hmac.new(
+        settings.JWT_SECRET.encode(),
+        token.encode(),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    token: str
+    new_password: str
+
+
+@router.post("/forgot-password", status_code=202)
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
+def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Generate a reset token and email it.
+
+    Always returns 202 — even if the email is not in the system — to prevent
+    user enumeration. The token expires in 15 minutes.
+    """
+    user = db.query(User).filter(User.email == body.email.lower()).first()
+    if user:
+        token = secrets.token_hex(3).upper()  # 6-char hex uppercase e.g. "A3F9C1"
+        code_hash = _hash_token(token)
+        expires = datetime.datetime.utcnow() + datetime.timedelta(minutes=15)
+
+        # Invalidate any existing reset OTPs for this email
+        db.query(EmailOTP).filter(
+            EmailOTP.email == body.email.lower(),
+            EmailOTP.consumed_at.is_(None),
+        ).delete(synchronize_session=False)
+
+        db.add(EmailOTP(
+            email=body.email.lower(),
+            code_hash=code_hash,
+            expires_at=expires,
+        ))
+        db.commit()
+
+        send_password_reset(
+            to_email=user.email,
+            reset_token=token,
+            full_name=user.full_name or "",
+        )
+
+    return {"message": "If that email is registered, a reset code has been sent."}
+
+
+@router.post("/reset-password", status_code=204)
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
+def reset_password(request: Request, body: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Verify reset token and set a new password."""
+    try:
+        validate_password_strength(body.new_password)
+    except PasswordStrengthError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    code_hash = _hash_token(body.token.upper())
+    otp = db.query(EmailOTP).filter(
+        EmailOTP.email == body.email.lower(),
+        EmailOTP.code_hash == code_hash,
+        EmailOTP.consumed_at.is_(None),
+        EmailOTP.expires_at > datetime.datetime.utcnow(),
+    ).first()
+
+    if not otp:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
+
+    user = db.query(User).filter(User.email == body.email.lower()).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    user.hashed_password = bcrypt.hashpw(
+        body.new_password.encode(), bcrypt.gensalt(rounds=12)
+    ).decode()
+    otp.consumed_at = datetime.datetime.utcnow()
+    db.commit()
+    return None
+
+
 # --- Impersonation redemption (unauthenticated — code IS the credential) ---
 from app.core.impersonation import redeem_exchange_code
 from app.schemas.superadmin import ImpersonateRedeemResponse
@@ -242,19 +366,14 @@ class ImpersonationRedeemRequest(BaseModel):
 
 
 @router.post("/impersonation/redeem", response_model=ImpersonateRedeemResponse)
-def redeem_impersonation(body: ImpersonationRedeemRequest):
+def redeem_impersonation(body: ImpersonationRedeemRequest, db: Session = Depends(get_db)):
     """Exchange a one-time impersonation code for a scoped JWT.
 
     The code is generated by POST /superadmin/impersonate/{id}, expires in 5
-    minutes, and is deleted on first use. No existing authentication is needed —
-    the code itself is the credential.
+    minutes, and is single-use (atomic UPDATE...RETURNING). No existing
+    authentication is needed — the code itself is the credential.
     """
-    session = redeem_exchange_code(body.code)
-    if session is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Impersonation code not found, already used, or expired.",
-        )
+    session = redeem_exchange_code(db=db, code=body.code)
     return ImpersonateRedeemResponse(
         access_token=session.access_token,
         tenant_id=session.tenant_id,

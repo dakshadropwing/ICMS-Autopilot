@@ -295,6 +295,7 @@ def handover_rider_cash(
     db: Session,
     collector_id: int,
     transaction_ids: List[int],
+    hub_manager_id: int,
     hub_manager_name: str,
     note: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -310,6 +311,9 @@ def handover_rider_cash(
     )
     total = sum(t.amount for t in txns)
     for t in txns:
+        t.is_handed_over = True
+        t.handed_over_at = now
+        t.handed_over_to_id = hub_manager_id
         handover_entry = f"[Handed over to Hub Mgr: {hub_manager_name} at {now.isoformat()}]"
         if note:
             handover_entry += f" Note: {note}"

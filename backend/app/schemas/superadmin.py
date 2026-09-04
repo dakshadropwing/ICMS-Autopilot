@@ -252,3 +252,233 @@ class ImpersonateRedeemResponse(BaseModel):
     tenant_id: int
     tenant_name: str
     audit_ref: str
+
+
+# ─── Tenant Users ───────────────────────────────────────────────────────────
+
+class TenantUserOut(BaseModel):
+    id: int
+    email: str
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    role: str
+    is_active: bool
+    is_verified: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class TenantUserInvite(BaseModel):
+    email: str
+    full_name: str
+    role: str = "admin"  # admin, pickup_executive
+    phone: Optional[str] = None
+    password: Optional[str] = None  # auto-generated if omitted
+
+
+class TenantUserUpdate(BaseModel):
+    role: Optional[str] = None
+    is_active: Optional[bool] = None
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+
+
+# ─── Subscription lifecycle ──────────────────────────────────────────────────
+
+class SubscriptionExtend(BaseModel):
+    months: int  # 1–24
+    reason: Optional[str] = None
+
+
+class SubscriptionChangePlan(BaseModel):
+    plan_id: int
+    reason: Optional[str] = None
+
+
+class SubscriptionCancel(BaseModel):
+    reason: Optional[str] = None
+
+
+class SubscriptionOut(BaseModel):
+    id: int
+    tenant_id: int
+    plan_id: int
+    plan_name: Optional[str] = None
+    status: str
+    billing_cycle: str
+    duration_months: int
+    amount: float
+    currency: str
+    start_date: Optional[datetime] = None
+    renewal_date: Optional[datetime] = None
+    cancelled_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ─── Audit logs (paginated) ──────────────────────────────────────────────────
+
+class AuditLogOut(BaseModel):
+    id: int
+    tenant_id: Optional[int] = None
+    actor_id: Optional[int] = None
+    actor_email: Optional[str] = None
+    actor_role: Optional[str] = None
+    action: str
+    entity_type: Optional[str] = None
+    entity_id: Optional[str] = None
+    old_value: Optional[str] = None
+    new_value: Optional[str] = None
+    reason: Optional[str] = None
+    ip_address: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AuditLogPage(BaseModel):
+    items: List[AuditLogOut]
+    total: int
+    page: int
+    page_size: int
+    pages: int
+
+
+# ─── KYC super-admin view ────────────────────────────────────────────────────
+
+class KYCDocOut(BaseModel):
+    id: int
+    user_id: int
+    user_email: Optional[str] = None
+    doc_type: str
+    status: str
+    rejection_reason: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    reviewed_by_email: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class KYCReviewIn(BaseModel):
+    status: str         # approved, rejected
+    rejection_reason: Optional[str] = None
+
+
+# ─── Sessions ────────────────────────────────────────────────────────────────
+
+class SuperAdminSessionOut(BaseModel):
+    id: int
+    user_id: int
+    user_email: str
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    created_at: datetime
+    last_activity_at: Optional[datetime] = None
+    is_revoked: bool
+
+    class Config:
+        from_attributes = True
+
+
+# ─── Operators / Access Control ──────────────────────────────────────────────
+
+class OperatorOut(BaseModel):
+    id: int
+    email: str
+    full_name: Optional[str] = None
+    role: str
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class OperatorInvite(BaseModel):
+    email: str
+    full_name: str
+    role: str = "superadmin"  # only superadmin role for now
+    password: Optional[str] = None  # auto-generated if omitted
+
+
+class OperatorRoleUpdate(BaseModel):
+    role: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+# ─── Billing ─────────────────────────────────────────────────────────────────
+
+class BillingSubscriptionRow(BaseModel):
+    tenant_id: int
+    company_name: str
+    slug: str
+    plan_name: Optional[str] = None
+    status: str
+    amount: float
+    currency: str
+    billing_cycle: str
+    start_date: Optional[datetime] = None
+    renewal_date: Optional[datetime] = None
+    cancelled_at: Optional[datetime] = None
+
+
+class BillingSummaryOut(BaseModel):
+    total_subscription_revenue_inr: float
+    active_subscriptions: int
+    trial_subscriptions: int
+    cancelled_subscriptions: int
+    expired_subscriptions: int
+    subscription_rows: List[BillingSubscriptionRow]
+
+
+# ─── Tenant Integration Overrides ────────────────────────────────────────────
+
+class TenantIntegrationOverrideOut(BaseModel):
+    id: Optional[int] = None
+    tenant_id: int
+    provider_code: str
+    provider_name: Optional[str] = None
+    is_enabled: bool
+    environment: str
+    # NEVER include credentials_json raw
+    has_custom_credentials: bool  # True if credentials_json != "{}"
+    credentials_masked: dict  # e.g. {"api_key": "****abc123", "has_secret": true}
+    config_json: Optional[str] = None
+    last_tested_at: Optional[datetime] = None
+    last_test_success: Optional[bool] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class TenantIntegrationOverrideUpdate(BaseModel):
+    is_enabled: Optional[bool] = None
+    environment: Optional[str] = None
+    api_key: Optional[str] = None
+    api_secret: Optional[str] = None
+    account_number: Optional[str] = None
+    webhook_secret: Optional[str] = None
+    config_json: Optional[str] = None
+
+
+class TenantIntegrationTestResult(BaseModel):
+    success: bool
+    provider_code: str
+    message: str
+    latency_ms: float
+
+
+# ─── Master Data ─────────────────────────────────────────────────────────────
+
+class GlobalMasterDataUpdate(BaseModel):
+    name: Optional[str] = None
+    is_active: Optional[bool] = None
+    metadata_json: Optional[str] = None

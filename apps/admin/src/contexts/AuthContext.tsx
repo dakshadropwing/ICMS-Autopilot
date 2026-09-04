@@ -1,82 +1,91 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { authApi, type UserOut } from '@uniex/api-client';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { authApi, TokenResponse, RegisterPayload, LoginPayload, UserOut } from '@/lib/api';
 
-// UserInfo is an alias kept for any code that referenced it before this fix.
-export type UserInfo = UserOut;
-
-interface AuthContextValue {
+interface AuthState {
   user: UserOut | null;
-  isLoggedIn: boolean;
+  token: string | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+}
+
+interface AuthContextValue extends AuthState {
+  login: (data: LoginPayload) => Promise<void>;
+  loginWithPhoneOtp: (phone: string, otp: string) => Promise<TokenResponse>;
+  applyToken: (token: string) => Promise<void>;
+  register: (data: RegisterPayload) => Promise<void>;
   logout: () => void;
+  /** Re-fetch the signed-in user, e.g. after they edit their own profile. */
   refreshUser: () => Promise<void>;
+  isLoggedIn: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserOut | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<AuthState>({ user: null, token: null, loading: true });
 
-  const refreshUser = useCallback(async () => {
+  const applyToken = useCallback(async (token: string) => {
+    localStorage.setItem('icms_token', token);
     try {
-      // The API client reads from localStorage key 'icms_token'.
-      const token = localStorage.getItem('icms_token');
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-      const userData = await authApi.me();
-      setUser(userData);
+      const user = await authApi.me();
+      setState({ user, token, loading: false });
     } catch {
       localStorage.removeItem('icms_token');
-      setUser(null);
-    } finally {
-      setLoading(false);
+      setState({ user: null, token: null, loading: false });
     }
   }, []);
 
   useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
+    const saved = localStorage.getItem('icms_token');
+    if (saved) {
+      applyToken(saved);
+    } else {
+      setState(s => ({ ...s, loading: false }));
+    }
+  }, [applyToken]);
 
-  const login = async (email: string, password: string) => {
-    const response = await authApi.login({ email, password });
-    // Store under 'icms_token' so that all @uniex/api-client calls include the token.
-    localStorage.setItem('icms_token', response.access_token);
-    // Fetch the full user profile (TokenResponse only contains basic fields).
-    const userData = await authApi.me();
-    setUser(userData);
+  const login = async (data: LoginPayload) => {
+    const res: TokenResponse = await authApi.login(data);
+    await applyToken(res.access_token);
   };
+
+  const loginWithPhoneOtp = async (phone: string, otp: string) => {
+    const res: TokenResponse = await authApi.phoneOtpVerify(phone, otp);
+    await applyToken(res.access_token);
+    return res;
+  };
+
+  const register = async (data: RegisterPayload) => {
+    const res: TokenResponse = await authApi.register(data);
+    await applyToken(res.access_token);
+  };
+
+  const refreshUser = useCallback(async () => {
+    if (!localStorage.getItem('icms_token')) return;
+    try {
+      const user = await authApi.me();
+      setState(s => ({ ...s, user }));
+    } catch {
+      // A failed refresh should not sign the user out mid-edit; the next
+      // authenticated request will surface the real problem.
+    }
+  }, []);
 
   const logout = () => {
     localStorage.removeItem('icms_token');
-    setUser(null);
+    setState({ user: null, token: null, loading: false });
   };
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isLoggedIn: !!user,
-        loading,
-        login,
-        logout,
-        refreshUser,
-      }}
-    >
+    <AuthContext.Provider value={{ ...state, login, loginWithPhoneOtp, applyToken, register, logout, refreshUser, isLoggedIn: !!state.user }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider');
-  }
-  return context;
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
 }

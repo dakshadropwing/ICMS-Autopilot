@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { authApi, type TokenResponse, type RegisterPayload, type LoginPayload, type UserOut } from '@uniex/api-client';
+import { authApi, TokenResponse, RegisterPayload, LoginPayload, UserOut } from '@/lib/api';
 
 interface AuthState {
   user: UserOut | null;
@@ -15,6 +15,7 @@ interface AuthContextValue extends AuthState {
   applyToken: (token: string) => Promise<void>;
   register: (data: RegisterPayload) => Promise<void>;
   logout: () => void;
+  /** Re-fetch the signed-in user, e.g. after they edit their own profile. */
   refreshUser: () => Promise<void>;
   isLoggedIn: boolean;
 }
@@ -66,7 +67,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const user = await authApi.me();
       setState(s => ({ ...s, user }));
     } catch {
-      // A failed refresh should not sign the user out mid-edit
+      // A failed refresh should not sign the user out mid-edit; the next
+      // authenticated request will surface the real problem.
     }
   }, []);
 

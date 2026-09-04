@@ -359,7 +359,7 @@ def _mask_name(name: Optional[str]) -> Optional[str]:
     return " ".join(parts)
 
 
-def resolve_shipment(db: Session, query: str) -> Optional[Shipment]:
+def resolve_shipment(db: Session, query: str, tenant_id: Optional[int] = None) -> Optional[Shipment]:
     """Find a shipment by booking number, AWB, invoice number, or numeric id.
 
     Tracking previously worked only on `booking_number`, so a customer holding
@@ -368,33 +368,35 @@ def resolve_shipment(db: Session, query: str) -> Optional[Shipment]:
     if not query:
         return None
     needle = query.strip()
+    
+    def _apply_tenant(q):
+        return q.filter(Shipment.tenant_id == tenant_id) if tenant_id is not None else q
 
-    shipment = (
+    shipment = _apply_tenant(
         db.query(Shipment)
         .filter(Shipment.booking_number == needle)
-        .first()
-    )
+    ).first()
     if shipment:
         return shipment
 
-    shipment = db.query(Shipment).filter(Shipment.awb_number == needle).first()
+    shipment = _apply_tenant(db.query(Shipment).filter(Shipment.awb_number == needle)).first()
     if shipment:
         return shipment
 
-    shipment = db.query(Shipment).filter(Shipment.invoice_number == needle).first()
+    shipment = _apply_tenant(db.query(Shipment).filter(Shipment.invoice_number == needle)).first()
     if shipment:
         return shipment
 
     # Bare digits are treated as an internal shipment id last, so a numeric
     # booking or AWB can never be shadowed by an id collision.
     if needle.isdigit():
-        return db.query(Shipment).filter(Shipment.id == int(needle)).first()
+        return _apply_tenant(db.query(Shipment).filter(Shipment.id == int(needle))).first()
     return None
 
 
-def get_public_tracking(db: Session, query: str) -> PublicTrackingOut:
+def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None) -> PublicTrackingOut:
     """Public tracking view — deliberately excludes PII, pricing and payment ids."""
-    shipment = resolve_shipment(db, query)
+    shipment = resolve_shipment(db, query, tenant_id=tenant_id)
     if not shipment:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found"
@@ -466,6 +468,10 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
 
     booked_weight = shipment.chargeable_weight or shipment.actual_weight or 0.0
 
+    # Preserve original booked weight on first measurement only
+    if shipment.booked_chargeable_weight is None:
+        shipment.booked_chargeable_weight = booked_weight
+
     shipment.actual_weight = data.actual_weight
 
     computed_volumetric = data.volumetric_weight
@@ -500,6 +506,12 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
     shipment.chargeable_weight = chargeable
     now = data.measured_at or datetime.datetime.utcnow()
 
+    # Record the doorstep-measured values separately so both booked and measured
+    # weights remain available for audits and the run-sheet card.
+    shipment.measured_actual_weight = data.actual_weight
+    shipment.measured_chargeable_weight = chargeable
+    shipment.measured_at = now
+
     # Mismatch detection (threshold: 10%)
     if booked_weight > 0 and (chargeable > booked_weight * 1.10):
         db.add(Exception_(
@@ -509,6 +521,36 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
             title=f"Weight Mismatch on {shipment.booking_number}",
             detail=f"Measured chargeable weight ({chargeable:.2f} kg) exceeds booked weight ({booked_weight:.2f} kg) by >10%. Notes: {data.notes or 'N/A'}",
         ))
+
+        # P1-E: Server-side repricing — recalculate the total price based on the
+        # actual/chargeable weight so the customer is billed correctly.
+        old_price = shipment.total_price
+        try:
+            reprice_req = PricingRequest(
+                destination_country=shipment.destination_country or "India",
+                destination_postal_code=shipment.destination_pincode,
+                actual_weight=shipment.actual_weight,
+                length=shipment.length,
+                width=shipment.width,
+                height=shipment.height,
+                declared_value=float(shipment.declared_value or 0),
+                category=shipment.shipment_type,
+            )
+            reprice_resp = calculate_pricing(reprice_req, db)
+            if reprice_resp.carriers:
+                # Use the first (cheapest) option in the repricing response
+                new_total = reprice_resp.carriers[0].total_price
+                shipment.total_price = new_total
+                import logging as _log
+                _log.getLogger("icms.shipment").info(
+                    "REPRICE %s: %.2f → %.2f (chargeable %.2f kg, was booked %.2f kg)",
+                    shipment.booking_number, old_price or 0, new_total, chargeable, booked_weight,
+                )
+        except Exception as _exc:
+            import logging as _log
+            _log.getLogger("icms.shipment").warning(
+                "Repricing failed for %s after weight mismatch: %s", shipment.booking_number, _exc
+            )
 
     shipment.status = "weight_verified"
     shipment.updated_at = now
@@ -537,10 +579,10 @@ VALID_TRANSITIONS = {
     "booked": {"pickup_assigned", "picked_up", "cancelled"},
     "pending": {"pickup_assigned", "picked_up", "cancelled", "booked", "confirmed"},
     "confirmed": {"pickup_assigned", "picked_up", "cancelled"},
-    "pickup_assigned": {"picked_up", "pickup_assigned", "ndr", "on_hold", "cancelled"},
-    "picked_up": {"received_hub", "on_hold", "ndr", "cancelled"},
+    "pickup_assigned": {"picked_up", "pickup_assigned", "weight_verified", "ndr", "on_hold", "cancelled"},
+    "picked_up": {"received_hub", "weight_verified", "on_hold", "ndr", "cancelled"},
     "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
-    "weight_verified": {"awb_generated", "vendor_allocated", "on_hold", "cancelled"},
+    "weight_verified": {"received_hub", "awb_generated", "vendor_allocated", "on_hold", "cancelled"},
     "awb_generated": {"vendor_allocated", "dispatched", "on_hold", "cancelled"},
     "vendor_allocated": {"dispatched", "in_transit", "on_hold", "cancelled"},
     "manifested": {"dispatched", "in_transit", "on_hold", "cancelled"},

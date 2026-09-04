@@ -1,0 +1,246 @@
+/**
+ * Super Admin (SaaS control plane) and platform-wide APIs
+ */
+import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
+export declare const superadminApi: {
+    getDashboard: () => Promise<SuperAdminDashboardData>;
+    listTenants: (status?: string) => Promise<TenantInfo[]>;
+    createTenant: (data: any) => Promise<{
+        success: boolean;
+        tenant_id: number;
+        slug: string;
+        subscription_ends_at?: string;
+    }>;
+    getTenant: (id: number) => Promise<TenantInfo>;
+    updateTenant: (id: number, data: Partial<TenantInfo>) => Promise<{
+        success: boolean;
+    }>;
+    updateTenantStatus: (id: number, status: string) => Promise<{
+        success: boolean;
+    }>;
+    listFeatures: (tenantId: number) => Promise<{
+        id: number;
+        feature_key: string;
+        is_enabled: boolean;
+        config?: string;
+    }[]>;
+    updateFeature: (tenantId: number, data: {
+        feature_key: string;
+        is_enabled: boolean;
+        config?: string;
+    }) => Promise<{
+        success: boolean;
+        feature_key: string;
+        is_enabled: boolean;
+    }>;
+    batchUpdateFeatures: (tenantId: number, flags: {
+        feature_key: string;
+        is_enabled: boolean;
+        config?: string;
+    }[]) => Promise<{
+        success: boolean;
+        features: {
+            feature_key: string;
+            is_enabled: boolean;
+            config?: string;
+        }[];
+    }>;
+    listPlans: () => Promise<SaaSPlan[]>;
+    createPlan: (data: Partial<SaaSPlan>) => Promise<SaaSPlan>;
+    updatePlan: (id: number, data: Partial<SaaSPlan>) => Promise<SaaSPlan>;
+    listIntegrations: () => Promise<GlobalIntegrationItem[]>;
+    updateIntegration: (providerCode: string, data: any) => Promise<GlobalIntegrationItem>;
+    testIntegration: (providerCode: string, data: any) => Promise<{
+        success: boolean;
+        provider_code: string;
+        message: string;
+        latency_ms: number;
+        details: any;
+    }>;
+    getExpiringTenants: () => Promise<ExpiringTenantInfo[]>;
+    triggerExpirationScan: () => Promise<{
+        success: boolean;
+        locked_count: number;
+        message: string;
+    }>;
+    sendAIReminder: (data: {
+        tenant_id: number;
+        channel?: string;
+        custom_message?: string;
+        offer_discount_pct?: number;
+    }) => Promise<{
+        success: boolean;
+        tenant_name: string;
+        channel: string;
+        message: string;
+        sent_at: string;
+    }>;
+    listMasterData: (category?: string) => Promise<MasterDataItem[]>;
+    createMasterData: (data: Partial<MasterDataItem>) => Promise<MasterDataItem>;
+    listAuditLogs: (tenantId?: number) => Promise<PlatformAuditLog[]>;
+    getSystemHealth: () => Promise<SystemHealthData>;
+    impersonateTenant: (tenantId: number) => Promise<{
+        exchange_code: string;
+        tenant_id: number;
+        tenant_name: string;
+        expires_in: number;
+        audit_ref: string;
+    }>;
+    getBranding: (tenantId: number) => Promise<any>;
+    updateBranding: (tenantId: number, data: any) => Promise<any>;
+    getDomains: (tenantId: number) => Promise<any[]>;
+    addDomain: (tenantId: number, data: {
+        domain: string;
+        is_primary?: boolean;
+    }) => Promise<any>;
+    deleteDomain: (tenantId: number, domainId: number) => Promise<any>;
+    listTenantUsers: (tenantId: number) => Promise<TenantUserOut[]>;
+    inviteTenantUser: (tenantId: number, data: TenantUserInvite) => Promise<{
+        success: boolean;
+        user_id: number;
+        email: string;
+        role: string;
+        temp_password?: string;
+        message: string;
+    }>;
+    updateTenantUser: (tenantId: number, userId: number, data: Partial<TenantUserInvite>) => Promise<{
+        success: boolean;
+        user_id: number;
+        email: string;
+        role: string;
+        is_active: boolean;
+    }>;
+    deactivateTenantUser: (tenantId: number, userId: number) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
+    getTenantSubscription: (tenantId: number) => Promise<TenantSubscription>;
+    extendSubscription: (tenantId: number, data: {
+        months: number;
+        reason?: string;
+    }) => Promise<{
+        success: boolean;
+        months_extended: number;
+        new_expiry: string;
+        status: string;
+    }>;
+    changeSubscriptionPlan: (tenantId: number, data: {
+        plan_id: number;
+        reason?: string;
+    }) => Promise<{
+        success: boolean;
+        old_plan: string;
+        new_plan: string;
+        new_plan_id: number;
+    }>;
+    cancelSubscription: (tenantId: number, data: {
+        reason?: string;
+    }) => Promise<{
+        success: boolean;
+        message: string;
+        expiry?: string;
+    }>;
+    listAuditLogsPaginated: (params: {
+        tenant_id?: number;
+        action?: string;
+        actor_email?: string;
+        entity_type?: string;
+        date_from?: string;
+        date_to?: string;
+        page?: number;
+        page_size?: number;
+    }) => Promise<AuditLogPage>;
+    listTenantKYC: (tenantId: number) => Promise<KYCDocOut[]>;
+    reviewKYCDocument: (docId: number, data: {
+        status: string;
+        rejection_reason?: string;
+    }) => Promise<{
+        success: boolean;
+        doc_id: number;
+        status: string;
+    }>;
+    listSessions: () => Promise<SuperAdminSessionOut[]>;
+    revokeSession: (sessionId: number) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
+    listOperators: () => Promise<OperatorOut[]>;
+    inviteOperator: (data: {
+        email: string;
+        full_name: string;
+        role?: string;
+        password?: string;
+    }) => Promise<{
+        success: boolean;
+        user_id: number;
+        email: string;
+        temp_password?: string;
+        message: string;
+    }>;
+    updateOperator: (operatorId: number, data: {
+        is_active?: boolean;
+        role?: string;
+    }) => Promise<{
+        success: boolean;
+        operator_id: number;
+        is_active: boolean;
+    }>;
+    getBillingSummary: () => Promise<BillingSummaryOut>;
+    updateMasterData: (itemId: number, data: {
+        name?: string;
+        is_active?: boolean;
+        metadata_json?: string;
+    }) => Promise<MasterDataItem>;
+    deactivateMasterData: (itemId: number) => Promise<{
+        success: boolean;
+        item_id: number;
+        message: string;
+    }>;
+    listTenantIntegrations: (tenantId: number) => Promise<TenantIntegrationOverride[]>;
+    updateTenantIntegration: (tenantId: number, providerCode: string, data: {
+        is_enabled?: boolean;
+        environment?: string;
+        api_key?: string;
+        api_secret?: string;
+        account_number?: string;
+        webhook_secret?: string;
+        config_json?: string;
+    }) => Promise<{
+        success: boolean;
+        provider_code: string;
+        has_custom_credentials: boolean;
+        credentials_masked: Record<string, string>;
+        is_enabled: boolean;
+        environment: string;
+    }>;
+    testTenantIntegration: (tenantId: number, providerCode: string) => Promise<{
+        success: boolean;
+        provider_code: string;
+        message: string;
+        latency_ms: number;
+    }>;
+};
+export declare const notificationsApi: {
+    list: (limit?: number) => Promise<{
+        unread_count: number;
+        total_count: number;
+        notifications: any[];
+    }>;
+    markRead: (id: number) => Promise<any>;
+    markAllRead: () => Promise<{
+        message: string;
+        count: number;
+    }>;
+    sendAIReminder: (data: {
+        tenant_id: number;
+        channel?: string;
+        custom_message?: string;
+        offer_discount_pct?: number;
+    }) => Promise<{
+        success: boolean;
+        tenant_name: string;
+        message: string;
+        sent_at: string;
+    }>;
+};
+//# sourceMappingURL=superadmin.d.ts.map

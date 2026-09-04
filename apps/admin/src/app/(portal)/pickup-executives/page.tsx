@@ -1,0 +1,734 @@
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { getApiBaseUrl } from '@/lib/api';
+import {
+  Truck, User, Phone, Mail, Shield, Plus, RefreshCw, AlertCircle,
+  CheckCircle2, XCircle, Package, Clock, Banknote, Eye, Edit2,
+  ToggleLeft, ToggleRight, X, Save, ChevronRight, MapPin,
+  TrendingUp, Activity, Users, Hash,
+} from 'lucide-react';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface PE {
+  id: number;
+  email: string;
+  full_name: string | null;
+  phone: string | null;
+  role: string;
+  is_active: boolean;
+  is_verified: boolean;
+  created_at: string;
+}
+
+interface Shipment {
+  id: number;
+  booking_number: string;
+  sender_name: string;
+  sender_city: string | null;
+  receiver_name: string;
+  receiver_city: string | null;
+  receiver_country: string;
+  status: string;
+  assigned_rider_id: number | null;
+  pickup_date: string | null;
+  total_price: number | null;
+  currency: string;
+  payment_mode?: string | null;
+  created_at: string;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+  const base = getApiBaseUrl();
+  const res = await fetch(`${base}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  booked: 'bg-blue-100 text-blue-700',
+  pickup_assigned: 'bg-amber-100 text-amber-700',
+  picked_up: 'bg-purple-100 text-purple-700',
+  received_hub: 'bg-indigo-100 text-indigo-700',
+  weight_verified: 'bg-cyan-100 text-cyan-700',
+  in_transit: 'bg-sky-100 text-sky-700',
+  out_for_delivery: 'bg-orange-100 text-orange-700',
+  delivered: 'bg-green-100 text-green-700',
+  cancelled: 'bg-red-100 text-red-700',
+  ndr: 'bg-rose-100 text-rose-700',
+};
+
+function statusBadge(s: string) {
+  const cls = STATUS_COLORS[s] || 'bg-gray-100 text-gray-600';
+  return (
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${cls}`}>
+      {s.replace(/_/g, ' ')}
+    </span>
+  );
+}
+
+const FIELD_ROLES = ['pickup_executive', 'driver', 'operations'];
+
+// ─── Add/Edit PE Modal ────────────────────────────────────────────────────────
+
+function PEModal({
+  pe, onClose, onSaved,
+}: {
+  pe: PE | null; // null = create
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState({
+    full_name: pe?.full_name ?? '',
+    email: pe?.email ?? '',
+    phone: pe?.phone ?? '',
+    role: pe?.role ?? 'pickup_executive',
+    password: '',
+    is_active: pe?.is_active ?? true,
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(''); setSaving(true);
+    try {
+      if (pe) {
+        // Update existing
+        await apiFetch(`/api/admin/users/${pe.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            full_name: form.full_name || undefined,
+            phone: form.phone || undefined,
+            role: form.role,
+            is_active: form.is_active,
+          }),
+        });
+      } else {
+        // Create new
+        if (!form.password) throw new Error('Password is required');
+        await apiFetch('/api/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: form.email,
+            password: form.password,
+            full_name: form.full_name || undefined,
+            phone: form.phone || undefined,
+            role: form.role,
+          }),
+        });
+      }
+      onSaved();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  }, [form, pe, onSaved]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+          <h3 className="font-bold text-gray-900 text-base">
+            {pe ? 'Edit Pickup Executive' : 'Add Pickup Executive'}
+          </h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-600 text-sm flex items-center gap-2">
+              <AlertCircle size={14} />{error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2">
+              <label className="block text-xs font-semibold text-gray-500 mb-1">Full Name</label>
+              <input
+                value={form.full_name}
+                onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
+                placeholder="e.g. Rajan Kumar"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+
+            {!pe && (
+              <div className="col-span-2">
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Email *</label>
+                <input
+                  required type="email"
+                  value={form.email}
+                  onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                  placeholder="rider@company.com"
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">Phone</label>
+              <input
+                value={form.phone}
+                onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                placeholder="+91 98765 43210"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">Role</label>
+              <select
+                value={form.role}
+                onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                <option value="pickup_executive">Pickup Executive</option>
+                <option value="driver">Driver</option>
+                <option value="operations">Operations</option>
+              </select>
+            </div>
+
+            {!pe && (
+              <div className="col-span-2">
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Password *</label>
+                <input
+                  required type="password"
+                  value={form.password}
+                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  placeholder="Min 8 chars, 1 uppercase, 1 digit"
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                />
+              </div>
+            )}
+
+            {pe && (
+              <div className="col-span-2 flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3">
+                <div>
+                  <div className="text-sm font-semibold text-gray-700">Account Status</div>
+                  <div className="text-xs text-gray-400">{form.is_active ? 'Active — can log in' : 'Deactivated — blocked'}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setForm(f => ({ ...f, is_active: !f.is_active }))}
+                  className={`transition-colors ${form.is_active ? 'text-green-600' : 'text-gray-400'}`}
+                >
+                  {form.is_active ? <ToggleRight size={32} /> : <ToggleLeft size={32} />}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button type="button" onClick={onClose}
+              className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+              Cancel
+            </button>
+            <button type="submit" disabled={saving}
+              className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
+              {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+              {pe ? 'Save Changes' : 'Create Account'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── PE Detail Drawer ─────────────────────────────────────────────────────────
+
+function PEDrawer({
+  pe, shipments, onClose, onEdit,
+}: {
+  pe: PE;
+  shipments: Shipment[];
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  const myShipments = shipments.filter(s => s.assigned_rider_id === pe.id);
+  const active = myShipments.filter(s => !['delivered', 'cancelled', 'return_to_origin'].includes(s.status));
+  const completed = myShipments.filter(s => s.status === 'delivered');
+  const cashPending = myShipments
+    .filter(s => ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase()) && s.status !== 'delivered')
+    .reduce((acc, s) => acc + (s.total_price || 0), 0);
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div className="relative w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
+        {/* Header */}
+        <div className="px-6 py-5 border-b border-gray-100 flex items-start justify-between sticky top-0 bg-white z-10">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md">
+              {(pe.full_name || pe.email)[0].toUpperCase()}
+            </div>
+            <div>
+              <div className="font-bold text-gray-900 text-base">{pe.full_name || '—'}</div>
+              <div className="text-xs text-gray-400 capitalize">{pe.role.replace(/_/g, ' ')}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={onEdit}
+              className="flex items-center gap-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+              <Edit2 size={12} /> Edit
+            </button>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-700 transition-colors">
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        {/* Contact Info */}
+        <div className="px-6 py-4 border-b border-gray-50">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex items-center gap-2 text-sm text-gray-600">
+              <Mail size={14} className="text-gray-400 flex-shrink-0" />
+              <span className="truncate">{pe.email}</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-gray-600">
+              <Phone size={14} className="text-gray-400 flex-shrink-0" />
+              <span>{pe.phone || '—'}</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-gray-600">
+              <Shield size={14} className="text-gray-400 flex-shrink-0" />
+              <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                pe.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'
+              }`}>
+                {pe.is_active ? 'Active' : 'Deactivated'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-gray-600">
+              <Clock size={14} className="text-gray-400 flex-shrink-0" />
+              <span>Joined {new Date(pe.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="px-6 py-4 border-b border-gray-50 grid grid-cols-3 gap-3">
+          {[
+            { label: 'Active Jobs', value: active.length, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'Delivered', value: completed.length, color: 'text-green-600', bg: 'bg-green-50' },
+            { label: 'Cash Pending', value: `₹${cashPending.toFixed(0)}`, color: 'text-amber-600', bg: 'bg-amber-50' },
+          ].map(({ label, value, color, bg }) => (
+            <div key={label} className={`${bg} rounded-xl p-3 text-center`}>
+              <div className={`text-xl font-black ${color}`}>{value}</div>
+              <div className="text-[10px] text-gray-500 font-semibold mt-0.5">{label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Shipments */}
+        <div className="px-6 py-4 flex-1">
+          <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
+            Assigned Shipments ({myShipments.length})
+          </h4>
+          {myShipments.length === 0 ? (
+            <div className="text-center py-12">
+              <Package size={32} className="mx-auto text-gray-200 mb-2" />
+              <p className="text-sm text-gray-400">No shipments assigned yet</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {myShipments.map(s => (
+                <div key={s.id} className="bg-gray-50 rounded-xl p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-gray-700 font-mono">{s.booking_number}</div>
+                      <div className="text-xs text-gray-500 mt-0.5 truncate">
+                        {s.sender_city || s.sender_name} → {s.receiver_city || s.receiver_country}
+                      </div>
+                    </div>
+                    <div className="flex-shrink-0">
+                      {statusBadge(s.status)}
+                    </div>
+                  </div>
+                  {s.pickup_date && (
+                    <div className="flex items-center gap-1 mt-1.5 text-[10px] text-gray-400">
+                      <Clock size={10} />
+                      <span>Pickup: {new Date(s.pickup_date).toLocaleDateString('en-IN')}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+// Roles that may view this page (enforced by AdminLayout — this is defence in depth)
+const ALLOWED_ROLES = ['admin', 'superadmin', 'operations'];
+
+export default function PickupExecutivesPage() {
+  const { user } = useAuth();
+  const [pes, setPes] = useState<PE[]>([]);
+  const [allShipments, setAllShipments] = useState<Shipment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+
+  // Modal/drawer state
+  const [showCreate, setShowCreate] = useState(false);
+  const [editPE, setEditPE] = useState<PE | null>(null);
+  const [selectedPE, setSelectedPE] = useState<PE | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const [usersRaw, shipmentsRaw] = await Promise.all([
+        apiFetch<PE[]>('/api/admin/users?limit=300'),
+        apiFetch<Shipment[]>('/api/admin/shipments?limit=500'),
+      ]);
+      // Field staff only
+      setPes(usersRaw.filter(u => FIELD_ROLES.includes(u.role)));
+      setAllShipments(shipmentsRaw);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  // ── Derived stats ──
+  const totalActive = pes.filter(p => p.is_active).length;
+  const totalInactive = pes.filter(p => !p.is_active).length;
+  const pendingPickups = allShipments.filter(s =>
+    s.assigned_rider_id && s.status === 'pickup_assigned'
+  ).length;
+  const activeJobs = allShipments.filter(s =>
+    s.assigned_rider_id && !['delivered', 'cancelled', 'return_to_origin'].includes(s.status)
+  ).length;
+
+  // ── Filtered list ──
+  const filtered = pes
+    .filter(p => statusFilter === 'all' ? true : statusFilter === 'active' ? p.is_active : !p.is_active)
+    .filter(p => !roleFilter || p.role === roleFilter)
+    .filter(p => {
+      if (!search) return true;
+      const q = search.toLowerCase();
+      return (
+        (p.full_name || '').toLowerCase().includes(q) ||
+        p.email.toLowerCase().includes(q) ||
+        (p.phone || '').includes(q)
+      );
+    });
+
+  // Per-PE shipment count
+  function peShipmentCount(peId: number) {
+    return allShipments.filter(s =>
+      s.assigned_rider_id === peId && !['delivered', 'cancelled'].includes(s.status)
+    ).length;
+  }
+
+  function peCompletedCount(peId: number) {
+    return allShipments.filter(s => s.assigned_rider_id === peId && s.status === 'delivered').length;
+  }
+
+  const handleSaved = useCallback(() => {
+    setShowCreate(false);
+    setEditPE(null);
+    load();
+  }, [load]);
+
+  if (user && !ALLOWED_ROLES.includes(user.role)) {
+    return (
+      <div className="flex items-center justify-center h-64 text-sm text-gray-500 font-semibold">
+        Access restricted to operations and admin roles.
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* ── Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+            <Truck size={20} className="text-blue-600" />
+            Pickup Executives
+          </h2>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Monitor field staff, assignments, and live pickup activity
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={load}
+            className="flex items-center gap-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+          <button onClick={() => setShowCreate(true)}
+            className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
+            <Plus size={14} />
+            <span>Add Executive</span>
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center gap-2 mb-4">
+          <AlertCircle size={16} />{error}
+        </div>
+      )}
+
+      {/* ── Stats cards ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        {[
+          {
+            label: 'Total Field Staff', value: pes.length,
+            icon: <Users size={20} />, color: 'bg-blue-50 text-blue-600', ring: 'border-blue-100',
+          },
+          {
+            label: 'Active', value: totalActive,
+            icon: <CheckCircle2 size={20} />, color: 'bg-green-50 text-green-600', ring: 'border-green-100',
+          },
+          {
+            label: 'Pending Pickups', value: pendingPickups,
+            icon: <Clock size={20} />, color: 'bg-amber-50 text-amber-600', ring: 'border-amber-100',
+          },
+          {
+            label: 'Active Jobs', value: activeJobs,
+            icon: <Activity size={20} />, color: 'bg-purple-50 text-purple-600', ring: 'border-purple-100',
+          },
+        ].map(({ label, value, icon, color, ring }) => (
+          <div key={label} className={`bg-white rounded-2xl border ${ring} shadow-sm p-4 flex items-center gap-3`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${color}`}>{icon}</div>
+            <div>
+              <div className="text-2xl font-black text-gray-900">{value}</div>
+              <div className="text-xs text-gray-500 font-medium">{label}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ── Filters ── */}
+      <div className="flex flex-wrap gap-2 mb-4">
+        <input
+          type="search" placeholder="Search by name, email, phone…"
+          value={search} onChange={e => setSearch(e.target.value)}
+          className="border border-gray-200 rounded-xl pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 w-64"
+        />
+        <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}
+          className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none bg-white">
+          <option value="">All roles</option>
+          <option value="pickup_executive">Pickup Executive</option>
+          <option value="driver">Driver</option>
+          <option value="operations">Operations</option>
+        </select>
+        {(['all', 'active', 'inactive'] as const).map(s => (
+          <button key={s} onClick={() => setStatusFilter(s)}
+            className={`px-3 py-2 rounded-xl text-sm font-semibold capitalize transition-colors ${
+              statusFilter === s
+                ? 'bg-blue-600 text-white'
+                : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
+            }`}>
+            {s}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Table ── */}
+      {loading ? (
+        <div className="flex items-center justify-center h-48">
+          <RefreshCw size={28} className="text-blue-600 animate-spin" />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm text-center py-16">
+          <Truck size={36} className="mx-auto text-gray-200 mb-3" />
+          <p className="text-gray-400 text-sm">No pickup executives found</p>
+          <button onClick={() => setShowCreate(true)}
+            className="mt-4 text-blue-600 text-sm font-semibold hover:underline">
+            + Add your first executive
+          </button>
+        </div>
+      ) : (
+        <div className="bg-white rounded-[2rem] border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-[#131720] text-[10px] text-white uppercase tracking-[0.15em]">
+                  <th className="px-5 py-3.5 text-left">Executive</th>
+                  <th className="px-5 py-3.5 text-left">Contact</th>
+                  <th className="px-5 py-3.5 text-left">Role</th>
+                  <th className="px-5 py-3.5 text-center">Active Jobs</th>
+                  <th className="px-5 py-3.5 text-center">Delivered</th>
+                  <th className="px-5 py-3.5 text-left">Status</th>
+                  <th className="px-5 py-3.5 text-left">Joined</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {filtered.map(pe => {
+                  const activeCount = peShipmentCount(pe.id);
+                  const doneCount = peCompletedCount(pe.id);
+                  return (
+                    <tr key={pe.id}
+                      className="hover:bg-blue-50/30 transition-colors cursor-pointer"
+                      onClick={() => setSelectedPE(pe)}
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
+                            pe.is_active ? 'bg-blue-600' : 'bg-gray-300'
+                          }`}>
+                            {(pe.full_name || pe.email)[0].toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-gray-900">
+                              {pe.full_name || <span className="text-gray-400 italic">No name</span>}
+                            </div>
+                            <div className="text-xs text-gray-400">{pe.email}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-gray-600">
+                        {pe.phone ? (
+                          <a href={`tel:${pe.phone}`} onClick={e => e.stopPropagation()}
+                            className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
+                            <Phone size={12} className="text-gray-400" />
+                            {pe.phone}
+                          </a>
+                        ) : (
+                          <span className="text-gray-300">—</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className="bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
+                          {pe.role.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-center">
+                        {activeCount > 0 ? (
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-100 text-amber-700 text-xs font-black">
+                            {activeCount}
+                          </span>
+                        ) : (
+                          <span className="text-gray-300 text-xs">—</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-center">
+                        {doneCount > 0 ? (
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-green-100 text-green-700 text-xs font-black">
+                            {doneCount}
+                          </span>
+                        ) : (
+                          <span className="text-gray-300 text-xs">—</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {pe.is_active ? (
+                          <span className="flex items-center gap-1.5 text-green-600 font-semibold text-xs">
+                            <CheckCircle2 size={14} /> Active
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1.5 text-gray-400 font-semibold text-xs">
+                            <XCircle size={14} /> Inactive
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-gray-400 text-xs">
+                        {new Date(pe.created_at).toLocaleDateString('en-IN', {
+                          day: 'numeric', month: 'short', year: '2-digit'
+                        })}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
+                          <button
+                            onClick={() => setSelectedPE(pe)}
+                            title="View details"
+                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                          >
+                            <Eye size={14} />
+                          </button>
+                          <button
+                            onClick={() => { setEditPE(pe); }}
+                            title="Edit"
+                            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            onClick={async () => {
+                              try {
+                                await apiFetch(`/api/admin/users/${pe.id}`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ is_active: !pe.is_active }),
+                                });
+                                load();
+                              } catch (err: unknown) {
+                                setError(err instanceof Error ? err.message : 'Failed to update user status');
+                              }
+                            }}
+                            title={pe.is_active ? 'Deactivate' : 'Activate'}
+                            className={`p-1.5 rounded-lg transition-colors ${
+                              pe.is_active
+                                ? 'text-gray-400 hover:text-red-600 hover:bg-red-50'
+                                : 'text-gray-400 hover:text-green-600 hover:bg-green-50'
+                            }`}
+                          >
+                            {pe.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Footer */}
+          <div className="px-5 py-3 border-t border-gray-50 text-xs text-gray-400">
+            Showing {filtered.length} of {pes.length} field staff
+          </div>
+        </div>
+      )}
+
+      {/* ── Modals ── */}
+      {(showCreate || editPE) && (
+        <PEModal
+          pe={editPE}
+          onClose={() => { setShowCreate(false); setEditPE(null); }}
+          onSaved={handleSaved}
+        />
+      )}
+
+      {selectedPE && (
+        <PEDrawer
+          pe={selectedPE}
+          shipments={allShipments}
+          onClose={() => setSelectedPE(null)}
+          onEdit={() => { setEditPE(selectedPE); setSelectedPE(null); }}
+        />
+      )}
+    </div>
+  );
+}

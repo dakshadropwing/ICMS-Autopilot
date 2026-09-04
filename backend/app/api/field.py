@@ -105,6 +105,11 @@ class RunSheetJob(BaseModel):
     last_ndr_reason: Optional[str] = None
     rescheduled_date: Optional[datetime.date] = None
 
+    # Weight audit: booked (at booking time) vs measured (at doorstep weighing)
+    booked_weight: Optional[float] = None
+    measured_weight: Optional[float] = None
+    is_weight_mismatched: bool = False
+
     created_at: Optional[datetime.datetime] = None
     updated_at: Optional[datetime.datetime] = None
 
@@ -209,27 +214,35 @@ def _to_job(shipment: Shipment, leg: str) -> RunSheetJob:
         ndr_attempts=len(ndrs),
         last_ndr_reason=last_ndr.reason if last_ndr else None,
         rescheduled_date=last_ndr.rescheduled_date if last_ndr else None,
+        booked_weight=shipment.booked_chargeable_weight or shipment.chargeable_weight,
+        measured_weight=shipment.measured_chargeable_weight,
+        is_weight_mismatched=bool(
+            shipment.booked_chargeable_weight
+            and shipment.measured_chargeable_weight
+            and shipment.measured_chargeable_weight > shipment.booked_chargeable_weight * 1.10
+        ),
         created_at=shipment.created_at,
         updated_at=shipment.updated_at,
     )
 
 
-def _fetch(db: Session, statuses, limit: int, tenant_id: int) -> List[Shipment]:
-    return (
+def _fetch(db: Session, statuses, limit: int, tenant_id: int, rider_id: Optional[int] = None) -> List[Shipment]:
+    q = (
         db.query(Shipment)
         .filter(
             Shipment.status.in_(statuses),
             Shipment.tenant_id == tenant_id,
         )
-        .order_by(Shipment.created_at.desc())
-        .limit(limit)
-        .all()
     )
+    if rider_id is not None:
+        q = q.filter(Shipment.assigned_rider_id == rider_id)
+    return q.order_by(Shipment.created_at.desc()).limit(limit).all()
 
 
 @router.get("/run-sheet", response_model=RunSheetOut)
 def get_run_sheet(
     limit: int = Query(default=100, ge=1, le=300),
+    assigned_only: bool = Query(default=False, description="When true, only return shipments assigned to the current user."),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
 ):
@@ -238,6 +251,8 @@ def get_run_sheet(
     Scoped to the current user's tenant. Three buckets so the portal can tab
     between them without re-querying: pickups (collect from sender), handovers
     (inward-scan at the hub) and deliveries (hand to consignee, POD or NDR).
+
+    Pass `assigned_only=true` to see only shipments assigned to the current user.
     """
     if not current_user.tenant_id:
         from fastapi import HTTPException as _HTTPException, status as _status
@@ -246,12 +261,13 @@ def get_run_sheet(
             detail="User account is not associated with a tenant.",
         )
     tenant_id = current_user.tenant_id
+    rider_id = current_user.id if assigned_only else None
 
-    pickups = [_to_job(s, "pickup") for s in _fetch(db, PICKUP_STATUSES, limit, tenant_id)]
-    handovers = [_to_job(s, "handover") for s in _fetch(db, HANDOVER_STATUSES, limit, tenant_id)]
+    pickups = [_to_job(s, "pickup") for s in _fetch(db, PICKUP_STATUSES, limit, tenant_id, rider_id=rider_id)]
+    handovers = [_to_job(s, "handover") for s in _fetch(db, HANDOVER_STATUSES, limit, tenant_id, rider_id=rider_id)]
 
     # Split the ndr rows back onto the leg they actually failed on.
-    delivery_rows = _fetch(db, DELIVERY_STATUSES, limit, tenant_id)
+    delivery_rows = _fetch(db, DELIVERY_STATUSES, limit, tenant_id, rider_id=rider_id)
     collected = _picked_up_ids(
         db, [s for s in delivery_rows if s.status == NDR_STATUS])
     deliveries = []
@@ -343,4 +359,45 @@ def get_field_summary(
         cash_collected_today=round(collected_today, 2),
         delivered_today=delivered_today,
         ndr_open=ndr_open,
+    )
+
+
+# Roles that can accept a cash handover from a rider.
+HUB_MANAGER_ROLES = ("hub_manager", "operations", "admin", "superadmin", "branch_manager")
+
+
+class HubManagerOut(BaseModel):
+    id: int
+    full_name: Optional[str] = None
+    email: str
+    role: str
+
+    model_config = {"from_attributes": True}
+
+
+@router.get("/hub-managers", response_model=List[HubManagerOut])
+def list_hub_managers(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Return active users who can accept a cash handover in this tenant.
+
+    Used by the rider's handover screen to populate the hub-manager picker
+    without exposing free-text that could be forged.
+    """
+    if not current_user.tenant_id:
+        from fastapi import HTTPException as _HTTPException, status as _status
+        raise _HTTPException(
+            status_code=_status.HTTP_400_BAD_REQUEST,
+            detail="User account is not associated with a tenant.",
+        )
+    return (
+        db.query(User)
+        .filter(
+            User.role.in_(list(HUB_MANAGER_ROLES)),
+            User.is_active.is_(True),
+            User.tenant_id == current_user.tenant_id,
+        )
+        .order_by(User.full_name.asc())
+        .all()
     )

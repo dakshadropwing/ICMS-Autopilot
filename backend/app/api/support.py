@@ -131,6 +131,17 @@ def create_ticket(
 
     db.commit()
     db.refresh(ticket)
+
+    # Email confirmation to customer
+    from app.services.email_service import send_support_ticket_created
+    send_support_ticket_created(
+        to_email=current_user.email,
+        customer_name=current_user.full_name or current_user.email,
+        ticket_number=ticket.ticket_number,
+        subject_line=ticket.subject,
+        priority=ticket.priority,
+    )
+
     return _format_ticket(ticket)
 
 
@@ -218,6 +229,19 @@ def add_reply(
     db.add(reply)
     db.commit()
     db.refresh(reply)
+
+    # Email notification to customer when staff replies
+    if is_staff and ticket.user_id != current_user.id:
+        ticket_owner = db.query(User).filter(User.id == ticket.user_id).first()
+        if ticket_owner and ticket_owner.email:
+            from app.services.email_service import send_support_reply_notification
+            send_support_reply_notification(
+                to_email=ticket_owner.email,
+                customer_name=ticket_owner.full_name or ticket_owner.email,
+                ticket_number=ticket.ticket_number,
+                reply_preview=req.message,
+            )
+
     return reply
 
 

@@ -124,6 +124,17 @@ class CarrierTrackingEvent(BaseModel):
     event_hash: str
 
 
+class CarrierTrackingResponse(BaseModel):
+    """Response model for carrier tracking calls."""
+    carrier_code: str
+    carrier_awb: str
+    current_status: str
+    canonical_status: str
+    events: List[CarrierTrackingEvent] = Field(default_factory=list)
+    estimated_delivery: Optional[str] = None
+    last_updated: Optional[datetime.datetime] = None
+
+
 class CarrierHealthStatus(BaseModel):
     carrier_code: str
     display_name: str

@@ -1,21 +1,32 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
 #  UniEx — one-command deploy
-#  Usage:  ./deploy.sh [--frontend-only] [--backend-only]
-#  Run from anywhere; script always operates on uniex-pi-deploy.
+#
+#  Usage:
+#    ./deploy.sh                   # rebuild + restart everything
+#    ./deploy.sh --backend-only    # restart backend container only
+#    ./deploy.sh --portal-only     # rebuild + restart portal (port 3000)
+#    ./deploy.sh --admin-only      # rebuild + restart admin (port 3001)
+#    ./deploy.sh --superadmin-only # rebuild + restart super-admin (port 3002)
+#    ./deploy.sh --frontend-only   # rebuild + restart all 3 Next.js apps
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
-FRONTEND=true
 BACKEND=true
+PORTAL=true
+ADMIN=true
+SUPERADMIN=true
 
 for arg in "$@"; do
   case $arg in
-    --frontend-only) BACKEND=false ;;
-    --backend-only)  FRONTEND=false ;;
+    --backend-only)    PORTAL=false; ADMIN=false; SUPERADMIN=false ;;
+    --frontend-only)   BACKEND=false ;;
+    --portal-only)     BACKEND=false; ADMIN=false; SUPERADMIN=false ;;
+    --admin-only)      BACKEND=false; PORTAL=false; SUPERADMIN=false ;;
+    --superadmin-only) BACKEND=false; PORTAL=false; ADMIN=false ;;
   esac
 done
 
@@ -28,31 +39,50 @@ echo ""
 # ── Backend ────────────────────────────────────────────────────────────────────
 if $BACKEND; then
   echo "▶  Restarting backend…"
-  docker compose restart backend 2>/dev/null || docker compose up -d backend
+  docker-compose restart backend 2>/dev/null || docker-compose up -d backend
   echo "   ✓ Backend restarted"
   echo ""
 fi
 
-# ── Frontend ───────────────────────────────────────────────────────────────────
-if $FRONTEND; then
-  echo "▶  Building frontend image…"
-  docker compose build frontend
-
-  echo ""
-  echo "▶  Swapping frontend container…"
-  docker stop uniex_frontend 2>/dev/null && docker rm uniex_frontend 2>/dev/null || true
-
-  docker run -d \
-    --name uniex_frontend \
-    --restart unless-stopped \
-    -p 3000:3000 \
-    uniex-pi-deploy-frontend:latest
-
-  echo "   ✓ Frontend live"
+# ── Portal (port 3000) ─────────────────────────────────────────────────────────
+if $PORTAL; then
+  echo "▶  Building portal (unified-portal)…"
+  docker-compose build portal
+  echo "▶  Swapping portal container…"
+  docker-compose up -d --no-build portal
+  echo "   ✓ Portal live on :3000"
   echo ""
 fi
 
+# ── Admin (port 3001) ──────────────────────────────────────────────────────────
+if $ADMIN; then
+  echo "▶  Building admin panel…"
+  docker-compose build admin
+  echo "▶  Swapping admin container…"
+  docker-compose up -d --no-build admin
+  echo "   ✓ Admin live on :3001"
+  echo ""
+fi
+
+# ── Super-admin (port 3002) ────────────────────────────────────────────────────
+if $SUPERADMIN; then
+  echo "▶  Building super-admin console…"
+  docker-compose build super-admin
+  echo "▶  Swapping super-admin container…"
+  docker-compose up -d --no-build super-admin
+  echo "   ✓ Super-admin live on :3002"
+  echo ""
+fi
+
+echo "▶  Container status:"
+docker-compose ps
+
+echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "  ✅  Live at https://uniex.santhoshv.xyz"
+echo "  ✅  Deployed"
+echo "  Portal:      https://uniex.santhoshv.xyz"
+echo "  Admin:       https://admin.santhoshv.xyz"
+echo "  Super-admin: https://superadmin.santhoshv.xyz"
+echo "  API:         https://apiuniex.santhoshv.xyz"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""

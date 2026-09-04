@@ -1,113 +1,176 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { Mail, Lock, LogIn, AlertCircle, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const { login } = useAuth();
+  const { login, user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [showPw, setShowPw] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && user?.role === 'superadmin') {
+      router.replace('/');
+    }
+  }, [user, authLoading, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
     try {
-      await login({ email, password });
+      await login(form);
       router.replace('/');
-    } catch (err: any) {
-      setError(err.message || 'Login failed. Please try again.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Invalid credentials');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#090C10] flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
-              <Sparkles className="w-6 h-6 text-[#0E131B]" />
+    <div className="min-h-screen flex" style={{ background: 'var(--bg)' }}>
+      {/* Left panel — branding */}
+      <div
+        className="hidden lg:flex lg:w-[400px] xl:w-[440px] flex-col justify-between p-12 shrink-0"
+        style={{ background: 'var(--surface-subtle)', borderRight: '1px solid var(--border)' }}
+      >
+        <div>
+          <div className="flex items-center gap-3 mb-12">
+            <div
+              className="w-9 h-9 rounded-lg flex items-center justify-center"
+              style={{ background: 'var(--accent-light)', border: '1px solid var(--accent-border)' }}
+            >
+              <ShieldCheck size={18} style={{ color: 'var(--accent)' }} />
+            </div>
+            <div>
+              <div className="text-base font-bold leading-none" style={{ color: 'var(--text-1)' }}>
+                {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'}
+              </div>
+              <div className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>Super Admin</div>
             </div>
           </div>
-          <h1 className="text-2xl font-black text-white">Platform Console</h1>
-          <p className="text-sm text-gray-400 mt-2">Super Admin Access</p>
+
+          <h2 className="text-2xl font-semibold mb-3 leading-tight" style={{ color: 'var(--text-1)' }}>
+            Platform Administration
+          </h2>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--text-3)' }}>
+            Centralized control for tenants, billing, features, and platform health. Restricted to authorized super administrators.
+          </p>
         </div>
 
-        {/* Error Alert */}
-        {error && (
-          <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-red-400 mt-0.5 flex-shrink-0" />
-            <p className="text-sm text-red-200">{error}</p>
-          </div>
-        )}
+        <div className="space-y-3">
+          {['Tenant management', 'Subscription billing', 'Feature flags', 'Audit logging'].map(f => (
+            <div key={f} className="flex items-center gap-2.5">
+              <div
+                className="w-5 h-5 rounded flex items-center justify-center shrink-0"
+                style={{ background: 'var(--border)', border: '1px solid var(--border-strong)' }}
+              >
+                <span className="text-xs" style={{ color: 'var(--text-2)' }}>✓</span>
+              </div>
+              <span className="text-sm" style={{ color: 'var(--text-3)' }}>{f}</span>
+            </div>
+          ))}
+        </div>
+      </div>
 
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Email */}
-          <div>
-            <label className="block text-xs font-bold text-gray-300 mb-2">Email Address</label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+      {/* Right panel — form */}
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          {/* Mobile logo */}
+          <div className="lg:hidden flex items-center gap-2 mb-8">
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center"
+              style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border-strong)' }}
+            >
+              <ShieldCheck size={16} style={{ color: 'var(--text-2)' }} />
+            </div>
+            <span className="font-bold text-base" style={{ color: 'var(--text-1)' }}>
+              {process.env.NEXT_PUBLIC_PLATFORM_NAME || 'UNiEx'} Super Admin
+            </span>
+          </div>
+
+          <div className="mb-8">
+            <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Sign in</h1>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
+              Enter your credentials to access the admin console
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                Email address
+              </label>
               <input
+                className="input"
                 type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@example.com"
+                value={form.email}
+                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                 required
-                className="w-full pl-10 pr-4 py-3 rounded-lg bg-gray-800/50 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 transition-colors"
-                placeholder="admin@uniex.com"
+                autoFocus
+                autoComplete="email"
               />
             </div>
-          </div>
 
-          {/* Password */}
-          <div>
-            <label className="block text-xs font-bold text-gray-300 mb-2">Password</label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full pl-10 pr-4 py-3 rounded-lg bg-gray-800/50 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 transition-colors"
-                placeholder="••••••••"
-              />
+            <div>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  className="input pr-10"
+                  type={showPw ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={form.password}
+                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  required
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--text-4)' }}
+                >
+                  {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
             </div>
-          </div>
 
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-[#0E131B] font-bold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {loading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-[#0E131B] border-t-transparent rounded-full animate-spin" />
-                Signing in...
-              </>
-            ) : (
-              <>
-                <LogIn className="w-4 h-4" />
-                Sign In
-              </>
+            {error && (
+              <div
+                className="text-sm px-3 py-2.5 rounded-md border"
+                style={{
+                  background: 'var(--error-bg)',
+                  color: 'var(--error-text)',
+                  borderColor: 'var(--error-border)',
+                }}
+              >
+                {error}
+              </div>
             )}
-          </button>
-        </form>
 
-        {/* Footer */}
-        <p className="text-center text-xs text-gray-500 mt-6">
-          Super Admin Console • Restricted Access
-        </p>
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn btn-primary w-full justify-center py-2.5 mt-2"
+            >
+              {loading && <Loader2 size={14} className="animate-spin" />}
+              {loading ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+
+          <p className="text-xs text-center mt-8" style={{ color: 'var(--text-4)' }}>
+            Restricted system. Unauthorized access is prohibited.
+          </p>
+        </div>
       </div>
     </div>
   );

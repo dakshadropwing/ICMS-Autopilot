@@ -6,4 +6,4 @@
  */
 
 export type { TenantConfig, TenantBranding, TenantFeatureFlags } from './types';
-export { getTenantConfig, resolveTenant } from './utils';
+export { getTenantConfig, resolveTenant, cacheTenantConfig, getCachedTenantConfig } from './utils';

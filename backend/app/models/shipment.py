@@ -72,6 +72,12 @@ class Shipment(Base):
     scale_photo_url = Column(String, nullable=True)
     package_photo_url = Column(String, nullable=True)
 
+    # Booked vs Measured weights — preserved for weight-mismatch audit
+    booked_chargeable_weight = Column(Float, nullable=True)   # captured at first doorstep weighing
+    measured_actual_weight = Column(Float, nullable=True)      # doorstep actual weight
+    measured_chargeable_weight = Column(Float, nullable=True)  # doorstep chargeable weight
+    measured_at = Column(DateTime, nullable=True)
+
     # Estimated delivery
     estimated_days = Column(String, nullable=True)  # e.g. "3-5 business days"
     # A real date. `estimated_days` is free text ("2-4 working days") and

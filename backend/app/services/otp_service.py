@@ -208,11 +208,35 @@ def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
 # Phone SMS OTP Handlers (Customer Login)
 # ---------------------------------------------------------------------------
 
+ACCOUNT_NOT_FOUND_DETAIL = (
+    "No account found for this mobile number. Please create an account first."
+)
+
+
 def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
-    """Issue a 6-digit SMS OTP for customer phone number login."""
+    """Issue a 6-digit SMS OTP for customer phone-number LOGIN.
+
+    Sign-in is for existing accounts only: if the phone number is not registered
+    we return 404 (ACCOUNT_NOT_FOUND) and never send an OTP or create a user.
+    """
     clean_p = _normalize_phone(phone)
     if len(clean_p) < 10:
         raise HTTPException(status_code=400, detail="Invalid mobile number format.")
+
+    # Sign-in must not create accounts. Reject unknown numbers up front so no OTP
+    # is wasted on a number that could never complete login.
+    # P1-K fix: staff accounts may have been created with various phone formats
+    # (+91XXXXXXXXXX, 91XXXXXXXXXX, or bare XXXXXXXXXX). Try all three so an
+    # existing staff user is never accidentally treated as "not found".
+    def _find_user_by_phone(db, normalized: str):
+        for candidate in (normalized, f"+91{normalized}", f"91{normalized}"):
+            u = db.query(User).filter(User.phone == candidate).first()
+            if u:
+                return u
+        return None
+
+    if _find_user_by_phone(db, clean_p) is None:
+        raise HTTPException(status_code=404, detail=ACCOUNT_NOT_FOUND_DETAIL)
 
     key = f"phone:{clean_p}"
     now = datetime.datetime.utcnow()
@@ -273,33 +297,22 @@ def verify_phone_otp_and_get_user(phone: str, otp: str, db: Session) -> User:
         logger.warning("PHONE_OTP_FAIL phone=%s attempt=%d", clean_p, challenge.attempts)
         raise generic_failure
 
-    # Retrieve or auto-provision customer account for this phone
-    user = db.query(User).filter(User.phone == clean_p).first()
+    # Sign-in only: the account must already exist. We never auto-provision a
+    # user here — an unknown phone is rejected so the client can route to the
+    # registration flow. (In practice `send` already blocks unknown numbers, so
+    # no OTP challenge exists for them; this is defence in depth.)
+    # P1-K fix: try all normalisation variants so staff accounts stored with
+    # a +91/91 prefix are matched correctly against a bare 10-digit input.
+    user = None
+    for candidate in (clean_p, f"+91{clean_p}", f"91{clean_p}"):
+        user = db.query(User).filter(User.phone == candidate).first()
+        if user:
+            break
     if not user:
-        # Check if user exists by placeholder email or create customer
-        placeholder_email = f"user_{clean_p}@uniex.in"
-        user = db.query(User).filter(User.email == placeholder_email).first()
-        if not user:
-            from app.core.security import get_password_hash
-            from app.services.auth_service import ensure_default_tenant
-            user = User(
-                email=placeholder_email,
-                phone=clean_p,
-                full_name=f"Customer ({clean_p})",
-                hashed_password=get_password_hash(secrets.token_urlsafe(16)),
-                role="customer",
-                is_active=True,
-                is_verified=True,
-                tenant_id=ensure_default_tenant(db),
-            )
-            db.add(user)
-            db.commit()
-            db.refresh(user)
+        raise HTTPException(status_code=404, detail=ACCOUNT_NOT_FOUND_DETAIL)
 
     challenge.consumed_at = now
     user.is_verified = True
-    if not user.phone:
-        user.phone = clean_p
     db.commit()
     db.refresh(user)
 

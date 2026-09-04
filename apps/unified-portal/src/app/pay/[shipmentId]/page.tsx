@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { paymentsApi, shipmentsApi, ShipmentOut } from '@/lib/api';
 import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock } from 'lucide-react';
@@ -23,12 +23,22 @@ export default function PaymentPage() {
   const [paying, setPaying] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [errorMsg, setErrorMsg] = useState('');
+  const payingRef = useRef(false);
+  // Guards state updates from async callbacks (Razorpay's handler/ondismiss,
+  // the create-order/verify calls) that can resolve after the user has
+  // already navigated away from this page.
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   useEffect(() => {
     shipmentsApi.get(Number(shipmentId))
-      .then(setShipment)
-      .catch(() => setErrorMsg('Could not load shipment.'))
-      .finally(() => setLoading(false));
+      .then((s) => { if (mountedRef.current) setShipment(s); })
+      .catch(() => { if (mountedRef.current) setErrorMsg('Could not load shipment.'); })
+      .finally(() => { if (mountedRef.current) setLoading(false); });
   }, [shipmentId]);
 
   const loadRazorpayScript = (): Promise<boolean> => {
@@ -44,25 +54,54 @@ export default function PaymentPage() {
 
   const handlePay = async () => {
     if (!shipment) return;
+    // Belt-and-suspenders: `disabled={paying}` has a render-lag window on a
+    // very fast double click, since setState commits are async. This ref
+    // guards re-entrancy synchronously.
+    if (payingRef.current) return;
+    payingRef.current = true;
     setPaying(true);
     setErrorMsg('');
 
     try {
-      const order = await paymentsApi.createOrder(Number(shipmentId));
+      let order;
+      try {
+        order = await paymentsApi.createOrder(Number(shipmentId));
+      } catch (err: unknown) {
+        // Give a clearer steer than the generic message for the common
+        // "our server/gateway hiccuped" case vs. e.g. a validation error
+        // ("shipment already paid") which already has a specific detail.
+        const message = err instanceof Error ? err.message : '';
+        if (/^HTTP 5\d\d/.test(message)) {
+          throw new Error('Payment service is temporarily unavailable. Please try again in a moment.');
+        }
+        throw err instanceof Error ? err : new Error('Could not start payment. Try again.');
+      }
 
       if (order.mock) {
         // Mock mode: auto-verify without Razorpay UI
-        await paymentsApi.verify({
-          razorpay_order_id: order.order_id,
-          razorpay_payment_id: 'mock_payment_' + Date.now(),
-          razorpay_signature: 'mock_signature',
-        });
-        setStatus('success');
-        setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
+        try {
+          await paymentsApi.verify({
+            razorpay_order_id: order.order_id,
+            razorpay_payment_id: 'mock_payment_' + Date.now(),
+            razorpay_signature: 'mock_signature',
+          });
+          if (!mountedRef.current) return;
+          setStatus('success');
+          setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
+        } catch {
+          if (!mountedRef.current) return;
+          // Match the real-payment path below: verify failures always show
+          // the full failed screen, never just the inline banner.
+          payingRef.current = false;
+          setPaying(false);
+          setStatus('failed');
+          setErrorMsg(`Payment verification failed for booking ${order.booking_number}. Please contact support.`);
+        }
         return;
       }
 
       const scriptLoaded = await loadRazorpayScript();
+      if (!mountedRef.current) return;
       if (!scriptLoaded) throw new Error('Failed to load Razorpay checkout. Please check your internet connection.');
 
       const options = {
@@ -79,11 +118,18 @@ export default function PaymentPage() {
               razorpay_payment_id: response.razorpay_payment_id as string,
               razorpay_signature: response.razorpay_signature as string,
             });
+            if (!mountedRef.current) return;
             setStatus('success');
             setTimeout(() => router.push(`/confirmation?booking=${order.booking_number}`), 1500);
           } catch {
+            if (!mountedRef.current) return;
+            payingRef.current = false;
+            setPaying(false);
             setStatus('failed');
-            setErrorMsg('Payment verification failed. Please contact support.');
+            setErrorMsg(
+              `Payment verification failed for booking ${order.booking_number} ` +
+              `(payment ID: ${response.razorpay_payment_id as string}). Please contact support with this reference.`
+            );
           }
         },
         prefill: {
@@ -93,19 +139,31 @@ export default function PaymentPage() {
         },
         theme: { color: '#1a56db' },
         modal: {
+          // Ask for confirmation before the checkout closes on a stray Escape
+          // press or backdrop click, so a payment isn't abandoned by accident.
+          confirm_close: true,
           ondismiss: () => {
+            if (!mountedRef.current) return;
+            payingRef.current = false;
             setPaying(false);
+            setErrorMsg('Payment cancelled.');
           },
         },
       };
 
       const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', () => {
+      rzp.on('payment.failed', (resp: Record<string, unknown>) => {
+        if (!mountedRef.current) return;
+        const error = resp?.error as { description?: string; reason?: string } | undefined;
+        payingRef.current = false;
         setStatus('failed');
         setPaying(false);
+        setErrorMsg(error?.description || error?.reason || 'Payment failed. Please try again.');
       });
       rzp.open();
     } catch (err: unknown) {
+      if (!mountedRef.current) return;
+      payingRef.current = false;
       setErrorMsg(err instanceof Error ? err.message : 'Payment failed. Try again.');
       setPaying(false);
     }

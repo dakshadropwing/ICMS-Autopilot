@@ -1,127 +1,437 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { authApi, getApiBaseUrl } from '@/lib/api';
 import { useRouter } from 'next/navigation';
-import { LogIn } from 'lucide-react';
 
-export default function LoginPage() {
-  const { user, loading, isLoggedIn, login } = useAuth();
+type Step = 'login' | 'forgot' | 'reset';
+
+export default function AdminLoginPage() {
+  const { login, user } = useAuth();
   const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+
+  // ── Login state ──────────────────────────────────────────────────────────
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [showPw, setShowPw] = useState(false);
+
+  // ── Forgot / reset state ─────────────────────────────────────────────────
+  const [step, setStep] = useState<Step>('login');
+  const [fpEmail, setFpEmail] = useState('');
+  const [fpCode, setFpCode] = useState('');
+  const [fpPw, setFpPw] = useState('');
+  const [fpPwConfirm, setFpPwConfirm] = useState('');
+  const [fpShowPw, setFpShowPw] = useState(false);
+  const [fpLoading, setFpLoading] = useState(false);
+  const [fpMessage, setFpMessage] = useState('');
+  const [fpError, setFpError] = useState('');
 
   useEffect(() => {
-    if (!loading && isLoggedIn) {
+    if (!user) return;
+    if (['admin', 'superadmin', 'operations', 'finance', 'pickup_executive', 'crm'].includes(user.role)) {
       router.push('/');
     }
-  }, [loading, isLoggedIn, router]);
+  }, [user, router]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setIsLoading(true);
-
+    setLoading(true);
     try {
-      await login(email, password);
-      router.push('/');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      await login(form);
+      const profile = await authApi.me();
+      if (['admin', 'superadmin', 'operations', 'finance', 'pickup_executive', 'crm'].includes(profile.role)) {
+        router.push('/');
+      } else {
+        setError('This portal is restricted to authorised staff. Contact your administrator.');
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Invalid email or password.');
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
+  }, [form, login, router]);
+
+  // Step 1: send reset code
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    setFpLoading(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: fpEmail }),
+      });
+      if (res.ok || res.status === 202) {
+        setFpMessage(`If ${fpEmail} is registered, a 6-character reset code has been sent. Check your inbox.`);
+        setStep('reset');
+      } else {
+        setFpError('Something went wrong. Try again.');
+      }
+    } catch {
+      setFpError('Network error. Try again.');
+    }
+    setFpLoading(false);
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-background to-muted">
-        <div className="animate-spin">
-          <LogIn className="w-8 h-8 text-accent" />
-        </div>
-      </div>
-    );
-  }
+  // Step 2: submit new password
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    if (fpPw !== fpPwConfirm) { setFpError('Passwords do not match.'); return; }
+    if (fpPw.length < 8) { setFpError('Password must be at least 8 characters.'); return; }
+    setFpLoading(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: fpEmail, token: fpCode, new_password: fpPw }),
+      });
+      if (res.ok || res.status === 204) {
+        setStep('login');
+        setError('');
+        setFpEmail(''); setFpCode(''); setFpPw(''); setFpPwConfirm('');
+        setFpMessage('');
+        // Pre-fill email on login form
+        setForm(f => ({ ...f, email: fpEmail }));
+        // Show success
+        setTimeout(() => setError('Password reset successfully. Please sign in.'), 10);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setFpError(data.detail || 'Invalid or expired code. Request a new one.');
+      }
+    } catch {
+      setFpError('Network error. Try again.');
+    }
+    setFpLoading(false);
+  };
+
+  // ── Shared input style ───────────────────────────────────────────────────
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    border: '1px solid #d1d5db',
+    borderRadius: '0px',
+    padding: '0.5625rem 0.75rem',
+    fontSize: '0.875rem',
+    color: '#0f172a',
+    background: '#fff',
+    outline: 'none',
+    boxSizing: 'border-box',
+    transition: 'border-color 100ms',
+  };
+  const labelStyle: React.CSSProperties = {
+    display: 'block',
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    color: '#374151',
+    marginBottom: '0.375rem',
+    letterSpacing: '0.02em',
+    textTransform: 'uppercase',
+  };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-background to-muted p-4">
-      <div className="w-full max-w-md">
-        <div className="bg-card rounded-xl border border-border p-8 shadow-lg">
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-black text-foreground flex items-center gap-2">
-              <LogIn className="w-8 h-8 text-accent" />
-              Admin Login
-            </h1>
-            <p className="text-muted-foreground text-sm mt-2">Logistics operations dashboard</p>
+    <div style={{
+      minHeight: '100vh',
+      display: 'flex',
+      background: '#f4f6f9',
+      fontFamily: "'Inter', system-ui, sans-serif",
+    }}>
+      {/* Left panel — branding */}
+      <div style={{
+        flex: '0 0 420px',
+        background: '#111827',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: '3rem',
+      }} className="login-left-panel">
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '3.5rem' }}>
+            <div style={{ width: 32, height: 32, background: '#1d4ed8', borderRadius: '0px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+              </svg>
+            </div>
+            <span style={{ color: '#f9fafb', fontWeight: 700, fontSize: '1rem', letterSpacing: '-0.02em' }}>UniEx</span>
           </div>
 
-          {/* Error Alert */}
-          {error && (
-            <div className="mb-6 p-4 bg-destructive/10 border border-destructive/30 rounded-lg">
-              <p className="text-sm text-destructive font-medium">{error}</p>
-            </div>
-          )}
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Email */}
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-2">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@company.com"
-                className="w-full px-4 py-2.5 rounded-lg bg-input border border-border text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-accent focus:border-transparent transition-all"
-                required
-              />
-            </div>
-
-            {/* Password */}
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-2">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-4 py-2.5 rounded-lg bg-input border border-border text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-accent focus:border-transparent transition-all"
-                required
-              />
-            </div>
-
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full px-4 py-2.5 rounded-lg bg-gradient-to-r from-accent to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold text-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {isLoading ? (
-                <>
-                  <div className="animate-spin">
-                    <LogIn className="w-4 h-4" />
-                  </div>
-                  Logging in...
-                </>
-              ) : (
-                <>
-                  <LogIn className="w-4 h-4" />
-                  Sign In
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Footer Info */}
-          <div className="mt-6 p-4 bg-accent/5 border border-accent/20 rounded-lg">
-            <p className="text-xs text-muted-foreground">
-              Demo credentials available. Contact support for access.
-            </p>
+          <div style={{ color: '#9ca3af', fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.75rem' }}>
+            Operations Admin Portal
           </div>
+          <h1 style={{ color: '#f9fafb', fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.2, marginBottom: '1rem' }}>
+            Manage shipments,<br />carriers, and staff.
+          </h1>
+          <p style={{ color: '#6b7280', fontSize: '0.875rem', lineHeight: 1.7 }}>
+            Full access to shipment operations, carrier allocation, pricing tables, customer KYC, and financial reports.
+          </p>
+        </div>
+
+        <div style={{ borderTop: '1px solid #1f2937', paddingTop: '1.5rem' }}>
+          {['Shipment lifecycle management', 'Multi-carrier allocation', 'CRM & sales pipeline', 'Financial reconciliation'].map(f => (
+            <div key={f} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+              <div style={{ width: 4, height: 4, background: '#1d4ed8', borderRadius: '0px', flexShrink: 0 }} />
+              <span style={{ color: '#6b7280', fontSize: '0.8125rem' }}>{f}</span>
+            </div>
+          ))}
         </div>
       </div>
+
+      {/* Right panel — form */}
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
+        <div style={{ width: '100%', maxWidth: 360 }}>
+
+          {/* ── LOGIN STEP ─────────────────────────────────────────────── */}
+          {step === 'login' && (
+            <>
+              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>
+                Sign in to your account
+              </h2>
+              <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '2rem' }}>
+                Enter your admin credentials to continue.
+              </p>
+
+              {error && (
+                <div style={{
+                  background: error.includes('successfully') ? '#f0fdf4' : '#fef2f2',
+                  border: `1px solid ${error.includes('successfully') ? '#bbf7d0' : '#fecaca'}`,
+                  borderLeft: `3px solid ${error.includes('successfully') ? '#16a34a' : '#dc2626'}`,
+                  borderRadius: '0px',
+                  padding: '0.625rem 0.875rem',
+                  fontSize: '0.8125rem',
+                  color: error.includes('successfully') ? '#15803d' : '#b91c1c',
+                  marginBottom: '1.25rem',
+                  fontWeight: 500,
+                }}>
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit}>
+                <div style={{ marginBottom: '1rem' }}>
+                  <label style={labelStyle}>Email address</label>
+                  <input
+                    type="email" required autoFocus
+                    value={form.email}
+                    onChange={e => setForm({ ...form, email: e.target.value })}
+                    placeholder="admin@company.com"
+                    style={inputStyle}
+                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                  />
+                </div>
+
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <label style={labelStyle}>Password</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={showPw ? 'text' : 'password'} required
+                      value={form.password}
+                      onChange={e => setForm({ ...form, password: e.target.value })}
+                      placeholder="Enter password"
+                      style={{ ...inputStyle, paddingRight: '2.5rem' }}
+                      onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                      onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                    />
+                    <button type="button" onClick={() => setShowPw(v => !v)} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        {showPw
+                          ? <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></>
+                          : <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>
+                        }
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Forgot password link */}
+                <div style={{ textAlign: 'right', marginBottom: '1.5rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => { setStep('forgot'); setFpEmail(form.email); setFpError(''); setFpMessage(''); }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', color: '#1d4ed8', fontWeight: 500 }}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+
+                <button
+                  type="submit" disabled={loading}
+                  style={{ width: '100%', background: loading ? '#93c5fd' : '#1d4ed8', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#1e40af'; }}
+                  onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#1d4ed8'; }}
+                >
+                  {loading
+                    ? 'Signing in...'
+                    : 'Sign in'
+                  }
+                </button>
+              </form>
+
+              <div style={{ marginTop: '2rem', padding: '0.875rem', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '0px' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6b7280', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Demo credentials</div>
+                <div style={{ fontSize: '0.8125rem', color: '#374151', lineHeight: 1.8 }}>
+                  Admin — <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '0px', fontSize: '0.75rem' }}>admin@uniex.in</code> / <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: '0px', fontSize: '0.75rem' }}>Admin@1234</code>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* ── FORGOT PASSWORD STEP ────────────────────────────────────── */}
+          {step === 'forgot' && (
+            <>
+              <button onClick={() => setStep('login')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: '0.8125rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.375rem', padding: 0 }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"/></svg>
+                Back to sign in
+              </button>
+              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>Reset your password</h2>
+              <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '1.75rem' }}>
+                Enter your account email. We&apos;ll send a 6-character reset code to your inbox.
+              </p>
+
+              {fpError && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '3px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
+                  {fpError}
+                </div>
+              )}
+
+              <form onSubmit={handleForgotSubmit}>
+                <div style={{ marginBottom: '1.25rem' }}>
+                  <label style={labelStyle}>Email address</label>
+                  <input
+                    type="email" required autoFocus
+                    value={fpEmail}
+                    onChange={e => setFpEmail(e.target.value)}
+                    placeholder="admin@company.com"
+                    style={inputStyle}
+                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                  />
+                </div>
+                <button
+                  type="submit" disabled={fpLoading}
+                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1d4ed8', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                >
+                  {fpLoading
+                    ? 'Sending...'
+                    : 'Send reset code'
+                  }
+                </button>
+              </form>
+
+              <div style={{ marginTop: '1rem', textAlign: 'center', fontSize: '0.8125rem', color: '#6b7280' }}>
+                Already have a code?{' '}
+                <button onClick={() => setStep('reset')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1d4ed8', fontWeight: 500, fontSize: '0.8125rem' }}>
+                  Enter it here
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* ── RESET PASSWORD STEP ─────────────────────────────────────── */}
+          {step === 'reset' && (
+            <>
+              <button onClick={() => setStep('forgot')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: '0.8125rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.375rem', padding: 0 }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"/></svg>
+                Back
+              </button>
+              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>Set new password</h2>
+
+              {fpMessage && (
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderLeft: '3px solid #16a34a', borderRadius: '0px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#15803d', marginBottom: '1.25rem', fontWeight: 500 }}>
+                  {fpMessage}
+                </div>
+              )}
+              {fpError && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderLeft: '3px solid #dc2626', borderRadius: '3px', padding: '0.625rem 0.875rem', fontSize: '0.8125rem', color: '#b91c1c', marginBottom: '1.25rem', fontWeight: 500 }}>
+                  {fpError}
+                </div>
+              )}
+
+              <form onSubmit={handleResetSubmit}>
+                <div style={{ marginBottom: '1rem' }}>
+                  <label style={labelStyle}>Email address</label>
+                  <input
+                    type="email" required
+                    value={fpEmail}
+                    onChange={e => setFpEmail(e.target.value)}
+                    style={inputStyle}
+                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                  />
+                </div>
+
+                <div style={{ marginBottom: '1rem' }}>
+                  <label style={labelStyle}>Reset code</label>
+                  <input
+                    type="text" required autoFocus
+                    value={fpCode}
+                    onChange={e => setFpCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. A3F9C1"
+                    maxLength={6}
+                    style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.15em', textTransform: 'uppercase' }}
+                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                  />
+                  <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Check your email for the 6-character code.</div>
+                </div>
+
+                <div style={{ marginBottom: '1rem' }}>
+                  <label style={labelStyle}>New password</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={fpShowPw ? 'text' : 'password'} required
+                      value={fpPw}
+                      onChange={e => setFpPw(e.target.value)}
+                      placeholder="Min. 8 characters"
+                      style={{ ...inputStyle, paddingRight: '2.5rem' }}
+                      onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                      onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                    />
+                    <button type="button" onClick={() => setFpShowPw(v => !v)} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        {fpShowPw
+                          ? <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></>
+                          : <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>
+                        }
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '1.5rem' }}>
+                  <label style={labelStyle}>Confirm new password</label>
+                  <input
+                    type={fpShowPw ? 'text' : 'password'} required
+                    value={fpPwConfirm}
+                    onChange={e => setFpPwConfirm(e.target.value)}
+                    placeholder="Repeat password"
+                    style={inputStyle}
+                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onBlur={e => (e.target.style.borderColor = '#d1d5db')}
+                  />
+                </div>
+
+                <button
+                  type="submit" disabled={fpLoading}
+                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1d4ed8', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                >
+                  {fpLoading
+                    ? 'Updating...'
+                    : 'Set new password'
+                  }
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </div>
+
+      <style>{`
+        @media (max-width: 768px) { .login-left-panel { display: none !important; } }
+      `}</style>
     </div>
   );
 }

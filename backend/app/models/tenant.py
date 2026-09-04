@@ -1,5 +1,5 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, Text, ForeignKey
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, Text, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.base_class import Base
 
@@ -36,6 +36,7 @@ class Tenant(Base):
     users = relationship("User", back_populates="tenant")
     domains = relationship("TenantDomain", back_populates="tenant", cascade="all, delete-orphan")
     branding = relationship("TenantBranding", back_populates="tenant", uselist=False, cascade="all, delete-orphan")
+    integration_overrides = relationship("TenantIntegrationOverride", back_populates="tenant", cascade="all, delete-orphan")
 
 
 class TenantDomain(Base):
@@ -130,6 +131,25 @@ class GlobalIntegration(Base):
     supported_countries = Column(Text, default="*")
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+
+class TenantIntegrationOverride(Base):
+    __tablename__ = "tenant_integration_overrides"
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
+    provider_code = Column(String, nullable=False, index=True)  # e.g. "fedex"
+    is_enabled = Column(Boolean, default=True)
+    environment = Column(String, default="sandbox")  # sandbox, production
+    credentials_json = Column(Text, default="{}")  # NEVER return raw in API
+    config_json = Column(Text, default="{}")  # non-secret config
+    last_tested_at = Column(DateTime, nullable=True)
+    last_test_success = Column(Boolean, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+    tenant = relationship("Tenant", back_populates="integration_overrides")
+
+    __table_args__ = (UniqueConstraint("tenant_id", "provider_code", name="uq_tenant_integration"),)
 
 
 class GlobalMasterData(Base):

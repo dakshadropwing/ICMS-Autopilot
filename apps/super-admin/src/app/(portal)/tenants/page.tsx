@@ -1,0 +1,462 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Building2, Plus, Search, KeyRound, X, Loader2
+} from 'lucide-react';
+import { superadminApi, TenantInfo, SaaSPlan } from '@/lib/api';
+import { ErrorState, EmptyState, SkeletonTable, PageHeader } from '@/components/ui';
+
+function statusBadge(s: string) {
+  const map: Record<string, string> = {
+    active: 'badge badge-success',
+    trial: 'badge badge-warning',
+    expired: 'badge badge-error',
+    suspended: 'badge badge-error',
+  };
+  return map[s] ?? 'badge badge-neutral';
+}
+
+export default function TenantsPage() {
+  const [tenants, setTenants] = useState<TenantInfo[]>([]);
+  const [plans, setPlans] = useState<SaaSPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [showWizard, setShowWizard] = useState(false);
+  const [wizardStep, setWizardStep] = useState(1);
+  const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const [form, setForm] = useState({
+    company_name: '',
+    slug: '',
+    legal_name: '',
+    email: '',
+    phone: '',
+    address: '',
+    city: '',
+    state: '',
+    country: 'India',
+    gst_number: '',
+    admin_name: '',
+    admin_email: '',
+    admin_password: '',
+    admin_phone: '',
+    plan_id: 1,
+    subscription_duration_months: 1,
+    custom_monthly_price: 0,
+    initial_features: ['crm', 'operations', 'tracking', 'invoices', 'reports'] as string[],
+  });
+
+  const loadData = () => {
+    setLoading(true);
+    setLoadError('');
+    Promise.all([
+      superadminApi.listTenants(statusFilter === 'all' ? undefined : statusFilter),
+      superadminApi.listPlans(),
+    ]).then(([tData, pData]) => {
+      setTenants(tData);
+      setPlans(pData);
+      if (pData.length > 0 && !form.plan_id) {
+        setForm(prev => ({ ...prev, plan_id: pData[0].id, custom_monthly_price: pData[0].price_monthly }));
+      }
+    }).catch((e: { message?: string }) => setLoadError(e.message || 'Failed to load tenants'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { loadData(); }, [statusFilter]);
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 30);
+    setForm(prev => ({ ...prev, company_name: val, slug }));
+  };
+
+  const handleCreateTenant = async () => {
+    setSubmitting(true);
+    try {
+      await superadminApi.createTenant(form);
+      setShowWizard(false);
+      setWizardStep(1);
+      loadData();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Tenant onboarding failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleFeature = (fkey: string) => {
+    setForm(prev => ({
+      ...prev,
+      initial_features: prev.initial_features.includes(fkey)
+        ? prev.initial_features.filter(k => k !== fkey)
+        : [...prev.initial_features, fkey],
+    }));
+  };
+
+  const handleImpersonate = async (tenantId: number) => {
+    if (!confirm('Start impersonation session for this tenant?')) return;
+    try {
+      const res = await superadminApi.impersonateTenant(tenantId);
+      // Redirect to admin app using the env-configured URL (falls back to same-origin /admin)
+      const adminBase = process.env.NEXT_PUBLIC_ADMIN_APP_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3001` : 'http://localhost:3001');
+      window.location.href = `${adminBase}?imp=${res.exchange_code}`;
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Impersonation failed');
+    }
+  };
+
+  const filteredTenants = tenants.filter(t => {
+    const q = search.toLowerCase();
+    return t.company_name.toLowerCase().includes(q) ||
+      t.slug.toLowerCase().includes(q) ||
+      (t.email && t.email.toLowerCase().includes(q));
+  });
+
+  const selectedPlan = plans.find(p => p.id === Number(form.plan_id));
+  const effectiveMonthly = form.custom_monthly_price > 0 ? form.custom_monthly_price : (selectedPlan?.price_monthly ?? 0);
+  const totalAmount = effectiveMonthly * (form.subscription_duration_months || 1);
+
+  const inputCls = 'input';
+  const labelCls = 'block text-xs font-semibold mb-1.5';
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Tenants"
+        subtitle="Client organizations, SaaS provisioning and subscription renewals"
+        actions={
+          <button
+            onClick={() => { setShowWizard(true); setWizardStep(1); }}
+            className="btn btn-primary"
+          >
+            <Plus size={14} />New Tenant
+          </button>
+        }
+      />
+
+      {/* Filters */}
+      <div className="panel p-3" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 200 }}>
+          <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-4)' }} />
+          <input
+            type="text"
+            placeholder="Search organizations or slug…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className={inputCls}
+            style={{ paddingLeft: 32 }}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {['all', 'active', 'trial', 'expired', 'suspended'].map(st => (
+            <button
+              key={st}
+              onClick={() => setStatusFilter(st)}
+              className={statusFilter === st ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+              style={{ textTransform: 'capitalize' }}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loadError && !loading && <ErrorState compact message={loadError} onRetry={loadData} />}
+
+      {loading ? <SkeletonTable rows={6} /> : (
+        <div className="panel overflow-hidden">
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Organization</th>
+                  <th>Plan</th>
+                  <th>Subscription End</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'center' }}>Shipments</th>
+                  <th style={{ textAlign: 'center' }}>Users</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTenants.length === 0 ? (
+                  <tr>
+                    <td colSpan={7}>
+                      <EmptyState
+                        icon={Building2}
+                        title="No tenants found"
+                        description="Provision the first tenant to get started."
+                        action={
+                          <button onClick={() => { setShowWizard(true); setWizardStep(1); }} className="btn btn-primary btn-sm">
+                            <Plus size={12} />New Tenant
+                          </button>
+                        }
+                      />
+                    </td>
+                  </tr>
+                ) : filteredTenants.map(t => (
+                  <tr key={t.id}>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-1)' }}>{t.company_name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{t.slug} · {t.email || 'No email'}</div>
+                    </td>
+                    <td>
+                      <span className="badge badge-neutral">{t.plan_name || 'Standard'}</span>
+                    </td>
+                    <td>
+                      {t.subscription_ends_at ? (
+                        <div>
+                          <div style={{ fontWeight: 500 }}>{new Date(t.subscription_ends_at).toLocaleDateString()}</div>
+                          {t.is_expired
+                            ? <span style={{ fontSize: 11, color: 'var(--error-text)' }}>Expired</span>
+                            : <span style={{ fontSize: 11, color: 'var(--warning-text)' }}>{t.days_until_expiration}d remaining</span>
+                          }
+                        </div>
+                      ) : <span style={{ color: 'var(--text-4)' }}>Continuous</span>}
+                    </td>
+                    <td><span className={statusBadge(t.status)}>{t.status}</span></td>
+                    <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{t.shipments_count}</td>
+                    <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{t.users_count}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+                        <button
+                          onClick={() => handleImpersonate(t.id)}
+                          className="btn btn-secondary btn-sm"
+                          title="Impersonate Tenant Admin"
+                          style={{ padding: '4px 8px' }}
+                        >
+                          <KeyRound size={13} />
+                        </button>
+                        <Link href={`/tenants/${t.id}`} className="btn btn-secondary btn-sm">
+                          Manage
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 4-Step Wizard Modal */}
+      {showWizard && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="panel p-6 w-full max-w-2xl shadow-xl" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 16, marginBottom: 20 }}>
+              <div>
+                <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>Tenant Onboarding Wizard</h2>
+                <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>Step {wizardStep} of 4</p>
+              </div>
+              <button onClick={() => setShowWizard(false)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+            </div>
+
+            {/* Step indicator */}
+            <div style={{ display: 'flex', gap: 4, marginBottom: 20 }}>
+              {[1,2,3,4].map(s => (
+                <div key={s} style={{
+                  flex: 1, height: 3, borderRadius: 2,
+                  background: s <= wizardStep ? 'var(--btn-primary-bg)' : 'var(--border)',
+                  transition: 'background 200ms ease',
+                }} />
+              ))}
+            </div>
+
+            {/* Step 1 */}
+            {wizardStep === 1 && (
+              <div className="space-y-4">
+                <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 12 }}>1. Company Profile</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>Company Name *</label>
+                    <input className={inputCls} type="text" placeholder="e.g. Apex Express Cargo" value={form.company_name} onChange={handleNameChange} required />
+                  </div>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>Tenant Slug *</label>
+                    <input className={inputCls} type="text" value={form.slug} onChange={e => setForm(p => ({ ...p, slug: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                  </div>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>Official Email *</label>
+                    <input className={inputCls} type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>Phone Number</label>
+                    <input className={inputCls} type="text" value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} />
+                  </div>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>City</label>
+                    <input className={inputCls} type="text" value={form.city} onChange={e => setForm(p => ({ ...p, city: e.target.value }))} />
+                  </div>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>GSTIN / Tax ID</label>
+                    <input className={inputCls} type="text" value={form.gst_number} onChange={e => setForm(p => ({ ...p, gst_number: e.target.value }))} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2 */}
+            {wizardStep === 2 && (
+              <div className="space-y-4">
+                <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 12 }}>2. Primary Administrator Account</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Full Name *</label>
+                    <input className={inputCls} type="text" value={form.admin_name} onChange={e => setForm(p => ({ ...p, admin_name: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Login Email *</label>
+                    <input className={inputCls} type="email" value={form.admin_email} onChange={e => setForm(p => ({ ...p, admin_email: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Password *</label>
+                    <input className={inputCls} type="password" placeholder="Minimum 8 characters" value={form.admin_password} onChange={e => setForm(p => ({ ...p, admin_password: e.target.value }))} required />
+                  </div>
+                  <div>
+                    <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Phone</label>
+                    <input className={inputCls} type="text" value={form.admin_phone} onChange={e => setForm(p => ({ ...p, admin_phone: e.target.value }))} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3 */}
+            {wizardStep === 3 && (
+              <div className="space-y-5">
+                <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>3. SaaS Plan & Features</h3>
+
+                <div style={{ display: 'grid', gridTemplateColumns: `repeat(${plans.length}, 1fr)`, gap: 10 }}>
+                  {plans.map(p => (
+                    <div
+                      key={p.id}
+                      onClick={() => setForm(prev => ({ ...prev, plan_id: p.id, custom_monthly_price: p.price_monthly }))}
+                      style={{
+                        padding: '12px', borderRadius: 8, cursor: 'pointer',
+                        border: `2px solid ${Number(form.plan_id) === p.id ? 'var(--btn-primary-bg)' : 'var(--border)'}`,
+                        background: Number(form.plan_id) === p.id ? 'var(--surface-subtle)' : 'var(--surface)',
+                        transition: 'all 120ms ease',
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{p.name}</div>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)', margin: '4px 0' }}>₹{p.price_monthly}<span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-3)' }}>/mo</span></div>
+                      <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{p.max_shipments_per_month} shipments/mo</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <label className={labelCls} style={{ color: 'var(--text-2)' }}>Subscription Duration</label>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {[1, 2, 3, 6, 12].map(m => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setForm(p => ({ ...p, subscription_duration_months: m }))}
+                        className={form.subscription_duration_months === m ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+                      >
+                        {m} {m === 1 ? 'Month' : 'Months'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className={labelCls} style={{ color: 'var(--text-2)' }}>Module Entitlements</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                    {[
+                      { key: 'crm',        label: 'CRM & Sales' },
+                      { key: 'operations', label: 'Operations' },
+                      { key: 'tracking',   label: 'Live Tracking' },
+                      { key: 'invoices',   label: 'Invoices & Billing' },
+                      { key: 'reports',    label: 'Analytics' },
+                      { key: 'ai_agent',   label: 'AI Assistant' },
+                    ].map(f => (
+                      <label key={f.key} style={{
+                        display: 'flex', alignItems: 'center', gap: 8,
+                        padding: '8px 10px', borderRadius: 6, cursor: 'pointer',
+                        border: '1px solid var(--border)', background: 'var(--surface)',
+                        fontSize: 12, color: 'var(--text-2)',
+                      }}>
+                        <input
+                          type="checkbox"
+                          checked={form.initial_features.includes(f.key)}
+                          onChange={() => handleToggleFeature(f.key)}
+                        />
+                        {f.label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 4 */}
+            {wizardStep === 4 && (
+              <div className="space-y-4">
+                <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>4. Review & Provision</h3>
+                <div className="panel p-4 space-y-2" style={{ fontSize: 13 }}>
+                  {[
+                    ['Company', form.company_name],
+                    ['Slug', form.slug],
+                    ['Admin', `${form.admin_name} (${form.admin_email})`],
+                    ['Plan', `${selectedPlan?.name} (₹${effectiveMonthly}/mo)`],
+                    ['Duration', `${form.subscription_duration_months} months`],
+                  ].map(([k, v]) => (
+                    <div key={k} style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
+                      <span style={{ color: 'var(--text-3)' }}>{k}</span>
+                      <span style={{ fontWeight: 500, color: 'var(--text-1)' }}>{v}</span>
+                    </div>
+                  ))}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 4 }}>
+                    <span style={{ color: 'var(--text-2)', fontWeight: 600 }}>Total Initial Amount</span>
+                    <span style={{ fontWeight: 700, color: 'var(--success-text)', fontSize: 15 }}>₹{totalAmount.toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+                <div className="rounded-md px-4 py-3 text-sm" style={{ background: 'var(--info-bg)', border: '1px solid var(--info-border)', color: 'var(--info-text)' }}>
+                  Account will be auto-locked after {form.subscription_duration_months} months if renewal is not completed (3-day grace period applies).
+                </div>
+              </div>
+            )}
+
+            {/* Footer */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 16, marginTop: 20 }}>
+              <button
+                type="button"
+                onClick={() => setWizardStep(p => Math.max(1, p - 1))}
+                disabled={wizardStep === 1}
+                className="btn btn-secondary"
+              >
+                Back
+              </button>
+              {wizardStep < 4 ? (
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(p => Math.min(4, p + 1))}
+                  className="btn btn-primary"
+                >
+                  Continue →
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleCreateTenant}
+                  disabled={submitting}
+                  className="btn btn-primary"
+                >
+                  {submitting && <Loader2 size={13} className="animate-spin" />}
+                  {submitting ? 'Provisioning…' : 'Provision Tenant'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

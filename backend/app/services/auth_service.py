@@ -135,6 +135,21 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
             detail="Email already registered",
         )
 
+    # Normalise the phone the same way phone-OTP login does, so a registered
+    # number is reliably found at sign-in, and enforce phone uniqueness so the
+    # same mobile number can never back two accounts.
+    clean_phone = None
+    if req.phone:
+        from app.services.otp_service import _normalize_phone
+        clean_phone = _normalize_phone(req.phone) or None
+        if clean_phone:
+            phone_taken = db.query(User).filter(User.phone == clean_phone).first()
+            if phone_taken:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="This mobile number is already registered. Please sign in instead.",
+                )
+
     # No tenant context (mobile app / direct API) → fall back to the default
     # tenant so the customer is not locked out of tenant-scoped routes.
     resolved_tenant_id = request_tenant_id or ensure_default_tenant(db)
@@ -144,7 +159,7 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
         email=email,
         hashed_password=hashed,
         full_name=req.full_name,
-        phone=req.phone,
+        phone=clean_phone,
         role="customer",
         is_active=True,
         is_verified=False,
@@ -179,8 +194,8 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
     """
     email = req.email.lower().strip()
 
-    # 1. Lockout check
-    locked, wait_seconds = _is_locked(email)
+    # 1. Lockout check (skipped in development to avoid blocking local logins)
+    locked, wait_seconds = (False, 0) if settings.ENV == "development" else _is_locked(email)
     if locked:
         logger.warning(
             "LOGIN_BLOCKED email=%s ip=%s wait_seconds=%d",

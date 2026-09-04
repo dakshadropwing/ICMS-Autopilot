@@ -1,0 +1,28 @@
+/**
+ * @uniex/api-client
+ *
+ * Comprehensive type-safe API client for UNiEx backend.
+ *
+ * This is the main export file. All API methods and types are re-exported here
+ * for easy importing across all frontend applications.
+ */
+// Core API utilities and configuration
+export { getApiBaseUrl, BASE_URL, isDevelopmentEnvironment, request } from './core';
+// API namespaces and methods
+export { authApi, usersApi } from './auth';
+export { pricingApi } from './pricing';
+export { shipmentsApi, trackingApi, addressesApi, adminApi, operationsApi, fieldApi, } from './shipments';
+export { paymentsApi } from './payments';
+export { documentsApi } from './documents';
+export { kycApi } from './kyc';
+export { supportApi } from './support';
+export { couponsApi } from './coupons';
+export { pricingAdminApi } from './pricing-admin';
+export { crmApi } from './crm';
+export { superadminApi, notificationsApi } from './superadmin';
+export { carrierApi } from './carriers';
+export { walletApi } from './wallet';
+export { incentivesApi } from './incentives';
+// Constants
+export { NDR_REASONS, NDR_ACTIONS } from './field';
+//# sourceMappingURL=index.js.map

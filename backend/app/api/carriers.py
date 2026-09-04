@@ -190,9 +190,9 @@ def create_carrier_shipment(
             if registered_code.lower() == courier_str:
                 carrier_code = registered_code
                 break
-        # Final fallback: use DHL if nothing matches
+        # Final fallback: use Shiprocket (covers DHL, FedEx, Aramex, Blue Dart, etc.)
         if not carrier_code:
-            carrier_code = "dhl"
+            carrier_code = "shiprocket"
 
     adapter = carrier_registry.get(carrier_code)
     if not adapter:
@@ -252,10 +252,15 @@ def create_carrier_shipment(
         idempotency_key=idemp_key,
     )
 
+    # Use registry fallback: try direct carrier first, Shiprocket if direct fails
     try:
-        resp = adapter.create_shipment(req)
+        resp = carrier_registry.create_shipment_with_fallback(
+            carrier_code=carrier_code,
+            request=req,
+            fallback_to_shiprocket=True,
+        )
     except Exception as exc:
-        logger.error(f"Carrier API exception for {carrier_code}: {exc}")
+        logger.error("Carrier API exception for %s: %s", carrier_code, exc)
         raise HTTPException(
             status_code=502,
             detail=f"Carrier integration error ({adapter.display_name}): {exc}",
@@ -266,6 +271,9 @@ def create_carrier_shipment(
             status_code=400,
             detail=f"Carrier rejected shipment creation: {resp.error_message}",
         )
+
+    # Update carrier_code to reflect which carrier actually booked it (may differ after fallback)
+    carrier_code = resp.carrier_code
 
     cs = CarrierShipment(
         shipment_id=shipment.id,

@@ -1,0 +1,26 @@
+/**
+ * @uniex/api-client
+ *
+ * Comprehensive type-safe API client for UNiEx backend.
+ *
+ * This is the main export file. All API methods and types are re-exported here
+ * for easy importing across all frontend applications.
+ */
+export { getApiBaseUrl, BASE_URL, isDevelopmentEnvironment, request } from './core';
+export { authApi, usersApi } from './auth';
+export { pricingApi } from './pricing';
+export { shipmentsApi, trackingApi, addressesApi, adminApi, operationsApi, fieldApi, } from './shipments';
+export { paymentsApi } from './payments';
+export { documentsApi } from './documents';
+export { kycApi } from './kyc';
+export { supportApi } from './support';
+export { couponsApi } from './coupons';
+export { pricingAdminApi } from './pricing-admin';
+export { crmApi } from './crm';
+export { superadminApi, notificationsApi } from './superadmin';
+export { carrierApi } from './carriers';
+export { walletApi } from './wallet';
+export { incentivesApi } from './incentives';
+export type { TokenResponse, RegisterPayload, LoginPayload, ProfileUpdate, UserOut, UserOut as UserInfo, PricingRequest, CourierOption, PricingResponse, ShipmentCreate, TrackingEvent, ShipmentOut, ShipmentAdminOut, SavedAddress, AddressOut, SavedAddressCreate, AddressCreate, StatusUpdate, TrackingEventCreate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, CreateOrderResponse, VerifyPaymentPayload, KYCDoc, SupportTicket, CouponValidateRequest, CouponValidateResponse, Coupon, CouponCreate, PricingConfig, RunSheetLeg, RunSheetJob, RunSheet, FieldSummary, PodPayload, PodOut, NdrReason, NdrAction, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, CashOtpPayload, CashTxnOut, CompletePickupOut, RetryNotificationOut, FieldStatusUpdate, CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation, CRMDashboardStats, Customer360Data, TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, OperatorOut, BillingSubscriptionRow, BillingSummaryOut, CarrierCapabilities, CarrierRegistryItem, CarrierQuoteOption, CarrierEligibleOptionsResponse, CarrierAllocateResponse, CarrierCreateShipmentResponse, CarrierLabelResponse, CarrierTrackingSyncResponse, CarrierHealthResponse, CarrierTrackingTelemetry, CarrierShipmentTrackingStatus, WalletTransaction, WalletSummary, StaffIncentiveItem, StaffIncentiveSummary, TenantIntegrationOverride, } from './types';
+export { NDR_REASONS, NDR_ACTIONS } from './field';
+//# sourceMappingURL=index.d.ts.map

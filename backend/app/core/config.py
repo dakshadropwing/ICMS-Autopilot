@@ -170,6 +170,24 @@ class Settings(BaseSettings):
     TWOFACTOR_API_KEY: str = ""
     TWOFACTOR_SENDER_ID: str = "UNIEX"
 
+    # --- Carrier API credentials (optional — rate-card mode used if absent) ---
+    DHL_API_KEY: str = ""
+    DHL_API_SECRET: str = ""
+    FEDEX_API_KEY: str = ""
+    FEDEX_SECRET_KEY: str = ""
+    ARAMEX_USERNAME: str = ""
+    ARAMEX_PASSWORD: str = ""
+    ARAMEX_ACCOUNT_NUMBER: str = ""
+    ARAMEX_ACCOUNT_PIN: str = ""
+    UPS_CLIENT_ID: str = ""
+    UPS_CLIENT_SECRET: str = ""
+    # Shiprocket (email+password auth — token auto-refreshed every 24 h)
+    SHIPROCKET_EMAIL: str = ""
+    SHIPROCKET_PASSWORD: str = ""
+    # Skynet
+    SKYNET_EMAIL: str = ""
+    SKYNET_PASSWORD: str = ""
+
     # --- Carrier webhooks ---
     # JSON map of carrier code -> shared secret, e.g.
     #   CARRIER_WEBHOOK_SECRETS='{"fedex":"s1","dhl":"s2"}'

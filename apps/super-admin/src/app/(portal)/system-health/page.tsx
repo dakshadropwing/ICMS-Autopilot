@@ -1,0 +1,153 @@
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import { superadminApi, SystemHealthData } from '@/lib/api';
+import { Activity, Server, Database, RefreshCw, CheckCircle2, AlertCircle, Cpu, XCircle, Loader2 } from 'lucide-react';
+import { PageHeader, ErrorState } from '@/components/ui';
+
+function statusBadge(status: string) {
+  const ok = status === 'healthy' || status === 'ok' || status === 'configured';
+  const degraded = status === 'degraded' || status === 'partial';
+  if (ok) return 'badge badge-success';
+  if (degraded) return 'badge badge-warning';
+  return 'badge badge-error';
+}
+
+function StatusDot({ status }: { status: string }) {
+  const ok = status === 'healthy' || status === 'ok' || status === 'configured';
+  const degraded = status === 'degraded' || status === 'partial';
+  const color = ok ? 'var(--success-text)' : degraded ? 'var(--warning-text)' : 'var(--error-text)';
+  return <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }} />;
+}
+
+export default function SystemHealthPage() {
+  const [health, setHealth] = useState<SystemHealthData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
+
+  const loadHealth = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const data = await superadminApi.getSystemHealth();
+      setHealth(data);
+      setLastRefreshed(new Date());
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to fetch system health');
+      setHealth(null);
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    loadHealth();
+    const interval = setInterval(loadHealth, 60_000);
+    return () => clearInterval(interval);
+  }, [loadHealth]);
+
+  const isHealthy = health?.overall_status === 'healthy' || health?.overall_status === 'ok';
+  const isDegraded = health?.overall_status === 'degraded';
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="System Health"
+        subtitle={`Real-time platform telemetry — auto-refreshes every 60s${lastRefreshed ? ` · Last: ${lastRefreshed.toLocaleTimeString()}` : ''}`}
+        actions={
+          <button onClick={loadHealth} className="btn btn-secondary">
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh
+          </button>
+        }
+      />
+
+      {error && <ErrorState compact message={error} onRetry={loadHealth} />}
+
+      {loading && !health ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '60px 0' }}>
+          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-4)' }} />
+          <span style={{ fontSize: 13, color: 'var(--text-3)' }}>Polling platform telemetry…</span>
+        </div>
+      ) : health ? (
+        <div className="space-y-5">
+          {/* Overall status */}
+          <div className="panel p-5" style={{
+            background: isHealthy ? 'var(--success-bg)' : isDegraded ? 'var(--warning-bg)' : 'var(--error-bg)',
+            borderColor: isHealthy ? 'var(--success-border)' : isDegraded ? 'var(--warning-border)' : 'var(--error-border)',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{
+                width: 42, height: 42, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: isHealthy ? 'var(--success-text)' : isDegraded ? 'var(--warning-text)' : 'var(--error-text)',
+              }}>
+                {isHealthy ? <CheckCircle2 size={24} /> : isDegraded ? <AlertCircle size={24} /> : <XCircle size={24} />}
+              </div>
+              <div>
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>
+                  {isHealthy ? 'All Systems Operational' : isDegraded ? 'Platform Partially Degraded' : 'Platform Issues Detected'}
+                </h3>
+                <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
+                  Verified at {new Date(health.timestamp).toLocaleTimeString()}
+                </p>
+              </div>
+            </div>
+            <span className={statusBadge(health.overall_status)}>{health.overall_status}</span>
+          </div>
+
+          {/* Core Infrastructure */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+            {[
+              { label: 'Database', icon: Database, status: health.database.status, detail: health.database.type, extra: health.database.pool ? `Pool: ${health.database.pool}` : '' },
+              { label: 'API Server', icon: Server, status: health.api_server.status, detail: health.api_server.framework, extra: health.api_server.version ? `v${health.api_server.version}` : '' },
+              { label: 'Memory', icon: Cpu, status: health.memory_usage_mb > 512 ? 'degraded' : 'healthy', detail: `${health.memory_usage_mb} MB RSS`, extra: health.memory_usage_mb > 512 ? 'High usage' : 'Normal' },
+            ].map(({ label, icon: Icon, status, detail, extra }) => (
+              <div key={label} className="panel p-4 space-y-3">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+                  <Icon size={15} style={{ color: 'var(--text-4)' }} />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <StatusDot status={status} />
+                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', textTransform: 'capitalize' }}>{status}</span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{detail}</div>
+                {extra && <div style={{ fontSize: 11, color: 'var(--text-4)', fontFamily: 'monospace' }}>{extra}</div>}
+              </div>
+            ))}
+          </div>
+
+          {/* Integration health */}
+          {health.integrations.length > 0 && (
+            <div className="panel overflow-hidden">
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Integration Health</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 1, padding: 12 }}>
+                {health.integrations.map((item, idx) => (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', margin: 2 }}>
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{item.provider}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase', marginTop: 1 }}>{item.category}</div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <StatusDot status={item.status} />
+                      <span style={{ fontSize: 10, color: 'var(--text-3)', textTransform: 'capitalize' }}>{item.status}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!isHealthy && (
+            <div className="panel p-4" style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <AlertCircle size={14} style={{ color: 'var(--warning-text)', flexShrink: 0, marginTop: 1 }} />
+              <p style={{ fontSize: 12, color: 'var(--warning-text)' }}>
+                <strong>Platform degradation detected.</strong> Review the components above and notify on-call engineer if degradation persists beyond 5 minutes.
+              </p>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
