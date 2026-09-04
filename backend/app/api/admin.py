@@ -124,11 +124,14 @@ class AssignPickupBody(object):
 from pydantic import BaseModel as _BaseModel
 
 
+from typing import List, Optional, Union
+
+
 class AssignPickupIn(BaseModel):
     rider_id: Optional[int] = None
     executive_name: Optional[str] = None
     notes: Optional[str] = None
-    pickup_date: Optional[datetime.date] = None
+    pickup_date: Optional[Union[datetime.date, str]] = None
     slot: Optional[str] = None
 
 
@@ -182,7 +185,10 @@ def assign_pickup(
 
     shipment.status = "pickup_assigned"
     if body.pickup_date:
-        shipment.pickup_date = body.pickup_date.strftime("%Y-%m-%d")
+        if isinstance(body.pickup_date, datetime.date):
+            shipment.pickup_date = body.pickup_date.strftime("%Y-%m-%d")
+        elif isinstance(body.pickup_date, str) and body.pickup_date.strip():
+            shipment.pickup_date = body.pickup_date.strip()
     if body.slot:
         shipment.pickup_slot = body.slot
 

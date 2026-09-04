@@ -46,6 +46,9 @@ import {
   CheckSquare,
   BarChart2,
   Sparkles,
+  Download,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import CreateBookingSection from './components/CreateBookingSection';
 import OpsConsoleSection from './components/OpsConsoleSection';
@@ -999,19 +1002,28 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQ, setSearchQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
-  const endpoint = userRole === 'superadmin' ? '/api/admin/shipments' : '/api/operations/shipments';
+  const endpoint = userRole === 'superadmin' ? '/api/admin/shipments?limit=500' : '/api/operations/shipments?limit=200';
 
   const load = useCallback(() => {
     setLoading(true); setError('');
-    const url = statusFilter ? `${endpoint}?status=${statusFilter}` : endpoint;
+    const base = endpoint.includes('?') ? endpoint : `${endpoint}?`;
+    const url = statusFilter ? `${base}&status=${statusFilter}` : base;
     apiFetch<AdminShipment[]>(url)
-      .then(setShipments)
+      .then((data) => {
+        setShipments(data || []);
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [endpoint, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, searchQ, pageSize]);
 
   const filtered = shipments.filter((s) => {
     const matchesStatus = !statusFilter || s.status === statusFilter ||
@@ -1023,75 +1035,181 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       (s.user_email ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
       (s.receiver_country ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
       (s.sender_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
-      (s.receiver_name ?? '').toLowerCase().includes(searchQ.toLowerCase());
+      (s.receiver_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
+      (s.awb_number ?? '').toLowerCase().includes(searchQ.toLowerCase());
 
     return matchesStatus && matchesSearch;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const startIndex = (page - 1) * pageSize;
+  const paginatedShipments = filtered.slice(startIndex, startIndex + pageSize);
+
+  const handleExportCSV = () => {
+    if (filtered.length === 0) {
+      alert('No shipment data to export.');
+      return;
+    }
+    const headers = ['Booking Number', 'AWB Number', 'Status', 'Sender', 'Sender City', 'Receiver', 'Destination Country', 'Courier', 'Weight (kg)', 'Total Price (INR)', 'Created Date'];
+    const rows = filtered.map(s => [
+      `"${s.booking_number}"`,
+      `"${s.awb_number || ''}"`,
+      `"${s.status}"`,
+      `"${(s.sender_name || '').replace(/"/g, '""')}"`,
+      `"${(s.sender_city || '').replace(/"/g, '""')}"`,
+      `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
+      `"${(s.receiver_country || '').replace(/"/g, '""')}"`,
+      `"${(s.courier_name || '').replace(/"/g, '""')}"`,
+      s.actual_weight || 0,
+      s.total_price || 0,
+      `"${s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : ''}"`
+    ]);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `uniex_shipments_export_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
-    <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-end mb-5 gap-3">
+    <div className="space-y-4">
+      {/* Filters Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-xl font-bold text-[#171A17]">Shipments Directory</h2>
+          <span className="bg-emerald-100 text-[#2C6E35] text-xs px-2.5 py-0.5 rounded-full font-bold">
+            {filtered.length} total
+          </span>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
-          <input type="text" value={searchQ} onChange={(e) => setSearchQ(e.target.value)}
-            placeholder="Search booking, email…"
-            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 w-48" />
+          <input 
+            type="text" 
+            value={searchQ} 
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="Search booking, AWB, customer, city…"
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 w-64 bg-white" 
+          />
           <div className="relative">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
+            <select 
+              value={statusFilter} 
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+            >
               <option value="">All statuses</option>
               {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
             </select>
             <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
-          <button onClick={load} className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><span>Refresh</span>
+
+          <button 
+            onClick={handleExportCSV}
+            title="Export CSV"
+            className="flex items-center space-x-1.5 border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 px-3 py-2 rounded-lg text-sm font-semibold transition-colors"
+          >
+            <Download size={14} />
+            <span>Export CSV</span>
+          </button>
+
+          <button 
+            onClick={load} 
+            className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center space-x-2 mb-4">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center space-x-2">
           <AlertCircle size={16} /><span>{error}</span>
         </div>
       )}
 
-      <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
+      {/* Main Table */}
+      <div className="bg-white rounded-[1.5rem] border border-[#E1E6E1] shadow-[0_4px_20px_rgb(0,0,0,0.04)] overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
+          <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[#2C6E35] animate-spin" /></div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 text-gray-400">
-            <Package size={36} className="mb-3 text-gray-300" />
-            <p className="font-medium">No shipments found</p>
+          <div className="flex flex-col items-center justify-center h-56 text-gray-400">
+            <Package size={40} className="mb-3 text-gray-300" />
+            <p className="font-semibold text-gray-600">No shipments match your criteria</p>
+            <p className="text-xs text-gray-400 mt-1">Try modifying your search or status filter</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
-                  <th className="px-4 py-3 text-left font-semibold">Booking #</th>
-                  <th className="px-4 py-3 text-left font-semibold">Customer</th>
-                  <th className="px-4 py-3 text-left font-semibold">Route</th>
-                  <th className="px-4 py-3 text-left font-semibold">Courier</th>
-                  <th className="px-4 py-3 text-left font-semibold">Weight</th>
-                  <th className="px-4 py-3 text-left font-semibold">AWB</th>
-                  <th className="px-4 py-3 text-left font-semibold">Date</th>
-                  <th className="px-4 py-3 text-left font-semibold">Total</th>
-                  <th className="px-4 py-3 text-left font-semibold">Status</th>
-                  <th className="px-4 py-3 text-left font-semibold">Actions</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Booking #</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Customer</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Route</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Courier</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Weight</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">AWB</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Date</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Total</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Status</th>
+                  <th className="px-4 py-3.5 text-left font-semibold">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
-                {filtered.map((s) => <ShipmentRow key={s.id} shipment={s} onRefresh={load} />)}
+              <tbody className="divide-y divide-gray-100">
+                {paginatedShipments.map((s) => <ShipmentRow key={s.id} shipment={s} onRefresh={load} />)}
               </tbody>
             </table>
           </div>
         )}
+
+        {/* Pagination Footer */}
+        {!loading && filtered.length > 0 && (
+          <div className="px-6 py-4 bg-gray-50/70 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3 text-xs text-gray-600 font-medium">
+              <span>
+                Showing <b>{startIndex + 1}</b> to <b>{Math.min(startIndex + pageSize, filtered.length)}</b> of <b>{filtered.length}</b> shipments
+              </span>
+              <div className="flex items-center gap-1.5 ml-2">
+                <span className="text-gray-400">Rows per page:</span>
+                <select 
+                  value={pageSize} 
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                  className="bg-white border border-gray-200 rounded px-2 py-1 text-xs font-semibold text-gray-700 focus:outline-none"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 transition-all"
+              >
+                <ChevronLeft size={14} /> Previous
+              </button>
+
+              <span className="px-3 py-1 text-xs font-bold text-gray-700 bg-white border border-gray-200 rounded-lg">
+                Page {page} of {totalPages}
+              </span>
+
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 transition-all"
+              >
+                Next <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-      {!loading && filtered.length > 0 && (
-        <p className="text-xs text-gray-400 mt-2 text-right">
-          Showing {filtered.length} of {shipments.length} shipments
-        </p>
-      )}
     </div>
   );
 }

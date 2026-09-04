@@ -5,7 +5,7 @@ import { crmApi, CRMLead, CRMActivity } from '@/lib/api';
 import {
   Users, Search, Plus, Filter, ArrowUpRight, Phone, Mail,
   Building, Calendar, Clock, RefreshCw, CheckCircle2, UserCheck,
-  Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award
+  Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award, Package
 } from 'lucide-react';
 
 interface LeadsSectionProps {
@@ -380,6 +380,21 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
 
             {/* Quick Actions inside Drawer */}
             <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                onClick={() => {
+                  const query = new URLSearchParams({
+                    sender_name: selectedLead.full_name || '',
+                    sender_phone: selectedLead.phone || '',
+                    sender_email: selectedLead.email || '',
+                    receiver_country: selectedLead.preferred_destination_countries ? selectedLead.preferred_destination_countries.split(',')[0].trim() : 'United Kingdom',
+                  });
+                  window.location.href = `/booking?${query.toString()}`;
+                }}
+                className="px-4 py-2 bg-[#2C6E35] text-white rounded-xl text-xs font-bold hover:bg-[#1f5026] transition-colors flex items-center space-x-1.5 shadow-sm"
+              >
+                <Package size={14} />
+                <span>Create Booking</span>
+              </button>
               <button
                 onClick={() => {
                   onOpenCreateQuote?.(selectedLead);

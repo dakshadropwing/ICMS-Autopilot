@@ -1,19 +1,48 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/api';
 import { Loader2, ArrowRight, CheckCircle, Package, ChevronRight } from 'lucide-react';
 
-export default function CreateBookingSection() {
+const CARGO_CATEGORIES = [
+  { value: 'documents', label: 'Documents & Printed Papers' },
+  { value: 'parcel', label: 'Commercial Sample / Non-Document Parcel' },
+  { value: 'food', label: 'Homemade Food Items & Sweets (FDA Compliant)' },
+  { value: 'medicines', label: 'Prescription Medicines (Form 12B / Doctor Rx)' },
+  { value: 'electronics', label: 'Electronics & Batteries (IATA UN3480 DGR)' },
+  { value: 'cosmetics', label: 'Cosmetics, Powders & Liquids (MSDS)' },
+  { value: 'garments', label: 'Readymade Garments & Textiles' },
+  { value: 'excess_baggage', label: 'Personal Effects & Excess Baggage' },
+];
+
+function CreateBookingInner() {
+  const searchParams = useSearchParams();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [calculating, setCalculating] = useState(false);
   
   const [validationError, setValidationError] = useState('');
   const [formData, setFormData] = useState({
-    sender_name: '', sender_phone: '', sender_email: '', sender_address: '', sender_city: '', sender_pincode: '', sender_state: '',
-    receiver_name: '', receiver_phone: '', receiver_address: '', receiver_city: '', receiver_state: '', receiver_pincode: '', receiver_country: 'United Kingdom',
-    actual_weight: '1', length: '', width: '', height: '', category: 'documents',
+    sender_name: searchParams.get('sender_name') || searchParams.get('name') || '',
+    sender_phone: searchParams.get('sender_phone') || searchParams.get('phone') || '',
+    sender_email: searchParams.get('sender_email') || searchParams.get('email') || '',
+    sender_address: searchParams.get('sender_address') || '',
+    sender_city: searchParams.get('sender_city') || '',
+    sender_pincode: searchParams.get('sender_pincode') || '',
+    sender_state: searchParams.get('sender_state') || '',
+    receiver_name: searchParams.get('receiver_name') || '',
+    receiver_phone: searchParams.get('receiver_phone') || '',
+    receiver_address: searchParams.get('receiver_address') || '',
+    receiver_city: searchParams.get('receiver_city') || '',
+    receiver_state: searchParams.get('receiver_state') || '',
+    receiver_pincode: searchParams.get('receiver_pincode') || '',
+    receiver_country: searchParams.get('receiver_country') || searchParams.get('country') || 'United Kingdom',
+    actual_weight: searchParams.get('weight') || searchParams.get('actual_weight') || '1',
+    length: searchParams.get('length') || '',
+    width: searchParams.get('width') || '',
+    height: searchParams.get('height') || '',
+    category: searchParams.get('category') || 'documents',
   });
 
   const [options, setOptions] = useState<CourierOption[]>([]);
@@ -273,9 +302,10 @@ export default function CreateBookingSection() {
             <div className="grid grid-cols-2 gap-x-8 gap-y-6">
               <div>
                 <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Category</label>
-                <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all appearance-none">
-                  <option value="documents">Documents</option>
-                  <option value="parcel">Parcel / Box</option>
+                <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all">
+                  {CARGO_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
                 </select>
               </div>
               
@@ -368,5 +398,13 @@ export default function CreateBookingSection() {
         )}
       </form>
     </div>
+  );
+}
+
+export default function CreateBookingSection() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-gray-500 font-semibold">Loading booking form...</div>}>
+      <CreateBookingInner />
+    </Suspense>
   );
 }
