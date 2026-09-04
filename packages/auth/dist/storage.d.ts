@@ -10,3 +10,4 @@ export declare function clearAuthCookie(): void;
 export declare function getStoredToken(): string | null;
 export declare function setStoredToken(token: string): void;
 export declare function clearStoredToken(): void;
+//# sourceMappingURL=storage.d.ts.map

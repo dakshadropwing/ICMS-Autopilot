@@ -112,3 +112,4 @@ export declare const VIEW_ONCE: {
     readonly once: true;
     readonly margin: "-60px 0px";
 };
+//# sourceMappingURL=motion.d.ts.map

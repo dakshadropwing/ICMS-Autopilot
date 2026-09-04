@@ -3,6 +3,7 @@ import json
 import random
 import re
 import string
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from app.models.shipment import Shipment
@@ -328,8 +329,56 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     return ShipmentOut.model_validate(shipment)
 
 
-def get_user_shipments(db: Session, customer_id: int) -> List[ShipmentOut]:
-    shipments = db.query(Shipment).filter(Shipment.customer_id == customer_id).order_by(Shipment.created_at.desc()).all()
+def get_user_shipments(
+    db: Session,
+    customer_id: int,
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: Optional[int] = None,
+    skip: Optional[int] = None,
+    date_from: Optional[datetime.date] = None,
+    date_to: Optional[datetime.date] = None,
+) -> List[ShipmentOut]:
+    q = db.query(Shipment).filter(Shipment.customer_id == customer_id)
+    if status and status.lower() != "all" and status.lower() != "":
+        st = status.lower().strip()
+        if st == "active":
+            active_statuses = [
+                "pending", "booked", "confirmed", "pickup_assigned", "assigned",
+                "driver_assigned", "picked_up", "received_hub", "weight_verified",
+                "manifested", "dispatched", "in_transit", "customs_delay",
+                "customs_issue", "customs_hold", "on_hold", "customs_cleared",
+                "out_for_delivery", "ndr",
+            ]
+            q = q.filter(Shipment.status.in_(active_statuses))
+        else:
+            q = q.filter(Shipment.status == st)
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        q = q.filter(
+            or_(
+                Shipment.booking_number.ilike(s),
+                Shipment.awb_number.ilike(s),
+                Shipment.receiver_name.ilike(s),
+                Shipment.receiver_country.ilike(s),
+                Shipment.receiver_city.ilike(s),
+                Shipment.courier_name.ilike(s),
+            )
+        )
+
+    if date_from:
+        q = q.filter(Shipment.created_at >= date_from)
+    if date_to:
+        q = q.filter(Shipment.created_at <= date_to + datetime.timedelta(days=1))
+
+    q = q.order_by(Shipment.created_at.desc())
+    if skip is not None and skip > 0:
+        q = q.offset(skip)
+    if limit is not None and limit > 0:
+        q = q.limit(limit)
+
+    shipments = q.all()
     return [ShipmentOut.model_validate(s) for s in shipments]
 
 

@@ -7,7 +7,25 @@ export const shipmentsApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
-    list: () => request('/api/shipments'),
+    list: (params) => {
+        if (!params)
+            return request('/api/shipments');
+        const q = new URLSearchParams();
+        if (params.status)
+            q.append('status', params.status);
+        if (params.search)
+            q.append('search', params.search);
+        if (params.limit !== undefined)
+            q.append('limit', String(params.limit));
+        if (params.skip !== undefined)
+            q.append('skip', String(params.skip));
+        if (params.date_from)
+            q.append('date_from', params.date_from);
+        if (params.date_to)
+            q.append('date_to', params.date_to);
+        const qs = q.toString();
+        return request(`/api/shipments${qs ? `?${qs}` : ''}`);
+    },
     get: (id) => request(`/api/shipments/${id}`),
     getByBooking: (bookingNumber) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
 };

@@ -2,26 +2,27 @@
  * Core API utilities: request configuration, URL resolution, token management
  */
 export function getApiBaseUrl() {
-    if (process.env['NEXT_PUBLIC_API_URL'] &&
-        process.env['NEXT_PUBLIC_API_URL'] !== 'http://localhost:8000') {
+    if (process.env['NEXT_PUBLIC_API_URL']) {
         return process.env['NEXT_PUBLIC_API_URL'];
     }
     if (typeof window !== 'undefined') {
         const host = window.location.hostname.toLowerCase();
         const protocol = window.location.protocol;
-        if (host !== 'localhost' &&
-            host !== '127.0.0.1' &&
-            !host.startsWith('192.168.') &&
-            !host.startsWith('10.')) {
-            const parts = host.split('.');
-            if (parts.length >= 2) {
-                const rootDomain = parts.slice(-2).join('.');
-                const apiSub = process.env['NEXT_PUBLIC_API_SUBDOMAIN'] || 'api';
-                return `${protocol}//${apiSub}.${rootDomain}`;
-            }
+        if (host === 'localhost' ||
+            host === '127.0.0.1' ||
+            host.startsWith('192.168.') ||
+            host.startsWith('10.') ||
+            host.endsWith('.local')) {
+            return 'http://localhost:8000';
+        }
+        const parts = host.split('.');
+        if (parts.length >= 2) {
+            const rootDomain = parts.slice(-2).join('.');
+            const apiSub = process.env['NEXT_PUBLIC_API_SUBDOMAIN'] || 'api';
+            return `${protocol}//${apiSub}.${rootDomain}`;
         }
     }
-    return process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:8000';
+    return 'http://localhost:8000';
 }
 export const BASE_URL = getApiBaseUrl();
 function getToken() {

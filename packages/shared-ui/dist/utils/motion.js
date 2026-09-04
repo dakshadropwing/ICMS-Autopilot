@@ -86,3 +86,4 @@ export const VIEW_ONCE = {
     once: true,
     margin: '-60px 0px',
 };
+//# sourceMappingURL=motion.js.map
