@@ -759,9 +759,20 @@ function AddressesSection() {
 
   const handleAddSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.full_name || !form.address_line1 || !form.city) {
-      setMsg({ type: 'error', text: 'Please fill in Name, Address, and City.' });
+    if (!form.full_name?.trim() || !form.address_line1?.trim() || !form.city?.trim() || !form.state?.trim() || !form.pincode?.trim()) {
+      setMsg({ type: 'error', text: 'Please fill in all required fields: Name, Address, City, State, and Pincode.' });
       return;
+    }
+    if (form.country?.toLowerCase() === 'india' && !/^[1-9]\d{5}$/.test(form.pincode.trim())) {
+      setMsg({ type: 'error', text: 'Please enter a valid 6-digit Indian PIN code.' });
+      return;
+    }
+    if (form.phone && form.phone.trim()) {
+      const cleanPhone = form.phone.replace(/[\s-]/g, '');
+      if (form.country?.toLowerCase() === 'india' && !/^[6-9]\d{9}$/.test(cleanPhone) && !/^\+?91[6-9]\d{9}$/.test(cleanPhone)) {
+        setMsg({ type: 'error', text: 'Please enter a valid 10-digit mobile number.' });
+        return;
+      }
     }
     setSubmitting(true);
     setMsg(null);
@@ -943,26 +954,32 @@ function AddressesSection() {
                   <input
                     type="text"
                     required
+                    placeholder="e.g. Chennai"
                     value={form.city}
                     onChange={e => setForm({ ...form, city: e.target.value })}
                     className="w-full border-2 border-[#CBD2CB] rounded-xl px-4 py-2.5 text-sm font-semibold text-[#171A17]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-1">State</label>
+                  <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-1">State *</label>
                   <input
                     type="text"
+                    required
+                    placeholder="e.g. Tamil Nadu"
                     value={form.state || ''}
                     onChange={e => setForm({ ...form, state: e.target.value })}
                     className="w-full border-2 border-[#CBD2CB] rounded-xl px-4 py-2.5 text-sm font-semibold text-[#171A17]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-1">Pincode</label>
+                  <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-1">Pincode *</label>
                   <input
                     type="text"
+                    required
+                    maxLength={6}
+                    placeholder="e.g. 600032"
                     value={form.pincode || ''}
-                    onChange={e => setForm({ ...form, pincode: e.target.value })}
+                    onChange={e => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
                     className="w-full border-2 border-[#CBD2CB] rounded-xl px-4 py-2.5 text-sm font-semibold text-[#171A17]"
                   />
                 </div>

@@ -487,6 +487,10 @@ function BookContent() {
       setError('Destination Postal / ZIP Code is mandatory for customs routing.');
       return;
     }
+    if (!/^[A-Za-z0-9\s-]{2,12}$/.test(destinationPostal.trim())) {
+      setError('Please enter a valid destination postal / ZIP code format.');
+      return;
+    }
     if (!selectedCourier) {
       setError('Please select a courier partner for your shipment.');
       return;
@@ -503,14 +507,64 @@ function BookContent() {
       router.push('/login?redirect=/book');
       return;
     }
+    if (!sender.full_name?.trim()) {
+      setError('Sender full name is mandatory.');
+      return;
+    }
+    const cleanPhone = (sender.phone || '').replace(/[\s-]/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanPhone) && !/^\+?91[6-9]\d{9}$/.test(cleanPhone)) {
+      setError('Please provide a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (!sender.pincode?.trim() || !/^[1-9]\d{5}$/.test(sender.pincode.trim())) {
+      setError('Valid 6-digit Indian pickup PIN code is required.');
+      return;
+    }
+    if (!sender.address1?.trim()) {
+      setError('Pickup Address Line 1 is required.');
+      return;
+    }
+    if (!sender.city?.trim()) {
+      setError('Pickup City is required.');
+      return;
+    }
+    if (!sender.state?.trim()) {
+      setError('Pickup State is required.');
+      return;
+    }
+    if (!sender.pickup_date) {
+      setError('Please select a pickup date.');
+      return;
+    }
+    setError('');
     setStep(3);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleStep3Next = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!receiver.postal_code || !receiver.postal_code.trim()) {
-      setError('Receiver Postal / ZIP Code is mandatory.');
+    if (!receiver.full_name?.trim()) {
+      setError('Receiver / Consignee full name is required.');
+      return;
+    }
+    if (!receiver.phone?.trim() || receiver.phone.trim().length < 6) {
+      setError('Valid receiver contact phone number is required.');
+      return;
+    }
+    if (!receiver.address?.trim()) {
+      setError('Full delivery street address is required.');
+      return;
+    }
+    if (!receiver.city?.trim()) {
+      setError('Destination City is required.');
+      return;
+    }
+    if (!receiver.state?.trim()) {
+      setError('Destination State / Province is required.');
+      return;
+    }
+    if (!receiver.postal_code || !receiver.postal_code.trim() || !/^[A-Za-z0-9\s-]{2,12}$/.test(receiver.postal_code.trim())) {
+      setError('Valid destination Postal / ZIP Code is mandatory.');
       return;
     }
     setError('');
@@ -919,7 +973,7 @@ function BookContent() {
                           <label className={LABEL}>Mobile Number *</label>
                           <div className="flex shadow-sm rounded-xl">
                             <span className="border-2 border-r-0 border-[#CBD2CB] bg-[#EAF5EB] px-4 py-3.5 text-sm rounded-l-xl text-[#2C6E35] font-bold">+91</span>
-                            <input required value={sender.phone} onChange={e => setS('phone', e.target.value)} className="flex-1 border-2 border-[#CBD2CB] rounded-r-xl px-4 py-3.5 text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35]" placeholder="10-digit mobile" />
+                            <input required maxLength={10} value={sender.phone} onChange={e => setS('phone', e.target.value.replace(/\D/g, '').slice(0, 10))} className="flex-1 border-2 border-[#CBD2CB] rounded-r-xl px-4 py-3.5 text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35]" placeholder="10-digit mobile" />
                           </div>
                         </div>
                       </div>
@@ -930,8 +984,8 @@ function BookContent() {
                           <input type="email" value={sender.email} onChange={e => setS('email', e.target.value)} className={INPUT} placeholder="sender@example.com" />
                         </div>
                         <div>
-                          <label className={LABEL}>Pickup Pincode *</label>
-                          <input required value={sender.pincode} onChange={e => setS('pincode', e.target.value)} className={INPUT} placeholder="e.g. 600032" maxLength={6} />
+                          <label className={LABEL}>Pickup Pincode (6 digits) *</label>
+                          <input required maxLength={6} value={sender.pincode} onChange={e => setS('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))} className={INPUT} placeholder="e.g. 600032" />
                         </div>
                       </div>
 
