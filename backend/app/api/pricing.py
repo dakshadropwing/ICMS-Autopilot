@@ -90,7 +90,7 @@ def get_pricing_config(
 def update_pricing_config(
     req: PricingConfigUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "finance")),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
 ):
     """Admin: update global fuel surcharge %, GST %, or courier rate multipliers."""
     cfg = db.query(PricingConfig).first()
@@ -120,7 +120,7 @@ def update_pricing_config(
 def create_or_update_rate_override(
     req: CountryRateCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "finance")),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
 ):
     """Admin: add or update custom per-country rate override."""
     c_name = req.country_name.strip()

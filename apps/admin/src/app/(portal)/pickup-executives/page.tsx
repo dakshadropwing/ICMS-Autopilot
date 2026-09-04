@@ -257,19 +257,48 @@ function PEModal({
 // ─── PE Detail Drawer ─────────────────────────────────────────────────────────
 
 function PEDrawer({
-  pe, shipments, onClose, onEdit,
+  pe, shipments, onClose, onEdit, onRefresh,
 }: {
   pe: PE;
   shipments: Shipment[];
   onClose: () => void;
   onEdit: () => void;
+  onRefresh?: () => void;
 }) {
+  const [selectedShipmentToAssign, setSelectedShipmentToAssign] = useState<string>('');
+  const [assigning, setAssigning] = useState(false);
+  const [assignMsg, setAssignMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const unassigned = shipments.filter(s => !s.assigned_rider_id && ['booked', 'pending', 'confirmed'].includes(s.status));
   const myShipments = shipments.filter(s => s.assigned_rider_id === pe.id);
   const active = myShipments.filter(s => !['delivered', 'cancelled', 'return_to_origin'].includes(s.status));
   const completed = myShipments.filter(s => s.status === 'delivered');
   const cashPending = myShipments
     .filter(s => ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase()) && s.status !== 'delivered')
     .reduce((acc, s) => acc + (s.total_price || 0), 0);
+
+  const handleAssignShipment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedShipmentToAssign) return;
+    setAssigning(true);
+    setAssignMsg(null);
+    try {
+      await apiFetch(`/api/admin/shipments/${selectedShipmentToAssign}/assign-pickup`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          rider_id: pe.id,
+          executive_name: pe.full_name || pe.email,
+        }),
+      });
+      setAssignMsg({ type: 'success', text: `Shipment assigned to ${pe.full_name || pe.email}!` });
+      setSelectedShipmentToAssign('');
+      if (onRefresh) onRefresh();
+    } catch (err: unknown) {
+      setAssignMsg({ type: 'error', text: err instanceof Error ? err.message : 'Assignment failed' });
+    } finally {
+      setAssigning(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
@@ -335,6 +364,46 @@ function PEDrawer({
               <div className="text-[10px] text-gray-500 font-semibold mt-0.5">{label}</div>
             </div>
           ))}
+        </div>
+
+        {/* Quick Assign Shipment to this Executive */}
+        <div className="px-6 py-4 border-b border-gray-100 bg-blue-50/50">
+          <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <UserCheck size={14} className="text-blue-600" /> Assign Pending Shipment
+          </h4>
+          {assignMsg && (
+            <div className={`p-2 rounded-lg text-xs font-semibold mb-2 ${
+              assignMsg.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+            }`}>
+              {assignMsg.text}
+            </div>
+          )}
+          {unassigned.length === 0 ? (
+            <p className="text-xs text-gray-500 italic">No unassigned shipments available to dispatch.</p>
+          ) : (
+            <form onSubmit={handleAssignShipment} className="flex gap-2">
+              <select
+                value={selectedShipmentToAssign}
+                onChange={e => setSelectedShipmentToAssign(e.target.value)}
+                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                required
+              >
+                <option value="">Select unassigned shipment ({unassigned.length} available)…</option>
+                {unassigned.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.booking_number} — {s.sender_city || s.sender_name} ➔ {s.receiver_country}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                disabled={assigning || !selectedShipmentToAssign}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {assigning ? 'Assigning…' : 'Assign'}
+              </button>
+            </form>
+          )}
         </div>
 
         {/* Shipments */}
@@ -727,6 +796,7 @@ export default function PickupExecutivesPage() {
           shipments={allShipments}
           onClose={() => setSelectedPE(null)}
           onEdit={() => { setEditPE(selectedPE); setSelectedPE(null); }}
+          onRefresh={load}
         />
       )}
     </div>

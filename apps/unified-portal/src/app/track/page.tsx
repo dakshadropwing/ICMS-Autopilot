@@ -34,10 +34,12 @@ interface ShipmentOut {
 }
 
 const STEPS = [
-  { label: 'Booking Confirmed', statuses: ['pending', 'booked'] },
-  { label: 'Pickup Scheduled',  statuses: ['confirmed', 'assigned'] },
-  { label: 'Picked Up',         statuses: ['picked_up'] },
-  { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'out_for_delivery'] },
+  { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
+  { label: 'Pickup Scheduled',  statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
+  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
+  { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
+  { label: 'Customs Delay',     statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
+  { label: 'Out for Delivery',  statuses: ['out_for_delivery'] },
   { label: 'Delivered',         statuses: ['delivered'] },
 ];
 
@@ -59,16 +61,28 @@ function fmtDate(ts: string) {
 }
 
 const STATUS_MAP: Record<string, { label: string; cls: string }> = {
-  booked:           { label: 'Booking Confirmed', cls: 'bg-[#EAF5EB] text-[#2C6E35] border border-[#C6E6C9]' },
-  pending:          { label: 'Pending Processing', cls: 'bg-amber-50 text-amber-800 border border-amber-200' },
-  confirmed:        { label: 'Confirmed',         cls: 'bg-blue-50 text-blue-800 border border-blue-200' },
-  assigned:         { label: 'Pickup Assigned',   cls: 'bg-blue-50 text-blue-800 border border-blue-200' },
-  picked_up:        { label: 'Picked Up',         cls: 'bg-purple-50 text-purple-800 border border-purple-200' },
-  dispatched:       { label: 'Dispatched to Airport', cls: 'bg-orange-50 text-orange-800 border border-orange-200' },
-  in_transit:       { label: 'In International Transit', cls: 'bg-orange-50 text-orange-800 border border-orange-200' },
-  out_for_delivery: { label: 'Out for Doorstep Delivery', cls: 'bg-sky-50 text-sky-800 border border-sky-200' },
-  delivered:        { label: 'Delivered Successfully', cls: 'bg-[#EAF5EB] text-[#2C6E35] border border-[#C6E6C9]' },
-  cancelled:        { label: 'Cancelled',         cls: 'bg-red-50 text-red-800 border border-red-200' },
+  booked:              { label: 'Booking Confirmed', cls: 'bg-[#EAF5EB] text-[#2C6E35] border border-[#C6E6C9]' },
+  pending:             { label: 'Booking Confirmed (Pending)', cls: 'bg-amber-50 text-amber-800 border border-amber-200' },
+  confirmed:           { label: 'Booking Confirmed', cls: 'bg-emerald-50 text-emerald-800 border border-emerald-200' },
+  pickup_assigned:     { label: 'Pickup Scheduled', cls: 'bg-blue-50 text-blue-800 border border-blue-200' },
+  assigned:            { label: 'Pickup Scheduled', cls: 'bg-blue-50 text-blue-800 border border-blue-200' },
+  driver_assigned:     { label: 'Pickup Scheduled', cls: 'bg-blue-50 text-blue-800 border border-blue-200' },
+  picked_up:           { label: 'Picked Up', cls: 'bg-purple-50 text-purple-800 border border-purple-200' },
+  received_hub:        { label: 'Picked Up (Hub Ingestion)', cls: 'bg-purple-50 text-purple-800 border border-purple-200' },
+  weight_verified:     { label: 'Picked Up (Weight Verified)', cls: 'bg-purple-50 text-purple-800 border border-purple-200' },
+  manifested:          { label: 'Picked Up (Manifested)', cls: 'bg-purple-50 text-purple-800 border border-purple-200' },
+  dispatched:          { label: 'In Transit (Dispatched)', cls: 'bg-orange-50 text-orange-800 border border-orange-200' },
+  in_transit:          { label: 'In Transit', cls: 'bg-orange-50 text-orange-800 border border-orange-200' },
+  arrived_destination: { label: 'In Transit (Arrived Dest Hub)', cls: 'bg-orange-50 text-orange-800 border border-orange-200' },
+  customs_delay:       { label: 'Customs Delay', cls: 'bg-rose-50 text-rose-800 border border-rose-200' },
+  customs_issue:       { label: 'Customs Delay', cls: 'bg-rose-50 text-rose-800 border border-rose-200' },
+  customs_hold:        { label: 'Customs Delay', cls: 'bg-rose-50 text-rose-800 border border-rose-200' },
+  on_hold:             { label: 'Customs Delay (On Hold)', cls: 'bg-amber-50 text-amber-800 border border-amber-200' },
+  customs_cleared:     { label: 'Customs Cleared', cls: 'bg-teal-50 text-teal-800 border border-teal-200' },
+  out_for_delivery:    { label: 'Out for Delivery', cls: 'bg-sky-50 text-sky-800 border border-sky-200' },
+  delivered:           { label: 'Delivered', cls: 'bg-[#EAF5EB] text-[#2C6E35] border border-[#C6E6C9]' },
+  cancelled:           { label: 'Cancelled', cls: 'bg-red-50 text-red-800 border border-red-200' },
+  ndr:                 { label: 'Non-Delivery Report (NDR)', cls: 'bg-rose-50 text-rose-800 border border-rose-200' },
 };
 
 function TrackContent() {
@@ -198,7 +212,7 @@ function TrackContent() {
               {/* Progress Milestones */}
               <div className="mb-8 pt-2">
                 <p className="text-xs font-semibold text-[#171A17] uppercase tracking-wider mb-6">Delivery Milestone Timeline</p>
-                <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
                   {STEPS.map((st, i) => {
                     const isDone   = i < currentStep;
                     const isCurrent= i === currentStep;
@@ -207,20 +221,20 @@ function TrackContent() {
                         key={st.label}
                         className={`p-3 rounded-xl border text-center transition-all ${
                           isCurrent
-                            ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-semibold shadow-xs'
+                            ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-semibold shadow-xs ring-1 ring-[#2C6E35]'
                             : isDone
-                            ? 'border-[#CBD2CB] bg-gray-50 text-[#171A17] font-semibold'
+                            ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-semibold'
                             : 'border-gray-200 text-gray-400 font-normal opacity-60'
                         }`}
                       >
-                        <div className="flex justify-center mb-1">
+                        <div className="flex justify-center mb-1.5">
                           {isDone ? (
                             <CheckCircle2 size={16} className="text-[#2C6E35]" />
                           ) : (
-                            <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white' : 'border-gray-300'}`} />
+                            <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
                           )}
                         </div>
-                        <p className="text-[11px] leading-tight">{st.label}</p>
+                        <p className="text-[11px] leading-tight font-medium">{st.label}</p>
                       </div>
                     );
                   })}

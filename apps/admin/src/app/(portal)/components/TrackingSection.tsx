@@ -4,6 +4,24 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { trackingApi, ShipmentOut } from '@/lib/api';
 import { Search, Loader2, MapPin, Package, CheckCircle, AlertTriangle } from 'lucide-react';
 
+const TRACK_STEPS_ADMIN = [
+  { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
+  { label: 'Pickup Scheduled',  statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
+  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
+  { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
+  { label: 'Customs Delay',     statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
+  { label: 'Out for Delivery',  statuses: ['out_for_delivery'] },
+  { label: 'Delivered',         statuses: ['delivered'] },
+];
+
+function getAdminTrackStepIdx(status: string): number {
+  const s = status?.toLowerCase() ?? '';
+  for (let i = TRACK_STEPS_ADMIN.length - 1; i >= 0; i--) {
+    if (TRACK_STEPS_ADMIN[i].statuses.includes(s)) return i;
+  }
+  return 0;
+}
+
 export default function TrackingSection({ initialQuery = '' }: { initialQuery?: string }) {
   const [awb, setAwb] = useState(initialQuery);
   const [shipment, setShipment] = useState<ShipmentOut | null>(null);
@@ -84,6 +102,44 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           </div>
 
           <div className="p-8">
+            {/* 7-Step Delivery Milestone Timeline Bar */}
+            <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-2xl p-5 mb-8">
+              <h4 className="text-xs font-black text-gray-900 uppercase tracking-wider mb-4 flex items-center justify-between">
+                <span>Delivery Milestone Timeline</span>
+                <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                  Status: {shipment.status.replace(/_/g, ' ').toUpperCase()}
+                </span>
+              </h4>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                {TRACK_STEPS_ADMIN.map((st, i) => {
+                  const stepIdx = getAdminTrackStepIdx(shipment.status);
+                  const isDone = i < stepIdx;
+                  const isCur = i === stepIdx;
+                  return (
+                    <div
+                      key={st.label}
+                      className={`p-2.5 rounded-xl border text-center transition-all ${
+                        isCur
+                          ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold ring-1 ring-[#2C6E35] shadow-xs'
+                          : isDone
+                          ? 'border-emerald-200 bg-emerald-50 text-gray-800 font-semibold'
+                          : 'border-gray-200 bg-white text-gray-400 font-normal opacity-60'
+                      }`}
+                    >
+                      <div className="flex justify-center mb-1">
+                        {isDone ? (
+                          <CheckCircle size={15} className="text-[#2C6E35]" />
+                        ) : (
+                          <div className={`w-3.5 h-3.5 rounded-full border-2 ${isCur ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
+                        )}
+                      </div>
+                      <p className="text-[10px] leading-tight">{st.label}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
               <Package className="text-gray-400" /> Tracking Timeline
             </h3>

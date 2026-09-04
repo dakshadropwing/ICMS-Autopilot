@@ -1,124 +1,380 @@
 'use client';
 
 import React, { useState } from 'react';
-import { pricingApi, CourierOption } from '@/lib/api';
-import { Loader2, Calculator, Search } from 'lucide-react';
+import { pricingApi, CourierOption, PricingResponse } from '@/lib/api';
+import { Loader2, Calculator, Search, Globe, Shield, RefreshCw, AlertCircle, CheckCircle, Package, ArrowRight, Sparkles, DollarSign } from 'lucide-react';
+
+const TOP_DESTINATIONS = [
+  'United Kingdom',
+  'United States',
+  'United Arab Emirates',
+  'Canada',
+  'Australia',
+  'Singapore',
+  'Germany',
+  'Saudi Arabia',
+  'France',
+  'Malaysia',
+  'New Zealand',
+  'Qatar',
+];
 
 export default function RateCalculatorSection() {
-  const [formData, setFormData] = useState({
-    destination_country: 'United Kingdom',
-    actual_weight: '1',
-    category: 'documents',
-  });
+  const [destinationCountry, setDestinationCountry] = useState('United Kingdom');
+  const [actualWeight, setActualWeight] = useState('1.0');
+  const [category, setCategory] = useState('documents');
+  const [length, setLength] = useState('');
+  const [width, setWidth] = useState('');
+  const [height, setHeight] = useState('');
+  const [isCommercial, setIsCommercial] = useState(false);
+  const [isFoodHerbal, setIsFoodHerbal] = useState(false);
+  const [isMedicine, setIsMedicine] = useState(false);
+
+  const [response, setResponse] = useState<PricingResponse | null>(null);
   const [options, setOptions] = useState<CourierOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Volumetric weight preview
+  const l = parseFloat(length) || 0;
+  const w = parseFloat(width) || 0;
+  const h = parseFloat(height) || 0;
+  const volWeight = l && w && h ? (l * w * h) / 5000 : 0;
+  const grossWeight = parseFloat(actualWeight) || 0;
+  const chargeablePreview = Math.max(grossWeight, volWeight);
 
   const handleCalculate = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     setOptions([]);
+    setResponse(null);
+
+    const weightNum = parseFloat(actualWeight);
+    if (isNaN(weightNum) || weightNum <= 0) {
+      setError('Please enter a valid actual weight greater than 0 kg.');
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await pricingApi.calculate({
-        destination_country: formData.destination_country,
-        actual_weight: Number(formData.actual_weight),
-        category: formData.category
+        destination_country: destinationCountry.trim(),
+        actual_weight: weightNum,
+        length: l > 0 ? l : undefined,
+        width: w > 0 ? w : undefined,
+        height: h > 0 ? h : undefined,
+        category,
+        is_commercial: isCommercial,
+        is_food_herbal: isFoodHerbal,
+        is_medicine: isMedicine,
       });
-      setOptions(res.options);
-      if (res.options.length === 0) {
-        setError('No rates available for this route.');
+
+      setResponse(res);
+      setOptions(res.options || []);
+
+      if (!res.options || res.options.length === 0) {
+        setError(`No active courier routes configured for "${destinationCountry}". Check Destination Lanes in settings.`);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to calculate rates');
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Unable to connect to pricing engine.';
+      setError(errMsg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="max-w-5xl space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Rate Calculator</h2>
-          <p className="text-sm text-gray-500 mt-1">Check current pricing for all supported couriers</p>
+          <h2 className="text-2xl font-black text-gray-900 flex items-center gap-2">
+            <Calculator className="text-[#2C6E35]" size={24} />
+            Live Freight Rate Calculator
+          </h2>
+          <p className="text-xs text-gray-500 mt-1">
+            Simulate live carrier quotes, volumetric divisors, surcharges, and margin rules for customer inquiries.
+          </p>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <form onSubmit={handleCalculate} className="p-6 bg-gray-50 border-b border-gray-200">
-          <div className="grid grid-cols-4 gap-4 items-end">
+      {/* Main Calculator Card */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        
+        {/* Destination Shortcuts */}
+        <div className="p-4 bg-emerald-50/50 border-b border-gray-200">
+          <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <Globe size={13} className="text-[#2C6E35]" /> Popular Trade Lanes
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {TOP_DESTINATIONS.map(c => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setDestinationCountry(c)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  destinationCountry.toLowerCase() === c.toLowerCase()
+                    ? 'bg-[#2C6E35] text-white shadow-xs'
+                    : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Input Form */}
+        <form onSubmit={handleCalculate} className="p-6 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            
+            {/* Destination Country */}
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Destination</label>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                Destination Country *
+              </label>
               <input 
                 type="text" 
                 required 
-                value={formData.destination_country} 
-                onChange={e => setFormData({...formData, destination_country: e.target.value})} 
-                className="w-full px-4 py-2 border rounded-lg" 
+                value={destinationCountry} 
+                onChange={e => setDestinationCountry(e.target.value)} 
+                placeholder="e.g. United Kingdom"
+                className="w-full px-3.5 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" 
               />
             </div>
+
+            {/* Actual Weight */}
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Weight (kg)</label>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                Dead Weight (kg) *
+              </label>
               <input 
                 type="number" 
-                step="0.1"
+                step="0.05"
+                min="0.05"
                 required 
-                value={formData.actual_weight} 
-                onChange={e => setFormData({...formData, actual_weight: e.target.value})} 
-                className="w-full px-4 py-2 border rounded-lg" 
+                value={actualWeight} 
+                onChange={e => setActualWeight(e.target.value)} 
+                className="w-full px-3.5 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" 
               />
             </div>
+
+            {/* Category */}
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Category</label>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                Package Category
+              </label>
               <select 
-                value={formData.category} 
-                onChange={e => setFormData({...formData, category: e.target.value})} 
-                className="w-full px-4 py-2 border rounded-lg"
+                value={category} 
+                onChange={e => setCategory(e.target.value)} 
+                className="w-full px-3.5 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
               >
-                <option value="documents">Documents</option>
-                <option value="parcel">Parcel / Box</option>
+                <option value="documents">Documents (Letters, Passports, Forms)</option>
+                <option value="parcel">Parcel / General Merchandise</option>
+                <option value="food">Homemade Food & Snacks</option>
+                <option value="medicine">Medicines & Healthcare</option>
+                <option value="commercial">Commercial CSB-V Cargo</option>
               </select>
             </div>
+
+          </div>
+
+          {/* Box Dimensions & Surcharge Toggles */}
+          <div className="bg-gray-50/80 border border-gray-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            {/* Box Dimensions */}
+            <div>
+              <span className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-2">
+                Box Dimensions (Optional — for Volumetric Calculation)
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    placeholder="L (cm)"
+                    value={length}
+                    onChange={e => setLength(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#2C6E35]"
+                  />
+                </div>
+                <div>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    placeholder="W (cm)"
+                    value={width}
+                    onChange={e => setWidth(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#2C6E35]"
+                  />
+                </div>
+                <div>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    placeholder="H (cm)"
+                    value={height}
+                    onChange={e => setHeight(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#2C6E35]"
+                  />
+                </div>
+              </div>
+              {volWeight > 0 && (
+                <p className="text-[11px] text-emerald-800 font-bold mt-1.5">
+                  Volumetric: {volWeight.toFixed(2)} kg ➔ Chargeable: {chargeablePreview.toFixed(2)} kg
+                </p>
+              )}
+            </div>
+
+            {/* Surcharge Flags */}
+            <div className="space-y-2">
+              <span className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">
+                Special Item Clearances
+              </span>
+              <div className="flex flex-wrap gap-3 text-xs font-semibold text-gray-700">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isCommercial}
+                    onChange={e => setIsCommercial(e.target.checked)}
+                    className="rounded text-[#2C6E35] focus:ring-[#2C6E35]"
+                  />
+                  <span>Commercial CSB-V</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isFoodHerbal}
+                    onChange={e => setIsFoodHerbal(e.target.checked)}
+                    className="rounded text-[#2C6E35] focus:ring-[#2C6E35]"
+                  />
+                  <span>Food/Herbal Special</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isMedicine}
+                    onChange={e => setIsMedicine(e.target.checked)}
+                    className="rounded text-[#2C6E35] focus:ring-[#2C6E35]"
+                  />
+                  <span>Medicine / Pharma</span>
+                </label>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Submit Button */}
+          <div className="flex justify-end">
             <button 
               type="submit" 
               disabled={loading} 
-              className="px-6 py-2 h-[42px] bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2"
+              className="px-8 py-3 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer text-sm"
             >
-              {loading ? <Loader2 size={18} className="animate-spin" /> : <Calculator size={18} />}
-              Calculate
+              {loading ? <Loader2 size={16} className="animate-spin" /> : <Calculator size={16} />}
+              <span>{loading ? 'Querying Carriers…' : 'Calculate Carrier Rates'}</span>
             </button>
           </div>
         </form>
 
-        <div className="p-6">
-          {error && <div className="text-red-500 font-bold mb-4">{error}</div>}
+        {/* Results Area */}
+        <div className="p-6 border-t border-gray-100 bg-[#FAFBF9]">
           
-          {options.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-bold text-gray-700 mb-2">Available Couriers</h3>
-              {options.map((opt, i) => (
-                <div key={i} className="p-4 border rounded-xl flex items-center justify-between hover:bg-gray-50 transition-colors">
-                  <div>
-                    <div className="font-bold text-lg text-gray-900">{opt.courier_name}</div>
-                    <div className="text-sm text-gray-500">Service: {opt.service_name} • Est. Delivery: {opt.estimated_days}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold text-2xl text-blue-600">₹{opt.total.toFixed(0)}</div>
-                    <div className="text-xs text-gray-400">Chargeable: {opt.chargeable_weight}kg • Base: ₹{opt.base_rate}</div>
-                  </div>
-                </div>
-              ))}
+          {error && (
+            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-bold flex items-center gap-2 mb-4">
+              <AlertCircle size={16} className="shrink-0 text-red-500" />
+              <span>{error}</span>
             </div>
           )}
-          
+
+          {options.length > 0 && (
+            <div className="space-y-4 animate-in fade-in duration-200">
+              <div className="flex items-center justify-between">
+                <h3 className="font-extrabold text-sm text-gray-900 flex items-center gap-1.5">
+                  <Package size={16} className="text-[#2C6E35]" />
+                  Available Courier Options ({options.length})
+                </h3>
+                {response && (
+                  <span className="text-[11px] font-semibold text-gray-500">
+                    Billed for {response.chargeable_weight} kg (GST 18% inclusive)
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {options.map((opt, i) => (
+                  <div 
+                    key={i} 
+                    className="bg-white p-5 border-2 border-emerald-100/80 rounded-2xl flex flex-col justify-between hover:border-[#2C6E35] hover:shadow-md transition-all group"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                          <div className="font-black text-base text-gray-900 group-hover:text-[#2C6E35] transition-colors">
+                            {opt.courier_name}
+                          </div>
+                          <div className="text-xs text-gray-500 font-medium">
+                            {opt.service_name} • Transit: <b className="text-gray-700">{opt.estimated_days}</b>
+                          </div>
+                        </div>
+                        <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          Verified
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5 text-xs text-gray-600 pt-3 border-t border-gray-100">
+                        <div className="flex justify-between">
+                          <span>Base Tariff:</span>
+                          <span className="font-semibold text-gray-800">₹{opt.base_rate.toLocaleString('en-IN')}</span>
+                        </div>
+                        {opt.fuel_surcharge > 0 && (
+                          <div className="flex justify-between text-gray-500">
+                            <span>Fuel Surcharge:</span>
+                            <span>+₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
+                          </div>
+                        )}
+                        {opt.gst > 0 && (
+                          <div className="flex justify-between text-gray-500">
+                            <span>GST (18%):</span>
+                            <span>+₹{opt.gst.toLocaleString('en-IN')}</span>
+                          </div>
+                        )}
+                        {opt.special_surcharges > 0 && (
+                          <div className="flex justify-between text-amber-700">
+                            <span>Special Handling:</span>
+                            <span>+₹{opt.special_surcharges.toLocaleString('en-IN')}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="pt-4 mt-3 border-t border-gray-100 flex items-center justify-between">
+                      <span className="text-xs text-gray-400 font-medium">Total Invoiced</span>
+                      <div className="font-black text-2xl text-[#2C6E35]">
+                        ₹{opt.total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {!loading && options.length === 0 && !error && (
             <div className="text-center py-12 text-gray-400">
-              <Search size={48} className="mx-auto mb-4 opacity-50" />
-              <p>Enter destination and weight to calculate rates</p>
+              <Search size={36} className="mx-auto mb-3 text-gray-300" />
+              <p className="text-xs font-semibold text-gray-500">
+                Select destination country and enter package weight above to calculate live courier rates.
+              </p>
             </div>
           )}
+
         </div>
+
       </div>
     </div>
   );

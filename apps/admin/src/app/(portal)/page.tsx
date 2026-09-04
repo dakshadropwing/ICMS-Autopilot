@@ -534,7 +534,7 @@ function SetAWBModal({
 
 // ─── Assign Pickup Modal ──────────────────────────────────────────────────────
 
-function AssignPickupModal({
+export function AssignPickupModal({
   shipment, onClose, onDone,
 }: {
   shipment: AdminShipment; onClose: () => void; onDone: () => void;
@@ -556,12 +556,17 @@ function AssignPickupModal({
     apiFetch<Array<{ id: number; full_name?: string; email: string; phone?: string; role: string }>>('/api/admin/pickup-partners')
       .then((data) => {
         if (!mounted) return;
-        setPartners(data || []);
-        if (data && data.length > 0) {
-          setSelectedPartnerId(String(data[0].id));
+        const list = data || [];
+        setPartners(list);
+        if (list.length > 0) {
+          setSelectedPartnerId(String(list[0].id));
+        } else {
+          setSelectedPartnerId('custom');
         }
       })
-      .catch(() => { })
+      .catch(() => {
+        if (mounted) setSelectedPartnerId('custom');
+      })
       .finally(() => {
         if (mounted) setLoadingPartners(false);
       });
