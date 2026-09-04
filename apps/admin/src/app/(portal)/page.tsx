@@ -65,6 +65,7 @@ import FollowupsSection from './components/crm/FollowupsSection';
 import TasksSection from './components/crm/TasksSection';
 import QuotationsSection from './components/crm/QuotationsSection';
 import CrmReportsSection from './components/crm/CrmReportsSection';
+import ShipmentDetailModal from './components/ShipmentDetailModal';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -103,25 +104,75 @@ interface AdminShipment {
   customer_id: number;
   sender_name: string;
   sender_phone?: string | null;
+  sender_email?: string | null;
   sender_address?: string | null;
   sender_pincode?: string | null;
   sender_city: string | null;
   sender_state: string | null;
+  sender_lat?: number | null;
+  sender_lng?: number | null;
   receiver_name: string;
+  receiver_phone?: string | null;
+  receiver_email?: string | null;
+  receiver_address?: string | null;
   receiver_city: string | null;
+  receiver_state?: string | null;
+  receiver_pincode?: string | null;
   receiver_country: string;
+  receiver_lat?: number | null;
+  receiver_lng?: number | null;
   actual_weight: number;
+  length?: number | null;
+  width?: number | null;
+  height?: number | null;
+  volumetric_weight?: number | null;
   chargeable_weight: number | null;
+  category?: string | null;
+  item_description?: string | null;
+  declared_value?: number | null;
+  special_instructions?: string | null;
+  insurance?: boolean | null;
+  insurance_value?: number | null;
+  boxes_detail?: string | null;
   courier_name: string | null;
   service_name: string | null;
+  base_price?: number | null;
+  fuel_surcharge?: number | null;
+  remote_area_surcharge?: number | null;
+  medicine_surcharge?: number | null;
+  electronics_surcharge?: number | null;
+  is_remote_area?: boolean | null;
+  wallet_amount_used?: number | null;
+  gst?: number | null;
   total_price: number | null;
+  discount_amount?: number | null;
+  coupon_code?: string | null;
+  invoice_number?: string | null;
+  estimated_days?: string | null;
+  estimated_delivery_date?: string | null;
   currency: string;
   status: string;
   awb_number: string | null;
+  carrier_awb?: string | null;
   pickup_date: string | null;
   pickup_slot?: string | null;
+  payment_mode?: string | null;
+  payment_status?: string | null;
+  payment_id?: string | null;
+  payment_reference?: string | null;
+  razorpay_order_id?: string | null;
+  is_pickup_otp_verified?: boolean;
+  pickup_verified_at?: string | null;
+  whatsapp_pickup_status?: string | null;
+  whatsapp_pickup_msg_id?: string | null;
   assigned_rider_id?: number | null;
+  assigned_rider_name?: string | null;
+  verified_scale_weight?: number | null;
+  weight_mismatch_pct?: number | null;
+  scale_photo_url?: string | null;
+  package_photo_url?: string | null;
   created_at: string;
+  updated_at?: string;
   tracking_events: TrackingEvent[];
 }
 
@@ -848,6 +899,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
   const [statusError, setStatusError] = useState('');
   const [showTracking, setShowTracking] = useState(false);
   const [showAWB, setShowAWB] = useState(false);
+  const [showDetail, setShowDetail] = useState(false);
 
   const handleStatusSave = async () => {
     if (selectedStatus === shipment.status) return;
@@ -862,56 +914,72 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
   };
 
   return (
-    <tr className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/50">
-      <td className="px-4 py-3 whitespace-nowrap">
-        <span className="font-mono text-xs font-semibold text-[#2C6E35]">{shipment.booking_number}</span>
-      </td>
-      <td className="px-4 py-3 text-xs text-gray-600 max-w-[140px] truncate">{shipment.user_email ?? `#${shipment.customer_id}`}</td>
-      <td className="px-4 py-3 text-xs text-gray-700 whitespace-nowrap">{shipment.sender_city ?? '—'} → {shipment.receiver_country}</td>
-      <td className="px-4 py-3 text-xs text-gray-700">{shipment.courier_name ?? '—'}</td>
-      <td className="px-4 py-3 text-xs text-gray-700">{shipment.actual_weight} kg</td>
-      <td className="px-4 py-3 text-xs font-mono text-gray-600">{shipment.awb_number ?? <span className="text-gray-300 italic">none</span>}</td>
-      <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
-      <td className="px-4 py-3 text-xs font-semibold text-gray-900">
-        {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
-      </td>
-      <td className="px-4 py-3">
-        <div className="flex items-center space-x-1.5">
-          <div className="relative">
-            <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
-              className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
-              {STATUSES.filter((s) => {
-                const allowed = ALLOWED_NEXT_STATUSES[shipment.status];
-                return !allowed || allowed.includes(s) || s === shipment.status;
-              }).map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
-            </select>
-            <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+    <>
+      <tr className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/50">
+        <td className="px-4 py-3 whitespace-nowrap">
+          <button 
+            type="button" 
+            onClick={() => setShowDetail(true)}
+            className="font-mono text-xs font-bold text-[#2C6E35] hover:text-[#1A4A22] hover:underline flex items-center gap-1 cursor-pointer"
+          >
+            {shipment.booking_number}
+          </button>
+        </td>
+        <td className="px-4 py-3 text-xs text-gray-600 max-w-[140px] truncate">{shipment.user_email ?? `#${shipment.customer_id}`}</td>
+        <td className="px-4 py-3 text-xs text-gray-700 whitespace-nowrap">{shipment.sender_city ?? '—'} → {shipment.receiver_country}</td>
+        <td className="px-4 py-3 text-xs text-gray-700">{shipment.courier_name ?? '—'}</td>
+        <td className="px-4 py-3 text-xs text-gray-700">{shipment.actual_weight} kg</td>
+        <td className="px-4 py-3 text-xs font-mono text-gray-600">{shipment.awb_number ?? <span className="text-gray-300 italic">none</span>}</td>
+        <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
+        <td className="px-4 py-3 text-xs font-semibold text-gray-900">
+          {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
+        </td>
+        <td className="px-4 py-3">
+          <div className="flex items-center space-x-1.5">
+            <div className="relative">
+              <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
+                className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
+                {STATUSES.filter((s) => {
+                  const allowed = ALLOWED_NEXT_STATUSES[shipment.status];
+                  return !allowed || allowed.includes(s) || s === shipment.status;
+                }).map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+              </select>
+              <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            </div>
+            {selectedStatus !== shipment.status && (
+              <button onClick={handleStatusSave} disabled={savingStatus}
+                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
+                {savingStatus ? <RefreshCw size={10} className="animate-spin" /> : <Save size={10} />}
+                <span>Save</span>
+              </button>
+            )}
           </div>
-          {selectedStatus !== shipment.status && (
-            <button onClick={handleStatusSave} disabled={savingStatus}
-              className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
-              {savingStatus ? <RefreshCw size={10} className="animate-spin" /> : <Save size={10} />}
-              <span>Save</span>
+          {statusError && <p className="text-red-500 text-xs mt-1">{statusError}</p>}
+        </td>
+        <td className="px-4 py-3">
+          <div className="flex items-center space-x-1.5">
+            <button 
+              onClick={() => setShowDetail(true)}
+              className="flex items-center space-x-1 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-1.5 rounded-lg transition-colors font-bold cursor-pointer"
+              title="View Complete Shipment 360 Details"
+            >
+              <FileText size={12} /><span>Details</span>
             </button>
-          )}
-        </div>
-        {statusError && <p className="text-red-500 text-xs mt-1">{statusError}</p>}
-      </td>
-      <td className="px-4 py-3">
-        <div className="flex items-center space-x-1.5">
-          <button onClick={() => setShowTracking(true)}
-            className="flex items-center space-x-1 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
-            <Plus size={11} /><span>Track</span>
-          </button>
-          <button onClick={() => setShowAWB(true)}
-            className="flex items-center space-x-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
-            <TrendingUp size={11} /><span>AWB</span>
-          </button>
-        </div>
-        {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}
-        {showAWB && <SetAWBModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} currentAWB={shipment.awb_number} currentCourier={shipment.courier_name} onClose={() => setShowAWB(false)} onDone={onRefresh} />}
-      </td>
-    </tr>
+            <button onClick={() => setShowTracking(true)}
+              className="flex items-center space-x-1 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
+              <Plus size={11} /><span>Track</span>
+            </button>
+            <button onClick={() => setShowAWB(true)}
+              className="flex items-center space-x-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
+              <TrendingUp size={11} /><span>AWB</span>
+            </button>
+          </div>
+          {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}
+          {showAWB && <SetAWBModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} currentAWB={shipment.awb_number} currentCourier={shipment.courier_name} onClose={() => setShowAWB(false)} onDone={onRefresh} />}
+          {showDetail && <ShipmentDetailModal shipment={shipment} onClose={() => setShowDetail(false)} onRefresh={onRefresh} />}
+        </td>
+      </tr>
+    </>
   );
 }
 

@@ -56,20 +56,29 @@ export default function PricingPage() {
 
   const calculate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.destination_country || !form.actual_weight) return;
+    const destCountry = (form.destination_country || '').trim();
+    const weightVal = parseFloat(form.actual_weight);
+    if (!destCountry) {
+      setError('Please specify a destination country.');
+      return;
+    }
+    if (isNaN(weightVal) || weightVal <= 0) {
+      setError('Please provide a valid positive package weight.');
+      return;
+    }
     setLoading(true);
     setError(null);
     setResults(null);
     
     // Auto-scroll to results area on mobile
-    if (window.innerWidth < 768) {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
        setTimeout(() => window.scrollBy({ top: 300, behavior: 'smooth' }), 300);
     }
     
     try {
       const payload = {
-        destination_country: form.destination_country,
-        actual_weight: parseFloat(form.actual_weight),
+        destination_country: destCountry,
+        actual_weight: weightVal,
         ...(form.length  && { length:  parseFloat(form.length)  }),
         ...(form.width   && { width:   parseFloat(form.width)   }),
         ...(form.height  && { height:  parseFloat(form.height)  }),

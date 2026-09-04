@@ -9,9 +9,10 @@ export default function CreateBookingSection() {
   const [loading, setLoading] = useState(false);
   const [calculating, setCalculating] = useState(false);
   
+  const [validationError, setValidationError] = useState('');
   const [formData, setFormData] = useState({
     sender_name: '', sender_phone: '', sender_email: '', sender_address: '', sender_city: '', sender_pincode: '', sender_state: '',
-    receiver_name: '', receiver_phone: '', receiver_address: '', receiver_city: '', receiver_country: 'United Kingdom',
+    receiver_name: '', receiver_phone: '', receiver_address: '', receiver_city: '', receiver_state: '', receiver_pincode: '', receiver_country: 'United Kingdom',
     actual_weight: '1', length: '', width: '', height: '', category: 'documents',
   });
 
@@ -20,6 +21,66 @@ export default function CreateBookingSection() {
   const [bookingSuccess, setBookingSuccess] = useState('');
 
   const steps = ['Sender', 'Receiver', 'Package', 'Courier', 'Confirm'];
+
+  const validateStep1 = () => {
+    setValidationError('');
+    if (!formData.sender_name.trim()) return "Sender Name is required.";
+    if (!formData.sender_phone.trim()) return "Sender Phone is required.";
+    if (!formData.sender_pincode.trim() || !/^\d{6}$/.test(formData.sender_pincode.trim())) return "Valid 6-digit Indian PIN code is required for sender pickup.";
+    if (!formData.sender_city.trim()) return "Sender City is required.";
+    if (!formData.sender_state.trim()) return "Sender State is required.";
+    if (!formData.sender_address.trim()) return "Sender Pickup Address is required.";
+    return null;
+  };
+
+  const validateStep2 = () => {
+    setValidationError('');
+    if (!formData.receiver_name.trim()) return "Receiver Name is required.";
+    if (!formData.receiver_phone.trim()) return "Receiver Phone is required.";
+    if (!formData.receiver_country.trim()) return "Receiver Country is required.";
+    if (!formData.receiver_city.trim()) return "Receiver City is required.";
+    if (!formData.receiver_pincode.trim() || !/^[A-Za-z0-9\s-]{2,12}$/.test(formData.receiver_pincode.trim())) return "Valid Receiver Postal / ZIP Code is required.";
+    if (!formData.receiver_address.trim()) return "Receiver Delivery Address is required.";
+    return null;
+  };
+
+  const validateStep3 = () => {
+    setValidationError('');
+    const wt = parseFloat(formData.actual_weight);
+    if (isNaN(wt) || wt <= 0) return "Valid positive weight is required.";
+    return null;
+  };
+
+  const handleStep1Next = () => {
+    const err = validateStep1();
+    if (err) {
+      setValidationError(err);
+      return;
+    }
+    setValidationError('');
+    setStep(2);
+  };
+
+  const handleStep2Next = () => {
+    const err = validateStep2();
+    if (err) {
+      setValidationError(err);
+      return;
+    }
+    setValidationError('');
+    setStep(3);
+  };
+
+  const handleStep3Next = () => {
+    const err = validateStep3();
+    if (err) {
+      setValidationError(err);
+      return;
+    }
+    setValidationError('');
+    handleCalculate();
+    setStep(4);
+  };
 
   const handleCalculate = async () => {
     setCalculating(true);
@@ -108,6 +169,13 @@ export default function CreateBookingSection() {
         ))}
       </div>
 
+      {/* Validation Error Banner */}
+      {validationError && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-5 py-3.5 rounded-2xl text-sm font-bold max-w-4xl shadow-sm">
+          {validationError}
+        </div>
+      )}
+
       {/* Form Area */}
       <form onSubmit={e => e.preventDefault()} className="bg-white rounded-[24px] shadow-[0_4px_24px_-8px_rgba(0,0,0,0.06)] border border-gray-100 p-10 max-w-4xl">
         
@@ -121,7 +189,7 @@ export default function CreateBookingSection() {
                 <input type="text" placeholder="Sender name" required value={formData.sender_name} onChange={e => setFormData({...formData, sender_name: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Phone</label>
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Phone *</label>
                 <input type="text" placeholder="+91 98765 43210" required value={formData.sender_phone} onChange={e => setFormData({...formData, sender_phone: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div>
@@ -129,24 +197,24 @@ export default function CreateBookingSection() {
                 <input type="email" placeholder="sender@email.com" value={formData.sender_email} onChange={e => setFormData({...formData, sender_email: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Pincode</label>
-                <input type="text" placeholder="560001" required value={formData.sender_pincode} onChange={e => setFormData({...formData, sender_pincode: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Pickup Pincode (6 digits) *</label>
+                <input type="text" maxLength={6} placeholder="560001" required value={formData.sender_pincode} onChange={e => setFormData({...formData, sender_pincode: e.target.value.replace(/\D/g, '')})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">City</label>
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">City *</label>
                 <input type="text" placeholder="Bangalore" required value={formData.sender_city} onChange={e => setFormData({...formData, sender_city: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">State</label>
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">State *</label>
                 <input type="text" placeholder="Karnataka" required value={formData.sender_state} onChange={e => setFormData({...formData, sender_state: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div className="col-span-2">
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Address</label>
-                <input type="text" placeholder="Full pickup address" required value={formData.sender_address} onChange={e => setFormData({...formData, sender_address: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Pickup Address Line 1 *</label>
+                <input type="text" placeholder="Full pickup address, street, building" required value={formData.sender_address} onChange={e => setFormData({...formData, sender_address: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
             </div>
             
-            <button onClick={() => setStep(2)} className="w-full mt-6 py-4 bg-[#4B7BF5] hover:bg-blue-600 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2">
+            <button type="button" onClick={handleStep1Next} className="w-full mt-6 py-4 bg-[#4B7BF5] hover:bg-blue-600 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer">
               Next <ArrowRight size={18} strokeWidth={3} />
             </button>
           </div>
@@ -162,28 +230,36 @@ export default function CreateBookingSection() {
                 <input type="text" placeholder="Receiver name" required value={formData.receiver_name} onChange={e => setFormData({...formData, receiver_name: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Phone</label>
-                <input type="text" placeholder="+1 234 567 8900" value={formData.receiver_phone} onChange={e => setFormData({...formData, receiver_phone: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Phone *</label>
+                <input type="text" placeholder="+1 234 567 8900" required value={formData.receiver_phone} onChange={e => setFormData({...formData, receiver_phone: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Country *</label>
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Destination Country *</label>
                 <input type="text" placeholder="United Kingdom" required value={formData.receiver_country} onChange={e => setFormData({...formData, receiver_country: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">City</label>
-                <input type="text" placeholder="London" value={formData.receiver_city} onChange={e => setFormData({...formData, receiver_city: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Postal / ZIP Code *</label>
+                <input type="text" placeholder="e.g. SW1A 1AA, 90210" required value={formData.receiver_pincode} onChange={e => setFormData({...formData, receiver_pincode: e.target.value.toUpperCase()})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+              </div>
+              <div>
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">City *</label>
+                <input type="text" placeholder="London" required value={formData.receiver_city} onChange={e => setFormData({...formData, receiver_city: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+              </div>
+              <div>
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">State / Province</label>
+                <input type="text" placeholder="Greater London / California" value={formData.receiver_state} onChange={e => setFormData({...formData, receiver_state: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
               <div className="col-span-2">
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Delivery Address</label>
-                <input type="text" placeholder="Full delivery address" required value={formData.receiver_address} onChange={e => setFormData({...formData, receiver_address: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Delivery Address *</label>
+                <input type="text" placeholder="Full delivery address, suite, street" required value={formData.receiver_address} onChange={e => setFormData({...formData, receiver_address: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
             </div>
             
             <div className="flex gap-4 pt-4">
-              <button onClick={() => setStep(1)} className="w-1/3 py-4 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-2xl transition-all">
+              <button type="button" onClick={() => { setValidationError(''); setStep(1); }} className="w-1/3 py-4 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-2xl transition-all cursor-pointer">
                 Back
               </button>
-              <button onClick={() => setStep(3)} className="w-2/3 py-4 bg-[#4B7BF5] hover:bg-blue-600 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2">
+              <button type="button" onClick={handleStep2Next} className="w-2/3 py-4 bg-[#4B7BF5] hover:bg-blue-600 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer">
                 Next <ArrowRight size={18} strokeWidth={3} />
               </button>
             </div>
@@ -204,25 +280,25 @@ export default function CreateBookingSection() {
               </div>
               
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Actual Weight (kg)</label>
-                <input type="number" step="0.1" required value={formData.actual_weight} onChange={e => setFormData({...formData, actual_weight: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Actual Weight (kg) *</label>
+                <input type="number" step="0.1" min="0.1" required value={formData.actual_weight} onChange={e => setFormData({...formData, actual_weight: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
               </div>
 
               <div className="col-span-2">
                 <label className="block text-[13px] font-bold text-[#334155] mb-2.5">Dimensions (cm) - Optional</label>
                 <div className="grid grid-cols-3 gap-4">
-                  <input type="number" placeholder="Length" value={formData.length} onChange={e => setFormData({...formData, length: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
-                  <input type="number" placeholder="Width" value={formData.width} onChange={e => setFormData({...formData, width: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
-                  <input type="number" placeholder="Height" value={formData.height} onChange={e => setFormData({...formData, height: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                  <input type="number" min="1" placeholder="Length" value={formData.length} onChange={e => setFormData({...formData, length: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                  <input type="number" min="1" placeholder="Width" value={formData.width} onChange={e => setFormData({...formData, width: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
+                  <input type="number" min="1" placeholder="Height" value={formData.height} onChange={e => setFormData({...formData, height: e.target.value})} className="w-full px-5 py-3.5 bg-[#F8FAFC] border border-transparent rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" />
                 </div>
               </div>
             </div>
             
             <div className="flex gap-4 pt-4">
-              <button onClick={() => setStep(2)} className="w-1/3 py-4 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-2xl transition-all">
+              <button type="button" onClick={() => { setValidationError(''); setStep(2); }} className="w-1/3 py-4 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-2xl transition-all cursor-pointer">
                 Back
               </button>
-              <button onClick={() => { handleCalculate(); setStep(4); }} className="w-2/3 py-4 bg-[#4B7BF5] hover:bg-blue-600 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2">
+              <button type="button" onClick={handleStep3Next} className="w-2/3 py-4 bg-[#4B7BF5] hover:bg-blue-600 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer">
                 Get Rates <ArrowRight size={18} strokeWidth={3} />
               </button>
             </div>
@@ -267,10 +343,10 @@ export default function CreateBookingSection() {
             
             {step === 4 && (
               <div className="flex gap-4 pt-4">
-                <button onClick={() => setStep(3)} className="w-1/3 py-4 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-2xl transition-all">
+                <button type="button" onClick={() => { setValidationError(''); setStep(3); }} className="w-1/3 py-4 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-2xl transition-all cursor-pointer">
                   Back
                 </button>
-                <button onClick={() => setStep(5)} disabled={!selectedOption || calculating} className="w-2/3 py-4 bg-[#4B7BF5] hover:bg-blue-600 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+                <button type="button" onClick={() => setStep(5)} disabled={!selectedOption || calculating} className="w-2/3 py-4 bg-[#4B7BF5] hover:bg-blue-600 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer">
                   Review & Confirm <ArrowRight size={18} strokeWidth={3} />
                 </button>
               </div>
@@ -279,10 +355,10 @@ export default function CreateBookingSection() {
             {step === 5 && (
               <div className="pt-6 border-t border-gray-100">
                 <div className="flex gap-4">
-                  <button onClick={() => setStep(4)} className="w-1/3 py-4 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-2xl transition-all">
+                  <button type="button" onClick={() => { setValidationError(''); setStep(4); }} className="w-1/3 py-4 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-2xl transition-all cursor-pointer">
                     Back
                   </button>
-                  <button onClick={handleSubmit} disabled={!selectedOption || loading} className="w-2/3 py-4 bg-[#16A34A] hover:bg-green-700 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+                  <button type="button" onClick={handleSubmit} disabled={!selectedOption || loading} className="w-2/3 py-4 bg-[#16A34A] hover:bg-green-700 text-white font-extrabold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer">
                     {loading ? <Loader2 className="animate-spin" /> : 'Confirm Booking'}
                   </button>
                 </div>
