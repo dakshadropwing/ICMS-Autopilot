@@ -13,19 +13,28 @@ import {
   Search,
   RefreshCw,
   ClipboardList,
+  UserCheck,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { AssignPickupModal } from '../page';
 
 interface ShipmentItem {
   id: number;
+  booking_number?: string;
   awb_number: string | null;
   sender_name: string;
   sender_phone?: string;
+  sender_address?: string;
+  sender_city?: string;
   origin_city: string;
+  receiver_country: string;
   destination_country: string;
   status: string;
   weight_kg: number;
   created_at: string;
+  pickup_date?: string | null;
+  pickup_slot?: string | null;
+  assigned_rider_id?: number | null;
   assigned_rider_name?: string;
 }
 
@@ -40,6 +49,7 @@ export default function PickupOpsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [assigningShipment, setAssigningShipment] = useState<any | null>(null);
 
   if (user && !ALLOWED_ROLES.includes(user.role)) {
     return (
@@ -210,20 +220,40 @@ export default function PickupOpsPage() {
                       </div>
                       <div className="flex justify-between text-gray-500 pt-2 border-t border-dashed border-gray-200 text-[11px]">
                         <span>Weight: <strong className="text-gray-800">{s.weight_kg} kg</strong></span>
-                        <span>Rider: <strong className="text-gray-800">{s.assigned_rider_name || 'Unassigned'}</strong></span>
+                        <span>Rider: <strong className="text-emerald-800 font-bold">{s.assigned_rider_name || 'Unassigned'}</strong></span>
                       </div>
                     </div>
                   </div>
-                  {s.status !== 'picked_up' && (
-                    <button onClick={() => handleUpdateStatus(s.id, 'picked_up')}
-                      disabled={updatingId === s.id}
-                      className="mt-4 w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
-                      {updatingId === s.id
-                        ? <RefreshCw size={13} className="animate-spin" />
-                        : <CheckCircle2 size={13} />}
-                      Mark Picked Up
+                  <div className="mt-4 pt-2 border-t border-gray-100 flex items-center gap-2">
+                    <button
+                      onClick={() => setAssigningShipment({
+                        id: s.id,
+                        booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                        sender_name: s.sender_name,
+                        sender_phone: s.sender_phone,
+                        sender_address: s.sender_address,
+                        sender_city: s.sender_city || s.origin_city,
+                        receiver_country: s.destination_country || s.receiver_country,
+                        status: s.status,
+                        pickup_date: s.pickup_date,
+                        pickup_slot: s.pickup_slot,
+                      })}
+                      className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-blue-200 shadow-xs cursor-pointer"
+                    >
+                      <UserCheck size={13} />
+                      {s.assigned_rider_name ? 'Reassign Rider' : 'Assign Executive'}
                     </button>
-                  )}
+                    {s.status !== 'picked_up' && (
+                      <button onClick={() => handleUpdateStatus(s.id, 'picked_up')}
+                        disabled={updatingId === s.id}
+                        className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer">
+                        {updatingId === s.id
+                          ? <RefreshCw size={13} className="animate-spin" />
+                          : <CheckCircle2 size={13} />}
+                        Mark Picked Up
+                      </button>
+                    )}
+                  </div>
                 </motion.div>
               ))}
             </div>
@@ -247,36 +277,74 @@ export default function PickupOpsPage() {
                   <th className="px-4 py-3">AWB</th>
                   <th className="px-4 py-3">Sender</th>
                   <th className="px-4 py-3">Route</th>
-                  <th className="px-4 py-3">Weight</th>
+                  <th className="px-4 py-3">Rider</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Update</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredShipments.map(s => (
                   <tr key={s.id} className="hover:bg-gray-50/80 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-emerald-800">{s.awb_number}</td>
+                    <td className="px-4 py-3 font-mono font-bold text-emerald-800">{s.awb_number || s.booking_number}</td>
                     <td className="px-4 py-3 font-semibold text-gray-900">{s.sender_name}</td>
                     <td className="px-4 py-3">{s.origin_city} → {s.destination_country}</td>
-                    <td className="px-4 py-3 font-medium">{s.weight_kg} kg</td>
+                    <td className="px-4 py-3 font-medium text-emerald-900">
+                      {s.assigned_rider_name ? (
+                        <span className="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold">{s.assigned_rider_name}</span>
+                      ) : (
+                        <button
+                          onClick={() => setAssigningShipment({
+                            id: s.id,
+                            booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                            sender_name: s.sender_name,
+                            sender_phone: s.sender_phone,
+                            sender_city: s.origin_city,
+                            receiver_country: s.destination_country,
+                            status: s.status,
+                          })}
+                          className="text-blue-600 font-bold hover:underline"
+                        >
+                          + Assign Rider
+                        </button>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
                         s.status === 'delivered' ? 'bg-green-100 text-green-800' :
-                        s.status === 'picked_up' ? 'bg-emerald-100 text-emerald-800' :
-                        s.status === 'in_transit' ? 'bg-blue-100 text-blue-800' :
+                        s.status === 'picked_up' ? 'bg-purple-100 text-purple-800' :
+                        s.status === 'in_transit' ? 'bg-orange-100 text-orange-800' :
+                        s.status === 'out_for_delivery' ? 'bg-sky-100 text-sky-800' :
+                        s.status === 'customs_delay' ? 'bg-rose-100 text-rose-800' :
                         'bg-amber-100 text-amber-800'
                       }`}>{s.status.replace('_', ' ')}</span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <select value={s.status} onChange={e => handleUpdateStatus(s.id, e.target.value)}
-                        className="px-2 py-1 border border-gray-300 rounded-lg text-[11px] font-medium bg-white focus:ring-1 focus:ring-emerald-500">
-                        <option value="booked">Booked</option>
-                        <option value="pickup_assigned">Pickup Assigned</option>
-                        <option value="picked_up">Picked Up</option>
-                        <option value="received_hub">Received Hub</option>
-                        <option value="in_transit">In Transit</option>
-                        <option value="delivered">Delivered</option>
-                      </select>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => setAssigningShipment({
+                            id: s.id,
+                            booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                            sender_name: s.sender_name,
+                            sender_phone: s.sender_phone,
+                            sender_city: s.origin_city,
+                            receiver_country: s.destination_country,
+                            status: s.status,
+                          })}
+                          className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-bold border border-blue-200"
+                        >
+                          Assign
+                        </button>
+                        <select value={s.status} onChange={e => handleUpdateStatus(s.id, e.target.value)}
+                          className="px-2 py-1 border border-gray-300 rounded-lg text-[11px] font-medium bg-white focus:ring-1 focus:ring-emerald-500">
+                          <option value="booked">Booking Confirmed</option>
+                          <option value="pickup_assigned">Pickup Scheduled</option>
+                          <option value="picked_up">Picked Up</option>
+                          <option value="in_transit">In Transit</option>
+                          <option value="customs_delay">Customs Delay</option>
+                          <option value="out_for_delivery">Out for Delivery</option>
+                          <option value="delivered">Delivered</option>
+                        </select>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -284,6 +352,15 @@ export default function PickupOpsPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {/* Assign Executive Modal */}
+      {assigningShipment && (
+        <AssignPickupModal
+          shipment={assigningShipment}
+          onClose={() => setAssigningShipment(null)}
+          onDone={fetchShipments}
+        />
       )}
     </div>
   );

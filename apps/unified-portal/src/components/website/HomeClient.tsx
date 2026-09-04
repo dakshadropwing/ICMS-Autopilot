@@ -168,25 +168,64 @@ interface ShipmentOut {
   id: number;
 }
 
-const TRACK_STATUSES: Record<string,string> = {
-  pending:'Waiting for pickup', booked:'Booking confirmed', confirmed:'Pickup scheduled',
-  assigned:'Pickup assigned', picked_up:'Package picked up', dispatched:'Heading to airport',
-  in_transit:'On the way', out_for_delivery:'Out for delivery — arriving soon',
-  delivered:'Delivered ✓', cancelled:'Shipment cancelled',
+const TRACK_STATUSES: Record<string, string> = {
+  pending: 'Booking Confirmed (Pending)',
+  booked: 'Booking Confirmed',
+  confirmed: 'Booking Confirmed',
+  pickup_assigned: 'Pickup Scheduled',
+  assigned: 'Pickup Scheduled',
+  driver_assigned: 'Pickup Scheduled',
+  picked_up: 'Picked Up',
+  received_hub: 'Picked Up (Hub Ingestion)',
+  weight_verified: 'Picked Up (Weight Verified)',
+  manifested: 'Picked Up (Manifested)',
+  dispatched: 'In Transit (Dispatched)',
+  in_transit: 'In Transit',
+  arrived_destination: 'In Transit (Destination Arrival)',
+  customs_delay: 'Customs Delay',
+  customs_issue: 'Customs Delay',
+  customs_hold: 'Customs Delay',
+  on_hold: 'Customs Delay (On Hold)',
+  customs_cleared: 'Customs Cleared',
+  out_for_delivery: 'Out for Delivery',
+  delivered: 'Delivered ✓',
+  cancelled: 'Shipment Cancelled',
+  ndr: 'Non-Delivery Report (NDR)',
 };
-const TRACK_PILL: Record<string,string> = {
-  pending:'bg-amber-100 text-amber-800', booked:'bg-blue-100 text-blue-800',
-  confirmed:'bg-blue-100 text-blue-800', assigned:'bg-blue-100 text-blue-800',
-  picked_up:'bg-violet-100 text-violet-800', dispatched:'bg-orange-100 text-orange-800',
-  in_transit:'bg-orange-100 text-orange-800', out_for_delivery:'bg-sky-100 text-sky-800',
-  delivered:'bg-emerald-100 text-emerald-800', cancelled:'bg-red-100 text-red-800',
+
+const TRACK_PILL: Record<string, string> = {
+  pending: 'bg-amber-100 text-amber-800',
+  booked: 'bg-blue-100 text-blue-800',
+  confirmed: 'bg-blue-100 text-blue-800',
+  pickup_assigned: 'bg-blue-100 text-blue-800',
+  assigned: 'bg-blue-100 text-blue-800',
+  driver_assigned: 'bg-blue-100 text-blue-800',
+  picked_up: 'bg-purple-100 text-purple-800',
+  received_hub: 'bg-purple-100 text-purple-800',
+  weight_verified: 'bg-purple-100 text-purple-800',
+  manifested: 'bg-purple-100 text-purple-800',
+  dispatched: 'bg-orange-100 text-orange-800',
+  in_transit: 'bg-orange-100 text-orange-800',
+  arrived_destination: 'bg-orange-100 text-orange-800',
+  customs_delay: 'bg-rose-100 text-rose-800',
+  customs_issue: 'bg-rose-100 text-rose-800',
+  customs_hold: 'bg-rose-100 text-rose-800',
+  on_hold: 'bg-amber-100 text-amber-800',
+  customs_cleared: 'bg-teal-100 text-teal-800',
+  out_for_delivery: 'bg-sky-100 text-sky-800',
+  delivered: 'bg-emerald-100 text-emerald-800',
+  cancelled: 'bg-red-100 text-red-800',
+  ndr: 'bg-rose-100 text-rose-800',
 };
+
 const TRACK_STEPS = [
-  { label:'Booked',     statuses:['pending','booked'] },
-  { label:'Pickup',     statuses:['confirmed','assigned'] },
-  { label:'Picked up',  statuses:['picked_up'] },
-  { label:'On the way', statuses:['in_transit','dispatched','out_for_delivery'] },
-  { label:'Delivered',  statuses:['delivered'] },
+  { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
+  { label: 'Pickup Scheduled',  statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
+  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
+  { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
+  { label: 'Customs Delay',     statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
+  { label: 'Out for Delivery',  statuses: ['out_for_delivery'] },
+  { label: 'Delivered',         statuses: ['delivered'] },
 ];
 function trackStepIdx(status: string) {
   for (let i = TRACK_STEPS.length - 1; i >= 0; i--)

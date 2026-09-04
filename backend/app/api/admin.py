@@ -96,11 +96,11 @@ def list_pending_pickups(
     current_user: User = Depends(require_role(*OPS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return tenant's shipments with status booked or pending that need pickup assignment."""
+    """Return tenant's shipments with status booked, pending, or confirmed that need pickup assignment."""
     shipments = (
         db.query(Shipment)
         .filter(Shipment.tenant_id == tenant_id)
-        .filter(Shipment.status.in_(["booked", "pending"]))
+        .filter(Shipment.status.in_(["booked", "pending", "confirmed"]))
         .order_by(Shipment.created_at.desc())
         .offset(skip)
         .limit(limit)
@@ -111,6 +111,8 @@ def list_pending_pickups(
         data = ShipmentAdminOut.model_validate(s)
         if s.customer:
             data.user_email = s.customer.email
+        if s.assigned_rider:
+            data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
         results.append(data)
     return results
 
@@ -136,9 +138,9 @@ def list_pickup_partners(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*OPS_ROLES)),
 ):
-    """Return all active pickup executives, riders, and operations staff for the tenant."""
+    """Return all active pickup executives, riders, drivers, and operations staff for the tenant."""
     q = db.query(User).filter(
-        User.role.in_(["pickup_executive", "driver", "operations"]),
+        User.role.in_(["pickup_executive", "driver", "operations", "admin", "staff"]),
         User.is_active.is_(True),
     )
     if getattr(current_user, "tenant_id", None) is not None:

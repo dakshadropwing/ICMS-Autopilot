@@ -67,7 +67,7 @@ const FAQS: FAQItem[] = [
   {
     category: 'Tracking & Shipment Status',
     q: 'What do the shipment statuses mean?',
-    a: 'Booked: your booking is confirmed, awaiting pickup. Confirmed/Assigned: pickup executive has been assigned. Picked Up: your package is with us. In Transit: package is on its way to destination. Out for Delivery: with the local delivery team at destination. Delivered: successfully delivered.',
+    a: '1. Booking Confirmed: Your booking is logged and ready for dispatch. 2. Pickup Scheduled: A field executive has been assigned with a scheduled slot. 3. Picked Up: Package is collected and verified at the operations hub. 4. In Transit: Package is on international flight transit. 5. Customs Delay / Cleared: Processing through destination customs regulatory clearance. 6. Out for Delivery: Handed over to local courier courier for doorstep delivery. 7. Delivered: Package safely handed to the receiver.',
   },
   {
     category: 'Tracking & Shipment Status',

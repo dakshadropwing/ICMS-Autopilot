@@ -13,29 +13,53 @@ import {
 import { fadeUp, fastStagger, staggerItem, VIEW_ONCE } from '@/lib/motion';
 
 const STATUS_HUMAN: Record<string, string> = {
-  pending:          'Pending',
-  booked:           'Booked',
-  confirmed:        'Pickup Scheduled',
-  assigned:         'Pickup Assigned',
-  picked_up:        'Picked Up',
-  dispatched:       'Dispatched',
-  in_transit:       'In Transit',
-  out_for_delivery: 'Out for Delivery',
-  delivered:        'Delivered',
-  cancelled:        'Cancelled',
+  pending:             'Booking Confirmed (Pending)',
+  booked:              'Booking Confirmed',
+  confirmed:           'Booking Confirmed',
+  pickup_assigned:     'Pickup Scheduled',
+  assigned:            'Pickup Scheduled',
+  driver_assigned:     'Pickup Scheduled',
+  picked_up:           'Picked Up',
+  received_hub:        'Picked Up (Hub Ingestion)',
+  weight_verified:     'Picked Up (Weight Verified)',
+  manifested:          'Picked Up (Manifested)',
+  dispatched:          'In Transit (Dispatched)',
+  in_transit:          'In Transit',
+  arrived_destination: 'In Transit (Arrived Dest Hub)',
+  customs_delay:       'Customs Delay',
+  customs_issue:       'Customs Delay',
+  customs_hold:        'Customs Delay',
+  on_hold:             'Customs Delay (On Hold)',
+  customs_cleared:     'Customs Cleared',
+  out_for_delivery:    'Out for Delivery',
+  delivered:           'Delivered ✓',
+  cancelled:           'Shipment Cancelled',
+  ndr:                 'Non-Delivery Report (NDR)',
 };
 
 const STATUS_PILL: Record<string, string> = {
-  pending:          'bg-amber-50   text-amber-700',
-  booked:           'bg-blue-50    text-blue-700',
-  confirmed:        'bg-blue-50    text-blue-700',
-  assigned:         'bg-blue-50    text-blue-700',
-  picked_up:        'bg-violet-50  text-violet-700',
-  dispatched:       'bg-orange-50  text-orange-700',
-  in_transit:       'bg-orange-50  text-orange-700',
-  out_for_delivery: 'bg-sky-50     text-sky-700',
-  delivered:        'bg-[#EAF5EB]  text-[#2C6E35]',
-  cancelled:        'bg-red-50     text-red-700',
+  pending:             'bg-amber-50   text-amber-700 border border-amber-200',
+  booked:              'bg-blue-50    text-blue-700 border border-blue-200',
+  confirmed:           'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  pickup_assigned:     'bg-blue-50    text-blue-700 border border-blue-200',
+  assigned:            'bg-blue-50    text-blue-700 border border-blue-200',
+  driver_assigned:     'bg-blue-50    text-blue-700 border border-blue-200',
+  picked_up:           'bg-purple-50  text-purple-700 border border-purple-200',
+  received_hub:        'bg-purple-50  text-purple-700 border border-purple-200',
+  weight_verified:     'bg-purple-50  text-purple-700 border border-purple-200',
+  manifested:          'bg-purple-50  text-purple-700 border border-purple-200',
+  dispatched:          'bg-orange-50  text-orange-700 border border-orange-200',
+  in_transit:          'bg-orange-50  text-orange-700 border border-orange-200',
+  arrived_destination: 'bg-orange-50  text-orange-700 border border-orange-200',
+  customs_delay:       'bg-rose-50    text-rose-700 border border-rose-200',
+  customs_issue:       'bg-rose-50    text-rose-700 border border-rose-200',
+  customs_hold:        'bg-rose-50    text-rose-700 border border-rose-200',
+  on_hold:             'bg-amber-50   text-amber-700 border border-amber-200',
+  customs_cleared:     'bg-teal-50    text-teal-700 border border-teal-200',
+  out_for_delivery:    'bg-sky-50     text-sky-700 border border-sky-200',
+  delivered:           'bg-[#EAF5EB]  text-[#2C6E35] border border-[#C6E6C9]',
+  cancelled:           'bg-red-50     text-red-700 border border-red-200',
+  ndr:                 'bg-rose-50    text-rose-700 border border-rose-200',
 };
 
 const FILTER_OPTIONS = [
@@ -46,8 +70,10 @@ const FILTER_OPTIONS = [
 ];
 
 const ACTIVE_STATUSES = [
-  'pending', 'booked', 'confirmed', 'assigned',
-  'picked_up', 'dispatched', 'in_transit', 'out_for_delivery',
+  'pending', 'booked', 'confirmed', 'pickup_assigned', 'assigned', 'driver_assigned',
+  'picked_up', 'received_hub', 'weight_verified', 'manifested', 'dispatched', 'in_transit',
+  'customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared',
+  'out_for_delivery', 'ndr',
 ];
 
 function fmtDate(ts: string) {
