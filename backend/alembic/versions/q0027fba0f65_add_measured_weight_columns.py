@@ -13,15 +13,23 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Add measured and booked weight columns to shipments
-    op.add_column('shipments', sa.Column('booked_chargeable_weight', sa.Float(), nullable=True))
-    op.add_column('shipments', sa.Column('measured_actual_weight', sa.Float(), nullable=True))
-    op.add_column('shipments', sa.Column('measured_chargeable_weight', sa.Float(), nullable=True))
-    op.add_column('shipments', sa.Column('measured_at', sa.DateTime(), nullable=True))
+    op.execute(
+        """
+        ALTER TABLE shipments ADD COLUMN IF NOT EXISTS booked_chargeable_weight FLOAT;
+        ALTER TABLE shipments ADD COLUMN IF NOT EXISTS measured_actual_weight FLOAT;
+        ALTER TABLE shipments ADD COLUMN IF NOT EXISTS measured_chargeable_weight FLOAT;
+        ALTER TABLE shipments ADD COLUMN IF NOT EXISTS measured_at TIMESTAMP WITHOUT TIME ZONE;
+        """
+    )
 
 
 def downgrade() -> None:
-    op.drop_column('shipments', 'measured_at')
-    op.drop_column('shipments', 'measured_chargeable_weight')
-    op.drop_column('shipments', 'measured_actual_weight')
-    op.drop_column('shipments', 'booked_chargeable_weight')
+    op.execute(
+        """
+        ALTER TABLE shipments DROP COLUMN IF EXISTS measured_at;
+        ALTER TABLE shipments DROP COLUMN IF EXISTS measured_chargeable_weight;
+        ALTER TABLE shipments DROP COLUMN IF EXISTS measured_actual_weight;
+        ALTER TABLE shipments DROP COLUMN IF EXISTS booked_chargeable_weight;
+        """
+    )
+
