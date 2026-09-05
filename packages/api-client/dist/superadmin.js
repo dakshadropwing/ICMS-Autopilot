@@ -1,7 +1,42 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import { request, getApiBaseUrl } from './core';
+import { getSuperadminApiBaseUrl } from './core';
+/**
+ * Thin wrapper around core request() that always targets the
+ * superadmin-backend URL (NEXT_PUBLIC_SUPERADMIN_API_URL → NEXT_PUBLIC_API_URL → localhost:8100).
+ */
+async function request(path, options = {}) {
+    const baseUrl = getSuperadminApiBaseUrl();
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const headers = {
+        ...options.headers,
+    };
+    if (!(options.body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+    }
+    if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+    if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+            const err = await res.json();
+            if (typeof err.detail === 'string')
+                detail = err.detail;
+            else if (Array.isArray(err.detail))
+                detail = err.detail.map((e) => e.msg || JSON.stringify(e)).join(', ');
+            else if (err.message)
+                detail = err.message;
+        }
+        catch { }
+        throw new Error(detail);
+    }
+    if (res.status === 204)
+        return undefined;
+    return res.json();
+}
 export const superadminApi = {
     getDashboard: () => request('/api/superadmin/dashboard'),
     listTenants: (status) => request(`/api/superadmin/tenants${status ? `?status=${status}` : ''}`),
@@ -182,7 +217,7 @@ export const liveSupportApi = {
  * caller's JWT as a query param (WebSockets can't send Authorization headers).
  */
 export function supportWsUrl(conversationId) {
-    const httpBase = getApiBaseUrl();
+    const httpBase = getSuperadminApiBaseUrl();
     const wsBase = httpBase.replace(/^http/i, 'ws');
     let token = '';
     if (typeof window !== 'undefined') {

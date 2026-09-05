@@ -1,7 +1,8 @@
+import os
+import json
+from typing import List, Optional, Union
 from pydantic_settings import BaseSettings
 from pydantic import model_validator
-from typing import List, Optional, Union
-import json
 
 
 # Values that ship in version control and must never reach production.
@@ -142,10 +143,11 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Refusing to start in production:" + sep + sep.join(problems)
             )
-        return self
-
     class Config:
-        env_file = ".env"
+        env_file = (
+            os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"),
+            ".env",
+        )
         extra = "ignore"
 
 

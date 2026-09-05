@@ -19,16 +19,18 @@ if hasattr(sys.stdout, "reconfigure"):
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKEND_DIR = os.path.join(ROOT_DIR, "backend")
+SUPERADMIN_BACKEND_DIR = os.path.join(ROOT_DIR, "superadmin-backend")
 
 def print_banner():
     print("=" * 75)
     print("  *  UNIEX ICMS -- MULTI-TENANT LOGISTICS PLATFORM LAUNCHER")
     print("=" * 75)
-    print("  [1] Backend API:           http://localhost:8000")
-    print("  [2] Swagger Docs:          http://localhost:8000/docs")
-    print("  [3] Customer Portal:       http://localhost:3000")
-    print("  [4] Operations Admin:      http://localhost:3001")
-    print("  [5] Super Admin Portal:    http://localhost:3002")
+    print("  [1] Core Backend API:        http://localhost:8000")
+    print("  [2] Super Admin Backend API: http://localhost:8100")
+    print("  [3] Swagger Docs (Core):     http://localhost:8000/docs")
+    print("  [4] Customer Portal:         http://localhost:3000")
+    print("  [5] Operations Admin:        http://localhost:3001")
+    print("  [6] Super Admin Portal:      http://localhost:3002")
     print("=" * 75)
     print("  KEYS & CREDENTIALS (Email / Password):")
     print("  * Super Admin:       superadmin@uniex.in   / SuperAdmin@2026")
@@ -39,7 +41,7 @@ def print_banner():
     print("  Press Ctrl+C at any time to stop all services.\n")
 
 def run_migrations():
-    print("[1/3] Checking database schema & migrations...")
+    print("[1/4] Checking Core database schema & migrations...")
     try:
         res = subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "head"],
@@ -48,11 +50,26 @@ def run_migrations():
             text=True
         )
         if res.returncode == 0:
-            print("   [OK] Database schema is up to date.")
+            print("   [OK] Core Database schema is up to date.")
         else:
-            print(f"   [NOTE] Alembic: {res.stderr.strip() or res.stdout.strip()}")
+            print(f"   [NOTE] Core Alembic: {res.stderr.strip() or res.stdout.strip()}")
     except Exception as e:
-        print(f"   [WARN] Could not run alembic: {e}")
+        print(f"   [WARN] Could not run core alembic: {e}")
+
+    print("[2/4] Checking Superadmin database schema & migrations...")
+    try:
+        res_sa = subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=SUPERADMIN_BACKEND_DIR,
+            capture_output=True,
+            text=True
+        )
+        if res_sa.returncode == 0:
+            print("   [OK] Superadmin Database schema is up to date.")
+        else:
+            print(f"   [NOTE] Superadmin Alembic: {res_sa.stderr.strip() or res_sa.stdout.strip()}")
+    except Exception as e:
+        print(f"   [WARN] Could not run superadmin alembic: {e}")
 
 def main():
     print_banner()
@@ -61,8 +78,8 @@ def main():
     processes = []
 
     try:
-        # 1. Start Backend Server
-        print("[2/3] Starting FastAPI Backend (Port 8000)...")
+        # 1. Start Core Backend Server (Port 8000)
+        print("[3/4] Starting FastAPI Core Backend (Port 8000)...")
         backend_proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
             cwd=BACKEND_DIR,
@@ -70,8 +87,17 @@ def main():
         )
         processes.append(backend_proc)
 
-        # 2. Start Frontend Turborepo Dev Server (Portals: 3000, 3001, 3002)
-        print("[3/3] Starting All 3 Frontend Portals (Ports: 3000, 3001, 3002)...")
+        # 2. Start Super Admin Backend Server (Port 8100)
+        print("[3/4] Starting FastAPI Superadmin Backend (Port 8100)...")
+        superadmin_backend_proc = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8100", "--reload"],
+            cwd=SUPERADMIN_BACKEND_DIR,
+            shell=False
+        )
+        processes.append(superadmin_backend_proc)
+
+        # 3. Start Frontend Turborepo Dev Server (Portals: 3000, 3001, 3002)
+        print("[4/4] Starting All 3 Frontend Portals (Ports: 3000, 3001, 3002)...")
         pnpm_cmd = "pnpm" if os.name != "nt" else "pnpm.cmd"
         frontend_proc = subprocess.Popen(
             [pnpm_cmd, "dev"],
@@ -84,10 +110,11 @@ def main():
         time.sleep(4)
         print("\n===========================================================================")
         print("  UNIEX ICMS IS LIVE AND RUNNING!")
-        print("  * Customer Portal:      http://localhost:3000")
-        print("  * Operations Admin:     http://localhost:3001")
-        print("  * Super Admin Portal:   http://localhost:3002")
-        print("  * Backend Swagger Docs: http://localhost:8000/docs")
+        print("  * Customer Portal:          http://localhost:3000")
+        print("  * Operations Admin:         http://localhost:3001")
+        print("  * Super Admin Portal:       http://localhost:3002")
+        print("  * Core API Swagger Docs:    http://localhost:8000/docs")
+        print("  * Superadmin Swagger Docs:  http://localhost:8100/docs")
         print("===========================================================================\n")
 
         # Keep parent alive and monitor child processes

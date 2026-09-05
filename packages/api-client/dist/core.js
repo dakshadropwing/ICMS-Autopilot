@@ -24,7 +24,24 @@ export function getApiBaseUrl() {
     }
     return 'http://localhost:8000';
 }
+/**
+ * Returns the base URL for the superadmin-backend service.
+ * Reads NEXT_PUBLIC_SUPERADMIN_API_URL first (most explicit),
+ * then falls back to NEXT_PUBLIC_API_URL, then localhost:8100.
+ * This ensures the super-admin panel never accidentally calls the
+ * main backend (port 8000 / apiuniex.santhoshv.xyz).
+ */
+export function getSuperadminApiBaseUrl() {
+    if (process.env['NEXT_PUBLIC_SUPERADMIN_API_URL']) {
+        return process.env['NEXT_PUBLIC_SUPERADMIN_API_URL'];
+    }
+    if (process.env['NEXT_PUBLIC_API_URL']) {
+        return process.env['NEXT_PUBLIC_API_URL'];
+    }
+    return 'http://localhost:8100';
+}
 export const BASE_URL = getApiBaseUrl();
+export const SUPERADMIN_BASE_URL = getSuperadminApiBaseUrl();
 function getToken() {
     if (typeof window === 'undefined')
         return null;

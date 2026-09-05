@@ -6,7 +6,7 @@
  * This is the main export file. All API methods and types are re-exported here
  * for easy importing across all frontend applications.
  */
-export { getApiBaseUrl, BASE_URL, isDevelopmentEnvironment, request } from './core';
+export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request } from './core';
 export { authApi, usersApi } from './auth';
 export { pricingApi } from './pricing';
 export { shipmentsApi, trackingApi, addressesApi, adminApi, operationsApi, fieldApi, } from './shipments';

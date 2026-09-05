@@ -536,7 +536,7 @@ export const liveSupportApi = {
  * caller's JWT as a query param (WebSockets can't send Authorization headers).
  */
 export function supportWsUrl(conversationId: number): string {
-  const httpBase = getApiBaseUrl();
+  const httpBase = getSuperadminApiBaseUrl();
   const wsBase = httpBase.replace(/^http/i, 'ws');
   let token = '';
   if (typeof window !== 'undefined') {
