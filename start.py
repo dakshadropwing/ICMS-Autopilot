@@ -75,7 +75,7 @@ def main():
     print_banner()
     run_migrations()
 
-    processes = []
+    services = []
 
     try:
         # 1. Start Core Backend Server (Port 8000)
@@ -85,7 +85,7 @@ def main():
             cwd=BACKEND_DIR,
             shell=False
         )
-        processes.append(backend_proc)
+        services.append(("Core Backend API (Port 8000)", backend_proc))
 
         # 2. Start Super Admin Backend Server (Port 8100)
         print("[3/4] Starting FastAPI Superadmin Backend (Port 8100)...")
@@ -94,7 +94,7 @@ def main():
             cwd=SUPERADMIN_BACKEND_DIR,
             shell=False
         )
-        processes.append(superadmin_backend_proc)
+        services.append(("Superadmin Backend API (Port 8100)", superadmin_backend_proc))
 
         # 3. Start Frontend Turborepo Dev Server (Portals: 3000, 3001, 3002)
         print("[4/4] Starting All 3 Frontend Portals (Ports: 3000, 3001, 3002)...")
@@ -104,7 +104,7 @@ def main():
             cwd=ROOT_DIR,
             shell=True if os.name == "nt" else False
         )
-        processes.append(frontend_proc)
+        services.append(("Frontend Portals (Turborepo)", frontend_proc))
 
         print("\n>> All services initiated. Waiting for readiness...")
         time.sleep(4)
@@ -117,27 +117,40 @@ def main():
         print("  * Superadmin Swagger Docs:  http://localhost:8100/docs")
         print("===========================================================================\n")
 
+        reported_exits = set()
+
         # Keep parent alive and monitor child processes
         while True:
-            for p in processes:
+            alive_count = 0
+            for name, p in services:
                 poll = p.poll()
-                if poll is not None:
-                    print(f"\n[WARN] A service process exited with code {poll}.")
+                if poll is None:
+                    alive_count += 1
+                elif name not in reported_exits:
+                    reported_exits.add(name)
+                    print(f"\n[INFO] {name} exited with code {poll}.")
+            
+            if alive_count == 0:
+                print("\n[INFO] All services have terminated.")
+                break
+
             time.sleep(1)
 
     except KeyboardInterrupt:
         print("\n>> Shutting down UniEx ICMS services...")
     finally:
-        for p in processes:
+        for name, p in services:
             try:
-                if os.name == "nt":
-                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
-                else:
-                    p.terminate()
-                    p.wait(timeout=3)
+                if p.poll() is None:
+                    if os.name == "nt":
+                        subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=5)
+                    else:
+                        p.terminate()
+                        p.wait(timeout=3)
             except Exception:
                 pass
         print(">> All services stopped gracefully.\n")
 
 if __name__ == "__main__":
     main()
+
