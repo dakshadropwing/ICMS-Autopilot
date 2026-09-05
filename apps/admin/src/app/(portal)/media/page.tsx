@@ -19,11 +19,13 @@ export default function MediaLibraryPage() {
 
   const loadMedia = async () => {
     setLoading(true);
+    setError('');
     try {
       const data = await apiFetch<any[]>('/api/media');
-      setAssets(data);
-    } catch (e) {
-      console.error(e);
+      setAssets(Array.isArray(data) ? data : []);
+    } catch (e: any) {
+      setAssets([]);
+      setError(e?.message || 'Unable to connect to media storage. Please check your storage configuration or try again.');
     } finally {
       setLoading(false);
     }

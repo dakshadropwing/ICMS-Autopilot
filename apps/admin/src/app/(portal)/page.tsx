@@ -205,26 +205,44 @@ const BASE_URL = getApiBaseUrl();
 const STATUSES = [
   'booked',
   'confirmed',
+  'pickup_assigned',
   'assigned',
   'picked_up',
+  'received_hub',
+  'weight_verified',
+  'awb_generated',
+  'vendor_allocated',
   'dispatched',
   'in_transit',
+  'customs_cleared',
   'out_for_delivery',
   'delivered',
+  'ndr',
   'returned',
+  'return_to_origin',
+  'on_hold',
   'cancelled',
 ];
 
 const STATUS_COLORS: Record<string, string> = {
   booked: 'bg-blue-100 text-blue-700 border-blue-200',
   confirmed: 'bg-teal-100 text-teal-700 border-teal-200',
+  pickup_assigned: 'bg-yellow-100 text-yellow-700 border-yellow-200',
   assigned: 'bg-yellow-100 text-yellow-700 border-yellow-200',
   picked_up: 'bg-orange-100 text-orange-700 border-orange-200',
+  received_hub: 'bg-amber-100 text-amber-700 border-amber-200',
+  weight_verified: 'bg-lime-100 text-lime-700 border-lime-200',
+  awb_generated: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+  vendor_allocated: 'bg-cyan-100 text-cyan-700 border-cyan-200',
   dispatched: 'bg-purple-100 text-purple-700 border-purple-200',
   in_transit: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+  customs_cleared: 'bg-sky-100 text-sky-700 border-sky-200',
   out_for_delivery: 'bg-cyan-100 text-cyan-700 border-cyan-200',
   delivered: 'bg-green-100 text-green-700 border-green-200',
+  ndr: 'bg-rose-100 text-rose-700 border-rose-200',
   returned: 'bg-red-100 text-red-700 border-red-200',
+  return_to_origin: 'bg-red-100 text-red-700 border-red-200',
+  on_hold: 'bg-amber-100 text-amber-700 border-amber-200',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -947,10 +965,11 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
             <div className="relative">
               <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
                 className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
-                {STATUSES.filter((s) => {
-                  const allowed = ALLOWED_NEXT_STATUSES[shipment.status];
-                  return !allowed || allowed.includes(s) || s === shipment.status;
-                }).map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s.replace(/_/g, ' ')}
+                  </option>
+                ))}
               </select>
               <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>

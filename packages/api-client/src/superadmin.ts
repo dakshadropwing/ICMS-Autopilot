@@ -169,6 +169,22 @@ export const superadminApi = {
       body: JSON.stringify(data),
     }),
 
+  updateMasterData: (id: number, data: Partial<MasterDataItem>) =>
+    request<MasterDataItem>(`/api/superadmin/master-data/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteMasterData: (id: number) =>
+    request<{ success: boolean; id: number; message?: string }>(`/api/superadmin/master-data/${id}`, {
+      method: 'DELETE',
+    }),
+
+  deactivateMasterData: (id: number) =>
+    request<{ success: boolean; id: number; message?: string }>(`/api/superadmin/master-data/${id}`, {
+      method: 'DELETE',
+    }),
+
   listAuditLogs: (tenantId?: number) =>
     request<PlatformAuditLog[]>(
       `/api/superadmin/audit-logs${tenantId ? `?tenant_id=${tenantId}` : ''}`
@@ -176,6 +192,25 @@ export const superadminApi = {
 
   getSystemHealth: () =>
     request<SystemHealthData>('/api/superadmin/system-health'),
+
+  getMaintenanceStatus: () =>
+    request<{
+      enabled: boolean;
+      message: string;
+      updated_at?: string | null;
+      updated_by?: string | null;
+    }>('/api/superadmin/maintenance'),
+
+  toggleMaintenanceMode: (enabled: boolean, message?: string) =>
+    request<{
+      enabled: boolean;
+      message: string;
+      updated_at?: string | null;
+      updated_by?: string | null;
+    }>('/api/superadmin/maintenance/toggle', {
+      method: 'POST',
+      body: JSON.stringify({ enabled, message }),
+    }),
 
   impersonateTenant: (tenantId: number) =>
     request<{
@@ -323,19 +358,7 @@ export const superadminApi = {
   getBillingSummary: () =>
     request<BillingSummaryOut>('/api/superadmin/billing/summary'),
 
-  // ── Master Data CRUD ──────────────────────────────────────────────────────
 
-  updateMasterData: (itemId: number, data: { name?: string; is_active?: boolean; metadata_json?: string }) =>
-    request<MasterDataItem>(`/api/superadmin/master-data/${itemId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    }),
-
-  deactivateMasterData: (itemId: number) =>
-    request<{ success: boolean; item_id: number; message: string }>(
-      `/api/superadmin/master-data/${itemId}`,
-      { method: 'DELETE' }
-    ),
 
   // ── Tenant Integration Overrides ──────────────────────────────────────────
 

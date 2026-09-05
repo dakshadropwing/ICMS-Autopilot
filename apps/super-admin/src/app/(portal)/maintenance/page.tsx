@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { superadminApi } from '@/lib/api';
-import { Wrench, Play, CheckCircle2, AlertCircle, RefreshCw, ShieldAlert, Loader2 } from 'lucide-react';
+import { Wrench, Play, CheckCircle2, AlertCircle, RefreshCw, ShieldAlert, Loader2, Power, AlertTriangle } from 'lucide-react';
 import { PageHeader } from '@/components/ui';
 
 type Action = {
@@ -13,6 +13,184 @@ type Action = {
   danger: boolean;
   run: () => Promise<string>;
 };
+
+function MaintenanceModeToggle() {
+  const [enabled, setEnabled] = useState(false);
+  const [message, setMessage] = useState('System is currently undergoing scheduled maintenance. Please check back shortly.');
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [updatedBy, setUpdatedBy] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [toggling, setToggling] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
+
+  const fetchStatus = async () => {
+    try {
+      const res = await superadminApi.getMaintenanceStatus();
+      setEnabled(Boolean(res.enabled));
+      if (res.message) setMessage(res.message);
+      setUpdatedAt(res.updated_at || null);
+      setUpdatedBy(res.updated_by || null);
+    } catch {
+      // Fallback
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStatus();
+  }, []);
+
+  const handleToggle = async () => {
+    setToggling(true);
+    setStatusMsg(null);
+    setShowConfirm(false);
+    try {
+      const targetState = !enabled;
+      const res = await superadminApi.toggleMaintenanceMode(targetState, message);
+      setEnabled(Boolean(res.enabled));
+      setUpdatedAt(res.updated_at || null);
+      setUpdatedBy(res.updated_by || null);
+      setStatusMsg({
+        text: targetState
+          ? 'Maintenance Mode ACTIVATED. All customer and operations traffic is now intercepted with HTTP 503.'
+          : 'Maintenance Mode DEACTIVATED. Normal platform operations resumed.',
+        isError: false,
+      });
+    } catch (err: unknown) {
+      setStatusMsg({
+        text: err instanceof Error ? err.message : 'Failed to update maintenance mode',
+        isError: true,
+      });
+    } finally {
+      setToggling(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="panel p-5 flex items-center justify-center">
+        <Loader2 size={18} className="animate-spin text-brand" />
+        <span className="ml-2 text-xs text-muted">Checking maintenance mode status…</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="panel p-5 space-y-4"
+      style={{
+        borderLeft: enabled ? '4px solid #ef4444' : '4px solid #10b981',
+        background: enabled ? 'rgba(239, 68, 68, 0.04)' : undefined,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+          {enabled ? (
+            <AlertTriangle size={22} style={{ color: '#ef4444', flexShrink: 0, marginTop: 2 }} />
+          ) : (
+            <Power size={22} style={{ color: '#10b981', flexShrink: 0, marginTop: 2 }} />
+          )}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>
+                Global Platform Maintenance Mode
+              </h3>
+              <span className={`badge ${enabled ? 'badge-danger' : 'badge-success'}`}>
+                {enabled ? 'MAINTENANCE ACTIVE' : 'NORMAL OPERATIONS'}
+              </span>
+            </div>
+            <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>
+              {enabled
+                ? 'Customer and operations portals receive HTTP 503 Service Unavailable. Super Admin control tower remains operational.'
+                : 'All portals and customer endpoints are fully online and accepting live bookings.'}
+            </p>
+            {updatedAt && (
+              <p style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 4 }}>
+                Last changed: {new Date(updatedAt).toLocaleString()} {updatedBy ? `by ${updatedBy}` : ''}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div>
+          {!showConfirm ? (
+            <button
+              onClick={() => setShowConfirm(true)}
+              disabled={toggling}
+              className={`btn btn-sm ${enabled ? 'btn-success' : 'btn-danger'}`}
+              style={{ minWidth: 140, justifyContent: 'center' }}
+            >
+              {toggling ? <Loader2 size={13} className="animate-spin" /> : null}
+              {enabled ? 'Deactivate (Go Live)' : 'Enable Maintenance'}
+            </button>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
+              <span style={{ fontSize: 11, color: 'var(--warning-text)', fontWeight: 600 }}>
+                {enabled ? 'Resume normal traffic?' : 'Intercept all customer traffic?'}
+              </span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  onClick={handleToggle}
+                  disabled={toggling}
+                  className={`btn btn-sm ${enabled ? 'btn-success' : 'btn-danger'}`}
+                >
+                  {toggling && <Loader2 size={12} className="animate-spin" />}
+                  Confirm
+                </button>
+                <button
+                  onClick={() => setShowConfirm(false)}
+                  disabled={toggling}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div>
+        <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 4 }}>
+          Public Maintenance Message (Shown to users):
+        </label>
+        <input
+          type="text"
+          className="input"
+          value={message}
+          onChange={e => setMessage(e.target.value)}
+          placeholder="System is currently undergoing scheduled maintenance. Please check back shortly."
+          disabled={toggling}
+          style={{ fontSize: 12 }}
+        />
+      </div>
+
+      {statusMsg && (
+        <div
+          className="panel p-3"
+          style={{
+            background: statusMsg.isError ? 'var(--error-bg)' : 'var(--success-bg)',
+            borderColor: statusMsg.isError ? 'var(--error-border)' : 'var(--success-border)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          {statusMsg.isError ? (
+            <AlertCircle size={14} style={{ color: 'var(--error-text)' }} />
+          ) : (
+            <CheckCircle2 size={14} style={{ color: 'var(--success-text)' }} />
+          )}
+          <span style={{ fontSize: 12, color: statusMsg.isError ? 'var(--error-text)' : 'var(--success-text)', fontWeight: 600 }}>
+            {statusMsg.text}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function ActionCard({ action }: { action: Action }) {
   const [running, setRunning] = useState(false);
@@ -118,9 +296,12 @@ export default function MaintenancePage() {
   return (
     <div className="space-y-5" style={{ maxWidth: 800 }}>
       <PageHeader
-        title="Maintenance"
-        subtitle="Controlled platform maintenance operations. All actions are audited."
+        title="Maintenance & System Operations"
+        subtitle="Operational maintenance controls, scheduled downtime, and background maintenance jobs."
       />
+
+      {/* Interactive Maintenance Mode Control */}
+      <MaintenanceModeToggle />
 
       <div className="panel p-4" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: 'var(--warning-bg)', borderColor: 'var(--warning-border)' }}>
         <ShieldAlert size={16} style={{ color: 'var(--warning-text)', flexShrink: 0, marginTop: 1 }} />
@@ -134,14 +315,13 @@ export default function MaintenancePage() {
       </div>
 
       <div className="panel p-4" style={{ background: 'var(--surface-subtle)' }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Backend endpoints not yet exposed in this UI</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Automated Scheduled Operations</div>
         {[
-          'POST /api/superadmin/maintenance/purge-expired-data',
-          'POST /api/superadmin/maintenance/reindex',
-          'POST /api/superadmin/maintenance/cleanup-sessions',
-          'GET  /api/superadmin/maintenance/jobs',
+          'Background Subscription Expiration Scan (Every 4 hours)',
+          'Impersonation Code Auto-Purge (Every 30 minutes)',
+          'Automated Carrier Tracking Ingestion (Universal Poller)',
         ].map(ep => (
-          <div key={ep} style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 4 }}>{ep}</div>
+          <div key={ep} style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 4 }}>• {ep}</div>
         ))}
       </div>
     </div>

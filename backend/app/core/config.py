@@ -14,8 +14,10 @@ _INSECURE_DEFAULTS = {
 _DEFAULT_TRUSTED_ORIGINS: List[str] = [
     "http://localhost:3000",
     "http://localhost:3001",
+    "http://localhost:3002",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
+    "http://127.0.0.1:3002",
     "https://uniex.santhoshv.xyz",
     "http://uniex.santhoshv.xyz",
     "https://admin.santhoshv.xyz",
@@ -120,6 +122,8 @@ class Settings(BaseSettings):
             "http://127.0.0.1:3000",
             "http://localhost:3001",
             "http://127.0.0.1:3001",
+            "http://localhost:3002",
+            "http://127.0.0.1:3002",
         ]
         if not self.is_production:
             raw_origins.extend(dev_origins)

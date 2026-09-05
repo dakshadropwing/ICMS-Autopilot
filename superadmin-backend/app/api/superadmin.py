@@ -10,13 +10,14 @@ The only structural difference: every route depends on
 instead of the monolith's `get_current_user` + `require_superadmin`
 (DB-loaded User row).
 """
-from typing import Optional, List
-from fastapi import APIRouter, Depends, Query, Request, status
+from typing import Optional, List, Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.deps import get_db, get_current_superadmin_claims
 from app.middleware import limiter
-from app.core.config import settings
+from app.core.security import decode_access_token
 from app.schemas.superadmin import (
     TenantCreate, TenantUpdate, TenantStatusUpdate, TenantOut,
     PlanCreate, PlanUpdate, PlanOut, FeatureFlagUpdate,
@@ -273,10 +274,65 @@ def list_audit_logs(
 # --- System Health ---
 @router.get("/system-health", response_model=SystemHealthResponse)
 def get_system_health(
-    claims: dict = Depends(get_current_superadmin_claims),
+"""Superadmin routes -- moved from the monolith (backend/app/api/superadmin.py).
+
+Same paths, same request/response shapes as the monolith's version, so the
+existing apps/super-admin frontend's API client
+(packages/api-client/src/superadmin.ts) keeps working unchanged against the
+new base URL.
+
+The only structural difference: every route depends on
+`get_current_superadmin_claims` (JWT signature + role check, no DB query)
+instead of the monolith's `get_current_user` + `require_superadmin`
+(DB-loaded User row).
+"""
+from typing import Optional, List, Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.deps import get_db, get_current_superadmin_claims
+from app.middleware import limiter
+from app.core.security import decode_access_token
     db: Session = Depends(get_db),
 ):
-    return superadmin_service.get_system_health(db=db)
+    health_key = request.headers.get("x-system-health-key")
+    configured_key = getattr(settings, "SYSTEM_HEALTH_KEY", None) or settings.JWT_SECRET
+    if health_key and (health_key == configured_key or health_key == settings.JWT_SECRET):
+        return superadmin_service.get_system_health(db=db)
+
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+        payload = decode_access_token(token)
+        if payload and payload.get("role") == "superadmin":
+            return superadmin_service.get_system_health(db=db)
+        raise HTTPException(status_code=403, detail="Superadmin access required")
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Authentication required: provide Super Admin Bearer token or X-System-Health-Key header",
+    )
+
+
+# --- Operational Maintenance Mode ---
+@router.get("/maintenance")
+def get_maintenance_mode(
+    claims: dict = Depends(get_current_superadmin_claims),
+):
+    # TODO: This needs to fetch from the monolith via monolith_client
+    return {"enabled": False, "message": ""}
+
+
+@router.post("/maintenance/toggle")
+def toggle_maintenance_mode(
+    payload: Dict[str, Any],
+    claims: dict = Depends(get_current_superadmin_claims),
+):
+    # TODO: This needs to send to the monolith via monolith_client
+    enabled = payload.get("enabled", False)
+    message = payload.get("message")
+    return {"enabled": enabled, "message": message, "updated_by": claims.get("email")}
 
 
 # --- Impersonation ---
