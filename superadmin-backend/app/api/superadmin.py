@@ -274,26 +274,7 @@ def list_audit_logs(
 # --- System Health ---
 @router.get("/system-health", response_model=SystemHealthResponse)
 def get_system_health(
-"""Superadmin routes -- moved from the monolith (backend/app/api/superadmin.py).
-
-Same paths, same request/response shapes as the monolith's version, so the
-existing apps/super-admin frontend's API client
-(packages/api-client/src/superadmin.ts) keeps working unchanged against the
-new base URL.
-
-The only structural difference: every route depends on
-`get_current_superadmin_claims` (JWT signature + role check, no DB query)
-instead of the monolith's `get_current_user` + `require_superadmin`
-(DB-loaded User row).
-"""
-from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy.orm import Session
-
-from app.core.config import settings
-from app.core.deps import get_db, get_current_superadmin_claims
-from app.middleware import limiter
-from app.core.security import decode_access_token
+    request: Request,
     db: Session = Depends(get_db),
 ):
     health_key = request.headers.get("x-system-health-key")
