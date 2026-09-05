@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { crmApi, CRMFollowUp, CRMLead } from '@/lib/api';
 import {
   PhoneCall, Mail, MessageSquare, Clock, Calendar, CheckCircle2,
@@ -8,6 +9,7 @@ import {
 } from 'lucide-react';
 
 export default function FollowupsSection() {
+  const searchParams = useSearchParams();
   const [followups, setFollowups] = useState<CRMFollowUp[]>([]);
   const [leads, setLeads] = useState<CRMLead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -15,6 +17,12 @@ export default function FollowupsSection() {
   
   // Schedule Modal
   const [showAddModal, setShowAddModal] = useState(false);
+
+  useEffect(() => {
+    if (searchParams?.get('action') === 'new') {
+      setShowAddModal(true);
+    }
+  }, [searchParams]);
   const [newForm, setNewForm] = useState({
     lead_id: undefined as number | undefined,
     title: '',
