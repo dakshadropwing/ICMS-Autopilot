@@ -8,6 +8,9 @@ import {
   Building, Calendar, Clock, RefreshCw, CheckCircle2, UserCheck,
   Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award, Package
 } from 'lucide-react';
+import { 
+  validateEmail, validatePhone, validateFullName, validatePositiveNumber 
+} from '@/lib/validation';
 
 interface LeadsSectionProps {
   onOpenCreateQuote?: (lead: CRMLead) => void;
@@ -61,6 +64,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
   });
   const [submittingLead, setSubmittingLead] = useState(false);
   const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadLeads = useCallback(async () => {
@@ -156,14 +160,52 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLeadForm.full_name || !newLeadForm.phone) {
-      setFormError('Name and Phone are mandatory');
+    const errors: Record<string, string> = {};
+
+    const nameCheck = validateFullName(newLeadForm.full_name, 'Full Name');
+    if (!nameCheck.valid) {
+      errors.full_name = nameCheck.message!;
+    }
+
+    const phoneCheck = validatePhone(newLeadForm.phone, true);
+    if (!phoneCheck.valid) {
+      errors.phone = phoneCheck.message!;
+    }
+
+    if (newLeadForm.email && newLeadForm.email.trim()) {
+      const emailCheck = validateEmail(newLeadForm.email, false);
+      if (!emailCheck.valid) {
+        errors.email = emailCheck.message!;
+      }
+    }
+
+    const shipmentsCheck = validatePositiveNumber(newLeadForm.expected_monthly_shipments, 'Estimated Monthly Shipments', 0);
+    if (!shipmentsCheck.valid) {
+      errors.expected_monthly_shipments = shipmentsCheck.message!;
+    }
+
+    const valueCheck = validatePositiveNumber(newLeadForm.estimated_monthly_value, 'Estimated Monthly Value', 0);
+    if (!valueCheck.valid) {
+      errors.estimated_monthly_value = valueCheck.message!;
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setFormError('Please resolve the highlighted errors below.');
       return;
     }
+
     setSubmittingLead(true);
     setFormError('');
+    setFieldErrors({});
     try {
-      await crmApi.createLead(newLeadForm);
+      await crmApi.createLead({
+        ...newLeadForm,
+        full_name: newLeadForm.full_name.trim(),
+        phone: newLeadForm.phone.trim(),
+        email: newLeadForm.email ? newLeadForm.email.trim() : undefined,
+        company_name: newLeadForm.company_name ? newLeadForm.company_name.trim() : undefined,
+      });
       setShowAddModal(false);
       setNewLeadForm({
         full_name: '',
@@ -177,6 +219,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
         preferred_destination_countries: 'USA, UK, UAE',
         notes: '',
       });
+      setFieldErrors({});
       loadLeads();
     } catch (err: any) {
       setFormError(err.message || 'Failed to create lead');
@@ -553,37 +596,67 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                   type="text"
                   required
                   value={newLeadForm.full_name}
-                  onChange={(e) => setNewLeadForm({ ...newLeadForm, full_name: e.target.value })}
+                  onChange={(e) => {
+                    setNewLeadForm({ ...newLeadForm, full_name: e.target.value });
+                    if (fieldErrors.full_name) setFieldErrors(fe => { const c = { ...fe }; delete c.full_name; return c; });
+                  }}
                   placeholder="e.g. Ramesh Patel"
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                  className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
+                    fieldErrors.full_name ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                  }`}
                 />
+                {fieldErrors.full_name && (
+                  <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
+                    <AlertCircle size={12} /> {fieldErrors.full_name}
+                  </p>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Phone Number *</label>
                   <input
                     type="text"
                     required
                     value={newLeadForm.phone}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, phone: e.target.value })}
+                    onChange={(e) => {
+                      setNewLeadForm({ ...newLeadForm, phone: e.target.value });
+                      if (fieldErrors.phone) setFieldErrors(fe => { const c = { ...fe }; delete c.phone; return c; });
+                    }}
                     placeholder="+91 98765 43210"
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
+                      fieldErrors.phone ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                    }`}
                   />
+                  {fieldErrors.phone && (
+                    <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
+                      <AlertCircle size={12} /> {fieldErrors.phone}
+                    </p>
+                  )}
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Email</label>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Email Address</label>
                   <input
                     type="email"
                     value={newLeadForm.email}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, email: e.target.value })}
+                    onChange={(e) => {
+                      setNewLeadForm({ ...newLeadForm, email: e.target.value });
+                      if (fieldErrors.email) setFieldErrors(fe => { const c = { ...fe }; delete c.email; return c; });
+                    }}
                     placeholder="client@company.com"
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
+                      fieldErrors.email ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                    }`}
                   />
+                  {fieldErrors.email && (
+                    <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
+                      <AlertCircle size={12} /> {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Company Name</label>
                   <input
@@ -608,24 +681,42 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Est. Monthly Shipments</label>
                   <input
                     type="number"
+                    min={0}
                     value={newLeadForm.expected_monthly_shipments}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, expected_monthly_shipments: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    onChange={(e) => {
+                      setNewLeadForm({ ...newLeadForm, expected_monthly_shipments: Number(e.target.value) });
+                      if (fieldErrors.expected_monthly_shipments) setFieldErrors(fe => { const c = { ...fe }; delete c.expected_monthly_shipments; return c; });
+                    }}
+                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
+                      fieldErrors.expected_monthly_shipments ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                    }`}
                   />
+                  {fieldErrors.expected_monthly_shipments && (
+                    <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.expected_monthly_shipments}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Est. Monthly Value (₹)</label>
                   <input
                     type="number"
+                    min={0}
                     value={newLeadForm.estimated_monthly_value}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, estimated_monthly_value: Number(e.target.value) })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    onChange={(e) => {
+                      setNewLeadForm({ ...newLeadForm, estimated_monthly_value: Number(e.target.value) });
+                      if (fieldErrors.estimated_monthly_value) setFieldErrors(fe => { const c = { ...fe }; delete c.estimated_monthly_value; return c; });
+                    }}
+                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
+                      fieldErrors.estimated_monthly_value ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                    }`}
                   />
+                  {fieldErrors.estimated_monthly_value && (
+                    <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.estimated_monthly_value}</p>
+                  )}
                 </div>
               </div>
 

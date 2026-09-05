@@ -1,6 +1,7 @@
 from typing import Optional, List, Any, Dict
 from datetime import datetime
-from pydantic import BaseModel, EmailStr
+import re
+from pydantic import BaseModel, EmailStr, field_validator
 
 
 # --- Leads ---
@@ -31,6 +32,40 @@ class LeadBase(BaseModel):
     expected_conversion_date: Optional[datetime] = None
     tags: Optional[str] = None
     notes: Optional[str] = None
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, v: str) -> str:
+        s = (v or "").strip()
+        if len(s) < 2:
+            raise ValueError("Lead full name must be at least 2 characters long.")
+        return s
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str) -> str:
+        s = (v or "").strip()
+        digits = re.sub(r"\D", "", s)
+        if len(digits) < 7:
+            raise ValueError("Phone number must contain at least 7 digits.")
+        return s
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: Optional[str]) -> Optional[str]:
+        if not v or not v.strip():
+            return None
+        s = v.strip()
+        if not re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", s):
+            raise ValueError("Please provide a valid email address (e.g. name@company.com).")
+        return s
+
+    @field_validator("expected_monthly_shipments", "expected_shipment_volume", "estimated_monthly_value")
+    @classmethod
+    def validate_non_negative(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and v < 0:
+            raise ValueError("Value cannot be negative.")
+        return v
 
 
 class LeadCreate(LeadBase):
@@ -230,6 +265,20 @@ class QuotationCreate(BaseModel):
     service_name: Optional[str] = "Standard Express"
     discount_amount: Optional[float] = 0.0
     notes: Optional[str] = None
+
+    @field_validator("actual_weight")
+    @classmethod
+    def validate_weight(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError("Actual weight must be greater than 0 kg.")
+        return v
+
+    @field_validator("discount_amount")
+    @classmethod
+    def validate_discount(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and v < 0:
+            raise ValueError("Discount cannot be negative.")
+        return v
 
 
 class QuotationOut(BaseModel):

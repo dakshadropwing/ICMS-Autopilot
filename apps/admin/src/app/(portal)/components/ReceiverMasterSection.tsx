@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { adminApi, addressesApi, SavedAddress } from '@/lib/api';
 import { Search, Loader2, MapPin, UserCheck, Plus, X } from 'lucide-react';
+import { validateFullName, validatePhone, validateRequiredText, validatePincode } from '@/lib/validation';
 
 export default function ReceiverMasterSection() {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
@@ -16,6 +17,7 @@ export default function ReceiverMasterSection() {
   });
 
   const [error, setError] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const fetchAddresses = React.useCallback(async () => {
     setLoading(true);
@@ -43,7 +45,38 @@ export default function ReceiverMasterSection() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+
+    const nameCheck = validateFullName(formData.full_name, 'Receiver Name');
+    if (!nameCheck.valid) errors.full_name = nameCheck.message!;
+
+    const phoneCheck = validatePhone(formData.phone, true);
+    if (!phoneCheck.valid) errors.phone = phoneCheck.message!;
+
+    const addrCheck = validateRequiredText(formData.address_line1, 'Address Line 1', 5);
+    if (!addrCheck.valid) errors.address_line1 = addrCheck.message!;
+
+    const cityCheck = validateRequiredText(formData.city, 'City', 2);
+    if (!cityCheck.valid) errors.city = cityCheck.message!;
+
+    const stateCheck = validateRequiredText(formData.state, 'State / Province', 2);
+    if (!stateCheck.valid) errors.state = stateCheck.message!;
+
+    const countryCheck = validateRequiredText(formData.country, 'Destination Country', 2);
+    if (!countryCheck.valid) errors.country = countryCheck.message!;
+
+    const pinCheck = validatePincode(formData.postal_code, false);
+    if (!pinCheck.valid) errors.postal_code = pinCheck.message!;
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      setError('Please fix the highlighted errors.');
+      return;
+    }
+
     setAdding(true);
+    setError('');
+    setFormErrors({});
     try {
       await addressesApi.create({ ...formData, label: 'Receiver' });
       setShowModal(false);
