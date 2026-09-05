@@ -470,3 +470,116 @@ export function validateEmail(email: string, required = false): { valid: boolean
   }
   return { valid: true };
 }
+
+/**
+ * Validates destination country-specific postal / ZIP / PIN code.
+ */
+export function validatePostalCode(postalCode: string, country?: string): { valid: boolean; message?: string } {
+  const clean = (postalCode || '').trim();
+  if (!clean) {
+    return { valid: false, message: 'Postal / ZIP code is required.' };
+  }
+
+  const c = (country || '').trim().toLowerCase();
+
+  // 1. United States (US, USA, United States of America)
+  if (c === 'united states' || c === 'us' || c === 'usa' || c === 'united states of america') {
+    if (!/^\d{5}(-\d{4})?$/.test(clean)) {
+      return { 
+        valid: false, 
+        message: 'Enter a valid 5-digit US ZIP Code (e.g. 90210 or 10001-1234).' 
+      };
+    }
+    if (clean === '00000' || clean.startsWith('00000')) {
+      return {
+        valid: false,
+        message: 'Invalid US ZIP Code (00000 is not a valid delivery zone).'
+      };
+    }
+    return { valid: true };
+  }
+
+  // 2. India (IN)
+  if (c === 'india' || c === 'in' || c === 'ind') {
+    if (!/^[1-8]\d{5}$/.test(clean)) {
+      return { 
+        valid: false, 
+        message: 'Enter a valid 6-digit Indian PIN code starting with 1-8.' 
+      };
+    }
+    return { valid: true };
+  }
+
+  // 3. United Kingdom (UK, Great Britain, England)
+  if (c === 'united kingdom' || c === 'uk' || c === 'great britain' || c === 'gb' || c === 'england') {
+    const ukRegex = /^[A-Z]{1,2}[0-9][A-Z0-9]?\s*[0-9][A-Z]{2}$/i;
+    if (!ukRegex.test(clean)) {
+      return { 
+        valid: false, 
+        message: 'Enter a valid UK Postcode (e.g. SW1A 1AA or EC1A 1BB).' 
+      };
+    }
+    return { valid: true };
+  }
+
+  // 4. Canada (CA)
+  if (c === 'canada' || c === 'ca') {
+    const caRegex = /^[A-CEGHJ-NPR-TVXY]\d[A-CEGHJ-NPR-TV-Z]\s*\d[A-CEGHJ-NPR-TV-Z]\d$/i;
+    if (!caRegex.test(clean)) {
+      return { 
+        valid: false, 
+        message: 'Enter a valid Canadian Postal Code (e.g. M5V 2T6 or K1A 0B1).' 
+      };
+    }
+    return { valid: true };
+  }
+
+  // 5. Australia (AU)
+  if (c === 'australia' || c === 'au') {
+    if (!/^\d{4}$/.test(clean)) {
+      return { 
+        valid: false, 
+        message: 'Enter a valid 4-digit Australian Postcode (e.g. 2000 or 3000).' 
+      };
+    }
+    return { valid: true };
+  }
+
+  // 6. European 5-digit countries: Germany, France, Italy, Spain
+  if (['germany', 'france', 'italy', 'spain', 'de', 'fr', 'it', 'es'].includes(c)) {
+    if (!/^\d{5}$/.test(clean)) {
+      return { 
+        valid: false, 
+        message: `Enter a valid 5-digit postal code for ${country}.` 
+      };
+    }
+    return { valid: true };
+  }
+
+  // 7. Singapore (SG)
+  if (c === 'singapore' || c === 'sg') {
+    if (!/^\d{6}$/.test(clean)) {
+      return { 
+        valid: false, 
+        message: 'Enter a valid 6-digit Singapore Postal Code (e.g. 018956).' 
+      };
+    }
+    return { valid: true };
+  }
+
+  // 8. United Arab Emirates (UAE) / Dubai / Saudi Arabia
+  if (c === 'united arab emirates' || c === 'uae' || c === 'dubai' || c === 'saudi arabia') {
+    if (!/^[a-zA-Z0-9\s-]{2,10}$/.test(clean)) {
+      return { valid: false, message: 'Enter a valid postal reference (e.g. 00000 or PO Box).' };
+    }
+    return { valid: true };
+  }
+
+  // 9. General International standard fallback
+  if (!/^[a-zA-Z0-9\s-]{2,12}$/.test(clean)) {
+    return { valid: false, message: 'Enter a valid postal / ZIP code (2-12 alphanumeric characters).' };
+  }
+
+  return { valid: true };
+}
+

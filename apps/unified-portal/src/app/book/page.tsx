@@ -19,7 +19,7 @@ import {
 } from '@/lib/api';
 import { 
   lookupIndianPincode, INDIAN_STATES, validateIndianCity, 
-  validateIndianState, validateIndianPhone, validateEmail, INVALID_CITY_WORDS 
+  validateIndianState, validateIndianPhone, validateEmail, validatePostalCode, INVALID_CITY_WORDS 
 } from '@/lib/pincode';
 
 const API_URL = getApiBaseUrl();
@@ -743,10 +743,9 @@ function BookContent() {
     if (!destinationCountry) {
       errors.destinationCountry = 'Please select a destination country.';
     }
-    if (!destinationPostal || !destinationPostal.trim()) {
-      errors.destinationPostal = 'Destination Postal / ZIP Code is mandatory for international clearance.';
-    } else if (!/^[A-Za-z0-9\s-]{2,12}$/.test(destinationPostal.trim())) {
-      errors.destinationPostal = 'Please enter a valid destination postal / ZIP code format.';
+    const postalCheck = validatePostalCode(destinationPostal, destinationCountry);
+    if (!postalCheck.valid) {
+      errors.destinationPostal = postalCheck.message || 'Please enter a valid destination postal / ZIP code format.';
     }
     if (!itemDescription || itemDescription.trim().length < 3) {
       errors.itemDescription = 'Item description must be at least 3 characters (e.g. Cotton shirts, Books).';
@@ -877,10 +876,9 @@ function BookContent() {
       errors.receiver_state = 'Destination State / Province is required.';
     }
 
-    if (!receiver.postal_code || !receiver.postal_code.trim()) {
-      errors.receiver_postal_code = 'Destination Postal / ZIP Code is mandatory.';
-    } else if (!/^[A-Za-z0-9\s-]{2,12}$/.test(receiver.postal_code.trim())) {
-      errors.receiver_postal_code = 'Valid destination Postal / ZIP Code format is required.';
+    const receiverPostalCheck = validatePostalCode(receiver.postal_code, destinationCountry);
+    if (!receiverPostalCheck.valid) {
+      errors.receiver_postal_code = receiverPostalCheck.message || 'Valid destination Postal / ZIP Code format is required.';
     }
 
     if (Object.keys(errors).length > 0) {

@@ -65,7 +65,7 @@ export default function ReceiverMasterSection() {
     const countryCheck = validateRequiredText(formData.country, 'Destination Country', 2);
     if (!countryCheck.valid) errors.country = countryCheck.message!;
 
-    const pinCheck = validatePincode(formData.postal_code, false);
+    const pinCheck = validatePincode(formData.postal_code, false, formData.country);
     if (!pinCheck.valid) errors.postal_code = pinCheck.message!;
 
     if (Object.keys(errors).length > 0) {

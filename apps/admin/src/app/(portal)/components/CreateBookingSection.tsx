@@ -213,7 +213,7 @@ function CreateBookingInner() {
     const countryCheck = validateRequiredText(formData.receiver_country, 'Destination Country', 2);
     if (!countryCheck.valid) errors.receiver_country = countryCheck.message!;
 
-    const pinCheck = validatePincode(formData.receiver_pincode, false);
+    const pinCheck = validatePincode(formData.receiver_pincode, false, formData.receiver_country);
     if (!pinCheck.valid) errors.receiver_pincode = pinCheck.message!;
 
     const cityCheck = validateRequiredText(formData.receiver_city, 'Receiver City', 2);
