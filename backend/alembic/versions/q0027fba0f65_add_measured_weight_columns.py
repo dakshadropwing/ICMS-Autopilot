@@ -1,14 +1,13 @@
 """add measured weight columns to shipments
 
-Revision ID: p0026fba0f64
-Revises: o0025fba0f63
-Create Date: 2026-09-05 12:29:00.000000
+Revision ID: q0027fba0f65
+Revises: p0026fba0f64
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = 'p0026fba0f64'
-down_revision = 'o0025fba0f63'
+revision = 'q0027fba0f65'
+down_revision = 'p0026fba0f64'
 branch_labels = None
 depends_on = None
 
