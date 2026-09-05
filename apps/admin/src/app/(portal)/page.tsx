@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { getApiBaseUrl, isDevelopmentEnvironment, kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
+import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
   LayoutDashboard,
   Package,
@@ -784,18 +785,71 @@ function CreateStaffModal({
   onClose: () => void; onDone: () => void;
 }) {
   const [form, setForm] = useState({ email: '', password: '', full_name: '', phone: '', role: 'operations' });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const clearFieldError = (fieldName: string) => {
+    setFieldErrors(prev => {
+      if (!prev[fieldName]) return prev;
+      const updated = { ...prev };
+      delete updated[fieldName];
+      return updated;
+    });
+  };
+
+  const validateForm = () => {
+    const errs: Record<string, string> = {};
+
+    const emailCheck = validateEmail(form.email, true);
+    if (!emailCheck.valid) {
+      errs.email = emailCheck.message || 'Valid email address is required.';
+    }
+
+    const passCheck = validatePassword(form.password, true);
+    if (!passCheck.valid) {
+      errs.password = passCheck.message || 'Password is required.';
+    }
+
+    if (form.full_name) {
+      const nameCheck = validateFullName(form.full_name, 'Full Name', false);
+      if (!nameCheck.valid) {
+        errs.full_name = nameCheck.message || 'Please enter a valid full name.';
+      }
+    }
+
+    if (form.phone) {
+      const phoneCheck = validatePhone(form.phone, false);
+      if (!phoneCheck.valid) {
+        errs.phone = phoneCheck.message || 'Please enter a valid phone number.';
+      }
+    }
+
+    if (!form.role || !STAFF_ROLES.includes(form.role)) {
+      errs.role = 'Please select a valid role.';
+    }
+
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.email.trim() || !form.password.trim()) { setError('Email and password are required'); return; }
-    if (form.password.length < 6) { setError('Password must be at least 6 characters'); return; }
-    setSaving(true); setError('');
+    setError('');
+
+    if (!validateForm()) return;
+
+    setSaving(true);
     try {
       await apiFetch('/api/admin/users', {
         method: 'POST',
-        body: JSON.stringify({ email: form.email, password: form.password, full_name: form.full_name || null, phone: form.phone || null, role: form.role }),
+        body: JSON.stringify({
+          email: form.email.trim(),
+          password: form.password,
+          full_name: form.full_name.trim() || null,
+          phone: form.phone.trim() || null,
+          role: form.role,
+        }),
       });
       onDone(); onClose();
     } catch (e: unknown) {
@@ -805,39 +859,131 @@ function CreateStaffModal({
 
   return (
     <Modal title="Add Staff Member" onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
-          <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Email <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="email"
+            value={form.email}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, email: e.target.value }));
+              clearFieldError('email');
+            }}
             placeholder="staff@uniex.in"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              fieldErrors.email
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+            }`}
+          />
+          {fieldErrors.email && (
+            <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+              <AlertCircle size={12} className="shrink-0" />
+              <span>{fieldErrors.email}</span>
+            </p>
+          )}
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
-          <input type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-            placeholder="Min 6 characters"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Password <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="password"
+            value={form.password}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, password: e.target.value }));
+              clearFieldError('password');
+            }}
+            placeholder="Min 8 chars, 1 uppercase, 1 digit"
+            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              fieldErrors.password
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+            }`}
+          />
+          {fieldErrors.password ? (
+            <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+              <AlertCircle size={12} className="shrink-0" />
+              <span>{fieldErrors.password}</span>
+            </p>
+          ) : (
+            <p className="text-gray-400 text-[11px] mt-1">Must be at least 8 characters with 1 uppercase letter and 1 number.</p>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-            <input type="text" value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
+            <input
+              type="text"
+              value={form.full_name}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, full_name: e.target.value }));
+                clearFieldError('full_name');
+              }}
               placeholder="Full name"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                fieldErrors.full_name
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+              }`}
+            />
+            {fieldErrors.full_name && (
+              <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                <AlertCircle size={12} className="shrink-0" />
+                <span>{fieldErrors.full_name}</span>
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-            <input type="text" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+            <input
+              type="text"
+              value={form.phone}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, phone: e.target.value }));
+                clearFieldError('phone');
+              }}
               placeholder="+91 98765 43210"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                fieldErrors.phone
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+              }`}
+            />
+            {fieldErrors.phone && (
+              <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                <AlertCircle size={12} className="shrink-0" />
+                <span>{fieldErrors.phone}</span>
+              </p>
+            )}
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
-          <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]">
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Role <span className="text-red-500">*</span>
+          </label>
+          <select
+            value={form.role}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, role: e.target.value }));
+              clearFieldError('role');
+            }}
+            className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+              fieldErrors.role
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+            }`}
+          >
             {STAFF_ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
           </select>
+          {fieldErrors.role && (
+            <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+              <AlertCircle size={12} className="shrink-0" />
+              <span>{fieldErrors.role}</span>
+            </p>
+          )}
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
@@ -860,16 +1006,56 @@ function EditStaffModal({
   user: AdminUser; onClose: () => void; onDone: () => void;
 }) {
   const [form, setForm] = useState({ full_name: user.full_name ?? '', phone: user.phone ?? '', role: user.role, is_active: user.is_active });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const clearFieldError = (fieldName: string) => {
+    setFieldErrors(prev => {
+      if (!prev[fieldName]) return prev;
+      const updated = { ...prev };
+      delete updated[fieldName];
+      return updated;
+    });
+  };
+
+  const validateForm = () => {
+    const errs: Record<string, string> = {};
+
+    if (form.full_name) {
+      const nameCheck = validateFullName(form.full_name, 'Full Name', false);
+      if (!nameCheck.valid) {
+        errs.full_name = nameCheck.message || 'Please enter a valid full name.';
+      }
+    }
+
+    if (form.phone) {
+      const phoneCheck = validatePhone(form.phone, false);
+      if (!phoneCheck.valid) {
+        errs.phone = phoneCheck.message || 'Please enter a valid phone number.';
+      }
+    }
+
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true); setError('');
+    setError('');
+
+    if (!validateForm()) return;
+
+    setSaving(true);
     try {
       await apiFetch(`/api/admin/users/${user.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ full_name: form.full_name || null, phone: form.phone || null, role: form.role, is_active: form.is_active }),
+        body: JSON.stringify({
+          full_name: form.full_name.trim() || null,
+          phone: form.phone.trim() || null,
+          role: form.role,
+          is_active: form.is_active,
+        }),
       });
       onDone(); onClose();
     } catch (e: unknown) {
@@ -879,17 +1065,51 @@ function EditStaffModal({
 
   return (
     <Modal title={`Edit — ${user.email}`} onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-            <input type="text" value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+            <input
+              type="text"
+              value={form.full_name}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, full_name: e.target.value }));
+                clearFieldError('full_name');
+              }}
+              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                fieldErrors.full_name
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+              }`}
+            />
+            {fieldErrors.full_name && (
+              <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                <AlertCircle size={12} className="shrink-0" />
+                <span>{fieldErrors.full_name}</span>
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-            <input type="text" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+            <input
+              type="text"
+              value={form.phone}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, phone: e.target.value }));
+                clearFieldError('phone');
+              }}
+              className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                fieldErrors.phone
+                  ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                  : 'border-gray-200 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]'
+              }`}
+            />
+            {fieldErrors.phone && (
+              <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                <AlertCircle size={12} className="shrink-0" />
+                <span>{fieldErrors.phone}</span>
+              </p>
+            )}
           </div>
         </div>
         <div>

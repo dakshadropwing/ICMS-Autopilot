@@ -198,9 +198,32 @@ export function validatePostalCode(postalCode: string, country?: string): { vali
   return { valid: true };
 }
 
+export function validatePassword(password: string, required = true): { valid: boolean; message?: string } {
+  const trimmed = (password || '').trim();
+  if (!trimmed) {
+    if (required) return { valid: false, message: 'Password is required.' };
+    return { valid: true };
+  }
+  const errors: string[] = [];
+  if (trimmed.length < 8) {
+    errors.push('at least 8 characters');
+  }
+  if (!/[A-Z]/.test(trimmed)) {
+    errors.push('at least 1 uppercase letter');
+  }
+  if (!/\d/.test(trimmed)) {
+    errors.push('at least 1 number');
+  }
+  if (errors.length > 0) {
+    return { valid: false, message: `Password must contain ${errors.join(' and ')}.` };
+  }
+  return { valid: true };
+}
+
 export function validatePincode(pincode: string, isIndia = true, country?: string): { valid: boolean; message?: string } {
   if (isIndia || country?.toLowerCase() === 'india') {
     return validatePostalCode(pincode, 'India');
   }
   return validatePostalCode(pincode, country || 'international');
 }
+

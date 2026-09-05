@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getApiBaseUrl } from '@/lib/api';
+import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
   Truck, User, UserCheck, Phone, Mail, Shield, Plus, RefreshCw, AlertCircle,
   CheckCircle2, XCircle, Package, Clock, Banknote, Eye, Edit2,
@@ -101,34 +102,88 @@ function PEModal({
     password: '',
     is_active: pe?.is_active ?? true,
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const clearFieldError = (fieldName: string) => {
+    setFieldErrors(prev => {
+      if (!prev[fieldName]) return prev;
+      const updated = { ...prev };
+      delete updated[fieldName];
+      return updated;
+    });
+  };
+
+  const validateForm = () => {
+    const errs: Record<string, string> = {};
+
+    // Validate Full Name
+    const nameCheck = validateFullName(form.full_name, 'Executive Name', true);
+    if (!nameCheck.valid) {
+      errs.full_name = nameCheck.message || 'Full Name is required.';
+    }
+
+    // Validate Phone
+    const phoneCheck = validatePhone(form.phone, true);
+    if (!phoneCheck.valid) {
+      errs.phone = phoneCheck.message || 'Valid phone number is required.';
+    }
+
+    // Role
+    if (!form.role || !FIELD_ROLES.includes(form.role)) {
+      errs.role = 'Please select a valid role.';
+    }
+
+    // When creating new account
+    if (!pe) {
+      // Validate Email
+      const emailCheck = validateEmail(form.email, true);
+      if (!emailCheck.valid) {
+        errs.email = emailCheck.message || 'Valid email address is required.';
+      }
+
+      // Validate Password
+      const passCheck = validatePassword(form.password, true);
+      if (!passCheck.valid) {
+        errs.password = passCheck.message || 'Password is required.';
+      }
+    }
+
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(''); setSaving(true);
+    setError('');
+
+    if (!validateForm()) {
+      return;
+    }
+
+    setSaving(true);
     try {
       if (pe) {
         // Update existing
         await apiFetch(`/api/admin/users/${pe.id}`, {
           method: 'PATCH',
           body: JSON.stringify({
-            full_name: form.full_name || undefined,
-            phone: form.phone || undefined,
+            full_name: form.full_name.trim() || undefined,
+            phone: form.phone.trim() || undefined,
             role: form.role,
             is_active: form.is_active,
           }),
         });
       } else {
         // Create new
-        if (!form.password) throw new Error('Password is required');
         await apiFetch('/api/admin/users', {
           method: 'POST',
           body: JSON.stringify({
-            email: form.email,
+            email: form.email.trim(),
             password: form.password,
-            full_name: form.full_name || undefined,
-            phone: form.phone || undefined,
+            full_name: form.full_name.trim() || undefined,
+            phone: form.phone.trim() || undefined,
             role: form.role,
           }),
         });
@@ -153,70 +208,148 @@ function PEModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {error && (
             <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-600 text-sm flex items-center gap-2">
-              <AlertCircle size={14} />{error}
+              <AlertCircle size={14} className="shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-semibold text-gray-500 mb-1">Full Name</label>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">
+                Full Name <span className="text-red-500">*</span>
+              </label>
               <input
                 value={form.full_name}
-                onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
+                onChange={e => {
+                  setForm(f => ({ ...f, full_name: e.target.value }));
+                  clearFieldError('full_name');
+                }}
                 placeholder="e.g. Rajan Kumar"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                  fieldErrors.full_name
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                }`}
               />
+              {fieldErrors.full_name && (
+                <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle size={12} className="shrink-0" />
+                  <span>{fieldErrors.full_name}</span>
+                </p>
+              )}
             </div>
 
             {!pe && (
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-gray-500 mb-1">Email *</label>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">
+                  Email Address <span className="text-red-500">*</span>
+                </label>
                 <input
-                  required type="email"
+                  type="email"
                   value={form.email}
-                  onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                  onChange={e => {
+                    setForm(f => ({ ...f, email: e.target.value }));
+                    clearFieldError('email');
+                  }}
                   placeholder="rider@company.com"
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                    fieldErrors.email
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                      : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                  }`}
                 />
+                {fieldErrors.email && (
+                  <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                    <AlertCircle size={12} className="shrink-0" />
+                    <span>{fieldErrors.email}</span>
+                  </p>
+                )}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1">Phone</label>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">
+                Phone Number <span className="text-red-500">*</span>
+              </label>
               <input
                 value={form.phone}
-                onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                onChange={e => {
+                  setForm(f => ({ ...f, phone: e.target.value }));
+                  clearFieldError('phone');
+                }}
                 placeholder="+91 98765 43210"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                  fieldErrors.phone
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                }`}
               />
+              {fieldErrors.phone && (
+                <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle size={12} className="shrink-0" />
+                  <span>{fieldErrors.phone}</span>
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1">Role</label>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">
+                Role <span className="text-red-500">*</span>
+              </label>
               <select
                 value={form.role}
-                onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                onChange={e => {
+                  setForm(f => ({ ...f, role: e.target.value }));
+                  clearFieldError('role');
+                }}
+                className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                  fieldErrors.role
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                }`}
               >
                 <option value="pickup_executive">Pickup Executive</option>
                 <option value="driver">Driver</option>
                 <option value="operations">Operations</option>
               </select>
+              {fieldErrors.role && (
+                <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle size={12} className="shrink-0" />
+                  <span>{fieldErrors.role}</span>
+                </p>
+              )}
             </div>
 
             {!pe && (
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-gray-500 mb-1">Password *</label>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">
+                  Password <span className="text-red-500">*</span>
+                </label>
                 <input
-                  required type="password"
+                  type="password"
                   value={form.password}
-                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  onChange={e => {
+                    setForm(f => ({ ...f, password: e.target.value }));
+                    clearFieldError('password');
+                  }}
                   placeholder="Min 8 chars, 1 uppercase, 1 digit"
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                    fieldErrors.password
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                      : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                  }`}
                 />
+                {fieldErrors.password ? (
+                  <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                    <AlertCircle size={12} className="shrink-0" />
+                    <span>{fieldErrors.password}</span>
+                  </p>
+                ) : (
+                  <p className="text-gray-400 text-[11px] mt-1">Must be at least 8 characters with 1 uppercase letter and 1 number.</p>
+                )}
               </div>
             )}
 
