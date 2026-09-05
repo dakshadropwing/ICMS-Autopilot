@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { crmApi, CRMQuotation, CRMLead } from '@/lib/api';
 import {
   FileText, Plus, Search, RefreshCw, CheckCircle2,
@@ -18,10 +19,17 @@ const COUNTRIES = [
 ];
 
 export default function QuotationsSection({ initialLead }: QuotationsSectionProps) {
+  const searchParams = useSearchParams();
   const [quotes, setQuotes] = useState<CRMQuotation[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAcceptModal, setShowAcceptModal] = useState<CRMQuotation | null>(null);
+
+  useEffect(() => {
+    if (searchParams?.get('action') === 'new') {
+      setShowCreateModal(true);
+    }
+  }, [searchParams]);
 
   // Quote form state
   const [form, setForm] = useState({

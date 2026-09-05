@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { crmApi, CRMLead, CRMActivity } from '@/lib/api';
 import {
   Users, Search, Plus, Filter, ArrowUpRight, Phone, Mail,
@@ -24,6 +25,7 @@ const SOURCES = [
 ];
 
 export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }: LeadsSectionProps) {
+  const searchParams = useSearchParams();
   const [leads, setLeads] = useState<CRMLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -34,6 +36,12 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
   const [selectedLead, setSelectedLead] = useState<CRMLead | null>(null);
   const [leadActivities, setLeadActivities] = useState<CRMActivity[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
+
+  useEffect(() => {
+    if (searchParams?.get('action') === 'new') {
+      setShowAddModal(true);
+    }
+  }, [searchParams]);
   const [showConvertModal, setShowConvertModal] = useState(false);
   const [newNote, setNewNote] = useState('');
   const [savingNote, setSavingNote] = useState(false);
