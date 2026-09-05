@@ -13,24 +13,31 @@ import { useTenantConfig } from '@/contexts/TenantConfigContext';
 const API_URL = getApiBaseUrl();
 
 interface TrackingEvent {
-  id: number;
+  id?: number;
   status: string;
-  location: string | null;
-  description: string | null;
-  timestamp: string;
+  location?: string | null;
+  description?: string | null;
+  timestamp?: string;
 }
 
 interface ShipmentOut {
   booking_number: string;
   status: string;
-  receiver_country: string;
-  sender_city: string | null;
-  courier_name: string | null;
-  awb_number: string | null;
-  actual_weight: number;
-  total_price: number | null;
-  created_at: string;
-  tracking_events: TrackingEvent[];
+  destination_country?: string;
+  receiver_country?: string;
+  destination_city?: string | null;
+  receiver_city?: string | null;
+  origin_city?: string | null;
+  sender_city?: string | null;
+  origin_country?: string;
+  courier_name?: string | null;
+  awb_number?: string | null;
+  chargeable_weight?: number | null;
+  actual_weight?: number | null;
+  total_price?: number | null;
+  created_at?: string;
+  events?: TrackingEvent[];
+  tracking_events?: TrackingEvent[];
 }
 
 const STEPS = [
@@ -249,35 +256,37 @@ function TrackContent() {
                 </div>
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">AWB Tracking Code</p>
-                  <p className="font-mono font-bold text-[#2C6E35]">{result.awb_number ?? 'Generating AWB…'}</p>
+                  <p className="font-mono font-bold text-[#2C6E35]">{result.awb_number || result.booking_number}</p>
                 </div>
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">Destination Country</p>
-                  <p className="font-bold text-[#171A17]">{result.receiver_country}</p>
+                  <p className="font-bold text-[#171A17]">
+                    {result.destination_country || result.receiver_country || (result.destination_city ? `${result.destination_city}, International` : 'International Destination')}
+                  </p>
                 </div>
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">Billed Weight</p>
-                  <p className="font-bold text-[#171A17]">{result.actual_weight} kg</p>
+                  <p className="font-bold text-[#171A17]">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
                 </div>
               </div>
             </div>
 
             {/* Detailed Tracking Logs */}
-            {result.tracking_events && result.tracking_events.length > 0 && (
+            {((result.events && result.events.length > 0) || (result.tracking_events && result.tracking_events.length > 0)) && (
               <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 shadow-sm">
                 <h3 className="text-base font-bold text-[#171A17] mb-6 tracking-wide flex items-center gap-2">
                   <Clock size={18} className="text-[#2C6E35]" /> Tracking Events History
                 </h3>
                 <div className="space-y-4">
-                  {result.tracking_events.map((evt, idx) => (
+                  {(result.events || result.tracking_events || []).map((evt, idx, arr) => (
                     <div key={evt.id ?? idx} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
                       <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-bold text-xs">
-                        {result.tracking_events.length - idx}
+                        {arr.length - idx}
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-                          <p className="text-xs font-bold text-[#171A17]">{evt.status.replace(/_/g, ' ').toUpperCase()}</p>
-                          <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>
+                          <p className="text-xs font-bold text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
+                          {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
                         </div>
                         {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5">📍 Location: {evt.location}</p>}
                         {evt.description && <p className="text-xs text-[#565C56] font-normal">{evt.description}</p>}

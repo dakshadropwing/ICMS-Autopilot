@@ -63,12 +63,14 @@ class PublicTrackingOut(BaseModel):
     origin_country: str = "India"
     destination_city: Optional[str] = None
     destination_country: Optional[str] = None
+    receiver_country: Optional[str] = None
 
     # Recipient name is masked (e.g. "Jo** D**") so the tracker can confirm
     # they have the right parcel without the record disclosing the full name.
     receiver_name_masked: Optional[str] = None
 
     chargeable_weight: Optional[float] = None
+    actual_weight: Optional[float] = None
     courier_name: Optional[str] = None
     estimated_days: Optional[str] = None
     awb_number: Optional[str] = None
@@ -87,3 +89,4 @@ class PublicTrackingOut(BaseModel):
     has_photo: bool = False
 
     events: List[PublicTrackingEvent] = []
+    tracking_events: List[PublicTrackingEvent] = []

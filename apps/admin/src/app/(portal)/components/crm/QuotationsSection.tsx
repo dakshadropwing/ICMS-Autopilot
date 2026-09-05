@@ -7,6 +7,9 @@ import {
   FileText, Plus, Search, RefreshCw, CheckCircle2,
   AlertCircle, DollarSign, X, ArrowRight, Package, Truck
 } from 'lucide-react';
+import { 
+  validateFullName, validatePhone, validatePositiveNumber, validateRequiredText, validatePincode 
+} from '@/lib/validation';
 
 interface QuotationsSectionProps {
   initialLead?: CRMLead | null;
@@ -45,7 +48,9 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
   const [bookError, setBookError] = useState('');
+  const [bookFieldErrors, setBookFieldErrors] = useState<Record<string, string>>({});
   const [successMsg, setSuccessMsg] = useState('');
 
   // Accept & Book Form
@@ -83,8 +88,32 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
   const handleCreateQuote = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+
+    const weightCheck = validatePositiveNumber(form.actual_weight, 'Actual Weight', 0.1, 500);
+    if (!weightCheck.valid) errors.actual_weight = weightCheck.message!;
+
+    const lengthCheck = validatePositiveNumber(form.length, 'Length', 1, 300);
+    if (!lengthCheck.valid) errors.length = lengthCheck.message!;
+
+    const widthCheck = validatePositiveNumber(form.width, 'Width', 1, 300);
+    if (!widthCheck.valid) errors.width = widthCheck.message!;
+
+    const heightCheck = validatePositiveNumber(form.height, 'Height', 1, 300);
+    if (!heightCheck.valid) errors.height = heightCheck.message!;
+
+    const discountCheck = validatePositiveNumber(form.discount_amount, 'Discount Amount', 0);
+    if (!discountCheck.valid) errors.discount_amount = discountCheck.message!;
+
+    if (Object.keys(errors).length > 0) {
+      setFormFieldErrors(errors);
+      setFormError('Please resolve the highlighted errors.');
+      return;
+    }
+
     setSubmitting(true);
     setFormError('');
+    setFormFieldErrors({});
     try {
       const q = await crmApi.createQuote({
         lead_id: initialLead?.id || undefined,
@@ -111,7 +140,42 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   const handleAcceptAndBook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!showAcceptModal) return;
+
+    const errors: Record<string, string> = {};
+
+    const sName = validateFullName(bookForm.sender_name, 'Sender Name');
+    if (!sName.valid) errors.sender_name = sName.message!;
+
+    const sPhone = validatePhone(bookForm.sender_phone, true);
+    if (!sPhone.valid) errors.sender_phone = sPhone.message!;
+
+    const sPincode = validatePincode(bookForm.sender_pincode, true);
+    if (!sPincode.valid) errors.sender_pincode = sPincode.message!;
+
+    const sAddress = validateRequiredText(bookForm.sender_address, 'Sender Address', 5);
+    if (!sAddress.valid) errors.sender_address = sAddress.message!;
+
+    const rName = validateFullName(bookForm.receiver_name, 'Receiver Name');
+    if (!rName.valid) errors.receiver_name = rName.message!;
+
+    const rPhone = validatePhone(bookForm.receiver_phone, true);
+    if (!rPhone.valid) errors.receiver_phone = rPhone.message!;
+
+    const rAddress = validateRequiredText(bookForm.receiver_address, 'Receiver Address', 5);
+    if (!rAddress.valid) errors.receiver_address = rAddress.message!;
+
+    const rCity = validateRequiredText(bookForm.receiver_city, 'Receiver City', 2);
+    if (!rCity.valid) errors.receiver_city = rCity.message!;
+
+    if (Object.keys(errors).length > 0) {
+      setBookFieldErrors(errors);
+      setBookError('Please correct the highlighted recipient/sender fields.');
+      return;
+    }
+
     setBookingLoading(true);
+    setBookError('');
+    setBookFieldErrors({});
     try {
       const res = await crmApi.acceptQuote(showAcceptModal.id, {
         ...bookForm,

@@ -9,7 +9,7 @@ import {
 } from '@uniex/api-client';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  Headphones, RefreshCw, Send, Loader2, CheckCircle2, Circle, Wifi, WifiOff, User as UserIcon,
+  Headphones, RefreshCw, Send, Loader2, CheckCircle2, Circle, Wifi, WifiOff, User as UserIcon, AlertCircle,
 } from 'lucide-react';
 
 const STATUS_COLORS: Record<string, { bg: string; border: string; text: string }> = {
@@ -158,7 +158,22 @@ export default function LiveSupportPage() {
         </div>
       </div>
 
-      {error && <ErrorState compact message={error} onRetry={loadList} />}
+      {error && (
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          background: 'var(--danger-bg, #fef2f2)', border: '1px solid var(--danger-border, #fecaca)',
+          color: 'var(--danger-text, #991b1b)', padding: '10px 14px', borderRadius: 8,
+          marginBottom: 16, fontSize: 13, fontWeight: 500
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertCircle size={16} />
+            <span>{error}</span>
+          </div>
+          <button onClick={loadList} className="btn btn-sm btn-secondary" style={{ marginLeft: 12 }}>
+            <RefreshCw size={12} style={{ marginRight: 4 }} /> Retry
+          </button>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'stretch', minHeight: 560 }}>
         {/* Conversation list */}

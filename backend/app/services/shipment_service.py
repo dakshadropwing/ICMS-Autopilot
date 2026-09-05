@@ -220,6 +220,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
 
     invoice_num = _unique(db, Shipment, Shipment.invoice_number,
                           generate_invoice_number)
+    awb_num = allocate_awb(db)
 
     boxes_json = req.boxes_detail
     if not boxes_json and req.boxes:
@@ -230,6 +231,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     shipment = Shipment(
         tenant_id=tenant_id,
         booking_number=booking_number,
+        awb_number=awb_num,
         customer_id=customer_id,
         sender_name=req.sender_name,
         sender_phone=req.sender_phone,
@@ -454,6 +456,15 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
             status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found"
         )
 
+    # Ensure AWB is allocated if shipment was created without one
+    if not shipment.awb_number:
+        try:
+            shipment.awb_number = allocate_awb(db)
+            db.commit()
+            db.refresh(shipment)
+        except Exception:
+            pass
+
     events = sorted(
         shipment.tracking_events or [],
         key=lambda e: (e.timestamp or datetime.datetime.min, e.id),
@@ -495,14 +506,18 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
         booking_number=shipment.booking_number,
         status=shipment.status or "booked",
         origin_city=shipment.sender_city,
+        origin_country="India",
         destination_city=shipment.receiver_city,
         destination_country=shipment.receiver_country,
+        receiver_country=shipment.receiver_country,
         receiver_name_masked=_mask_name(shipment.receiver_name),
-        chargeable_weight=shipment.chargeable_weight,
+        chargeable_weight=shipment.chargeable_weight or shipment.actual_weight,
+        actual_weight=shipment.actual_weight or shipment.chargeable_weight,
         courier_name=shipment.courier_name,
         estimated_days=shipment.estimated_days,
         awb_number=shipment.awb_number,
         events=[PublicTrackingEvent.model_validate(e) for e in events],
+        tracking_events=[PublicTrackingEvent.model_validate(e) for e in events],
     )
 
 
@@ -510,6 +525,13 @@ def get_shipment_by_booking_number(db: Session, booking_number: str) -> Shipment
     shipment = db.query(Shipment).filter(Shipment.booking_number == booking_number).first()
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
+    if not shipment.awb_number:
+        try:
+            shipment.awb_number = allocate_awb(db)
+            db.commit()
+            db.refresh(shipment)
+        except Exception:
+            pass
     return ShipmentOut.model_validate(shipment)
 
 

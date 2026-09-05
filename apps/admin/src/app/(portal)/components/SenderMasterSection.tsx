@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { adminApi, addressesApi, SavedAddress } from '@/lib/api';
 import { Search, Loader2, MapPin, Users, Plus, X } from 'lucide-react';
+import { validateFullName, validatePhone, validateRequiredText, validatePincode } from '@/lib/validation';
 
 export default function SenderMasterSection() {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
@@ -41,13 +42,43 @@ export default function SenderMasterSection() {
     a.city.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+
+    const nameCheck = validateFullName(formData.full_name, 'Sender Name');
+    if (!nameCheck.valid) errors.full_name = nameCheck.message!;
+
+    const phoneCheck = validatePhone(formData.phone, true);
+    if (!phoneCheck.valid) errors.phone = phoneCheck.message!;
+
+    const addrCheck = validateRequiredText(formData.address_line1, 'Address Line 1', 5);
+    if (!addrCheck.valid) errors.address_line1 = addrCheck.message!;
+
+    const cityCheck = validateRequiredText(formData.city, 'City', 2);
+    if (!cityCheck.valid) errors.city = cityCheck.message!;
+
+    const stateCheck = validateRequiredText(formData.state, 'State', 2);
+    if (!stateCheck.valid) errors.state = stateCheck.message!;
+
+    const pinCheck = validatePincode(formData.postal_code, formData.country.toLowerCase().includes('india') || !formData.country);
+    if (!pinCheck.valid) errors.postal_code = pinCheck.message!;
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      setError('Please fix the highlighted errors.');
+      return;
+    }
+
     setAdding(true);
+    setError('');
+    setFormErrors({});
     try {
       await addressesApi.create({ ...formData, label: 'Sender' });
       setShowModal(false);
-      setFormData({ full_name: '', phone: '', address_line1: '', address_line2: '', city: '', state: '', country: '', postal_code: '' });
+      setFormData({ full_name: '', phone: '', address_line1: '', address_line2: '', city: '', state: '', country: 'India', postal_code: '' });
       fetchAddresses();
     } catch (err: any) {
       setError(err.message || 'Failed to add sender');

@@ -4,9 +4,10 @@ import React, { useState, Suspense, useEffect, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Loader2, Check, RefreshCw } from 'lucide-react';
+import { Loader2, Check, RefreshCw, AlertCircle } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
 import { fadeUp, slideRight } from '@/lib/motion';
+import { lookupIndianPincode } from '@/lib/pincode';
 
 const PACKAGING_OPTIONS = [
   { label: 'No packaging', extra: 0 },
@@ -59,6 +60,8 @@ function CustomiseContent() {
   const [insurance, setInsurance] = useState(0);
   const [deliveryWindow, setDeliveryWindow] = useState(0);
   const [pincode, setPincode] = useState('');
+  const [pincodeLocation, setPincodeLocation] = useState('');
+  const [pincodeResolving, setPincodeResolving] = useState(false);
   const [selectedCourier, setSelectedCourier] = useState(1); // DHL by default
   const [courierOptions, setCourierOptions] = useState<CourierOption[]>([]);
   const [quoteFetching, setQuoteFetching] = useState(false);
@@ -223,14 +226,40 @@ function CustomiseContent() {
               <h3 className="font-bold text-ink mb-3">Your pickup pincode</h3>
               <input
                 type="text"
+                maxLength={6}
                 value={pincode}
-                onChange={e => setPincode(e.target.value)}
-                placeholder="Enter pickup pincode"
-                className="w-full max-w-xs border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand bg-gray-50"
+                onChange={async (e) => {
+                  const val = e.target.value.replace(/\D/g, '').slice(0, 6);
+                  setPincode(val);
+                  if (val.length === 6) {
+                    setPincodeResolving(true);
+                    try {
+                      const res = await lookupIndianPincode(val);
+                      if (res.valid) {
+                        setPincodeLocation(`${res.city}, ${res.state}`);
+                      } else {
+                        setPincodeLocation('');
+                      }
+                    } catch {
+                      setPincodeLocation('');
+                    } finally {
+                      setPincodeResolving(false);
+                    }
+                  } else {
+                    setPincodeLocation('');
+                  }
+                }}
+                placeholder="Enter 6-digit PIN code"
+                className="w-full max-w-xs border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand bg-gray-50 font-bold font-mono"
               />
-              {pincode.length === 6 && (
-                <p className="text-xs text-brand mt-1 flex items-center gap-1">
-                  <Check size={12} /> Chennai, Tamil Nadu
+              {pincodeResolving && (
+                <p className="text-xs text-ink-soft mt-1 flex items-center gap-1 animate-pulse">
+                  <Loader2 size={12} className="animate-spin text-brand" /> Fetching location…
+                </p>
+              )}
+              {pincodeLocation && !pincodeResolving && (
+                <p className="text-xs text-brand font-bold mt-1.5 flex items-center gap-1.5 bg-brand-light/60 px-2.5 py-1 rounded-lg border border-brand/20 w-fit">
+                  <Check size={12} strokeWidth={3} /> {pincodeLocation}
                 </p>
               )}
             </div>
