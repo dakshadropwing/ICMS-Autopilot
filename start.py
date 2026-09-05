@@ -95,11 +95,11 @@ def main():
             for p in processes:
                 poll = p.poll()
                 if poll is not None:
-                    print(f"\n⚠️  A service process exited with code {poll}.")
+                    print(f"\n[WARN] A service process exited with code {poll}.")
             time.sleep(1)
 
     except KeyboardInterrupt:
-        print("\n🛑 Shutting down UniEx ICMS services...")
+        print("\n>> Shutting down UniEx ICMS services...")
     finally:
         for p in processes:
             try:
@@ -110,7 +110,7 @@ def main():
                     p.wait(timeout=3)
             except Exception:
                 pass
-        print("✅ All services stopped gracefully.\n")
+        print(">> All services stopped gracefully.\n")
 
 if __name__ == "__main__":
     main()
