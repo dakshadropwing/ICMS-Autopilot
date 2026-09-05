@@ -158,6 +158,7 @@ services:
         # client (packages/api-client/src/superadmin.ts) only ever talks to
         # the separate tenant/plan/billing service.
         NEXT_PUBLIC_API_URL: https://superadminapi.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_API_URL: https://superadminapi.santhoshv.xyz
         NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_APP_URL: https://adminuniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
