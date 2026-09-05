@@ -1139,4 +1139,38 @@ export interface StaffIncentiveSummary {
     total_incentives_count: number;
     items: StaffIncentiveItem[];
 }
+export interface LiveMessage {
+    id: number;
+    conversation_id: number;
+    sender_id: number;
+    sender_name?: string | null;
+    sender_email?: string | null;
+    sender_role: string;
+    is_staff: boolean;
+    body: string;
+    attachment_url?: string | null;
+    read_at?: string | null;
+    created_at: string;
+}
+export interface LiveConversation {
+    id: number;
+    tenant_id?: number | null;
+    requester_id?: number | null;
+    requester_email?: string | null;
+    requester_name?: string | null;
+    customer_name?: string | null;
+    customer_email?: string | null;
+    subject?: string | null;
+    status: string;
+    priority: string;
+    assigned_agent_id?: number | null;
+    assigned_agent_email?: string | null;
+    created_at: string;
+    last_message_at: string;
+    unread_count: number;
+    last_message_preview?: string | null;
+}
+export interface LiveConversationDetail extends LiveConversation {
+    messages: LiveMessage[];
+}
 //# sourceMappingURL=types.d.ts.map

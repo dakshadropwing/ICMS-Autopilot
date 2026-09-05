@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
+import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -256,4 +256,49 @@ export declare const notificationsApi: {
         sent_at: string;
     }>;
 };
+export interface RbacPermission {
+    id: number;
+    code: string;
+    description?: string | null;
+    category?: string | null;
+}
+export interface RbacRole {
+    id: number;
+    name: string;
+    description?: string | null;
+    is_system: boolean;
+    permissions: string[];
+}
+export declare const rbacApi: {
+    listPermissions: () => Promise<RbacPermission[]>;
+    listRoles: () => Promise<RbacRole[]>;
+    createRole: (data: {
+        name: string;
+        description?: string;
+        permissions: string[];
+    }) => Promise<RbacRole>;
+    updateRole: (id: number, data: {
+        description?: string;
+        permissions?: string[];
+    }) => Promise<RbacRole>;
+    deleteRole: (id: number) => Promise<void>;
+};
+export declare const liveSupportApi: {
+    listConversations: (status?: string) => Promise<LiveConversation[]>;
+    inbox: () => Promise<LiveConversation[]>;
+    getConversation: (id: number) => Promise<LiveConversationDetail>;
+    sendMessage: (id: number, body: string, attachment_url?: string) => Promise<LiveMessage>;
+    setStatus: (id: number, status: "open" | "pending" | "resolved" | "closed") => Promise<LiveConversation>;
+    createConversation: (data: {
+        subject?: string;
+        message: string;
+        priority?: string;
+        tenant_id?: number;
+    }) => Promise<LiveConversationDetail>;
+};
+/**
+ * Build the WebSocket URL for a live-support conversation room, carrying the
+ * caller's JWT as a query param (WebSockets can't send Authorization headers).
+ */
+export declare function supportWsUrl(conversationId: number): string;
 //# sourceMappingURL=superadmin.d.ts.map

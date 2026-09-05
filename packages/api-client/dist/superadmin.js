@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import { request } from './core';
+import { request, getApiBaseUrl } from './core';
 export const superadminApi = {
     getDashboard: () => request('/api/superadmin/dashboard'),
     listTenants: (status) => request(`/api/superadmin/tenants${status ? `?status=${status}` : ''}`),
@@ -144,4 +144,50 @@ export const notificationsApi = {
         body: JSON.stringify(data),
     }),
 };
+export const rbacApi = {
+    listPermissions: () => request('/api/superadmin/rbac/permissions'),
+    listRoles: () => request('/api/superadmin/rbac/roles'),
+    createRole: (data) => request('/api/superadmin/rbac/roles', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateRole: (id, data) => request(`/api/superadmin/rbac/roles/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteRole: (id) => request(`/api/superadmin/rbac/roles/${id}`, { method: 'DELETE' }),
+};
+// ---------------------------------------------------------------------------
+// Live support — platform chat (superadmin-backend /api/superadmin/support)
+// ---------------------------------------------------------------------------
+export const liveSupportApi = {
+    listConversations: (status) => request(`/api/superadmin/support/conversations${status ? `?status=${status}` : ''}`),
+    inbox: () => request('/api/superadmin/support/inbox'),
+    getConversation: (id) => request(`/api/superadmin/support/conversations/${id}`),
+    sendMessage: (id, body, attachment_url) => request(`/api/superadmin/support/conversations/${id}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ body, attachment_url }),
+    }),
+    setStatus: (id, status) => request(`/api/superadmin/support/conversations/${id}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+    }),
+    createConversation: (data) => request('/api/superadmin/support/conversations', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+};
+/**
+ * Build the WebSocket URL for a live-support conversation room, carrying the
+ * caller's JWT as a query param (WebSockets can't send Authorization headers).
+ */
+export function supportWsUrl(conversationId) {
+    const httpBase = getApiBaseUrl();
+    const wsBase = httpBase.replace(/^http/i, 'ws');
+    let token = '';
+    if (typeof window !== 'undefined') {
+        token = localStorage.getItem('icms_token') || '';
+    }
+    return `${wsBase}/api/superadmin/support/ws/${conversationId}?token=${encodeURIComponent(token)}`;
+}
 //# sourceMappingURL=superadmin.js.map
