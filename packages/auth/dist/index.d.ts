@@ -14,3 +14,4 @@ export type { AuthToken, AuthSession, User, UserRole } from './types';
 export { verifyToken, decodeToken, createToken } from './jwt';
 export { getAuthHeader, setAuthCookie, clearAuthCookie } from './storage';
 export { checkPermission, hasRole, hasAnyRole } from './permissions';
+//# sourceMappingURL=index.d.ts.map

@@ -120,17 +120,47 @@ def book_shipment(
 def list_shipments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: Optional[int] = None,
+    skip: Optional[int] = None,
+    date_from: Optional[datetime.date] = None,
+    date_to: Optional[datetime.date] = None,
 ):
-    return get_user_shipments(db, current_user.id)
+    return get_user_shipments(
+        db,
+        current_user.id,
+        status=status,
+        search=search,
+        limit=limit,
+        skip=skip,
+        date_from=date_from,
+        date_to=date_to,
+    )
 
 
 @router.get("/my-shipments", response_model=List[ShipmentOut])
 def list_my_shipments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: Optional[int] = None,
+    skip: Optional[int] = None,
+    date_from: Optional[datetime.date] = None,
+    date_to: Optional[datetime.date] = None,
 ):
     """Customer endpoint: retrieve own shipments."""
-    return get_user_shipments(db, current_user.id)
+    return get_user_shipments(
+        db,
+        current_user.id,
+        status=status,
+        search=search,
+        limit=limit,
+        skip=skip,
+        date_from=date_from,
+        date_to=date_to,
+    )
 
 
 # Public tracking endpoint — must be defined before /{shipment_id} to avoid clash

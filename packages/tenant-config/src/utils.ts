@@ -6,6 +6,10 @@
 
 import type { TenantConfig, TenantBranding } from './types';
 
+declare const process: {
+  env: Record<string, string | undefined>;
+};
+
 // Use env var for API URL, defaulting to standard dev port
 const API_BASE_URL = process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:8000';
 

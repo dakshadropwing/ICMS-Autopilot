@@ -34,14 +34,22 @@ logger = logging.getLogger("icms.pricing")
 # Configuration Helper
 # ---------------------------------------------------------------------------
 
+from app.core.cache import pricing_cache
+
+
 def get_pricing_config(db: Session) -> PricingConfig:
     """Return the singleton pricing config, creating it with defaults if absent."""
+    cached = pricing_cache.get("pricing_config")
+    if cached is not None:
+        return db.merge(cached, load=False)
+
     config = db.query(PricingConfig).first()
     if config is None:
         config = PricingConfig()
         db.add(config)
         db.commit()
         db.refresh(config)
+    pricing_cache.set("pricing_config", config, ttl_seconds=600)
     return config
 
 
@@ -66,9 +74,17 @@ def resolve_lane(db: Session, country: str) -> Optional[object]:
         return ServiceableLane()
     
     clean = country.strip().lower()
+    cache_key = f"lane:{clean}"
+    cached_lane = pricing_cache.get(cache_key)
+    if cached_lane is not None:
+        return cached_lane
+
     mapping = db.query(LaneCountry).filter(LaneCountry.country_name.ilike(f"%{clean}%")).first()
     if mapping:
-        return db.query(DestinationLane).filter(DestinationLane.code == mapping.lane_code, DestinationLane.is_active.is_(True)).first()
+        lane = db.query(DestinationLane).filter(DestinationLane.code == mapping.lane_code, DestinationLane.is_active.is_(True)).first()
+        if lane:
+            pricing_cache.set(cache_key, lane, ttl_seconds=600)
+            return lane
     return None
 
 

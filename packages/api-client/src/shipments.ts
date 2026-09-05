@@ -38,7 +38,25 @@ export const shipmentsApi = {
       body: JSON.stringify(data),
     }),
 
-  list: () => request<ShipmentOut[]>('/api/shipments'),
+  list: (params?: {
+    status?: string;
+    search?: string;
+    limit?: number;
+    skip?: number;
+    date_from?: string;
+    date_to?: string;
+  }) => {
+    if (!params) return request<ShipmentOut[]>('/api/shipments');
+    const q = new URLSearchParams();
+    if (params.status) q.append('status', params.status);
+    if (params.search) q.append('search', params.search);
+    if (params.limit !== undefined) q.append('limit', String(params.limit));
+    if (params.skip !== undefined) q.append('skip', String(params.skip));
+    if (params.date_from) q.append('date_from', params.date_from);
+    if (params.date_to) q.append('date_to', params.date_to);
+    const qs = q.toString();
+    return request<ShipmentOut[]>(`/api/shipments${qs ? `?${qs}` : ''}`);
+  },
 
   get: (id: number) => request<ShipmentOut>(`/api/shipments/${id}`),
 

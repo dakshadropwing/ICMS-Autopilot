@@ -170,11 +170,14 @@ export default function RateCalculatorSection() {
                 onChange={e => setCategory(e.target.value)} 
                 className="w-full px-3.5 py-2.5 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
               >
-                <option value="documents">Documents (Letters, Passports, Forms)</option>
-                <option value="parcel">Parcel / General Merchandise</option>
-                <option value="food">Homemade Food & Snacks</option>
-                <option value="medicine">Medicines & Healthcare</option>
-                <option value="commercial">Commercial CSB-V Cargo</option>
+                <option value="documents">Documents & Printed Papers</option>
+                <option value="parcel">Commercial Sample / Non-Document Parcel</option>
+                <option value="food">Homemade Food Items & Sweets (FDA Compliant)</option>
+                <option value="medicines">Prescription Medicines (Form 12B / Doctor Rx)</option>
+                <option value="electronics">Electronics & Batteries (IATA UN3480 DGR)</option>
+                <option value="cosmetics">Cosmetics, Powders & Liquids (MSDS)</option>
+                <option value="garments">Readymade Garments & Textiles</option>
+                <option value="excess_baggage">Personal Effects & Excess Baggage</option>
               </select>
             </div>
 

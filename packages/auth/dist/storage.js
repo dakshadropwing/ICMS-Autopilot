@@ -38,3 +38,4 @@ export function clearStoredToken() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_KEY);
 }
+//# sourceMappingURL=storage.js.map

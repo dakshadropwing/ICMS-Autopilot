@@ -11,12 +11,13 @@ import {
   addressesApi, SavedAddress, SavedAddressCreate,
 } from '@/lib/api';
 import {
-  Package, ArrowRight, Search, ChevronRight,
+  Package, ArrowRight, Search, ChevronRight, ChevronLeft,
   Phone, HelpCircle, AlertCircle, CheckCircle2,
   Truck, PackageSearch, RefreshCw, Send, MessageSquare,
   X, Clock, Sparkles, ShieldCheck, MapPin, Plus,
   Trash2, Upload, FileText, CheckCircle, AlertTriangle,
   Building, Home, Briefcase, FileUp, Loader2,
+  Download, Receipt, FileSpreadsheet, Filter, ExternalLink,
 } from 'lucide-react';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
@@ -136,6 +137,52 @@ function fmtDate(ts: string) {
       day: 'numeric', month: 'short', year: 'numeric',
     });
   } catch { return ''; }
+}
+
+function fmtPrice(p: number | null | undefined, cur = 'INR') {
+  if (p === null || p === undefined) return null;
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(p);
+}
+
+function exportShipmentsToCSV(shipments: ShipmentOut[], filename = 'uniex-my-shipments.csv') {
+  if (!shipments.length) return;
+  const headers = [
+    'Booking Number',
+    'AWB Number',
+    'Status',
+    'Courier Partner',
+    'Origin City',
+    'Destination Country',
+    'Recipient Name',
+    'Weight (kg)',
+    'Total Price',
+    'Currency',
+    'Booking Date',
+  ];
+
+  const rows = shipments.map(s => [
+    `"${s.booking_number || ''}"`,
+    `"${s.awb_number || ''}"`,
+    `"${STATUS_HUMAN[s.status] || s.status || ''}"`,
+    `"${s.courier_name || ''}"`,
+    `"${s.sender_city || 'India'}"`,
+    `"${s.receiver_country || ''}"`,
+    `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
+    s.chargeable_weight || s.actual_weight || '',
+    s.total_price ?? '',
+    `"${s.currency || 'INR'}"`,
+    `"${s.created_at ? new Date(s.created_at).toLocaleDateString('en-IN') : ''}"`,
+  ]);
+
+  const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 // ─── Shipment progress bar ─────────────────────────────────────────────────────
@@ -280,9 +327,10 @@ function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
 function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
   const from  = shipment.sender_city ?? 'India';
   const to    = shipment.receiver_country;
-  const statusLabel = STATUS_SHORT[shipment.status] ?? shipment.status.replace(/_/g, ' ');
+  const statusLabel = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
   const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600 border-gray-200';
   const isCompleted = shipment.status === 'delivered' || shipment.status === 'cancelled';
+  const price = fmtPrice(shipment.total_price, shipment.currency || 'INR');
 
   const sendAgainParams = new URLSearchParams({
     receiver_country: shipment.receiver_country,
@@ -291,52 +339,85 @@ function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
   });
 
   return (
-    <div className="group flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl hover:bg-white hover:shadow-[var(--shadow-card)] transition-all">
-      <Link
-        href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
-        className="flex items-center gap-3.5 flex-1 min-w-0"
-      >
-        <div className="w-9 h-9 bg-[#F9FBF9] rounded-xl flex items-center justify-center shrink-0 border border-gray-100 group-hover:border-[#EAF5EB] transition-colors">
-          <Package size={15} className="text-[#2C6E35]" strokeWidth={2} />
+    <div className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-gray-100 hover:border-[#2C6E35]/30 hover:shadow-[var(--shadow-card)] transition-all">
+      <div className="flex items-start sm:items-center gap-3.5 flex-1 min-w-0">
+        <div className="w-10 h-10 bg-[#F9FBF9] rounded-xl flex items-center justify-center shrink-0 border border-gray-100 group-hover:border-[#EAF5EB] group-hover:bg-[#EAF5EB] transition-colors mt-0.5 sm:mt-0">
+          <Package size={17} className="text-[#2C6E35]" strokeWidth={2} />
         </div>
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 text-[#171A17] font-semibold text-sm leading-snug">
-            <span className="truncate max-w-[120px] sm:max-w-none">{from}</span>
-            <ChevronRight size={11} className="text-gray-300 shrink-0" strokeWidth={3} />
-            <span className="truncate max-w-[120px] sm:max-w-none text-[#171A17] font-bold">{to}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/dashboard/shipments/${shipment.id}`}
+              className="flex items-center gap-1.5 text-[#171A17] hover:text-[#2C6E35] font-bold text-sm leading-snug transition-colors"
+            >
+              <span>{from}</span>
+              <ChevronRight size={12} className="text-gray-300 shrink-0" strokeWidth={3} />
+              <span>{to}</span>
+            </Link>
+            <span className={`inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${pill}`}>
+              {statusLabel}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5 mt-0.5 text-xs text-[#8A928A]">
-            {shipment.courier_name && (
-              <span className="font-medium text-[#565C56]">{shipment.courier_name}</span>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-[#8A928A]">
+            <span className="font-mono text-[#565C56] font-semibold">{shipment.booking_number}</span>
+            {shipment.awb_number && (
+              <>
+                <span>·</span>
+                <span className="font-mono text-[#2C6E35]">AWB: {shipment.awb_number}</span>
+              </>
             )}
-            {shipment.courier_name && <span>·</span>}
+            {shipment.courier_name && (
+              <>
+                <span>·</span>
+                <span className="font-medium text-[#565C56]">{shipment.courier_name}</span>
+              </>
+            )}
+            {price && (
+              <>
+                <span>·</span>
+                <span className="font-bold text-[#171A17]">{price}</span>
+              </>
+            )}
+            <span>·</span>
             <span>{fmtDate(shipment.created_at)}</span>
           </div>
         </div>
+      </div>
 
-        <div className="shrink-0 flex items-center">
-          <span className={`inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full border whitespace-nowrap capitalize ${pill}`}>
-            {statusLabel}
-          </span>
-        </div>
-      </Link>
+      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-50 w-full sm:w-auto justify-end">
+        <Link
+          href={`/receipt?booking=${encodeURIComponent(shipment.booking_number)}`}
+          className="inline-flex items-center gap-1 text-xs font-bold text-[#565C56] hover:text-[#2C6E35] bg-gray-50 hover:bg-[#EAF5EB] px-2.5 py-1.5 rounded-xl border border-gray-200 transition-all"
+          title="View & print invoice receipt"
+        >
+          <Receipt size={12} /> Receipt
+        </Link>
 
-      <div className="shrink-0 pl-1">
+        <Link
+          href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
+          className="inline-flex items-center gap-1 text-xs font-bold text-[#2C6E35] bg-[#EAF5EB] hover:bg-[#2C6E35] hover:text-white px-2.5 py-1.5 rounded-xl transition-all"
+          title="Track live timeline"
+        >
+          Track <ArrowRight size={12} strokeWidth={2.5} />
+        </Link>
+
         {isCompleted ? (
           <Link
             href={`/book?${sendAgainParams.toString()}`}
-            className="flex items-center gap-1 text-xs font-bold text-[#2C6E35] border border-[#2C6E35]/20 bg-[#EAF5EB] hover:bg-[#2C6E35] hover:text-white px-2.5 py-1 rounded-xl transition-all"
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#565C56] hover:text-[#171A17] bg-gray-50 hover:bg-gray-100 px-2.5 py-1.5 rounded-xl border border-gray-200 transition-all"
             title="Send again to same destination"
           >
             <RefreshCw size={11} strokeWidth={2.5} /> Again
           </Link>
         ) : (
           <Link
-            href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-300 hover:text-[#2C6E35] hover:bg-[#EAF5EB] transition-colors"
+            href={`/dashboard/shipments/${shipment.id}`}
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#565C56] hover:text-[#171A17] bg-gray-50 hover:bg-gray-100 px-2.5 py-1.5 rounded-xl border border-gray-200 transition-all"
+            title="View shipment details"
           >
-            <ArrowRight size={14} strokeWidth={2.5} />
+            Details
           </Link>
         )}
       </div>
@@ -1095,6 +1176,14 @@ export default function DashboardPage() {
   const [fetchError, setFetchError] = useState('');
   const [showOnboarding, setShowOnboarding] = useState(false);
 
+  // Search, filter & pagination state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [dateFilter, setDateFilter] = useState<'all' | '7d' | '30d' | '90d' | 'year'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'amount_desc' | 'amount_asc'>('newest');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   useEffect(() => {
     if (!loading && !isLoggedIn) {
       router.replace('/login');
@@ -1127,6 +1216,11 @@ export default function DashboardPage() {
     if (isLoggedIn) loadShipments();
   }, [isLoggedIn, loadShipments]);
 
+  // Reset to page 1 whenever filters change
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, statusFilter, dateFilter, sortBy, pageSize]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -1142,8 +1236,78 @@ export default function DashboardPage() {
 
   const firstName = user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there';
   const activeShipments = shipments.filter(s => ACTIVE_STATUSES.includes(s.status));
-  const recentShipments = shipments.slice(0, 5);
+  const deliveredShipments = shipments.filter(s => s.status === 'delivered');
   const hasShipments = shipments.length > 0;
+
+  // Filter & Search
+  const filteredShipments = shipments.filter(s => {
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const match =
+        s.booking_number?.toLowerCase().includes(q) ||
+        s.awb_number?.toLowerCase().includes(q) ||
+        s.receiver_name?.toLowerCase().includes(q) ||
+        s.receiver_country?.toLowerCase().includes(q) ||
+        s.receiver_city?.toLowerCase().includes(q) ||
+        s.sender_city?.toLowerCase().includes(q) ||
+        s.courier_name?.toLowerCase().includes(q);
+      if (!match) return false;
+    }
+
+    if (statusFilter !== 'ALL') {
+      if (statusFilter === 'active') {
+        if (!ACTIVE_STATUSES.includes(s.status)) return false;
+      } else if (statusFilter === 'booked') {
+        if (!['pending', 'booked', 'confirmed'].includes(s.status)) return false;
+      } else if (statusFilter === 'pickup_assigned') {
+        if (!['pickup_assigned', 'assigned', 'driver_assigned'].includes(s.status)) return false;
+      } else if (statusFilter === 'picked_up') {
+        if (!['picked_up', 'received_hub', 'weight_verified', 'manifested'].includes(s.status)) return false;
+      } else if (statusFilter === 'in_transit') {
+        if (!['in_transit', 'dispatched', 'arrived_destination'].includes(s.status)) return false;
+      } else if (statusFilter === 'customs_delay') {
+        if (!['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'].includes(s.status)) return false;
+      } else if (statusFilter === 'cancelled') {
+        if (!['cancelled', 'ndr', 'return_to_origin'].includes(s.status)) return false;
+      } else if (s.status !== statusFilter) {
+        return false;
+      }
+    }
+
+    if (dateFilter !== 'all' && s.created_at) {
+      const created = new Date(s.created_at).getTime();
+      const now = Date.now();
+      const days = (now - created) / (1000 * 60 * 60 * 24);
+      if (dateFilter === '7d' && days > 7) return false;
+      if (dateFilter === '30d' && days > 30) return false;
+      if (dateFilter === '90d' && days > 90) return false;
+      if (dateFilter === 'year' && days > 365) return false;
+    }
+
+    return true;
+  });
+
+  const sortedShipments = [...filteredShipments].sort((a, b) => {
+    if (sortBy === 'newest') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    if (sortBy === 'oldest') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    if (sortBy === 'amount_desc') return (b.total_price || 0) - (a.total_price || 0);
+    if (sortBy === 'amount_asc') return (a.total_price || 0) - (b.total_price || 0);
+    return 0;
+  });
+
+  const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(sortedShipments.length / pageSize));
+  const startIndex = pageSize === 0 ? 0 : (page - 1) * pageSize;
+  const paginatedShipments = pageSize === 0 ? sortedShipments : sortedShipments.slice(startIndex, startIndex + pageSize);
+
+  const filterChips = [
+    { label: 'All', value: 'ALL', count: shipments.length },
+    { label: 'Active', value: 'active', count: activeShipments.length },
+    { label: 'Confirmed', value: 'booked', count: shipments.filter(s => ['pending', 'booked', 'confirmed'].includes(s.status)).length },
+    { label: 'In Transit', value: 'in_transit', count: shipments.filter(s => ['in_transit', 'dispatched', 'arrived_destination'].includes(s.status)).length },
+    { label: 'Customs Delay', value: 'customs_delay', count: shipments.filter(s => ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold'].includes(s.status)).length },
+    { label: 'Delivered', value: 'delivered', count: deliveredShipments.length },
+    { label: 'Exceptions / Cancelled', value: 'cancelled', count: shipments.filter(s => ['cancelled', 'ndr'].includes(s.status)).length },
+  ];
 
   const dismissOnboarding = () => {
     setShowOnboarding(false);
@@ -1157,7 +1321,7 @@ export default function DashboardPage() {
       {showOnboarding && <OnboardingModal onClose={dismissOnboarding} />}
       <WhatsAppButton />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
 
         {/* WELCOME HEADER */}
         <motion.section
@@ -1179,8 +1343,17 @@ export default function DashboardPage() {
                 )}
               </h1>
               <p className="text-[#565C56] mt-1 text-sm sm:text-base font-medium">
-                Manage your shipments, KYC compliance, and saved address book.
+                Track live milestones, explore historical shipment archives, and manage compliance.
               </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Link
+                href="/book"
+                className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-sm font-bold px-5 py-3 rounded-2xl transition-all shadow-sm"
+              >
+                <Plus size={16} /> Book New Shipment
+              </Link>
             </div>
           </div>
         </motion.section>
@@ -1195,7 +1368,7 @@ export default function DashboardPage() {
                 : 'text-[#565C56] hover:bg-gray-100 hover:text-[#171A17]'
             }`}
           >
-            <Package size={16} /> My Shipments
+            <Package size={16} /> My Shipments & Archive
             {shipments.length > 0 && (
               <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${
                 activeTab === 'shipments' ? 'bg-white/20 text-white' : 'bg-gray-100 text-[#565C56]'
@@ -1251,7 +1424,7 @@ export default function DashboardPage() {
                     </div>
                     <p className="font-bold text-xl mb-1 leading-tight">Send a package</p>
                     <p className="text-white/70 text-sm font-medium leading-snug">
-                      Get a quote and arrange pickup — takes just a few minutes.
+                      Get an instant quote, book worldwide pickup, and download air waybill.
                     </p>
                     <div className="mt-4 flex items-center gap-1.5 text-sm font-bold text-white/80 group-hover:text-white transition-colors">
                       Get started <ArrowRight size={14} strokeWidth={2.5} />
@@ -1266,7 +1439,7 @@ export default function DashboardPage() {
                     </div>
                     <p className="font-bold text-xl text-[#171A17] mb-1 leading-tight">Track a shipment</p>
                     <p className="text-[#565C56] text-sm font-medium leading-snug">
-                      Enter your tracking number to see live updates.
+                      Enter your booking or AWB number to inspect live 7-step milestone updates.
                     </p>
                     <TrackForm />
                   </div>
@@ -1274,111 +1447,263 @@ export default function DashboardPage() {
               </div>
             </motion.section>
 
-            {/* SHIPMENTS LAYOUT */}
-            <div className={`grid grid-cols-1 gap-8 items-start ${activeShipments.length > 0 ? 'lg:grid-cols-12' : 'lg:grid-cols-1'}`}>
-              {activeShipments.length > 0 ? (
-                <div className="lg:col-span-7 min-w-0">
-                  {fetching ? (
-                    <motion.section
-                      className="mb-10"
-                      variants={fadeUp}
-                      initial="hidden"
-                      animate="show"
-                    >
-                      <div className="h-5 w-44 bg-gray-100 rounded-lg animate-pulse mb-4" />
-                      <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] p-5 space-y-4 animate-pulse">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 bg-gray-100 rounded-xl" />
-                          <div className="flex-1 space-y-2">
-                            <div className="h-4 w-40 bg-gray-100 rounded-lg" />
-                            <div className="h-3 w-28 bg-gray-100 rounded-lg" />
-                          </div>
-                          <div className="h-6 w-24 bg-gray-100 rounded-full" />
-                        </div>
-                      </div>
-                    </motion.section>
-                  ) : fetchError ? (
-                    <section className="mb-10">
-                      <div className="bg-red-50 border border-red-100 rounded-3xl p-6 text-center">
-                        <p className="text-sm text-red-600 font-semibold mb-3">
-                          Failed to load shipments: {fetchError}
-                        </p>
-                        <button
-                          onClick={loadShipments}
-                          className="px-4 py-2 bg-red-600 text-white text-xs font-bold rounded-xl"
-                        >
-                          Try again
-                        </button>
-                      </div>
-                    </section>
-                  ) : (
-                    <motion.section
-                      className="mb-10"
-                      variants={fadeUp}
-                      initial="hidden"
-                      animate="show"
-                    >
-                      <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest">
-                          Active Shipments ({activeShipments.length})
-                        </h2>
-                      </div>
-
-                      <div className="space-y-4">
-                        {activeShipments.map(s => (
-                          <ActiveShipmentCard key={s.id} shipment={s} />
-                        ))}
-                      </div>
-                    </motion.section>
-                  )}
+            {/* ACTIVE SHIPMENTS SECTION */}
+            {activeShipments.length > 0 && (
+              <motion.section
+                variants={fadeUp}
+                initial="hidden"
+                animate="show"
+                className="space-y-4"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+                    <h2 className="text-sm font-bold text-[#171A17] uppercase tracking-wider">
+                      Active In-Flight Deliveries ({activeShipments.length})
+                    </h2>
+                  </div>
+                  <span className="text-xs text-[#9CA39C] font-medium">Live Milestone Tracking</span>
                 </div>
-              ) : null}
 
-              <div className={activeShipments.length > 0 ? "lg:col-span-5 min-w-0" : "w-full min-w-0"}>
-                {!fetching && !fetchError && (
-                  <motion.section
-                    className="mb-10"
-                    variants={fadeUp}
-                    initial="hidden"
-                    animate="show"
-                  >
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest">
-                        Recent History
-                      </h2>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {activeShipments.map(s => (
+                    <ActiveShipmentCard key={s.id} shipment={s} />
+                  ))}
+                </div>
+              </motion.section>
+            )}
+
+            {/* COMPREHENSIVE HISTORICAL ARCHIVE SECTION */}
+            <motion.section
+              variants={fadeUp}
+              initial="hidden"
+              animate="show"
+              className="space-y-6"
+            >
+              {/* SECTION HEADER & BULK ACTIONS */}
+              <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)] space-y-6">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#171A17] flex items-center gap-2">
+                      <span>Shipment History & Archive</span>
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EAF5EB] text-[#2C6E35]">
+                        {filteredShipments.length} {filteredShipments.length === 1 ? 'Record' : 'Records'}
+                      </span>
+                    </h2>
+                    <p className="text-xs text-[#565C56] mt-1">
+                      Search by AWB, booking number, country, or recipient name with export capabilities.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      onClick={() => exportShipmentsToCSV(filteredShipments)}
+                      disabled={filteredShipments.length === 0}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-50 hover:bg-[#EAF5EB] text-[#171A17] hover:text-[#2C6E35] border border-gray-200 rounded-xl text-xs font-bold transition-all disabled:opacity-40 disabled:pointer-events-none"
+                      title="Download complete shipment & invoice history as CSV"
+                    >
+                      <Download size={14} /> Export CSV
+                    </button>
+
+                    <Link
+                      href="/dashboard/shipments"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                    >
+                      Full Page Archive <ExternalLink size={13} />
+                    </Link>
+                  </div>
+                </div>
+
+                {/* SEARCH & FILTERS CONTROLS */}
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    {/* Search Input */}
+                    <div className="relative flex-1">
+                      <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                        placeholder="Search by AWB, Booking #, Recipient, Country, Courier…"
+                        className="w-full pl-10 pr-9 py-2.5 border-2 border-[#CBD2CB] rounded-xl bg-[#F9FBF9] focus:bg-white text-sm font-semibold text-[#171A17] placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] transition-all"
+                      />
+                      {searchQuery && (
+                        <button
+                          onClick={() => setSearchQuery('')}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
                     </div>
 
-                    {hasShipments ? (
-                      <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] p-2">
-                        <div className="divide-y divide-gray-50">
-                          {recentShipments.map(s => (
-                            <RecentShipmentRow key={s.id} shipment={s} />
+                    {/* Date Range Dropdown */}
+                    <select
+                      value={dateFilter}
+                      onChange={e => setDateFilter(e.target.value as any)}
+                      className="border-2 border-[#CBD2CB] rounded-xl px-3 py-2.5 text-xs font-bold text-[#171A17] bg-[#F9FBF9] focus:outline-none focus:border-[#2C6E35]"
+                    >
+                      <option value="all">All Time</option>
+                      <option value="7d">Past 7 Days</option>
+                      <option value="30d">Past 30 Days</option>
+                      <option value="90d">Past 90 Days</option>
+                      <option value="year">This Year</option>
+                    </select>
+
+                    {/* Sort Dropdown */}
+                    <select
+                      value={sortBy}
+                      onChange={e => setSortBy(e.target.value as any)}
+                      className="border-2 border-[#CBD2CB] rounded-xl px-3 py-2.5 text-xs font-bold text-[#171A17] bg-[#F9FBF9] focus:outline-none focus:border-[#2C6E35]"
+                    >
+                      <option value="newest">Newest First</option>
+                      <option value="oldest">Oldest First</option>
+                      <option value="amount_desc">Highest Price</option>
+                      <option value="amount_asc">Lowest Price</option>
+                    </select>
+
+                    {/* Items Per Page */}
+                    <select
+                      value={pageSize}
+                      onChange={e => setPageSize(Number(e.target.value))}
+                      className="border-2 border-[#CBD2CB] rounded-xl px-3 py-2.5 text-xs font-bold text-[#171A17] bg-[#F9FBF9] focus:outline-none focus:border-[#2C6E35]"
+                    >
+                      <option value={5}>5 / page</option>
+                      <option value={10}>10 / page</option>
+                      <option value={20}>20 / page</option>
+                      <option value={50}>50 / page</option>
+                      <option value={0}>Show All</option>
+                    </select>
+                  </div>
+
+                  {/* Status Filter Chips */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {filterChips.map(chip => (
+                      <button
+                        key={chip.value}
+                        onClick={() => setStatusFilter(chip.value)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border ${
+                          statusFilter === chip.value
+                            ? 'bg-[#171A17] text-white border-[#171A17]'
+                            : 'bg-white text-[#565C56] border-gray-200 hover:border-[#2C6E35] hover:text-[#2C6E35]'
+                        }`}
+                      >
+                        <span>{chip.label}</span>
+                        <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                          statusFilter === chip.value ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+                        }`}>
+                          {chip.count}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* SHIPMENT ROWS / EMPTY STATE */}
+                {fetching ? (
+                  <div className="space-y-3 py-4">
+                    {[...Array(3)].map((_, i) => (
+                      <div key={i} className="h-16 bg-gray-50 rounded-2xl animate-pulse" />
+                    ))}
+                  </div>
+                ) : fetchError ? (
+                  <div className="p-6 bg-red-50 border border-red-100 rounded-2xl text-center">
+                    <p className="text-sm text-red-600 font-bold mb-2">Failed to load shipments: {fetchError}</p>
+                    <button
+                      onClick={loadShipments}
+                      className="px-4 py-2 bg-red-600 text-white text-xs font-bold rounded-xl"
+                    >
+                      Retry Loading
+                    </button>
+                  </div>
+                ) : paginatedShipments.length > 0 ? (
+                  <div className="space-y-3">
+                    {paginatedShipments.map(s => (
+                      <RecentShipmentRow key={s.id} shipment={s} />
+                    ))}
+                  </div>
+                ) : hasShipments ? (
+                  <div className="py-12 text-center bg-[#F9FBF9] rounded-2xl border border-dashed border-gray-200">
+                    <PackageSearch size={32} className="mx-auto text-gray-300 mb-2" />
+                    <p className="text-sm font-bold text-[#171A17]">No shipments match your search filters</p>
+                    <p className="text-xs text-[#9CA39C] mt-1">Try clearing your search query or selecting a different status chip.</p>
+                    <button
+                      onClick={() => { setSearchQuery(''); setStatusFilter('ALL'); setDateFilter('all'); }}
+                      className="mt-4 px-4 py-2 bg-[#2C6E35] text-white text-xs font-bold rounded-xl"
+                    >
+                      Reset All Filters
+                    </button>
+                  </div>
+                ) : (
+                  <div className="py-12 text-center bg-[#F9FBF9] rounded-2xl border border-dashed border-gray-200">
+                    <Package size={36} className="mx-auto text-[#2C6E35] mb-3" />
+                    <p className="text-base font-bold text-[#171A17]">No shipments yet</p>
+                    <p className="text-xs text-[#9CA39C] max-w-sm mx-auto mt-1 mb-5">
+                      Ready to ship? Get an instant quote, book worldwide door pickup, and track live.
+                    </p>
+                    <Link
+                      href="/book"
+                      className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold px-5 py-2.5 rounded-xl transition-all"
+                    >
+                      Send your first package <ArrowRight size={13} />
+                    </Link>
+                  </div>
+                )}
+
+                {/* PAGINATION CONTROLS */}
+                {sortedShipments.length > 0 && pageSize > 0 && (
+                  <div className="pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-[#9CA39C] font-medium">
+                      Showing <strong className="text-[#171A17]">{startIndex + 1}</strong> to{' '}
+                      <strong className="text-[#171A17]">{Math.min(startIndex + pageSize, sortedShipments.length)}</strong> of{' '}
+                      <strong className="text-[#171A17]">{sortedShipments.length}</strong> shipments
+                    </p>
+
+                    <div className="flex items-center gap-1.5 self-center sm:self-auto">
+                      <button
+                        onClick={() => setPage(p => Math.max(1, p - 1))}
+                        disabled={page === 1}
+                        className="p-2 rounded-xl border border-gray-200 text-[#565C56] hover:bg-[#EAF5EB] hover:text-[#2C6E35] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                        title="Previous page"
+                      >
+                        <ChevronLeft size={16} />
+                      </button>
+
+                      <div className="flex items-center gap-1">
+                        {Array.from({ length: totalPages }, (_, i) => i + 1)
+                          .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+                          .map((p, idx, arr) => (
+                            <React.Fragment key={p}>
+                              {idx > 0 && arr[idx - 1] !== p - 1 && (
+                                <span className="px-1 text-xs text-gray-400">…</span>
+                              )}
+                              <button
+                                onClick={() => setPage(p)}
+                                className={`w-8 h-8 rounded-xl text-xs font-bold transition-all ${
+                                  page === p
+                                    ? 'bg-[#2C6E35] text-white shadow-sm'
+                                    : 'text-[#565C56] hover:bg-gray-100'
+                                }`}
+                              >
+                                {p}
+                              </button>
+                            </React.Fragment>
                           ))}
-                        </div>
                       </div>
-                    ) : (
-                      <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] p-10 flex flex-col items-center text-center">
-                        <div className="w-16 h-16 bg-[#EAF5EB] rounded-3xl flex items-center justify-center mb-5">
-                          <Package size={28} className="text-[#2C6E35]" strokeWidth={1.5} />
-                        </div>
-                        <p className="font-bold text-[#171A17] text-lg mb-1">
-                          No shipments yet
-                        </p>
-                        <p className="text-[#9CA39C] text-sm font-medium max-w-xs leading-relaxed mb-6">
-                          Ready to send your first package? Get a quote and book a pickup.
-                        </p>
-                        <Link
-                          href="/book"
-                          className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-sm font-bold px-6 py-3 rounded-2xl transition-all shadow-md hover:shadow-lg"
-                        >
-                          Send your first package <ArrowRight size={14} strokeWidth={2.5} />
-                        </Link>
-                      </div>
-                    )}
-                  </motion.section>
+
+                      <button
+                        onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                        disabled={page === totalPages}
+                        className="p-2 rounded-xl border border-gray-200 text-[#565C56] hover:bg-[#EAF5EB] hover:text-[#2C6E35] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                        title="Next page"
+                      >
+                        <ChevronRight size={16} />
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
+            </motion.section>
           </div>
         )}
 

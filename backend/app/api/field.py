@@ -21,7 +21,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload, joinedload
 
 from app.core.deps import get_db, require_role
 from app.core.timeutils import ist_today_start_utc
@@ -229,6 +229,12 @@ def _to_job(shipment: Shipment, leg: str) -> RunSheetJob:
 def _fetch(db: Session, statuses, limit: int, tenant_id: int, rider_id: Optional[int] = None) -> List[Shipment]:
     q = (
         db.query(Shipment)
+        .options(
+            selectinload(Shipment.ndr_reports),
+            selectinload(Shipment.cash_transactions),
+            joinedload(Shipment.pod),
+            joinedload(Shipment.customer),
+        )
         .filter(
             Shipment.status.in_(statuses),
             Shipment.tenant_id == tenant_id,

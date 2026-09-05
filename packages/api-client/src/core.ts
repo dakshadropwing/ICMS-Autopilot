@@ -2,6 +2,10 @@
  * Core API utilities: request configuration, URL resolution, token management
  */
 
+declare const process: {
+  env: Record<string, string | undefined>;
+};
+
 export function getApiBaseUrl(): string {
   if (process.env['NEXT_PUBLIC_API_URL']) {
     return process.env['NEXT_PUBLIC_API_URL'];

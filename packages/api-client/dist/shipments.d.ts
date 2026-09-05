@@ -4,7 +4,14 @@
 import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
-    list: () => Promise<ShipmentOut[]>;
+    list: (params?: {
+        status?: string;
+        search?: string;
+        limit?: number;
+        skip?: number;
+        date_from?: string;
+        date_to?: string;
+    }) => Promise<ShipmentOut[]>;
     get: (id: number) => Promise<ShipmentOut>;
     getByBooking: (bookingNumber: string) => Promise<ShipmentOut>;
 };

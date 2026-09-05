@@ -2,7 +2,7 @@ import datetime
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload, joinedload
 from sqlalchemy import func
 from typing import List, Optional
 
@@ -74,7 +74,12 @@ def list_all_shipments(
             q = q.filter(Shipment.status.in_(expanded))
 
     shipments = (
-        q.order_by(Shipment.created_at.desc())
+        q.options(
+            selectinload(Shipment.tracking_events),
+            joinedload(Shipment.customer),
+            joinedload(Shipment.assigned_rider),
+        )
+        .order_by(Shipment.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
@@ -99,6 +104,11 @@ def list_pending_pickups(
     """Return tenant's shipments with status booked, pending, or confirmed that need pickup assignment."""
     shipments = (
         db.query(Shipment)
+        .options(
+            selectinload(Shipment.tracking_events),
+            joinedload(Shipment.customer),
+            joinedload(Shipment.assigned_rider),
+        )
         .filter(Shipment.tenant_id == tenant_id)
         .filter(Shipment.status.in_(["booked", "pending", "confirmed"]))
         .order_by(Shipment.created_at.desc())
@@ -124,11 +134,14 @@ class AssignPickupBody(object):
 from pydantic import BaseModel as _BaseModel
 
 
+from typing import List, Optional, Union
+
+
 class AssignPickupIn(BaseModel):
     rider_id: Optional[int] = None
     executive_name: Optional[str] = None
     notes: Optional[str] = None
-    pickup_date: Optional[datetime.date] = None
+    pickup_date: Optional[Union[datetime.date, str]] = None
     slot: Optional[str] = None
 
 
@@ -182,7 +195,10 @@ def assign_pickup(
 
     shipment.status = "pickup_assigned"
     if body.pickup_date:
-        shipment.pickup_date = body.pickup_date.strftime("%Y-%m-%d")
+        if isinstance(body.pickup_date, datetime.date):
+            shipment.pickup_date = body.pickup_date.strftime("%Y-%m-%d")
+        elif isinstance(body.pickup_date, str) and body.pickup_date.strip():
+            shipment.pickup_date = body.pickup_date.strip()
     if body.slot:
         shipment.pickup_slot = body.slot
 

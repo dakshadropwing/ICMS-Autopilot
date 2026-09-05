@@ -82,3 +82,4 @@ export function requirePermission(user, permission) {
         throw new Error(`User does not have permission: ${permission}`);
     }
 }
+//# sourceMappingURL=permissions.js.map

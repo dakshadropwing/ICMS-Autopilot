@@ -22,3 +22,4 @@ export * from './utils/motion';
 // export { Table } from './components/Table';
 // export { Modal } from './components/Modal';
 // etc.
+//# sourceMappingURL=index.js.map
