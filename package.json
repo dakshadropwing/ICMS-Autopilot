@@ -9,6 +9,8 @@
   ],
   "scripts": {
     "dev": "turbo run dev --parallel",
+    "dev:all": "python start.py",
+    "start:all": "python start.py",
     "build": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint",

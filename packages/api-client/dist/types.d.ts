@@ -42,6 +42,12 @@ export interface PricingRequest {
     width?: number;
     height?: number;
     category?: string;
+    is_commercial?: boolean;
+    is_food_herbal?: boolean;
+    is_medicine?: boolean;
+    is_fragile?: boolean;
+    destination_postal_code?: string;
+    [key: string]: any;
 }
 export interface CourierOption {
     courier_name: string;
@@ -52,6 +58,7 @@ export interface CourierOption {
     chargeable_weight: number;
     base_rate: number;
     fuel_surcharge: number;
+    special_surcharges?: Record<string, number> | any;
     total_before_gst: number;
     gst: number;
     total: number;
@@ -190,8 +197,9 @@ export interface ShipmentOut {
     tracking_events: TrackingEvent[];
 }
 export interface ShipmentAdminOut extends ShipmentOut {
-    user_email: string | null;
+    user_email?: string | null;
 }
+export type AdminShipment = ShipmentAdminOut;
 export interface StatusUpdate {
     status: string;
     description?: string;

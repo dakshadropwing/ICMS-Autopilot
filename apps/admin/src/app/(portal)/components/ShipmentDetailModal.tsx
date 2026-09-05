@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 
 interface ShipmentDetailModalProps {
-  shipment: AdminShipment;
+  shipment: AdminShipment | any;
   onClose: () => void;
   onRefresh: () => void;
 }
@@ -116,15 +116,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
   const handleDownloadInvoice = async () => {
     setDownloadingInvoice(true);
     try {
-      const blob = await documentsApi.downloadInvoice(shipment.id);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Invoice-${shipment.booking_number}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      await documentsApi.downloadInvoice(shipment.id, shipment.booking_number);
     } catch (err) {
       alert('Unable to generate invoice at this time.');
     } finally {
@@ -747,7 +739,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
                 </div>
               ) : (
                 <div className="relative pl-6 border-l-2 border-emerald-200 space-y-6 ml-3 py-2">
-                  {shipment.tracking_events.map((ev, idx) => (
+                  {shipment.tracking_events.map((ev: any, idx: number) => (
                     <div key={ev.id || idx} className="relative group">
                       <div className="absolute -left-[31px] top-1 w-4 h-4 rounded-full bg-[#2C6E35] ring-4 ring-emerald-100" />
                       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-xs">

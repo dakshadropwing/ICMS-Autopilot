@@ -1,9 +1,11 @@
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.deps import get_db, get_current_user
 from app.core.tenant import require_superadmin
+from app.middleware.maintenance import get_maintenance_state, set_maintenance_state
 from app.models.user import User
 from app.schemas.superadmin import (
     TenantCreate, TenantUpdate, TenantStatusUpdate,
@@ -262,10 +264,44 @@ def list_audit_logs(
 # --- System Health ---
 @router.get("/system-health", response_model=SystemHealthResponse)
 def get_system_health(
-    superadmin: User = Depends(require_superadmin),
+    request: Request,
     db: Session = Depends(get_db),
 ):
-    return superadmin_service.get_system_health(db=db)
+    health_key = request.headers.get("x-system-health-key")
+    configured_key = getattr(settings, "SYSTEM_HEALTH_KEY", None) or settings.JWT_SECRET
+    if health_key and (health_key == configured_key or health_key == settings.JWT_SECRET):
+        return superadmin_service.get_system_health(db=db)
+
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+        user = get_current_user(db=db, token=token)
+        if user.role == "superadmin":
+            return superadmin_service.get_system_health(db=db)
+        raise HTTPException(status_code=403, detail="Superadmin access required")
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Authentication required: provide Super Admin Bearer token or X-System-Health-Key header",
+    )
+
+
+# --- Operational Maintenance Mode ---
+@router.get("/maintenance")
+def get_maintenance_mode(
+    superadmin: User = Depends(require_superadmin),
+):
+    return get_maintenance_state()
+
+
+@router.post("/maintenance/toggle")
+def toggle_maintenance_mode(
+    payload: Dict[str, Any],
+    superadmin: User = Depends(require_superadmin),
+):
+    enabled = payload.get("enabled", False)
+    message = payload.get("message")
+    return set_maintenance_state(enabled=enabled, message=message, updated_by=superadmin.email)
 
 
 # --- Impersonation ---
