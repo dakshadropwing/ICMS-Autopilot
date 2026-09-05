@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { superadminApi, MasterDataItem } from '@/lib/api';
-import { Database, Plus, X, Loader2 } from 'lucide-react';
+import { Database, Plus, X, Loader2, Trash2, ShieldAlert } from 'lucide-react';
 import { PageHeader, EmptyState, SkeletonTable } from '@/components/ui';
 
 export default function MasterDataPage() {
@@ -12,16 +12,25 @@ export default function MasterDataPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState({ category: 'destination_country', code: '', name: '' });
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const loadData = useCallback(async (isMounted = true) => {
+    setLoading(true);
+    try {
+      const res = await superadminApi.listMasterData(categoryFilter || undefined);
+      if (isMounted) setData(res || []);
+    } catch {
+      if (isMounted) setData([]);
+    } finally {
+      if (isMounted) setLoading(false);
+    }
+  }, [categoryFilter]);
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
-    superadminApi.listMasterData(categoryFilter || undefined)
-      .then(res => { if (isMounted) setData(res || []); })
-      .catch(() => { if (isMounted) setData([]); })
-      .finally(() => { if (isMounted) setLoading(false); });
+    loadData(isMounted);
     return () => { isMounted = false; };
-  }, [categoryFilter]);
+  }, [loadData]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,13 +39,27 @@ export default function MasterDataPage() {
       await superadminApi.createMasterData(form);
       setShowAddModal(false);
       setForm({ category: 'destination_country', code: '', name: '' });
-      // reload
-      setLoading(true);
-      const res = await superadminApi.listMasterData(categoryFilter || undefined);
-      setData(res || []);
+      await loadData(true);
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Failed to add master data');
-    } finally { setSubmitting(false); setLoading(false); }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id: number, name: string) => {
+    if (!window.confirm(`Are you sure you want to deactivate master data entry "${name}"?`)) {
+      return;
+    }
+    setDeletingId(id);
+    try {
+      await superadminApi.deleteMasterData(id);
+      setData(prev => prev.filter(item => item.id !== id));
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to deactivate master data entry');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -68,12 +91,13 @@ export default function MasterDataPage() {
                   <th>Category</th>
                   <th>Code</th>
                   <th>Standard Name</th>
-                  <th style={{ textAlign: 'right' }}>Status</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {data.length === 0 ? (
-                  <tr><td colSpan={4}>
+                  <tr><td colSpan={5}>
                     <EmptyState icon={Database} title="No master data entries" description="Add the first entry to get started." />
                   </td></tr>
                 ) : data.map(item => (
@@ -81,7 +105,23 @@ export default function MasterDataPage() {
                     <td style={{ fontFamily: 'monospace', fontWeight: 600, textTransform: 'uppercase' }}>{item.category}</td>
                     <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{item.code}</td>
                     <td>{item.name}</td>
-                    <td style={{ textAlign: 'right' }}><span className="badge badge-success">Active</span></td>
+                    <td><span className="badge badge-success">Active</span></td>
+                    <td style={{ textAlign: 'right' }}>
+                      <button
+                        onClick={() => handleDelete(item.id, item.name)}
+                        disabled={deletingId === item.id}
+                        className="btn btn-danger btn-sm"
+                        style={{ padding: '4px 8px', fontSize: 11 }}
+                        title="Deactivate entry"
+                      >
+                        {deletingId === item.id ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={12} />
+                        )}
+                        <span>{deletingId === item.id ? 'Deleting…' : 'Deactivate'}</span>
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -77,8 +77,31 @@ export declare const superadminApi: {
     }>;
     listMasterData: (category?: string) => Promise<MasterDataItem[]>;
     createMasterData: (data: Partial<MasterDataItem>) => Promise<MasterDataItem>;
+    updateMasterData: (id: number, data: Partial<MasterDataItem>) => Promise<MasterDataItem>;
+    deleteMasterData: (id: number) => Promise<{
+        success: boolean;
+        id: number;
+        message?: string;
+    }>;
+    deactivateMasterData: (id: number) => Promise<{
+        success: boolean;
+        id: number;
+        message?: string;
+    }>;
     listAuditLogs: (tenantId?: number) => Promise<PlatformAuditLog[]>;
     getSystemHealth: () => Promise<SystemHealthData>;
+    getMaintenanceStatus: () => Promise<{
+        enabled: boolean;
+        message: string;
+        updated_at?: string | null;
+        updated_by?: string | null;
+    }>;
+    toggleMaintenanceMode: (enabled: boolean, message?: string) => Promise<{
+        enabled: boolean;
+        message: string;
+        updated_at?: string | null;
+        updated_by?: string | null;
+    }>;
     impersonateTenant: (tenantId: number) => Promise<{
         exchange_code: string;
         tenant_id: number;
@@ -186,16 +209,6 @@ export declare const superadminApi: {
         is_active: boolean;
     }>;
     getBillingSummary: () => Promise<BillingSummaryOut>;
-    updateMasterData: (itemId: number, data: {
-        name?: string;
-        is_active?: boolean;
-        metadata_json?: string;
-    }) => Promise<MasterDataItem>;
-    deactivateMasterData: (itemId: number) => Promise<{
-        success: boolean;
-        item_id: number;
-        message: string;
-    }>;
     listTenantIntegrations: (tenantId: number) => Promise<TenantIntegrationOverride[]>;
     updateTenantIntegration: (tenantId: number, providerCode: string, data: {
         is_enabled?: boolean;

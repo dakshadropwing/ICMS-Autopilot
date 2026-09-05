@@ -42,6 +42,7 @@ from app.core.config import settings
 from app.middleware import (
     SecurityHeadersMiddleware,
     AuditLogMiddleware,
+    MaintenanceMiddleware,
     limiter,
     rate_limit_handler,
 )
@@ -119,10 +120,13 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
 # Middleware  (applied bottom-to-top; outermost = last added)
 # ---------------------------------------------------------------------------
 
-# 1. Structured audit logging — wraps everything, adds X-Request-ID
+# 1. Maintenance Mode — intercepts incoming traffic with 503 during scheduled maintenance
+app.add_middleware(MaintenanceMiddleware)
+
+# 2. Structured audit logging — wraps everything, adds X-Request-ID
 app.add_middleware(AuditLogMiddleware)
 
-# 2. Security response headers
+# 3. Security response headers
 app.add_middleware(SecurityHeadersMiddleware)
 
 # 3. CORS — outermost so all responses (including errors) receive CORS headers

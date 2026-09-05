@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getApiBaseUrl } from '@/lib/api';
 import {
-  Truck, User, Phone, Mail, Shield, Plus, RefreshCw, AlertCircle,
+  Truck, User, UserCheck, Phone, Mail, Shield, Plus, RefreshCw, AlertCircle,
   CheckCircle2, XCircle, Package, Clock, Banknote, Eye, Edit2,
   ToggleLeft, ToggleRight, X, Save, ChevronRight, MapPin,
   TrendingUp, Activity, Users, Hash,

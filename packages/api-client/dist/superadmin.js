@@ -56,8 +56,23 @@ export const superadminApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    updateMasterData: (id, data) => request(`/api/superadmin/master-data/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteMasterData: (id) => request(`/api/superadmin/master-data/${id}`, {
+        method: 'DELETE',
+    }),
+    deactivateMasterData: (id) => request(`/api/superadmin/master-data/${id}`, {
+        method: 'DELETE',
+    }),
     listAuditLogs: (tenantId) => request(`/api/superadmin/audit-logs${tenantId ? `?tenant_id=${tenantId}` : ''}`),
     getSystemHealth: () => request('/api/superadmin/system-health'),
+    getMaintenanceStatus: () => request('/api/superadmin/maintenance'),
+    toggleMaintenanceMode: (enabled, message) => request('/api/superadmin/maintenance/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ enabled, message }),
+    }),
     impersonateTenant: (tenantId) => request(`/api/superadmin/impersonate/${tenantId}`, {
         method: 'POST',
     }),
@@ -113,12 +128,6 @@ export const superadminApi = {
     updateOperator: (operatorId, data) => request(`/api/superadmin/operators/${operatorId}`, { method: 'PATCH', body: JSON.stringify(data) }),
     // ── Billing ───────────────────────────────────────────────────────────────
     getBillingSummary: () => request('/api/superadmin/billing/summary'),
-    // ── Master Data CRUD ──────────────────────────────────────────────────────
-    updateMasterData: (itemId, data) => request(`/api/superadmin/master-data/${itemId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-    }),
-    deactivateMasterData: (itemId) => request(`/api/superadmin/master-data/${itemId}`, { method: 'DELETE' }),
     // ── Tenant Integration Overrides ──────────────────────────────────────────
     listTenantIntegrations: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/integrations`),
     updateTenantIntegration: (tenantId, providerCode, data) => request(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`, { method: 'PATCH', body: JSON.stringify(data) }),

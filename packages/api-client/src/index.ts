@@ -54,6 +54,7 @@ export type {
   TrackingEvent,
   ShipmentOut,
   ShipmentAdminOut,
+  AdminShipment,
   SavedAddress,
   AddressOut,
   SavedAddressCreate,
