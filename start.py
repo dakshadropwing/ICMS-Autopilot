@@ -11,12 +11,18 @@ import subprocess
 import webbrowser
 import urllib.request
 
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKEND_DIR = os.path.join(ROOT_DIR, "backend")
 
 def print_banner():
     print("=" * 75)
-    print("  🚀  UNIEX ICMS — MULTI-TENANT LOGISTICS PLATFORM LAUNCHER")
+    print("  *  UNIEX ICMS -- MULTI-TENANT LOGISTICS PLATFORM LAUNCHER")
     print("=" * 75)
     print("  [1] Backend API:           http://localhost:8000")
     print("  [2] Swagger Docs:          http://localhost:8000/docs")
@@ -24,16 +30,16 @@ def print_banner():
     print("  [4] Operations Admin:      http://localhost:3001")
     print("  [5] Super Admin Portal:    http://localhost:3002")
     print("=" * 75)
-    print("  🔑 CREDENTIALS (Email / Password):")
-    print("  • Super Admin:       superadmin@uniex.in   / SuperAdmin@2026")
-    print("  • Operations Admin:  admin@uniex.in        / Admin@1234")
-    print("  • Customer Portal:   jebakumar45@gmail.com / admin123456")
-    print("  • Pickup Executive:  pickup1@uniex.in      / admin123456")
+    print("  KEYS & CREDENTIALS (Email / Password):")
+    print("  * Super Admin:       superadmin@uniex.in   / SuperAdmin@2026")
+    print("  * Operations Admin:  admin@uniex.in        / Admin@1234")
+    print("  * Customer Portal:   jebakumar45@gmail.com / admin123456")
+    print("  * Pickup Executive:  pickup1@uniex.in      / admin123456")
     print("=" * 75)
     print("  Press Ctrl+C at any time to stop all services.\n")
 
 def run_migrations():
-    print("📦 [1/3] Checking database schema & migrations...")
+    print("[1/3] Checking database schema & migrations...")
     try:
         res = subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "head"],
@@ -42,11 +48,11 @@ def run_migrations():
             text=True
         )
         if res.returncode == 0:
-            print("   ✅ Database schema is up to date.")
+            print("   [OK] Database schema is up to date.")
         else:
-            print(f"   ⚠️  Alembic warning / note: {res.stderr.strip() or res.stdout.strip()}")
+            print(f"   [NOTE] Alembic: {res.stderr.strip() or res.stdout.strip()}")
     except Exception as e:
-        print(f"   ⚠️  Could not run alembic: {e}")
+        print(f"   [WARN] Could not run alembic: {e}")
 
 def main():
     print_banner()
@@ -56,7 +62,7 @@ def main():
 
     try:
         # 1. Start Backend Server
-        print("⚡ [2/3] Starting FastAPI Backend (Port 8000)...")
+        print("[2/3] Starting FastAPI Backend (Port 8000)...")
         backend_proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
             cwd=BACKEND_DIR,
@@ -65,7 +71,7 @@ def main():
         processes.append(backend_proc)
 
         # 2. Start Frontend Turborepo Dev Server (Portals: 3000, 3001, 3002)
-        print("🌐 [3/3] Starting All 3 Frontend Portals (Ports: 3000, 3001, 3002)...")
+        print("[3/3] Starting All 3 Frontend Portals (Ports: 3000, 3001, 3002)...")
         pnpm_cmd = "pnpm" if os.name != "nt" else "pnpm.cmd"
         frontend_proc = subprocess.Popen(
             [pnpm_cmd, "dev"],
@@ -74,13 +80,15 @@ def main():
         )
         processes.append(frontend_proc)
 
-        print("\n✅ All services initiated. Waiting for readiness...")
+        print("\n>> All services initiated. Waiting for readiness...")
         time.sleep(4)
-        print("\n🎉 UniEx ICMS is live and running!")
-        print("   • Customer:     http://localhost:3000")
-        print("   • Admin:        http://localhost:3001")
-        print("   • Super Admin:  http://localhost:3002")
-        print("   • API Docs:     http://localhost:8000/docs\n")
+        print("\n===========================================================================")
+        print("  UNIEX ICMS IS LIVE AND RUNNING!")
+        print("  * Customer Portal:      http://localhost:3000")
+        print("  * Operations Admin:     http://localhost:3001")
+        print("  * Super Admin Portal:   http://localhost:3002")
+        print("  * Backend Swagger Docs: http://localhost:8000/docs")
+        print("===========================================================================\n")
 
         # Keep parent alive and monitor child processes
         while True:
