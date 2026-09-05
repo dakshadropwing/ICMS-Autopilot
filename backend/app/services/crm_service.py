@@ -107,17 +107,38 @@ def get_crm_dashboard(tenant_id: int, db: Session) -> CrmDashboardStats:
     )
 
 
+def _clean_str(val: Any) -> Optional[str]:
+    if val is None or not isinstance(val, str) or hasattr(val, 'default'):
+        return None
+    val = val.strip()
+    return val if val else None
+
+
+def _clean_int(val: Any) -> Optional[int]:
+    if val is None or hasattr(val, 'default'):
+        return None
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return None
+
+
 # --- Leads ---
 def list_leads(tenant_id: int, db: Session, query: Optional[str] = None, stage: Optional[str] = None, source: Optional[str] = None, assigned_id: Optional[int] = None) -> List[CRMLead]:
     q = db.query(CRMLead).filter(CRMLead.tenant_id == tenant_id)
-    if stage:
-        q = q.filter(CRMLead.pipeline_stage == stage)
-    if source:
-        q = q.filter(CRMLead.source == source)
-    if assigned_id:
-        q = q.filter(CRMLead.assigned_user_id == assigned_id)
-    if query:
-        term = f"%{query}%"
+    c_stage = _clean_str(stage)
+    c_source = _clean_str(source)
+    c_assigned_id = _clean_int(assigned_id)
+    c_query = _clean_str(query)
+
+    if c_stage:
+        q = q.filter(CRMLead.pipeline_stage == c_stage)
+    if c_source:
+        q = q.filter(CRMLead.source == c_source)
+    if c_assigned_id:
+        q = q.filter(CRMLead.assigned_user_id == c_assigned_id)
+    if c_query:
+        term = f"%{c_query}%"
         q = q.filter(or_(
             CRMLead.full_name.ilike(term),
             CRMLead.phone.ilike(term),
@@ -312,8 +333,9 @@ def get_pipeline_kanban(tenant_id: int, db: Session) -> Dict[str, Any]:
 # --- Follow-ups ---
 def list_followups(tenant_id: int, db: Session, status_filter: Optional[str] = None) -> List[CRMFollowUp]:
     q = db.query(CRMFollowUp).filter(CRMFollowUp.tenant_id == tenant_id)
-    if status_filter:
-        q = q.filter(CRMFollowUp.status == status_filter)
+    c_status = _clean_str(status_filter)
+    if c_status:
+        q = q.filter(CRMFollowUp.status == c_status)
     return q.order_by(CRMFollowUp.due_date.asc()).all()
 
 
@@ -366,8 +388,9 @@ def update_followup(tenant_id: int, followup_id: int, f_in: FollowUpUpdate, user
 # --- Tasks ---
 def list_tasks(tenant_id: int, db: Session, status_filter: Optional[str] = None) -> List[CRMTask]:
     q = db.query(CRMTask).filter(CRMTask.tenant_id == tenant_id)
-    if status_filter:
-        q = q.filter(CRMTask.status == status_filter)
+    c_status = _clean_str(status_filter)
+    if c_status:
+        q = q.filter(CRMTask.status == c_status)
     return q.order_by(desc(CRMTask.created_at)).all()
 
 
@@ -403,10 +426,12 @@ def update_task(tenant_id: int, task_id: int, t_in: TaskUpdate, user_id: int, db
 # --- Activities ---
 def list_activities(tenant_id: int, db: Session, lead_id: Optional[int] = None, customer_id: Optional[int] = None) -> List[CRMActivity]:
     q = db.query(CRMActivity).filter(CRMActivity.tenant_id == tenant_id)
-    if lead_id:
-        q = q.filter(CRMActivity.lead_id == lead_id)
-    if customer_id:
-        q = q.filter(CRMActivity.customer_id == customer_id)
+    c_lead_id = _clean_int(lead_id)
+    c_customer_id = _clean_int(customer_id)
+    if c_lead_id:
+        q = q.filter(CRMActivity.lead_id == c_lead_id)
+    if c_customer_id:
+        q = q.filter(CRMActivity.customer_id == c_customer_id)
     return q.order_by(desc(CRMActivity.created_at)).limit(100).all()
 
 

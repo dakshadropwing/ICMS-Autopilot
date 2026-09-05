@@ -28,12 +28,13 @@ def get_my_incentives(
 
 @router.get("/admin/summary")
 def get_admin_incentives_summary(
-    staff_id: Optional[int] = Query(None),
+    staff_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
 ):
     """Admin / Finance: view full incentive report across all field executives and staff."""
-    return incentive_service.get_staff_incentive_summary(db, user_id=staff_id)
+    s_id = staff_id if isinstance(staff_id, int) and not hasattr(staff_id, 'default') else None
+    return incentive_service.get_staff_incentive_summary(db, user_id=s_id)
 
 
 @router.post("/admin/{incentive_id}/settle")

@@ -156,7 +156,7 @@ def list_pending_kyc(
 
 @router.get("/admin/all", response_model=List[KYCOut])
 def list_all_kyc(
-    status: Optional[str] = Query(None),
+    status: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "operations")),
     tenant_id: int = Depends(get_tenant_id),
@@ -167,7 +167,7 @@ def list_all_kyc(
         .join(User, KYCDocument.user_id == User.id)
         .filter(User.tenant_id == tenant_id)
     )
-    if status:
+    if status and isinstance(status, str) and not hasattr(status, 'default'):
         query = query.filter(KYCDocument.status == status)
     docs = query.order_by(KYCDocument.created_at.desc()).all()
     return [_format_kyc(d) for d in docs]

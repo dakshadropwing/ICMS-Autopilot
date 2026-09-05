@@ -249,20 +249,21 @@ def add_reply(
 
 @router.get("/admin/all", response_model=List[TicketOut])
 def list_all_tickets_admin(
-    status: Optional[str] = Query(None),
-    category: Optional[str] = Query(None),
-    priority: Optional[str] = Query(None),
+    status: Optional[str] = None,
+    category: Optional[str] = None,
+    priority: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "pickup_executive")),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Admin: list customer support tickets for the current tenant, with filters."""
     query = db.query(SupportTicket).filter(SupportTicket.tenant_id == tenant_id)
-    if status:
+    if status and isinstance(status, str) and not hasattr(status, 'default'):
         query = query.filter(SupportTicket.status == status)
-    if category:
+    if category and isinstance(category, str) and not hasattr(category, 'default'):
         query = query.filter(SupportTicket.category == category)
-    if priority:
+    if priority and isinstance(priority, str) and not hasattr(priority, 'default'):
+        query = query.filter(SupportTicket.priority == priority)
         query = query.filter(SupportTicket.priority == priority)
 
     tickets = query.order_by(SupportTicket.updated_at.desc()).all()

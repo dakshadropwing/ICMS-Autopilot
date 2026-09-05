@@ -34,10 +34,10 @@ def get_crm_dashboard(
 # --- Leads ---
 @router.get("/leads", response_model=List[LeadOut])
 def list_leads(
-    query: Optional[str] = Query(None),
-    stage: Optional[str] = Query(None),
-    source: Optional[str] = Query(None),
-    assigned_id: Optional[int] = Query(None),
+    query: Optional[str] = None,
+    stage: Optional[str] = None,
+    source: Optional[str] = None,
+    assigned_id: Optional[int] = None,
     tenant_id: int = Depends(get_current_tenant_id),
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
@@ -154,7 +154,7 @@ def get_pipeline(
 # --- Follow-ups ---
 @router.get("/followups", response_model=List[FollowUpOut])
 def list_followups(
-    status: Optional[str] = Query(None),
+    status: Optional[str] = None,
     tenant_id: int = Depends(get_current_tenant_id),
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
@@ -202,7 +202,7 @@ def update_followup(
 # --- Tasks ---
 @router.get("/tasks", response_model=List[TaskOut])
 def list_tasks(
-    status: Optional[str] = Query(None),
+    status: Optional[str] = None,
     tenant_id: int = Depends(get_current_tenant_id),
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
@@ -249,8 +249,8 @@ def update_task(
 # --- Activities ---
 @router.get("/activities", response_model=List[ActivityOut])
 def list_activities(
-    lead_id: Optional[int] = Query(None),
-    customer_id: Optional[int] = Query(None),
+    lead_id: Optional[int] = None,
+    customer_id: Optional[int] = None,
     tenant_id: int = Depends(get_current_tenant_id),
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),

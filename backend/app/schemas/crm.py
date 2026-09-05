@@ -33,6 +33,8 @@ class LeadBase(BaseModel):
     tags: Optional[str] = None
     notes: Optional[str] = None
 
+
+class LeadCreate(LeadBase):
     @field_validator("full_name")
     @classmethod
     def validate_full_name(cls, v: str) -> str:
@@ -68,10 +70,6 @@ class LeadBase(BaseModel):
         return v
 
 
-class LeadCreate(LeadBase):
-    pass
-
-
 class LeadUpdate(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
@@ -101,6 +99,37 @@ class LeadUpdate(BaseModel):
     tags: Optional[str] = None
     notes: Optional[str] = None
     lost_reason: Optional[str] = None
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None:
+            s = v.strip()
+            if len(s) < 2:
+                raise ValueError("Lead full name must be at least 2 characters long.")
+            return s
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None:
+            s = v.strip()
+            digits = re.sub(r"\D", "", s)
+            if len(digits) < 7:
+                raise ValueError("Phone number must contain at least 7 digits.")
+            return s
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: Optional[str]) -> Optional[str]:
+        if not v or not v.strip():
+            return None
+        s = v.strip()
+        if not re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", s):
+            raise ValueError("Please provide a valid email address (e.g. name@company.com).")
+        return s
 
 
 class LeadStageUpdate(BaseModel):
