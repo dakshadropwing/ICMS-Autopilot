@@ -409,6 +409,8 @@ export async function lookupIndianPincode(pincode: string): Promise<PincodeLooku
 }
 
 // Validation helpers
+export const lookupPincode = lookupIndianPincode;
+
 export const INVALID_CITY_WORDS = new Set([
   'cage', 'lion', 'tiger', 'test', 'dummy', 'asdf', 'xyz', 'demo', 'null', 'undefined',
   'fake', 'none', 'na', 'n/a', 'sample', 'abc', 'qwerty', 'temp', 'city'

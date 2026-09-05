@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { adminApi, addressesApi, SavedAddress } from '@/lib/api';
-import { Search, Loader2, MapPin, Users, Plus, X } from 'lucide-react';
-import { validateFullName, validatePhone, validateRequiredText, validatePincode } from '@/lib/validation';
+import { Search, Loader2, MapPin, Users, Plus, X, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { validateFullName, validatePhone, validateRequiredText, validatePostalCode } from '@/lib/validation';
+import { lookupPincode } from '@/lib/pincode';
 
 export default function SenderMasterSection() {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
@@ -11,12 +12,30 @@ export default function SenderMasterSection() {
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [pincodeLoading, setPincodeLoading] = useState(false);
+  const [pincodeResolved, setPincodeResolved] = useState(false);
   const [formData, setFormData] = useState({
-    full_name: '', phone: '', address_line1: '', address_line2: '',
-    city: '', state: '', country: '', postal_code: ''
+    full_name: '',
+    phone: '',
+    address_line1: '',
+    address_line2: '',
+    city: '',
+    state: '',
+    country: 'India',
+    postal_code: '',
   });
 
   const [error, setError] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (field: string) => {
+    setFormErrors(prev => {
+      if (!prev[field]) return prev;
+      const updated = { ...prev };
+      delete updated[field];
+      return updated;
+    });
+  };
 
   const fetchAddresses = React.useCallback(async () => {
     setLoading(true);
@@ -36,25 +55,57 @@ export default function SenderMasterSection() {
     fetchAddresses();
   }, [fetchAddresses]);
 
+  // Handle live PIN code lookup for India
+  const handlePincodeChange = async (val: string) => {
+    setFormData(prev => ({ ...prev, postal_code: val }));
+    clearFieldError('postal_code');
+    setPincodeResolved(false);
+
+    const clean = val.trim();
+    if (clean.length === 6 && /^[1-8]\d{5}$/.test(clean)) {
+      setPincodeLoading(true);
+      try {
+        const res = await lookupPincode(clean);
+        if (res.valid) {
+          setFormData(prev => ({
+            ...prev,
+            postal_code: clean,
+            city: res.city || prev.city,
+            state: res.state || prev.state,
+          }));
+          clearFieldError('city');
+          clearFieldError('state');
+          setPincodeResolved(true);
+        } else {
+          setFormErrors(prev => ({
+            ...prev,
+            postal_code: res.message || 'Invalid Indian PIN code.',
+          }));
+        }
+      } catch {
+        // Soft fail
+      } finally {
+        setPincodeLoading(false);
+      }
+    }
+  };
+
   const filtered = addresses.filter(a => 
     a.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (a.phone && a.phone.toLowerCase().includes(searchTerm.toLowerCase())) ||
     a.city.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const validateForm = () => {
     const errors: Record<string, string> = {};
 
-    const nameCheck = validateFullName(formData.full_name, 'Sender Name');
+    const nameCheck = validateFullName(formData.full_name, 'Sender Full Name', true);
     if (!nameCheck.valid) errors.full_name = nameCheck.message!;
 
     const phoneCheck = validatePhone(formData.phone, true);
     if (!phoneCheck.valid) errors.phone = phoneCheck.message!;
 
-    const addrCheck = validateRequiredText(formData.address_line1, 'Address Line 1', 5);
+    const addrCheck = validateRequiredText(formData.address_line1, 'Address Line 1', 3);
     if (!addrCheck.valid) errors.address_line1 = addrCheck.message!;
 
     const cityCheck = validateRequiredText(formData.city, 'City', 2);
@@ -63,22 +114,38 @@ export default function SenderMasterSection() {
     const stateCheck = validateRequiredText(formData.state, 'State', 2);
     if (!stateCheck.valid) errors.state = stateCheck.message!;
 
-    const pinCheck = validatePincode(formData.postal_code, formData.country.toLowerCase().includes('india') || !formData.country);
+    const countryCheck = validateRequiredText(formData.country, 'Country', 2);
+    if (!countryCheck.valid) errors.country = countryCheck.message!;
+
+    const pinCheck = validatePostalCode(formData.postal_code, formData.country || 'India');
     if (!pinCheck.valid) errors.postal_code = pinCheck.message!;
 
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      setError('Please fix the highlighted errors.');
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateForm()) {
       return;
     }
 
     setAdding(true);
-    setError('');
-    setFormErrors({});
+    setError(null);
     try {
       await addressesApi.create({ ...formData, label: 'Sender' });
       setShowModal(false);
-      setFormData({ full_name: '', phone: '', address_line1: '', address_line2: '', city: '', state: '', country: 'India', postal_code: '' });
+      setFormData({
+        full_name: '',
+        phone: '',
+        address_line1: '',
+        address_line2: '',
+        city: '',
+        state: '',
+        country: 'India',
+        postal_code: '',
+      });
+      setPincodeResolved(false);
       fetchAddresses();
     } catch (err: any) {
       setError(err.message || 'Failed to add sender');
@@ -94,7 +161,7 @@ export default function SenderMasterSection() {
           <h2 className="text-2xl font-bold text-gray-900">Sender Master</h2>
           <p className="text-sm text-gray-500 mt-1">Manage global sender addresses across all users</p>
         </div>
-        <button onClick={() => setShowModal(true)} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold flex items-center gap-2">
+        <button onClick={() => { setShowModal(true); setFormErrors({}); }} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold flex items-center gap-2 transition-colors">
           <Plus size={16} /> Add Sender
         </button>
       </div>
@@ -115,7 +182,7 @@ export default function SenderMasterSection() {
 
         {error && (
           <div className="p-4 m-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
-            <span className="text-sm">{error}</span>
+            <span className="text-sm font-medium">{error}</span>
             <button onClick={fetchAddresses} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">
               Retry
             </button>
@@ -165,27 +232,226 @@ export default function SenderMasterSection() {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-bold text-gray-900">Add New Sender</h3>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
-            </div>
-            <form onSubmit={handleAdd} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <input required placeholder="Full Name" value={formData.full_name} onChange={e => setFormData({...formData, full_name: e.target.value})} className="px-4 py-2 border rounded-lg" />
-                <input required placeholder="Phone" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="px-4 py-2 border rounded-lg" />
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Add New Sender</h3>
+                <p className="text-xs text-gray-500">Add a global pickup / sender profile for fast bookings.</p>
               </div>
-              <input required placeholder="Address Line 1" value={formData.address_line1} onChange={e => setFormData({...formData, address_line1: e.target.value})} className="w-full px-4 py-2 border rounded-lg" />
-              <div className="grid grid-cols-2 gap-4">
-                <input required placeholder="City" value={formData.city} onChange={e => setFormData({...formData, city: e.target.value})} className="px-4 py-2 border rounded-lg" />
-                <input required placeholder="State" value={formData.state} onChange={e => setFormData({...formData, state: e.target.value})} className="px-4 py-2 border rounded-lg" />
-                <input required placeholder="Country" value={formData.country} onChange={e => setFormData({...formData, country: e.target.value})} className="px-4 py-2 border rounded-lg" />
-                <input required placeholder="Postal Code" value={formData.postal_code} onChange={e => setFormData({...formData, postal_code: e.target.value})} className="px-4 py-2 border rounded-lg" />
-              </div>
-              <button type="submit" disabled={adding} className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg mt-4 disabled:opacity-50">
-                {adding ? 'Saving...' : 'Save Sender'}
+              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 p-1">
+                <X size={20} />
               </button>
+            </div>
+
+            <form onSubmit={handleAdd} noValidate className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    placeholder="e.g. Rahul Sharma"
+                    value={formData.full_name}
+                    onChange={e => {
+                      setFormData(f => ({ ...f, full_name: e.target.value }));
+                      clearFieldError('full_name');
+                    }}
+                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      formErrors.full_name
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    }`}
+                  />
+                  {formErrors.full_name && (
+                    <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                      <AlertCircle size={12} className="shrink-0" />
+                      <span>{formErrors.full_name}</span>
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Phone Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    placeholder="+91 98765 43210"
+                    value={formData.phone}
+                    onChange={e => {
+                      setFormData(f => ({ ...f, phone: e.target.value }));
+                      clearFieldError('phone');
+                    }}
+                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      formErrors.phone
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    }`}
+                  />
+                  {formErrors.phone && (
+                    <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                      <AlertCircle size={12} className="shrink-0" />
+                      <span>{formErrors.phone}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  Address Line 1 <span className="text-red-500">*</span>
+                </label>
+                <input
+                  placeholder="Street address, building, floor, room"
+                  value={formData.address_line1}
+                  onChange={e => {
+                    setFormData(f => ({ ...f, address_line1: e.target.value }));
+                    clearFieldError('address_line1');
+                  }}
+                  className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                    formErrors.address_line1
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                      : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                  }`}
+                />
+                {formErrors.address_line1 && (
+                  <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                    <AlertCircle size={12} className="shrink-0" />
+                    <span>{formErrors.address_line1}</span>
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Country <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    placeholder="Country"
+                    value={formData.country}
+                    onChange={e => {
+                      setFormData(f => ({ ...f, country: e.target.value }));
+                      clearFieldError('country');
+                    }}
+                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      formErrors.country
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    }`}
+                  />
+                  {formErrors.country && (
+                    <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                      <AlertCircle size={12} className="shrink-0" />
+                      <span>{formErrors.country}</span>
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Postal / PIN Code <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      placeholder="e.g. 600001"
+                      value={formData.postal_code}
+                      onChange={e => handlePincodeChange(e.target.value)}
+                      className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                        formErrors.postal_code
+                          ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                          : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                      }`}
+                    />
+                    {pincodeLoading && (
+                      <Loader2 size={14} className="animate-spin text-blue-600 absolute right-3 top-3" />
+                    )}
+                    {pincodeResolved && (
+                      <CheckCircle2 size={14} className="text-green-600 absolute right-3 top-3" />
+                    )}
+                  </div>
+                  {formErrors.postal_code ? (
+                    <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                      <AlertCircle size={12} className="shrink-0" />
+                      <span>{formErrors.postal_code}</span>
+                    </p>
+                  ) : pincodeResolved ? (
+                    <p className="text-green-600 text-[11px] mt-1 font-medium flex items-center gap-1">
+                      <CheckCircle2 size={11} /> City & State auto-resolved
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    City <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    placeholder="City"
+                    value={formData.city}
+                    onChange={e => {
+                      setFormData(f => ({ ...f, city: e.target.value }));
+                      clearFieldError('city');
+                    }}
+                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      formErrors.city
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    }`}
+                  />
+                  {formErrors.city && (
+                    <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                      <AlertCircle size={12} className="shrink-0" />
+                      <span>{formErrors.city}</span>
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    State <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    placeholder="State"
+                    value={formData.state}
+                    onChange={e => {
+                      setFormData(f => ({ ...f, state: e.target.value }));
+                      clearFieldError('state');
+                    }}
+                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                      formErrors.state
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    }`}
+                  />
+                  {formErrors.state && (
+                    <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                      <AlertCircle size={12} className="shrink-0" />
+                      <span>{formErrors.state}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={adding}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
+                >
+                  {adding ? <Loader2 size={16} className="animate-spin" /> : null}
+                  <span>{adding ? 'Saving...' : 'Save Sender'}</span>
+                </button>
+              </div>
             </form>
           </div>
         </div>
@@ -193,3 +459,4 @@ export default function SenderMasterSection() {
     </div>
   );
 }
+
