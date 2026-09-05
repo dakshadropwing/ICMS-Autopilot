@@ -26,16 +26,43 @@ interface ShipmentItem {
   sender_phone?: string;
   sender_address?: string;
   sender_city?: string;
-  origin_city: string;
-  receiver_country: string;
-  destination_country: string;
+  sender_state?: string;
+  sender_pincode?: string;
+  receiver_name?: string;
+  receiver_phone?: string;
+  receiver_address?: string;
+  receiver_city?: string;
+  receiver_state?: string;
+  receiver_pincode?: string;
+  receiver_country?: string;
+  origin_city?: string;
+  destination_country?: string;
   status: string;
-  weight_kg: number;
+  actual_weight?: number;
+  chargeable_weight?: number;
+  weight_kg?: number;
   created_at: string;
   pickup_date?: string | null;
   pickup_slot?: string | null;
   assigned_rider_id?: number | null;
   assigned_rider_name?: string;
+}
+
+function getOriginText(s: ShipmentItem): string {
+  return s.sender_city || s.origin_city || s.sender_state || 'Origin';
+}
+
+function getDestinationText(s: ShipmentItem): string {
+  return s.receiver_country || s.destination_country || s.receiver_city || 'Destination';
+}
+
+function getWeightText(s: ShipmentItem): string {
+  const w = s.chargeable_weight ?? s.actual_weight ?? s.weight_kg;
+  return w !== undefined && w !== null ? `${w}` : '0';
+}
+
+function getIdentifier(s: ShipmentItem): string {
+  return s.awb_number || s.booking_number || `SHP-${s.id}`;
 }
 
 // Roles that may view this page (enforced by AdminLayout — this is defence in depth)
@@ -107,10 +134,15 @@ export default function PickupOpsPage() {
   const pendingPickups = shipments.filter(s => ['booked', 'pending', 'pickup_assigned'].includes(s.status));
 
   const filteredShipments = shipments.filter(s => {
+    const origin = getOriginText(s).toLowerCase();
+    const destination = getDestinationText(s).toLowerCase();
+    const query = searchQuery.toLowerCase();
     const matchesSearch =
-      (s.awb_number ?? '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.sender_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.destination_country.toLowerCase().includes(searchQuery.toLowerCase());
+      (s.awb_number ?? '').toLowerCase().includes(query) ||
+      (s.booking_number ?? '').toLowerCase().includes(query) ||
+      (s.sender_name ?? '').toLowerCase().includes(query) ||
+      origin.includes(query) ||
+      destination.includes(query);
     return statusFilter === 'all' ? matchesSearch : matchesSearch && s.status === statusFilter;
   });
 
@@ -197,8 +229,8 @@ export default function PickupOpsPage() {
                   className="bg-white border border-gray-200/90 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between border-b border-gray-100 pb-3 mb-3">
-                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-                        {s.awb_number}
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 font-mono">
+                        {getIdentifier(s)}
                       </span>
                       <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                         s.status === 'booked' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
@@ -214,12 +246,12 @@ export default function PickupOpsPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <MapPin size={13} className="text-gray-400 shrink-0" />
-                        <span className="font-semibold text-gray-700">{s.origin_city}</span>
+                        <span className="font-semibold text-gray-700">{getOriginText(s)}</span>
                         <span className="text-gray-400">→</span>
-                        <span className="font-semibold text-emerald-800">{s.destination_country}</span>
+                        <span className="font-semibold text-emerald-800">{getDestinationText(s)}</span>
                       </div>
                       <div className="flex justify-between text-gray-500 pt-2 border-t border-dashed border-gray-200 text-[11px]">
-                        <span>Weight: <strong className="text-gray-800">{s.weight_kg} kg</strong></span>
+                        <span>Weight: <strong className="text-gray-800">{getWeightText(s)} kg</strong></span>
                         <span>Rider: <strong className="text-emerald-800 font-bold">{s.assigned_rider_name || 'Unassigned'}</strong></span>
                       </div>
                     </div>
@@ -232,8 +264,8 @@ export default function PickupOpsPage() {
                         sender_name: s.sender_name,
                         sender_phone: s.sender_phone,
                         sender_address: s.sender_address,
-                        sender_city: s.sender_city || s.origin_city,
-                        receiver_country: s.destination_country || s.receiver_country,
+                        sender_city: getOriginText(s),
+                        receiver_country: getDestinationText(s),
                         status: s.status,
                         pickup_date: s.pickup_date,
                         pickup_slot: s.pickup_slot,
@@ -274,7 +306,7 @@ export default function PickupOpsPage() {
             <table className="w-full text-left text-xs text-gray-600">
               <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 font-bold uppercase tracking-wider">
                 <tr>
-                  <th className="px-4 py-3">AWB</th>
+                  <th className="px-4 py-3">AWB / Booking</th>
                   <th className="px-4 py-3">Sender</th>
                   <th className="px-4 py-3">Route</th>
                   <th className="px-4 py-3">Rider</th>
@@ -285,9 +317,9 @@ export default function PickupOpsPage() {
               <tbody className="divide-y divide-gray-100">
                 {filteredShipments.map(s => (
                   <tr key={s.id} className="hover:bg-gray-50/80 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-emerald-800">{s.awb_number || s.booking_number}</td>
+                    <td className="px-4 py-3 font-mono font-bold text-emerald-800">{getIdentifier(s)}</td>
                     <td className="px-4 py-3 font-semibold text-gray-900">{s.sender_name}</td>
-                    <td className="px-4 py-3">{s.origin_city} → {s.destination_country}</td>
+                    <td className="px-4 py-3 font-medium text-gray-700">{getOriginText(s)} → {getDestinationText(s)}</td>
                     <td className="px-4 py-3 font-medium text-emerald-900">
                       {s.assigned_rider_name ? (
                         <span className="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold">{s.assigned_rider_name}</span>
@@ -298,8 +330,8 @@ export default function PickupOpsPage() {
                             booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
                             sender_name: s.sender_name,
                             sender_phone: s.sender_phone,
-                            sender_city: s.origin_city,
-                            receiver_country: s.destination_country,
+                            sender_city: getOriginText(s),
+                            receiver_country: getDestinationText(s),
                             status: s.status,
                           })}
                           className="text-blue-600 font-bold hover:underline"
@@ -326,8 +358,8 @@ export default function PickupOpsPage() {
                             booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
                             sender_name: s.sender_name,
                             sender_phone: s.sender_phone,
-                            sender_city: s.origin_city,
-                            receiver_country: s.destination_country,
+                            sender_city: getOriginText(s),
+                            receiver_country: getDestinationText(s),
                             status: s.status,
                           })}
                           className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-bold border border-blue-200"
