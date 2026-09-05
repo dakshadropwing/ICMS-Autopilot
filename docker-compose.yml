@@ -2,11 +2,15 @@
 #  UniEx — Docker Compose (production — self-hosted, no AWS)
 #
 #  Services:
-#    postgres     → internal only  (PostgreSQL 16)
-#    backend      → port 8000      (FastAPI)
-#    portal       → port 3000      (Main customer portal + public site)
-#    admin        → port 3001      (Tenant admin panel)
-#    super-admin  → port 3002      (Platform / white-label console)
+#    postgres            → internal only  (PostgreSQL 16 — operational DB)
+#    postgres-superadmin → internal only  (PostgreSQL 16 — tenant/plan/billing DB)
+#    backend             → port 8000      (FastAPI — shipments/tracking/payments/users)
+#    superadmin-backend  → port 8100      (FastAPI — tenant provisioning, plans,
+#                                           billing, platform integrations, audit)
+#    portal              → port 3000      (Main customer portal + public site)
+#    admin               → port 3001      (Tenant admin panel)
+#    super-admin          → port 3002      (Platform / white-label console —
+#                                           talks to superadmin-backend, not backend)
 #
 #  Run:  docker compose up -d --build
 # ─────────────────────────────────────────────────────────────────────────────
@@ -58,6 +62,55 @@ services:
       retries: 3
       start_period: 30s
 
+  # ── PostgreSQL database — superadmin-backend's own, separate from `postgres` ──
+  postgres-superadmin:
+    image: postgres:16-alpine
+    container_name: uniex_postgres_superadmin
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: uniex_superadmin
+      POSTGRES_USER: uniex
+      POSTGRES_PASSWORD: uniex_pass
+    volumes:
+      - uniex_superadmin_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uniex -d uniex_superadmin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Super Admin backend (port 8100) ─────────────────────────────────────────
+  # Separate service + database: tenant provisioning, plans, billing, platform
+  # integrations, audit log, impersonation issuance. Calls back into `backend`
+  # for the handful of operations that still need User/KYC data (see
+  # backend/app/api/internal.py and superadmin-backend/README.md).
+  superadmin-backend:
+    build:
+      context: ./superadmin-backend
+      dockerfile: Dockerfile
+    container_name: uniex_superadmin_backend
+    restart: unless-stopped
+    env_file:
+      - ./superadmin-backend/.env
+    environment:
+      DATABASE_URL: postgresql://uniex:uniex_pass@postgres-superadmin:5432/uniex_superadmin
+      ENV: production
+      MONOLITH_INTERNAL_URL: http://backend:8000
+    ports:
+      - "8100:8100"
+    depends_on:
+      postgres-superadmin:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/api/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
   # ── Main customer portal (port 3000) ────────────────────────────────────────
   portal:
     build:
@@ -101,7 +154,10 @@ services:
       context: .
       dockerfile: apps/super-admin/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
+        # Points at superadmin-backend, NOT the main backend — this app's API
+        # client (packages/api-client/src/superadmin.ts) only ever talks to
+        # the separate tenant/plan/billing service.
+        NEXT_PUBLIC_API_URL: https://superadminapi.santhoshv.xyz
         NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_APP_URL: https://adminuniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
@@ -113,11 +169,13 @@ services:
     ports:
       - "3002:3002"
     depends_on:
-      backend:
+      superadmin-backend:
         condition: service_healthy
 
 volumes:
   uniex_pgdata:
+    driver: local
+  uniex_superadmin_pgdata:
     driver: local
   uniex_uploads:
     driver: local

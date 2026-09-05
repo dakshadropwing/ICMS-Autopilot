@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { paymentsApi, shipmentsApi, ShipmentOut } from '@/lib/api';
 import { CheckCircle, XCircle, Loader2, CreditCard, Shield, Lock } from 'lucide-react';
+import { fadeUp } from '@/lib/motion';
 
 declare global {
   interface Window {
@@ -177,31 +179,31 @@ export default function PaymentPage() {
 
   if (status === 'success') return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
-      <div className="bg-white rounded-3xl p-12 text-center shadow-2xl max-w-md w-full mx-4">
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-12 text-center shadow-2xl max-w-md w-full mx-4">
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
           <CheckCircle className="w-10 h-10 text-green-600" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Payment Successful!</h2>
-        <p className="text-gray-500">Redirecting to your booking confirmation...</p>
-      </div>
+        <h2 className="text-2xl font-bold text-ink mb-2">Payment Successful!</h2>
+        <p className="text-ink-soft">Redirecting to your booking confirmation...</p>
+      </motion.div>
     </div>
   );
 
   if (status === 'failed') return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
-      <div className="bg-white rounded-3xl p-12 text-center shadow-2xl max-w-md w-full mx-4">
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-12 text-center shadow-2xl max-w-md w-full mx-4">
         <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-6">
           <XCircle className="w-10 h-10 text-red-600" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Payment Failed</h2>
-        <p className="text-gray-500 mb-6">{errorMsg || 'Something went wrong. Please try again.'}</p>
+        <h2 className="text-2xl font-bold text-ink mb-2">Payment Failed</h2>
+        <p className="text-ink-soft mb-6">{errorMsg || 'Something went wrong. Please try again.'}</p>
         <button
           onClick={() => setStatus('idle')}
           className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl transition"
         >
           Try Again
         </button>
-      </div>
+      </motion.div>
     </div>
   );
 
@@ -209,7 +211,7 @@ export default function PaymentPage() {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center py-12 px-4">
       <div className="w-full max-w-lg">
         {/* Card */}
-        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
+        <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl shadow-2xl overflow-hidden">
           {/* Header */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-6 text-white">
             <div className="flex items-center gap-3 mb-2">
@@ -276,7 +278,7 @@ export default function PaymentPage() {
               <span>Razorpay Secured</span>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Back link */}
         <p className="text-center mt-4 text-slate-400 text-sm">

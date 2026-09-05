@@ -40,10 +40,10 @@ const MILESTONES = [
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-white font-sans selection:bg-[#2C6E35] selection:text-white">
-      
+    <div className="min-h-screen bg-white font-sans selection:bg-brand selection:text-white">
+
       {/* ── HERO SECTION ─────────────────────────────────────────── */}
-      <section className="bg-gradient-to-b from-[#0F2B13] via-[#163D1C] to-[#1D4F24] text-white border-b border-[#E1E6E1] overflow-hidden py-16 lg:py-24 relative">
+      <section className="bg-gradient-to-b from-[var(--ink-deep)] via-[#163D1C] to-[#1D4F24] text-white border-b border-[#E1E6E1] overflow-hidden py-16 lg:py-24 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             
@@ -55,7 +55,7 @@ export default function AboutPage() {
                 </span>
               </motion.div>
 
-              <motion.h1 variants={staggerItem} className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold text-white leading-[1.06] tracking-wide mb-5">
+              <motion.h1 variants={staggerItem} className="h1-hero text-white mb-5">
                 India&apos;s Trusted<br />
                 <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
                   International Courier Partner.
@@ -69,7 +69,7 @@ export default function AboutPage() {
               <motion.div variants={staggerItem} className="flex flex-wrap gap-3">
                 <Link
                   href="/#calculator-block"
-                  className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-semibold px-7 py-4 rounded-2xl text-sm transition-all shadow-md hover:-translate-y-0.5"
+                  className="btn-primary shadow-md hover:-translate-y-0.5"
                 >
                   Get Instant Rate Quote <ArrowRight size={15} />
                 </Link>
@@ -88,6 +88,7 @@ export default function AboutPage() {
                   src="/images/about_logistics_hub.jpg"
                   alt="International Logistics Hub Operations"
                   fill
+                  sizes="(max-width: 1024px) 100vw, 40vw"
                   className="object-cover"
                   priority
                 />
@@ -103,10 +104,10 @@ export default function AboutPage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {STATS.map(s => (
-              <div key={s.label} className="bg-[#F9FBF9] p-6 rounded-2xl border border-[#CBD2CB] text-center">
-                <p className="text-3xl font-bold text-[#2C6E35] mb-1">{s.val}</p>
-                <p className="text-xs font-bold text-[#171A17] mb-0.5">{s.label}</p>
-                <p className="text-[11px] text-[#565C56]">{s.detail}</p>
+              <div key={s.label} className="bg-[#F9FBF9] p-6 rounded-2xl border border-hairline text-center">
+                <p className="text-3xl font-bold text-brand mb-1">{s.val}</p>
+                <p className="text-xs font-bold text-ink mb-0.5">{s.label}</p>
+                <p className="text-[11px] text-ink-soft">{s.detail}</p>
               </div>
             ))}
           </div>
@@ -118,23 +119,23 @@ export default function AboutPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="text-center max-w-3xl mx-auto mb-12">
-            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
+            <span className="text-[11px] font-semibold text-brand uppercase tracking-[0.16em] bg-brand-light px-3.5 py-1 rounded-full border border-[#C6E6C9]">
               Our Core Principles
             </span>
-            <h2 className="text-3xl sm:text-4xl font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
+            <h2 className="h2-section text-ink mt-3 mb-2">
               Why Customers Rely on UniEx
             </h2>
-            <p className="text-[#565C56] text-sm">Built on transparency, speed, and dedicated customer support.</p>
+            <p className="text-ink-soft text-sm">Built on transparency, speed, and dedicated customer support.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {VALUES.map((val) => (
-              <div key={val.title} className="bg-white p-6 rounded-2xl border border-[#CBD2CB] shadow-xs">
-                <div className="w-10 h-10 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center font-bold mb-4">
+              <div key={val.title} className="bg-white p-6 rounded-2xl border border-hairline shadow-xs">
+                <div className="w-10 h-10 rounded-xl bg-brand-light text-brand flex items-center justify-center font-bold mb-4">
                   <val.Icon size={20} />
                 </div>
-                <h3 className="text-base font-semibold text-[#171A17] mb-2">{val.title}</h3>
-                <p className="text-xs text-[#565C56] leading-relaxed font-normal">{val.desc}</p>
+                <h3 className="text-base font-semibold text-ink mb-2">{val.title}</h3>
+                <p className="text-xs text-ink-soft leading-relaxed font-normal">{val.desc}</p>
               </div>
             ))}
           </div>
@@ -147,19 +148,19 @@ export default function AboutPage() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-3xl font-bold text-[#171A17] mb-2 tracking-wide">Our 18-Year Journey</h2>
-            <p className="text-[#565C56] text-sm">From a local Chennai storefront to a full digital international courier platform.</p>
+            <h2 className="h2-section text-ink mb-2">Our 18-Year Journey</h2>
+            <p className="text-ink-soft text-sm">From a local Chennai storefront to a full digital international courier platform.</p>
           </div>
 
           <div className="space-y-6">
             {MILESTONES.map((m) => (
-              <div key={m.year} className="flex gap-6 items-start bg-[#F9FBF9] p-6 rounded-2xl border border-[#CBD2CB]">
-                <span className="text-xl font-bold text-[#2C6E35] bg-[#EAF5EB] px-4 py-2 rounded-xl shrink-0">
+              <div key={m.year} className="flex gap-6 items-start bg-[#F9FBF9] p-6 rounded-2xl border border-hairline">
+                <span className="text-xl font-bold text-brand bg-brand-light px-4 py-2 rounded-xl shrink-0">
                   {m.year}
                 </span>
                 <div>
-                  <h4 className="text-base font-bold text-[#171A17] mb-1">{m.title}</h4>
-                  <p className="text-xs text-[#565C56] leading-relaxed">{m.desc}</p>
+                  <h4 className="text-base font-bold text-ink mb-1">{m.title}</h4>
+                  <p className="text-xs text-ink-soft leading-relaxed">{m.desc}</p>
                 </div>
               </div>
             ))}

@@ -69,7 +69,7 @@ const STATUS_PILL: Record<string, string> = {
   on_hold:             'bg-amber-50   text-amber-700 border border-amber-200',
   customs_cleared:     'bg-teal-50    text-teal-700 border border-teal-200',
   out_for_delivery:    'bg-sky-50     text-sky-700 border border-sky-200',
-  delivered:           'bg-[#EAF5EB]  text-[#2C6E35] border border-[#C6E6C9]',
+  delivered:           'bg-brand-light  text-brand border border-[#C6E6C9]',
   cancelled:           'bg-red-50     text-red-700 border border-red-200',
   ndr:                 'bg-rose-50    text-rose-700 border border-rose-200',
 };
@@ -162,34 +162,34 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
 
   return (
     <motion.div variants={staggerItem}>
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] hover:border-[#2C6E35]/30 hover:shadow-md transition-all p-5 sm:p-6 space-y-4">
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] hover:border-brand/30 hover:shadow-md transition-all p-5 sm:p-6 space-y-4">
         {/* Header: Route, Status, Date */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-50">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#EAF5EB] rounded-2xl flex items-center justify-center shrink-0">
-              <Package size={18} className="text-[#2C6E35]" strokeWidth={2} />
+            <div className="w-10 h-10 bg-brand-light rounded-2xl flex items-center justify-center shrink-0">
+              <Package size={18} className="text-brand" strokeWidth={2} />
             </div>
             <div>
               <Link
                 href={`/dashboard/shipments/${shipment.id}`}
-                className="flex items-center gap-1.5 text-base font-bold text-[#171A17] hover:text-[#2C6E35] transition-colors"
+                className="flex items-center gap-1.5 text-base font-bold text-ink hover:text-brand transition-colors"
               >
                 <span>{from}</span>
                 <ChevronRight size={13} className="text-gray-300 shrink-0" strokeWidth={3} />
                 <span>{to}</span>
               </Link>
               <div className="flex flex-wrap items-center gap-x-2.5 text-xs text-[#8A928A] mt-0.5">
-                <span className="font-mono font-bold text-[#565C56]">#{shipment.booking_number}</span>
+                <span className="font-mono font-bold text-ink-soft">#{shipment.booking_number}</span>
                 {shipment.awb_number && (
                   <>
                     <span>·</span>
-                    <span className="font-mono text-[#2C6E35]">AWB: {shipment.awb_number}</span>
+                    <span className="font-mono text-brand">AWB: {shipment.awb_number}</span>
                   </>
                 )}
                 {shipment.courier_name && (
                   <>
                     <span>·</span>
-                    <span className="font-medium text-[#565C56]">{shipment.courier_name}</span>
+                    <span className="font-medium text-ink-soft">{shipment.courier_name}</span>
                   </>
                 )}
               </div>
@@ -200,7 +200,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
             <span className={`text-xs font-bold px-3 py-1 rounded-full ${pill}`}>
               {human}
             </span>
-            <span className="text-[11px] text-[#9CA39C] font-medium">
+            <span className="text-[11px] text-ink-muted font-medium">
               Booked {fmtDate(shipment.created_at)}
             </span>
           </div>
@@ -216,7 +216,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
                   <div key={i} className="flex-1">
                     <div
                       className={`h-1.5 rounded-full transition-all ${
-                        done ? 'bg-[#2C6E35]' : 'bg-gray-100'
+                        done ? 'bg-brand' : 'bg-gray-100'
                       }`}
                       title={step.label}
                     />
@@ -226,7 +226,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
             </div>
             <div className="flex justify-between items-center text-[10px] text-[#8A928A] font-semibold mt-1">
               <span>Booking Confirmed</span>
-              <span className="text-[#2C6E35] font-bold">{JOURNEY_STEPS[stepIdx]?.label}</span>
+              <span className="text-brand font-bold">{JOURNEY_STEPS[stepIdx]?.label}</span>
               <span>Delivered</span>
             </div>
           </div>
@@ -234,17 +234,17 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
 
         {/* Footer info & action buttons */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-4 text-xs text-[#565C56]">
+          <div className="flex items-center gap-4 text-xs text-ink-soft">
             {price && (
               <div>
-                <span className="text-[#9CA39C]">Amount:</span>{' '}
-                <strong className="text-sm font-bold text-[#171A17]">{price}</strong>
+                <span className="text-ink-muted">Amount:</span>{' '}
+                <strong className="text-sm font-bold text-ink">{price}</strong>
               </div>
             )}
             {(shipment.chargeable_weight || shipment.actual_weight) && (
               <div>
-                <span className="text-[#9CA39C]">Weight:</span>{' '}
-                <strong className="font-semibold text-[#171A17]">
+                <span className="text-ink-muted">Weight:</span>{' '}
+                <strong className="font-semibold text-ink">
                   {shipment.chargeable_weight || shipment.actual_weight} kg
                 </strong>
               </div>
@@ -254,21 +254,21 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
           <div className="flex items-center gap-2 self-end sm:self-center">
             <Link
               href={`/receipt?booking=${encodeURIComponent(shipment.booking_number)}`}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#565C56] hover:text-[#2C6E35] bg-gray-50 hover:bg-[#EAF5EB] px-3 py-2 rounded-xl border border-gray-200 transition-all"
+              className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-3 py-2 rounded-xl border border-gray-200 transition-all"
             >
               <Receipt size={13} /> Invoice
             </Link>
 
             <Link
               href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#2C6E35] bg-[#EAF5EB] hover:bg-[#2C6E35] hover:text-white px-3 py-2 rounded-xl transition-all"
+              className="inline-flex items-center gap-1 text-xs font-bold text-brand bg-brand-light hover:bg-brand hover:text-white px-3 py-2 rounded-xl transition-all"
             >
               Track Live <ArrowRight size={13} />
             </Link>
 
             <Link
               href={`/dashboard/shipments/${shipment.id}`}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#565C56] hover:text-[#171A17] bg-gray-50 hover:bg-gray-100 px-3 py-2 rounded-xl border border-gray-200 transition-all"
+              className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-ink bg-gray-50 hover:bg-gray-100 px-3 py-2 rounded-xl border border-gray-200 transition-all"
             >
               Details
             </Link>
@@ -276,7 +276,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
             {isCompleted && (
               <Link
                 href={`/book?${sendAgainParams.toString()}`}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#565C56] hover:text-[#2C6E35] bg-gray-50 hover:bg-[#EAF5EB] px-3 py-2 rounded-xl border border-gray-200 transition-all"
+                className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-3 py-2 rounded-xl border border-gray-200 transition-all"
                 title="Send again to same destination"
               >
                 <RefreshCw size={12} /> Again
@@ -331,7 +331,7 @@ export default function ShipmentsPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="w-9 h-9 border-[3px] border-[#2C6E35] border-t-transparent rounded-full animate-spin" />
+        <div className="w-9 h-9 border-[3px] border-brand border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -428,14 +428,14 @@ export default function ShipmentsPage() {
           <div>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9CA39C] hover:text-[#2C6E35] transition-colors mb-2"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted hover:text-brand transition-colors mb-2"
             >
               <ArrowLeft size={14} strokeWidth={2.5} /> Back to Dashboard
             </Link>
-            <h1 className="text-3xl sm:text-4xl font-bold text-[#171A17] tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight">
               Shipment Archive & History
             </h1>
-            <p className="text-[#565C56] text-sm font-medium mt-1">
+            <p className="text-ink-soft text-sm font-medium mt-1">
               Comprehensive ledger of your domestic and international courier deliveries.
             </p>
           </div>
@@ -444,14 +444,14 @@ export default function ShipmentsPage() {
             <button
               onClick={() => exportShipmentsToCSV(filtered)}
               disabled={filtered.length === 0}
-              className="inline-flex items-center gap-2 bg-white hover:bg-[#EAF5EB] text-[#171A17] hover:text-[#2C6E35] border border-gray-200 px-4 py-2.5 rounded-2xl text-xs font-bold shadow-sm transition-all disabled:opacity-40 disabled:pointer-events-none"
+              className="inline-flex items-center gap-2 bg-white hover:bg-brand-light text-ink hover:text-brand border border-gray-200 px-4 py-2.5 rounded-2xl text-xs font-bold shadow-sm transition-all disabled:opacity-40 disabled:pointer-events-none"
             >
               <Download size={15} /> Export Archive CSV
             </button>
 
             <Link
               href="/book"
-              className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-2xl text-xs font-bold shadow-sm transition-all"
+              className="btn-primary shadow-sm"
             >
               <Plus size={15} /> Book New Shipment
             </Link>
@@ -464,32 +464,32 @@ export default function ShipmentsPage() {
             <div className="w-10 h-10 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600 mb-3">
               <Package size={20} />
             </div>
-            <p className="text-xs font-bold text-[#9CA39C] uppercase tracking-wider">Total Bookings</p>
-            <p className="text-2xl font-bold text-[#171A17] mt-1">{totalShipmentsCount}</p>
+            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Total Bookings</p>
+            <p className="text-2xl font-bold text-ink mt-1">{totalShipmentsCount}</p>
           </div>
 
           <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)]">
             <div className="w-10 h-10 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 mb-3">
               <Truck size={20} />
             </div>
-            <p className="text-xs font-bold text-[#9CA39C] uppercase tracking-wider">Active In-Flight</p>
-            <p className="text-2xl font-bold text-[#171A17] mt-1">{activeCount}</p>
+            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Active In-Flight</p>
+            <p className="text-2xl font-bold text-ink mt-1">{activeCount}</p>
           </div>
 
           <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)]">
-            <div className="w-10 h-10 rounded-2xl bg-[#EAF5EB] flex items-center justify-center text-[#2C6E35] mb-3">
+            <div className="w-10 h-10 rounded-2xl bg-brand-light flex items-center justify-center text-brand mb-3">
               <CheckCircle2 size={20} />
             </div>
-            <p className="text-xs font-bold text-[#9CA39C] uppercase tracking-wider">Delivered</p>
-            <p className="text-2xl font-bold text-[#171A17] mt-1">{deliveredCount}</p>
+            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Delivered</p>
+            <p className="text-2xl font-bold text-ink mt-1">{deliveredCount}</p>
           </div>
 
           <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)]">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-700 mb-3">
               <DollarSign size={20} />
             </div>
-            <p className="text-xs font-bold text-[#9CA39C] uppercase tracking-wider">Total Spend</p>
-            <p className="text-2xl font-bold text-[#171A17] mt-1">{fmtPrice(totalSpend) || '₹0'}</p>
+            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Total Spend</p>
+            <p className="text-2xl font-bold text-ink mt-1">{fmtPrice(totalSpend) || '₹0'}</p>
           </div>
         </div>
 
@@ -504,7 +504,7 @@ export default function ShipmentsPage() {
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search by AWB, Booking #, Recipient Name, Destination, Courier…"
-                className="w-full pl-10 pr-9 py-3 border-2 border-[#CBD2CB] rounded-2xl bg-[#F9FBF9] focus:bg-white text-sm font-semibold text-[#171A17] placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] transition-all"
+                className="w-full pl-10 pr-9 py-3 border-2 border-hairline rounded-2xl bg-[#F9FBF9] focus:bg-white text-sm font-semibold text-ink placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-brand-light focus:border-brand transition-all"
               />
               {query && (
                 <button
@@ -520,7 +520,7 @@ export default function ShipmentsPage() {
             <select
               value={dateFilter}
               onChange={e => setDateFilter(e.target.value as any)}
-              className="border-2 border-[#CBD2CB] rounded-2xl px-4 py-3 text-xs font-bold text-[#171A17] bg-[#F9FBF9] focus:outline-none focus:border-[#2C6E35]"
+              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-bold text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
             >
               <option value="all">All Dates</option>
               <option value="7d">Past 7 Days</option>
@@ -533,7 +533,7 @@ export default function ShipmentsPage() {
             <select
               value={sortBy}
               onChange={e => setSortBy(e.target.value as any)}
-              className="border-2 border-[#CBD2CB] rounded-2xl px-4 py-3 text-xs font-bold text-[#171A17] bg-[#F9FBF9] focus:outline-none focus:border-[#2C6E35]"
+              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-bold text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
             >
               <option value="newest">Newest First</option>
               <option value="oldest">Oldest First</option>
@@ -545,7 +545,7 @@ export default function ShipmentsPage() {
             <select
               value={pageSize}
               onChange={e => setPageSize(Number(e.target.value))}
-              className="border-2 border-[#CBD2CB] rounded-2xl px-4 py-3 text-xs font-bold text-[#171A17] bg-[#F9FBF9] focus:outline-none focus:border-[#2C6E35]"
+              className="border-2 border-hairline rounded-2xl px-4 py-3 text-xs font-bold text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
             >
               <option value={10}>10 / page</option>
               <option value={25}>25 / page</option>
@@ -563,12 +563,12 @@ export default function ShipmentsPage() {
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap border ${
                   filter === chip.value
                     ? 'bg-[#171A17] text-white border-[#171A17]'
-                    : 'bg-white text-[#565C56] border-gray-200 hover:border-[#2C6E35] hover:text-[#2C6E35]'
+                    : 'bg-white text-ink-soft border-gray-200 hover:border-brand hover:text-brand'
                 }`}
               >
                 <span>{chip.label}</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                  filter === chip.value ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+                  filter === chip.value ? 'bg-white/20 text-white' : 'bg-gray-100 text-ink-soft'
                 }`}>
                   {chip.count}
                 </span>
@@ -598,12 +598,12 @@ export default function ShipmentsPage() {
               <AlertCircle size={22} className="text-red-500" />
             </div>
             <div className="flex-1">
-              <p className="font-bold text-[#171A17] text-base">Couldn&apos;t load shipments</p>
-              <p className="text-xs text-[#9CA39C] mt-1">Error: {fetchError}</p>
+              <p className="font-bold text-ink text-base">Couldn&apos;t load shipments</p>
+              <p className="text-xs text-ink-muted mt-1">Error: {fetchError}</p>
             </div>
             <button
               onClick={loadShipments}
-              className="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-[#2C6E35] text-white text-xs font-bold rounded-xl"
+              className="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-brand text-white text-xs font-bold rounded-xl"
             >
               <RefreshCw size={14} strokeWidth={2.5} /> Retry
             </button>
@@ -615,13 +615,13 @@ export default function ShipmentsPage() {
             initial="hidden"
             animate="show"
           >
-            <div className="w-16 h-16 bg-[#EAF5EB] rounded-3xl flex items-center justify-center mb-4">
-              <Package size={28} className="text-[#2C6E35]" strokeWidth={1.5} />
+            <div className="w-16 h-16 bg-brand-light rounded-3xl flex items-center justify-center mb-4">
+              <Package size={28} className="text-brand" strokeWidth={1.5} />
             </div>
-            <p className="font-bold text-[#171A17] text-lg mb-1">
+            <p className="font-bold text-ink text-lg mb-1">
               {query || filter !== 'ALL' || dateFilter !== 'all' ? 'No shipments match your criteria' : 'No shipments found'}
             </p>
-            <p className="text-[#9CA39C] text-sm font-medium max-w-sm">
+            <p className="text-ink-muted text-sm font-medium max-w-sm">
               {query || filter !== 'ALL' || dateFilter !== 'all'
                 ? 'Try clearing the search query or changing your status and date range filters.'
                 : 'Your shipments will appear here once booked.'}
@@ -629,7 +629,7 @@ export default function ShipmentsPage() {
             {(query || filter !== 'ALL' || dateFilter !== 'all') && (
               <button
                 onClick={() => { setQuery(''); setFilter('ALL'); setDateFilter('all'); }}
-                className="mt-5 px-5 py-2.5 bg-[#2C6E35] text-white text-xs font-bold rounded-xl shadow-sm"
+                className="mt-5 px-5 py-2.5 bg-brand text-white text-xs font-bold rounded-xl shadow-sm"
               >
                 Clear All Filters
               </button>
@@ -650,17 +650,17 @@ export default function ShipmentsPage() {
             {/* Pagination Controls */}
             {sorted.length > 0 && pageSize > 0 && (
               <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-xs text-[#9CA39C] font-medium">
-                  Showing <strong className="text-[#171A17]">{startIndex + 1}</strong> to{' '}
-                  <strong className="text-[#171A17]">{Math.min(startIndex + pageSize, sorted.length)}</strong> of{' '}
-                  <strong className="text-[#171A17]">{sorted.length}</strong> shipments
+                <p className="text-xs text-ink-muted font-medium">
+                  Showing <strong className="text-ink">{startIndex + 1}</strong> to{' '}
+                  <strong className="text-ink">{Math.min(startIndex + pageSize, sorted.length)}</strong> of{' '}
+                  <strong className="text-ink">{sorted.length}</strong> shipments
                 </p>
 
                 <div className="flex items-center gap-1.5 self-center sm:self-auto">
                   <button
                     onClick={() => setPage(p => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="p-2 rounded-xl border border-gray-200 text-[#565C56] hover:bg-[#EAF5EB] hover:text-[#2C6E35] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                    className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     title="Previous page"
                   >
                     <ChevronLeft size={16} />
@@ -678,8 +678,8 @@ export default function ShipmentsPage() {
                             onClick={() => setPage(p)}
                             className={`w-8 h-8 rounded-xl text-xs font-bold transition-all ${
                               page === p
-                                ? 'bg-[#2C6E35] text-white shadow-sm'
-                                : 'text-[#565C56] hover:bg-gray-100'
+                                ? 'bg-brand text-white shadow-sm'
+                                : 'text-ink-soft hover:bg-gray-100'
                             }`}
                           >
                             {p}
@@ -691,7 +691,7 @@ export default function ShipmentsPage() {
                   <button
                     onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    className="p-2 rounded-xl border border-gray-200 text-[#565C56] hover:bg-[#EAF5EB] hover:text-[#2C6E35] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                    className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     title="Next page"
                   >
                     <ChevronRight size={16} />

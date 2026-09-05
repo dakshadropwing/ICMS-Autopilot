@@ -6,7 +6,10 @@ import {
   Building2, Plus, Search, KeyRound, X, Loader2
 } from 'lucide-react';
 import { superadminApi, TenantInfo, SaaSPlan } from '@/lib/api';
-import { ErrorState, EmptyState, SkeletonTable, PageHeader } from '@/components/ui';
+import { ErrorState, EmptyState, SkeletonTable, PageHeader, ConfirmModal } from '@/components/ui';
+
+const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function statusBadge(s: string) {
   const map: Record<string, string> = {
@@ -28,6 +31,11 @@ export default function TenantsPage() {
   const [wizardStep, setWizardStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [wizardError, setWizardError] = useState('');
+  const [impersonateTarget, setImpersonateTarget] = useState<TenantInfo | null>(null);
+  const [impersonating, setImpersonating] = useState(false);
+  const [impersonateError, setImpersonateError] = useState('');
 
   const [form, setForm] = useState({
     company_name: '',
@@ -74,7 +82,57 @@ export default function TenantsPage() {
     setForm(prev => ({ ...prev, company_name: val, slug }));
   };
 
+  const validateStep1 = () => {
+    const errs: Record<string, string> = {};
+    if (!form.company_name.trim()) errs.company_name = 'Company name is required';
+    if (!form.slug.trim()) errs.slug = 'Tenant slug is required';
+    else if (!SLUG_RE.test(form.slug)) errs.slug = 'Slug must be lowercase alphanumeric with hyphens only (e.g. acme-cargo)';
+    return errs;
+  };
+
+  const validateStep2 = () => {
+    const errs: Record<string, string> = {};
+    if (!form.admin_name.trim()) errs.admin_name = 'Admin name is required';
+    if (!form.admin_email.trim()) errs.admin_email = 'Admin email is required';
+    else if (!EMAIL_RE.test(form.admin_email)) errs.admin_email = 'Enter a valid email address';
+    if (!form.admin_password) errs.admin_password = 'Admin password is required';
+    else if (form.admin_password.length < 8) errs.admin_password = 'Password must be at least 8 characters';
+    return errs;
+  };
+
+  const validateStep3 = () => {
+    const errs: Record<string, string> = {};
+    if (!form.plan_id) errs.plan_id = 'Select a plan to continue';
+    return errs;
+  };
+
+  const validateStep = (step: number) => {
+    if (step === 1) return validateStep1();
+    if (step === 2) return validateStep2();
+    if (step === 3) return validateStep3();
+    return {};
+  };
+
+  const handleWizardContinue = () => {
+    const errs = validateStep(wizardStep);
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+    setFieldErrors({});
+    setWizardStep(p => Math.min(4, p + 1));
+  };
+
   const handleCreateTenant = async () => {
+    // Defense in depth: re-validate every step before provisioning.
+    const errs = { ...validateStep1(), ...validateStep2(), ...validateStep3() };
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      if (errs.company_name || errs.slug) setWizardStep(1);
+      else if (errs.admin_name || errs.admin_email || errs.admin_password) setWizardStep(2);
+      else setWizardStep(3);
+      return;
+    }
+    setFieldErrors({});
+    setWizardError('');
     setSubmitting(true);
     try {
       await superadminApi.createTenant(form);
@@ -82,7 +140,7 @@ export default function TenantsPage() {
       setWizardStep(1);
       loadData();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Tenant onboarding failed');
+      setWizardError(err instanceof Error ? err.message : 'Tenant onboarding failed');
     } finally {
       setSubmitting(false);
     }
@@ -97,15 +155,17 @@ export default function TenantsPage() {
     }));
   };
 
-  const handleImpersonate = async (tenantId: number) => {
-    if (!confirm('Start impersonation session for this tenant?')) return;
+  const handleImpersonate = async (tenant: TenantInfo) => {
+    setImpersonateError('');
+    setImpersonating(true);
     try {
-      const res = await superadminApi.impersonateTenant(tenantId);
+      const res = await superadminApi.impersonateTenant(tenant.id);
       // Redirect to admin app using the env-configured URL (falls back to same-origin /admin)
       const adminBase = process.env.NEXT_PUBLIC_ADMIN_APP_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3001` : 'http://localhost:3001');
       window.location.href = `${adminBase}?imp=${res.exchange_code}`;
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Impersonation failed');
+      setImpersonateError(err instanceof Error ? err.message : 'Impersonation failed');
+      setImpersonating(false);
     }
   };
 
@@ -125,12 +185,23 @@ export default function TenantsPage() {
 
   return (
     <div className="space-y-5">
+      <ConfirmModal
+        open={!!impersonateTarget}
+        title="Start Impersonation Session"
+        description={impersonateTarget ? `You will be signed in as the admin of ${impersonateTarget.company_name}. Use this only for support/debugging.` : ''}
+        confirmLabel="Start Session"
+        confirmVariant="warning"
+        loading={impersonating}
+        onConfirm={() => impersonateTarget && handleImpersonate(impersonateTarget)}
+        onCancel={() => { setImpersonateTarget(null); setImpersonateError(''); }}
+      />
+
       <PageHeader
         title="Tenants"
         subtitle="Client organizations, SaaS provisioning and subscription renewals"
         actions={
           <button
-            onClick={() => { setShowWizard(true); setWizardStep(1); }}
+            onClick={() => { setShowWizard(true); setWizardStep(1); setFieldErrors({}); setWizardError(''); }}
             className="btn btn-primary"
           >
             <Plus size={14} />New Tenant
@@ -166,6 +237,9 @@ export default function TenantsPage() {
       </div>
 
       {loadError && !loading && <ErrorState compact message={loadError} onRetry={loadData} />}
+      {impersonateError && !impersonateTarget && (
+        <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{impersonateError}</div>
+      )}
 
       {loading ? <SkeletonTable rows={6} /> : (
         <div className="panel overflow-hidden">
@@ -191,7 +265,7 @@ export default function TenantsPage() {
                         title="No tenants found"
                         description="Provision the first tenant to get started."
                         action={
-                          <button onClick={() => { setShowWizard(true); setWizardStep(1); }} className="btn btn-primary btn-sm">
+                          <button onClick={() => { setShowWizard(true); setWizardStep(1); setFieldErrors({}); setWizardError(''); }} className="btn btn-primary btn-sm">
                             <Plus size={12} />New Tenant
                           </button>
                         }
@@ -224,7 +298,7 @@ export default function TenantsPage() {
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
                         <button
-                          onClick={() => handleImpersonate(t.id)}
+                          onClick={() => { setImpersonateError(''); setImpersonateTarget(t); }}
                           className="btn btn-secondary btn-sm"
                           title="Impersonate Tenant Admin"
                           style={{ padding: '4px 8px' }}
@@ -272,14 +346,16 @@ export default function TenantsPage() {
             {wizardStep === 1 && (
               <div className="space-y-4">
                 <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 12 }}>1. Company Profile</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Company Name *</label>
                     <input className={inputCls} type="text" placeholder="e.g. Apex Express Cargo" value={form.company_name} onChange={handleNameChange} required />
+                    {fieldErrors.company_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Tenant Slug *</label>
                     <input className={inputCls} type="text" value={form.slug} onChange={e => setForm(p => ({ ...p, slug: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                    {fieldErrors.slug && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.slug}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Official Email *</label>
@@ -305,18 +381,21 @@ export default function TenantsPage() {
             {wizardStep === 2 && (
               <div className="space-y-4">
                 <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 12 }}>2. Primary Administrator Account</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Full Name *</label>
                     <input className={inputCls} type="text" value={form.admin_name} onChange={e => setForm(p => ({ ...p, admin_name: e.target.value }))} required />
+                    {fieldErrors.admin_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_name}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Login Email *</label>
                     <input className={inputCls} type="email" value={form.admin_email} onChange={e => setForm(p => ({ ...p, admin_email: e.target.value }))} required />
+                    {fieldErrors.admin_email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_email}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Password *</label>
                     <input className={inputCls} type="password" placeholder="Minimum 8 characters" value={form.admin_password} onChange={e => setForm(p => ({ ...p, admin_password: e.target.value }))} required />
+                    {fieldErrors.admin_password && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_password}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Phone</label>
@@ -331,7 +410,7 @@ export default function TenantsPage() {
               <div className="space-y-5">
                 <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>3. SaaS Plan & Features</h3>
 
-                <div style={{ display: 'grid', gridTemplateColumns: `repeat(${plans.length}, 1fr)`, gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
                   {plans.map(p => (
                     <div
                       key={p.id}
@@ -349,6 +428,7 @@ export default function TenantsPage() {
                     </div>
                   ))}
                 </div>
+                {fieldErrors.plan_id && <div style={{ fontSize: 11, color: 'var(--error-text)' }}>{fieldErrors.plan_id}</div>}
 
                 <div>
                   <label className={labelCls} style={{ color: 'var(--text-2)' }}>Subscription Duration</label>
@@ -421,6 +501,11 @@ export default function TenantsPage() {
                 <div className="rounded-md px-4 py-3 text-sm" style={{ background: 'var(--info-bg)', border: '1px solid var(--info-border)', color: 'var(--info-text)' }}>
                   Account will be auto-locked after {form.subscription_duration_months} months if renewal is not completed (3-day grace period applies).
                 </div>
+                {wizardError && (
+                  <div style={{ fontSize: 13, color: 'var(--error-text)', background: 'var(--error-bg)', border: '1px solid var(--error-border)', borderRadius: 6, padding: '10px 12px' }}>
+                    {wizardError}
+                  </div>
+                )}
               </div>
             )}
 
@@ -428,7 +513,7 @@ export default function TenantsPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 16, marginTop: 20 }}>
               <button
                 type="button"
-                onClick={() => setWizardStep(p => Math.max(1, p - 1))}
+                onClick={() => { setFieldErrors({}); setWizardStep(p => Math.max(1, p - 1)); }}
                 disabled={wizardStep === 1}
                 className="btn btn-secondary"
               >
@@ -437,7 +522,7 @@ export default function TenantsPage() {
               {wizardStep < 4 ? (
                 <button
                   type="button"
-                  onClick={() => setWizardStep(p => Math.min(4, p + 1))}
+                  onClick={handleWizardContinue}
                   className="btn btn-primary"
                 >
                   Continue →

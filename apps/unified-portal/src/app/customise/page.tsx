@@ -3,8 +3,10 @@
 import React, { useState, Suspense, useEffect, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { Loader2, Check, RefreshCw } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
+import { fadeUp, slideRight } from '@/lib/motion';
 
 const PACKAGING_OPTIONS = [
   { label: 'No packaging', extra: 0 },
@@ -124,21 +126,21 @@ function CustomiseContent() {
     <div className="min-h-screen bg-white pb-20">
 
       {/* Page header */}
-      <div className="max-w-5xl mx-auto px-4 pt-8 pb-4">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">Customise your shipment</h1>
-        <p className="text-sm text-gray-500">Fine-tune the details — your rate updates as you go.</p>
-      </div>
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="max-w-5xl mx-auto px-4 pt-8 pb-4">
+        <h1 className="text-2xl font-bold text-ink mb-1">Customise your shipment</h1>
+        <p className="text-sm text-ink-soft">Fine-tune the details — your rate updates as you go.</p>
+      </motion.div>
 
       <div className="max-w-5xl mx-auto px-4">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
 
           {/* LEFT: Options */}
-          <div className="lg:col-span-3 space-y-8">
+          <motion.div variants={fadeUp} initial="hidden" animate="show" className="lg:col-span-3 space-y-8">
 
             {/* Weight */}
             <div>
               <div className="flex justify-between items-center mb-3">
-                <h3 className="font-bold text-gray-900">Weight</h3>
+                <h3 className="font-bold text-ink">Weight</h3>
                 <span className="text-sm font-bold text-gray-600">{weight} kg</span>
               </div>
               <input
@@ -148,27 +150,27 @@ function CustomiseContent() {
                 step="0.5"
                 value={weight}
                 onChange={e => setWeight(parseFloat(e.target.value))}
-                className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#2C6E35]"
+                className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand"
               />
               <div className="flex justify-between text-xs text-gray-400 mt-1">
                 <span>0.5 kg</span>
                 <span>30 kg</span>
               </div>
-              <div className="mt-2 text-sm text-gray-500">
+              <div className="mt-2 text-sm text-ink-soft">
                 Chargeable weight <span className="font-semibold text-gray-700">{chargeableWeight} kg</span>
               </div>
             </div>
 
             {/* Packaging */}
             <div>
-              <h3 className="font-bold text-gray-900 mb-3">Packaging</h3>
+              <h3 className="font-bold text-ink mb-3">Packaging</h3>
               <div className="flex gap-3 flex-wrap">
                 {PACKAGING_OPTIONS.map((opt, i) => (
                   <button
                     key={opt.label}
                     onClick={() => setPackaging(i)}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${packaging === i
-                      ? 'border-[#2C6E35] bg-green-50 text-[#2C6E35]'
+                      ? 'border-brand bg-green-50 text-brand'
                       : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
                   >
                     {opt.label}{opt.extra > 0 && <span className="text-xs ml-1 opacity-70">+₹{opt.extra}</span>}
@@ -179,14 +181,14 @@ function CustomiseContent() {
 
             {/* Insurance */}
             <div>
-              <h3 className="font-bold text-gray-900 mb-3">Insurance</h3>
+              <h3 className="font-bold text-ink mb-3">Insurance</h3>
               <div className="flex gap-3 flex-wrap">
                 {INSURANCE_OPTIONS.map((opt, i) => (
                   <button
                     key={opt.label}
                     onClick={() => setInsurance(i)}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${insurance === i
-                      ? 'border-[#2C6E35] bg-green-50 text-[#2C6E35]'
+                      ? 'border-brand bg-green-50 text-brand'
                       : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
                   >
                     {opt.label}{opt.extra > 0 && <span className="text-xs ml-1 opacity-70">+₹{opt.extra}</span>}
@@ -197,14 +199,14 @@ function CustomiseContent() {
 
             {/* DHL Delivery window */}
             <div>
-              <h3 className="font-bold text-gray-900 mb-3">DHL delivery window</h3>
+              <h3 className="font-bold text-ink mb-3">DHL delivery window</h3>
               <div className="flex gap-3 flex-wrap">
                 {DELIVERY_WINDOW_OPTIONS.map((opt, i) => (
                   <button
                     key={opt.label}
                     onClick={() => setDeliveryWindow(i)}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${deliveryWindow === i
-                      ? 'border-[#2C6E35] bg-green-50 text-[#2C6E35]'
+                      ? 'border-brand bg-green-50 text-brand'
                       : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
                   >
                     {opt.label}{opt.extra > 0 && <span className="text-xs ml-1 opacity-70">+₹{(opt.extra/1000).toFixed(0)}k</span>}
@@ -218,42 +220,42 @@ function CustomiseContent() {
 
             {/* Pickup pincode */}
             <div>
-              <h3 className="font-bold text-gray-900 mb-3">Your pickup pincode</h3>
+              <h3 className="font-bold text-ink mb-3">Your pickup pincode</h3>
               <input
                 type="text"
                 value={pincode}
                 onChange={e => setPincode(e.target.value)}
                 placeholder="Enter pickup pincode"
-                className="w-full max-w-xs border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35] bg-gray-50"
+                className="w-full max-w-xs border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand bg-gray-50"
               />
               {pincode.length === 6 && (
-                <p className="text-xs text-[#2C6E35] mt-1 flex items-center gap-1">
+                <p className="text-xs text-brand mt-1 flex items-center gap-1">
                   <Check size={12} /> Chennai, Tamil Nadu
                 </p>
               )}
             </div>
-          </div>
+          </motion.div>
 
           {/* RIGHT: Courier options panel */}
-          <div className="lg:col-span-2">
+          <motion.div variants={slideRight} initial="hidden" animate="show" className="lg:col-span-2">
             <div className="sticky top-24">
               {/* Selected total */}
               <div className="mb-4">
                 <p className="text-xs text-gray-400 uppercase font-bold tracking-widest mb-1">Worldwide</p>
                 {quoteFetching ? (
                   <div className="flex items-center gap-2">
-                    <RefreshCw size={18} className="animate-spin text-[#2C6E35]" />
-                    <span className="text-sm text-gray-500">Fetching live rates…</span>
+                    <RefreshCw size={18} className="animate-spin text-brand" />
+                    <span className="text-sm text-ink-soft">Fetching live rates…</span>
                   </div>
                 ) : (
                   <>
-                    <p className="text-3xl font-bold text-gray-900">
+                    <p className="text-3xl font-bold text-ink">
                       {selectedC.contact
-                        ? <span className="text-base font-normal text-gray-500">Contact for price</span>
+                        ? <span className="text-base font-normal text-ink-soft">Contact for price</span>
                         : <>₹{Math.round(courierTotal).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</>
                       }
                     </p>
-                    <p className="text-xs text-gray-500 mt-1">{selectedC.name} · {selectedC.days}</p>
+                    <p className="text-xs text-ink-soft mt-1">{selectedC.name} · {selectedC.days}</p>
                   </>
                 )}
                 {quoteError && <p className="text-xs text-amber-600 mt-1">{quoteError}</p>}
@@ -276,7 +278,7 @@ function CustomiseContent() {
                     key={c.name}
                     onClick={() => !c.contact && setSelectedCourier(i)}
                     className={`w-full flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-all ${selectedCourier === i
-                      ? 'border-[#2C6E35] bg-green-50'
+                      ? 'border-brand bg-green-50'
                       : 'border-gray-200 hover:border-gray-300 bg-white'}`}
                   >
                     {/* Badge */}
@@ -289,15 +291,15 @@ function CustomiseContent() {
 
                     {/* Name */}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-gray-900 truncate">{c.name}</p>
-                      <p className="text-xs text-gray-500">{c.provider} · {c.days}</p>
+                      <p className="text-sm font-bold text-ink truncate">{c.name}</p>
+                      <p className="text-xs text-ink-soft">{c.provider} · {c.days}</p>
                     </div>
 
                     {/* Price */}
                     <div className="text-right shrink-0">
                       {c.contact
-                        ? <span className="text-sm text-gray-500 font-medium">Contact</span>
-                        : <span className="text-sm font-bold text-gray-900">
+                        ? <span className="text-sm text-ink-soft font-medium">Contact</span>
+                        : <span className="text-sm font-bold text-ink">
                             ₹{Math.round((c.total ?? 0) + addOnExtra).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                           </span>
                       }
@@ -314,7 +316,7 @@ function CustomiseContent() {
                     const total = Math.round(courierTotal);
                     router.push(`/book?plan=${planParam}&courier=${encodeURIComponent(selectedC.name)}&service=${encodeURIComponent(selectedC.name)}&country=${encodeURIComponent(countryParam)}&weight=${weight}&total=${total}&days=${encodeURIComponent(selectedC.days)}`);
                   }}
-                  className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-md"
+                  className="w-full btn-primary shadow-md"
                 >
                   Next →
                 </button>
@@ -323,7 +325,7 @@ function CustomiseContent() {
                 </p>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
 

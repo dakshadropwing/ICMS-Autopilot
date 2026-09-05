@@ -71,7 +71,7 @@ const STATUS_PILL: Record<string, string> = {
   on_hold:             'bg-amber-50   text-amber-700 border border-amber-200',
   customs_cleared:     'bg-teal-50    text-teal-700 border border-teal-200',
   out_for_delivery:    'bg-sky-50     text-sky-700 border border-sky-200',
-  delivered:           'bg-[#EAF5EB]  text-[#2C6E35] border border-[#C6E6C9]',
+  delivered:           'bg-brand-light  text-brand border border-[#C6E6C9]',
   cancelled:           'bg-red-50     text-red-700 border border-red-200',
   ndr:                 'bg-rose-50    text-rose-700 border border-rose-200',
 };
@@ -117,8 +117,8 @@ function ShipmentProgress({ status }: { status: string }) {
           return (
             <div key={i} className="flex items-center flex-1 last:flex-none">
               <div className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center transition-all ${
-                done    ? 'bg-[#2C6E35]' :
-                current ? 'bg-[#2C6E35] ring-[3px] ring-[#EAF5EB]' :
+                done    ? 'bg-brand' :
+                current ? 'bg-brand ring-[3px] ring-brand-light' :
                           'bg-gray-100'
               }`}>
                 {done    ? <CheckCircle2 size={13} className="text-white" strokeWidth={3} /> :
@@ -126,7 +126,7 @@ function ShipmentProgress({ status }: { status: string }) {
                            null}
               </div>
               {i < JOURNEY_STEPS.length - 1 && (
-                <div className={`flex-1 h-0.5 transition-colors ${done ? 'bg-[#2C6E35]' : 'bg-gray-100'}`} />
+                <div className={`flex-1 h-0.5 transition-colors ${done ? 'bg-brand' : 'bg-gray-100'}`} />
               )}
             </div>
           );
@@ -139,13 +139,13 @@ function ShipmentProgress({ status }: { status: string }) {
           return (
             <div key={i} className="flex-1 last:flex-none text-center">
               <span className={`text-[10px] leading-tight font-semibold ${
-                current ? 'text-[#2C6E35]' : done ? 'text-gray-400' : 'text-gray-300'
+                current ? 'text-brand' : done ? 'text-gray-400' : 'text-gray-300'
               }`}>{step.label}</span>
             </div>
           );
         })}
       </div>
-      <p className="sm:hidden text-xs text-[#2C6E35] font-bold mt-2 text-center">
+      <p className="sm:hidden text-xs text-brand font-bold mt-2 text-center">
         {JOURNEY_STEPS[currentIdx]?.label ?? ''}
       </p>
     </div>
@@ -161,8 +161,8 @@ function SectionCard({ title, icon: Icon, children }: {
 }) {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-      <h3 className="flex items-center gap-2 text-xs font-bold text-[#9CA39C] uppercase tracking-widest mb-4">
-        <Icon size={13} className="text-[#2C6E35]" strokeWidth={2.5} />
+      <h3 className="flex items-center gap-2 text-xs font-bold text-ink-muted uppercase tracking-widest mb-4">
+        <Icon size={13} className="text-brand" strokeWidth={2.5} />
         {title}
       </h3>
       {children}
@@ -174,8 +174,8 @@ function InfoRow({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
   return (
     <div className="py-1.5">
-      <p className="text-xs text-[#9CA39C] font-medium">{label}</p>
-      <p className="text-sm text-[#171A17] font-semibold mt-0.5">{value}</p>
+      <p className="text-xs text-ink-muted font-medium">{label}</p>
+      <p className="text-sm text-ink font-semibold mt-0.5">{value}</p>
     </div>
   );
 }
@@ -188,13 +188,13 @@ function PrintReceipt({ shipment }: { shipment: ShipmentOut }) {
     <div id="print-receipt" className="hidden print:block p-8 font-sans">
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-[#2C6E35]">UniEx</h1>
-          <p className="text-sm text-gray-500 mt-1">International Shipping Receipt</p>
+          <h1 className="text-2xl font-bold text-brand">UniEx</h1>
+          <p className="text-sm text-ink-soft mt-1">International Shipping Receipt</p>
         </div>
         <div className="text-right">
           <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Booking Number</p>
-          <p className="font-mono text-xl font-bold text-[#171A17]">{shipment.booking_number}</p>
-          <p className="text-sm text-gray-500 mt-1">{fmtDate(shipment.created_at)}</p>
+          <p className="font-mono text-xl font-bold text-ink">{shipment.booking_number}</p>
+          <p className="text-sm text-ink-soft mt-1">{fmtDate(shipment.created_at)}</p>
         </div>
       </div>
 
@@ -245,8 +245,8 @@ function PrintReceipt({ shipment }: { shipment: ShipmentOut }) {
         {price && (
           <tfoot>
             <tr className="border-t-2 border-gray-200">
-              <td className="py-3 font-bold text-[#171A17]">Total Amount</td>
-              <td className="py-3 text-right font-bold text-xl text-[#2C6E35]">{price}</td>
+              <td className="py-3 font-bold text-ink">Total Amount</td>
+              <td className="py-3 text-right font-bold text-xl text-brand">{price}</td>
             </tr>
           </tfoot>
         )}
@@ -291,7 +291,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="w-9 h-9 border-[3px] border-[#2C6E35] border-t-transparent rounded-full animate-spin" />
+        <div className="w-9 h-9 border-[3px] border-brand border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -321,7 +321,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
         >
           <Link
             href="/dashboard/shipments"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#9CA39C] hover:text-[#2C6E35] transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-brand transition-colors"
           >
             <ArrowLeft size={14} strokeWidth={2.5} /> Back to all shipments
           </Link>
@@ -339,12 +339,12 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
               <AlertCircle size={18} className="text-red-500" />
             </div>
             <div className="flex-1">
-              <p className="font-bold text-[#171A17] text-sm">Couldn&apos;t load this shipment</p>
-              <p className="text-xs text-[#9CA39C] mt-0.5">{error}</p>
+              <p className="font-bold text-ink text-sm">Couldn&apos;t load this shipment</p>
+              <p className="text-xs text-ink-muted mt-0.5">{error}</p>
             </div>
             <button
               onClick={loadShipment}
-              className="shrink-0 flex items-center gap-1.5 text-sm font-bold text-[#2C6E35]"
+              className="shrink-0 flex items-center gap-1.5 text-sm font-bold text-brand"
             >
               <RefreshCw size={14} strokeWidth={2.5} /> Try again
             </button>
@@ -376,12 +376,12 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
               <div className="px-6 pt-6 pb-4">
                 <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
                   <div>
-                    <div className="flex items-center gap-2 text-[#171A17] font-bold text-xl">
+                    <div className="flex items-center gap-2 text-ink font-bold text-xl">
                       <span>{shipment.sender_city ?? 'India'}</span>
                       <ChevronRight size={16} className="text-gray-300" strokeWidth={3} />
                       <span>{shipment.receiver_country}</span>
                     </div>
-                    <p className="text-sm text-[#9CA39C] font-medium mt-1">
+                    <p className="text-sm text-ink-muted font-medium mt-1">
                       to {shipment.receiver_name}
                     </p>
                   </div>
@@ -391,7 +391,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                     </span>
                     <button
                       onClick={() => window.print()}
-                      className="flex items-center gap-1.5 text-xs font-semibold text-[#9CA39C] hover:text-[#2C6E35] border border-gray-100 hover:border-[#EAF5EB] bg-white px-3 py-1.5 rounded-xl transition-all"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-100 hover:border-brand-light bg-white px-3 py-1.5 rounded-xl transition-all"
                       title="Print or save as PDF"
                     >
                       <Printer size={12} strokeWidth={2.5} /> Receipt
@@ -402,30 +402,30 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 {/* Key numbers */}
                 <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm pb-4">
                   <div>
-                    <p className="text-xs text-[#9CA39C] font-medium">Booking</p>
-                    <p className="font-mono font-bold text-[#2C6E35]">{shipment.booking_number}</p>
+                    <p className="text-xs text-ink-muted font-medium">Booking</p>
+                    <p className="font-mono font-bold text-brand">{shipment.booking_number}</p>
                   </div>
                   {shipment.awb_number && (
                     <div>
-                      <p className="text-xs text-[#9CA39C] font-medium">AWB</p>
-                      <p className="font-mono font-bold text-[#171A17]">{shipment.awb_number}</p>
+                      <p className="text-xs text-ink-muted font-medium">AWB</p>
+                      <p className="font-mono font-bold text-ink">{shipment.awb_number}</p>
                     </div>
                   )}
                   {shipment.courier_name && (
                     <div>
-                      <p className="text-xs text-[#9CA39C] font-medium">Courier</p>
-                      <p className="font-semibold text-[#171A17]">{shipment.courier_name}</p>
+                      <p className="text-xs text-ink-muted font-medium">Courier</p>
+                      <p className="font-semibold text-ink">{shipment.courier_name}</p>
                     </div>
                   )}
                   {price && (
                     <div>
-                      <p className="text-xs text-[#9CA39C] font-medium">Total</p>
-                      <p className="font-bold text-[#171A17]">{price}</p>
+                      <p className="text-xs text-ink-muted font-medium">Total</p>
+                      <p className="font-bold text-ink">{price}</p>
                     </div>
                   )}
                   <div>
-                    <p className="text-xs text-[#9CA39C] font-medium">Booked</p>
-                    <p className="font-semibold text-[#171A17]">{fmtDate(shipment.created_at)}</p>
+                    <p className="text-xs text-ink-muted font-medium">Booked</p>
+                    <p className="font-semibold text-ink">{fmtDate(shipment.created_at)}</p>
                   </div>
                 </div>
 
@@ -437,9 +437,9 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 {/* ETA */}
                 {shipment.estimated_days && (
                   <div className="mt-3 flex items-center gap-1.5">
-                    <Clock size={12} className="text-[#2C6E35]" strokeWidth={2.5} />
-                    <span className="text-xs text-[#565C56] font-medium">
-                      Estimated delivery: <strong className="text-[#2C6E35]">{shipment.estimated_days}</strong>
+                    <Clock size={12} className="text-brand" strokeWidth={2.5} />
+                    <span className="text-xs text-ink-soft font-medium">
+                      Estimated delivery: <strong className="text-brand">{shipment.estimated_days}</strong>
                     </span>
                   </div>
                 )}
@@ -474,8 +474,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 <InfoRow label="Estimated delivery" value={shipment.estimated_days} />
                 {price && (
                   <div className="pt-3 mt-2 border-t border-gray-50">
-                    <p className="text-xs text-[#9CA39C] font-medium">Total amount (incl. GST)</p>
-                    <p className="text-xl font-bold text-[#2C6E35] mt-0.5">{price}</p>
+                    <p className="text-xs text-ink-muted font-medium">Total amount (incl. GST)</p>
+                    <p className="text-xl font-bold text-brand mt-0.5">{price}</p>
                   </div>
                 )}
               </SectionCard>
@@ -483,7 +483,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
 
             {/* ── Tracking timeline ── */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <h3 className="text-xs font-bold text-[#9CA39C] uppercase tracking-widest mb-5">
+              <h3 className="text-xs font-bold text-ink-muted uppercase tracking-widest mb-5">
                 Tracking timeline
               </h3>
 
@@ -493,7 +493,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                     <div key={event.id ?? i} className="flex gap-4">
                       <div className="flex flex-col items-center shrink-0">
                         <div className={`w-3 h-3 rounded-full mt-1.5 shrink-0 transition-colors ${
-                          i === 0 ? 'bg-[#2C6E35]' : 'bg-gray-200'
+                          i === 0 ? 'bg-brand' : 'bg-gray-200'
                         }`} />
                         {i < sortedEvents.length - 1 && (
                           <div className="w-px bg-gray-100 flex-1 my-1 min-h-[24px]" />
@@ -501,11 +501,11 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                       </div>
                       <div className="pb-5">
                         <p className={`text-sm font-semibold leading-tight ${
-                          i === 0 ? 'text-[#171A17]' : 'text-[#565C56]'
+                          i === 0 ? 'text-ink' : 'text-ink-soft'
                         }`}>
                           {event.description ?? event.status.replace(/_/g, ' ')}
                         </p>
-                        <p className="text-xs text-[#9CA39C] mt-0.5 font-medium">
+                        <p className="text-xs text-ink-muted mt-0.5 font-medium">
                           {event.location && <span>{event.location} · </span>}
                           {fmtDate(event.timestamp, true)}
                         </p>
@@ -515,7 +515,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 </div>
               ) : (
                 <div className="text-center py-6">
-                  <p className="text-sm text-[#9CA39C] font-medium">
+                  <p className="text-sm text-ink-muted font-medium">
                     No tracking updates yet — check back after pickup is scheduled.
                   </p>
                 </div>
@@ -523,14 +523,14 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
             </div>
 
             {/* ── WhatsApp CTA ── */}
-            <div className="bg-[#EAF5EB] rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="bg-brand-light rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 bg-[#25D366] rounded-xl flex items-center justify-center shrink-0">
                   <MessageSquare size={16} className="text-white" strokeWidth={2} />
                 </div>
                 <div>
-                  <p className="font-bold text-[#171A17] text-sm">Get updates on WhatsApp</p>
-                  <p className="text-xs text-[#565C56] mt-0.5 font-medium">
+                  <p className="font-bold text-ink text-sm">Get updates on WhatsApp</p>
+                  <p className="text-xs text-ink-soft mt-0.5 font-medium">
                     Message us your booking number for instant status updates.
                   </p>
                 </div>

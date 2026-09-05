@@ -125,6 +125,13 @@
   --glass-brand-bg:     rgb(234 245 235 / 0.72);
   --glass-brand-border: rgb(44 110 53 / 0.14);
 
+  /* Deep surface — the near-black-green ground used behind dark hero panels,
+     the footer, and auth screens. Four near-identical literals (#171A17,
+     #0A1D0D, #0F2B13, #060E07) were doing this job independently; this is
+     the one token new dark sections should read instead of adding a fifth. */
+  --ink-deep:        #0F2B13;
+  --ink-deep-2:       #0A1D0D;  /* subtle gradient partner for --ink-deep */
+
   --background: #ffffff;
   --foreground: #171a17;
 }
@@ -342,6 +349,39 @@ h1, h2, h3, h4, h5, h6 {
 
 @media (min-width: 640px) {
   .page-container { padding-left: 2rem; padding-right: 2rem; }
+}
+
+/* ── Heading scale & section rhythm ──────────────────────────────────────── */
+/* One scale for the "big page-level statement" heading and one for the
+   "section within a page" heading, so a new page reaches for a class instead
+   of picking another one-off text-4xl/5xl/6xl combination. Existing pages
+   used at least 5 different hero sizings before this; new/touched pages
+   should converge here. */
+.h1-hero {
+  font-size: 2.25rem;    /* text-4xl */
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+@media (min-width: 640px)  { .h1-hero { font-size: 3rem; } }      /* sm:text-5xl */
+@media (min-width: 1024px) { .h1-hero { font-size: 3.75rem; } }   /* lg:text-6xl */
+
+.h2-section {
+  font-size: 1.875rem;   /* text-3xl */
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+@media (min-width: 640px) { .h2-section { font-size: 2.25rem; } } /* sm:text-4xl */
+
+/* Section vertical rhythm — one pair of values instead of py-12/16/20/24/28
+   scattered per page. Use `.section` for a standard content section,
+   `.section-hero` for the page's opening hero block. */
+.section      { padding-top: 4rem;    padding-bottom: 4rem; }     /* py-16 */
+.section-hero { padding-top: 4rem;    padding-bottom: 5rem; }     /* pt-16 pb-20 */
+@media (min-width: 1024px) {
+  .section      { padding-top: 5rem;  padding-bottom: 5rem; }     /* lg:py-20 */
+  .section-hero { padding-top: 6rem;  padding-bottom: 8rem; }     /* lg:pt-24 lg:pb-32 */
 }
 
 /* ── Focus ───────────────────────────────────────────────────────────────── */

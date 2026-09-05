@@ -3,8 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { User, Mail, Phone, Save, RefreshCw, AlertCircle, CheckCircle, Lock, Eye, EyeOff } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
+import { staggerContainer, staggerItem } from '@/lib/motion';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -135,7 +137,7 @@ export default function ProfilePage() {
   if (loading || fetching) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-canvas">
-        <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
+        <RefreshCw size={28} className="text-brand animate-spin" />
       </div>
     );
   }
@@ -144,9 +146,14 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-dvh py-12 px-4">
-      <div className="max-w-2xl mx-auto">
+      <motion.div
+        className="max-w-2xl mx-auto"
+        variants={staggerContainer}
+        initial="hidden"
+        animate="show"
+      >
         {/* Header card */}
-        <div className="bg-[#2C6E35] rounded-2xl p-6 text-white mb-6 flex items-center space-x-5">
+        <motion.div variants={staggerItem} className="bg-brand rounded-2xl p-6 text-white mb-6 flex items-center space-x-5">
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-3xl font-bold flex-shrink-0">
             {(profile?.full_name ?? profile?.email ?? 'U')[0].toUpperCase()}
           </div>
@@ -160,12 +167,12 @@ export default function ProfilePage() {
               <span className="text-xs text-white/50">Member since {memberSince}</span>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Profile form */}
-        <div className="card rounded-xl p-6 mb-5">
-          <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center space-x-2">
-            <User size={18} className="text-[#2C6E35]" />
+        <motion.div variants={staggerItem} className="card rounded-xl p-6 mb-5">
+          <h2 className="text-lg font-bold text-ink mb-5 flex items-center space-x-2">
+            <User size={18} className="text-brand" />
             <span>Personal Information</span>
           </h2>
           <form onSubmit={handleProfileSave} className="space-y-4">
@@ -173,13 +180,13 @@ export default function ProfilePage() {
               <p className="block text-sm font-medium text-ink mb-1.5">Email address</p>
               <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 bg-[#F8FAF8]">
                 <Mail size={16} className="text-gray-400 mr-3 flex-shrink-0" />
-                <span className="text-sm text-gray-500">{profile?.email}</span>
+                <span className="text-sm text-ink-soft">{profile?.email}</span>
                 <span className="ml-auto text-xs text-gray-400 bg-gray-200 rounded-full px-2 py-0.5">Cannot change</span>
               </div>
             </div>
             <div>
               <label htmlFor="profile-fullname" className="block text-sm font-medium text-ink mb-1.5">Full name</label>
-              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-brand/30 focus-within:border-brand transition-all">
                 <User size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input
                   id="profile-fullname"
@@ -187,13 +194,13 @@ export default function ProfilePage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Your full name"
-                  className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900"
+                  className="flex-1 text-sm bg-transparent focus:outline-none text-ink"
                 />
               </div>
             </div>
             <div>
               <label htmlFor="profile-phone" className="block text-sm font-medium text-ink mb-1.5">Phone number</label>
-              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-brand/30 focus-within:border-brand transition-all">
                 <Phone size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input
                   id="profile-phone"
@@ -201,7 +208,7 @@ export default function ProfilePage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+91 98765 43210"
-                  className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900"
+                  className="flex-1 text-sm bg-transparent focus:outline-none text-ink"
                 />
               </div>
             </div>
@@ -220,29 +227,29 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={savingProfile}
-              className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-3 rounded-xl font-semibold text-sm transition-colors disabled:opacity-60 flex items-center justify-center space-x-2"
+              className="w-full btn-primary disabled:opacity-60"
             >
               {savingProfile ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
               <span>{savingProfile ? 'Saving…' : 'Save Changes'}</span>
             </button>
           </form>
-        </div>
+        </motion.div>
 
         {/* Password form */}
-        <div className="card rounded-xl p-6 mb-5">
-          <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center space-x-2">
-            <Lock size={18} className="text-[#2C6E35]" />
+        <motion.div variants={staggerItem} className="card rounded-xl p-6 mb-5">
+          <h2 className="text-lg font-bold text-ink mb-5 flex items-center space-x-2">
+            <Lock size={18} className="text-brand" />
             <span>Change Password</span>
           </h2>
           <form onSubmit={handlePasswordChange} className="space-y-4">
             <div>
               <label htmlFor="profile-current-pw" className="block text-sm font-medium text-ink mb-1.5">Current password</label>
-              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-brand/30 focus-within:border-brand transition-all">
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input id="profile-current-pw" type={showCurrent ? 'text' : 'password'} value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Current password"
-                  className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900" />
+                  className="flex-1 text-sm bg-transparent focus:outline-none text-ink" />
                 <button type="button" onClick={() => setShowCurrent(!showCurrent)} aria-label={showCurrent ? 'Hide current password' : 'Show current password'} aria-pressed={showCurrent} className="text-gray-400 hover:text-gray-600">
                   {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -250,12 +257,12 @@ export default function ProfilePage() {
             </div>
             <div>
               <label htmlFor="profile-new-pw" className="block text-sm font-medium text-ink mb-1.5">New password</label>
-              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 focus-within:border-[#2C6E35] transition-all">
+              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-brand/30 focus-within:border-brand transition-all">
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input id="profile-new-pw" type={showNew ? 'text' : 'password'} value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min 6 characters"
-                  className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900" />
+                  className="flex-1 text-sm bg-transparent focus:outline-none text-ink" />
                 <button type="button" onClick={() => setShowNew(!showNew)} aria-label={showNew ? 'Hide new password' : 'Show new password'} aria-pressed={showNew} className="text-gray-400 hover:text-gray-600">
                   {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -263,13 +270,13 @@ export default function ProfilePage() {
             </div>
             <div>
               <label htmlFor="profile-confirm-pw" className="block text-sm font-medium text-ink mb-1.5">Confirm new password</label>
-              <div className={`flex items-center border rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#2C6E35]/30 transition-all ${
-                confirmPassword && confirmPassword !== newPassword ? 'border-red-300 bg-red-50/30' : 'border-[#E5E8E5] focus-within:border-[#2C6E35]'}`}>
+              <div className={`flex items-center border rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-brand/30 transition-all ${
+                confirmPassword && confirmPassword !== newPassword ? 'border-red-300 bg-red-50/30' : 'border-[#E5E8E5] focus-within:border-brand'}`}>
                 <Lock size={16} className="text-gray-400 mr-3 flex-shrink-0" />
                 <input id="profile-confirm-pw" type="password" value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Repeat new password"
-                  className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900" />
+                  className="flex-1 text-sm bg-transparent focus:outline-none text-ink" />
                 {confirmPassword && newPassword && (
                   confirmPassword === newPassword
                     ? <CheckCircle size={16} className="text-green-500" />
@@ -293,11 +300,11 @@ export default function ProfilePage() {
               <span>{savingPwd ? 'Updating…' : 'Update Password'}</span>
             </button>
           </form>
-        </div>
+        </motion.div>
 
         {/* Account info card */}
-        <div className="card rounded-xl p-6">
-          <h2 className="text-base font-bold text-gray-900 mb-4">Account Details</h2>
+        <motion.div variants={staggerItem} className="card rounded-xl p-6">
+          <h2 className="text-base font-bold text-ink mb-4">Account Details</h2>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <div className="text-gray-400 text-xs mb-0.5">Account ID</div>
@@ -318,8 +325,8 @@ export default function ProfilePage() {
               <div className="font-medium text-gray-700">{memberSince}</div>
             </div>
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
 
       {/* Floating WhatsApp */}
       <a href="https://wa.me/919600879666" target="_blank" rel="noopener noreferrer"

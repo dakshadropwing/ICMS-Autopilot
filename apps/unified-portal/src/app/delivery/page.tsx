@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import {
   CheckCircle2,
   LogOut,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { fieldApi, FieldSummary, RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
+import { fadeUp } from '@/lib/motion';
 import RunSheetSection from './components/RunSheetSection';
 import PodSheet from './components/PodSheet';
 import ExceptionSheet from './components/ExceptionSheet';
@@ -66,7 +68,7 @@ function Toast({
       <div
         className={`pointer-events-auto flex items-start gap-2.5 max-w-md w-full px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold ${
           tone === 'ok'
-            ? 'bg-[#2C6E35] text-white border-[#245C2C]'
+            ? 'bg-brand text-white border-[#245C2C]'
             : 'bg-red-600 text-white border-red-700'
         }`}
       >
@@ -240,13 +242,18 @@ export default function DeliveryPortalPage() {
       </header>
 
       {/* Body */}
-      <main className="max-w-md mx-auto px-3 pt-4">
+      <motion.main
+        variants={fadeUp}
+        initial="hidden"
+        animate="show"
+        className="max-w-md mx-auto px-3 pt-4"
+      >
         {loadError ? (
           <div className="bg-white rounded-3xl border border-red-200 p-6 text-center">
             <p className="text-sm font-bold text-red-700">{loadError}</p>
             <button
               onClick={refresh}
-              className="mt-4 px-5 py-2.5 rounded-xl bg-[#171A17] text-white text-xs font-bold hover:bg-black transition-colors"
+              className="mt-4 px-5 py-2.5 rounded-xl bg-[var(--ink-deep)] text-white text-xs font-bold hover:bg-black transition-colors"
             >
               Try again
             </button>
@@ -272,7 +279,7 @@ export default function DeliveryPortalPage() {
             onCash={(job) => setSheet({ kind: 'cash', job })}
           />
         )}
-      </main>
+      </motion.main>
 
       {/* Bottom tab bar */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">

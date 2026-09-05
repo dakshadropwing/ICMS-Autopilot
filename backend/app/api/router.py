@@ -4,13 +4,14 @@ from app.api import payments, documents, support, kyc, coupons, notifications, s
 from app.api import fulfilment
 from app.api import field
 from app.api import crm
-from app.api import superadmin
 from app.api import carriers
 from app.api import wallet
 from app.api import incentives
 from app.api import tenant
 from app.api import cms
 from app.api import media
+from app.api import rbac
+from app.api import live_support
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -34,9 +35,12 @@ api_router.include_router(fulfilment.router)
 api_router.include_router(fulfilment.cash_router)
 # Field executive run sheet (delivery executive portal).
 api_router.include_router(field.router)
-# CRM & Multi-Tenant Superadmin platform modules
+# CRM (multi-tenant relationship management)
+# NOTE: tenant/plan/billing CRUD and the super-admin console's API moved out
+# to the separate superadmin-backend service + database — see
+# app/api/internal.py for the narrow seam this app still exposes to it, and
+# superadmin-backend/README.md for the split.
 api_router.include_router(crm.router)
-api_router.include_router(superadmin.router)
 # Universal Carrier Layer
 api_router.include_router(carriers.router)
 # Customer Wallet & Staff Incentives
@@ -44,3 +48,7 @@ api_router.include_router(wallet.router)
 api_router.include_router(incentives.router)
 # Global search
 api_router.include_router(search.router)
+# RBAC — roles & permissions management
+api_router.include_router(rbac.router)
+# Live support — real-time customer/agent chat (REST + WebSocket)
+api_router.include_router(live_support.router)

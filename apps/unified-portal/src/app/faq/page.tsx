@@ -139,6 +139,7 @@ export default function FAQPage() {
             src="/images/contact_support_team.jpg"
             alt="Customer Support"
             fill
+            sizes="100vw"
             className="object-cover object-center opacity-[0.05] grayscale"
             priority
           />
@@ -148,33 +149,33 @@ export default function FAQPage() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10 text-center">
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
             <motion.div variants={staggerItem} className="inline-flex items-center gap-2 bg-white border border-gray-100 shadow-sm px-4 py-2 rounded-full mb-6">
-              <HelpCircle size={16} className="text-[#2C6E35]" />
-              <span className="text-[10px] font-bold text-[#565C56] uppercase tracking-wide">Help Centre</span>
+              <HelpCircle size={16} className="text-brand" />
+              <span className="text-[10px] font-bold text-ink-soft uppercase tracking-wide">Help Centre</span>
             </motion.div>
-            <motion.h1 variants={staggerItem} className="text-4xl md:text-6xl font-bold text-[#171A17] tracking-wide leading-tight mb-6">
-              Frequently Asked <span className="text-[#2C6E35]">Questions</span>
+            <motion.h1 variants={staggerItem} className="h1-hero text-ink mb-6">
+              Frequently Asked <span className="text-brand">Questions</span>
             </motion.h1>
-            <motion.p variants={staggerItem} className="text-[#565C56] text-lg font-medium max-w-2xl mx-auto mb-10">
+            <motion.p variants={staggerItem} className="text-ink-soft text-lg font-medium max-w-2xl mx-auto mb-10">
               Everything you need to know about shipping internationally, customs, packaging, and pricing with UniEx.
             </motion.p>
             
             {/* Search */}
             <motion.div variants={staggerItem} className="max-w-xl mx-auto relative group">
-              <div className="absolute -inset-1 bg-gradient-to-r from-[#2C6E35]/20 to-[#1A4A22]/20 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
+              <div className="absolute -inset-1 bg-gradient-to-r from-brand/20 to-brand-dark/20 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
               <div className="relative">
                 <input
                   type="text"
                   value={searchQ}
                   onChange={(e) => { setSearchQ(e.target.value); setVisibleCount(6); setOpenIdx(null); }}
                   placeholder="Search for an answer..."
-                  className="w-full bg-white border-2 border-gray-100 text-gray-900 rounded-xl pl-6 pr-12 py-4 text-base font-medium focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] shadow-lg transition-all placeholder-gray-400"
+                  className="w-full bg-white border-2 border-gray-100 text-ink rounded-xl pl-6 pr-12 py-4 text-base font-medium focus:outline-none focus:ring-4 focus:ring-brand-light focus:border-brand shadow-lg transition-all placeholder-gray-400"
                 />
                 {searchQ ? (
-                  <button onClick={() => { setSearchQ(''); setVisibleCount(6); setOpenIdx(null); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-full text-gray-500 transition-colors">
+                  <button onClick={() => { setSearchQ(''); setVisibleCount(6); setOpenIdx(null); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-full text-ink-soft transition-colors">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 ) : (
-                  <div className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400">
+                  <div className="absolute right-5 top-1/2 -translate-y-1/2 text-ink-muted">
                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                   </div>
                 )}
@@ -193,8 +194,8 @@ export default function FAQPage() {
               onClick={() => { setActiveCategory(cat); setOpenIdx(null); setVisibleCount(6); }}
               className={`px-5 py-2.5 rounded-full text-[11px] font-bold uppercase tracking-wide transition-all ${
                 activeCategory === cat
-                  ? 'bg-[#171A17] text-white shadow-md'
-                  : 'bg-gray-50 text-[#565C56] border border-transparent hover:border-gray-200 hover:bg-gray-100'
+                  ? 'bg-[var(--ink-deep)] text-white shadow-md'
+                  : 'bg-gray-50 text-ink-soft border border-transparent hover:border-gray-200 hover:bg-gray-100'
               }`}
             >
               {cat}
@@ -204,7 +205,7 @@ export default function FAQPage() {
 
         {/* Results count */}
         {searchQ && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm font-bold text-gray-400 uppercase tracking-wide text-center mb-6">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm font-bold text-ink-muted uppercase tracking-wide text-center mb-6">
             Found {filtered.length} matching result{filtered.length !== 1 ? 's' : ''}
           </motion.p>
         )}
@@ -213,8 +214,8 @@ export default function FAQPage() {
         {filtered.length === 0 ? (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center py-20 bg-[#F9FBF9] rounded-3xl border border-gray-100">
             <HelpCircle size={48} className="text-gray-300 mx-auto mb-4" strokeWidth={1.5} />
-            <p className="text-xl font-bold text-[#171A17] tracking-wide mb-2">No answers found</p>
-            <p className="text-sm text-[#565C56] font-medium">Try adjusting your search term or select a different category.</p>
+            <p className="text-xl font-bold text-ink tracking-wide mb-2">No answers found</p>
+            <p className="text-sm text-ink-soft font-medium">Try adjusting your search term or select a different category.</p>
           </motion.div>
         ) : (
           <motion.div variants={fastStagger} initial="hidden" animate="show" className="space-y-4">
@@ -222,16 +223,16 @@ export default function FAQPage() {
               const globalIdx = FAQS.indexOf(faq);
               const isOpen = openIdx === globalIdx;
               return (
-                <motion.div key={globalIdx} variants={staggerItem} className={`bg-white rounded-2xl border transition-all duration-300 ${isOpen ? 'border-[#2C6E35] shadow-lg shadow-green-900/5' : 'border-gray-100 shadow-sm hover:border-gray-300 hover:shadow-md'}`}>
+                <motion.div key={globalIdx} variants={staggerItem} className={`bg-white rounded-2xl border transition-all duration-300 ${isOpen ? 'border-brand shadow-lg shadow-green-900/5' : 'border-gray-100 shadow-sm hover:border-gray-300 hover:shadow-md'}`}>
                   <button
                     onClick={() => setOpenIdx(isOpen ? null : globalIdx)}
                     className="w-full flex items-center justify-between p-6 text-left focus:outline-none rounded-2xl"
                   >
-                    <span className={`font-bold text-base pr-4 transition-colors ${isOpen ? 'text-[#171A17]' : 'text-gray-800'}`}>{faq.q}</span>
-                    <motion.div animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.3 }} className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${isOpen ? 'bg-[#EAF5EB]' : 'bg-gray-50 group-hover:bg-gray-100'}`}>
+                    <span className="font-bold text-base pr-4 transition-colors text-ink">{faq.q}</span>
+                    <motion.div animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.3 }} className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${isOpen ? 'bg-brand-light' : 'bg-gray-50 group-hover:bg-gray-100'}`}>
                       <ChevronDown
                         size={16}
-                        className={isOpen ? 'text-[#2C6E35]' : 'text-gray-400'}
+                        className={isOpen ? 'text-brand' : 'text-ink-muted'}
                         strokeWidth={3}
                       />
                     </motion.div>
@@ -243,7 +244,7 @@ export default function FAQPage() {
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.3, ease: "easeInOut" }}
-                        className="px-6 pb-6 text-sm text-[#565C56] font-medium leading-relaxed"
+                        className="px-6 pb-6 text-sm text-ink-soft font-medium leading-relaxed"
                       >
                         <div className="pt-4 border-t border-gray-100">{faq.a}</div>
                       </motion.div>
@@ -260,7 +261,7 @@ export default function FAQPage() {
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="flex justify-center mt-10">
             <button
               onClick={() => setVisibleCount(prev => prev + itemsPerPage)}
-              className="px-8 py-3.5 rounded-full text-sm font-bold bg-white border-2 border-gray-100 shadow-sm text-gray-600 hover:text-[#171A17] hover:border-[#2C6E35] transition-all hover:shadow-md"
+              className="px-8 py-3.5 rounded-full text-sm font-bold bg-white border-2 border-gray-100 shadow-sm text-ink-soft hover:text-ink hover:border-brand transition-all hover:shadow-md"
             >
               Load More FAQs
             </button>
@@ -268,13 +269,13 @@ export default function FAQPage() {
         )}
 
         {/* Still have questions CTA */}
-        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mt-16 bg-[#171A17] rounded-[2rem] p-10 sm:p-12 text-center relative overflow-hidden shadow-2xl">
-          <div className="absolute right-0 top-0 w-64 h-64 bg-[#2C6E35]/20 blur-[80px] rounded-full pointer-events-none" />
-          <div className="absolute left-0 bottom-0 w-64 h-64 bg-[#1A4A22]/20 blur-[80px] rounded-full pointer-events-none" />
-          
+        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mt-16 bg-[var(--ink-deep)] rounded-[2rem] p-10 sm:p-12 text-center relative overflow-hidden shadow-2xl">
+          <div className="absolute right-0 top-0 w-64 h-64 bg-brand/20 blur-[80px] rounded-full pointer-events-none" />
+          <div className="absolute left-0 bottom-0 w-64 h-64 bg-brand-dark/20 blur-[80px] rounded-full pointer-events-none" />
+
           <div className="relative z-10">
-            <h2 className="text-3xl font-bold text-white mb-3 tracking-wide">Still need help?</h2>
-            <p className="text-gray-400 text-base font-medium mb-10 max-w-md mx-auto">Our logistics experts are available Monday to Saturday, 9am to 7pm IST to assist you.</p>
+            <h2 className="h2-section text-white mb-3">Still need help?</h2>
+            <p className="text-ink-muted text-base font-medium mb-10 max-w-md mx-auto">Our logistics experts are available Monday to Saturday, 9am to 7pm IST to assist you.</p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <a
                 href="https://wa.me/919600879666?text=Hi UniEx, I need help with my shipment"

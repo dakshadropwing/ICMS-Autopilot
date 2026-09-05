@@ -297,10 +297,15 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (loading) return;
     if (!isLoggedIn) { router.replace('/login'); return; }
-    if (user && user.role !== 'superadmin') { router.replace('/'); return; }
+    if (user && user.role !== 'superadmin') { return; }
     const imp = localStorage.getItem('icms_impersonating_tenant');
     if (imp) setImpersonatingTenant(imp);
   }, [loading, isLoggedIn, user, router]);
+
+  const handleAccessDeniedLogout = useCallback(() => {
+    logout();
+    router.replace('/login');
+  }, [logout, router]);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
@@ -325,7 +330,29 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     window.location.href = '/';
   }, []);
 
-  if (loading || !isLoggedIn || user?.role !== 'superadmin') {
+  if (!loading && isLoggedIn && user && user.role !== 'superadmin') {
+    return (
+      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center', maxWidth: 360, padding: '0 24px' }}>
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, background: 'var(--error-bg)',
+            border: '1px solid var(--error-border)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <ShieldAlert size={22} style={{ color: 'var(--error-text)' }} />
+          </div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>Access Denied</div>
+          <div style={{ fontSize: 13, color: 'var(--text-3)' }}>
+            You don&apos;t have permission to access the Super Admin panel.
+          </div>
+          <button onClick={handleAccessDeniedLogout} className="btn btn-primary" style={{ marginTop: 4 }}>
+            <LogOut size={13} />Log Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading || !isLoggedIn || !user) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
         <Loader2 size={20} className="animate-spin" style={{ color: 'var(--text-3)' }} />

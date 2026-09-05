@@ -1,0 +1,27 @@
+# Pinned to match the monolith's verified-working versions (Python 3.12/3.13)
+# so the shared JWT lib / FastAPI behavior stays byte-for-byte compatible.
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+starlette==1.6.0
+
+sqlalchemy==2.0.52
+alembic==1.19.1
+psycopg2-binary==2.9.12
+
+pydantic[email]==2.13.4
+pydantic-settings==2.15.0
+email-validator==2.3.0
+
+# JWT verification only -- this service never mints tokens.
+python-jose[cryptography]==3.5.0
+
+# Outbound calls to the monolith's internal API.
+httpx==0.28.1
+
+slowapi==0.1.10
+limits==5.8.0
+
+python-dotenv==1.0.1
+
+# Testing
+pytest==9.0.1

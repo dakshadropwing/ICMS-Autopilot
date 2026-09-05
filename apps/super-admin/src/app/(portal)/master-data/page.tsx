@@ -81,7 +81,11 @@ export default function MasterDataPage() {
                     <td style={{ fontFamily: 'monospace', fontWeight: 600, textTransform: 'uppercase' }}>{item.category}</td>
                     <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{item.code}</td>
                     <td>{item.name}</td>
-                    <td style={{ textAlign: 'right' }}><span className="badge badge-success">Active</span></td>
+                    <td style={{ textAlign: 'right' }}>
+                      <span className={item.is_active ? 'badge badge-success' : 'badge badge-neutral'}>
+                        {item.is_active ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

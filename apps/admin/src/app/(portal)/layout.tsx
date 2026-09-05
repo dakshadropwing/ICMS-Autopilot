@@ -44,7 +44,7 @@ const FIELD_NAV_CATEGORIES = [
   {
     name: 'Support',
     items: [
-      { href: '/support', label: 'Support Desk' },
+      { href: '/live-support', label: 'Live Support' },
     ],
   },
 ];
@@ -107,7 +107,7 @@ const NAV_CATEGORIES = [
       { href: '/coupons',  label: 'Coupons' },
       { href: '/cms',      label: 'CMS' },
       { href: '/media',    label: 'Media Library' },
-      { href: '/support',  label: 'Support Desk' },
+      { href: '/live-support',  label: 'Live Support' },
       { href: '/settings', label: 'Settings' },
     ],
   },

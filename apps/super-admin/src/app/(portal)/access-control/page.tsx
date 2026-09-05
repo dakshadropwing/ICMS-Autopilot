@@ -17,6 +17,7 @@ export default function AccessControlPage() {
   const [inviteResult, setInviteResult] = useState<{ temp_password?: string; email: string } | null>(null);
   const [toggleTarget, setToggleTarget] = useState<OperatorOut | null>(null);
   const [toggling, setToggling] = useState(false);
+  const [inviteFormError, setInviteFormError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -33,7 +34,10 @@ export default function AccessControlPage() {
   const showNotice = (msg: string) => { setNotice(msg); setTimeout(() => setNotice(''), 6000); };
 
   const handleInvite = async () => {
-    if (!inviteEmail || !inviteName) { setError('Email and full name are required'); return; }
+    setInviteFormError('');
+    if (!inviteEmail || !inviteName) { setInviteFormError('Email and full name are required'); return; }
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(inviteEmail)) { setInviteFormError('Please enter a valid email address'); return; }
     setInviting(true); setError('');
     try {
       const res = await superadminApi.inviteOperator({ email: inviteEmail, full_name: inviteName });
@@ -87,27 +91,28 @@ export default function AccessControlPage() {
                 <button onClick={() => { setInviteModal(false); setInviteResult(null); }} className="btn btn-primary w-full justify-center">Done</button>
               </div>
             ) : (
-              <>
+              <form onSubmit={e => { e.preventDefault(); handleInvite(); }} className="space-y-4">
                 <div>
                   <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Full Name</label>
-                  <input className="input" type="text" value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Jane Smith" />
+                  <input className="input" type="text" required value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Jane Smith" />
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Email Address</label>
-                  <input className="input" type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="jane@company.com" />
+                  <input className="input" type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="jane@company.com" />
                 </div>
                 <div className="rounded-md px-3 py-2.5 text-xs" style={{ background: 'var(--info-bg)', border: '1px solid var(--info-border)', color: 'var(--info-text)' }}>
                   A temporary password will be generated. Share it through a secure channel.
                 </div>
+                {inviteFormError && <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{inviteFormError}</div>}
                 {error && <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{error}</div>}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                  <button onClick={() => { setInviteModal(false); setError(''); }} className="btn btn-secondary">Cancel</button>
-                  <button onClick={handleInvite} disabled={inviting} className="btn btn-primary">
+                  <button type="button" onClick={() => { setInviteModal(false); setError(''); setInviteFormError(''); }} className="btn btn-secondary">Cancel</button>
+                  <button type="submit" disabled={inviting} className="btn btn-primary">
                     {inviting && <Loader2 size={13} className="animate-spin" />}
                     {inviting ? 'Creating…' : 'Create Operator'}
                   </button>
                 </div>
-              </>
+              </form>
             )}
           </div>
         </div>

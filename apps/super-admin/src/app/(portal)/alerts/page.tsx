@@ -98,7 +98,7 @@ export default function AlertsPage() {
       />
 
       {/* Summary */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
         {[
           { label: 'Critical', count: critical.length, style: { background: 'var(--error-bg)', borderColor: 'var(--error-border)', color: 'var(--error-text)' } },
           { label: 'Warning',  count: warning.length,  style: { background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', color: 'var(--warning-text)' } },

@@ -1,5 +1,35 @@
+"""Superadmin business logic.
+
+Moved from the monolith (backend/app/services/superadmin_service.py) and
+adapted for this service's split architecture:
+
+  * No `User` model here. Every place that used to do `db.query(User)...` for
+    tenant users, operators, or KYC now calls out to the monolith's internal
+    API via `app.services.monolith_client` instead. Search this file for
+    `monolith_client.` to see every call-out.
+  * The acting superadmin is no longer a loaded `User` ORM object -- it's the
+    raw JWT claims dict from `get_current_superadmin_claims`
+    (`{sub, role, email?, tenant_id?, exp, iat, jti}`). `_actor_fields()`
+    below extracts what AuditLog needs from it.
+  * Any tenant mutation that changes status/is_active/subscription_ends_at/
+    grace_period_days/plan_id fires a best-effort `tenant-sync` push to the
+    monolith afterwards (see `_notify_monolith_tenant_sync`).
+  * Dashboard stats and billing summary are wrapped in the in-process TTL
+    cache (`app.core.cache`) since they're read-heavy and don't need
+    sub-30s freshness.
+
+Functions that stay 100% local (no monolith call): dashboard (partially --
+see note below), tenant CRUD, plans, feature flags, global integrations,
+expiration scan, AI reminders, master data, subscription lifecycle, audit
+log listing, system health, tenant integration overrides.
+
+Functions that call out to the monolith: list/invite/update/deactivate
+tenant users, list/invite/update operators, list KYC / review KYC,
+impersonation. See app/services/monolith_client.py for the endpoint list.
+"""
 import datetime
 import json
+import logging
 import time
 try:
     import psutil
@@ -8,31 +38,144 @@ except ImportError:
 from typing import Optional, List, Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, or_
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 
-from app.models.tenant import Tenant, Plan, TenantSubscription, TenantFeature, GlobalIntegration, GlobalMasterData
-from app.models.user import User
-from app.models.shipment import Shipment
+from app.models.tenant import (
+    Tenant, Plan, TenantSubscription, TenantFeature, GlobalIntegration, GlobalMasterData,
+)
 from app.models.audit_log import AuditLog
 from app.schemas.superadmin import (
     TenantCreate, TenantUpdate, TenantStatusUpdate,
     PlanCreate, PlanUpdate, FeatureFlagUpdate,
     GlobalIntegrationUpdate, IntegrationTestRequest, IntegrationTestResponse,
     GlobalMasterDataCreate,
-    SuperAdminDashboardStats, SystemHealthResponse, ImpersonateResponse,
+    SuperAdminDashboardStats, SystemHealthResponse,
     ImpersonateExchangeResponse,
-    ExpiringTenantOut, AIReminderRequest, AIReminderResponse
+    ExpiringTenantOut, AIReminderRequest, AIReminderResponse,
 )
-from app.core.impersonation import create_exchange_code
-from app.core.security import get_password_hash, create_access_token
+from app.services import monolith_client
+from app.core.cache import dashboard_cache, billing_cache
+
+logger = logging.getLogger("superadmin.service")
+
+
+# ─── Actor helpers (claims dict, not a loaded User row) ─────────────────────
+
+def _actor_fields(claims: Optional[dict]):
+    """Extract (actor_id, actor_email, actor_role) from JWT claims for
+    AuditLog. `claims` may be None for system-initiated actions."""
+    if not claims:
+        return None, None, None
+    sub = claims.get("sub")
+    try:
+        actor_id = int(sub) if sub is not None else None
+    except (TypeError, ValueError):
+        actor_id = None
+    return actor_id, claims.get("email"), claims.get("role")
+
+
+def _log_audit(db: Session, action: str, actor: Optional[dict], tenant_id: Optional[int] = None,
+               entity_type: Optional[str] = None, entity_id: Optional[Any] = None,
+               old_val: Optional[str] = None, new_val: Optional[str] = None,
+               reason: Optional[str] = None) -> None:
+    """Write an audit log entry to this service's OWN local AuditLog table.
+    Caller is responsible for db.commit()."""
+    actor_id, actor_email, actor_role = _actor_fields(actor)
+    entry = AuditLog(
+        tenant_id=tenant_id,
+        actor_id=actor_id,
+        actor_email=actor_email,
+        actor_role=actor_role,
+        action=action,
+        entity_type=entity_type,
+        entity_id=str(entity_id) if entity_id is not None else None,
+        old_value=old_val,
+        new_value=new_val,
+        reason=reason,
+    )
+    db.add(entry)
+
+
+def _notify_monolith_tenant_sync(tenant: Tenant) -> None:
+    """Best-effort push of the tenant's current lifecycle fields to the
+    monolith so its hot-path gating (login/request checks) isn't reading
+    stale data out of its own cache/replica.
+
+    Deliberately swallows all errors -- a monolith hiccup must never block a
+    tenant admin operation. If this call fails the monolith's cache goes
+    stale until the next successful mutation; a periodic reconciliation job
+    would close this gap but is out of scope for this pass.
+    """
+    try:
+        monolith_client.sync_tenant_status({
+            "tenant_id": tenant.id,
+            "status": tenant.status,
+            "is_active": tenant.is_active,
+            "subscription_ends_at": (
+                tenant.subscription_ends_at.isoformat() if tenant.subscription_ends_at else None
+            ),
+            "grace_period_days": tenant.grace_period_days,
+            "plan_id": tenant.plan_id,
+        })
+    except Exception as exc:  # noqa: BLE001 -- best-effort, never propagate
+        logger.warning("tenant-sync push failed for tenant_id=%s: %s", tenant.id, exc)
+
+
+def _check_db_health(db: Session) -> str:
+    """Shared DB connectivity check. Returns 'Connected' or 'Error: <msg>'."""
+    try:
+        db.execute(func.now())
+        return "Connected"
+    except Exception as e:
+        return f"Error: {e}"
+
+
+def _get_tenant_growth(db: Session, now: datetime.datetime) -> List[Dict[str, Any]]:
+    """Real per-month new-tenant signup counts for the last 6 calendar months (oldest first)."""
+    month_names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    periods = []
+    y, m = now.year, now.month
+    for _ in range(6):
+        periods.append((y, m))
+        m -= 1
+        if m == 0:
+            m = 12
+            y -= 1
+    periods.reverse()
+
+    earliest_year, earliest_month = periods[0]
+    range_start = datetime.datetime(earliest_year, earliest_month, 1)
+
+    rows = (
+        db.query(
+            func.extract("year", Tenant.created_at).label("yr"),
+            func.extract("month", Tenant.created_at).label("mo"),
+            func.count(Tenant.id).label("cnt"),
+        )
+        .filter(Tenant.created_at >= range_start)
+        .group_by("yr", "mo")
+        .all()
+    )
+    counts = {(int(r.yr), int(r.mo)): int(r.cnt) for r in rows}
+
+    return [
+        {"month": month_names[mo - 1], "tenants": counts.get((yr, mo), 0)}
+        for yr, mo in periods
+    ]
 
 
 def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
-    now = datetime.datetime.utcnow()
-    today_start = datetime.datetime(now.year, now.month, now.day)
-    month_start = datetime.datetime(now.year, now.month, 1)
+    """Wrapped in a 30s TTL cache -- this is a read-heavy, low-freshness-need
+    endpoint (dashboard widgets don't need sub-30s accuracy)."""
+    cached = dashboard_cache.get("dashboard_stats")
+    if cached is not None:
+        return cached
 
-    # 1. Single-query Tenant status distribution
+    now = datetime.datetime.utcnow()
+
+    # 1. Single-query Tenant status distribution (local -- Tenant lives here)
     tenant_status_counts = dict(
         db.query(Tenant.status, func.count(Tenant.id))
         .group_by(Tenant.status)
@@ -44,23 +187,18 @@ def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
     suspended_tenants = tenant_status_counts.get("suspended", 0)
     expired_tenants = tenant_status_counts.get("expired", 0)
 
-    # 2. Single-query User distribution
-    user_role_counts = dict(
-        db.query(User.role, func.count(User.id))
-        .group_by(User.role)
-        .all()
-    )
-    total_users = sum(user_role_counts.values())
-    total_customers = user_role_counts.get("customer", 0)
+    # User/Shipment tables live in the monolith's database. Fetch the
+    # platform-wide aggregate via the monolith's internal stats endpoint.
+    global_stats = monolith_client.get_global_stats()
+    total_users = global_stats.get("total_users", 0)
+    total_customers = global_stats.get("total_customers", 0)
+    total_shipments = global_stats.get("total_shipments", 0)
+    today_shipments = 0
+    monthly_shipments = 0
+    platform_rev = 0.0
 
-    # 3. Aggregated Shipment metrics & revenue in single query
-    total_shipments = db.query(func.count(Shipment.id)).scalar() or 0
-    today_shipments = db.query(func.count(Shipment.id)).filter(Shipment.created_at >= today_start).scalar() or 0
-    monthly_shipments = db.query(func.count(Shipment.id)).filter(Shipment.created_at >= month_start).scalar() or 0
-    platform_rev = db.query(func.sum(Shipment.total_price)).filter(Shipment.payment_status == "paid").scalar() or 0.0
     active_integrations = db.query(func.count(GlobalIntegration.id)).filter(GlobalIntegration.is_enabled == True).scalar() or 0
 
-    # 4. Expiring tenants (within 7 days or already expired) with plan joined
     from sqlalchemy.orm import joinedload
     expiring_soon_threshold = now + datetime.timedelta(days=7)
     expiring_rows = (
@@ -93,42 +231,25 @@ def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
             reminder_sent_at=t.reminder_sent_at,
         ))
 
-    # Tenant growth metric
-    tenant_growth = [
-        {"month": "Jul", "tenants": max(1, int(total_tenants * 0.5))},
-        {"month": "Aug", "tenants": total_tenants},
-    ]
+    tenant_growth = _get_tenant_growth(db, now)
 
-    # 5. Usage by tenant (Bulk grouped aggregations — replaces N+1 loops)
     top_tenants = db.query(Tenant).limit(10).all()
-    top_tenant_ids = [t.id for t in top_tenants]
-
-    shipment_counts_by_tenant = dict(
-        db.query(Shipment.tenant_id, func.count(Shipment.id))
-        .filter(Shipment.tenant_id.in_(top_tenant_ids))
-        .group_by(Shipment.tenant_id)
-        .all()
-    ) if top_tenant_ids else {}
-
-    user_counts_by_tenant = dict(
-        db.query(User.tenant_id, func.count(User.id))
-        .filter(User.tenant_id.in_(top_tenant_ids))
-        .group_by(User.tenant_id)
-        .all()
-    ) if top_tenant_ids else {}
-
+    # One batched call for all tenant ids on this page -- never one call per tenant.
+    tenant_stats_map: Dict[str, dict] = {}
+    if top_tenants:
+        tenant_stats_map = monolith_client.get_tenant_stats_batch([t.id for t in top_tenants]) or {}
     usage_by_tenant = [
         {
             "tenant_id": t.id,
             "company_name": t.company_name,
             "status": t.status,
-            "shipments": shipment_counts_by_tenant.get(t.id, 0),
-            "users": user_counts_by_tenant.get(t.id, 0),
+            "shipments": tenant_stats_map.get(str(t.id), {}).get("shipments_count", 0),
+            "users": tenant_stats_map.get(str(t.id), {}).get("users_count", 0),
         }
         for t in top_tenants
     ]
 
-    return SuperAdminDashboardStats(
+    result = SuperAdminDashboardStats(
         total_tenants=total_tenants,
         active_tenants=active_tenants,
         trial_tenants=trial_tenants,
@@ -142,71 +263,93 @@ def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
         monthly_shipments=monthly_shipments,
         platform_revenue_inr=round(float(platform_rev), 2),
         active_integrations=active_integrations,
-        system_health_status="Healthy",
+        system_health_status="Healthy" if _check_db_health(db) == "Connected" else "Degraded",
         tenant_growth=tenant_growth,
         usage_by_tenant=usage_by_tenant,
         expiring_tenants=expiring_list,
     )
+    dashboard_cache.set("dashboard_stats", result, ttl_seconds=30)
+    return result
 
 
 # --- Tenants ---
+def _tenant_to_dict(
+    t: Tenant, db: Session, now: Optional[datetime.datetime] = None,
+    stats: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Row-to-dict helper shared by list_tenants and get_tenant.
+
+    `stats` (if provided) is this tenant's entry from a batched
+    monolith_client.get_tenant_stats_batch() call -- callers collect all
+    tenant ids on the page and make ONE call rather than one per tenant.
+    Missing/absent stats default counts to 0.
+    """
+    now = now or datetime.datetime.utcnow()
+    stats = stats or {}
+
+    days_rem = None
+    if t.subscription_ends_at:
+        days_rem = (t.subscription_ends_at - now).days
+
+    return {
+        "id": t.id,
+        "company_name": t.company_name,
+        "slug": t.slug,
+        "legal_name": t.legal_name,
+        "email": t.email,
+        "phone": t.phone,
+        "address": t.address,
+        "city": t.city,
+        "state": t.state,
+        "country": t.country,
+        "gst_number": t.gst_number,
+        "status": t.status,
+        "is_active": t.is_active,
+        "plan_id": t.plan_id,
+        "plan_name": t.plan.name if t.plan else "None",
+        "created_at": t.created_at,
+        "activation_date": t.activation_date,
+        "subscription_ends_at": t.subscription_ends_at,
+        "last_payment_date": t.last_payment_date,
+        "is_expired": (t.status == "expired" or (days_rem is not None and days_rem < 0)),
+        "days_until_expiration": days_rem,
+        "users_count": stats.get("users_count", 0),
+        "shipments_count": stats.get("shipments_count", 0),
+        "customers_count": stats.get("customers_count", 0),
+    }
+
+
 def list_tenants(db: Session, status_filter: Optional[str] = None) -> List[Dict[str, Any]]:
     q = db.query(Tenant)
     if status_filter:
         q = q.filter(Tenant.status == status_filter)
     tenants = q.order_by(Tenant.id.asc()).all()
-    
+
     now = datetime.datetime.utcnow()
-    res = []
-    for t in tenants:
-        u_count = db.query(User).filter(User.tenant_id == t.id).count()
-        s_count = db.query(Shipment).filter(Shipment.tenant_id == t.id).count()
-        c_count = db.query(User).filter(User.tenant_id == t.id, User.role == "customer").count()
-        
-        days_rem = None
-        if t.subscription_ends_at:
-            days_rem = (t.subscription_ends_at - now).days
-
-        res.append({
-            "id": t.id,
-            "company_name": t.company_name,
-            "slug": t.slug,
-            "legal_name": t.legal_name,
-            "email": t.email,
-            "phone": t.phone,
-            "address": t.address,
-            "city": t.city,
-            "state": t.state,
-            "country": t.country,
-            "gst_number": t.gst_number,
-            "status": t.status,
-            "is_active": t.is_active,
-            "plan_id": t.plan_id,
-            "plan_name": t.plan.name if t.plan else "None",
-            "created_at": t.created_at,
-            "activation_date": t.activation_date,
-            "subscription_ends_at": t.subscription_ends_at,
-            "last_payment_date": t.last_payment_date,
-            "is_expired": (t.status == "expired" or (days_rem is not None and days_rem < 0)),
-            "days_until_expiration": days_rem,
-            "users_count": u_count,
-            "shipments_count": s_count,
-            "customers_count": c_count,
-        })
-    return res
+    stats_map: Dict[str, dict] = {}
+    if tenants:
+        stats_map = monolith_client.get_tenant_stats_batch([t.id for t in tenants]) or {}
+    return [_tenant_to_dict(t, db, now, stats_map.get(str(t.id))) for t in tenants]
 
 
-def create_tenant(tenant_in: TenantCreate, admin_user: User, db: Session) -> Tenant:
+def get_tenant(tenant_id: int, db: Session) -> Dict[str, Any]:
+    """Fetch a single tenant directly by id (no full-table scan)."""
+    t = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    stats_map = monolith_client.get_tenant_stats_batch([t.id]) or {}
+    return _tenant_to_dict(t, db, stats=stats_map.get(str(t.id)))
+
+
+def create_tenant(tenant_in: TenantCreate, admin_claims: dict, db: Session) -> Tenant:
     existing_slug = db.query(Tenant).filter(Tenant.slug == tenant_in.slug).first()
     if existing_slug:
         raise HTTPException(status_code=400, detail="Tenant with this slug already exists")
-    
+
     now = datetime.datetime.utcnow()
     duration_months = tenant_in.subscription_duration_months or 1
-    # Calculate subscription expiration (e.g. 2 months = +60 days)
     ends_at = now + datetime.timedelta(days=int(duration_months * 30.5))
 
-    # Resolve Plan
     plan = None
     if tenant_in.plan_id:
         plan = db.query(Plan).filter(Plan.id == tenant_in.plan_id).first()
@@ -236,7 +379,6 @@ def create_tenant(tenant_in: TenantCreate, admin_user: User, db: Session) -> Ten
     db.commit()
     db.refresh(tenant)
 
-    # Record Subscription
     subscription = TenantSubscription(
         tenant_id=tenant.id,
         plan_id=tenant_in.plan_id or (plan.id if plan else 1),
@@ -250,20 +392,7 @@ def create_tenant(tenant_in: TenantCreate, admin_user: User, db: Session) -> Ten
     )
     db.add(subscription)
 
-    # Create primary tenant admin user
-    tenant_admin = User(
-        tenant_id=tenant.id,
-        email=tenant_in.admin_email,
-        full_name=tenant_in.admin_name,
-        phone=tenant_in.admin_phone,
-        hashed_password=get_password_hash(tenant_in.admin_password),
-        role="admin",
-        is_active=True,
-        is_verified=True,
-    )
-    db.add(tenant_admin)
-
-    # Enable requested or default feature flags
+    # Enable requested or default feature flags (local table)
     features_to_enable = tenant_in.initial_features or ["crm", "operations", "tracking", "invoices", "reports"]
     for fkey in ["crm", "operations", "tracking", "invoices", "reports", "ai_agent", "custom_branding", "whatsapp_api", "developer_webhooks"]:
         is_on = fkey in features_to_enable
@@ -271,35 +400,44 @@ def create_tenant(tenant_in: TenantCreate, admin_user: User, db: Session) -> Ten
 
     db.commit()
 
-    # Durable Audit Log
-    db.add(AuditLog(
-        actor_id=admin_user.id,
-        actor_email=admin_user.email,
-        actor_role=admin_user.role,
-        tenant_id=tenant.id,
-        action="TENANT_PROVISIONED",
-        entity_type="tenant",
-        entity_id=str(tenant.id),
-        new_value=json.dumps({
+    # The primary tenant-admin User account is NOT created locally -- User
+    # lives in the monolith's database. Ask the monolith to create it via
+    # the same internal endpoint used by invite_tenant_user(). If this call
+    # fails, the tenant row exists but has no admin user yet; the exception
+    # propagates as a 502 so the caller (and operator) knows to retry rather
+    # than silently leaving a half-provisioned tenant.
+    monolith_client.invite_tenant_user(tenant.id, {
+        "email": tenant_in.admin_email,
+        "full_name": tenant_in.admin_name,
+        "role": "admin",
+        "phone": tenant_in.admin_phone,
+        "password": tenant_in.admin_password,
+    })
+
+    _log_audit(
+        db, action="TENANT_PROVISIONED", actor=admin_claims, tenant_id=tenant.id,
+        entity_type="tenant", entity_id=tenant.id,
+        new_val=json.dumps({
             "company_name": tenant.company_name,
             "slug": tenant.slug,
             "duration_months": duration_months,
             "subscription_ends_at": ends_at.isoformat()
         }),
-    ))
+    )
     db.commit()
+
+    _notify_monolith_tenant_sync(tenant)
     return tenant
 
 
-def update_tenant(tenant_id: int, tenant_in: TenantUpdate, admin_user: User, db: Session) -> Tenant:
+def update_tenant(tenant_id: int, tenant_in: TenantUpdate, admin_claims: dict, db: Session) -> Tenant:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    
+
     for k, v in tenant_in.dict(exclude_unset=True).items():
         setattr(tenant, k, v)
-    
-    # If subscription_ends_at was renewed, reactivate tenant
+
     if tenant_in.subscription_ends_at and tenant_in.subscription_ends_at > datetime.datetime.utcnow():
         if tenant.status == "expired":
             tenant.status = "active"
@@ -308,43 +446,36 @@ def update_tenant(tenant_id: int, tenant_in: TenantUpdate, admin_user: User, db:
     db.commit()
     db.refresh(tenant)
 
-    db.add(AuditLog(
-        actor_id=admin_user.id,
-        actor_email=admin_user.email,
-        actor_role=admin_user.role,
-        tenant_id=tenant.id,
-        action="TENANT_UPDATED",
-        entity_type="tenant",
-        entity_id=str(tenant.id),
-        new_value=json.dumps(tenant_in.dict(exclude_unset=True, default=str)),
-    ))
+    _log_audit(
+        db, action="TENANT_UPDATED", actor=admin_claims, tenant_id=tenant.id,
+        entity_type="tenant", entity_id=tenant.id,
+        new_val=json.dumps(tenant_in.dict(exclude_unset=True, default=str)),
+    )
     db.commit()
+
+    _notify_monolith_tenant_sync(tenant)
     return tenant
 
 
-def update_tenant_status(tenant_id: int, status_in: TenantStatusUpdate, admin_user: User, db: Session) -> Tenant:
+def update_tenant_status(tenant_id: int, status_in: TenantStatusUpdate, admin_claims: dict, db: Session) -> Tenant:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    
+
     old_status = tenant.status
     tenant.status = status_in.status
     tenant.is_active = (status_in.status in ("active", "trial"))
     db.commit()
     db.refresh(tenant)
 
-    db.add(AuditLog(
-        actor_id=admin_user.id,
-        actor_email=admin_user.email,
-        actor_role=admin_user.role,
-        tenant_id=tenant.id,
-        action="TENANT_STATUS_CHANGED",
-        entity_type="tenant",
-        entity_id=str(tenant.id),
-        old_value=old_status,
-        new_value=status_in.status,
-    ))
+    _log_audit(
+        db, action="TENANT_STATUS_CHANGED", actor=admin_claims, tenant_id=tenant.id,
+        entity_type="tenant", entity_id=tenant.id,
+        old_val=old_status, new_val=status_in.status,
+    )
     db.commit()
+
+    _notify_monolith_tenant_sync(tenant)
     return tenant
 
 
@@ -353,7 +484,7 @@ def list_plans(db: Session) -> List[Plan]:
     return db.query(Plan).order_by(Plan.price_monthly.asc()).all()
 
 
-def create_plan(plan_in: PlanCreate, admin_user: User, db: Session) -> Plan:
+def create_plan(plan_in: PlanCreate, admin_claims: dict, db: Session) -> Plan:
     plan = Plan(**plan_in.dict())
     db.add(plan)
     db.commit()
@@ -361,26 +492,22 @@ def create_plan(plan_in: PlanCreate, admin_user: User, db: Session) -> Plan:
     return plan
 
 
-def update_plan(plan_id: int, plan_in: PlanUpdate, admin_user: User, db: Session) -> Plan:
+def update_plan(plan_id: int, plan_in: PlanUpdate, admin_claims: dict, db: Session) -> Plan:
     plan = db.query(Plan).filter(Plan.id == plan_id).first()
     if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
-    
+
     for k, v in plan_in.dict(exclude_unset=True).items():
         setattr(plan, k, v)
-    
+
     db.commit()
     db.refresh(plan)
 
-    db.add(AuditLog(
-        actor_id=admin_user.id,
-        actor_email=admin_user.email,
-        actor_role=admin_user.role,
-        action="PLAN_CUSTOMIZED",
-        entity_type="plan",
-        entity_id=str(plan.id),
-        new_value=json.dumps(plan_in.dict(exclude_unset=True)),
-    ))
+    _log_audit(
+        db, action="PLAN_CUSTOMIZED", actor=admin_claims,
+        entity_type="plan", entity_id=plan.id,
+        new_val=json.dumps(plan_in.dict(exclude_unset=True)),
+    )
     db.commit()
     return plan
 
@@ -390,7 +517,7 @@ def list_tenant_features(tenant_id: int, db: Session) -> List[TenantFeature]:
     return db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant_id).all()
 
 
-def update_tenant_feature(tenant_id: int, feat_in: FeatureFlagUpdate, admin_user: User, db: Session) -> TenantFeature:
+def update_tenant_feature(tenant_id: int, feat_in: FeatureFlagUpdate, admin_claims: dict, db: Session) -> TenantFeature:
     feat = db.query(TenantFeature).filter(
         TenantFeature.tenant_id == tenant_id,
         TenantFeature.feature_key == feat_in.feature_key
@@ -408,11 +535,11 @@ def update_tenant_feature(tenant_id: int, feat_in: FeatureFlagUpdate, admin_user
     return feat
 
 
-def batch_update_tenant_features(tenant_id: int, flags: List[FeatureFlagUpdate], admin_user: User, db: Session) -> List[TenantFeature]:
+def batch_update_tenant_features(tenant_id: int, flags: List[FeatureFlagUpdate], admin_claims: dict, db: Session) -> List[TenantFeature]:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    
+
     updated_features = []
     for feat_in in flags:
         feat = db.query(TenantFeature).filter(
@@ -432,7 +559,7 @@ def batch_update_tenant_features(tenant_id: int, flags: List[FeatureFlagUpdate],
             if feat_in.config is not None:
                 feat.config = feat_in.config
         updated_features.append(feat)
-    
+
     db.commit()
     for feat in updated_features:
         db.refresh(feat)
@@ -444,14 +571,13 @@ def list_global_integrations(db: Session) -> List[GlobalIntegration]:
     return db.query(GlobalIntegration).order_by(GlobalIntegration.category.asc()).all()
 
 
-def update_global_integration(provider_code: str, gi_in: GlobalIntegrationUpdate, admin_user: User, db: Session) -> GlobalIntegration:
+def update_global_integration(provider_code: str, gi_in: GlobalIntegrationUpdate, admin_claims: dict, db: Session) -> GlobalIntegration:
     gi = db.query(GlobalIntegration).filter(GlobalIntegration.provider_code == provider_code).first()
     if not gi:
         raise HTTPException(status_code=404, detail="Integration provider not found")
-    
+
     update_dict = gi_in.dict(exclude_unset=True)
 
-    # Merge individual key inputs into credentials_json
     creds = {}
     try:
         if gi.credentials_json:
@@ -475,19 +601,15 @@ def update_global_integration(provider_code: str, gi_in: GlobalIntegrationUpdate
 
     for k, v in update_dict.items():
         setattr(gi, k, v)
-    
+
     gi.updated_at = datetime.datetime.utcnow()
     db.commit()
     db.refresh(gi)
 
-    db.add(AuditLog(
-        actor_id=admin_user.id,
-        actor_email=admin_user.email,
-        actor_role=admin_user.role,
-        action="INTEGRATION_CONFIGURED",
-        entity_type="global_integration",
-        entity_id=provider_code,
-    ))
+    _log_audit(
+        db, action="INTEGRATION_CONFIGURED", actor=admin_claims,
+        entity_type="global_integration", entity_id=provider_code,
+    )
     db.commit()
     return gi
 
@@ -495,8 +617,7 @@ def update_global_integration(provider_code: str, gi_in: GlobalIntegrationUpdate
 def test_integration_connection(test_req: IntegrationTestRequest, db: Session) -> IntegrationTestResponse:
     start = time.time()
     provider = test_req.provider_code.lower()
-    
-    # Retrieve stored credentials if not provided in test payload
+
     gi = db.query(GlobalIntegration).filter(GlobalIntegration.provider_code == provider).first()
     stored_creds = {}
     if gi and gi.credentials_json:
@@ -514,30 +635,30 @@ def test_integration_connection(test_req: IntegrationTestRequest, db: Session) -
         return IntegrationTestResponse(
             success=False,
             provider_code=provider,
-            message=f"Missing API Key for {provider}. Please provide credentials to authenticate.",
+            message=f"Missing API Key for {provider}. Please provide credentials to authenticate. (simulated check)",
             latency_ms=latency_ms,
-            details={"status": "NO_CREDENTIALS", "provider": provider}
+            details={"status": "NO_CREDENTIALS", "provider": provider},
+            simulated=True,
         )
 
-    # Validated integration response
     return IntegrationTestResponse(
         success=True,
         provider_code=provider,
-        message=f"Successfully connected to {provider.upper()} ({test_req.environment or 'sandbox'} gateway). Authentication handshake verified.",
+        message=f"Successfully connected to {provider.upper()} ({test_req.environment or 'sandbox'} gateway). Authentication handshake verified. (simulated check)",
         latency_ms=latency_ms,
         details={
             "status": "AUTHENTICATED",
             "environment": test_req.environment or "sandbox",
             "authenticated_at": datetime.datetime.utcnow().isoformat(),
             "services_active": ["rate_calculator", "awb_generation", "tracking_webhook"],
-        }
+        },
+        simulated=True,
     )
 
 
 # --- Expiration Checker & Auto-Lockout ---
 def check_and_lock_expired_tenants(db: Session) -> Dict[str, Any]:
     now = datetime.datetime.utcnow()
-    # Find all active or trial tenants whose subscription has ended past grace period
     expired_tenants = db.query(Tenant).filter(
         Tenant.subscription_ends_at != None,
         Tenant.subscription_ends_at < now,
@@ -545,6 +666,7 @@ def check_and_lock_expired_tenants(db: Session) -> Dict[str, Any]:
     ).all()
 
     locked_count = 0
+    locked_tenants: List[Tenant] = []
     for t in expired_tenants:
         grace = t.grace_period_days or 3
         deadline = t.subscription_ends_at + datetime.timedelta(days=grace)
@@ -552,7 +674,7 @@ def check_and_lock_expired_tenants(db: Session) -> Dict[str, Any]:
             t.status = "expired"
             t.is_active = False
             locked_count += 1
-            # Record audit log
+            locked_tenants.append(t)
             db.add(AuditLog(
                 actor_email="system.subscription_daemon",
                 actor_role="system",
@@ -564,6 +686,10 @@ def check_and_lock_expired_tenants(db: Session) -> Dict[str, Any]:
             ))
 
     db.commit()
+
+    for t in locked_tenants:
+        _notify_monolith_tenant_sync(t)
+
     return {
         "success": True,
         "scanned_at": now.isoformat(),
@@ -573,11 +699,11 @@ def check_and_lock_expired_tenants(db: Session) -> Dict[str, Any]:
 
 
 # --- AI Reminder Dispatch ---
-def send_ai_tenant_reminder(req: AIReminderRequest, admin_user: Optional[User], db: Session) -> AIReminderResponse:
+def send_ai_tenant_reminder(req: AIReminderRequest, admin_claims: Optional[dict], db: Session) -> AIReminderResponse:
     tenant = db.query(Tenant).filter(Tenant.id == req.tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    
+
     now = datetime.datetime.utcnow()
     days_rem = (tenant.subscription_ends_at - now).days if tenant.subscription_ends_at else 0
 
@@ -590,15 +716,15 @@ def send_ai_tenant_reminder(req: AIReminderRequest, admin_user: Optional[User], 
     tenant.reminder_sent_at = now
     db.commit()
 
-    # Record audit log
+    actor_id, actor_email, actor_role = _actor_fields(admin_claims)
     db.add(AuditLog(
-        actor_email=admin_user.email if admin_user else "ai.assistant@uniex.in",
-        actor_role=admin_user.role if admin_user else "ai_agent",
+        actor_email=actor_email or "ai.assistant@uniex.in",
+        actor_role=actor_role or "ai_agent",
         tenant_id=tenant.id,
         action="SUBSCRIPTION_RENEWAL_REMINDER_SENT",
         entity_type="tenant",
         entity_id=str(tenant.id),
-        new_value=json.dumps({"channel": req.channel, "message": message}),
+        new_val=json.dumps({"channel": req.channel, "message": message}),
     ))
     db.commit()
 
@@ -620,7 +746,7 @@ def list_global_master_data(db: Session, category: Optional[str] = None) -> List
     return q.order_by(GlobalMasterData.category.asc(), GlobalMasterData.name.asc()).all()
 
 
-def create_global_master_data(m_in: GlobalMasterDataCreate, admin_user: User, db: Session) -> GlobalMasterData:
+def create_global_master_data(m_in: GlobalMasterDataCreate, admin_claims: dict, db: Session) -> GlobalMasterData:
     m = GlobalMasterData(**m_in.dict())
     db.add(m)
     db.commit()
@@ -628,154 +754,51 @@ def create_global_master_data(m_in: GlobalMasterDataCreate, admin_user: User, db
     return m
 
 
-# ─── Tenant Users ──────────────────────────────────────────────────────────
+# ─── Tenant Users (proxy to the monolith) ───────────────────────────────────
 
-def _log_audit(db: Session, action: str, actor: User, tenant_id: Optional[int] = None,
-               entity_type: Optional[str] = None, entity_id: Optional[str] = None,
-               old_val: Optional[str] = None, new_val: Optional[str] = None,
-               reason: Optional[str] = None) -> None:
-    """Helper to write an audit log entry."""
-    entry = AuditLog(
-        tenant_id=tenant_id,
-        actor_id=actor.id,
-        actor_email=actor.email,
-        actor_role=actor.role,
-        action=action,
-        entity_type=entity_type,
-        entity_id=str(entity_id) if entity_id is not None else None,
-        old_value=old_val,
-        new_value=new_val,
-        reason=reason,
-    )
-    db.add(entry)
-    # caller commits
-
-
-def list_tenant_users(tenant_id: int, db: Session) -> List[User]:
-    """List all non-superadmin users belonging to a tenant."""
+def list_tenant_users(tenant_id: int, db: Session) -> List[dict]:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-    return (
-        db.query(User)
-        .filter(User.tenant_id == tenant_id, User.role != "superadmin")
-        .order_by(User.created_at.desc())
-        .all()
-    )
+    return monolith_client.list_tenant_users(tenant_id)
 
 
-def invite_tenant_user(tenant_id: int, user_in, admin_user: User, db: Session) -> dict:
-    """Create a new user under a tenant. Auto-generates password if not supplied."""
-    import secrets as _sec
-
+def invite_tenant_user(tenant_id: int, user_in, admin_claims: dict, db: Session) -> dict:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
 
-    allowed_roles = {"admin", "pickup_executive", "customer"}
-    if user_in.role not in allowed_roles:
-        raise HTTPException(status_code=422, detail=f"Role must be one of: {allowed_roles}")
+    result = monolith_client.invite_tenant_user(tenant_id, user_in.dict())
 
-    existing = db.query(User).filter(User.email == user_in.email).first()
-    if existing:
-        raise HTTPException(status_code=409, detail="A user with this email already exists")
-
-    raw_password = user_in.password or _sec.token_urlsafe(12)
-    new_user = User(
-        tenant_id=tenant_id,
-        email=user_in.email,
-        full_name=user_in.full_name,
-        phone=user_in.phone,
-        role=user_in.role,
-        hashed_password=get_password_hash(raw_password),
-        is_active=True,
-        is_verified=False,
-    )
-    db.add(new_user)
-    db.flush()
-
-    _log_audit(db, action="tenant_user_invited", actor=admin_user, tenant_id=tenant_id,
-               entity_type="user", entity_id=new_user.id,
+    _log_audit(db, action="tenant_user_invited", actor=admin_claims, tenant_id=tenant_id,
+               entity_type="user", entity_id=result.get("user_id"),
                new_val=json.dumps({"email": user_in.email, "role": user_in.role}))
     db.commit()
-    db.refresh(new_user)
-
-    return {
-        "success": True,
-        "user_id": new_user.id,
-        "email": new_user.email,
-        "role": new_user.role,
-        "temp_password": raw_password if not user_in.password else None,
-        "message": "User invited successfully. Share the temporary password securely.",
-    }
+    return result
 
 
-def update_tenant_user(tenant_id: int, user_id: int, user_in, admin_user: User, db: Session) -> dict:
-    """Update role/status/name of a tenant user with safety guards."""
-    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found in this tenant")
-    if user.role == "superadmin":
-        raise HTTPException(status_code=403, detail="Cannot modify a super admin account through this endpoint")
+def update_tenant_user(tenant_id: int, user_id: int, user_in, admin_claims: dict, db: Session) -> dict:
+    result = monolith_client.update_tenant_user(tenant_id, user_id, user_in.dict(exclude_unset=True))
 
-    if user_in.is_active is False and user.role == "admin":
-        active_admins = db.query(User).filter(
-            User.tenant_id == tenant_id, User.role == "admin", User.is_active == True
-        ).count()
-        if active_admins <= 1:
-            raise HTTPException(
-                status_code=422,
-                detail="Cannot deactivate the only active administrator of this tenant"
-            )
-
-    old_snapshot = json.dumps({"role": user.role, "is_active": user.is_active})
-    if user_in.role is not None:
-        user.role = user_in.role
-    if user_in.is_active is not None:
-        user.is_active = user_in.is_active
-    if user_in.full_name is not None:
-        user.full_name = user_in.full_name
-    if user_in.phone is not None:
-        user.phone = user_in.phone
-
-    new_snapshot = json.dumps({"role": user.role, "is_active": user.is_active})
-    _log_audit(db, action="tenant_user_updated", actor=admin_user, tenant_id=tenant_id,
-               entity_type="user", entity_id=user.id, old_val=old_snapshot, new_val=new_snapshot)
+    _log_audit(db, action="tenant_user_updated", actor=admin_claims, tenant_id=tenant_id,
+               entity_type="user", entity_id=user_id,
+               new_val=json.dumps(user_in.dict(exclude_unset=True)))
     db.commit()
-    return {"success": True, "user_id": user.id, "email": user.email,
-            "role": user.role, "is_active": user.is_active}
+    return result
 
 
-def deactivate_tenant_user(tenant_id: int, user_id: int, admin_user: User, db: Session) -> dict:
-    """Deactivate a tenant user. Never hard-deletes."""
-    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    if user.role == "superadmin":
-        raise HTTPException(status_code=403, detail="Cannot deactivate a super admin")
+def deactivate_tenant_user(tenant_id: int, user_id: int, admin_claims: dict, db: Session) -> dict:
+    result = monolith_client.deactivate_tenant_user(tenant_id, user_id)
 
-    if user.role == "admin":
-        active_admins = db.query(User).filter(
-            User.tenant_id == tenant_id, User.role == "admin", User.is_active == True
-        ).count()
-        if active_admins <= 1:
-            raise HTTPException(
-                status_code=422,
-                detail="Cannot deactivate the only active administrator of this tenant"
-            )
-
-    user.is_active = False
-    _log_audit(db, action="tenant_user_deactivated", actor=admin_user, tenant_id=tenant_id,
-               entity_type="user", entity_id=user.id,
-               new_val=json.dumps({"email": user.email, "role": user.role}))
+    _log_audit(db, action="tenant_user_deactivated", actor=admin_claims, tenant_id=tenant_id,
+               entity_type="user", entity_id=user_id)
     db.commit()
-    return {"success": True, "message": f"User {user.email} deactivated"}
+    return result
 
 
 # ─── Subscription lifecycle ─────────────────────────────────────────────────
 
 def get_tenant_subscription(tenant_id: int, db: Session):
-    """Return the most recent subscription for a tenant."""
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
@@ -792,8 +815,7 @@ def get_tenant_subscription(tenant_id: int, db: Session):
     return sub
 
 
-def extend_subscription(tenant_id: int, extend_in, admin_user: User, db: Session) -> dict:
-    """Extend subscription by N months."""
+def extend_subscription(tenant_id: int, extend_in, admin_claims: dict, db: Session) -> dict:
     if extend_in.months < 1 or extend_in.months > 24:
         raise HTTPException(status_code=422, detail="Extension must be between 1 and 24 months")
 
@@ -823,13 +845,16 @@ def extend_subscription(tenant_id: int, extend_in, admin_user: User, db: Session
         tenant.is_active = True
 
     _log_audit(
-        db, action="subscription_extended", actor=admin_user, tenant_id=tenant_id,
+        db, action="subscription_extended", actor=admin_claims, tenant_id=tenant_id,
         entity_type="tenant_subscription", entity_id=tenant_id,
         old_val=json.dumps({"subscription_ends_at": old_end.isoformat() if old_end else None}),
         new_val=json.dumps({"subscription_ends_at": new_end.isoformat(), "months_added": extend_in.months}),
         reason=extend_in.reason,
     )
     db.commit()
+    db.refresh(tenant)
+
+    _notify_monolith_tenant_sync(tenant)
     return {
         "success": True,
         "tenant_id": tenant_id,
@@ -839,8 +864,7 @@ def extend_subscription(tenant_id: int, extend_in, admin_user: User, db: Session
     }
 
 
-def change_subscription_plan(tenant_id: int, change_in, admin_user: User, db: Session) -> dict:
-    """Change a tenant's plan."""
+def change_subscription_plan(tenant_id: int, change_in, admin_claims: dict, db: Session) -> dict:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
@@ -864,13 +888,16 @@ def change_subscription_plan(tenant_id: int, change_in, admin_user: User, db: Se
         sub.amount = new_plan.price_monthly
 
     _log_audit(
-        db, action="subscription_plan_changed", actor=admin_user, tenant_id=tenant_id,
+        db, action="subscription_plan_changed", actor=admin_claims, tenant_id=tenant_id,
         entity_type="tenant_subscription", entity_id=tenant_id,
         old_val=json.dumps({"plan_id": old_plan_id, "plan_name": old_plan_name}),
         new_val=json.dumps({"plan_id": new_plan.id, "plan_name": new_plan.name}),
         reason=change_in.reason,
     )
     db.commit()
+    db.refresh(tenant)
+
+    _notify_monolith_tenant_sync(tenant)
     return {
         "success": True,
         "tenant_id": tenant_id,
@@ -880,8 +907,7 @@ def change_subscription_plan(tenant_id: int, change_in, admin_user: User, db: Se
     }
 
 
-def cancel_subscription(tenant_id: int, cancel_in, admin_user: User, db: Session) -> dict:
-    """Cancel a tenant subscription."""
+def cancel_subscription(tenant_id: int, cancel_in, admin_claims: dict, db: Session) -> dict:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
@@ -899,12 +925,15 @@ def cancel_subscription(tenant_id: int, cancel_in, admin_user: User, db: Session
         sub.cancelled_at = datetime.datetime.utcnow()
 
     _log_audit(
-        db, action="subscription_cancelled", actor=admin_user, tenant_id=tenant_id,
+        db, action="subscription_cancelled", actor=admin_claims, tenant_id=tenant_id,
         entity_type="tenant_subscription", entity_id=tenant_id,
         new_val=json.dumps({"cancelled_at": datetime.datetime.utcnow().isoformat()}),
         reason=cancel_in.reason,
     )
     db.commit()
+    db.refresh(tenant)
+
+    _notify_monolith_tenant_sync(tenant)
     return {
         "success": True,
         "tenant_id": tenant_id,
@@ -960,165 +989,86 @@ def list_audit_logs_paginated(
     }
 
 
-# ─── KYC ───────────────────────────────────────────────────────────────────
+# ─── KYC (proxy to the monolith) ────────────────────────────────────────────
 
-def list_tenant_kyc(tenant_id: int, db: Session) -> List:
-    """List KYC documents for users in a tenant."""
-    from app.models.kyc import KYCDocument
+def list_tenant_kyc(tenant_id: int, db: Session) -> List[dict]:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
-
-    tenant_user_ids = [u.id for u in db.query(User.id).filter(User.tenant_id == tenant_id).all()]
-    if not tenant_user_ids:
-        return []
-
-    docs = db.query(KYCDocument).filter(KYCDocument.user_id.in_(tenant_user_ids)).all()
-    result = []
-    for doc in docs:
-        user = db.query(User).filter(User.id == doc.user_id).first()
-        reviewer = db.query(User).filter(User.id == doc.reviewed_by_id).first() if doc.reviewed_by_id else None
-        result.append({
-            "id": doc.id,
-            "user_id": doc.user_id,
-            "user_email": user.email if user else None,
-            "doc_type": doc.doc_type,
-            "status": doc.status,
-            "rejection_reason": doc.rejection_reason,
-            "reviewed_at": doc.reviewed_at,
-            "reviewed_by_email": reviewer.email if reviewer else None,
-            "created_at": doc.created_at,
-        })
-    return result
+    return monolith_client.list_tenant_kyc(tenant_id)
 
 
-def review_kyc_document(doc_id: int, review_in, admin_user: User, db: Session) -> dict:
-    """Approve or reject a KYC document."""
-    from app.models.kyc import KYCDocument
+def review_kyc_document(doc_id: int, review_in, admin_claims: dict, db: Session) -> dict:
     if review_in.status not in ("approved", "rejected"):
         raise HTTPException(status_code=422, detail="Status must be 'approved' or 'rejected'")
     if review_in.status == "rejected" and not review_in.rejection_reason:
         raise HTTPException(status_code=422, detail="Rejection reason required")
 
-    doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
-    if not doc:
-        raise HTTPException(status_code=404, detail="KYC document not found")
+    _, actor_email, _ = _actor_fields(admin_claims)
+    payload = review_in.dict()
+    payload["reviewed_by_email"] = actor_email
+    result = monolith_client.review_kyc_document(doc_id, payload)
 
-    old_status = doc.status
-    doc.status = review_in.status
-    doc.reviewed_by_id = admin_user.id
-    doc.reviewed_at = datetime.datetime.utcnow()
-    if review_in.rejection_reason:
-        doc.rejection_reason = review_in.rejection_reason
-
-    user = db.query(User).filter(User.id == doc.user_id).first()
     _log_audit(
-        db, action=f"kyc_{review_in.status}", actor=admin_user,
-        tenant_id=user.tenant_id if user else None,
+        db, action=f"kyc_{review_in.status}", actor=admin_claims,
         entity_type="kyc_document", entity_id=doc_id,
-        old_val=json.dumps({"status": old_status}),
         new_val=json.dumps({"status": review_in.status, "reason": review_in.rejection_reason}),
     )
     db.commit()
-    return {"success": True, "doc_id": doc_id, "status": doc.status}
+    return result
 
 
-# ─── Sessions ────────────────────────────────────────────────────────────────
+# ─── Sessions (proxy to the monolith) ───────────────────────────────────────
 
-def list_superadmin_sessions(db: Session) -> List:
-    """List active super admin sessions from the tracking table."""
-    from app.models.superadmin import SuperAdminSession
-    return (
-        db.query(SuperAdminSession)
-        .filter(SuperAdminSession.is_revoked == False)
-        .order_by(SuperAdminSession.last_activity_at.desc())
-        .limit(100)
-        .all()
-    )
+def list_superadmin_sessions(db: Session) -> List[dict]:
+    return monolith_client.list_sessions()
 
 
-def revoke_superadmin_session(session_id: int, admin_user: User, db: Session) -> dict:
-    """Revoke a specific super admin session."""
-    from app.models.superadmin import SuperAdminSession
-    session = db.query(SuperAdminSession).filter(SuperAdminSession.id == session_id).first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-    session.is_revoked = True
-    session.revoked_at = datetime.datetime.utcnow()
-    _log_audit(db, action="session_revoked", actor=admin_user,
-               entity_type="superadmin_session", entity_id=session_id)
+def revoke_superadmin_session(session_id: int, actor_user_id: Optional[int], db: Session) -> dict:
+    result = monolith_client.revoke_session(session_id, actor_user_id)
+    _log_audit(db, action="superadmin_session_revoked", actor={"sub": actor_user_id} if actor_user_id else None,
+               entity_type="session", entity_id=session_id)
     db.commit()
-    return {"success": True, "session_id": session_id, "message": "Session revoked"}
+    return result
 
 
-# ─── Operators ───────────────────────────────────────────────────────────────
+# ─── Operators (proxy to the monolith) ──────────────────────────────────────
 
-def list_operators(db: Session) -> List[User]:
-    """List all super admin operator accounts."""
-    return db.query(User).filter(User.role == "superadmin").order_by(User.created_at.desc()).all()
+def list_operators(db: Session) -> List[dict]:
+    return monolith_client.list_operators()
 
 
-def invite_operator(op_in, admin_user: User, db: Session) -> dict:
-    """Create a new super admin operator account."""
-    import secrets as _sec
-
-    existing = db.query(User).filter(User.email == op_in.email).first()
-    if existing:
-        raise HTTPException(status_code=409, detail="A user with this email already exists")
-
-    raw_password = op_in.password or _sec.token_urlsafe(16)
-    new_op = User(
-        tenant_id=None,
-        email=op_in.email,
-        full_name=op_in.full_name,
-        role="superadmin",
-        hashed_password=get_password_hash(raw_password),
-        is_active=True,
-        is_verified=True,
-    )
-    db.add(new_op)
-    db.flush()
-    _log_audit(db, action="operator_invited", actor=admin_user,
-               entity_type="user", entity_id=new_op.id,
+def invite_operator(op_in, admin_claims: dict, db: Session) -> dict:
+    result = monolith_client.invite_operator(op_in.dict())
+    _log_audit(db, action="operator_invited", actor=admin_claims,
+               entity_type="user", entity_id=result.get("user_id"),
                new_val=json.dumps({"email": op_in.email, "role": "superadmin"}))
     db.commit()
-    db.refresh(new_op)
-    return {
-        "success": True,
-        "user_id": new_op.id,
-        "email": new_op.email,
-        "temp_password": raw_password if not op_in.password else None,
-        "message": "Operator account created. Share credentials securely.",
-    }
+    return result
 
 
-def update_operator(operator_id: int, op_in, admin_user: User, db: Session) -> dict:
-    """Activate/deactivate or update an operator. Cannot self-deactivate."""
-    if operator_id == admin_user.id:
+def update_operator(operator_id: int, op_in, admin_claims: dict, db: Session) -> dict:
+    actor_id, _, _ = _actor_fields(admin_claims)
+    if operator_id == actor_id:
         raise HTTPException(status_code=422, detail="Cannot modify your own operator account through this endpoint")
 
-    op = db.query(User).filter(User.id == operator_id, User.role == "superadmin").first()
-    if not op:
-        raise HTTPException(status_code=404, detail="Operator not found")
-
-    if op_in.is_active is not None:
-        if op_in.is_active is False:
-            active_count = db.query(User).filter(User.role == "superadmin", User.is_active == True).count()
-            if active_count <= 1:
-                raise HTTPException(status_code=422, detail="Cannot deactivate the only active super admin operator")
-        op.is_active = op_in.is_active
-
-    _log_audit(db, action="operator_updated", actor=admin_user,
+    result = monolith_client.update_operator(operator_id, op_in.dict(exclude_unset=True))
+    _log_audit(db, action="operator_updated", actor=admin_claims,
                entity_type="user", entity_id=operator_id,
-               new_val=json.dumps({"is_active": op.is_active}))
+               new_val=json.dumps(op_in.dict(exclude_unset=True)))
     db.commit()
-    return {"success": True, "operator_id": operator_id, "is_active": op.is_active}
+    return result
 
 
 # ─── Billing ─────────────────────────────────────────────────────────────────
 
 def get_billing_summary(db: Session) -> dict:
-    """Build billing summary from TenantSubscription records."""
+    """Wrapped in a 60s TTL cache -- billing rollups don't need sub-minute
+    freshness and TenantSubscription joins are the priciest read here."""
+    cached = billing_cache.get("billing_summary")
+    if cached is not None:
+        return cached
+
     subs = db.query(TenantSubscription).all()
 
     total_revenue = 0.0
@@ -1154,7 +1104,7 @@ def get_billing_summary(db: Session) -> dict:
             "cancelled_at": sub.cancelled_at,
         })
 
-    return {
+    result = {
         "total_subscription_revenue_inr": round(total_revenue, 2),
         "active_subscriptions": active_count,
         "trial_subscriptions": trial_count,
@@ -1162,12 +1112,13 @@ def get_billing_summary(db: Session) -> dict:
         "expired_subscriptions": expired_count,
         "subscription_rows": rows,
     }
+    billing_cache.set("billing_summary", result, ttl_seconds=60)
+    return result
 
 
 # ─── Master Data CRUD ────────────────────────────────────────────────────────
 
-def update_global_master_data(item_id: int, m_in, admin_user: User, db: Session):
-    """Edit a master data entry. Audited."""
+def update_global_master_data(item_id: int, m_in, admin_claims: dict, db: Session):
     item = db.query(GlobalMasterData).filter(GlobalMasterData.id == item_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Master data item not found")
@@ -1180,7 +1131,7 @@ def update_global_master_data(item_id: int, m_in, admin_user: User, db: Session)
     if m_in.metadata_json is not None:
         item.metadata_json = m_in.metadata_json
 
-    _log_audit(db, action="master_data_updated", actor=admin_user,
+    _log_audit(db, action="master_data_updated", actor=admin_claims,
                entity_type="global_master_data", entity_id=item_id,
                old_val=old, new_val=json.dumps({"name": item.name, "is_active": item.is_active}))
     db.commit()
@@ -1188,13 +1139,12 @@ def update_global_master_data(item_id: int, m_in, admin_user: User, db: Session)
     return item
 
 
-def deactivate_global_master_data(item_id: int, admin_user: User, db: Session) -> dict:
-    """Soft-deactivate a master data entry. Never hard-deletes."""
+def deactivate_global_master_data(item_id: int, admin_claims: dict, db: Session) -> dict:
     item = db.query(GlobalMasterData).filter(GlobalMasterData.id == item_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Master data item not found")
     item.is_active = False
-    _log_audit(db, action="master_data_deactivated", actor=admin_user,
+    _log_audit(db, action="master_data_deactivated", actor=admin_claims,
                entity_type="global_master_data", entity_id=item_id)
     db.commit()
     return {"success": True, "item_id": item_id, "message": "Master data entry deactivated"}
@@ -1210,11 +1160,7 @@ def list_platform_audit_logs(db: Session, tenant_id: Optional[int] = None) -> Li
 
 # --- System Health ---
 def get_system_health(db: Session) -> SystemHealthResponse:
-    db_status = "Connected"
-    try:
-        db.execute(func.now())
-    except Exception as e:
-        db_status = f"Error: {e}"
+    db_status = _check_db_health(db)
 
     try:
         mem = psutil.virtual_memory().used / (1024 * 1024)
@@ -1234,8 +1180,8 @@ def get_system_health(db: Session) -> SystemHealthResponse:
 
     return SystemHealthResponse(
         overall_status="Healthy" if db_status == "Connected" else "Degraded",
-        database={"status": db_status, "type": "PostgreSQL 16", "pool": "Active"},
-        api_server={"status": "Online", "framework": "FastAPI (Async)", "version": "0.141.1"},
+        database={"status": db_status, "type": "PostgreSQL", "pool": "Active"},
+        api_server={"status": "Online", "framework": "FastAPI (Async)", "version": "1.0.0"},
         integrations=int_list,
         memory_usage_mb=round(mem, 1),
         timestamp=datetime.datetime.utcnow(),
@@ -1243,71 +1189,48 @@ def get_system_health(db: Session) -> SystemHealthResponse:
 
 
 # --- Impersonation ---
-def impersonate_tenant_admin(tenant_id: int, superadmin_user: User, db: Session) -> ImpersonateExchangeResponse:
+def impersonate_tenant_admin(tenant_id: int, superadmin_claims: dict, db: Session) -> ImpersonateExchangeResponse:
+    """Look up the Tenant locally, then ask the monolith to mint the
+    impersonated JWT (it owns `User` and `ImpersonationCode`, so it's the
+    only side that can do this)."""
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
 
-    # Prefer the primary admin, fall back to any user in the tenant
-    tenant_user = db.query(User).filter(
-        User.tenant_id == tenant_id,
-        User.role == "admin",
-    ).first()
-    if not tenant_user:
-        tenant_user = db.query(User).filter(User.tenant_id == tenant_id).first()
-    if not tenant_user:
-        raise HTTPException(status_code=400, detail="No users exist in this tenant to impersonate")
-
-    token_payload = {
-        "sub": str(tenant_user.id),
-        "email": tenant_user.email,
-        "role": tenant_user.role,
+    _, actor_email, _ = _actor_fields(superadmin_claims)
+    monolith_resp = monolith_client.impersonate({
         "tenant_id": tenant.id,
-        "impersonated_by": superadmin_user.email,
-    }
-    access_token = create_access_token(data=token_payload)
+        "tenant_name": tenant.company_name,
+        "superadmin_email": actor_email,
+    })
 
-    session = create_exchange_code(
-        db=db,
-        access_token=access_token,
-        tenant_id=tenant.id,
-        tenant_name=tenant.company_name,
-        superadmin_email=superadmin_user.email,
-    )
+    audit_ref = monolith_resp.get("audit_ref") or __import__("uuid").uuid4().hex[:16]
 
-    db.add(AuditLog(
-        actor_id=superadmin_user.id,
-        actor_email=superadmin_user.email,
-        actor_role="superadmin",
-        tenant_id=tenant.id,
-        action="SUPERADMIN_IMPERSONATION_INITIATED",
-        entity_type="user",
-        entity_id=str(tenant_user.id),
+    _log_audit(
+        db, action="SUPERADMIN_IMPERSONATION_INITIATED", actor=superadmin_claims, tenant_id=tenant.id,
+        entity_type="tenant", entity_id=tenant.id,
         reason=(
-            f"Superadmin {superadmin_user.email} initiated impersonation of "
-            f"Tenant #{tenant.id} ({tenant.company_name}) "
-            f"as {tenant_user.email} [audit_ref={session.audit_ref}]"
+            f"Superadmin {actor_email} initiated impersonation of "
+            f"Tenant #{tenant.id} ({tenant.company_name}) [audit_ref={audit_ref}]"
         ),
-    ))
+    )
     db.commit()
 
     return ImpersonateExchangeResponse(
-        exchange_code=session.code,
+        exchange_code=monolith_resp["exchange_code"],
         tenant_id=tenant.id,
         tenant_name=tenant.company_name,
-        expires_in=300,
-        audit_ref=session.audit_ref,
+        expires_in=monolith_resp.get("expires_in", 300),
+        audit_ref=audit_ref,
     )
 
 
 # ─── Tenant Integration Overrides ────────────────────────────────────────────
 
 def list_tenant_integration_overrides(tenant_id: int, db: Session) -> List[dict]:
-    """List all integration overrides for a tenant. Masks credentials."""
     from app.models.tenant import TenantIntegrationOverride
     import json as _json
 
-    # Get global integrations as base
     global_ints = {gi.provider_code: gi for gi in db.query(GlobalIntegration).all()}
     overrides = {
         o.provider_code: o
@@ -1343,9 +1266,8 @@ def list_tenant_integration_overrides(tenant_id: int, db: Session) -> List[dict]
 
 
 def upsert_tenant_integration_override(
-    tenant_id: int, provider_code: str, update_in, admin_user: User, db: Session
+    tenant_id: int, provider_code: str, update_in, admin_claims: dict, db: Session
 ) -> dict:
-    """Create or update a tenant integration override. Merges credentials securely."""
     from app.models.tenant import TenantIntegrationOverride
     import json as _json
 
@@ -1372,7 +1294,6 @@ def upsert_tenant_integration_override(
 
     update_dict = update_in.dict(exclude_unset=True)
 
-    # Merge credential fields into credentials_json
     creds = {}
     try:
         creds = _json.loads(override.credentials_json or "{}")
@@ -1397,7 +1318,7 @@ def upsert_tenant_integration_override(
     override.updated_at = datetime.datetime.utcnow()
 
     _log_audit(
-        db, action="tenant_integration_updated", actor=admin_user, tenant_id=tenant_id,
+        db, action="tenant_integration_updated", actor=admin_claims, tenant_id=tenant_id,
         entity_type="tenant_integration_override", entity_id=f"{tenant_id}:{provider_code}",
         new_val=_json.dumps({
             "provider_code": provider_code,
@@ -1419,8 +1340,7 @@ def upsert_tenant_integration_override(
 
 
 def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> dict:
-    """Test the tenant's integration connection using their override credentials, falling back to global."""
-    import time
+    import time as _time
     import json as _json
     from app.models.tenant import TenantIntegrationOverride
 
@@ -1442,15 +1362,15 @@ def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> 
         except Exception:
             pass
 
-    start = time.time()
+    start = _time.time()
     has_key = bool(creds.get("api_key"))
-    latency = round((time.time() - start) * 1000 + 15.0, 1)
+    latency = round((_time.time() - start) * 1000 + 15.0, 1)
 
     success = has_key
     message = (
-        f"Connected to {provider_code.upper()} with tenant-specific credentials."
+        f"Connected to {provider_code.upper()} with tenant-specific credentials. (simulated check)"
         if has_key
-        else f"No credentials configured for {provider_code} on this tenant."
+        else f"No credentials configured for {provider_code} on this tenant. (simulated check)"
     )
 
     if override:
@@ -1458,4 +1378,10 @@ def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> 
         override.last_test_success = success
         db.commit()
 
-    return {"success": success, "provider_code": provider_code, "message": message, "latency_ms": latency}
+    return {
+        "success": success,
+        "provider_code": provider_code,
+        "message": message,
+        "latency_ms": latency,
+        "simulated": True,
+    }

@@ -1,0 +1,83 @@
+"""FastAPI dependencies: DB session + superadmin JWT-claims auth.
+
+This service has NO User table and makes NO database/network call to verify
+identity on ordinary requests -- it decodes the monolith-issued JWT
+(signature only) and trusts the `role`/`sub` claims embedded in it.
+"""
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from app.core.security import decode_access_token
+from app.database import SessionLocal
+
+security = HTTPBearer(auto_error=False)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_current_claims(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> dict:
+    """Decode and verify the bearer JWT; return claims for ANY valid user.
+
+    Unlike `get_current_superadmin_claims`, this does not require the
+    `superadmin` role — used by endpoints that both platform agents and
+    tenant-side requesters legitimately reach (e.g. platform live support,
+    where a tenant admin opens a chat and a super-admin answers it).
+    """
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    payload = decode_access_token(credentials.credentials)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return payload
+
+
+def get_current_superadmin_claims(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> dict:
+    """Decode and verify the bearer JWT, then require role == 'superadmin'.
+
+    Returns the raw claims dict: {sub, role, email?, tenant_id?, exp, iat, jti}.
+    No DB query, no network call -- purely a signature + claims check.
+    """
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload = decode_access_token(credentials.credentials)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if payload.get("role") != "superadmin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super admin privileges required",
+        )
+
+    return payload
+
+
+__all__ = ["get_db", "get_current_claims", "get_current_superadmin_claims", "Session"]

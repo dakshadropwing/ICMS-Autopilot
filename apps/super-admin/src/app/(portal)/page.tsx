@@ -8,7 +8,7 @@ import {
   Clock, Server, Loader2, X
 } from 'lucide-react';
 import { superadminApi, SuperAdminDashboardData, ExpiringTenantInfo } from '@/lib/api';
-import { PageHeader, SkeletonCard, ErrorState } from '@/components/ui';
+import { PageHeader, SkeletonCard, ErrorState, EmptyState, useToast } from '@/components/ui';
 
 function statusBadge(status: string) {
   const map: Record<string, string> = {
@@ -29,6 +29,7 @@ export default function SuperAdminDashboardPage() {
   const [sendingReminder, setSendingReminder] = useState(false);
   const [successNotice, setSuccessNotice] = useState('');
   const [loadError, setLoadError] = useState('');
+  const toast = useToast();
 
   const loadData = () => {
     setLoading(true);
@@ -49,7 +50,7 @@ export default function SuperAdminDashboardPage() {
       loadData();
       setTimeout(() => setSuccessNotice(''), 5000);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Scan failed');
+      toast.error('Scan failed', err instanceof Error ? err.message : undefined);
     } finally {
       setScanning(false);
     }
@@ -70,7 +71,7 @@ export default function SuperAdminDashboardPage() {
       loadData();
       setTimeout(() => setSuccessNotice(''), 5000);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to send reminder');
+      toast.error('Failed to send reminder', err instanceof Error ? err.message : undefined);
     } finally {
       setSendingReminder(false);
     }
@@ -236,32 +237,36 @@ export default function SuperAdminDashboardPage() {
               View All <ExternalLink size={11} />
             </Link>
           </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Tenant</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Shipments</th>
-                  <th style={{ textAlign: 'right' }}>Users</th>
-                  <th style={{ textAlign: 'right' }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats?.usage_by_tenant?.map(t => (
-                  <tr key={t.tenant_id}>
-                    <td>{t.company_name}</td>
-                    <td><span className={statusBadge(t.status)}>{t.status}</span></td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.shipments}</td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.users}</td>
-                    <td style={{ textAlign: 'right' }}>
-                      <Link href={`/tenants/${t.tenant_id}`} className="btn btn-ghost btn-sm">Manage →</Link>
-                    </td>
+          {stats?.usage_by_tenant && stats.usage_by_tenant.length > 0 ? (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Tenant</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Shipments</th>
+                    <th style={{ textAlign: 'right' }}>Users</th>
+                    <th style={{ textAlign: 'right' }}>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {stats.usage_by_tenant.map(t => (
+                    <tr key={t.tenant_id}>
+                      <td>{t.company_name}</td>
+                      <td><span className={statusBadge(t.status)}>{t.status}</span></td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.shipments}</td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.users}</td>
+                      <td style={{ textAlign: 'right' }}>
+                        <Link href={`/tenants/${t.tenant_id}`} className="btn btn-ghost btn-sm">Manage →</Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState icon={Building2} title="No tenant usage data" description="Usage data will appear here once tenants start shipping." />
+          )}
         </div>
 
         {/* Quick links */}

@@ -101,7 +101,16 @@ export default function MaintenancePage() {
       consequences: 'Sends renewal notifications to all expiring tenants that have not yet received a reminder in this cycle.',
       danger: false,
       run: async () => {
-        return 'Navigate to Alerts page to send individual reminders to each expiring tenant.';
+        const expiring = await superadminApi.getExpiringTenants();
+        if (!expiring || expiring.length === 0) {
+          return 'No expiring tenants found. No reminders sent.';
+        }
+        const results = await Promise.allSettled(
+          expiring.map(t => superadminApi.sendAIReminder({ tenant_id: t.tenant_id, channel: 'all' }))
+        );
+        const succeeded = results.filter(r => r.status === 'fulfilled').length;
+        const failed = results.length - succeeded;
+        return `Sent ${succeeded} reminders successfully (${failed} failed).`;
       },
     },
   ];

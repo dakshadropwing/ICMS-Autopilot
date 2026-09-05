@@ -64,20 +64,20 @@ export default function CountriesPage() {
   const popular = COUNTRIES.filter((c) => c.popular);
 
   return (
-    <main className="min-h-screen bg-[#060E07] text-white font-sans">
+    <main className="min-h-screen bg-[var(--ink-deep)] text-white font-sans">
 
       {/* ── HERO ─────────────────────────────────────────────────────────── */}
       <section className="relative py-24 px-4 overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_#1a4d2230_0%,_transparent_70%)]" />
-        <div className="absolute top-20 left-1/4 w-72 h-72 bg-[#2C6E35]/10 rounded-full blur-3xl" />
+        <div className="absolute top-20 left-1/4 w-72 h-72 bg-brand/10 rounded-full blur-3xl" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#1a4d22]/10 rounded-full blur-3xl" />
 
         <div className="max-w-5xl mx-auto text-center relative z-10">
           <motion.div variants={fadeUp} initial="hidden" animate="show">
-            <span className="inline-flex items-center gap-2 bg-[#2C6E35]/20 border border-[#2C6E35]/40 text-[#4ade80] text-sm font-medium px-4 py-1.5 rounded-full mb-6">
+            <span className="inline-flex items-center gap-2 bg-brand/20 border border-brand/40 text-[#4ade80] text-sm font-medium px-4 py-1.5 rounded-full mb-6">
               <Globe2 size={14} /> 180+ Countries & Territories
             </span>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-5 leading-tight">
+            <h1 className="h1-hero mb-5">
               We Ship <span className="text-[#4ade80]">Everywhere</span><br />
               You Need To Go
             </h1>
@@ -87,7 +87,7 @@ export default function CountriesPage() {
             </p>
             <Link
               href="/pricing"
-              className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#3a8f45] text-white font-semibold px-7 py-3.5 rounded-xl transition-all duration-200 shadow-lg shadow-[#2C6E35]/30"
+              className="btn-primary shadow-lg shadow-brand/30"
             >
               <Package size={18} /> Get a Quote <ArrowRight size={16} />
             </Link>
@@ -107,7 +107,7 @@ export default function CountriesPage() {
               <Link
                 key={c.code}
                 href={`/pricing?to=${c.code}`}
-                className="group flex flex-col items-center gap-2 bg-white/5 hover:bg-[#2C6E35]/20 border border-white/10 hover:border-[#2C6E35]/50 rounded-2xl p-4 transition-all duration-200"
+                className="group flex flex-col items-center gap-2 bg-white/5 hover:bg-brand/20 border border-white/10 hover:border-brand/50 rounded-2xl p-4 transition-all duration-200"
               >
                 <span className="text-3xl">{c.flag}</span>
                 <span className="text-sm font-medium text-white/80 group-hover:text-white text-center leading-tight">
@@ -131,7 +131,7 @@ export default function CountriesPage() {
               placeholder="Search country..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-white/5 border border-white/10 focus:border-[#2C6E35]/60 outline-none rounded-xl pl-10 pr-4 py-3 text-white placeholder:text-white/30 transition-colors"
+              className="w-full bg-white/5 border border-white/10 focus:border-brand/60 outline-none rounded-xl pl-10 pr-4 py-3 text-white placeholder:text-white/30 transition-colors"
             />
           </div>
           {/* Region filter */}
@@ -142,7 +142,7 @@ export default function CountriesPage() {
                 onClick={() => setRegion(r)}
                 className={`px-4 py-2.5 rounded-xl text-sm font-medium border transition-all duration-150 ${
                   region === r
-                    ? 'bg-[#2C6E35] border-[#2C6E35] text-white shadow-lg shadow-[#2C6E35]/20'
+                    ? 'bg-brand border-brand text-white shadow-lg shadow-brand/20'
                     : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-white/20'
                 }`}
               >
@@ -176,7 +176,7 @@ export default function CountriesPage() {
                 <motion.div key={c.code} variants={cardVariants}>
                   <Link
                     href={`/pricing?to=${c.code}`}
-                    className="group flex items-center gap-4 bg-white/5 hover:bg-[#2C6E35]/15 border border-white/10 hover:border-[#2C6E35]/40 rounded-2xl p-4 transition-all duration-200"
+                    className="group flex items-center gap-4 bg-white/5 hover:bg-brand/15 border border-white/10 hover:border-brand/40 rounded-2xl p-4 transition-all duration-200"
                   >
                     <span className="text-3xl shrink-0">{c.flag}</span>
                     <div className="min-w-0 flex-1">
@@ -200,7 +200,7 @@ export default function CountriesPage() {
 
       {/* ── CTA BANNER ───────────────────────────────────────────────────── */}
       <section className="max-w-6xl mx-auto px-4 pb-20">
-        <div className="bg-gradient-to-r from-[#2C6E35]/30 to-[#1a4d22]/20 border border-[#2C6E35]/30 rounded-3xl p-10 text-center">
+        <div className="bg-gradient-to-r from-brand/30 to-[#1a4d22]/20 border border-brand/30 rounded-3xl p-10 text-center">
           <h2 className="text-2xl sm:text-3xl font-bold mb-3">
             Don&apos;t see your country?
           </h2>

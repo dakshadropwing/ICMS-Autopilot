@@ -7,6 +7,7 @@ import json
 # Values that ship in version control and must never reach production.
 _INSECURE_DEFAULTS = {
     "JWT_SECRET": "icms-secret-key-change-in-production-2024",
+    "INTERNAL_SERVICE_SECRET": "change-me-internal-secret-shared-with-superadmin-backend",
 }
 
 
@@ -64,6 +65,15 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_DAYS: int = 30
 
     FRONTEND_URL: str = "http://localhost:3000"
+
+    # --- Internal service-to-service auth (superadmin-backend <-> this monolith) ---
+    # Shared secret checked on every /internal/* route. Must match the same-named
+    # var in superadmin-backend/.env exactly, or every internal call gets a 403.
+    # These routes are never mounted behind CORS/public docs — they exist purely
+    # for the separate superadmin-backend service to reach User/KYCDocument data
+    # that still lives in this database after the tenant/plan/billing tables moved
+    # out to their own service and database.
+    INTERNAL_SERVICE_SECRET: str = "change-me-internal-secret-shared-with-superadmin-backend"
 
     # --- CORS ---
     # Tightened: explicit trusted-origin allowlist. Add your production domain via .env:

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   Building2, ArrowLeft, KeyRound, CheckCircle2,
@@ -15,6 +15,8 @@ import { superadminApi, TenantInfo, PlatformAuditLog, TenantUserOut, SaaSPlan, T
 import { ConfirmModal, ErrorState, EmptyState, SkeletonTable } from '@/components/ui';
 
 type Tab = 'overview' | 'subscription' | 'branding' | 'domains' | 'features' | 'users' | 'integrations' | 'activity';
+
+const VALID_TABS: Tab[] = ['overview', 'subscription', 'branding', 'domains', 'features', 'users', 'integrations', 'activity'];
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -67,7 +69,7 @@ function OverviewTab({ tenant }: { tenant: TenantInfo }) {
         </dl>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
         {[
           { label: 'Total Shipments', value: tenant.shipments_count ?? 0 },
           { label: 'Team Users', value: tenant.users_count ?? 0 },
@@ -406,6 +408,9 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
   const [newDomain, setNewDomain] = useState('');
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<{ id: number; domain: string } | null>(null);
+  const [domainError, setDomainError] = useState('');
+
+  const HOSTNAME_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 
   const load = () => {
     setLoading(true); setError('');
@@ -416,10 +421,16 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newDomain.trim()) return;
+    const domain = newDomain.trim();
+    if (!domain) return;
+    if (!HOSTNAME_RE.test(domain)) {
+      setDomainError('Enter a valid domain, e.g. logistics.example.com');
+      return;
+    }
+    setDomainError('');
     setAdding(true); setError('');
     try {
-      await superadminApi.addDomain(tenantId, { domain: newDomain.trim() });
+      await superadminApi.addDomain(tenantId, { domain });
       setNewDomain(''); load();
     } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Failed to add domain'); }
     finally { setAdding(false); }
@@ -452,11 +463,14 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
 
       <div className="panel p-5">
         <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)', marginBottom: 14 }}>Add Custom Domain</h3>
-        <form onSubmit={handleAdd} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <input type="text" value={newDomain} onChange={e => setNewDomain(e.target.value)} placeholder="e.g. logistics.example.com" className="input" style={{ flex: 1, fontFamily: 'monospace' }} />
-          <button type="submit" disabled={adding || !newDomain.trim()} className="btn btn-primary">
-            {adding ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}{adding ? 'Adding…' : 'Add'}
-          </button>
+        <form onSubmit={handleAdd}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <input type="text" value={newDomain} onChange={e => { setNewDomain(e.target.value); if (domainError) setDomainError(''); }} placeholder="e.g. logistics.example.com" className="input" style={{ flex: 1, fontFamily: 'monospace' }} />
+            <button type="submit" disabled={adding || !newDomain.trim()} className="btn btn-primary">
+              {adding ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}{adding ? 'Adding…' : 'Add'}
+            </button>
+          </div>
+          {domainError && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 8 }}>{domainError}</div>}
         </form>
       </div>
 
@@ -622,8 +636,11 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
 
   useEffect(() => { load(); }, [tenantId]);
 
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   const handleInvite = async () => {
     if (!inviteForm.email || !inviteForm.full_name) { setError('Email and full name are required'); return; }
+    if (!EMAIL_RE.test(inviteForm.email)) { setError('Enter a valid email address'); return; }
     setInviting(true); setError('');
     try {
       const res = await superadminApi.inviteTenantUser(tenantId, inviteForm as Parameters<typeof superadminApi.inviteTenantUser>[1]);
@@ -670,9 +687,9 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                 <button onClick={() => { setInviteModal(false); setInviteResult(null); }} className="btn btn-primary w-full justify-center" style={{ display: 'flex' }}>Done</button>
               </div>
             ) : (
-              <div className="space-y-3">
-                <div><label style={lbl}>Full Name</label><input type="text" value={inviteForm.full_name} onChange={e => setInviteForm(f => ({ ...f, full_name: e.target.value }))} placeholder="Jane Smith" className="input" /></div>
-                <div><label style={lbl}>Email</label><input type="email" value={inviteForm.email} onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))} placeholder="user@company.com" className="input" /></div>
+              <form onSubmit={e => { e.preventDefault(); handleInvite(); }} className="space-y-3">
+                <div><label style={lbl}>Full Name</label><input type="text" required value={inviteForm.full_name} onChange={e => setInviteForm(f => ({ ...f, full_name: e.target.value }))} placeholder="Jane Smith" className="input" /></div>
+                <div><label style={lbl}>Email</label><input type="email" required value={inviteForm.email} onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))} placeholder="user@company.com" className="input" /></div>
                 <div><label style={lbl}>Role</label>
                   <select value={inviteForm.role} onChange={e => setInviteForm(f => ({ ...f, role: e.target.value }))} className="input">
                     <option value="admin">Admin</option>
@@ -682,12 +699,12 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                 </div>
                 {error && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{error}</div>}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-                  <button onClick={() => { setInviteModal(false); setError(''); }} className="btn btn-secondary">Cancel</button>
-                  <button onClick={handleInvite} disabled={inviting} className="btn btn-primary">
+                  <button type="button" onClick={() => { setInviteModal(false); setError(''); }} className="btn btn-secondary">Cancel</button>
+                  <button type="submit" disabled={inviting} className="btn btn-primary">
                     {inviting && <Loader2 size={13} className="animate-spin" />}{inviting ? 'Inviting…' : 'Invite User'}
                   </button>
                 </div>
-              </div>
+              </form>
             )}
           </div>
         </div>
@@ -826,37 +843,39 @@ function IntegrationsTab({ tenantId }: { tenantId: number }) {
               <h3 style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)', textTransform: 'capitalize' }}>{editTarget.provider_name || editTarget.provider_code} Override</h3>
               <button onClick={() => { setEditTarget(null); setError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
-            <div className="space-y-3">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={lbl}>Enabled</span>
-                <button onClick={() => setEditForm(p => ({ ...p, is_enabled: !p.is_enabled }))} style={{ position: 'relative', display: 'inline-flex', height: 20, width: 36, borderRadius: 10, border: 'none', cursor: 'pointer', background: editForm.is_enabled ? 'var(--success-text)' : 'var(--border-strong)', transition: 'background 0.2s', padding: 0 }}>
-                  <span style={{ display: 'inline-block', height: 16, width: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'transform 0.2s', transform: editForm.is_enabled ? 'translateX(18px)' : 'translateX(2px)', margin: 2 }} />
+            <form onSubmit={e => { e.preventDefault(); handleSave(); }}>
+              <div className="space-y-3">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={lbl}>Enabled</span>
+                  <button type="button" onClick={() => setEditForm(p => ({ ...p, is_enabled: !p.is_enabled }))} style={{ position: 'relative', display: 'inline-flex', height: 20, width: 36, borderRadius: 10, border: 'none', cursor: 'pointer', background: editForm.is_enabled ? 'var(--success-text)' : 'var(--border-strong)', transition: 'background 0.2s', padding: 0 }}>
+                    <span style={{ display: 'inline-block', height: 16, width: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'transform 0.2s', transform: editForm.is_enabled ? 'translateX(18px)' : 'translateX(2px)', margin: 2 }} />
+                  </button>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={lbl}>Environment</span>
+                  <select value={editForm.environment} onChange={e => setEditForm(p => ({ ...p, environment: e.target.value }))} className="input" style={{ flex: 1 }}>
+                    <option value="sandbox">Sandbox</option>
+                    <option value="production">Production</option>
+                  </select>
+                </div>
+                {(['api_key', 'api_secret', 'account_number', 'webhook_secret'] as const).map(field => (
+                  <div key={field} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span style={{ ...lbl, textTransform: 'capitalize' }}>{field.replace(/_/g, ' ')}</span>
+                    <input type="password" placeholder={editTarget.credentials_masked[field] ? `Current: ${editTarget.credentials_masked[field]}` : 'Leave blank to keep'} value={editForm[field]} onChange={e => setEditForm(p => ({ ...p, [field]: e.target.value }))} className="input" style={{ flex: 1, fontFamily: 'monospace', fontSize: 12 }} />
+                  </div>
+                ))}
+              </div>
+              <div className="panel p-3" style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', fontSize: 11, color: 'var(--warning-text)', marginTop: 16 }}>
+                Credentials are stored securely. Leave fields blank to keep existing values.
+              </div>
+              {error && <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 12 }}>{error}</div>}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 14, marginTop: 14 }}>
+                <button type="button" onClick={() => { setEditTarget(null); setError(''); }} className="btn btn-secondary">Cancel</button>
+                <button type="submit" disabled={saving} className="btn btn-primary">
+                  {saving && <Loader2 size={13} className="animate-spin" />}{saving ? 'Saving…' : 'Save Override'}
                 </button>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={lbl}>Environment</span>
-                <select value={editForm.environment} onChange={e => setEditForm(p => ({ ...p, environment: e.target.value }))} className="input" style={{ flex: 1 }}>
-                  <option value="sandbox">Sandbox</option>
-                  <option value="production">Production</option>
-                </select>
-              </div>
-              {(['api_key', 'api_secret', 'account_number', 'webhook_secret'] as const).map(field => (
-                <div key={field} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ ...lbl, textTransform: 'capitalize' }}>{field.replace(/_/g, ' ')}</span>
-                  <input type="password" placeholder={editTarget.credentials_masked[field] ? `Current: ${editTarget.credentials_masked[field]}` : 'Leave blank to keep'} value={editForm[field]} onChange={e => setEditForm(p => ({ ...p, [field]: e.target.value }))} className="input" style={{ flex: 1, fontFamily: 'monospace', fontSize: 12 }} />
-                </div>
-              ))}
-            </div>
-            <div className="panel p-3" style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', fontSize: 11, color: 'var(--warning-text)' }}>
-              Credentials are stored securely. Leave fields blank to keep existing values.
-            </div>
-            {error && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{error}</div>}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-              <button onClick={() => { setEditTarget(null); setError(''); }} className="btn btn-secondary">Cancel</button>
-              <button onClick={handleSave} disabled={saving} className="btn btn-primary">
-                {saving && <Loader2 size={13} className="animate-spin" />}{saving ? 'Saving…' : 'Save Override'}
-              </button>
-            </div>
+            </form>
           </div>
         </div>
       )}
@@ -973,12 +992,34 @@ function ActivityTab({ tenantId }: { tenantId: number }) {
 export default function TenantControlCenterPage() {
   const params = useParams();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const tenantId = Number(params?.id);
 
   const [tenant, setTenant] = useState<TenantInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<Tab>('overview');
+  const initialTab = (() => {
+    const t = searchParams.get('tab');
+    return VALID_TABS.includes(t as Tab) ? (t as Tab) : 'overview';
+  })();
+  const [tab, setTab] = useState<Tab>(initialTab);
+
+  // Keep tab state in sync with the `tab` query param (e.g. browser back/forward).
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    const nextTab = VALID_TABS.includes(t as Tab) ? (t as Tab) : 'overview';
+    setTab(prev => (prev === nextTab ? prev : nextTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  const handleTabChange = useCallback((next: Tab) => {
+    setTab(next);
+    const qs = new URLSearchParams(searchParams.toString());
+    qs.set('tab', next);
+    router.replace(`${pathname}?${qs.toString()}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, router]);
   const [notice, setNotice] = useState('');
   const [statusConfirm, setStatusConfirm] = useState<string | null>(null);
   const [changingStatus, setChangingStatus] = useState(false);
@@ -1158,7 +1199,7 @@ export default function TenantControlCenterPage() {
       {/* Tabs */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, overflowX: 'auto', borderBottom: '1px solid var(--border)', marginBottom: -1 }}>
         {TABS.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)} style={{
+          <button key={t.id} onClick={() => handleTabChange(t.id)} style={{
             padding: '8px 14px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
             color: tab === t.id ? 'var(--text-1)' : 'var(--text-3)',
             borderBottom: tab === t.id ? '2px solid var(--text-1)' : '2px solid transparent',

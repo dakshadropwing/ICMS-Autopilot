@@ -132,7 +132,7 @@ export default function NavbarClient() {
               onClick={() => setMobileOpen(false)}
               aria-label="UniEx home"
             >
-              <Logo size="md" variant="dark" />
+              <Logo size="md" variant="dark" priority />
             </Link>
 
             <div className="hidden items-center gap-6 text-sm font-medium text-ink-soft lg:flex">

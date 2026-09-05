@@ -16,11 +16,11 @@ import {
   Lock,
   Mail,
   Phone,
-  ShieldCheck,
   User,
   X,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
+import Logo from '@/components/Logo';
 
 type StrengthLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -132,9 +132,10 @@ export default function RegisterPage() {
     <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-white py-10 font-sans selection:bg-brand selection:text-white">
       <div className="absolute inset-0 z-0">
         <Image
-          src="/images/uniex_hero_main_banner.png"
+          src="/images/tungart7-truck-8656658_1920.jpg"
           alt=""
           fill
+          sizes="100vw"
           className="scale-105 object-cover object-center opacity-40 blur-[2px]"
           priority
         />
@@ -144,12 +145,8 @@ export default function RegisterPage() {
       <div className="relative z-10 w-full max-w-md px-4 sm:px-6">
         <motion.div variants={fadeUp} initial="hidden" animate="show">
           <div className="mb-6 text-center">
-            <Link
-              href="/"
-              className="glass-dark mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl"
-              aria-label="UniEx home"
-            >
-              <ShieldCheck size={24} className="text-amber-300" aria-hidden="true" />
+            <Link href="/" className="mb-4 inline-flex" aria-label="UniEx home">
+              <Logo size="md" variant="light" />
             </Link>
             <h1 className="mb-2 text-3xl font-bold tracking-tight text-white">Create account</h1>
             <p className="text-xs text-emerald-100/80">
@@ -334,7 +331,7 @@ export default function RegisterPage() {
                   required
                   checked={agreed}
                   onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#2C6E35]"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-brand"
                 />
                 <span className="text-xs leading-relaxed text-ink-soft">
                   I agree to the{' '}

@@ -358,11 +358,17 @@ def reset_password(request: Request, body: ResetPasswordRequest, db: Session = D
 
 # --- Impersonation redemption (unauthenticated — code IS the credential) ---
 from app.core.impersonation import redeem_exchange_code
-from app.schemas.superadmin import ImpersonateRedeemResponse
 
 
 class ImpersonationRedeemRequest(BaseModel):
     code: str
+
+
+class ImpersonateRedeemResponse(BaseModel):
+    access_token: str
+    tenant_id: int
+    tenant_name: str
+    audit_ref: str
 
 
 @router.post("/impersonation/redeem", response_model=ImpersonateRedeemResponse)

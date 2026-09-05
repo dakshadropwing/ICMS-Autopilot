@@ -38,6 +38,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.database import engine, Base
 from app.api.router import api_router
+from app.api import internal as internal_router_module
 from app.core.config import settings
 from app.middleware import (
     SecurityHeadersMiddleware,
@@ -140,6 +141,11 @@ app.add_middleware(
 # Routes
 # ---------------------------------------------------------------------------
 app.include_router(api_router, prefix="/api")
+
+# Service-to-service only (superadmin-backend calling back for User/KYC data
+# it doesn't own) — deliberately mounted OUTSIDE /api and gated by a shared
+# secret header, not user auth. See app/api/internal.py.
+app.include_router(internal_router_module.router)
 
 # Serve uploaded KYC / compliance documents. Previously there was no upload
 # storage at all and therefore nothing to serve.

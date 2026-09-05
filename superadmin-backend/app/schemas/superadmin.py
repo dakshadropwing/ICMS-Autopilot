@@ -1,26 +1,27 @@
-from typing import Optional, List, Any, Dict
+import json
+from typing import Optional, List, Any, Dict, Literal
 from datetime import datetime
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class TenantBase(BaseModel):
-    company_name: str
-    slug: str
-    legal_name: Optional[str] = None
-    email: Optional[str] = None
+    company_name: str = Field(..., max_length=255)
+    slug: str = Field(..., max_length=63, pattern=r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+    legal_name: Optional[str] = Field(None, max_length=255)
+    email: Optional[EmailStr] = None
     phone: Optional[str] = None
-    address: Optional[str] = None
+    address: Optional[str] = Field(None, max_length=500)
     city: Optional[str] = None
     state: Optional[str] = None
     country: Optional[str] = "India"
-    gst_number: Optional[str] = None
+    gst_number: Optional[str] = Field(None, max_length=32)
     plan_id: Optional[int] = None
 
 
 class TenantCreate(TenantBase):
     admin_name: str
-    admin_email: str
-    admin_password: str
+    admin_email: EmailStr
+    admin_password: str = Field(..., min_length=8)
     admin_phone: Optional[str] = None
     subscription_duration_months: Optional[int] = 1
     custom_monthly_price: Optional[float] = None
@@ -28,31 +29,31 @@ class TenantCreate(TenantBase):
 
 
 class TenantUpdate(BaseModel):
-    company_name: Optional[str] = None
-    legal_name: Optional[str] = None
-    email: Optional[str] = None
+    company_name: Optional[str] = Field(None, max_length=255)
+    legal_name: Optional[str] = Field(None, max_length=255)
+    email: Optional[EmailStr] = None
     phone: Optional[str] = None
-    address: Optional[str] = None
+    address: Optional[str] = Field(None, max_length=500)
     city: Optional[str] = None
     state: Optional[str] = None
     country: Optional[str] = None
-    gst_number: Optional[str] = None
+    gst_number: Optional[str] = Field(None, max_length=32)
     plan_id: Optional[int] = None
-    status: Optional[str] = None
+    status: Optional[Literal["active", "trial", "suspended", "cancelled", "expired"]] = None
     is_active: Optional[bool] = None
     subscription_ends_at: Optional[datetime] = None
     grace_period_days: Optional[int] = None
 
 
 class TenantStatusUpdate(BaseModel):
-    status: str  # active, trial, suspended, cancelled, expired
+    status: Literal["active", "trial", "suspended", "cancelled", "expired"]
 
 
 class TenantOut(TenantBase):
     id: int
     status: str
     is_active: bool
-    created_at: datetime
+    created_at: Optional[datetime] = None
     activation_date: Optional[datetime] = None
     subscription_ends_at: Optional[datetime] = None
     last_payment_date: Optional[datetime] = None
@@ -71,21 +72,21 @@ class TenantOut(TenantBase):
 class PlanCreate(BaseModel):
     name: str
     code: str
-    price_monthly: float
-    price_annual: float
-    max_users: int = 10
-    max_shipments_per_month: int = 500
-    max_customers: int = 1000
+    price_monthly: float = Field(..., ge=0)
+    price_annual: float = Field(..., ge=0)
+    max_users: int = Field(10, ge=0)
+    max_shipments_per_month: int = Field(500, ge=0)
+    max_customers: int = Field(1000, ge=0)
     features: Optional[str] = "{}"
 
 
 class PlanUpdate(BaseModel):
     name: Optional[str] = None
-    price_monthly: Optional[float] = None
-    price_annual: Optional[float] = None
-    max_users: Optional[int] = None
-    max_shipments_per_month: Optional[int] = None
-    max_customers: Optional[int] = None
+    price_monthly: Optional[float] = Field(None, ge=0)
+    price_annual: Optional[float] = Field(None, ge=0)
+    max_users: Optional[int] = Field(None, ge=0)
+    max_shipments_per_month: Optional[int] = Field(None, ge=0)
+    max_customers: Optional[int] = Field(None, ge=0)
     features: Optional[str] = None
     is_active: Optional[bool] = None
 
@@ -103,6 +104,17 @@ class FeatureFlagUpdate(BaseModel):
     feature_key: str
     is_enabled: bool
     config: Optional[str] = "{}"
+
+    @field_validator("config")
+    @classmethod
+    def validate_config_json(cls, v):
+        if v is None:
+            return v
+        try:
+            json.loads(v)
+        except (ValueError, TypeError):
+            raise ValueError("must be valid JSON")
+        return v
 
 
 class GlobalIntegrationOut(BaseModel):
@@ -124,7 +136,7 @@ class GlobalIntegrationOut(BaseModel):
 class GlobalIntegrationUpdate(BaseModel):
     name: Optional[str] = None
     is_enabled: Optional[bool] = None
-    environment: Optional[str] = None
+    environment: Optional[Literal["sandbox", "production"]] = None
     api_key: Optional[str] = None
     api_secret: Optional[str] = None
     account_number: Optional[str] = None
@@ -133,6 +145,17 @@ class GlobalIntegrationUpdate(BaseModel):
     credentials_json: Optional[str] = None
     supported_services: Optional[str] = None
     supported_countries: Optional[str] = None
+
+    @field_validator("credentials_json")
+    @classmethod
+    def validate_credentials_json(cls, v):
+        if v is None:
+            return v
+        try:
+            json.loads(v)
+        except (ValueError, TypeError):
+            raise ValueError("must be valid JSON")
+        return v
 
 
 class IntegrationTestRequest(BaseModel):
@@ -149,6 +172,7 @@ class IntegrationTestResponse(BaseModel):
     message: str
     latency_ms: float
     details: Dict[str, Any]
+    simulated: bool = False
 
 
 class GlobalMasterDataCreate(BaseModel):
@@ -157,6 +181,17 @@ class GlobalMasterDataCreate(BaseModel):
     name: str
     parent_code: Optional[str] = None
     metadata_json: Optional[str] = "{}"
+
+    @field_validator("metadata_json")
+    @classmethod
+    def validate_metadata_json(cls, v):
+        if v is None:
+            return v
+        try:
+            json.loads(v)
+        except (ValueError, TypeError):
+            raise ValueError("must be valid JSON")
+        return v
 
 
 class GlobalMasterDataOut(GlobalMasterDataCreate):
@@ -183,7 +218,7 @@ class ExpiringTenantOut(BaseModel):
 
 class AIReminderRequest(BaseModel):
     tenant_id: int
-    channel: str = "all"  # email, whatsapp, in_app, all
+    channel: Literal["email", "whatsapp", "in_app", "all"] = "all"
     custom_message: Optional[str] = None
     offer_discount_pct: Optional[float] = 0.0
 
@@ -258,7 +293,7 @@ class ImpersonateRedeemResponse(BaseModel):
 
 class TenantUserOut(BaseModel):
     id: int
-    email: str
+    email: EmailStr
     full_name: Optional[str] = None
     phone: Optional[str] = None
     role: str
@@ -271,9 +306,9 @@ class TenantUserOut(BaseModel):
 
 
 class TenantUserInvite(BaseModel):
-    email: str
+    email: EmailStr
     full_name: str
-    role: str = "admin"  # admin, pickup_executive
+    role: Literal["admin", "pickup_executive", "customer"] = "admin"
     phone: Optional[str] = None
     password: Optional[str] = None  # auto-generated if omitted
 
@@ -288,17 +323,17 @@ class TenantUserUpdate(BaseModel):
 # ─── Subscription lifecycle ──────────────────────────────────────────────────
 
 class SubscriptionExtend(BaseModel):
-    months: int  # 1–24
-    reason: Optional[str] = None
+    months: int = Field(..., ge=1, le=24)
+    reason: Optional[str] = Field(None, max_length=500)
 
 
 class SubscriptionChangePlan(BaseModel):
     plan_id: int
-    reason: Optional[str] = None
+    reason: Optional[str] = Field(None, max_length=500)
 
 
 class SubscriptionCancel(BaseModel):
-    reason: Optional[str] = None
+    reason: Optional[str] = Field(None, max_length=500)
 
 
 class SubscriptionOut(BaseModel):
@@ -366,8 +401,8 @@ class KYCDocOut(BaseModel):
 
 
 class KYCReviewIn(BaseModel):
-    status: str         # approved, rejected
-    rejection_reason: Optional[str] = None
+    status: Literal["approved", "rejected"]
+    rejection_reason: Optional[str] = Field(None, max_length=500)
 
 
 # ─── Sessions ────────────────────────────────────────────────────────────────
@@ -401,9 +436,9 @@ class OperatorOut(BaseModel):
 
 
 class OperatorInvite(BaseModel):
-    email: str
+    email: EmailStr
     full_name: str
-    role: str = "superadmin"  # only superadmin role for now
+    role: Literal["superadmin"] = "superadmin"  # only superadmin role for now
     password: Optional[str] = None  # auto-generated if omitted
 
 
@@ -461,12 +496,23 @@ class TenantIntegrationOverrideOut(BaseModel):
 
 class TenantIntegrationOverrideUpdate(BaseModel):
     is_enabled: Optional[bool] = None
-    environment: Optional[str] = None
+    environment: Optional[Literal["sandbox", "production"]] = None
     api_key: Optional[str] = None
     api_secret: Optional[str] = None
     account_number: Optional[str] = None
     webhook_secret: Optional[str] = None
     config_json: Optional[str] = None
+
+    @field_validator("config_json")
+    @classmethod
+    def validate_config_json(cls, v):
+        if v is None:
+            return v
+        try:
+            json.loads(v)
+        except (ValueError, TypeError):
+            raise ValueError("must be valid JSON")
+        return v
 
 
 class TenantIntegrationTestResult(BaseModel):
@@ -482,3 +528,14 @@ class GlobalMasterDataUpdate(BaseModel):
     name: Optional[str] = None
     is_active: Optional[bool] = None
     metadata_json: Optional[str] = None
+
+    @field_validator("metadata_json")
+    @classmethod
+    def validate_metadata_json(cls, v):
+        if v is None:
+            return v
+        try:
+            json.loads(v)
+        except (ValueError, TypeError):
+            raise ValueError("must be valid JSON")
+        return v

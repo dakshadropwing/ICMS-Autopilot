@@ -89,7 +89,7 @@ export default function FeaturesPage() {
           try {
             const fList = await superadminApi.listFeatures(t.id);
             const tenantFlags: Record<string, { enabled: boolean; config: string }> = {};
-            ALL_FEATURE_KEYS.forEach(k => { tenantFlags[k] = { enabled: true, config: '{}' }; });
+            ALL_FEATURE_KEYS.forEach(k => { tenantFlags[k] = { enabled: false, config: '{}' }; });
             fList.forEach(f => { tenantFlags[f.feature_key] = { enabled: f.is_enabled, config: f.config || '{}' }; });
             fMap[t.id] = tenantFlags;
           } catch { /* ignore per-tenant failure */ }

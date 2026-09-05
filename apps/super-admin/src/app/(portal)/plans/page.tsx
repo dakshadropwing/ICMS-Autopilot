@@ -5,12 +5,33 @@ import { Layers, Plus, Edit2, Check, X, Loader2 } from 'lucide-react';
 import { superadminApi, SaaSPlan } from '@/lib/api';
 import { PageHeader, EmptyState, SkeletonCard } from '@/components/ui';
 
+function parsePlanFeatures(features?: string | null): string[] | null {
+  if (!features) return null;
+  try {
+    const parsed = JSON.parse(features);
+    if (Array.isArray(parsed)) {
+      const list = parsed.filter((f): f is string => typeof f === 'string' && f.trim().length > 0);
+      return list.length > 0 ? list : null;
+    }
+    if (parsed && typeof parsed === 'object') {
+      const list = Object.entries(parsed)
+        .filter(([, v]) => !!v)
+        .map(([k]) => k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
+      return list.length > 0 ? list : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function PlansPage() {
   const [plans, setPlans] = useState<SaaSPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingPlan, setEditingPlan] = useState<SaaSPlan | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [featuresError, setFeaturesError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: '', code: '', price_monthly: 0, price_annual: 0,
     max_users: 10, max_shipments_per_month: 500, max_customers: 1000,
@@ -26,11 +47,19 @@ export default function PlansPage() {
 
   const handleOpenEdit = (p: SaaSPlan) => {
     setEditingPlan(p);
+    setFeaturesError(null);
     setForm({ name: p.name, code: p.code, price_monthly: p.price_monthly, price_annual: p.price_annual, max_users: p.max_users, max_shipments_per_month: p.max_shipments_per_month, max_customers: p.max_customers, features: p.features || '{}', is_active: p.is_active });
   };
 
   const handleSavePlan = async (e: React.FormEvent) => {
     e.preventDefault();
+    try {
+      JSON.parse(form.features);
+    } catch {
+      setFeaturesError('Invalid JSON syntax');
+      return;
+    }
+    setFeaturesError(null);
     setSubmitting(true);
     try {
       if (editingPlan) {
@@ -58,6 +87,7 @@ export default function PlansPage() {
           <button
             onClick={() => {
               setEditingPlan(null);
+              setFeaturesError(null);
               setForm({ name: '', code: '', price_monthly: 1999, price_annual: 19999, max_users: 5, max_shipments_per_month: 250, max_customers: 500, features: '{"crm": true, "operations": true, "tracking": true}', is_active: true });
               setShowCreateModal(true);
             }}
@@ -78,7 +108,15 @@ export default function PlansPage() {
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
-          {plans.map(p => (
+          {plans.map(p => {
+            const parsedFeatureList = parsePlanFeatures(p.features);
+            const featureBullets = parsedFeatureList ?? [
+              `Up to ${p.max_users} team seats`,
+              `${p.max_shipments_per_month} shipments / month`,
+              `${p.max_customers} customer records`,
+              'Live Tracking & Operations',
+            ];
+            return (
             <div key={p.id} className="panel p-5" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
                 <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -98,12 +136,7 @@ export default function PlansPage() {
                 <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>₹{p.price_annual.toLocaleString('en-IN')} annually</div>
               </div>
               <div className="space-y-2" style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-                {[
-                  `Up to ${p.max_users} team seats`,
-                  `${p.max_shipments_per_month} shipments / month`,
-                  `${p.max_customers} customer records`,
-                  'Live Tracking & Operations',
-                ].map(feat => (
+                {featureBullets.map(feat => (
                   <div key={feat} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-2)' }}>
                     <Check size={12} style={{ color: 'var(--success-text)', flexShrink: 0 }} />
                     {feat}
@@ -114,7 +147,8 @@ export default function PlansPage() {
                 Edit Plan
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -126,7 +160,7 @@ export default function PlansPage() {
               <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>
                 {editingPlan ? `Edit Plan: ${editingPlan.name}` : 'Create New Plan'}
               </h2>
-              <button onClick={() => { setEditingPlan(null); setShowCreateModal(false); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+              <button onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFeaturesError(null); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
             <form onSubmit={handleSavePlan} className="space-y-4">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -161,10 +195,13 @@ export default function PlansPage() {
               </div>
               <div>
                 <label className={lbl} style={{ color: 'var(--text-2)' }}>Feature Configuration (JSON)</label>
-                <textarea className={inp} rows={3} value={form.features} onChange={e => setForm(p => ({ ...p, features: e.target.value }))} style={{ fontFamily: 'monospace', resize: 'vertical' }} />
+                <textarea className={inp} rows={3} value={form.features} onChange={e => { setForm(p => ({ ...p, features: e.target.value })); setFeaturesError(null); }} style={{ fontFamily: 'monospace', resize: 'vertical' }} />
+                {featuresError && (
+                  <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 6 }}>{featuresError}</div>
+                )}
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-                <button type="button" onClick={() => { setEditingPlan(null); setShowCreateModal(false); }} className="btn btn-secondary">Cancel</button>
+                <button type="button" onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFeaturesError(null); }} className="btn btn-secondary">Cancel</button>
                 <button type="submit" disabled={submitting} className="btn btn-primary">
                   {submitting && <Loader2 size={13} className="animate-spin" />}
                   {submitting ? 'Saving…' : 'Save Plan'}

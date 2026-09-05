@@ -40,15 +40,15 @@ export default function CustomerLoginPage() {
   }, [form, login, router]);
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white font-sans flex items-center justify-center relative overflow-hidden px-4">
+    <div className="min-h-screen bg-[var(--ink-deep-2)] text-white font-sans flex items-center justify-center relative overflow-hidden px-4">
       {/* Background Glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-brand/10 rounded-full blur-3xl pointer-events-none" />
 
       <motion.div
         variants={fadeUp}
         initial="initial"
         animate="animate"
-        className="w-full max-w-md bg-slate-800 border border-slate-700 rounded-3xl p-8 shadow-2xl relative z-10 space-y-6"
+        className="w-full max-w-md bg-[var(--ink-deep)] border border-white/10 rounded-3xl p-8 shadow-2xl relative z-10 space-y-6"
       >
         <div className="text-center space-y-2">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-emerald-600/20 border border-emerald-500/30 rounded-2xl mb-2 text-emerald-400">
@@ -83,7 +83,7 @@ export default function CustomerLoginPage() {
                 value={form.email}
                 onChange={e => setForm({ ...form, email: e.target.value })}
                 placeholder="customer@gmail.com"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full bg-[var(--ink-deep-2)] border border-white/10 rounded-xl pl-10 pr-4 py-3 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           </div>
@@ -100,7 +100,7 @@ export default function CustomerLoginPage() {
                 value={form.password}
                 onChange={e => setForm({ ...form, password: e.target.value })}
                 placeholder="••••••••"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full bg-[var(--ink-deep-2)] border border-white/10 rounded-xl pl-10 pr-4 py-3 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           </div>
@@ -108,13 +108,13 @@ export default function CustomerLoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-lg flex items-center justify-center gap-2"
+            className="btn-primary w-full shadow-lg"
           >
             {loading ? <Loader2 size={16} className="animate-spin" /> : <>Sign In to Customer Hub <ArrowRight size={14} /></>}
           </button>
         </form>
 
-        <div className="pt-4 border-t border-slate-700/50 text-center text-xs text-slate-400">
+        <div className="pt-4 border-t border-white/10 text-center text-xs text-slate-400">
           Demo Customer: <code className="text-emerald-300">jebakumar45@gmail.com</code> / <code className="text-emerald-300">admin123456</code>
         </div>
       </motion.div>

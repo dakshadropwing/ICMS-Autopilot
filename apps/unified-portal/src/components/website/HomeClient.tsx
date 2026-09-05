@@ -52,7 +52,7 @@ const LOGISTICS_SERVICES = [
     title: 'University & Student Express',
     tag: '50%+ Student Discount',
     desc: 'Express dispatch for University Transcripts, I-20 Forms, and Admissions Packets with 2–4 day guaranteed delivery.',
-    image: '/images/student_baggage_sticker.png',
+    image: '/images/travel_baggage_packing.jpg',
     bg: 'bg-emerald-50/70 border-emerald-200',
     link: '/services#student',
     highlights: ['Free WES / University Envelope', 'Live AWB WhatsApp Alerts', '100% On-Time Guarantee'],
@@ -61,7 +61,7 @@ const LOGISTICS_SERVICES = [
     title: 'Customs & Documentation Shield',
     tag: '100% Duty Transparency',
     desc: 'Hassle-free customs clearance, commercial invoice generation, and FSSAI food / CSB-V export filing.',
-    image: '/images/customs_clearance_badge.png',
+    image: '/images/customs_documentation.jpg',
     bg: 'bg-blue-50/70 border-blue-200',
     link: '/services#customs',
     highlights: ['CSB-V E-Commerce Export Filing', 'Free Commercial Invoice Template', 'Duty-Prepaid (DDP) Option'],
@@ -70,7 +70,7 @@ const LOGISTICS_SERVICES = [
     title: 'Worldwide Express Air Cargo',
     tag: 'Direct Courier Hubs',
     desc: 'Fastest door-to-door courier via DHL Express, FedEx Priority, and UPS Saver at discounted wholesale rates.',
-    image: '/images/express_courier_plane_sticker.png',
+    image: '/images/express_air_cargo.jpg',
     bg: 'bg-purple-50/70 border-purple-200',
     link: '/services#express',
     highlights: ['22% Wholesale Tariff Savings', 'Daily Flights from MAA/BOM/DEL', 'Full Transit Insurance'],
@@ -79,7 +79,7 @@ const LOGISTICS_SERVICES = [
     title: 'Doorstep Pickup & Vacuum Box',
     tag: 'Zero Pickup Charges',
     desc: 'Free doorstep pickup across Chennai, Bangalore, Mumbai, Delhi and 150+ Indian cities with complimentary packing.',
-    image: '/images/express_delivery_box_sticker.png',
+    image: '/images/doorstep_delivery.jpg',
     bg: 'bg-amber-50/70 border-amber-200',
     link: '/services#pickup',
     highlights: ['Free Double-Wall Corrugated Boxes', 'Vacuum Compression for Clothes', 'Digital Weight Verification'],
@@ -91,28 +91,28 @@ const CAROUSEL_SLIDES = [
     stage: '01 / Doorstep Pickup',
     title: 'Executive Doorstep Pickup with Portable Scales',
     desc: 'Our certified executive arrives at your address, weighs the package in front of you, and issues an immediate digital receipt.',
-    image: '/images/express_delivery_box_sticker.png',
+    image: '/images/doorstep_delivery.jpg',
     tag: 'Free Nationwide Pickup',
   },
   {
     stage: '02 / Vacuum Packaging',
     title: 'Professional Vacuum Compression & Multi-Layer Sealing',
     desc: 'Heavy apparel and homemade foodstuffs are vacuum sealed to reduce volumetric weight by up to 40% before boxing.',
-    image: '/images/student_baggage_sticker.png',
+    image: '/images/travel_baggage_packing.jpg',
     tag: 'Zero Cost Packaging',
   },
   {
     stage: '03 / Customs Clearance',
     title: 'Automated CSB-V & Commercial Customs Filing',
     desc: 'Our automated documentation portal generates official invoices and files airport customs documentation for 100% compliance.',
-    image: '/images/customs_clearance_badge.png',
+    image: '/images/customs_documentation.jpg',
     tag: 'IATA Compliant Clearance',
   },
   {
     stage: '04 / Express Air Cargo',
     title: 'Direct Flight Loading via DHL, FedEx & UPS Airlines',
     desc: 'Parcels board priority night flights departing from Chennai, Mumbai, and New Delhi international hubs.',
-    image: '/images/express_courier_plane_sticker.png',
+    image: '/images/express_air_cargo.jpg',
     tag: 'Daily Air Flight Departures',
   },
   {
@@ -350,6 +350,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             src={heroData?.image_url || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&q=85&auto=format&fit=crop"}
             alt="Global Air Cargo Logistics Hub"
             fill
+            sizes="100vw"
             className="object-cover object-center opacity-30 scale-105"
             priority
           />
@@ -875,8 +876,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       src={CAROUSEL_SLIDES[currentSlide].image}
                       alt={CAROUSEL_SLIDES[currentSlide].title}
                       fill
+                      sizes="(max-width: 1024px) 100vw, 58vw"
                       className="object-cover"
-                      priority
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent lg:hidden" />
                   </motion.div>
@@ -972,10 +973,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               >
                 <div>
                   <div className="relative h-44 w-full overflow-hidden">
-                    <Image 
-                      src={service.image} 
+                    <Image
+                      src={service.image}
                       alt={service.title}
                       fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />

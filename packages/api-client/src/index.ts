@@ -28,7 +28,9 @@ export { supportApi } from './support';
 export { couponsApi } from './coupons';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
-export { superadminApi, notificationsApi } from './superadmin';
+export { superadminApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl } from './superadmin';
+export type { RbacPermission, RbacRole } from './superadmin';
+export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
@@ -158,6 +160,11 @@ export type {
 
   // Tenant Integration Overrides
   TenantIntegrationOverride,
+
+  // Live Support
+  LiveConversation,
+  LiveConversationDetail,
+  LiveMessage,
 } from './types';
 
 // Constants

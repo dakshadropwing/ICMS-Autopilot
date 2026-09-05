@@ -19,11 +19,11 @@ import {
   Loader2,
   Lock,
   Mail,
-  Package,
   Phone,
   ShieldCheck,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
+import Logo from '@/components/Logo';
 
 /**
  * Split layout: a dark credibility panel beside a light form panel.
@@ -187,7 +187,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       {/* Credibility panel */}
-      <aside className="relative isolate flex shrink-0 flex-col justify-between overflow-hidden bg-[#0A1D0D] px-6 py-8 text-white sm:px-10 lg:w-[46%] lg:py-12 xl:w-[42%]">
+      <aside className="relative isolate flex shrink-0 flex-col justify-between overflow-hidden bg-[var(--ink-deep-2)] px-6 py-8 text-white sm:px-10 lg:w-[46%] lg:py-12 xl:w-[42%]">
         {/* The photograph is the subject of this panel, so it keeps real
             presence rather than being blurred down to a flat wash. */}
         <Image
@@ -199,19 +199,16 @@ export default function LoginPage() {
           className="-z-10 object-cover object-center opacity-45"
         />
         <div
-          className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0A1D0D]/85 via-[#0A1D0D]/70 to-[#0A1D0D]/95"
+          className="absolute inset-0 -z-10 bg-gradient-to-b from-[var(--ink-deep-2)]/85 via-[var(--ink-deep-2)]/70 to-[var(--ink-deep-2)]/95"
           aria-hidden="true"
         />
 
         <div className="flex items-center justify-between gap-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-80"
+            className="inline-flex items-center transition-opacity hover:opacity-80"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-md bg-brand">
-              <Package size={18} strokeWidth={2} aria-hidden="true" />
-            </span>
-            <span className="text-base font-semibold tracking-tight">UniEx</span>
+            <Logo size="sm" variant="light" />
           </Link>
 
           <Link

@@ -9,7 +9,12 @@ const nextConfig: NextConfig = {
   // standalone output correctly bundles @uniex/* packages.
   outputFileTracingRoot: path.join(__dirname, "../../"),
   images: {
-    unoptimized: true,
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+      },
+    ],
   },
 };
 

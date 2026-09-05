@@ -16,7 +16,7 @@ const SERVICES = [
     Icon: Plane,
     title: 'Worldwide Express Air Courier',
     desc: 'Ship documents, parcels, and commercial goods to 220+ countries via DHL, FedEx, UPS, Aramex, and Atlantic. Real-time tracking, transparent pricing, and free doorstep pickup across India.',
-    image: '/images/express_courier_plane_sticker.png',
+    image: '/images/express_air_cargo.jpg',
     features: ['DHL, FedEx, UPS & Aramex', 'Instant online direct rates', 'Free doorstep pickup', 'WhatsApp AWB tracking receipt', 'Customs documentation support', '18% GST inclusive pricing'],
     cta: 'Get Shipping Rates',
     ctaHref: '/#calculator-block',
@@ -25,7 +25,7 @@ const SERVICES = [
     Icon: GraduationCap,
     title: 'University & Student Express',
     desc: 'Specially designed for students applying to universities abroad. Send transcripts, SOPs, and academic documents safely with our priority document lane at up to 50% off standard rates.',
-    image: '/images/student_baggage_sticker.png',
+    image: '/images/travel_baggage_packing.jpg',
     features: ['Up to 50% discounted student rates', 'Priority document handling', 'Free WES / University envelope', 'Tracking updates via WhatsApp', 'Guaranteed delivery timelines', 'DHL & FedEx priority lanes'],
     cta: 'Check Student Rates',
     ctaHref: '/#calculator-block',
@@ -34,7 +34,7 @@ const SERVICES = [
     Icon: ShoppingCart,
     title: 'E-Commerce & B2B Exports',
     desc: 'Scale your international e-commerce business with bulk shipment rates, commercial invoice generation, and automated CSB-V customs paperwork. Ideal for Shopify, Amazon, and Etsy exporters.',
-    image: '/images/customs_clearance_badge.png',
+    image: '/images/customs_documentation.jpg',
     features: ['Bulk shipment discounts', 'Commercial invoice generation', 'CSB-V E-Commerce filing', 'Automated customs paperwork', 'Return shipment support', 'Dedicated account manager'],
     cta: 'Contact for B2B Pricing',
     ctaHref: '/contact',
@@ -43,7 +43,7 @@ const SERVICES = [
     Icon: Weight,
     title: 'Excess Baggage & Heavy Freight',
     desc: 'For shipments above 25kg, our heavy cargo service offers air freight and sea cargo options with competitive tariffs — saving up to 70% compared to airline excess baggage fees.',
-    image: '/images/express_delivery_box_sticker.png',
+    image: '/images/doorstep_delivery.jpg',
     features: ['Air & sea cargo options', 'Vacuum compression packaging', 'Full transit cargo insurance', 'Port-to-door delivery', 'Customs clearance assistance', 'Worldwide destination network'],
     cta: 'Request Freight Quote',
     ctaHref: '/contact',
@@ -59,10 +59,10 @@ const STEPS = [
 
 export default function ServicesPage() {
   return (
-    <div className="min-h-screen bg-white font-sans selection:bg-[#2C6E35] selection:text-white">
-      
+    <div className="min-h-screen bg-white font-sans selection:bg-brand selection:text-white">
+
       {/* ── HERO SECTION ─────────────────────────────────────────── */}
-      <section className="bg-gradient-to-b from-[#0F2B13] to-[#17451E] text-white border-b border-[#E1E6E1] overflow-hidden py-16 lg:py-20 relative">
+      <section className="bg-gradient-to-b from-[var(--ink-deep)] to-[#17451E] text-white border-b border-[#E1E6E1] overflow-hidden py-16 lg:py-20 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             
@@ -75,7 +75,7 @@ export default function ServicesPage() {
                 </span>
               </motion.div>
 
-              <motion.h1 variants={staggerItem} className="text-5xl sm:text-6xl lg:text-7xl font-bold text-white leading-tight tracking-wide mb-6">
+              <motion.h1 variants={staggerItem} className="h1-hero text-white mb-6">
                 Every Shipment.<br />
                 <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
                   Every Destination.
@@ -89,7 +89,7 @@ export default function ServicesPage() {
               <motion.div variants={staggerItem} className="flex flex-wrap gap-4">
                 <Link
                   href="/#calculator-block"
-                  className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold px-8 py-4 rounded-2xl text-base transition-all shadow-lg hover:shadow-2xl hover:-translate-y-1"
+                  className="btn-primary shadow-lg hover:shadow-2xl hover:-translate-y-1"
                 >
                   Get Instant Rates <ArrowRight size={18} strokeWidth={2.5} />
                 </Link>
@@ -109,6 +109,7 @@ export default function ServicesPage() {
                   src="/images/services_cargo_fleet.jpg"
                   alt="International Cargo Plane Transit"
                   fill
+                  sizes="(max-width: 1024px) 100vw, 40vw"
                   className="object-cover"
                   priority
                 />
@@ -129,13 +130,13 @@ export default function ServicesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <motion.div className="text-center max-w-3xl mx-auto mb-16" variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
-            <span className="text-xs font-bold text-[#2C6E35] uppercase tracking-widest bg-[#EAF5EB] px-4 py-1.5 rounded-full border border-[#C6E6C9]">
+            <span className="text-xs font-bold text-brand uppercase tracking-widest bg-brand-light px-4 py-1.5 rounded-full border border-[#C6E6C9]">
               Core Offerings
             </span>
-            <h2 className="text-4xl sm:text-5xl font-bold text-[#171A17] mt-5 mb-4 tracking-wide">
+            <h2 className="h2-section text-ink mt-5 mb-4">
               Comprehensive Courier &amp; Cargo Solutions
             </h2>
-            <p className="text-[#565C56] text-base md:text-lg font-medium">
+            <p className="text-ink-soft text-base md:text-lg font-medium">
               Discover our specialized services engineered for speed, safety, and 100% customs compliance.
             </p>
           </motion.div>
@@ -154,20 +155,20 @@ export default function ServicesPage() {
                   
                   <div className={`lg:col-span-7 ${idx % 2 === 1 ? 'lg:order-2' : ''}`}>
                     <div className="flex items-center gap-4 mb-6">
-                      <div className="w-12 h-12 rounded-2xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center font-bold shadow-sm">
+                      <div className="w-12 h-12 rounded-2xl bg-brand-light text-brand flex items-center justify-center font-bold shadow-sm">
                         <srv.Icon size={24} strokeWidth={2.5} />
                       </div>
-                      <h3 className="text-3xl font-bold text-[#171A17] tracking-wide">{srv.title}</h3>
+                      <h3 className="text-3xl font-bold text-ink tracking-wide">{srv.title}</h3>
                     </div>
 
-                    <p className="text-base text-[#565C56] leading-relaxed mb-8 font-medium">
+                    <p className="text-base text-ink-soft leading-relaxed mb-8 font-medium">
                       {srv.desc}
                     </p>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
                       {srv.features.map((feat, i) => (
                         <div key={i} className="flex items-center gap-3 text-sm font-bold text-[#424742]">
-                          <CheckCircle2 size={18} className="text-[#2C6E35] shrink-0" strokeWidth={2.5} />
+                          <CheckCircle2 size={18} className="text-brand shrink-0" strokeWidth={2.5} />
                           <span>{feat}</span>
                         </div>
                       ))}
@@ -175,17 +176,18 @@ export default function ServicesPage() {
 
                     <Link
                       href={srv.ctaHref}
-                      className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold px-8 py-4 rounded-2xl text-sm transition-all shadow-md hover:shadow-lg hover:-translate-y-1"
+                      className="btn-primary shadow-md hover:shadow-lg hover:-translate-y-1"
                     >
                       {srv.cta} <ArrowRight size={16} strokeWidth={2.5} />
                     </Link>
                   </div>
 
-                  <div className={`lg:col-span-5 relative h-[280px] rounded-2xl overflow-hidden border border-[#CBD2CB] ${idx % 2 === 1 ? 'lg:order-1' : ''}`}>
+                  <div className={`lg:col-span-5 relative h-[280px] rounded-2xl overflow-hidden border border-hairline ${idx % 2 === 1 ? 'lg:order-1' : ''}`}>
                     <Image
                       src={srv.image}
                       alt={srv.title}
                       fill
+                      sizes="(max-width: 1024px) 100vw, 41vw"
                       className="object-cover"
                     />
                   </div>
@@ -203,21 +205,21 @@ export default function ServicesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="text-xs font-bold text-[#2C6E35] uppercase tracking-widest bg-[#EAF5EB] px-4 py-1.5 rounded-full border border-[#C6E6C9]">
+            <span className="text-xs font-bold text-brand uppercase tracking-widest bg-brand-light px-4 py-1.5 rounded-full border border-[#C6E6C9]">
               Simple 4-Step Process
             </span>
-            <h2 className="text-4xl font-bold text-[#171A17] mt-4 mb-3 tracking-wide">How Booking Works</h2>
+            <h2 className="h2-section text-ink mt-4 mb-3">How Booking Works</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {STEPS.map((st) => (
               <div key={st.step} className="bg-white p-8 rounded-[2rem] border border-gray-100 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] transition-all hover:-translate-y-1 flex flex-col justify-between">
                 <div>
-                  <span className="text-xs font-bold text-[#2C6E35] bg-[#EAF5EB] px-3.5 py-1.5 rounded-full">
+                  <span className="text-xs font-bold text-brand bg-brand-light px-3.5 py-1.5 rounded-full">
                     Step {st.step}
                   </span>
-                  <h4 className="text-xl font-bold text-[#171A17] mt-6 mb-3">{st.title}</h4>
-                  <p className="text-sm text-[#565C56] leading-relaxed font-medium">{st.desc}</p>
+                  <h4 className="text-xl font-bold text-ink mt-6 mb-3">{st.title}</h4>
+                  <p className="text-sm text-ink-soft leading-relaxed font-medium">{st.desc}</p>
                 </div>
               </div>
             ))}
