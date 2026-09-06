@@ -170,22 +170,19 @@ function OrderSummary({
         )}
       </div>
 
-      {/* Transparent Price Breakdown */}
+      {/* Adjustments only — no base/fuel/GST split.
+          The freight-and-fuel and GST lines that used to open this block are
+          gone, matching the rate calculator: customers see one all-inclusive
+          price. What stays is anything that CHANGES what they pay — remote-area
+          surcharge, coupon, wallet credit — because a customer must be able to
+          see why the total moved. */}
       <div className="space-y-2 pt-2 border-t border-gray-100 text-xs">
-        <div className="flex justify-between">
-          <span className="text-ink-soft">Freight & Fuel Surcharge</span>
-          <span className="font-bold text-ink">₹{((total - (isRemote ? remoteSurcharge : 0)) / 1.18).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-        </div>
         {isRemote && (
           <div className="flex justify-between text-[var(--brand-dark)] font-semibold">
             <span>Remote Area Surcharge</span>
             <span>+₹{remoteSurcharge.toLocaleString('en-IN')}</span>
           </div>
         )}
-        <div className="flex justify-between">
-          <span className="text-ink-soft">GST (18% Mandatory)</span>
-          <span className="font-bold text-ink">₹{(total - total / 1.18).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-        </div>
         {promoDiscount?.valid && (
           <div className="flex justify-between text-brand font-bold">
             <span>Coupon Discount ({promoDiscount.code})</span>

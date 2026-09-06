@@ -1016,13 +1016,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                     </div>
 
-                    <div className="mt-4 pt-4 border-t border-hairline grid grid-cols-3 gap-2 text-xs text-ink-soft bg-gray-50/60 p-3 rounded-xl">
-                      <div><span className="font-bold text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span><br />Base Tariff</div>
-                      <div><span className="font-bold text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span><br />Fuel Surcharge</div>
-                      <div><span className="font-bold text-ink">₹{opt.gst.toLocaleString('en-IN')}</span><br />GST (18%)</div>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between flex-wrap gap-2">
+                    {/* The base-tariff / fuel-surcharge / GST split that used to
+                        sit here is gone: customers are quoted one all-inclusive
+                        price, and the components are commercially sensitive
+                        (they expose the wholesale tariff we buy at). The
+                        "All-Inclusive with 18% GST" line above still tells the
+                        customer tax is covered, and the receipt remains an
+                        itemised GST invoice, which tax rules require. */}
+                    <div className="mt-4 pt-4 border-t border-hairline flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center gap-3 text-xs text-ink-soft font-medium">
                         <span>✓ Free Doorstep Pickup</span>
                         <span>✓ Vacuum Packaging</span>
