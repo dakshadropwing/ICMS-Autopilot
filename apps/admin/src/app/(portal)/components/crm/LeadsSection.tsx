@@ -8,9 +8,10 @@ import {
   Building, Calendar, Clock, RefreshCw, CheckCircle2, UserCheck,
   Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award, Package
 } from 'lucide-react';
-import { 
-  validateEmail, validatePhone, validateFullName, validatePositiveNumber 
+import {
+  validateEmail, validatePhone, validateFullName, validatePositiveNumber
 } from '@/lib/validation';
+import PageIntro from '../PageIntro';
 
 interface LeadsSectionProps {
   onOpenCreateQuote?: (lead: CRMLead) => void;
@@ -248,6 +249,12 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={Users}
+        title="Leads"
+        description="Track incoming sales leads, log calls and notes, move them through pipeline stages, and convert qualified leads into customers."
+        stat={`${leads.length} leads`}
+      />
       {/* Search and Filters Bar */}
       <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-1 items-center gap-3">

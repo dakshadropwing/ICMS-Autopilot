@@ -1,42 +1,68 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Check, Calculator, Clock, ShieldCheck, Truck, Package, Globe, ChevronDown, Loader2, AlertCircle } from 'lucide-react';
+import { ArrowRight, Check, Calculator, Clock, ShieldCheck, Truck, Package, Globe, ChevronDown, Loader2, AlertCircle, Sparkles, BadgeCheck, Zap, Link2, History, Info } from 'lucide-react';
 import Footer from '@/components/Footer';
+import CourierLogo from '@/components/CourierLogo';
 import { pricingApi, CourierOption } from '@/lib/api';
 import { fadeUp, fastStagger, staggerItem, staggerContainer, VIEW_ONCE } from '@/lib/motion';
+import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
 
-const CATEGORIES = ['documents', 'parcel', 'electronics', 'clothing', 'other'];
-const POPULAR_COUNTRIES = ['United States', 'United Kingdom', 'Canada', 'United Arab Emirates', 'Germany', 'Singapore', 'Australia'];
+const RECENT_SEARCHES_KEY = 'uniex_recent_rate_searches_v1';
 
-const COURIERS: Record<string, { color: string; badge: string }> = {
-  DHL:      { color: '#D40511', badge: 'bg-red-50 text-red-700 border-red-200' },
-  FedEx:    { color: '#4D148C', badge: 'bg-purple-50 text-purple-700 border-purple-200' },
-  UPS:      { color: '#351C15', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
-  Aramex:   { color: '#EA8A0B', badge: 'bg-orange-50 text-orange-700 border-orange-200' },
-  Atlantic: { color: '#0055A5', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
+interface RecentSearch { destination_country: string; actual_weight: string; category: string }
+
+function loadRecentSearches(): RecentSearch[] {
+  if (typeof window === 'undefined') return [];
+  try { return JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) || '[]'); }
+  catch { return []; }
+}
+
+function saveRecentSearch(entry: RecentSearch) {
+  if (typeof window === 'undefined') return;
+  const existing = loadRecentSearches().filter(
+    s => !(s.destination_country === entry.destination_country && s.actual_weight === entry.actual_weight && s.category === entry.category)
+  );
+  const next = [entry, ...existing].slice(0, 5);
+  window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+  return next;
+}
+
+// Couriers quote "3-6 Business Days" style strings — pull out the first
+// number so options can be ranked by speed, not just by price.
+function parseMinDays(estimate: string): number {
+  const match = estimate.match(/\d+/);
+  return match ? parseInt(match[0], 10) : Infinity;
+}
+
+// Alphabetical — a shipper scanning for their category shouldn't have to
+// guess where in the row it landed.
+const CATEGORIES = ['clothing', 'documents', 'electronics', 'other', 'parcel'];
+
+const COURIERS: Record<string, { badge: string }> = {
+  DHL:      { badge: 'bg-red-50 text-red-700 border-red-200' },
+  FedEx:    { badge: 'bg-purple-50 text-purple-700 border-purple-200' },
+  UPS:      { badge: 'bg-amber-50 text-amber-800 border-amber-200' },
+  Aramex:   { badge: 'bg-orange-50 text-orange-700 border-orange-200' },
+  Atlantic: { badge: 'bg-blue-50 text-blue-700 border-blue-200' },
 };
 
 const WHAT_IS_INCLUDED = [
   { Icon: Truck,   label: 'Free Doorstep Pickup', desc: 'Our executive comes directly to your location at zero extra cost, saving you a trip.' },
   { Icon: Package, label: 'Customs Clearance', desc: 'We expertly manage and guide you through export documentation and paperwork.' },
-  { Icon: Globe,   label: 'Live AWB Tracking', desc: 'Track your shipment globally at every milestone via the carrier\'s official network.' },
+  { Icon: Globe,   label: 'Live AWB Tracking', desc: "Track your shipment globally at every milestone via the carrier's official network." },
   { Icon: ShieldCheck,  label: 'GST Invoice Included', desc: 'No hidden taxes. Our quotes have 18% GST and fuel surcharges already factored in.' },
 ];
 
 const FAQ = [
-  { q: 'Are these live rates or estimates?', a: 'Live rates pulled from the courier\'s pricing API the moment you calculate. What you see is what you pay (subject to final weight verification at pickup).' },
+  { q: 'Are these live rates or estimates?', a: "Live rates pulled from the courier's pricing API the moment you calculate. What you see is what you pay (subject to final weight verification at pickup)." },
   { q: 'What is volumetric weight?', a: 'Couriers charge based on whichever is greater — actual weight or volumetric weight (L×W×H cm ÷ 5000). Enter dimensions to see the exact chargeable weight.' },
   { q: 'Is GST included?', a: 'Yes. All prices shown are all-inclusive: base rate + fuel surcharge + 18% GST. No surprises at checkout.' },
   { q: 'How do I pay?', a: 'We accept online payment via Razorpay (credit/debit cards, UPI, net banking) as well as cash on pickup. After booking, a secure payment link is sent to your registered mobile and email.' },
 ];
-
-// ─── Shared Styles ────────────────────────────────────────────────────────
-const INPUT = "w-full border-2 border-hairline rounded-xl px-4 py-3.5 text-sm font-bold text-ink bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-light focus:border-brand placeholder-gray-400 transition-all shadow-sm";
-const LABEL = "block text-[11px] font-semibold text-ink-soft uppercase tracking-wider mb-2";
 
 export default function PricingPage() {
   const [form, setForm] = useState({
@@ -50,42 +76,65 @@ export default function PricingPage() {
   const [results, setResults] = useState<CourierOption[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError]   = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ destination_country?: string; actual_weight?: string }>({});
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
 
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  useEffect(() => { setRecentSearches(loadRecentSearches()); }, []);
 
-  const calculate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const destCountry = (form.destination_country || '').trim();
-    const weightVal = parseFloat(form.actual_weight);
-    if (!destCountry) {
-      setError('Please specify a destination country.');
+  const set = (k: string, v: string) => {
+    setForm(f => ({ ...f, [k]: v }));
+    if (k === 'destination_country' || k === 'actual_weight') {
+      setFieldErrors(fe => ({ ...fe, [k]: undefined }));
+    }
+  };
+
+  // Live volumetric-weight preview: pure client-side math, no request needed,
+  // so a shipper sees the chargeable-weight impact of dimensions as they type
+  // instead of only finding out after hitting calculate.
+  const volumetricWeight = (() => {
+    const l = parseFloat(form.length), w = parseFloat(form.width), h = parseFloat(form.height);
+    if (!l || !w || !h) return null;
+    return Math.round((l * w * h / 5000) * 100) / 100;
+  })();
+  const actualWeightNum = parseFloat(form.actual_weight) || 0;
+  const previewChargeable = volumetricWeight !== null ? Math.max(volumetricWeight, actualWeightNum) : null;
+
+  const runSearch = async (overrides?: Partial<typeof form>) => {
+    const activeForm = overrides ? { ...form, ...overrides } : form;
+    const destCountry = (activeForm.destination_country || '').trim();
+    const weightVal = parseFloat(activeForm.actual_weight);
+    const nextFieldErrors: typeof fieldErrors = {};
+    if (!destCountry) nextFieldErrors.destination_country = 'Enter a destination country.';
+    if (isNaN(weightVal) || weightVal <= 0) nextFieldErrors.actual_weight = 'Enter a valid positive weight.';
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
       return;
     }
-    if (isNaN(weightVal) || weightVal <= 0) {
-      setError('Please provide a valid positive package weight.');
-      return;
-    }
+    setFieldErrors({});
     setLoading(true);
     setError(null);
     setResults(null);
-    
-    // Auto-scroll to results area on mobile
+
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
        setTimeout(() => window.scrollBy({ top: 300, behavior: 'smooth' }), 300);
     }
-    
+
     try {
       const payload = {
         destination_country: destCountry,
         actual_weight: weightVal,
-        ...(form.length  && { length:  parseFloat(form.length)  }),
-        ...(form.width   && { width:   parseFloat(form.width)   }),
-        ...(form.height  && { height:  parseFloat(form.height)  }),
-        category: form.category,
+        ...(activeForm.length  && { length:  parseFloat(activeForm.length)  }),
+        ...(activeForm.width   && { width:   parseFloat(activeForm.width)   }),
+        ...(activeForm.height  && { height:  parseFloat(activeForm.height)  }),
+        category: activeForm.category,
       };
       const data = await pricingApi.calculate(payload);
       setResults(data.options);
+      setRecentSearches(saveRecentSearch({
+        destination_country: destCountry, actual_weight: activeForm.actual_weight, category: activeForm.category,
+      }) || []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not fetch rates. Please try again.');
     } finally {
@@ -93,82 +142,110 @@ export default function PricingPage() {
     }
   };
 
+  const calculate = (e: React.FormEvent) => {
+    e.preventDefault();
+    runSearch();
+  };
+
+  const rerunRecent = (entry: RecentSearch) => {
+    setForm(f => ({ ...f, ...entry }));
+    runSearch(entry);
+  };
+
+  const copyQuoteLink = (opt: CourierOption, idx: number) => {
+    const url = `${window.location.origin}/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}`;
+    navigator.clipboard?.writeText(url).then(() => {
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx(null), 2000);
+    });
+  };
+
   return (
     <div className="min-h-screen bg-white">
 
       {/* ── HERO ─────────────────────────────────────────────────── */}
-      <section className="relative pt-24 pb-32 overflow-hidden bg-[#F9FBF9]">
-        <div className="absolute inset-0 z-0">
+      <section className="relative overflow-hidden pt-14 pb-24 sm:pt-20 sm:pb-32">
+        <div className="absolute inset-0 gradient-brand" />
+        <div className="absolute inset-0 opacity-40">
           <Image
             src="/images/tungart7-truck-8656658_1920.jpg"
-            alt="Logistics Warehouse Pricing"
+            alt=""
             fill
             sizes="100vw"
-            className="object-cover object-center opacity-15"
+            className="object-cover object-center mix-blend-overlay"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#F9FBF9]/90 via-[#F9FBF9]/95 to-white" />
         </div>
+        {/* Ambient glow orbs — pure decoration, static (no motion cost) */}
+        <div aria-hidden className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
+        <div aria-hidden className="absolute top-10 right-0 h-72 w-72 rounded-full bg-[var(--accent-primary)]/20 blur-3xl" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-white" />
 
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10 text-center">
+        <div className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6">
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
-            <motion.div variants={staggerItem} className="inline-flex items-center gap-2 bg-white border border-green-100 shadow-sm px-4 py-1.5 rounded-full mb-6">
-              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-              <span className="text-[10px] font-bold text-brand uppercase tracking-widest">Live Courier APIs Connected</span>
+            <motion.div variants={staggerItem} className="glass-dark-strong mb-7 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
+              <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)] animate-pulse" aria-hidden="true" />
+              <span className="text-[11px] font-bold uppercase tracking-widest text-white">Live courier rate engine</span>
             </motion.div>
-            <motion.h1 variants={staggerItem} className="h1-hero text-ink mb-6">
-              Compare &amp; Book in <br className="hidden sm:block" />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand to-brand-dark">under 3 minutes.</span>
+            <motion.h1 variants={staggerItem} className="h1-hero mb-6 text-white">
+              Compare &amp; book in <br className="hidden sm:block" />
+              <span className="gradient-text-accent">under 3 minutes.</span>
             </motion.h1>
-            <motion.p variants={staggerItem} className="text-ink-soft text-lg md:text-xl font-medium leading-relaxed max-w-2xl mx-auto">
-              Get real-time rates from DHL, FedEx, UPS, Aramex, and Atlantic. <br className="hidden sm:block" /> All prices are all-inclusive with free doorstep pickup.
+            <motion.p variants={staggerItem} className="mx-auto max-w-2xl text-lg font-medium leading-relaxed text-white/85 md:text-xl">
+              Real-time rates from DHL, FedEx, UPS, Aramex and Atlantic — all-inclusive, with free doorstep pickup on every booking.
             </motion.p>
           </motion.div>
         </div>
       </section>
 
       {/* ── RATE CALCULATOR ──────────────────────────────────────── */}
-      <section className="pb-24 px-4 -mt-20 relative z-20">
-        <div className="max-w-5xl mx-auto">
+      <section id="pricing-calculator" className="relative z-20 -mt-28 px-4 pb-24 sm:-mt-36">
+        <div className="mx-auto max-w-5xl">
           <motion.div
             variants={fadeUp} initial="hidden" animate="show"
-            className="bg-white rounded-[2rem] shadow-[0_20px_60px_rgb(0,0,0,0.08)] border border-gray-100 p-6 sm:p-10"
+            className="rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.25)] sm:p-10"
           >
-            
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-              
+            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+
               {/* Form Side */}
-              <div className="lg:col-span-5 flex flex-col justify-center">
-                <div className="flex items-center gap-3 mb-8">
-                  <div className="w-12 h-12 bg-brand-light rounded-2xl flex items-center justify-center">
+              <div className="flex flex-col justify-center lg:col-span-5">
+                <div className="mb-8 flex items-center gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-light">
                     <Calculator size={24} className="text-brand" strokeWidth={2.5} />
                   </div>
                   <div>
-                    <h2 className="font-bold text-ink text-xl">Rate Calculator</h2>
-                    <p className="text-xs font-bold text-ink-muted mt-0.5">Instant quotes to 220+ countries</p>
+                    <h2 className="text-xl font-bold text-ink">Rate Calculator</h2>
+                    <p className="mt-0.5 text-xs font-semibold text-ink-muted">Instant quotes to 220+ countries</p>
                   </div>
                 </div>
 
-                <form onSubmit={calculate} className="space-y-6">
+                <form onSubmit={calculate} className="space-y-5">
                   <div>
-                    <label className={LABEL}>Destination Country *</label>
+                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Destination Country *</label>
                     <input
                       required
                       value={form.destination_country}
                       onChange={e => set('destination_country', e.target.value)}
                       placeholder="e.g. United States, Germany"
-                      className={INPUT}
+                      className={`w-full rounded-xl border bg-[#F9FBF9] px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 ${
+                        fieldErrors.destination_country
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                          : 'border-hairline focus:border-brand focus:ring-brand-light'
+                      }`}
                     />
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {POPULAR_COUNTRIES.map(country => (
+                    {fieldErrors.destination_country && (
+                      <p className="mt-1.5 text-xs font-semibold text-red-600">{fieldErrors.destination_country}</p>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {RECOMMENDED_COUNTRIES.map(country => (
                         <button
                           key={country}
                           type="button"
                           onClick={() => set('destination_country', country)}
-                          className={`text-[10px] px-3 py-1.5 rounded-lg border font-bold uppercase tracking-wider transition-all shadow-sm ${
+                          className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider shadow-sm transition-all ${
                             form.destination_country === country
-                              ? 'bg-[var(--ink-deep)] text-white border-[var(--ink-deep)] shadow-md'
-                              : 'bg-white text-ink-soft border-gray-200 hover:border-gray-400 hover:text-ink'
+                              ? 'border-brand bg-brand text-white'
+                              : 'border-gray-200 bg-white text-ink-soft hover:border-brand/50 hover:text-brand'
                           }`}
                         >
                           {country}
@@ -178,29 +255,36 @@ export default function PricingPage() {
                   </div>
 
                   <div>
-                    <label className={LABEL}>Weight (kg) *</label>
+                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Weight (kg) *</label>
                     <input
                       required
                       type="number" step="0.1" min="0.1"
                       value={form.actual_weight}
                       onChange={e => set('actual_weight', e.target.value)}
                       placeholder="e.g. 0.5"
-                      className={INPUT}
+                      className={`w-full rounded-xl border bg-[#F9FBF9] px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 ${
+                        fieldErrors.actual_weight
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                          : 'border-hairline focus:border-brand focus:ring-brand-light'
+                      }`}
                     />
+                    {fieldErrors.actual_weight && (
+                      <p className="mt-1.5 text-xs font-semibold text-red-600">{fieldErrors.actual_weight}</p>
+                    )}
                   </div>
 
                   <div>
-                    <label className={LABEL}>Shipment Category</label>
+                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Shipment Category</label>
                     <div className="flex flex-wrap gap-2">
                       {CATEGORIES.map(c => (
                         <button
                           key={c}
                           type="button"
                           onClick={() => set('category', c)}
-                          className={`px-4 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-wider border transition-all shadow-sm ${
+                          className={`rounded-xl border px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider shadow-sm transition-all ${
                             form.category === c
-                              ? 'bg-brand text-white border-brand shadow-md'
-                              : 'bg-white text-ink-soft border-gray-200 hover:border-brand hover:text-brand'
+                              ? 'border-brand bg-brand text-white'
+                              : 'border-gray-200 bg-white text-ink-soft hover:border-brand hover:text-brand'
                           }`}
                         >
                           {c}
@@ -210,10 +294,10 @@ export default function PricingPage() {
                   </div>
 
                   <div>
-                    <label className={LABEL}>
-                      Dimensions (cm) <span className="font-semibold text-ink-muted normal-case tracking-normal ml-1">— optional for volumetric weight</span>
+                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                      Dimensions (cm) <span className="ml-1 font-medium normal-case tracking-normal text-ink-muted">— optional for volumetric weight</span>
                     </label>
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-3 gap-3">
                       {(['length', 'width', 'height'] as const).map(dim => (
                         <input
                           key={dim}
@@ -221,139 +305,189 @@ export default function PricingPage() {
                           value={form[dim]}
                           onChange={e => set(dim, e.target.value)}
                           placeholder={dim.charAt(0).toUpperCase() + dim.slice(1)}
-                          className={INPUT}
+                          className="w-full rounded-xl border border-hairline bg-[#F9FBF9] px-3 py-3 text-sm font-semibold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-light"
                         />
                       ))}
                     </div>
+                    {volumetricWeight !== null && (
+                      <div className="mt-2.5 flex items-start gap-2 rounded-lg bg-brand-light/60 px-3 py-2 text-xs font-semibold text-ink-soft">
+                        <Info size={13} className="mt-0.5 shrink-0 text-brand" />
+                        <span>
+                          Volumetric weight: <strong className="text-ink">{volumetricWeight} kg</strong>.
+                          {' '}Chargeable weight will be <strong className="text-brand">{previewChargeable} kg</strong>
+                          {volumetricWeight > actualWeightNum ? ' (volumetric rule applies).' : '.'}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <motion.button
                     type="submit"
-                    whileHover={{ scale: 1.02 }}
+                    whileHover={{ scale: 1.015 }}
                     whileTap={{ scale: 0.98 }}
                     disabled={loading}
-                    className="btn-primary w-full disabled:opacity-60 shadow-lg hover:shadow-xl mt-2"
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-4 text-sm font-bold text-white shadow-[var(--shadow-glow-brand)] transition-all hover:bg-brand-dark disabled:opacity-60"
                   >
-                    {loading ? <><Loader2 size={18} className="animate-spin" /> Calculating Rates…</> : <><Calculator size={18} /> Reveal Lowest Rates</>}
+                    {loading ? <><Loader2 size={18} className="animate-spin" /> Calculating rates…</> : <><Calculator size={18} /> Reveal lowest rates</>}
                   </motion.button>
                 </form>
               </div>
-              
+
               {/* Vertical Divider */}
-              <div className="hidden lg:block lg:col-span-1 border-l-2 border-dashed border-gray-100 mx-auto h-full" />
+              <div className="mx-auto hidden h-full border-l-2 border-dashed border-gray-100 lg:col-span-1 lg:block" />
 
               {/* Results Side */}
-              <div className="lg:col-span-6 flex flex-col">
-                
+              <div className="flex flex-col lg:col-span-6">
+
                 {!results && !error && !loading && (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center py-20 lg:py-0">
-                    <div className="w-20 h-20 bg-[#F9FBF9] border border-gray-100 rounded-3xl flex items-center justify-center mb-6 shadow-sm">
+                  <div className="flex flex-1 flex-col items-center justify-center py-12 text-center lg:py-0">
+                    <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-gray-100 bg-[#F9FBF9] shadow-sm">
                       <Globe size={32} className="text-gray-300" strokeWidth={2} />
                     </div>
-                    <h3 className="font-bold text-ink text-xl mb-2">Awaiting Details</h3>
-                    <p className="text-ink-soft font-medium text-sm max-w-sm">
+                    <h3 className="mb-2 text-xl font-bold text-ink">Awaiting details</h3>
+                    <p className="max-w-sm text-sm font-medium text-ink-soft">
                       Fill out your shipment details on the left and hit calculate to instantly compare rates across our global carrier network.
                     </p>
+
+                    {recentSearches.length > 0 && (
+                      <div className="mt-8 w-full max-w-sm">
+                        <p className="mb-3 flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                          <History size={13} /> Recent searches
+                        </p>
+                        <div className="flex flex-wrap justify-center gap-2">
+                          {recentSearches.map((s, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => rerunRecent(s)}
+                              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-ink-soft shadow-sm transition-all hover:border-brand hover:text-brand"
+                            >
+                              {s.destination_country} · {s.actual_weight}kg
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {loading && (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center py-20 lg:py-0 space-y-6">
-                     <div className="w-16 h-16 border-4 border-brand border-t-transparent rounded-full animate-spin shadow-lg" />
-                     <div className="font-bold text-ink text-lg uppercase tracking-wider animate-pulse">Querying Live APIs…</div>
+                  <div className="flex flex-1 flex-col items-center justify-center gap-6 py-12 text-center lg:py-0">
+                     <div className="h-16 w-16 animate-spin rounded-full border-4 border-brand border-t-transparent shadow-lg" />
+                     <div className="animate-pulse text-lg font-bold uppercase tracking-wider text-ink">Querying live rate cards…</div>
                   </div>
                 )}
 
-                {/* Error */}
                 {error && (
-                  <motion.div variants={fadeUp} initial="hidden" animate="show" className="mt-5 flex items-start gap-4 bg-red-50 border-2 border-red-200 rounded-2xl p-6 text-sm text-red-800">
+                  <motion.div variants={fadeUp} initial="hidden" animate="show" className="mt-5 flex items-start gap-4 rounded-2xl border-2 border-red-200 bg-red-50 p-6 text-sm text-red-800">
                     <AlertCircle size={24} className="mt-0.5 shrink-0 text-red-600" />
                     <div>
-                      <div className="font-bold text-base mb-1">Could not fetch rates</div>
-                      <div className="text-red-700 font-medium">{error}</div>
+                      <div className="mb-1 text-base font-bold">Could not fetch rates</div>
+                      <div className="font-medium text-red-700">{error}</div>
                     </div>
                   </motion.div>
                 )}
 
-                {/* Results */}
                 {results && results.length > 0 && (
                   <motion.div className="space-y-4" variants={fastStagger} initial="hidden" animate="show">
-                    <div className="flex items-center justify-between mb-6 bg-[#F9FBF9] p-4 rounded-xl border border-gray-100">
-                      <div className="text-[11px] font-bold text-brand uppercase tracking-widest">
-                        {results.length} Carrier Option{results.length > 1 ? 's' : ''} Found
+                    <div className="mb-6 flex items-center justify-between rounded-xl border border-gray-100 bg-[#F9FBF9] p-4">
+                      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-brand">
+                        <Sparkles size={13} />
+                        {results.length} carrier option{results.length > 1 ? 's' : ''} found
                       </div>
                       {results[0] && (
-                        <div className="text-[11px] text-ink-soft font-bold">
-                          Chargeable: <strong className="text-ink text-sm ml-1">{results[0].chargeable_weight} kg</strong>
+                        <div className="text-[11px] font-bold text-ink-soft">
+                          Chargeable: <strong className="ml-1 text-sm text-ink">{results[0].chargeable_weight} kg</strong>
                           {results[0].volumetric_weight > results[0].actual_weight && (
-                            <span className="text-amber-600 ml-1.5 border border-amber-200 bg-amber-50 px-2 py-0.5 rounded uppercase tracking-wider text-[9px]">Volumetric</span>
+                            <span className="ml-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] uppercase tracking-wider text-amber-600">Volumetric</span>
                           )}
                         </div>
                       )}
                     </div>
-                    
-                    <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
-                      {results.map((opt, i) => {
+
+                    <div className="max-h-[600px] space-y-4 overflow-y-auto pr-2">
+                      {(() => {
+                        const fastestDays = Math.min(...results.map(o => parseMinDays(o.estimated_days)));
+                        const fastestIdx = results.findIndex(o => parseMinDays(o.estimated_days) === fastestDays);
+                        return results.map((opt, i) => {
                         const style = COURIERS[opt.courier_name] || { badge: 'bg-gray-100 text-gray-800 border-gray-200' };
                         const isBest = i === 0;
+                        const isFastest = i === fastestIdx && !isBest;
                         return (
                           <motion.div
                             key={i}
                             variants={staggerItem}
-                            whileHover={{ scale: 1.02 }}
-                            className={`rounded-2xl border-2 p-5 sm:p-6 transition-all shadow-sm ${isBest ? 'border-brand bg-white shadow-lg' : 'border-gray-100 bg-white hover:border-brand/50 hover:shadow-md'}`}
+                            whileHover={{ scale: 1.015 }}
+                            className={`relative overflow-hidden rounded-2xl border-2 p-5 shadow-sm transition-all sm:p-6 ${isBest ? 'border-brand bg-white shadow-lg' : 'border-gray-100 bg-white hover:border-brand/40 hover:shadow-md'}`}
                           >
-                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                              <div className="flex-1">
-                                <div className="flex items-center gap-3 mb-2">
-                                  <span className={`text-[10px] font-bold px-3 py-1.5 rounded-lg border uppercase tracking-wider ${style.badge}`}>
-                                    {opt.courier_name}
-                                  </span>
-                                  <span className="text-[11px] font-bold text-ink-soft uppercase tracking-widest">{opt.service_name}</span>
-                                  {isBest && <span className="text-[10px] font-bold text-white bg-brand px-3 py-1.5 rounded-lg uppercase tracking-wider shadow-sm">Best Value</span>}
-                                </div>
-                                <div className="flex items-center gap-2 text-xs font-bold text-ink-soft mt-3">
-                                  <Clock size={14} className="text-brand" />
-                                  Estimated Delivery: <span className="text-ink">{opt.estimated_days}</span>
+                            {isBest && (
+                              <div className="badge-deal absolute right-0 top-0 flex items-center gap-1 rounded-bl-2xl px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider">
+                                <BadgeCheck size={12} /> Best value
+                              </div>
+                            )}
+                            {isFastest && (
+                              <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-2xl bg-blue-600 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                <Zap size={12} /> Fastest
+                              </div>
+                            )}
+                            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                              <div className="flex flex-1 gap-3">
+                                <CourierLogo name={opt.courier_name} size={40} />
+                                <div>
+                                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                                    <span className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider ${style.badge}`}>
+                                      {opt.courier_name}
+                                    </span>
+                                    <span className="text-[11px] font-bold uppercase tracking-widest text-ink-soft">{opt.service_name}</span>
+                                  </div>
+                                  <div className="mt-3 flex items-center gap-2 text-xs font-bold text-ink-soft">
+                                    <Clock size={14} className="text-brand" />
+                                    Estimated delivery: <span className="text-ink">{opt.estimated_days}</span>
+                                  </div>
                                 </div>
                               </div>
-                              <div className="text-left sm:text-right shrink-0 bg-[#F9FBF9] sm:bg-transparent p-3 sm:p-0 rounded-xl border sm:border-none border-gray-100 mt-2 sm:mt-0">
-                                <div className="text-[10px] font-semibold text-ink-muted uppercase tracking-widest mb-1">Total Payable</div>
-                                <div className="text-3xl font-bold text-ink tracking-wide">₹{opt.total.toLocaleString('en-IN')}</div>
-                                <div className="text-[10px] font-bold text-brand mt-1 bg-brand-light inline-block px-2 py-0.5 rounded">All-inclusive (Inc. GST)</div>
+                              <div className="mt-2 shrink-0 rounded-xl border border-gray-100 bg-[#F9FBF9] p-3 text-left sm:mt-0 sm:border-none sm:bg-transparent sm:p-0 sm:text-right">
+                                <div className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-muted">Total payable</div>
+                                <div className="text-3xl font-extrabold tracking-tight text-ink">₹{opt.total.toLocaleString('en-IN')}</div>
+                                <div className="mt-1 inline-block rounded bg-brand-light px-2 py-0.5 text-[10px] font-bold text-brand">All-inclusive, no hidden fees</div>
                               </div>
                             </div>
 
-                            <div className="mt-5 grid grid-cols-3 gap-3 text-xs text-ink-soft border-t-2 border-dashed border-gray-100 pt-4">
-                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-bold text-ink text-sm block mb-0.5">₹{opt.base_rate.toLocaleString('en-IN')}</span>Base rate</div>
-                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-bold text-ink text-sm block mb-0.5">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>Fuel surcharge</div>
-                              <div className="bg-[#F9FBF9] p-2.5 rounded-xl border border-gray-50 text-center"><span className="font-bold text-ink text-sm block mb-0.5">₹{opt.gst.toLocaleString('en-IN')}</span>18% GST</div>
+                            <div className="mt-5 flex gap-2">
+                              <Link
+                                href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}`}
+                                className={`block flex-1 rounded-xl py-3.5 text-center text-sm font-bold shadow-md transition-all ${isBest ? 'bg-brand text-white hover:bg-brand-dark hover:shadow-lg' : 'bg-[var(--ink-deep)] text-white hover:bg-gray-800'}`}
+                              >
+                                Book with {opt.courier_name} <ArrowRight size={16} strokeWidth={3} className="inline ml-1" />
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => copyQuoteLink(opt, i)}
+                                title="Copy a shareable link to this quote"
+                                className="flex shrink-0 items-center justify-center rounded-xl border-2 border-gray-100 px-4 text-ink-soft transition-all hover:border-brand/40 hover:text-brand"
+                              >
+                                {copiedIdx === i ? <Check size={18} className="text-brand" /> : <Link2 size={18} />}
+                              </button>
                             </div>
-
-                            <Link
-                              href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}&base_price=${opt.base_rate}&fuel=${opt.fuel_surcharge}&gst=${opt.gst}`}
-                              className={`mt-5 block w-full text-center py-3.5 rounded-xl font-bold text-sm transition-all shadow-md ${isBest ? 'bg-brand text-white hover:bg-brand-dark hover:shadow-lg' : 'bg-[var(--ink-deep)] text-white hover:bg-gray-800'}`}
-                            >
-                              Book with {opt.courier_name} <ArrowRight size={16} strokeWidth={3} className="inline ml-1" />
-                            </Link>
                           </motion.div>
                         );
-                      })}
+                      });
+                      })()}
                     </div>
                   </motion.div>
                 )}
 
                 {results && results.length === 0 && (
-                  <div className="mt-5 text-center py-12 bg-[#F9FBF9] rounded-2xl border border-gray-100">
-                    <Globe size={32} className="text-gray-300 mx-auto mb-4" />
-                    <div className="text-ink font-bold text-lg mb-2">No Routes Found</div>
-                    <div className="text-ink-soft text-sm font-medium mb-4 max-w-xs mx-auto">No live rates available for this specific route and weight configuration.</div>
+                  <div className="mt-5 rounded-2xl border border-gray-100 bg-[#F9FBF9] py-12 text-center">
+                    <Globe size={32} className="mx-auto mb-4 text-gray-300" />
+                    <div className="mb-2 text-lg font-bold text-ink">No routes found</div>
+                    <div className="mx-auto mb-4 max-w-xs text-sm font-medium text-ink-soft">No live rates available for this specific route and weight configuration.</div>
                     <Link href="/contact" className="btn-primary text-xs uppercase tracking-wider shadow-sm">
-                      Request Custom Quote
+                      Request custom quote
                     </Link>
                   </div>
                 )}
-                
+
               </div>
             </div>
           </motion.div>
@@ -361,17 +495,17 @@ export default function PricingPage() {
       </section>
 
       {/* ── WHAT'S INCLUDED ──────────────────────────────────────── */}
-      <section className="py-24 px-4 bg-[var(--ink-deep)] relative overflow-hidden">
-        {/* Subtle background element */}
-        <div className="absolute right-0 top-0 w-1/2 h-full bg-brand/10 blur-[100px] rounded-full pointer-events-none" />
+      <section className="relative overflow-hidden bg-[var(--ink-deep)] px-4 py-16">
+        <div aria-hidden className="pointer-events-none absolute right-0 top-0 h-full w-1/2 rounded-full bg-brand/10 blur-[100px]" />
 
-        <div className="max-w-6xl mx-auto relative z-10">
-          <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-white tracking-wide mb-4">Included in every shipment.</h2>
-            <p className="text-ink-muted font-medium text-lg max-w-xl mx-auto">No hidden extras. Every courier option comes with our premium service guarantee by default.</p>
+        <div className="relative z-10 mx-auto max-w-6xl">
+          <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mb-12 text-center">
+            <p className="eyebrow justify-center text-emerald-300">No hidden extras</p>
+            <h2 className="mt-3 text-3xl font-bold text-white md:text-4xl">Included in every shipment.</h2>
+            <p className="mx-auto mt-4 max-w-xl text-lg font-medium text-ink-muted">Every courier option comes with our premium service guarantee by default.</p>
           </motion.div>
           <motion.div
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+            className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4"
             variants={fastStagger} initial="hidden" whileInView="show" viewport={VIEW_ONCE}
           >
             {WHAT_IS_INCLUDED.map(({ Icon, label, desc }) => (
@@ -379,13 +513,13 @@ export default function PricingPage() {
                 key={label}
                 variants={staggerItem}
                 whileHover={{ y: -5 }}
-                className="bg-white/5 border border-white/10 backdrop-blur-sm rounded-3xl p-8 hover:bg-white/10 transition-all"
+                className="glass-dark rounded-3xl p-8 transition-all"
               >
-                <div className="w-14 h-14 bg-brand rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-green-900/20">
+                <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand shadow-[var(--shadow-glow-brand)]">
                   <Icon size={24} className="text-white" strokeWidth={2} />
                 </div>
-                <h3 className="font-bold text-white text-lg tracking-wide mb-3">{label}</h3>
-                <p className="text-sm font-medium text-ink-muted leading-relaxed">{desc}</p>
+                <h3 className="mb-3 text-lg font-bold text-white">{label}</h3>
+                <p className="text-sm font-medium leading-relaxed text-ink-muted">{desc}</p>
               </motion.div>
             ))}
           </motion.div>
@@ -393,22 +527,22 @@ export default function PricingPage() {
       </section>
 
       {/* ── HOW PRICING WORKS ────────────────────────────────────── */}
-      <section className="py-24 px-4 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
+      <section className="bg-white px-4 py-16">
+        <div className="mx-auto max-w-6xl">
+          <div className="grid grid-cols-1 items-center gap-16 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
-                <div className="text-[11px] font-bold text-brand uppercase tracking-widest mb-3">Transparency Guaranteed</div>
-                <h2 className="text-3xl md:text-5xl font-bold text-ink tracking-wide mb-6 leading-tight">How our pricing model works.</h2>
-                <p className="text-ink-soft font-medium text-lg leading-relaxed mb-8">
+                <p className="eyebrow mb-3">Transparency guaranteed</p>
+                <h2 className="mb-6 text-3xl font-bold leading-tight text-ink md:text-5xl">How our pricing model works.</h2>
+                <p className="mb-8 text-lg font-medium leading-relaxed text-ink-soft">
                   We leverage our bulk shipping volumes to pass on heavily discounted direct courier rates to you. No hidden markups, absolute transparency.
                 </p>
-                <div className="hidden lg:block relative w-full h-64 rounded-3xl overflow-hidden shadow-2xl">
+                <div className="relative hidden h-64 w-full overflow-hidden rounded-3xl shadow-2xl lg:block">
                    <Image src="https://images.unsplash.com/photo-1578575437130-527eed3abbec?w=800&q=80" alt="Logistics Pricing" fill sizes="(max-width: 1024px) 100vw, 40vw" className="object-cover" />
                 </div>
               </motion.div>
             </div>
-            
+
             <div className="lg:col-span-7">
               <motion.div
                 className="space-y-6"
@@ -416,15 +550,15 @@ export default function PricingPage() {
               >
                 {[
                   { step: '1', title: 'Chargeable Weight Calculation', body: 'Couriers compare actual weight vs volumetric weight (L×W×H cm ÷ 5000). The higher value is billed. Always enter dimensions for an accurate quote.' },
-                  { step: '2', title: 'Base Courier Rate', body: 'The courier\'s published rate for your chargeable weight and destination zone — heavily discounted through UniEx.' },
+                  { step: '2', title: 'Base Courier Rate', body: "The courier's published rate for your chargeable weight and destination zone — heavily discounted through UniEx." },
                   { step: '3', title: 'Fuel Surcharge (FSC)', body: 'A percentage-based surcharge that couriers adjust monthly based on global aviation fuel prices. We pass this on transparently.' },
                   { step: '4', title: 'GST (18%) Added', body: 'Goods and Services Tax mandated by the Government of India. Applied to the total. Already included in the final rate you see.' },
                 ].map(({ step, title, body }) => (
-                  <motion.div key={step} variants={staggerItem} className="flex gap-6 items-start p-6 sm:p-8 bg-[#F9FBF9] rounded-3xl border border-gray-100 hover:shadow-lg hover:border-brand/30 transition-all">
-                    <div className="w-12 h-12 bg-brand rounded-2xl shadow-lg shadow-green-900/20 text-white text-xl font-bold flex items-center justify-center shrink-0">{step}</div>
+                  <motion.div key={step} variants={staggerItem} className="flex items-start gap-6 rounded-3xl border border-gray-100 bg-[#F9FBF9] p-6 transition-all hover:border-brand/30 hover:shadow-lg sm:p-8">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-xl font-bold text-white shadow-[var(--shadow-glow-brand)]">{step}</div>
                     <div>
-                      <div className="font-bold text-ink mb-2 text-lg tracking-wide">{title}</div>
-                      <div className="text-sm font-medium text-ink-soft leading-relaxed">{body}</div>
+                      <div className="mb-2 text-lg font-bold text-ink">{title}</div>
+                      <div className="text-sm font-medium leading-relaxed text-ink-soft">{body}</div>
                     </div>
                   </motion.div>
                 ))}
@@ -435,18 +569,18 @@ export default function PricingPage() {
       </section>
 
       {/* ── FAQ ──────────────────────────────────────────────────── */}
-      <section className="py-24 px-4 bg-[#F9FBF9] border-t border-gray-100">
-        <div className="max-w-3xl mx-auto">
-          <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-ink tracking-wide mb-4">Pricing FAQ</h2>
-            <p className="text-ink-soft font-medium text-lg">Everything you need to know about billing and quotes.</p>
+      <section className="border-t border-gray-100 bg-[#F9FBF9] px-4 py-16">
+        <div className="mx-auto max-w-3xl">
+          <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mb-12 text-center">
+            <h2 className="mb-4 text-3xl font-bold text-ink">Pricing FAQ</h2>
+            <p className="text-lg font-medium text-ink-soft">Everything you need to know about billing and quotes.</p>
           </motion.div>
           <div className="space-y-4">
             {FAQ.map((faq, i) => (
-              <motion.div key={i} variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="bg-white rounded-3xl border border-gray-100 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
-                <button onClick={() => setOpenFaq(openFaq === i ? null : i)} className="w-full flex items-center justify-between p-6 text-left">
-                  <span className="font-bold text-ink text-base">{faq.q}</span>
-                  <motion.div animate={{ rotate: openFaq === i ? 180 : 0 }} transition={{ duration: 0.3 }} className="w-8 h-8 rounded-full bg-[#F9FBF9] flex items-center justify-center border border-gray-100 shrink-0">
+              <motion.div key={i} variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow-md">
+                <button onClick={() => setOpenFaq(openFaq === i ? null : i)} className="flex w-full items-center justify-between p-6 text-left">
+                  <span className="text-base font-bold text-ink">{faq.q}</span>
+                  <motion.div animate={{ rotate: openFaq === i ? 180 : 0 }} transition={{ duration: 0.3 }} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gray-100 bg-[#F9FBF9]">
                     <ChevronDown size={16} className="text-ink" strokeWidth={3} />
                   </motion.div>
                 </button>
@@ -456,10 +590,10 @@ export default function PricingPage() {
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.3, ease: "easeInOut" }}
-                      className="px-6 pb-6 text-sm font-medium text-ink-soft leading-relaxed"
+                      transition={{ duration: 0.3, ease: 'easeInOut' }}
+                      className="px-6 pb-6 text-sm font-medium leading-relaxed text-ink-soft"
                     >
-                      <div className="pt-2 border-t border-gray-100 mt-2">
+                      <div className="mt-2 border-t border-gray-100 pt-4">
                         {faq.a}
                       </div>
                     </motion.div>
@@ -472,25 +606,26 @@ export default function PricingPage() {
       </section>
 
       {/* ── CTA ──────────────────────────────────────────────────── */}
-      <section className="py-24 bg-brand text-white text-center px-4 relative overflow-hidden">
+      <section className="relative overflow-hidden px-4 py-16 text-center text-white">
+        <div className="absolute inset-0 gradient-brand" />
         <div className="absolute inset-0 z-0">
            <Image
               src="https://images.unsplash.com/photo-1542744094-3a31f272c490?w=1600&q=80"
-              alt="Background texture"
+              alt=""
               fill
               sizes="100vw"
               className="object-cover opacity-10 mix-blend-overlay"
            />
         </div>
-        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="relative z-10 max-w-2xl mx-auto">
-          <h2 className="text-4xl md:text-5xl font-bold mb-6 tracking-wide">Ready to start shipping?</h2>
-          <p className="text-emerald-100 font-medium text-lg md:text-xl mb-10">Calculate rates, secure your booking, and schedule a free pickup entirely online.</p>
-          <div className="flex flex-col sm:flex-row justify-center gap-4">
-            <Link href="/book" className="inline-flex justify-center items-center gap-2 bg-white text-ink font-bold px-8 py-4 rounded-2xl hover:bg-gray-100 transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1 text-sm uppercase tracking-widest">
-              Book a Shipment <ArrowRight size={18} strokeWidth={3} />
+        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="relative z-10 mx-auto max-w-2xl">
+          <h2 className="mb-6 text-4xl font-bold md:text-5xl">Ready to start shipping?</h2>
+          <p className="mb-10 text-lg font-medium text-emerald-50/90 md:text-xl">Calculate rates, secure your booking, and schedule a free pickup entirely online.</p>
+          <div className="flex flex-col justify-center gap-4 sm:flex-row">
+            <Link href="/book" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-8 py-4 text-sm font-bold uppercase tracking-widest text-ink shadow-xl transition-all hover:-translate-y-1 hover:bg-gray-100 hover:shadow-2xl">
+              Book a shipment <ArrowRight size={18} strokeWidth={3} />
             </Link>
-            <Link href="/contact" className="inline-flex justify-center items-center gap-2 border-2 border-white/30 text-white font-bold px-8 py-4 rounded-2xl hover:bg-white/10 transition-all text-sm uppercase tracking-widest">
-              Contact Sales
+            <Link href="/contact" className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-white/30 px-8 py-4 text-sm font-bold uppercase tracking-widest text-white transition-all hover:bg-white/10">
+              Contact sales
             </Link>
           </div>
         </motion.div>

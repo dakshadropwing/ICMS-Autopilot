@@ -240,8 +240,8 @@ class Settings(BaseSettings):
     ENABLE_DOCS: bool = True
 
     # --- Account lockout after repeated failed logins ---
-    MAX_LOGIN_ATTEMPTS: int = 5
-    LOCKOUT_MINUTES: int = 15
+    MAX_LOGIN_ATTEMPTS: int = 8
+    LOCKOUT_MINUTES: int = 5
 
     # --- Password policy ---
     MIN_PASSWORD_LENGTH: int = 8

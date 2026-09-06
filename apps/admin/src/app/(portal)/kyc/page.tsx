@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { kycApi, KYCDoc } from '@/lib/api';
 import { RefreshCw, ShieldCheck, AlertCircle, CheckCircle, XCircle, ExternalLink, FileText, X, Check } from 'lucide-react';
+import PageIntro from '../components/PageIntro';
 
 const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
   pending:  { pill: 'bg-amber-100 text-amber-800 border-amber-200',  label: 'Pending' },
@@ -98,6 +99,12 @@ export default function KYCPage() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={ShieldCheck}
+        title="KYC Document Verification"
+        description="Review government IDs and business documents submitted by customers, then approve or reject them for export clearance."
+        stat={`${counts.pending} pending review`}
+      />
 
       {/* Page header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

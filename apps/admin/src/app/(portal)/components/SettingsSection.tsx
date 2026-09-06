@@ -15,7 +15,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, usersApi } from '@/lib/api';
-import { Save, Shield, Bell, User, Key, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Save, Shield, Bell, User, Key, Loader2, CheckCircle2, AlertCircle, Settings } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 type Feedback = { tone: 'ok' | 'error'; message: string } | null;
 
@@ -141,6 +142,12 @@ export default function SettingsSection() {
 
   return (
     <div className="max-w-5xl mx-auto flex flex-col md:flex-row gap-8">
+      <PageIntro
+        icon={Settings}
+        title="Account Settings"
+        description="Update your own admin profile, change your password, and manage your notification preferences."
+      />
+
       {/* Sidebar Navigation */}
       <div className="w-full md:w-64 shrink-0 space-y-1">
         {TABS.map((t) => (

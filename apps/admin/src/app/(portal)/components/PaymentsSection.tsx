@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { adminApi, ShipmentAdminOut } from '@/lib/api';
 import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertCircle, RefreshCw, XCircle } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 type PayStatus = 'all' | 'paid' | 'pending' | 'failed';
 
@@ -58,6 +59,12 @@ export default function PaymentsSection() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={DollarSign}
+        title="Payments"
+        description="Check payment status across shipments and spot which ones are paid, pending, or failed."
+        stat={`${failedCount} failed`}
+      />
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Payments</h2>

@@ -252,12 +252,13 @@ def create_carrier_shipment(
         idempotency_key=idemp_key,
     )
 
-    # Use registry fallback: try direct carrier first, Shiprocket if direct fails
+    # Direct carrier only — bookings no longer fall back to Shiprocket;
+    # quotes come from UniEx's own imported rate cards.
     try:
         resp = carrier_registry.create_shipment_with_fallback(
             carrier_code=carrier_code,
             request=req,
-            fallback_to_shiprocket=True,
+            fallback_to_shiprocket=False,
         )
     except Exception as exc:
         logger.error("Carrier API exception for %s: %s", carrier_code, exc)

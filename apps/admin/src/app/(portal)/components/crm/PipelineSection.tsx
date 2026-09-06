@@ -6,6 +6,7 @@ import {
   TrendingUp, RefreshCw, ChevronRight, ChevronLeft, Building,
   DollarSign, User, Phone, CheckCircle2, AlertCircle
 } from 'lucide-react';
+import PageIntro from '../PageIntro';
 
 interface StageBoard {
   stage: string;
@@ -89,8 +90,16 @@ export default function PipelineSection() {
     );
   }
 
+  const totalDeals = Object.values(board).reduce((sum, col) => sum + (col?.count || 0), 0);
+
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={TrendingUp}
+        title="Sales Pipeline"
+        description="Visualize every deal on a Kanban board and move leads forward or backward through the sales qualification stages."
+        stat={`${totalDeals} deals in pipeline`}
+      />
       {/* Header */}
       <div className="flex items-center justify-between bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
         <div>

@@ -407,10 +407,6 @@ export interface CouponCreate {
 export interface PricingConfig {
   gst_percentage: number;
   fuel_surcharge_percentage: number;
-  dhl_multiplier: number;
-  fedex_multiplier: number;
-  ups_multiplier: number;
-  aramex_multiplier: number;
   country_overrides: Array<{
     id: number;
     country_name: string;

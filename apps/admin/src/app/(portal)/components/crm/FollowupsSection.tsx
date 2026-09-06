@@ -7,6 +7,7 @@ import {
   PhoneCall, Mail, MessageSquare, Clock, Calendar, CheckCircle2,
   Plus, AlertCircle, RefreshCw, X, ChevronRight, User
 } from 'lucide-react';
+import PageIntro from '../PageIntro';
 
 export default function FollowupsSection() {
   const searchParams = useSearchParams();
@@ -110,6 +111,12 @@ export default function FollowupsSection() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={Clock}
+        title="Follow-ups"
+        description="Schedule and track calls, emails, and WhatsApp follow-ups with leads so no customer engagement milestone is missed."
+        stat={`${followups.length} follow-ups`}
+      />
       {/* Header & Tabs */}
       <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

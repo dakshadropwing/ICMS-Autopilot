@@ -24,6 +24,7 @@ export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
+export { deliveryPartnersApi } from './delivery-partners';
 // Constants
 export { NDR_REASONS, NDR_ACTIONS } from './field';
 //# sourceMappingURL=index.js.map

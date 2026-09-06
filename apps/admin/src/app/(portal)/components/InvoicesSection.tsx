@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { adminApi, ShipmentAdminOut, documentsApi } from '@/lib/api';
 import { Search, Loader2, Download, FileText } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 export default function InvoicesSection() {
   const [shipments, setShipments] = useState<ShipmentAdminOut[]>([]);
@@ -48,6 +49,12 @@ export default function InvoicesSection() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={FileText}
+        title="Invoices"
+        description="Search shipments and download the commercial invoice for any of them."
+        stat={`${filtered.length} shipments`}
+      />
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Invoices</h2>

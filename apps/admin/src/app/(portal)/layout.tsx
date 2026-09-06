@@ -6,6 +6,13 @@ import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
+import CommandPalette from './components/CommandPalette';
+import {
+  LayoutDashboard, Package, PlusSquare, UserCog, Navigation2, MapPinned,
+  Radar, FileSpreadsheet, Percent, Truck, Receipt, CreditCard, BarChart3,
+  MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
+  MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
+} from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
 interface Notification {
@@ -38,13 +45,13 @@ const FIELD_NAV_CATEGORIES = [
   {
     name: 'Field',
     items: [
-      { href: '/my-pickups', label: 'My Pickups' },
+      { href: '/my-pickups', label: 'My Pickups', icon: Navigation2 },
     ],
   },
   {
     name: 'Support',
     items: [
-      { href: '/live-support', label: 'Live Support' },
+      { href: '/live-support', label: 'Live Support', icon: MessageCircle },
     ],
   },
 ];
@@ -53,62 +60,61 @@ const NAV_CATEGORIES = [
   {
     name: 'CRM & Sales',
     items: [
-      { href: '/crm',           label: 'Dashboard' },
-      { href: '/crm/leads',     label: 'Leads & Prospects' },
-      { href: '/crm/pipeline',  label: 'Pipeline' },
-      { href: '/crm/followups', label: 'Follow-ups' },
-      { href: '/crm/tasks',     label: 'Sales Tasks' },
-      { href: '/crm/quotes',    label: 'Quotations' },
-      { href: '/crm/reports',   label: 'CRM Analytics' },
+      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard },
+      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target },
+      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch },
+      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell },
+      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare },
+      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote },
     ],
   },
   {
     name: 'Operations',
     items: [
-      { href: '/',               label: 'Overview' },
-      { href: '/shipments',      label: 'Shipments' },
-      { href: '/booking',        label: 'New Booking' },
-      { href: '/pickup',         label: 'Pending Pickups' },
-      { href: '/pickup-executives', label: 'Pickup Executives' },
-      { href: '/pickup-ops',     label: 'Pickup Console' },
-      { href: '/my-pickups',     label: 'My Pickups' },
-      { href: '/tracking',       label: 'Tracking' },
-      { href: '/ops',            label: 'Ops Console' },
-      { href: '/reports/day-end',label: 'Day-End Report' },
+      { href: '/',               label: 'Overview',            icon: LayoutDashboard },
+      { href: '/shipments',      label: 'Shipments',           icon: Package },
+      { href: '/booking',        label: 'New Booking',         icon: PlusSquare },
+      { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog },
+      { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2 },
+      { href: '/my-pickups',     label: 'My Pickups',          icon: MapPinned },
+      { href: '/tracking',       label: 'Tracking',            icon: Radar },
+      { href: '/ops',            label: 'Ops Console',         icon: Truck },
+      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet },
     ],
   },
   {
     name: 'Finance',
     items: [
-      { href: '/pricing',  label: 'Pricing & Rates' },
-      { href: '/invoices', label: 'Invoices' },
-      { href: '/payments', label: 'Payments' },
-      { href: '/reports',  label: 'Financial Reports' },
+      { href: '/pricing',  label: 'Pricing & Rates',    icon: Percent },
+      { href: '/delivery-partners', label: 'Delivery Partners', icon: Truck },
+      { href: '/invoices', label: 'Invoices',           icon: Receipt },
+      { href: '/payments', label: 'Payments',           icon: CreditCard },
+      { href: '/reports',  label: 'Financial Reports',  icon: BarChart3 },
     ],
   },
   {
     name: 'Master Data',
     items: [
-      { href: '/master/senders',   label: 'Sender Addresses' },
-      { href: '/master/receivers', label: 'Receiver Addresses' },
+      { href: '/master/senders',   label: 'Sender Addresses',   icon: MapPin },
+      { href: '/master/receivers', label: 'Receiver Addresses', icon: MapPin },
     ],
   },
   {
     name: 'People',
     items: [
-      { href: '/customers', label: 'Customers' },
-      { href: '/staff',     label: 'Staff' },
-      { href: '/kyc',       label: 'KYC Queue' },
+      { href: '/customers', label: 'Customers', icon: Users },
+      { href: '/staff',     label: 'Staff',      icon: UserCheck },
+      { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck },
     ],
   },
   {
     name: 'Content & System',
     items: [
-      { href: '/coupons',  label: 'Coupons' },
-      { href: '/cms',      label: 'CMS' },
-      { href: '/media',    label: 'Media Library' },
-      { href: '/live-support',  label: 'Live Support' },
-      { href: '/settings', label: 'Settings' },
+      { href: '/coupons',  label: 'Coupons',       icon: Tag },
+      { href: '/cms',      label: 'CMS',           icon: FileText },
+      { href: '/media',    label: 'Media Library', icon: ImageIcon },
+      { href: '/live-support',  label: 'Live Support', icon: MessageCircle },
+      { href: '/settings', label: 'Settings',      icon: Settings },
     ],
   },
 ];
@@ -283,6 +289,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--bg-page)' }}>
+      <CommandPalette />
 
       {/* Impersonation banner */}
       {impersonatingTenant && (
@@ -389,6 +396,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
                 {cat.items.map(item => {
                   const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                  const ItemIcon = item.icon;
                   return (
                     <Link
                       key={item.href}
@@ -397,13 +405,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        padding: '0.375rem 0.625rem',
+                        gap: '0.5rem',
+                        padding: '0.4rem 0.625rem',
                         fontSize: '0.8125rem',
                         fontWeight: isActive ? 600 : 400,
                         color: isActive ? '#f9fafb' : '#9ca3af',
-                        borderRadius: '2px',
-                        borderLeft: isActive ? '2px solid #1d4ed8' : '2px solid transparent',
-                        background: isActive ? '#1f2937' : 'transparent',
+                        borderRadius: '6px',
+                        borderLeft: isActive ? '2px solid var(--brand-primary)' : '2px solid transparent',
+                        background: isActive ? 'rgba(67,56,202,0.25)' : 'transparent',
                         transition: 'all 100ms ease',
                         textDecoration: 'none',
                         marginBottom: '1px',
@@ -421,6 +430,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         }
                       }}
                     >
+                      {ItemIcon && <ItemIcon size={15} strokeWidth={2} style={{ flexShrink: 0, opacity: isActive ? 1 : 0.8 }} />}
                       {item.label}
                     </Link>
                   );
@@ -580,6 +590,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     <span style={{ position: 'absolute', right: '0.6rem', color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 600 }}>...</span>
                   )}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
+                  title="Open command palette"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', marginLeft: '0.5rem', padding: '0.2rem 0.4rem', borderRadius: '4px', border: '1px solid var(--border-default)', background: '#f9fafb', color: 'var(--text-muted)', fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'ui-monospace, monospace', flexShrink: 0, cursor: 'pointer' }}
+                >
+                  ⌘K
+                </button>
 
                 {/* Search dropdown */}
                 {searchOpen && searchResults.length > 0 && (

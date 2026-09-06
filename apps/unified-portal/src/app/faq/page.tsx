@@ -133,42 +133,44 @@ export default function FAQPage() {
   return (
     <div className="min-h-screen bg-white">
       {/* Hero */}
-      <section className="relative pt-24 pb-32 overflow-hidden bg-[#F9FBF9] border-b border-gray-100">
-        <div className="absolute inset-0 z-0">
+      <section className="relative overflow-hidden border-b border-[#E1E6E1] pb-32 pt-14 text-white lg:pt-16">
+        <div className="absolute inset-0 gradient-brand" />
+        <div className="absolute inset-0 opacity-30">
           <Image
             src="/images/contact_support_team.jpg"
             alt="Customer Support"
             fill
             sizes="100vw"
-            className="object-cover object-center opacity-[0.05] grayscale"
+            className="object-cover object-center mix-blend-overlay"
             priority
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#F9FBF9]/90 to-white" />
         </div>
+        <div aria-hidden className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
+        <div aria-hidden className="absolute top-10 right-0 h-72 w-72 rounded-full bg-[var(--accent-primary)]/20 blur-3xl" />
 
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10 text-center">
+        <div className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6">
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
-            <motion.div variants={staggerItem} className="inline-flex items-center gap-2 bg-white border border-gray-100 shadow-sm px-4 py-2 rounded-full mb-6">
-              <HelpCircle size={16} className="text-brand" />
-              <span className="text-[10px] font-bold text-ink-soft uppercase tracking-wide">Help Centre</span>
+            <motion.div variants={staggerItem} className="glass-dark-strong mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
+              <HelpCircle size={14} className="text-[var(--accent-primary)]" />
+              <span className="text-[11px] font-bold uppercase tracking-widest text-white">Help Centre</span>
             </motion.div>
-            <motion.h1 variants={staggerItem} className="h1-hero text-ink mb-6">
-              Frequently Asked <span className="text-brand">Questions</span>
+            <motion.h1 variants={staggerItem} className="h1-hero mb-6 text-white">
+              Frequently Asked <span className="gradient-text-accent">Questions</span>
             </motion.h1>
-            <motion.p variants={staggerItem} className="text-ink-soft text-lg font-medium max-w-2xl mx-auto mb-10">
+            <motion.p variants={staggerItem} className="mx-auto mb-10 max-w-2xl text-lg font-medium text-white/85">
               Everything you need to know about shipping internationally, customs, packaging, and pricing with UniEx.
             </motion.p>
-            
+
             {/* Search */}
-            <motion.div variants={staggerItem} className="max-w-xl mx-auto relative group">
-              <div className="absolute -inset-1 bg-gradient-to-r from-brand/20 to-brand-dark/20 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
+            <motion.div variants={staggerItem} className="group relative mx-auto max-w-xl">
+              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[var(--accent-primary)]/30 to-white/20 opacity-25 blur transition duration-1000 group-hover:opacity-50 group-hover:duration-200"></div>
               <div className="relative">
                 <input
                   type="text"
                   value={searchQ}
                   onChange={(e) => { setSearchQ(e.target.value); setVisibleCount(6); setOpenIdx(null); }}
                   placeholder="Search for an answer..."
-                  className="w-full bg-white border-2 border-gray-100 text-ink rounded-xl pl-6 pr-12 py-4 text-base font-medium focus:outline-none focus:ring-4 focus:ring-brand-light focus:border-brand shadow-lg transition-all placeholder-gray-400"
+                  className="w-full rounded-xl border-2 border-white/20 bg-white py-4 pl-6 pr-12 text-base font-medium text-ink shadow-lg transition-all placeholder-gray-400 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
                 />
                 {searchQ ? (
                   <button onClick={() => { setSearchQ(''); setVisibleCount(6); setOpenIdx(null); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-full text-ink-soft transition-colors">
@@ -212,7 +214,7 @@ export default function FAQPage() {
 
         {/* FAQ accordion */}
         {filtered.length === 0 ? (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center py-20 bg-[#F9FBF9] rounded-3xl border border-gray-100">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center py-12 bg-[#F9FBF9] rounded-3xl border border-gray-100">
             <HelpCircle size={48} className="text-gray-300 mx-auto mb-4" strokeWidth={1.5} />
             <p className="text-xl font-bold text-ink tracking-wide mb-2">No answers found</p>
             <p className="text-sm text-ink-soft font-medium">Try adjusting your search term or select a different category.</p>

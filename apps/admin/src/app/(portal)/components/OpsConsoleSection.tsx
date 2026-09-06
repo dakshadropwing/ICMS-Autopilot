@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { adminApi, carrierApi, ShipmentAdminOut, CarrierEligibleOptionsResponse, CarrierQuoteOption } from '@/lib/api';
 import { Search, Loader2, MapPin, ChevronDown, RefreshCw, Globe, ExternalLink, Download, CheckCircle, ArrowRight } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 export default function OpsConsoleSection() {
   const [shipments, setShipments] = useState<ShipmentAdminOut[]>([]);
@@ -192,6 +193,12 @@ export default function OpsConsoleSection() {
 
   return (
     <div className="max-w-[1400px] mx-auto space-y-6">
+      <PageIntro
+        icon={Globe}
+        title="Operations & Linehaul"
+        description="Sync carrier tracking, assign master AWBs, and push manual status milestones to keep shipments moving through the carrier network."
+        stat={`${shipments.length} shipments`}
+      />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-[#171A17] tracking-tight">Operations & Linehaul</h2>
