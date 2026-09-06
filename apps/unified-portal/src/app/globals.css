@@ -72,8 +72,16 @@
   --brand-blue-dark:    #1A4A22;   /* button hover/active state */
   --brand-blue-text:    #ffffff;   /* button text color (auto-adjusted for contrast) */
 
-  /* Surface */
-  --bg-page:            #EAF5EB;
+  /* Surface.
+     --bg-page was #EAF5EB — the identical value to --brand-light, so the
+     page canvas was carrying the full-strength brand tint and every white
+     card sat on saturated mint. The tint now reads as a whisper of green
+     rather than a wash, which is what lets the brand green register as an
+     accent instead of the ambient colour of the whole page.
+     --bg-alt is the alternating section ground; the home page previously
+     hardcoded #F4F9F5 in five places. */
+  --bg-page:            #F8FBF8;
+  --bg-alt:             #F2F7F3;
   --bg-secondary:       #F9FBF9;
   --bg-card:            #FFFFFF;
 
@@ -82,10 +90,14 @@
   --text-secondary:     #565C56;
   --text-muted:         #9CA39C;
 
-  /* Border */
-  --border-default:     #CBD2CB;
-  --border-strong:      #B5BEB5;
-  --border-soft:        #E1E6E1;
+  /* Border.
+     The old hairline (#CBD2CB) was dark enough to read as a drawn line and
+     made every card look boxed-in. Hairlines are now light enough to imply
+     an edge and let the shadow do the separating; --border-strong is kept
+     near the old weight for the cases that genuinely need a visible rule. */
+  --border-default:     #E3EAE4;
+  --border-strong:      #C7D1C8;
+  --border-soft:        #EEF3EF;
 
   /* Status. Paired surface and text, each pair clearing 4.5:1. */
   --status-pending:     #92680A;  --status-pending-bg:     #FEF9EC;
@@ -95,10 +107,23 @@
   --status-delivered:   #1A6B34;  --status-delivered-bg:   #EAFBEE;
   --status-cancelled:   #B32E2E;  --status-cancelled-bg:   #FEF2F2;
 
-  /* Shadow, tinted to the page hue rather than pure black. */
-  --shadow-card:        0 4px 20px -2px rgb(23 26 23 / 0.05), 0 2px 4px -2px rgb(23 26 23 / 0.02);
-  --shadow-card-hover:  0 20px 35px -5px rgb(23 26 23 / 0.08), 0 10px 15px -6px rgb(23 26 23 / 0.04);
-  --shadow-elevated:    0 25px 50px -12px rgb(23 26 23 / 0.15);
+  /* Shadow, tinted to the page hue rather than pure black.
+     Three layers rather than two: a hairline contact shadow to seat the card
+     on the page, a short ambient layer, and a long soft one for depth. A
+     single wide blur reads as grey haze; the tight first layer is what makes
+     an edge look crisp. */
+  --shadow-card:
+    0 0 0 1px rgb(23 26 23 / 0.03),
+    0 1px 2px -1px rgb(23 26 23 / 0.06),
+    0 8px 24px -8px rgb(23 26 23 / 0.08);
+  --shadow-card-hover:
+    0 0 0 1px rgb(44 110 53 / 0.08),
+    0 2px 4px -2px rgb(23 26 23 / 0.06),
+    0 18px 40px -12px rgb(23 26 23 / 0.14);
+  --shadow-elevated:
+    0 0 0 1px rgb(23 26 23 / 0.04),
+    0 8px 16px -8px rgb(23 26 23 / 0.10),
+    0 32px 64px -24px rgb(23 26 23 / 0.20);
 
   /* Radius. One scale, no ad-hoc values.
      sm inputs and chips, md buttons, lg cards, xl panels, 2xl feature blocks. */
@@ -153,9 +178,18 @@ body {
   min-height: 100dvh;
   background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
-  line-height: 1.6;
-  letter-spacing: -0.01em;
+  /* --font-body is what layout.tsx actually defines (Manrope). This used to
+     read var(--font-inter), a variable nothing ever set, so the whole site
+     silently fell back to the OS system font. */
+  font-family: var(--font-body), 'Manrope', system-ui, sans-serif;
+  line-height: 1.65;
+  letter-spacing: -0.005em;
+  /* Proportional figures read better in prose; tabular is opted into on the
+     rate tables below, where columns must line up. */
+  font-variant-numeric: proportional-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
 
@@ -194,9 +228,24 @@ body::after {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-space), 'Space Grotesk', sans-serif;
-  letter-spacing: -0.035em;
+  /* Was var(--font-space) — undefined, so every heading on the site rendered
+     in the OS system font while Sora was downloaded and never used. */
+  font-family: var(--font-display), 'Sora', system-ui, sans-serif;
+  /* -0.035em was tuned for Space Grotesk and crushed Sora, whose geometric
+     counters need air. Tracking now tightens with size (below) rather than
+     applying one aggressive value to every heading. */
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
 }
+
+/* Optical sizing: large type needs negative tracking to avoid looking loose,
+   small type needs near-zero to stay legible. One rule per step beats
+   per-component overrides. */
+h1 { letter-spacing: -0.03em; }
+h2 { letter-spacing: -0.025em; }
+h3 { letter-spacing: -0.02em; }
+h4, h5, h6 { letter-spacing: -0.01em; line-height: 1.3; }
 
 /* ── Glass surfaces ──────────────────────────────────────────────────────── */
 
@@ -273,14 +322,34 @@ h1, h2, h3, h4, h5, h6 {
 
 /* ── Component classes ───────────────────────────────────────────────────── */
 
+/* Alternating section ground. Replaces the #F4F9F5 literal the home page
+   repeated in five places, so retuning the surface is one edit. */
+.section-alt {
+  background-color: var(--bg-alt);
+  border-color: var(--border-soft);
+}
+
 .card {
-  background: var(--glass-bg);
-  @apply backdrop-blur-[20px] backdrop-saturate-[180%];
-  border: 1px solid var(--glass-border);
+  /* Solid rather than translucent. The glass fill let the section ground
+     bleed through, so cards on the tinted bands read a different colour from
+     cards on white and neither looked clean. Cards are the surface content
+     sits on; they should be the one dependable white in the layout.
+     Translucency is still available via .glass / .glass-dark for the hero
+     panels, where there is a photo behind it to justify the effect. */
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    var(--glass-shadow);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow var(--transition-base), border-color var(--transition-base), transform var(--transition-base);
+}
+
+/* Only lift when a card is actually interactive — a hover shadow on a static
+   panel promises a click that does not exist. */
+a.card:hover,
+button.card:hover,
+.card.hover-lift:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--brand-tint-border);
 }
 
 .btn-primary {
@@ -357,22 +426,43 @@ h1, h2, h3, h4, h5, h6 {
    of picking another one-off text-4xl/5xl/6xl combination. Existing pages
    used at least 5 different hero sizings before this; new/touched pages
    should converge here. */
+/* Fluid rather than stepped: clamp() scales continuously with the viewport,
+   so the headline no longer jumps at 640px/1024px and no longer sits awkward
+   at the widths between those breakpoints. min/max match the old endpoints,
+   so nothing gets smaller on mobile or larger on desktop than before. */
 .h1-hero {
-  font-size: 2.25rem;    /* text-4xl */
-  line-height: 1.1;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.25rem, 1.30rem + 3.6vw, 3.75rem);
+  line-height: 1.06;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
-@media (min-width: 640px)  { .h1-hero { font-size: 3rem; } }      /* sm:text-5xl */
-@media (min-width: 1024px) { .h1-hero { font-size: 3.75rem; } }   /* lg:text-6xl */
 
 .h2-section {
-  font-size: 1.875rem;   /* text-3xl */
-  line-height: 1.15;
+  font-size: clamp(1.875rem, 1.50rem + 1.4vw, 2.5rem);
+  line-height: 1.14;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
-@media (min-width: 640px) { .h2-section { font-size: 2.25rem; } } /* sm:text-4xl */
+
+/* Standing lead paragraph under a hero or section heading. Wider measure and
+   lighter colour than body copy so the hierarchy reads without extra classes
+   at each call site. */
+.lead {
+  font-size: clamp(1rem, 0.94rem + 0.28vw, 1.1875rem);
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  max-width: 46ch;          /* comfortable measure — long lines tire the eye */
+  text-wrap: pretty;
+}
+
+/* Numerals in rate tables, weights and prices must align column-to-column. */
+.tabular, table td, table th {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
 
 /* Section vertical rhythm — one pair of values instead of py-12/16/20/24/28
    scattered per page. Use `.section` for a standard content section,

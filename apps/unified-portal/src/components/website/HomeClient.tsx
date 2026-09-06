@@ -471,7 +471,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             >
               <motion.h1
                 variants={blurUp}
-                className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.05] tracking-tight mb-5 text-white"
+                className="h1-hero mb-5 text-white"
               >
                 {heroData?.title?.split("\n")[0] || "Ship Internationally."}<br />
                 {/* The second line was a three-stop gradient clipped to the
@@ -700,7 +700,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             >
               <div id="rate-calculator" className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
                 
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-6 pb-3 border-b border-gray-100">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-6 pb-3 border-b border-hairline">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <div className="w-9 h-9 shrink-0 rounded-xl bg-brand-light flex items-center justify-center text-brand">
                       <Calculator size={19} />
@@ -772,7 +772,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           className={`text-[11px] px-2.5 py-0.5 rounded-md border font-semibold transition-all ${
                             country === c
                               ? 'bg-brand text-white border-brand'
-                              : 'bg-gray-50 text-ink-soft border-gray-200 hover:border-brand'
+                              : 'bg-gray-50 text-ink-soft border-hairline hover:border-brand'
                           }`}
                         >
                           {c}
@@ -800,7 +800,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                             const v = String(next);
                             setWeight(v); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: v });
                           }}
-                          className="px-3 py-2.5 text-ink-soft hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
+                          className="px-3 py-2.5 text-ink-soft hover:bg-[var(--bg-alt)] text-lg font-bold transition-colors"
                         >−</button>
                         <input
                           id="rate-weight"
@@ -821,7 +821,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                             const v = String(next);
                             setWeight(v); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: v });
                           }}
-                          className="px-3 py-2.5 text-ink-soft hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
+                          className="px-3 py-2.5 text-ink-soft hover:bg-[var(--bg-alt)] text-lg font-bold transition-colors"
                         >+</button>
                       </div>
                       <AnimatePresence>
@@ -858,7 +858,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   </div>
 
                   {/* Optional Dimensions */}
-                  <div className="border-t border-gray-100 pt-3">
+                  <div className="border-t border-hairline pt-3">
                     <p className="text-[11px] font-semibold text-ink-soft mb-2 uppercase tracking-tightr">
                       Dimensions (cm) <span className="font-normal text-ink-muted normal-case">(optional, for volumetric check)</span>
                     </p>
@@ -961,7 +961,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
             <motion.div variants={fastStagger} initial="hidden" animate="show" className="space-y-4">
               {(result.options || []).map((opt, i) => {
-                const badgeStyle = COURIER_BADGES[opt.courier_name] || { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-gray-200' };
+                const badgeStyle = COURIER_BADGES[opt.courier_name] || { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-hairline' };
                 const isCheapest = i === 0;
 
                 return (
@@ -982,7 +982,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           </span>
                           <span className="text-xs text-ink-soft font-semibold">{opt.service_name}</span>
                           {opt.integration_mode && opt.integration_mode !== 'LIVE' && (
-                            <span className="bg-gray-100 text-gray-500 text-[9px] font-bold px-2 py-0.5 rounded border border-gray-200 uppercase">
+                            <span className="bg-gray-100 text-gray-500 text-[9px] font-bold px-2 py-0.5 rounded border border-hairline uppercase">
                               {opt.integration_mode.replace(/_/g, ' ')}
                             </span>
                           )}
@@ -1004,7 +1004,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                     </div>
 
-                    <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-3 gap-2 text-xs text-ink-soft bg-gray-50/60 p-3 rounded-xl">
+                    <div className="mt-4 pt-4 border-t border-hairline grid grid-cols-3 gap-2 text-xs text-ink-soft bg-gray-50/60 p-3 rounded-xl">
                       <div><span className="font-bold text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span><br />Base Tariff</div>
                       <div><span className="font-bold text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span><br />Fuel Surcharge</div>
                       <div><span className="font-bold text-ink">₹{opt.gst.toLocaleString('en-IN')}</span><br />GST (18%)</div>
@@ -1035,7 +1035,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       )}
 
       {/* ── INTERACTIVE LOGISTICS OPERATIONS CAROUSEL SECTION ──────────── */}
-      <section className="py-12 sm:py-16 bg-[#F4F9F5] border-y border-gray-100">
+      <section className="section section-alt border-y">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -1045,7 +1045,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink mb-3 tracking-tight">
+            <h2 className="h2-section text-ink mb-3">
               Real-World Operations Gallery
             </h2>
             <p className="text-ink-soft text-sm">
@@ -1144,7 +1144,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── LOGISTICS SERVICES GRID WITH REAL UN SPLASH IMAGERY ──────────── */}
-      <section className="py-10 sm:py-14">
+      <section className="section">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -1154,7 +1154,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <h2 className="text-2xl sm:text-3xl lg:text-[2rem] font-bold text-ink tracking-tight mb-2 leading-tight">
+            <h2 className="h2-section text-ink mb-2">
               Tailored for Students, Families &amp; Exporters
             </h2>
             <p className="text-ink-soft text-sm leading-relaxed">
@@ -1202,7 +1202,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       {service.desc}
                     </p>
 
-                    <ul className="space-y-2 mb-4 border-t border-gray-100 pt-3">
+                    <ul className="space-y-2 mb-4 border-t border-hairline pt-3">
                       {service.highlights.map((h: string, i: number) => (
                         <li key={i} className="flex items-center gap-2 text-xs text-ink-soft font-medium">
                           <Check size={13} className="text-brand shrink-0" strokeWidth={3} />
@@ -1216,7 +1216,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 <div className="px-5 pb-5">
                   <Link
                     href={service.link}
-                    className="inline-flex items-center justify-between w-full text-xs font-bold text-brand group-hover:text-[#184620] pt-2 border-t border-gray-100"
+                    className="inline-flex items-center justify-between w-full text-xs font-bold text-brand group-hover:text-[#184620] pt-2 border-t border-hairline"
                   >
                     <span>Learn details &amp; rates</span>
                     <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
@@ -1230,7 +1230,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── COUNTRY HUBS & CUSTOMS GUIDE SECTION ───────────────────── */}
-      <section className="py-10 sm:py-14 bg-[#F4F9F5] border-y border-gray-100">
+      <section className="section section-alt border-y">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -1240,7 +1240,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink mb-3 tracking-tight">
+            <h2 className="h2-section text-ink mb-3">
               Popular Shipping Routes &amp; Customs Rules
             </h2>
             <p className="text-ink-soft text-sm">
@@ -1275,7 +1275,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             </div>
 
             {/* Active Hub Card Details */}
-            <div className="lg:col-span-8 bg-[#F4F9F5] border border-hairline rounded-3xl p-6 sm:p-8">
+            <div className="lg:col-span-8 bg-[var(--bg-alt)] border border-hairline rounded-3xl p-6 sm:p-8">
               {(() => {
                 const hub = COUNTRY_HUBS[activeHubIndex];
                 return (
@@ -1339,11 +1339,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── CUSTOMER REVIEWS ────────────────────────────────────────── */}
-      <section className="py-10 sm:py-12">
+      <section className="section">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
 
           <div className="text-center mb-8">
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink mb-3 tracking-tight">
+            <h2 className="h2-section text-ink mb-3">
               Trusted by 50,000+ Shippers
             </h2>
           </div>
@@ -1361,7 +1361,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     &ldquo;{rev.text}&rdquo;
                   </p>
                 </div>
-                <div className="border-t border-gray-100 pt-3 flex items-center justify-between text-xs">
+                <div className="border-t border-hairline pt-3 flex items-center justify-between text-xs">
                   <div>
                     <p className="font-bold text-ink">{rev.name}</p>
                     <p className="text-[11px] text-brand font-semibold">{rev.location}</p>
@@ -1376,11 +1376,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── FAQ ACCORDION ───────────────────────────────────────────── */}
-      <section className="py-10 sm:py-14 bg-[#F4F9F5] border-t border-gray-100">
+      <section className="section section-alt border-t">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
 
           <div className="text-center mb-8">
-            <h2 className="text-3xl sm:text-4xl font-bold text-ink mb-2 tracking-tight">
+            <h2 className="h2-section text-ink mb-2">
               Frequently Asked Questions
             </h2>
             <p className="text-ink-soft text-sm">Everything you need to know about tariffs, pickup, and customs.</p>
@@ -1391,13 +1391,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               <div key={i} className="card rounded-xl overflow-hidden">
                 <button
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full flex items-center justify-between p-5 text-left font-bold text-sm text-ink hover:bg-[#F4F9F5] transition-colors"
+                  className="w-full flex items-center justify-between p-5 text-left font-bold text-sm text-ink hover:bg-[var(--bg-alt)] transition-colors"
                 >
                   <span>{faq.q}</span>
                   <ChevronDown size={16} className={`text-brand transition-transform ${openFaq === i ? 'rotate-180' : ''}`} />
                 </button>
                 {openFaq === i && (
-                  <div className="p-5 pt-0 text-xs text-ink-soft leading-relaxed border-t border-gray-100 bg-[#F4F9F5]">
+                  <div className="p-5 pt-0 text-xs text-ink-soft leading-relaxed border-t border-hairline bg-[var(--bg-alt)]">
                     {faq.a}
                   </div>
                 )}
