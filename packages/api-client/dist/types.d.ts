@@ -665,6 +665,38 @@ export interface CRMQuotation {
     converted_shipment_id?: number | null;
     created_at: string;
 }
+export interface QuotationBreakdown {
+    quote_id: number;
+    quote_number: string;
+    status: string;
+    destination_country: string;
+    actual_weight: number;
+    volumetric_weight: number;
+    chargeable_weight: number;
+    courier_name: string;
+    service_name: string;
+    estimated_days: string;
+    vendor_base_cost: number;
+    fuel_surcharge: number;
+    gst_amount: number;
+    special_surcharges: number;
+    total_vendor_cost: number;
+    gross_margin_percentage: number;
+    gross_margin_amount: number;
+    requires_ceo_approval: boolean;
+    margin_floor_status: string;
+    pickup_executive_payout: number;
+    subtotal_before_discount: number;
+    discount_amount: number;
+    final_customer_price: number;
+    currency: string;
+    reference_rates?: Array<{
+        provider: string;
+        rate: number;
+        estimated_days: string;
+        currency: string;
+    }>;
+}
 export interface CRMDashboardStats {
     total_leads: number;
     new_leads: number;

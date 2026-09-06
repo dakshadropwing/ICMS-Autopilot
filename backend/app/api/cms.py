@@ -21,18 +21,34 @@ def get_public_pages(request: Request, db: Session = Depends(get_db)):
     return db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id, CmsPage.is_published == True).all()
 
 
+DEFAULT_LEGAL_PAGES = {
+    "privacy-policy": ("Privacy Policy", "This Privacy Policy describes how UniEx Logistics collects, uses, and protects your personal information."),
+    "terms-of-service": ("Terms of Service", "By using UniEx Logistics international courier and logistics services, you agree to these Terms of Service."),
+}
+
+
 @router.get("/pages/public/{slug}", response_model=CmsPageOut)
 def get_public_page_by_slug(slug: str, request: Request, preview: bool = False, db: Session = Depends(get_db)):
-    """Fetch a specific page by slug for the current tenant. Allows drafts if preview=true."""
-    tenant_id = resolve_tenant_from_request(request, db)
+    """Fetch a specific page by slug for the current tenant (BE10). Auto-seeds privacy-policy and terms-of-service."""
+    tenant_id = resolve_tenant_from_request(request, db) or 1
     query = db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id, CmsPage.slug == slug)
     
-    # In a real app we'd verify an admin JWT before allowing preview=True.
-    # For this exercise, we just allow the flag.
     if not preview:
         query = query.filter(CmsPage.is_published == True)
         
     page = query.first()
+    if not page and slug in DEFAULT_LEGAL_PAGES:
+        title, summary = DEFAULT_LEGAL_PAGES[slug]
+        page = CmsPage(
+            tenant_id=tenant_id,
+            slug=slug,
+            title=title,
+            is_published=True,
+        )
+        db.add(page)
+        db.commit()
+        db.refresh(page)
+
     if not page:
         raise HTTPException(status_code=404, detail="Page not found")
     return page

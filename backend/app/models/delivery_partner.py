@@ -46,6 +46,9 @@ class DeliveryPartner(Base):
     gst_percentage = Column(Float, nullable=True)   # falls back to global PricingConfig.gst_percentage
     awb_fee = Column(Float, default=0.0)
     covid_surcharge = Column(Float, default=0.0)
+    # Additional surcharges & gates added per partner criteria
+    percentage_surcharge = Column(Float, nullable=True, default=0.0)
+    per_kg_surcharge = Column(Float, nullable=True, default=0.0)
 
     # Per-partner margin override (Protected Price = max of the three). NULL ->
     # fall back to the global PricingConfig margin rule.
@@ -54,6 +57,7 @@ class DeliveryPartner(Base):
     margin_per_kg_inr = Column(Float, nullable=True)
 
     min_chargeable_weight_kg = Column(Float, nullable=True)  # NULL -> global default
+    min_cost = Column(Float, nullable=True, default=0.0)        # Minimum base cost gate floor (INR)
     estimated_days = Column(String(60), default="3-6 Business Days")
     default_service = Column(String(60), nullable=True)      # e.g. Express Worldwide
 
@@ -88,6 +92,30 @@ class PartnerZone(Base):
 
     source = Column(String(120), nullable=True)
     is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow,
+                        onupdate=datetime.datetime.utcnow)
+
+
+class PartnerZoneRule(Base):
+    """Exception rules (margins/gates) for a specific vendor's zone."""
+    __tablename__ = "partner_zone_rules"
+    __table_args__ = (
+        UniqueConstraint("partner_code", "zone", name="uq_partner_zone_rule"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    partner_code = Column(String(50), index=True, nullable=False)
+    zone = Column(String(30), nullable=False)
+
+    percentage_surcharge = Column(Float, nullable=True)
+    per_kg_surcharge = Column(Float, nullable=True)
+    min_cost = Column(Float, nullable=True)
+    
+    margin_percentage = Column(Float, nullable=True)
+    margin_flat_inr = Column(Float, nullable=True)
+    margin_per_kg_inr = Column(Float, nullable=True)
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow,
                         onupdate=datetime.datetime.utcnow)

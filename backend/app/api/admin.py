@@ -22,7 +22,19 @@ from app.models.user import User
 from app.models.incentive import StaffIncentive
 from app.models.delivery import NonDeliveryReport
 from app.schemas.shipment import ShipmentAdminOut, ShipmentOut
+from app.models.pricing_rule import CustomerPricingRule
 from app.schemas.user import UserOut, StaffCreate, StaffUpdate, AddressOut
+
+class CustomerPricingRuleCreate(BaseModel):
+    partner_code: Optional[str] = None
+    zone: Optional[str] = None
+    margin_override_percentage: Optional[float] = None
+    discount_percentage: Optional[float] = None
+
+class CustomerPricingRuleUpdate(BaseModel):
+    margin_override_percentage: Optional[float] = None
+    discount_percentage: Optional[float] = None
+
 from app.services import audit_service
 from app.services.shipment_service import validate_status_transition
 
@@ -520,6 +532,98 @@ def update_user(
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.get("/users/{user_id}/pricing-rules")
+def list_customer_pricing_rules(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    # Verify the user exists and belongs to the tenant
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    rules = db.query(CustomerPricingRule).filter(CustomerPricingRule.customer_id == user_id).all()
+    return rules
+
+
+@router.post("/users/{user_id}/pricing-rules")
+def create_customer_pricing_rule(
+    user_id: int,
+    req: CustomerPricingRuleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    rule = CustomerPricingRule(
+        customer_id=user_id,
+        partner_code=req.partner_code.upper() if req.partner_code else None,
+        zone=req.zone,
+        margin_override_percentage=req.margin_override_percentage,
+        discount_percentage=req.discount_percentage,
+    )
+    db.add(rule)
+    db.commit()
+    db.refresh(rule)
+    return rule
+
+
+@router.patch("/users/{user_id}/pricing-rules/{rule_id}")
+def update_customer_pricing_rule(
+    user_id: int,
+    rule_id: int,
+    req: CustomerPricingRuleUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    rule = db.query(CustomerPricingRule).filter(
+        CustomerPricingRule.id == rule_id,
+        CustomerPricingRule.customer_id == user_id
+    ).first()
+    if not rule:
+        raise HTTPException(404, "Rule not found")
+        
+    changes = req.model_dump(exclude_unset=True)
+    for field, val in changes.items():
+        setattr(rule, field, val)
+    db.commit()
+    db.refresh(rule)
+    return rule
+
+
+@router.delete("/users/{user_id}/pricing-rules/{rule_id}")
+def delete_customer_pricing_rule(
+    user_id: int,
+    rule_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    rule = db.query(CustomerPricingRule).filter(
+        CustomerPricingRule.id == rule_id,
+        CustomerPricingRule.customer_id == user_id
+    ).first()
+    if not rule:
+        raise HTTPException(404, "Rule not found")
+    db.delete(rule)
+    db.commit()
+    return {"deleted": True}
 
 
 @router.get("/addresses", response_model=List[AddressOut])

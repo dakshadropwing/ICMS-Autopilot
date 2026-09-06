@@ -3,7 +3,7 @@ KYC (Know Your Customer) document model.
 Stores uploaded identity / address proof documents for each user.
 """
 import datetime
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean
 from sqlalchemy.orm import relationship
 from app.base_class import Base
 
@@ -26,8 +26,10 @@ class KYCDocument(Base):
     checksum = Column(String, nullable=True)
     reviewed_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     reviewed_at = Column(DateTime, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    is_superseded = Column(Boolean, default=False)
 
-    status = Column(String, default="pending")  # pending, approved, rejected
+    status = Column(String, default="pending")  # pending, approved, rejected, superseded
     rejection_reason = Column(String, nullable=True)
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)

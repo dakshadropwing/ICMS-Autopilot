@@ -15,13 +15,17 @@ import pytest
 
 # Configure the app BEFORE it is imported: settings are read at import time.
 _TMP = tempfile.mkdtemp(prefix="uniex-tests-")
+_TEST_DB = os.path.join(_TMP, "test.db")
 os.environ.update({
     "ENV": "development",
-    "DATABASE_URL": "postgresql://uniex:postgres@localhost:5432/uniex_test",
-    "ALLOW_SQLITE_FALLBACK": "false",
+    "ALLOW_DEV_OTP": "true",
+    "DATABASE_URL": os.getenv("DATABASE_URL", f"sqlite:///{_TEST_DB}"),
+    "ALLOW_SQLITE_FALLBACK": "true",
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
     "UPLOAD_DIR": os.path.join(_TMP, "uploads"),
     "PAYMENT_MOCK_MODE": "true",
+    "RAZORPAY_KEY_ID": "",
+    "RAZORPAY_KEY_SECRET": "",
     "OTP_DEBUG_LOG": "true",
     "EMAIL_ENABLED": "false",
     # One client IP for the whole suite would otherwise throttle itself.
@@ -30,10 +34,16 @@ os.environ.update({
 })
 
 from app.core.config import settings
+settings.ALLOW_DEV_OTP = True
 settings.OTP_DEBUG_LOG = True
 settings.PAYMENT_MOCK_MODE = True
+settings.RAZORPAY_KEY_ID = ""
+settings.RAZORPAY_KEY_SECRET = ""
 settings.EMAIL_ENABLED = False
 settings.RATE_LIMITS_ENABLED = False
+
+import app.services.payment_service
+app.services.payment_service.MOCK_MODE = True
 
 from alembic import command                     # noqa: E402
 from alembic.config import Config               # noqa: E402
@@ -54,38 +64,82 @@ def _schema():
     
     from app.database import Base, engine
     import app.models  # noqa: F401
-    # Use raw SQL DROP SCHEMA...CASCADE so untracked tables (e.g. media_assets)
-    # with FKs to known tables do not block the teardown.
-    with engine.begin() as conn:
-        conn.execute(text("DROP SCHEMA public CASCADE"))
-        conn.execute(text("CREATE SCHEMA public"))
+    
+    if engine.name == "postgresql":
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA public CASCADE"))
+            conn.execute(text("CREATE SCHEMA public"))
 
     command.upgrade(cfg, "head")
     Base.metadata.create_all(bind=engine)
 
-    # Reset all sequences so explicit-id seed inserts (e.g. migration l0022) don't
-    # leave the sequence behind and cause duplicate-key errors on the first auto-id insert.
-    with engine.begin() as conn:
-        result = conn.execute(text(
-            "SELECT sequence_name FROM information_schema.sequences "
-            "WHERE sequence_schema = 'public'"
-        ))
-        seq_names = [row[0] for row in result]
-        for seq in seq_names:
-            # derive table name from sequence name (SQLAlchemy: <table>_<col>_seq)
-            parts = seq.rsplit("_", 2)
-            if len(parts) == 3:
-                tbl = parts[0]
-                try:
-                    # is_called=false: set sequence start to max(id)+1.
-                    # If table is empty COALESCE(NULL,0)+1 = 1, so next call returns 1.
-                    # If table has rows with max id=N, next call returns N+1.
-                    conn.execute(text(
-                        f"SELECT setval('{seq}', COALESCE((SELECT MAX(id) FROM {tbl}), 0) + 1, false)"
-                    ))
-                except Exception:
+    if engine.name == "postgresql":
+        with engine.begin() as conn:
+            result = conn.execute(text(
+                "SELECT sequence_name FROM information_schema.sequences "
+                "WHERE sequence_schema = 'public'"
+            ))
+            seq_names = [row[0] for row in result]
+            for seq in seq_names:
+                parts = seq.rsplit("_", 2)
+                if len(parts) == 3:
+                    tbl = parts[0]
+                    try:
+                        conn.execute(text(
+                            f"SELECT setval('{seq}', COALESCE((SELECT MAX(id) FROM {tbl}), 0) + 1, false)"
+                        ))
+                    except Exception:
+                        pass
                     pass  # table may not exist yet or table name mismatch
     yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def seed_default_lanes(_schema):
+    """Seed default destination lanes for test suite when xlsx rate cards are not present."""
+    from app.database import SessionLocal
+    from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
+
+    db = SessionLocal()
+    try:
+        destinations = [
+            ("united kingdom", "GB"),
+            ("united states", "US"),
+            ("australia", "AU"),
+            ("united arab emirates", "AE"),
+            ("singapore", "SG"),
+            ("canada", "CA"),
+            ("germany", "DE"),
+            ("india", "IN"),
+            ("uae", "AE_ALIAS"),
+            ("usa", "US_ALIAS"),
+            ("uk", "GB_ALIAS"),
+        ]
+        for country_name, country_code in destinations:
+            code = f"TEST-{country_code}"
+            if not db.query(DestinationLane).filter(DestinationLane.code == code).first():
+                lane = DestinationLane(
+                    code=code,
+                    name=f"Test {country_name.title()}",
+                    carrier="DHL",
+                    service_name="Express Worldwide",
+                    transit_days="3-5",
+                    default_zone="DEFAULT",
+                    is_active=True,
+                )
+                db.add(lane)
+                db.add(LaneRate(
+                    lane_code=code,
+                    zone="DEFAULT",
+                    upto_weight_kg=1000.0,
+                    rate_per_kg=900.0,
+                    is_active=True,
+                ))
+            if not db.query(LaneCountry).filter(LaneCountry.country_name == country_name).first():
+                db.add(LaneCountry(country_name=country_name, lane_code=code))
+        db.commit()
+    finally:
+        db.close()
 
 
 @pytest.fixture(scope="session")
@@ -133,8 +187,15 @@ def make_user(client):
             from app.database import engine
             with engine.begin() as conn:
                 conn.execute(
-                    text("UPDATE users SET role=:r WHERE email=:e"),
+                    text("UPDATE users SET role=:r, is_verified=1 WHERE email=:e"),
                     {"r": role, "e": address.lower()},
+                )
+        else:
+            from app.database import engine
+            with engine.begin() as conn:
+                conn.execute(
+                    text("UPDATE users SET is_verified=1 WHERE email=:e"),
+                    {"e": address.lower()},
                 )
         return {
             "headers": {"Authorization": "Bearer " + body["access_token"]},

@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 router = APIRouter(prefix="/tenant", tags=["Tenant Management"])
+public_router = APIRouter(prefix="/public/tenant", tags=["Public Tenant"])
 
 class PublicBrandingOut(BaseModel):
     logo_url: Optional[str] = None
@@ -37,6 +38,7 @@ class PublicConfigOut(BaseModel):
     payment_mock_mode: bool
     is_production: bool
 
+@public_router.get("/config", response_model=PublicConfigOut)
 @router.get("/public/config", response_model=PublicConfigOut)
 def get_public_config(
     request: Request,

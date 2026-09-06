@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { 
   lookupIndianPincode, 
+  lookupGlobalPincode,
   validateIndianCity, 
   validateIndianState, 
   validateIndianPhone, 
@@ -57,6 +58,10 @@ function CreateBookingInner() {
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeSuccess, setPincodeSuccess] = useState('');
   const [pincodeError, setPincodeError] = useState('');
+
+  const [receiverPincodeLoading, setReceiverPincodeLoading] = useState(false);
+  const [receiverPincodeSuccess, setReceiverPincodeSuccess] = useState('');
+  const [receiverPincodeError, setReceiverPincodeError] = useState('');
 
   const [formData, setFormData] = useState({
     sender_name: searchParams.get('sender_name') || searchParams.get('name') || '',
@@ -154,6 +159,61 @@ function CreateBookingInner() {
       }
     }
   }, [formData.sender_pincode]);
+
+  // Global PIN code auto-lookup effect for receiver
+  useEffect(() => {
+    const pin = formData.receiver_pincode.trim();
+    if (pin.length < 3) {
+      setReceiverPincodeLoading(false);
+      setReceiverPincodeSuccess('');
+      setReceiverPincodeError('');
+      return;
+    }
+
+    let active = true;
+    const timeout = setTimeout(() => {
+      setReceiverPincodeLoading(true);
+      setReceiverPincodeError('');
+      setReceiverPincodeSuccess('');
+
+      lookupGlobalPincode(pin)
+        .then(result => {
+          if (!active) return;
+          if (result.valid && result.country) {
+            setFormData(prev => ({
+              ...prev,
+              receiver_country: prev.receiver_country || result.country || '',
+              receiver_city: prev.receiver_city || result.city || '',
+              receiver_state: prev.receiver_state || result.state || '',
+            }));
+            setReceiverPincodeSuccess(`Found: ${result.city || ''}, ${result.country || ''}`);
+            setReceiverPincodeError('');
+            // Clear errors
+            setFieldErrors(prev => {
+              const next = { ...prev };
+              delete next['receiver_pincode'];
+              if (result.country) delete next['receiver_country'];
+              if (result.city) delete next['receiver_city'];
+              return next;
+            });
+          } else {
+            setReceiverPincodeSuccess('');
+            setReceiverPincodeError(''); 
+          }
+        })
+        .catch(() => {
+          if (active) setReceiverPincodeLoading(false);
+        })
+        .finally(() => {
+          if (active) setReceiverPincodeLoading(false);
+        });
+    }, 800);
+
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [formData.receiver_pincode]);
 
   // Step 1: Sender validation
   const validateStep1 = (): boolean => {
@@ -348,13 +408,8 @@ function CreateBookingInner() {
       <PageIntro
         icon={Package}
         title="Create Booking"
-        description="Walk through address, package, and courier selection to book a new international shipment on behalf of a customer."
+        description="Book a new international shipment with full address, package details, and carrier selection."
       />
-      {/* Header */}
-      <div>
-        <h2 className="text-2xl font-extrabold text-[#171A17] tracking-tight">Create Booking</h2>
-        <p className="text-sm font-medium text-[#565C56] mt-1">Book a new international shipment with full address and PIN validation</p>
-      </div>
 
       {/* Pill Steps */}
       <div className="flex items-center gap-2.5 overflow-x-auto pb-2">
@@ -593,7 +648,10 @@ function CreateBookingInner() {
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Postal / ZIP Code *</label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[13px] font-bold text-[#334155]">Postal / ZIP Code *</label>
+                  {receiverPincodeLoading && <span className="text-[11px] text-blue-600 font-medium flex items-center gap-1"><Loader2 size={11} className="animate-spin" /> Fetching country...</span>}
+                </div>
                 <input 
                   type="text" 
                   placeholder="e.g. 90210 / SW1A 1AA" 
@@ -601,10 +659,12 @@ function CreateBookingInner() {
                   value={formData.receiver_pincode} 
                   onChange={e => updateField('receiver_pincode', e.target.value.toUpperCase())} 
                   className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-mono font-bold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_pincode ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20'
+                    fieldErrors.receiver_pincode || receiverPincodeError ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20'
                   }`} 
                 />
                 {fieldErrors.receiver_pincode && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_pincode}</p>}
+                {receiverPincodeError && <p className="text-xs text-red-600 font-semibold mt-1">{receiverPincodeError}</p>}
+                {receiverPincodeSuccess && <p className="text-xs text-emerald-700 font-semibold mt-1 flex items-center gap-1"><Sparkles size={12} /> {receiverPincodeSuccess}</p>}
               </div>
 
               <div>

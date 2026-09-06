@@ -20,6 +20,15 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
     tracking_alerts = Column(Boolean, default=True)
+    
+    # Rider work & emergency fields (BE4)
+    hub_id = Column(Integer, nullable=True)
+    vehicle_type = Column(String, nullable=True)
+    vehicle_number = Column(String, nullable=True)
+    licence_number = Column(String, nullable=True)
+    emergency_contact_name = Column(String, nullable=True)
+    emergency_contact_phone = Column(String, nullable=True)
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     tenant = relationship("Tenant", back_populates="users", foreign_keys=[tenant_id])

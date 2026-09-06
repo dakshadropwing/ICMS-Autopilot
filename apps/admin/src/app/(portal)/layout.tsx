@@ -12,6 +12,7 @@ import {
   Radar, FileSpreadsheet, Percent, Truck, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
+  Globe, Sliders, Map, LayoutList,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -85,11 +86,20 @@ const NAV_CATEGORIES = [
   {
     name: 'Finance',
     items: [
-      { href: '/pricing',  label: 'Pricing & Rates',    icon: Percent },
-      { href: '/delivery-partners', label: 'Delivery Partners', icon: Truck },
-      { href: '/invoices', label: 'Invoices',           icon: Receipt },
-      { href: '/payments', label: 'Payments',           icon: CreditCard },
-      { href: '/reports',  label: 'Financial Reports',  icon: BarChart3 },
+      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard },
+      { href: '/invoices',                  label: 'Invoices',                icon: Receipt },
+      { href: '/payments',                  label: 'Payments',                icon: CreditCard },
+      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3 },
+    ],
+  },
+  {
+    name: 'Rate Calculator',
+    items: [
+      { href: '/pricing',                   label: 'Rate Calculator / Vendors', icon: Percent },
+      { href: '/pricing/global-config',     label: 'Global Config',           icon: Sliders },
+      { href: '/pricing/country-overrides', label: 'Country Overrides',       icon: Globe },
+      { href: '/pricing/customer-rules',    label: 'Customer Rules',          icon: LayoutList },
+      { href: '/pricing/lane-rates',        label: 'Lane Rates (Legacy)',      icon: Map },
     ],
   },
   {
@@ -288,112 +298,72 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const navCategories = user && FIELD_STAFF_ROLES.includes(user.role) ? FIELD_NAV_CATEGORIES : NAV_CATEGORIES;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--bg-page)' }}>
+    <div className="flex min-h-screen bg-slate-50/60 font-sans text-slate-900 antialiased">
       <CommandPalette />
 
       {/* Impersonation banner */}
       {impersonatingTenant && (
-        <div style={{
-          background: '#92400e',
-          color: '#fffbeb',
-          padding: '0.5rem 1.25rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: '0.75rem',
-          fontWeight: 600,
-          position: 'sticky',
-          top: 0,
-          zIndex: 60,
-          borderBottom: '1px solid #78350f',
-        }}>
-          <span>Impersonation active — acting as <strong>{impersonatingTenant}</strong></span>
+        <div className="bg-amber-800 text-amber-50 px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 border-b border-amber-900 shadow-sm">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+            <span>Impersonation mode active — currently acting on behalf of <strong className="text-white underline underline-offset-2">{impersonatingTenant}</strong></span>
+          </div>
           <button
             onClick={handleExitImpersonation}
-            style={{
-              background: 'rgba(255,255,255,0.15)',
-              border: '1px solid rgba(255,255,255,0.3)',
-              color: '#fffbeb',
-              padding: '0.25rem 0.75rem',
-              borderRadius: '2px',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            className="bg-white/15 hover:bg-white/25 border border-white/30 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
           >
             Exit impersonation
           </button>
         </div>
       )}
 
-      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+      {/* Mobile sidebar overlay backdrop */}
+      {navOpen && (
+        <div
+          onClick={() => setNavOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden transition-opacity"
+          aria-hidden
+        />
+      )}
 
-        {/* Mobile overlay */}
-        {navOpen && (
-          <div
-            onClick={() => setNavOpen(false)}
-            style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.5)' }}
-            aria-hidden
-          />
-        )}
-
-        {/* Sidebar */}
-        <aside style={{
-          width: 220,
-          background: 'var(--bg-sidebar)',
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100vh',
-          position: 'sticky',
-          top: 0,
-          flexShrink: 0,
-          borderRight: '1px solid var(--border-sidebar)',
-          zIndex: 50,
-        }}
-          className={navOpen ? 'sidebar-open' : ''}
-        >
-          {/* Brand */}
-          <div style={{
-            padding: '1.125rem 1rem',
-            borderBottom: '1px solid var(--border-sidebar)',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-              <div style={{
-                width: 28,
-                height: 28,
-                background: 'var(--brand-primary)',
-                borderRadius: '2px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
-                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                </svg>
-              </div>
-              <div>
-                <div style={{ color: '#f9fafb', fontWeight: 700, fontSize: '0.875rem', lineHeight: 1.2 }}>{tenantDisplayName}</div>
-                <div style={{ color: '#6b7280', fontSize: '0.65rem', fontWeight: 500, marginTop: 2 }}>{roleTitle}</div>
-              </div>
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-60 bg-[#0f172a] text-slate-300 border-r border-slate-800/80 flex flex-col transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:translate-x-0 h-screen flex-shrink-0 ${
+          navOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
+      >
+        {/* Brand header */}
+        <div className="h-14 px-4 border-b border-slate-800/80 flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-3 group min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center flex-shrink-0 shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+              </svg>
             </div>
-          </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-white font-bold text-sm tracking-tight truncate leading-snug">{tenantDisplayName}</div>
+              <div className="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider leading-none mt-0.5">{roleTitle}</div>
+            </div>
+          </Link>
+          <button
+            onClick={() => setNavOpen(false)}
+            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800/60 transition-colors"
+            aria-label="Close sidebar"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
 
-          {/* Nav */}
-          <nav style={{ flex: 1, overflowY: 'auto', padding: '0.75rem 0.5rem' }} className="sidebar-scroll">
-            {navCategories.map(cat => (
-              <div key={cat.name} style={{ marginBottom: '1.25rem' }}>
-                <div style={{
-                  padding: '0 0.625rem',
-                  fontSize: '0.625rem',
-                  fontWeight: 700,
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  color: '#4b5563',
-                  marginBottom: '0.25rem',
-                }}>
-                  {cat.name}
-                </div>
+        {/* Navigation list */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 sidebar-scroll">
+          {navCategories.map(cat => (
+            <div key={cat.name}>
+              <div className="px-2.5 text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1.5 flex items-center justify-between">
+                <span>{cat.name}</span>
+              </div>
+              <div className="space-y-0.5">
                 {cat.items.map(item => {
                   const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
                   const ItemIcon = item.icon;
@@ -402,397 +372,242 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       key={item.href}
                       href={item.href}
                       onClick={() => setNavOpen(false)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        padding: '0.4rem 0.625rem',
-                        fontSize: '0.8125rem',
-                        fontWeight: isActive ? 600 : 400,
-                        color: isActive ? '#f9fafb' : '#9ca3af',
-                        borderRadius: '6px',
-                        borderLeft: isActive ? '2px solid var(--brand-primary)' : '2px solid transparent',
-                        background: isActive ? 'rgba(67,56,202,0.25)' : 'transparent',
-                        transition: 'all 100ms ease',
-                        textDecoration: 'none',
-                        marginBottom: '1px',
-                      }}
-                      onMouseEnter={e => {
-                        if (!isActive) {
-                          (e.currentTarget as HTMLElement).style.color = '#e5e7eb';
-                          (e.currentTarget as HTMLElement).style.background = '#1a2332';
-                        }
-                      }}
-                      onMouseLeave={e => {
-                        if (!isActive) {
-                          (e.currentTarget as HTMLElement).style.color = '#9ca3af';
-                          (e.currentTarget as HTMLElement).style.background = 'transparent';
-                        }
-                      }}
+                      className={`flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 group ${
+                        isActive
+                          ? 'bg-indigo-600/20 text-white font-semibold border-l-2 border-indigo-500 pl-2 shadow-xs'
+                          : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+                      }`}
                     >
-                      {ItemIcon && <ItemIcon size={15} strokeWidth={2} style={{ flexShrink: 0, opacity: isActive ? 1 : 0.8 }} />}
-                      {item.label}
+                      {ItemIcon && (
+                        <ItemIcon
+                          size={16}
+                          className={`flex-shrink-0 transition-colors ${
+                            isActive ? 'text-indigo-400' : 'text-slate-400 group-hover:text-slate-300'
+                          }`}
+                        />
+                      )}
+                      <span className="truncate">{item.label}</span>
                     </Link>
                   );
                 })}
               </div>
-            ))}
+            </div>
+          ))}
 
-            {user?.role === 'superadmin' && (
-              <div style={{ marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid #1f2937' }}>
-                <div style={{
-                  padding: '0 0.625rem',
-                  fontSize: '0.625rem',
-                  fontWeight: 700,
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  color: '#b45309',
-                  marginBottom: '0.25rem',
-                }}>
-                  Platform
-                </div>
-                <a
-                  href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    padding: '0.375rem 0.625rem',
-                    fontSize: '0.8125rem',
-                    fontWeight: 500,
-                    color: '#d97706',
-                    borderRadius: '2px',
-                    background: '#1c1608',
-                    border: '1px solid #292008',
-                    textDecoration: 'none',
-                  }}
-                >
-                  Super Admin Portal
-                </a>
+          {user?.role === 'superadmin' && (
+            <div className="pt-3 border-t border-slate-800/80">
+              <div className="px-2.5 text-[10px] font-bold tracking-widest text-amber-500 uppercase mb-1.5">
+                Platform
               </div>
-            )}
-          </nav>
+              <a
+                href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
+                className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-amber-400 rounded-lg bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-all"
+              >
+                <ShieldCheck size={15} />
+                <span>Super Admin Portal</span>
+              </a>
+            </div>
+          )}
+        </nav>
 
-          {/* User footer */}
-          <div style={{
-            padding: '0.875rem 1rem',
-            borderTop: '1px solid var(--border-sidebar)',
-            background: '#0d1117',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.5rem',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
-              <div style={{
-                width: 26,
-                height: 26,
-                background: '#1d4ed8',
-                borderRadius: '2px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'white',
-                fontSize: '0.6875rem',
-                fontWeight: 700,
-                flexShrink: 0,
-              }}>
-                {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+        {/* User profile footer */}
+        <div className="p-3.5 border-t border-slate-800/80 bg-slate-950/50 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-xs ring-1 ring-white/10">
+              {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-slate-200 text-xs font-semibold truncate leading-tight">
+                {user?.full_name ?? user?.email ?? 'Admin'}
               </div>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ color: '#f9fafb', fontSize: '0.75rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {user?.full_name ?? user?.email ?? 'Admin'}
-                </div>
-                <div style={{ color: '#6b7280', fontSize: '0.65rem', fontWeight: 500 }}>{roleTitle}</div>
+              <div className="text-slate-500 text-[10px] font-medium truncate leading-tight mt-0.5">
+                {user?.email ?? roleTitle}
               </div>
             </div>
+          </div>
+          <button
+            onClick={logout}
+            aria-label="Sign out"
+            title="Sign out"
+            className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+            </svg>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main content wrapper */}
+      <div className="flex-1 flex flex-col min-w-0">
+
+        {/* Sticky topbar */}
+        <header className="h-14 sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-xs">
+          {/* Left section: Mobile menu button & Search */}
+          <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
-              onClick={logout}
-              aria-label="Sign out"
-              title="Sign out"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#6b7280',
-                cursor: 'pointer',
-                padding: '0.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                flexShrink: 0,
-              }}
-              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#d1d5db')}
-              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = '#6b7280')}
+              onClick={() => setNavOpen(true)}
+              aria-label="Open navigation"
+              className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex-shrink-0"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
               </svg>
             </button>
-          </div>
-        </aside>
 
-        {/* Main content area */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-
-          {/* Top header */}
-          <header style={{
-            background: 'var(--bg-header)',
-            borderBottom: '1px solid var(--border-default)',
-            padding: '0 1.25rem',
-            height: 48,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            position: 'sticky',
-            top: 0,
-            zIndex: 20,
-            flexShrink: 0,
-            gap: '1rem',
-          }}>
-            {/* Left: mobile menu + search */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
-              <button onClick={() => setNavOpen(true)} aria-label="Open navigation"
-                style={{ display: 'none', background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '0.25rem', flexShrink: 0 }}
-                className="mobile-menu-btn">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
-                </svg>
-              </button>
-
-              {/* Global search */}
-              <div ref={searchRef} style={{ position: 'relative', maxWidth: 320, flex: 1 }}>
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                    style={{ position: 'absolute', left: '0.6rem', color: 'var(--text-muted)', pointerEvents: 'none' }}>
-                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                  </svg>
-                  <input
-                    type="text"
-                    placeholder="Search shipments, customers, leads..."
-                    value={searchQuery}
-                    onChange={e => handleSearch(e.target.value)}
-                    onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
-                    style={{
-                      width: '100%',
-                      paddingLeft: '2rem',
-                      paddingRight: '0.75rem',
-                      paddingTop: '0.3125rem',
-                      paddingBottom: '0.3125rem',
-                      fontSize: '0.8125rem',
-                      border: '1px solid var(--border-default)',
-                      borderRadius: '3px',
-                      background: '#f9fafb',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                    }}
-                    onFocusCapture={e => (e.target.style.borderColor = '#1d4ed8')}
-                    onBlurCapture={e => (e.target.style.borderColor = 'var(--border-default)')}
-                  />
-                  {searchLoading && (
-                    <span style={{ position: 'absolute', right: '0.6rem', color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 600 }}>...</span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
-                  title="Open command palette"
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', marginLeft: '0.5rem', padding: '0.2rem 0.4rem', borderRadius: '4px', border: '1px solid var(--border-default)', background: '#f9fafb', color: 'var(--text-muted)', fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'ui-monospace, monospace', flexShrink: 0, cursor: 'pointer' }}
+            {/* Global Search Bar */}
+            <div ref={searchRef} className="relative max-w-sm w-full">
+              <div className="relative flex items-center">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="absolute left-3 text-slate-400 pointer-events-none"
                 >
-                  ⌘K
-                </button>
-
-                {/* Search dropdown */}
-                {searchOpen && searchResults.length > 0 && (
-                  <div style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 4px)',
-                    left: 0,
-                    right: 0,
-                    background: 'white',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '0px',
-                    boxShadow: 'none',
-                    zIndex: 100,
-                    maxHeight: 320,
-                    overflowY: 'auto',
-                  }}>
-                    {searchResults.map((r, i) => (
-                      <Link key={i} href={r.url} onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchResults([]); }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: '0.625rem',
-                          padding: '0.625rem 0.875rem',
-                          borderBottom: '1px solid #f3f4f6',
-                          textDecoration: 'none',
-                          transition: 'background 80ms',
-                        }}
-                        onMouseEnter={e => (e.currentTarget.style.background = '#f9fafb')}
-                        onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                      >
-                        <span style={{
-                          fontSize: '0.6rem',
-                          fontWeight: 700,
-                          letterSpacing: '0.06em',
-                          textTransform: 'uppercase',
-                          background: r.type === 'shipment' ? '#dbeafe' : r.type === 'customer' ? '#dcfce7' : r.type === 'lead' ? '#ede9fe' : '#fef3c7',
-                          color: r.type === 'shipment' ? '#1d4ed8' : r.type === 'customer' ? '#15803d' : r.type === 'lead' ? '#6d28d9' : '#92400e',
-                          padding: '2px 6px',
-                          borderRadius: '2px',
-                          flexShrink: 0,
-                          marginTop: 2,
-                        }}>{r.type}</span>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.subtitle}</div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-                {searchOpen && searchResults.length === 0 && !searchLoading && searchQuery.length >= 2 && (
-                  <div style={{
-                    position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0,
-                    background: 'white', border: '1px solid var(--border-default)', borderRadius: '0px',
-                    boxShadow: 'none', zIndex: 100, padding: '1rem',
-                    fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center',
-                  }}>No results for &ldquo;{searchQuery}&rdquo;</div>
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Search shipments, customers, leads..."
+                  value={searchQuery}
+                  onChange={e => handleSearch(e.target.value)}
+                  onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
+                  className="w-full pl-9 pr-14 py-1.5 text-xs rounded-xl bg-slate-100/90 border border-slate-200/80 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                />
+                {searchLoading ? (
+                  <span className="absolute right-3 text-slate-400 text-[10px] font-semibold animate-pulse">...</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
+                    title="Open command palette (⌘K)"
+                    className="absolute right-2 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-mono text-slate-500 hover:text-indigo-600 hover:border-indigo-200 flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
+                  >
+                    ⌘K
+                  </button>
                 )}
               </div>
-            </div>
 
-            {/* Right: notifications + role */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
-
-              {/* Notification bell */}
-              <div ref={notifRef} style={{ position: 'relative' }}>
-                <button
-                  onClick={() => { setNotifOpen(v => !v); if (!notifOpen) fetchNotifications(); }}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: '0.25rem',
-                    color: 'var(--text-secondary)',
-                    position: 'relative',
-                    display: 'flex',
-                    alignItems: 'center',
-                  }}
-                  onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = 'var(--text-primary)')}
-                  onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)')}
-                >
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                  </svg>
-                  {unreadCount > 0 && (
-                    <span style={{
-                      position: 'absolute',
-                      top: -1,
-                      right: -1,
-                      width: 16,
-                      height: 16,
-                      background: '#dc2626',
-                      borderRadius: '50%',
-                      fontSize: '0.6rem',
-                      fontWeight: 700,
-                      color: 'white',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>{unreadCount > 9 ? '9+' : unreadCount}</span>
-                  )}
-                </button>
-
-                {/* Notification panel */}
-                {notifOpen && (
-                  <div style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 8px)',
-                    right: 0,
-                    width: 320,
-                    background: 'white',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '0px',
-                    boxShadow: 'none',
-                    zIndex: 100,
-                    maxHeight: 420,
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}>
-                    <div style={{
-                      padding: '0.75rem 1rem',
-                      borderBottom: '1px solid var(--border-default)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}>
-                      <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        Notifications {unreadCount > 0 && <span style={{ color: '#dc2626' }}>({unreadCount})</span>}
+              {/* Search dropdown results */}
+              {searchOpen && searchResults.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 max-h-80 overflow-y-auto animate-in">
+                  {searchResults.map((r, i) => (
+                    <Link
+                      key={i}
+                      href={r.url}
+                      onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchResults([]); }}
+                      className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-slate-50 transition-colors text-left"
+                    >
+                      <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md flex-shrink-0 mt-0.5 ${
+                        r.type === 'shipment' ? 'bg-blue-50 text-blue-700 border border-blue-200/60' :
+                        r.type === 'customer' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' :
+                        r.type === 'lead' ? 'bg-purple-50 text-purple-700 border border-purple-200/60' :
+                        'bg-amber-50 text-amber-700 border border-amber-200/60'
+                      }`}>
+                        {r.type}
                       </span>
-                      {unreadCount > 0 && (
-                        <button onClick={markAllRead}
-                          style={{ fontSize: '0.75rem', color: 'var(--brand-primary)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>
-                          Mark all read
-                        </button>
-                      )}
-                    </div>
-                    <div style={{ overflowY: 'auto', flex: 1 }}>
-                      {notifications.length === 0 ? (
-                        <div style={{ padding: '1.5rem', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                          No notifications
-                        </div>
-                      ) : notifications.map(n => (
-                        <div key={n.id} style={{
-                          padding: '0.75rem 1rem',
-                          borderBottom: '1px solid #f3f4f6',
-                          background: n.is_read ? 'transparent' : '#f0f6ff',
-                          cursor: 'default',
-                        }}>
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                            {!n.is_read && (
-                              <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#1d4ed8', flexShrink: 0, marginTop: 5 }} />
-                            )}
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontSize: '0.8125rem', fontWeight: n.is_read ? 400 : 600, color: 'var(--text-primary)' }}>{n.title}</div>
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.5 }}>{n.message}</div>
-                              <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                                {new Date(n.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                              </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-900 truncate">{r.title}</div>
+                        <div className="text-[11px] text-slate-500 truncate">{r.subtitle}</div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {searchOpen && searchResults.length === 0 && !searchLoading && searchQuery.length >= 2 && (
+                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 text-xs text-slate-500 text-center z-50">
+                  No results found for &ldquo;{searchQuery}&rdquo;
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right section: Notifications & User Role badge */}
+          <div className="flex items-center gap-3 flex-shrink-0">
+            {/* Notification Bell */}
+            <div ref={notifRef} className="relative">
+              <button
+                onClick={() => { setNotifOpen(v => !v); if (!notifOpen) fetchNotifications(); }}
+                className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors relative flex items-center justify-center cursor-pointer"
+                aria-label="Notifications"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                {unreadCount > 0 && (
+                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-600 text-white font-bold text-[9px] flex items-center justify-center ring-2 ring-white">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Notification Popover Panel */}
+              {notifOpen && (
+                <div className="absolute top-full right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 max-h-96 flex flex-col animate-in">
+                  <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
+                    </span>
+                    {unreadCount > 0 && (
+                      <button
+                        onClick={markAllRead}
+                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors cursor-pointer"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="overflow-y-auto flex-1 divide-y divide-slate-100">
+                    {notifications.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-slate-400">
+                        No notifications to show
+                      </div>
+                    ) : notifications.map(n => (
+                      <div
+                        key={n.id}
+                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-white' : 'bg-indigo-50/40'}`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          {!n.is_read && (
+                            <span className="w-2 h-2 rounded-full bg-indigo-600 flex-shrink-0 mt-1.5" />
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className={`text-xs ${n.is_read ? 'font-medium text-slate-800' : 'font-bold text-slate-900'}`}>
+                              {n.title}
+                            </div>
+                            <div className="text-[11px] text-slate-600 mt-0.5 leading-normal">
+                              {n.message}
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1">
+                              {new Date(n.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                             </div>
                           </div>
                         </div>
-                      ))}
-                    </div>
+                      </div>
+                    ))}
                   </div>
-                )}
-              </div>
-
-              <div style={{ height: 16, width: 1, background: 'var(--border-default)' }} />
-
-              <span style={{
-                fontSize: '0.6875rem',
-                fontWeight: 700,
-                color: 'var(--brand-primary)',
-                background: 'var(--brand-muted)',
-                padding: '0.125rem 0.5rem',
-                borderRadius: '2px',
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-              }}>{roleTitle}</span>
+                </div>
+              )}
             </div>
-          </header>
 
-          {/* Page content */}
-          <main style={{ flex: 1, padding: '1.5rem', overflowX: 'hidden', minHeight: 0 }}>
-            {children}
-          </main>
+            <div className="h-5 w-px bg-slate-200 hidden sm:block" />
 
-        </div>
+            {/* Role Badge */}
+            <div className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 font-semibold text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse" />
+              <span>{roleTitle}</span>
+            </div>
+          </div>
+        </header>
+
+        {/* Middle Main Content */}
+        <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 animate-in min-w-0">
+          {children}
+        </main>
       </div>
-
-      <style>{`
-        @media (max-width: 1023px) {
-          .mobile-menu-btn { display: flex !important; }
-        }
-      `}</style>
     </div>
   );
 }

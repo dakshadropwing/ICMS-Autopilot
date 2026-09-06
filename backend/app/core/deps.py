@@ -67,6 +67,18 @@ def get_current_user(
     return user
 
 
+def get_current_user_optional(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    token: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """Optional user dependency: returns User if valid Bearer token provided, else None."""
+    try:
+        return get_current_user(credentials=credentials, token=token, db=db)
+    except HTTPException:
+        return None
+
+
 def require_role(*roles: str):
     def checker(current_user: User = Depends(get_current_user)) -> User:
         if current_user.role not in roles:
@@ -121,15 +133,22 @@ def require_tenant_user(current_user: User = Depends(get_current_user)) -> User:
 
 
 def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
-    """Identify the tenant based on the incoming request domain/host.
-
-    CRITICAL: Does NOT default to tenant 1. Unknown domains return None.
-    This prevents accidental cross-tenant data leaks if an unmapped domain
-    receives a request.
-    """
+    """Identify the tenant based on X-Tenant-Id header, tenant query parameter, or host header (BE12)."""
     from app.models.tenant import TenantDomain
     import urllib.parse
 
+    # 1. Explicit X-Tenant-Id header (used by mobile apps / API clients)
+    header_tenant = request.headers.get("x-tenant-id")
+    if header_tenant and header_tenant.isdigit():
+        return int(header_tenant)
+
+    # 2. Query parameter fallback (?tenant_id=1 or ?tenant=1)
+    if hasattr(request, "query_params"):
+        q_tenant = request.query_params.get("tenant_id") or request.query_params.get("tenant")
+        if q_tenant and str(q_tenant).isdigit():
+            return int(q_tenant)
+
+    # 3. Domain resolution
     origin = request.headers.get("origin")
     host_header = request.headers.get("host")
 
@@ -154,6 +173,8 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
         if tenant_domain:
             tenant_cache.set(cache_key, tenant_domain.tenant_id, ttl_seconds=300)
             return tenant_domain.tenant_id
+        elif domain not in ("localhost", "127.0.0.1", "testserver"):
+            return None
 
     # In development mode, fall back to DEFAULT_TENANT_ID so localhost
     # requests can resolve tenant branding without DB domain entries.

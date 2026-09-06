@@ -66,6 +66,7 @@ export type {
   CRMTask,
   CRMActivity,
   CRMQuotation,
+  QuotationBreakdown,
   CRMDashboardStats,
   Customer360Data,
   TenantInfo,
@@ -117,6 +118,7 @@ export {
   walletApi,
   incentivesApi,
   deliveryPartnersApi,
+  financeApi,
   NDR_REASONS,
   NDR_ACTIONS,
 } from '@uniex/api-client';
@@ -125,6 +127,12 @@ export type {
   DeliveryPartner,
   PartnerZone,
   PartnerRateSlab,
+  PartnerZoneRule,
   ImportResult,
   CourierBreakdown,
+  DestinationLaneRow,
+  LaneCountryRow,
+  LaneRateRow,
+  AeroBillData,
+  FinanceDashboard,
 } from '@uniex/api-client';

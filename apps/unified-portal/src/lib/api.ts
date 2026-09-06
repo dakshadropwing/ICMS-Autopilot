@@ -66,6 +66,7 @@ export type {
   CRMTask,
   CRMActivity,
   CRMQuotation,
+  QuotationBreakdown,
   CRMDashboardStats,
   Customer360Data,
   TenantInfo,

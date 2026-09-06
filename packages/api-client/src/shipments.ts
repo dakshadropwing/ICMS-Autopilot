@@ -62,7 +62,71 @@ export const shipmentsApi = {
 
   getByBooking: (bookingNumber: string) =>
     request<ShipmentOut>(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
+
+  /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
+  generateAeroBill: (shipmentId: number) =>
+    request<AeroBillData>(`/api/shipments/${shipmentId}/generate-aero-bill`, {
+      method: 'POST',
+    }),
 };
+
+export interface AeroBillData {
+  awb_number: string;
+  booking_number: string;
+  status: string;
+  created_at: string | null;
+  estimated_days: string | null;
+  estimated_delivery_date: string | null;
+  carrier_name: string | null;
+  service_name: string | null;
+  carrier_awb: string | null;
+  sender: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    pincode: string | null;
+    country: string;
+  };
+  receiver: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    pincode: string | null;
+    country: string;
+  };
+  package: {
+    actual_weight_kg: number | null;
+    volumetric_weight_kg: number | null;
+    chargeable_weight_kg: number | null;
+    length_cm: number | null;
+    width_cm: number | null;
+    height_cm: number | null;
+    category: string | null;
+    description: string | null;
+    declared_value_inr: number | null;
+    insurance: boolean;
+    insurance_value_inr: number | null;
+  };
+  pricing: {
+    base_price: number | null;
+    fuel_surcharge: number | null;
+    remote_area_surcharge: number | null;
+    medicine_surcharge: number | null;
+    electronics_surcharge: number | null;
+    gst: number | null;
+    total_price: number | null;
+    currency: string;
+    payment_mode: string | null;
+    payment_status: string | null;
+    invoice_number: string | null;
+  };
+}
 
 export const trackingApi = {
   get: (bookingNumber: string) =>

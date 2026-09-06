@@ -280,6 +280,45 @@ class ActivityOut(BaseModel):
 
 
 # --- Quotations ---
+class QuotationRequestCreate(BaseModel):
+    customer_name: str
+    customer_phone: str
+    customer_email: Optional[str] = None
+    origin_country: str = "India"
+    destination_country: str
+    actual_weight: float
+    length: Optional[float] = 10.0
+    width: Optional[float] = 10.0
+    height: Optional[float] = 10.0
+    category: Optional[str] = "Document & Parcels"
+    courier_name: Optional[str] = None
+    notes: Optional[str] = None
+
+    @field_validator("customer_name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        s = (v or "").strip()
+        if len(s) < 2:
+            raise ValueError("Customer name must be at least 2 characters.")
+        return s
+
+    @field_validator("customer_phone")
+    @classmethod
+    def validate_phone(cls, v: str) -> str:
+        s = (v or "").strip()
+        digits = re.sub(r"\D", "", s)
+        if len(digits) < 7:
+            raise ValueError("Phone number must contain at least 7 digits.")
+        return s
+
+    @field_validator("actual_weight")
+    @classmethod
+    def validate_weight(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError("Actual weight must be greater than 0 kg.")
+        return v
+
+
 class QuotationCreate(BaseModel):
     lead_id: Optional[int] = None
     customer_id: Optional[int] = None
@@ -308,6 +347,45 @@ class QuotationCreate(BaseModel):
         if v is not None and v < 0:
             raise ValueError("Discount cannot be negative.")
         return v
+
+
+class QuotationStatusUpdate(BaseModel):
+    status: str  # requested, sent, accepted, rejected, cancelled
+    discount_amount: Optional[float] = None
+    notes: Optional[str] = None
+
+
+class QuotationBreakdownOut(BaseModel):
+    quote_id: int
+    quote_number: str
+    status: str
+    destination_country: str
+    actual_weight: float
+    volumetric_weight: float
+    chargeable_weight: float
+    courier_name: str
+    service_name: str
+    estimated_days: str
+    
+    # Vendor Cost Details
+    vendor_base_cost: float
+    fuel_surcharge: float
+    gst_amount: float
+    special_surcharges: float
+    total_vendor_cost: float
+
+    # Profit Margin & Protection Rules
+    gross_margin_percentage: float
+    gross_margin_amount: float
+    requires_ceo_approval: bool
+    margin_floor_status: str  # SAFE, MANAGER_APPROVAL_REQUIRED
+    pickup_executive_payout: float
+
+    # Customer Billing
+    subtotal_before_discount: float
+    discount_amount: float
+    final_customer_price: float
+    currency: str = "INR"
 
 
 class QuotationOut(BaseModel):

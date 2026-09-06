@@ -188,9 +188,13 @@ export default function MyPickupsPage() {
     setLoading(true);
     setError('');
     try {
+      const isFieldRole = user?.role === 'pickup_executive' || user?.role === 'driver';
+      const rsQuery = isFieldRole ? '?assigned_only=true&limit=200' : '?limit=200';
+      const smQuery = isFieldRole ? '?mine=true' : '';
+      
       const [rs, sm] = await Promise.all([
-        apiFetch<RunSheetOut>('/api/field/run-sheet?assigned_only=true&limit=200', token),
-        apiFetch<FieldSummary>('/api/field/summary', token),
+        apiFetch<RunSheetOut>(`/api/field/run-sheet${rsQuery}`, token),
+        apiFetch<FieldSummary>(`/api/field/summary${smQuery}`, token),
       ]);
       setRunSheet(rs);
       setSummary(sm);

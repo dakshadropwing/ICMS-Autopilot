@@ -68,8 +68,17 @@ export const crmApi = {
         const q = leadId ? `?lead_id=${leadId}` : '';
         return request(`/api/crm/quotes${q}`);
     },
+    requestCustomerQuote: (data) => request('/api/crm/quotes/request', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
     createQuote: (data) => request('/api/crm/quotes', {
         method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    getQuoteBreakdown: (quoteId) => request(`/api/crm/quotes/${quoteId}/breakdown`),
+    updateQuoteStatus: (quoteId, data) => request(`/api/crm/quotes/${quoteId}/status`, {
+        method: 'PATCH',
         body: JSON.stringify(data),
     }),
     acceptQuote: (id, data) => request(`/api/crm/quotes/${id}/accept`, {

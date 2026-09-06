@@ -23,6 +23,7 @@ import {
   Clock,
   AlertCircle,
   DollarSign,
+  Trash2,
   Menu,
   Globe,
   Shield,
@@ -54,6 +55,8 @@ import {
 import DashboardSection from './components/DashboardSection';
 import PageIntro from './components/PageIntro';
 import ShipmentDetailModal from './components/ShipmentDetailModal';
+import Customer360Modal from './components/crm/Customer360Modal';
+import PortalModal from './components/PortalModal';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -1228,6 +1231,23 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
+  // ── Per-column filter & sort state ──────────────────────────────
+  const [colFilters, setColFilters] = useState({
+    bookingNumber: '',
+    customer: '',
+    route: '',
+    courier: '',
+    weight: '',
+    awbNumber: '',
+    date: '',
+    total: '',
+    status: '',
+  });
+
+  const [sortField, setSortField] = useState<string>('created_at');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [showColFilterRow, setShowColFilterRow] = useState<boolean>(true);
+
   const endpoint = userRole === 'superadmin' ? '/api/admin/shipments?limit=500' : '/api/operations/shipments?limit=200';
 
   const load = useCallback(() => {
@@ -1246,7 +1266,32 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
 
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, searchQ, pageSize]);
+  }, [statusFilter, searchQ, pageSize, colFilters]);
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortOrder('asc');
+    }
+  };
+
+  const clearAllFilters = () => {
+    setColFilters({
+      bookingNumber: '',
+      customer: '',
+      route: '',
+      courier: '',
+      weight: '',
+      awbNumber: '',
+      date: '',
+      total: '',
+      status: '',
+    });
+    setSearchQ('');
+    setStatusFilter('');
+  };
 
   const filtered = shipments.filter((s) => {
     const matchesStatus = !statusFilter || s.status === statusFilter ||
@@ -1261,20 +1306,54 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       (s.receiver_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
       (s.awb_number ?? '').toLowerCase().includes(searchQ.toLowerCase());
 
+    if (colFilters.bookingNumber && !s.booking_number.toLowerCase().includes(colFilters.bookingNumber.toLowerCase())) return false;
+    if (colFilters.customer && !((s.user_email ?? '') + (s.sender_name ?? '') + (s.receiver_name ?? '')).toLowerCase().includes(colFilters.customer.toLowerCase())) return false;
+    if (colFilters.route && !((s.sender_city ?? '') + (s.receiver_city ?? '') + (s.receiver_country ?? '')).toLowerCase().includes(colFilters.route.toLowerCase())) return false;
+    if (colFilters.courier && !(s.courier_name ?? '').toLowerCase().includes(colFilters.courier.toLowerCase())) return false;
+    if (colFilters.weight && !String(s.chargeable_weight ?? s.actual_weight ?? '').toLowerCase().includes(colFilters.weight.toLowerCase())) return false;
+    if (colFilters.awbNumber && !(s.awb_number ?? '').toLowerCase().includes(colFilters.awbNumber.toLowerCase())) return false;
+    if (colFilters.date && !new Date(s.created_at).toLocaleDateString('en-IN').toLowerCase().includes(colFilters.date.toLowerCase())) return false;
+    if (colFilters.total && !String(s.total_price ?? '').toLowerCase().includes(colFilters.total.toLowerCase())) return false;
+    if (colFilters.status && s.status !== colFilters.status) return false;
+
     return matchesStatus && matchesSearch;
   });
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const sortedShipments = [...filtered].sort((a, b) => {
+    let valA: any = '';
+    let valB: any = '';
+
+    switch (sortField) {
+      case 'booking_number': valA = a.booking_number; valB = b.booking_number; break;
+      case 'customer': valA = a.user_email || a.sender_name || ''; valB = b.user_email || b.sender_name || ''; break;
+      case 'route': valA = (a.sender_city || '') + (a.receiver_country || ''); valB = (b.sender_city || '') + (b.receiver_country || ''); break;
+      case 'courier': valA = a.courier_name || ''; valB = b.courier_name || ''; break;
+      case 'weight': valA = a.chargeable_weight ?? a.actual_weight ?? 0; valB = b.chargeable_weight ?? b.actual_weight ?? 0; break;
+      case 'awb': valA = a.awb_number || ''; valB = b.awb_number || ''; break;
+      case 'date': valA = new Date(a.created_at).getTime(); valB = new Date(b.created_at).getTime(); break;
+      case 'total': valA = a.total_price || 0; valB = b.total_price || 0; break;
+      case 'status': valA = a.status; valB = b.status; break;
+      default: valA = new Date(a.created_at).getTime(); valB = new Date(b.created_at).getTime();
+    }
+
+    if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+    if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(sortedShipments.length / pageSize));
   const startIndex = (page - 1) * pageSize;
-  const paginatedShipments = filtered.slice(startIndex, startIndex + pageSize);
+  const paginatedShipments = sortedShipments.slice(startIndex, startIndex + pageSize);
+
+  const activeColFilterCount = Object.values(colFilters).filter(Boolean).length;
 
   const handleExportCSV = () => {
-    if (filtered.length === 0) {
+    if (sortedShipments.length === 0) {
       alert('No shipment data to export.');
       return;
     }
     const headers = ['Booking Number', 'AWB Number', 'Status', 'Sender', 'Sender City', 'Receiver', 'Destination Country', 'Courier', 'Weight (kg)', 'Total Price (INR)', 'Created Date'];
-    const rows = filtered.map(s => [
+    const rows = sortedShipments.map(s => [
       `"${s.booking_number}"`,
       `"${s.awb_number || ''}"`,
       `"${s.status}"`,
@@ -1302,15 +1381,16 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       <PageIntro
         icon={Package}
         title="Shipments Directory"
-        description="Browse, search, and filter every shipment in the system, and dig into individual booking details when something needs a closer look."
-        stat={`${filtered.length} shipments`}
+        description="Browse, search, and filter every shipment with column-level search, status sorting, and complete 360-degree tracking."
+        stat={`${sortedShipments.length} matching shipments`}
       />
-      {/* Filters Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+
+      {/* Primary Filters Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
         <div className="flex items-center gap-2">
-          <h2 className="text-xl font-bold text-[#171A17]">Shipments Directory</h2>
-          <span className="bg-emerald-100 text-[#2C6E35] text-xs px-2.5 py-0.5 rounded-full font-bold">
-            {filtered.length} total
+          <h2 className="text-base font-bold text-slate-900">Shipments Master List</h2>
+          <span className="bg-indigo-50 text-indigo-700 text-xs px-2.5 py-0.5 rounded-full font-bold border border-indigo-100">
+            {sortedShipments.length} filtered
           </span>
         </div>
 
@@ -1319,25 +1399,41 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             type="text" 
             value={searchQ} 
             onChange={(e) => setSearchQ(e.target.value)}
-            placeholder="Search booking, AWB, customer, city…"
-            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 w-64 bg-white" 
+            placeholder="Global search (AWB, customer, city...)"
+            className="border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 w-56 bg-slate-50/80" 
           />
           <div className="relative">
             <select 
               value={statusFilter} 
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30"
+              className="text-xs border border-slate-200 rounded-xl pl-3 pr-8 py-1.5 bg-slate-50/80 appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium"
             >
-              <option value="">All statuses</option>
+              <option value="">All Statuses</option>
               {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
             </select>
-            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <ChevronDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
+
+          <button
+            onClick={() => setShowColFilterRow(v => !v)}
+            className={`flex items-center space-x-1.5 border px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              showColFilterRow || activeColFilterCount > 0
+                ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <span>Column Filters</span>
+            {activeColFilterCount > 0 && (
+              <span className="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">
+                {activeColFilterCount}
+              </span>
+            )}
+          </button>
 
           <button 
             onClick={handleExportCSV}
             title="Export CSV"
-            className="flex items-center space-x-1.5 border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 px-3 py-2 rounded-lg text-sm font-semibold transition-colors"
+            className="flex items-center space-x-1.5 border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
           >
             <Download size={14} />
             <span>Export CSV</span>
@@ -1345,7 +1441,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
 
           <button 
             onClick={load} 
-            className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors"
+            className="flex items-center space-x-1.5 border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
@@ -1353,40 +1449,221 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
         </div>
       </div>
 
+      {/* Active Filter Chips */}
+      {(activeColFilterCount > 0 || searchQ || statusFilter) && (
+        <div className="flex items-center gap-2 flex-wrap bg-slate-100/80 p-2.5 rounded-xl border border-slate-200/80 text-xs">
+          <span className="text-slate-500 font-semibold text-[11px] uppercase tracking-wider">Active Filters:</span>
+          {searchQ && (
+            <span className="bg-white border border-slate-200 text-slate-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-medium shadow-2xs">
+              Search: "{searchQ}"
+              <X size={12} className="cursor-pointer text-slate-400 hover:text-slate-700" onClick={() => setSearchQ('')} />
+            </span>
+          )}
+          {statusFilter && (
+            <span className="bg-white border border-slate-200 text-slate-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-medium shadow-2xs">
+              Status: {statusFilter.replace(/_/g, ' ')}
+              <X size={12} className="cursor-pointer text-slate-400 hover:text-slate-700" onClick={() => setStatusFilter('')} />
+            </span>
+          )}
+          {colFilters.bookingNumber && (
+            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+              Booking: {colFilters.bookingNumber}
+              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
+            </span>
+          )}
+          {colFilters.customer && (
+            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+              Customer: {colFilters.customer}
+              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
+            </span>
+          )}
+          {colFilters.route && (
+            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+              Route: {colFilters.route}
+              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
+            </span>
+          )}
+          {colFilters.courier && (
+            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+              Courier: {colFilters.courier}
+              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
+            </span>
+          )}
+          {colFilters.awbNumber && (
+            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+              AWB: {colFilters.awbNumber}
+              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
+            </span>
+          )}
+          {colFilters.status && (
+            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+              Col Status: {colFilters.status}
+              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
+            </span>
+          )}
+          <button
+            onClick={clearAllFilters}
+            className="text-xs font-semibold text-rose-600 hover:text-rose-800 underline ml-auto cursor-pointer"
+          >
+            Clear All
+          </button>
+        </div>
+      )}
+
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center space-x-2">
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-rose-700 text-xs font-medium flex items-center space-x-2">
           <AlertCircle size={16} /><span>{error}</span>
         </div>
       )}
 
       {/* Main Table */}
-      <div className="bg-white rounded-[1.5rem] border border-[#E1E6E1] shadow-[0_4px_20px_rgb(0,0,0,0.04)] overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[#2C6E35] animate-spin" /></div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-56 text-gray-400">
-            <Package size={40} className="mb-3 text-gray-300" />
-            <p className="font-semibold text-gray-600">No shipments match your criteria</p>
-            <p className="text-xs text-gray-400 mt-1">Try modifying your search or status filter</p>
+          <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-indigo-600 animate-spin" /></div>
+        ) : sortedShipments.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-56 text-slate-400">
+            <Package size={40} className="mb-3 text-slate-300" />
+            <p className="font-semibold text-slate-700 text-sm">No shipments match your column filter criteria</p>
+            <p className="text-xs text-slate-400 mt-1">Try modifying or resetting individual column filter fields</p>
+            <button
+              onClick={clearAllFilters}
+              className="mt-3 text-xs font-semibold text-indigo-600 hover:text-indigo-800 border border-indigo-200 bg-indigo-50 px-3 py-1.5 rounded-xl cursor-pointer"
+            >
+              Reset All Filters
+            </button>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs">
               <thead>
-                <tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
-                  <th className="px-4 py-3.5 text-left font-semibold">Booking #</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">Customer</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">Route</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">Courier</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">Weight</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">AWB</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">Date</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">Total</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">Status</th>
-                  <th className="px-4 py-3.5 text-left font-semibold">Actions</th>
+                <tr className="bg-slate-900 text-[10px] text-slate-200 uppercase tracking-widest border-b border-slate-800">
+                  <th onClick={() => handleSort('booking_number')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    Booking # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('customer')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    Customer {sortField === 'customer' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('route')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    Route {sortField === 'route' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('courier')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    Courier {sortField === 'courier' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('weight')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    Weight {sortField === 'weight' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('awb')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    AWB {sortField === 'awb' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('date')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    Date {sortField === 'date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('total')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    Total {sortField === 'total' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('status')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
+                    Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th className="px-4 py-3.5 text-left font-bold">Actions</th>
                 </tr>
+
+                {/* Per-Column Input Filter Controls Header Row */}
+                {showColFilterRow && (
+                  <tr className="bg-slate-800 border-b border-slate-700/80">
+                    <th className="p-2">
+                      <input
+                        type="text"
+                        placeholder="Filter booking..."
+                        value={colFilters.bookingNumber}
+                        onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="p-2">
+                      <input
+                        type="text"
+                        placeholder="Filter customer..."
+                        value={colFilters.customer}
+                        onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="p-2">
+                      <input
+                        type="text"
+                        placeholder="Filter route..."
+                        value={colFilters.route}
+                        onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="p-2">
+                      <input
+                        type="text"
+                        placeholder="Filter courier..."
+                        value={colFilters.courier}
+                        onChange={e => setColFilters(f => ({ ...f, courier: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="p-2">
+                      <input
+                        type="text"
+                        placeholder="Filter weight..."
+                        value={colFilters.weight}
+                        onChange={e => setColFilters(f => ({ ...f, weight: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="p-2">
+                      <input
+                        type="text"
+                        placeholder="Filter AWB..."
+                        value={colFilters.awbNumber}
+                        onChange={e => setColFilters(f => ({ ...f, awbNumber: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="p-2">
+                      <input
+                        type="text"
+                        placeholder="Filter date..."
+                        value={colFilters.date}
+                        onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="p-2">
+                      <input
+                        type="text"
+                        placeholder="Filter total..."
+                        value={colFilters.total}
+                        onChange={e => setColFilters(f => ({ ...f, total: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="p-2">
+                      <select
+                        value={colFilters.status}
+                        onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-indigo-500"
+                      >
+                        <option value="">All Statuses</option>
+                        {STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+                      </select>
+                    </th>
+                    <th className="p-2 text-center">
+                      <button
+                        onClick={() => setColFilters({ bookingNumber: '', customer: '', route: '', courier: '', weight: '', awbNumber: '', date: '', total: '', status: '' })}
+                        className="text-[10px] text-slate-400 hover:text-rose-400 underline cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    </th>
+                  </tr>
+                )}
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-slate-100">
                 {paginatedShipments.map((s) => <ShipmentRow key={s.id} shipment={s} onRefresh={load} />)}
               </tbody>
             </table>
@@ -1394,18 +1671,18 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
         )}
 
         {/* Pagination Footer */}
-        {!loading && filtered.length > 0 && (
-          <div className="px-6 py-4 bg-gray-50/70 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3 text-xs text-gray-600 font-medium">
+        {!loading && sortedShipments.length > 0 && (
+          <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3 text-xs text-slate-600 font-medium">
               <span>
-                Showing <b>{startIndex + 1}</b> to <b>{Math.min(startIndex + pageSize, filtered.length)}</b> of <b>{filtered.length}</b> shipments
+                Showing <b>{startIndex + 1}</b> to <b>{Math.min(startIndex + pageSize, sortedShipments.length)}</b> of <b>{sortedShipments.length}</b> shipments
               </span>
               <div className="flex items-center gap-1.5 ml-2">
-                <span className="text-gray-400">Rows per page:</span>
+                <span className="text-slate-400">Rows per page:</span>
                 <select 
                   value={pageSize} 
                   onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-                  className="bg-white border border-gray-200 rounded px-2 py-1 text-xs font-semibold text-gray-700 focus:outline-none"
+                  className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
@@ -1467,61 +1744,66 @@ export function ReportsSection() {
 
   const fmtCurr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
+  const periods = [
+    { value: '7d', label: '7 days' },
+    { value: '30d', label: '30 days' },
+    { value: '90d', label: '90 days' },
+    { value: 'all', label: 'All time' },
+  ];
+
   return (
-    <div>
+    <div className="space-y-5">
       <PageIntro
         icon={BarChart3}
-        title="Reports"
-        description="Review revenue, shipment volume, and performance trends over a chosen time window to understand how the business is doing."
+        title="Financial Reports"
+        description="Revenue, shipment volume, and performance trends"
         stat={overview ? `${fmtCurr(overview.total_revenue)} revenue` : undefined}
+        actions={
+          <>
+            <div className="seg-control">
+              {periods.map(p => (
+                <button
+                  key={p.value}
+                  onClick={() => setPeriod(p.value)}
+                  className={`seg-control__item ${period === p.value ? 'seg-control__item--active' : ''}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <button onClick={load} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+            </button>
+          </>
+        }
       />
-      <div className="flex flex-col sm:flex-row sm:items-center justify-end mb-5 gap-3">
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <select value={period} onChange={(e) => setPeriod(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
-              <option value="7d">Last 7 days</option>
-              <option value="30d">Last 30 days</option>
-              <option value="90d">Last 90 days</option>
-              <option value="all">All time</option>
-            </select>
-            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-          </div>
-          <button onClick={load} className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><span>Refresh</span>
-          </button>
-        </div>
-      </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center space-x-2 mb-4">
+        <div className="alert alert-error flex items-center gap-2">
           <AlertCircle size={16} /><span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
+        <div className="flex items-center justify-center h-48">
+          <RefreshCw size={22} className="text-indigo-500 animate-spin" />
+        </div>
       ) : (
         <div className="space-y-5">
           {/* Revenue KPIs */}
           {overview && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                <div className="text-xs text-gray-500 mb-1">Total Revenue</div>
-                <div className="text-2xl font-bold text-gray-900">{fmtCurr(overview.total_revenue)}</div>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                <div className="text-xs text-gray-500 mb-1">This Month</div>
-                <div className="text-2xl font-bold text-[#2C6E35]">{fmtCurr(overview.monthly_revenue)}</div>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                <div className="text-xs text-gray-500 mb-1">Total Shipments</div>
-                <div className="text-2xl font-bold text-gray-900">{overview.total_shipments}</div>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-                <div className="text-xs text-gray-500 mb-1">This Month</div>
-                <div className="text-2xl font-bold text-[#2C6E35]">{overview.monthly_shipments}</div>
-              </div>
+              {[
+                { label: 'Total Revenue',   value: fmtCurr(overview.total_revenue),   tint: 'stat-card--indigo' },
+                { label: 'Monthly Revenue',  value: fmtCurr(overview.monthly_revenue), tint: 'stat-card--emerald' },
+                { label: 'Total Shipments',  value: overview.total_shipments,          tint: 'stat-card--sky' },
+                { label: 'Monthly Shipments',value: overview.monthly_shipments,        tint: 'stat-card--amber' },
+              ].map((c, i) => (
+                <div key={c.label} className={`stat-card ${c.tint}`} style={{ animationDelay: `${i * 60}ms` }}>
+                  <div className="text-xs font-medium text-gray-500 mb-1">{c.label}</div>
+                  <div className="text-2xl font-extrabold text-gray-900 tabular-nums">{c.value}</div>
+                </div>
+              ))}
             </div>
           )}
 
@@ -1529,28 +1811,30 @@ export function ReportsSection() {
           {shipmentReport && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* By Country */}
-              <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
-                <div className="px-5 py-4 border-b border-gray-50">
-                  <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
-                    <Globe size={15} className="text-[#2C6E35]" /><span>By Destination Country</span>
+              <div className="table-card">
+                <div className="table-card__toolbar">
+                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <Globe size={15} className="text-indigo-500" /> By Destination
                   </h3>
                 </div>
                 {shipmentReport.by_country.length === 0 ? (
-                  <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
+                  <div className="p-6 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
-                        <th className="px-5 py-2 text-left">Country</th>
-                        <th className="px-5 py-2 text-right">Shipments</th>
-                        <th className="px-5 py-2 text-right">Revenue</th>
-                      </tr></thead>
-                      <tbody className="divide-y divide-gray-50">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Country</th>
+                          <th className="text-right">Shipments</th>
+                          <th className="text-right">Revenue</th>
+                        </tr>
+                      </thead>
+                      <tbody>
                         {shipmentReport.by_country.slice(0, 10).map((r) => (
-                          <tr key={r.country} className="hover:bg-[#2C6E35]/5 transition-colors duration-300">
-                            <td className="px-5 py-2.5 font-medium text-gray-800">{r.country}</td>
-                            <td className="px-5 py-2.5 text-right text-gray-600">{r.count}</td>
-                            <td className="px-5 py-2.5 text-right font-semibold text-gray-900">{fmtCurr(r.revenue)}</td>
+                          <tr key={r.country}>
+                            <td className="font-medium text-gray-800">{r.country}</td>
+                            <td className="cell-num">{r.count}</td>
+                            <td className="cell-num">{fmtCurr(r.revenue)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1560,28 +1844,30 @@ export function ReportsSection() {
               </div>
 
               {/* By Courier */}
-              <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
-                <div className="px-5 py-4 border-b border-gray-50">
-                  <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
-                    <Truck size={15} className="text-[#2C6E35]" /><span>By Courier</span>
+              <div className="table-card">
+                <div className="table-card__toolbar">
+                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <Truck size={15} className="text-indigo-500" /> By Courier
                   </h3>
                 </div>
                 {shipmentReport.by_courier.length === 0 ? (
-                  <div className="p-5 text-center text-gray-400 text-sm">No data for this period</div>
+                  <div className="p-6 text-center text-gray-400 text-sm">No data for this period</div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em]">
-                        <th className="px-5 py-2 text-left">Courier</th>
-                        <th className="px-5 py-2 text-right">Shipments</th>
-                        <th className="px-5 py-2 text-right">Revenue</th>
-                      </tr></thead>
-                      <tbody className="divide-y divide-gray-50">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Courier</th>
+                          <th className="text-right">Shipments</th>
+                          <th className="text-right">Revenue</th>
+                        </tr>
+                      </thead>
+                      <tbody>
                         {shipmentReport.by_courier.map((r) => (
-                          <tr key={r.courier} className="hover:bg-[#2C6E35]/5 transition-colors duration-300">
-                            <td className="px-5 py-2.5 font-medium text-gray-800">{r.courier}</td>
-                            <td className="px-5 py-2.5 text-right text-gray-600">{r.count}</td>
-                            <td className="px-5 py-2.5 text-right font-semibold text-gray-900">{fmtCurr(r.revenue)}</td>
+                          <tr key={r.courier}>
+                            <td className="font-medium text-gray-800">{r.courier}</td>
+                            <td className="cell-num">{r.count}</td>
+                            <td className="cell-num">{fmtCurr(r.revenue)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1594,18 +1880,18 @@ export function ReportsSection() {
 
           {/* Status breakdown */}
           {shipmentReport && shipmentReport.by_status.length > 0 && (
-            <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
-              <div className="px-5 py-4 border-b border-gray-50">
-                <h3 className="text-sm font-bold text-gray-700 flex items-center space-x-2">
-                  <BarChart3 size={15} className="text-[#2C6E35]" /><span>Status Breakdown (Selected Period)</span>
+            <div className="table-card">
+              <div className="table-card__toolbar">
+                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <BarChart3 size={15} className="text-indigo-500" /> Status Breakdown
                 </h3>
               </div>
-              <div className="p-5">
+              <div className="p-4">
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   {shipmentReport.by_status.map((r) => (
-                    <div key={r.status} className="text-center p-3 bg-gray-50 rounded-lg">
-                      <div className="text-xl font-bold text-gray-900">{r.count}</div>
-                      <div className="text-xs text-gray-500 capitalize mt-1">{r.status.replace(/_/g, ' ')}</div>
+                    <div key={r.status} className="stat-card !p-3 text-center">
+                      <div className="text-xl font-extrabold text-gray-900 tabular-nums">{r.count}</div>
+                      <div className="text-xs text-gray-500 capitalize mt-0.5">{r.status.replace(/_/g, ' ')}</div>
                     </div>
                   ))}
                 </div>
@@ -1618,6 +1904,7 @@ export function ReportsSection() {
   );
 }
 
+
 // ─── Staff Management Section ─────────────────────────────────────────────────
 
 export function StaffSection() {
@@ -1627,6 +1914,16 @@ export function StaffSection() {
   const [showCreate, setShowCreate] = useState(false);
   const [editUser, setEditUser] = useState<AdminUser | null>(null);
   const [roleFilter, setRoleFilter] = useState('');
+
+  const [colFilters, setColFilters] = useState({
+    email: '',
+    name: '',
+    phone: '',
+    role: '',
+    status: '',
+  });
+  const [sortField, setSortField] = useState<string>('created_at');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const load = useCallback(() => {
     setLoading(true); setError('');
@@ -1638,94 +1935,209 @@ export function StaffSection() {
 
   useEffect(() => { load(); }, [load]);
 
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder('asc');
+    }
+  };
+
   const filtered = roleFilter ? users.filter((u) => u.role === roleFilter) : users;
-  const staffOnly = filtered.filter((u) => u.role !== 'customer');
+  
+  const staffOnly = filtered.filter((u) => {
+    if (u.role === 'customer') return false;
+    if (colFilters.email && !(u.email ?? '').toLowerCase().includes(colFilters.email.trim().toLowerCase())) return false;
+    if (colFilters.name && !(u.full_name ?? '').toLowerCase().includes(colFilters.name.trim().toLowerCase())) return false;
+    if (colFilters.phone && !(u.phone ?? '').toLowerCase().includes(colFilters.phone.trim().toLowerCase())) return false;
+    if (colFilters.role && u.role !== colFilters.role) return false;
+    if (colFilters.status && (colFilters.status === 'active' ? !u.is_active : u.is_active)) return false;
+    return true;
+  });
+
+  const sortedStaff = [...staffOnly].sort((a, b) => {
+    let valA: any;
+    let valB: any;
+
+    switch (sortField) {
+      case 'email': valA = a.email || ''; valB = b.email || ''; break;
+      case 'name': valA = a.full_name || ''; valB = b.full_name || ''; break;
+      case 'phone': valA = a.phone || ''; valB = b.phone || ''; break;
+      case 'role': valA = a.role || ''; valB = b.role || ''; break;
+      case 'status': valA = a.is_active ? 1 : 0; valB = b.is_active ? 1 : 0; return sortOrder === 'asc' ? valA - valB : valB - valA;
+      case 'created_at':
+      default:
+        valA = new Date(a.created_at || 0).getTime();
+        valB = new Date(b.created_at || 0).getTime();
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+    }
+
+    const strA = String(valA).toLowerCase();
+    const strB = String(valB).toLowerCase();
+    return sortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+  });
+
   const customers = filtered.filter((u) => u.role === 'customer');
+  const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
 
   return (
-    <div>
+    <div className="space-y-5">
       <PageIntro
         icon={UserCog}
         title="Staff Management"
         description="Create and manage internal staff accounts, assign organisation roles, and activate or deactivate access."
-        stat={`${staffOnly.length} staff members`}
+        stat={`${sortedStaff.length} staff`}
+        actions={
+          <>
+            <div className="relative">
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}
+                className="input py-2 pl-3 pr-8 text-sm">
+                <option value="">All roles</option>
+                {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+              </select>
+              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            </div>
+            {activeFilterCount > 0 && (
+              <button
+                onClick={() => setColFilters({ email: '', name: '', phone: '', role: '', status: '' })}
+                className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
+              >
+                Clear Column Filters
+              </button>
+            )}
+            <button onClick={load} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+            <button onClick={() => setShowCreate(true)} className="btn-primary">
+              <Plus size={14} /> Add Staff
+            </button>
+          </>
+        }
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Staff Management</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Manage org roles, create and deactivate accounts</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg pl-3 pr-8 py-2 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
-              <option value="">All roles</option>
-              {[...STAFF_ROLES, 'customer'].map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
-            </select>
-            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-          </div>
-          <button onClick={load} className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><span>Refresh</span>
-          </button>
-          <button onClick={() => setShowCreate(true)}
-            className="flex items-center space-x-1.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
-            <Plus size={14} /><span>Add Staff</span>
-          </button>
-        </div>
-      </div>
-
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center space-x-2 mb-4">
+        <div className="alert alert-error flex items-center gap-2">
           <AlertCircle size={16} /><span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
+        <div className="flex items-center justify-center h-48">
+          <RefreshCw size={22} className="text-indigo-500 animate-spin" />
+        </div>
       ) : (
         <div className="space-y-5">
           {/* Staff table */}
           {(roleFilter === '' || roleFilter !== 'customer') && (
-            <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
-              <div className="px-5 py-4 border-b border-gray-50 flex items-center space-x-2">
-                <Shield size={15} className="text-[#2C6E35]" />
-                <h3 className="text-sm font-bold text-gray-700">Organisation Staff ({staffOnly.length})</h3>
+            <div className="table-card">
+              <div className="table-card__toolbar">
+                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <Shield size={15} className="text-indigo-500" /> Organisation Staff ({sortedStaff.length})
+                </h3>
               </div>
-              {staffOnly.length === 0 ? (
+              {sortedStaff.length === 0 ? (
                 <div className="p-10 text-center text-gray-400">
                   <UserCog size={32} className="mx-auto mb-2 text-gray-300" />
-                  <p className="text-sm">No staff members found</p>
+                  <p className="text-sm">No staff members match the selected filter criteria</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
-                      <th className="px-5 py-3 text-left">Email</th>
-                      <th className="px-5 py-3 text-left">Name</th>
-                      <th className="px-5 py-3 text-left">Phone</th>
-                      <th className="px-5 py-3 text-left">Role</th>
-                      <th className="px-5 py-3 text-left">Status</th>
-                      <th className="px-5 py-3 text-left">Joined</th>
-                      <th className="px-5 py-3 text-left">Actions</th>
-                    </tr></thead>
-                    <tbody className="divide-y divide-gray-50">
-                      {staffOnly.map((u) => (
-                        <tr key={u.id} className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/30">
-                          <td className="px-5 py-3 font-medium text-gray-900">{u.email}</td>
-                          <td className="px-5 py-3 text-gray-600">{u.full_name ?? '—'}</td>
-                          <td className="px-5 py-3 text-gray-600">{u.phone ?? '—'}</td>
-                          <td className="px-5 py-3"><RoleBadge role={u.role} /></td>
-                          <td className="px-5 py-3">
-                            <span className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${u.is_active ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}`}>
-                              {u.is_active ? <CheckCircle size={11} /> : <Ban size={11} />}
-                              <span>{u.is_active ? 'Active' : 'Inactive'}</span>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-indigo-600">
+                          Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-indigo-600">
+                          Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-indigo-600">
+                          Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th onClick={() => handleSort('role')} className="cursor-pointer hover:text-indigo-600">
+                          Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-indigo-600">
+                          Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-indigo-600">
+                          Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th>Actions</th>
+                      </tr>
+
+                      {/* Per-Column Input Filter Controls Row */}
+                      <tr className="bg-slate-100/90 border-b border-slate-200">
+                        <th className="p-1.5">
+                          <input
+                            type="text"
+                            placeholder="Filter email..."
+                            value={colFilters.email}
+                            onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
+                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                          />
+                        </th>
+                        <th className="p-1.5">
+                          <input
+                            type="text"
+                            placeholder="Filter name..."
+                            value={colFilters.name}
+                            onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
+                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                          />
+                        </th>
+                        <th className="p-1.5">
+                          <input
+                            type="text"
+                            placeholder="Filter phone..."
+                            value={colFilters.phone}
+                            onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
+                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                          />
+                        </th>
+                        <th className="p-1.5">
+                          <select
+                            value={colFilters.role}
+                            onChange={e => setColFilters(f => ({ ...f, role: e.target.value }))}
+                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 focus:outline-none"
+                          >
+                            <option value="">All Roles</option>
+                            {STAFF_ROLES.map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+                          </select>
+                        </th>
+                        <th className="p-1.5">
+                          <select
+                            value={colFilters.status}
+                            onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
+                            className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 focus:outline-none"
+                          >
+                            <option value="">All Statuses</option>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                          </select>
+                        </th>
+                        <th className="p-1.5"></th>
+                        <th className="p-1.5"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sortedStaff.map((u) => (
+                        <tr key={u.id}>
+                          <td className="font-medium text-gray-900">{u.email}</td>
+                          <td className="text-gray-600">{u.full_name ?? '—'}</td>
+                          <td className="text-gray-600">{u.phone ?? '—'}</td>
+                          <td><RoleBadge role={u.role} /></td>
+                          <td>
+                            <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
+                              {u.is_active ? 'Active' : 'Inactive'}
                             </span>
                           </td>
-                          <td className="px-5 py-3 text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                          <td className="px-5 py-3">
-                            <button onClick={() => setEditUser(u)}
-                              className="text-xs text-[#2C6E35] hover:underline font-medium">Edit</button>
+                          <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+                          <td>
+                            <button onClick={() => setEditUser(u)} className="text-xs font-medium text-indigo-600 hover:underline">
+                              Edit
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -1738,35 +2150,40 @@ export function StaffSection() {
 
           {/* Customer accounts */}
           {(roleFilter === '' || roleFilter === 'customer') && customers.length > 0 && (
-            <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
-              <div className="px-5 py-4 border-b border-gray-50 flex items-center space-x-2">
-                <Users size={15} className="text-gray-500" />
-                <h3 className="text-sm font-bold text-gray-700">Customer Accounts ({customers.length})</h3>
+            <div className="table-card">
+              <div className="table-card__toolbar">
+                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <Users size={15} className="text-gray-400" /> Customer Accounts ({customers.length})
+                </h3>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
-                    <th className="px-5 py-3 text-left">Email</th>
-                    <th className="px-5 py-3 text-left">Name</th>
-                    <th className="px-5 py-3 text-left">Phone</th>
-                    <th className="px-5 py-3 text-left">Status</th>
-                    <th className="px-5 py-3 text-left">Joined</th>
-                    <th className="px-5 py-3 text-left">Actions</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-gray-50">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Email</th>
+                      <th>Name</th>
+                      <th>Phone</th>
+                      <th>Status</th>
+                      <th>Joined</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {customers.map((u) => (
-                      <tr key={u.id} className="hover:bg-[#2C6E35]/5 transition-colors duration-300 even:bg-gray-50/20">
-                        <td className="px-5 py-3 text-gray-900">{u.email}</td>
-                        <td className="px-5 py-3 text-gray-600">{u.full_name ?? '—'}</td>
-                        <td className="px-5 py-3 text-gray-600">{u.phone ?? '—'}</td>
-                        <td className="px-5 py-3">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${u.is_active ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}`}>
+                      <tr key={u.id}>
+                        <td className="font-medium text-gray-900">{u.email}</td>
+                        <td className="text-gray-600">{u.full_name ?? '—'}</td>
+                        <td className="text-gray-600">{u.phone ?? '—'}</td>
+                        <td>
+                          <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
                             {u.is_active ? 'Active' : 'Inactive'}
                           </span>
                         </td>
-                        <td className="px-5 py-3 text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                        <td className="px-5 py-3">
-                          <button onClick={() => setEditUser(u)} className="text-xs text-[#2C6E35] hover:underline font-medium">Edit</button>
+                        <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+                        <td>
+                          <button onClick={() => setEditUser(u)} className="text-xs font-medium text-indigo-600 hover:underline">
+                            Edit
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -1792,6 +2209,16 @@ export function CustomersSection() {
   const [error, setError] = useState('');
   const [searchQ, setSearchQ] = useState('');
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
+
+  const [colFilters, setColFilters] = useState({
+    email: '',
+    name: '',
+    phone: '',
+    status: '',
+  });
+  const [sortField, setSortField] = useState<string>('created_at');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const load = useCallback(() => {
     setLoading(true); setError('');
@@ -1802,6 +2229,15 @@ export function CustomersSection() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder('asc');
+    }
+  };
 
   const handleToggleActive = async (u: AdminUser) => {
     setTogglingId(u.id);
@@ -1818,96 +2254,190 @@ export function CustomersSection() {
     }
   };
 
-  const filtered = searchQ
-    ? users.filter((u) =>
-        u.email.toLowerCase().includes(searchQ.toLowerCase()) ||
-        (u.full_name ?? '').toLowerCase().includes(searchQ.toLowerCase()) ||
-        (u.phone ?? '').includes(searchQ)
-      )
-    : users;
+  const filtered = users.filter((u) => {
+    if (searchQ && !((u.email ?? '') + (u.full_name ?? '') + (u.phone ?? '')).toLowerCase().includes(searchQ.trim().toLowerCase())) return false;
+    if (colFilters.email && !(u.email ?? '').toLowerCase().includes(colFilters.email.trim().toLowerCase())) return false;
+    if (colFilters.name && !(u.full_name ?? '').toLowerCase().includes(colFilters.name.trim().toLowerCase())) return false;
+    if (colFilters.phone && !(u.phone ?? '').toLowerCase().includes(colFilters.phone.trim().toLowerCase())) return false;
+    if (colFilters.status && (colFilters.status === 'active' ? !u.is_active : u.is_active)) return false;
+    return true;
+  });
+
+  const sortedCustomers = [...filtered].sort((a, b) => {
+    let valA: any;
+    let valB: any;
+
+    switch (sortField) {
+      case 'email': valA = a.email || ''; valB = b.email || ''; break;
+      case 'name': valA = a.full_name || ''; valB = b.full_name || ''; break;
+      case 'phone': valA = a.phone || ''; valB = b.phone || ''; break;
+      case 'status': valA = a.is_active ? 1 : 0; valB = b.is_active ? 1 : 0; return sortOrder === 'asc' ? valA - valB : valB - valA;
+      case 'created_at':
+      default:
+        valA = new Date(a.created_at || 0).getTime();
+        valB = new Date(b.created_at || 0).getTime();
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+    }
+
+    const strA = String(valA).toLowerCase();
+    const strB = String(valB).toLowerCase();
+    return sortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+  });
+
+  const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
 
   return (
-    <div>
+    <div className="space-y-5">
       <PageIntro
         icon={Users}
-        title="Customers"
-        description="Browse all registered customer accounts, search by email or phone, and activate or deactivate access."
-        stat={`${users.length} customer accounts`}
+        title="Customers Directory"
+        description="Browse all registered customer accounts, search by email or phone, and manage customer access."
+        stat={`${users.length} customers`}
+        actions={
+          <>
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Global customer search…"
+                className="input py-2 pl-9 pr-3 text-sm w-56"
+              />
+            </div>
+            {activeFilterCount > 0 && (
+              <button
+                onClick={() => setColFilters({ email: '', name: '', phone: '', status: '' })}
+                className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
+              >
+                Clear Column Filters
+              </button>
+            )}
+            <button onClick={load} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+            </button>
+          </>
+        }
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Customers</h2>
-          <p className="text-sm text-gray-500 mt-0.5">All registered customer accounts</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQ}
-              onChange={(e) => setSearchQ(e.target.value)}
-              placeholder="Search email, name, phone…"
-              className="pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 w-52"
-            />
-          </div>
-          <button onClick={load} className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><span>Refresh</span>
-          </button>
-        </div>
-      </div>
-
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center space-x-2 mb-4">
+        <div className="alert alert-error flex items-center gap-2">
           <AlertCircle size={16} /><span>{error}</span>
         </div>
       )}
 
-      <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
+      <div className="table-card">
         {loading ? (
-          <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
-        ) : filtered.length === 0 ? (
+          <div className="flex items-center justify-center h-48">
+            <RefreshCw size={22} className="text-indigo-500 animate-spin" />
+          </div>
+        ) : sortedCustomers.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
             <Users size={36} className="mb-3 text-gray-300" />
-            <p className="font-medium">{searchQ ? 'No matching customers' : 'No customers yet'}</p>
+            <p className="font-medium text-sm">{searchQ || activeFilterCount > 0 ? 'No matching customers' : 'No customers yet'}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="bg-[#171A17] text-[10px] text-white uppercase tracking-[0.2em] border-b border-[#171A17]">
-                <th className="px-6 py-3 text-left font-semibold">#</th>
-                <th className="px-6 py-3 text-left font-semibold">Email</th>
-                <th className="px-6 py-3 text-left font-semibold">Name</th>
-                <th className="px-6 py-3 text-left font-semibold">Phone</th>
-                <th className="px-6 py-3 text-left font-semibold">Status</th>
-                <th className="px-6 py-3 text-left font-semibold">Joined</th>
-                <th className="px-6 py-3 text-left font-semibold">Action</th>
-              </tr></thead>
-              <tbody className="divide-y divide-gray-50">
-                {filtered.map((u, idx) => (
-                  <tr key={u.id} className="hover:bg-[#2C6E35]/5 transition-colors even:bg-gray-50/30">
-                    <td className="px-6 py-3 text-xs text-gray-400">{idx + 1}</td>
-                    <td className="px-6 py-3 font-medium text-gray-900">{u.email}</td>
-                    <td className="px-6 py-3 text-gray-600">{u.full_name ?? '—'}</td>
-                    <td className="px-6 py-3 text-gray-600">{u.phone ?? '—'}</td>
-                    <td className="px-6 py-3">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${u.is_active ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}`}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th className="w-12">#</th>
+                  <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-indigo-600">
+                    Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-indigo-600">
+                    Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-indigo-600">
+                    Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-indigo-600">
+                    Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-indigo-600">
+                    Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th>Actions</th>
+                </tr>
+
+                {/* Per-Column Filter Input Controls Row */}
+                <tr className="bg-slate-100/90 border-b border-slate-200">
+                  <th className="p-1.5"></th>
+                  <th className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter email..."
+                      value={colFilters.email}
+                      onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
+                      className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </th>
+                  <th className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter name..."
+                      value={colFilters.name}
+                      onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
+                      className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </th>
+                  <th className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter phone..."
+                      value={colFilters.phone}
+                      onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
+                      className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </th>
+                  <th className="p-1.5">
+                    <select
+                      value={colFilters.status}
+                      onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
+                      className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-900 focus:outline-none"
+                    >
+                      <option value="">All Statuses</option>
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </th>
+                  <th className="p-1.5"></th>
+                  <th className="p-1.5"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedCustomers.map((u, idx) => (
+                  <tr key={u.id}>
+                    <td className="text-xs text-gray-400 font-mono">{idx + 1}</td>
+                    <td className="font-medium text-gray-900">{u.email}</td>
+                    <td className="text-gray-600">{u.full_name ?? '—'}</td>
+                    <td className="text-gray-600">{u.phone ?? '—'}</td>
+                    <td>
+                      <span className={`badge ${u.is_active ? 'badge-green' : 'badge-red'}`}>
                         {u.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-6 py-3 text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                    <td className="px-6 py-3">
-                      <button
-                        onClick={() => handleToggleActive(u)}
-                        disabled={togglingId === u.id}
-                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors disabled:opacity-50 ${
-                          u.is_active
-                            ? 'border-red-200 text-red-600 hover:bg-red-50'
-                            : 'border-green-200 text-green-700 hover:bg-green-50'
-                        }`}
-                      >
-                        {togglingId === u.id ? '…' : u.is_active ? 'Deactivate' : 'Activate'}
-                      </button>
+                    <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+                    <td>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setSelectedCustomerId(u.id)}
+                          className="btn-outline text-xs py-1 px-2.5"
+                        >
+                          Customer 360
+                        </button>
+                        <button
+                          onClick={() => handleToggleActive(u)}
+                          disabled={togglingId === u.id}
+                          className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors disabled:opacity-50 ${
+                            u.is_active
+                              ? 'border-red-200 text-red-600 hover:bg-red-50'
+                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                          }`}
+                        >
+                          {togglingId === u.id ? '…' : u.is_active ? 'Deactivate' : 'Activate'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1915,11 +2445,19 @@ export function CustomersSection() {
             </table>
           </div>
         )}
+        
+        {!loading && filtered.length > 0 && (
+          <div className="table-card__footer">
+            <span>Showing {filtered.length} of {users.length} records</span>
+          </div>
+        )}
       </div>
-      {!loading && (
-        <p className="text-xs text-gray-400 mt-2 text-right">
-          {filtered.length !== users.length ? `${filtered.length} of ${users.length}` : users.length} customers
-        </p>
+
+      {selectedCustomerId && (
+        <Customer360Modal
+          customerId={selectedCustomerId}
+          onClose={() => setSelectedCustomerId(null)}
+        />
       )}
     </div>
   );
@@ -1989,84 +2527,83 @@ export function SupportSection() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900 tracking-tight">Customer Support Helpdesk</h2>
-          <p className="text-xs text-gray-500 mt-1">Manage inquiries, claims, pickup issues, and reply to customers.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {['open', 'in_progress', 'resolved', 'closed', 'all'].map((s) => (
-            <button
-              key={s}
-              onClick={() => setFilterStatus(s)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${filterStatus === s
-                ? 'bg-[#2C6E35] text-white shadow-sm'
-                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-                }`}
-            >
-              {s.replace(/_/g, ' ')}
+    <div className="space-y-5">
+      <PageIntro
+        icon={MessageSquare}
+        title="Support Helpdesk"
+        description="Manage inquiries, claims, pickup issues, and reply to customers."
+        actions={
+          <>
+            <div className="seg-control">
+              {['open', 'in_progress', 'resolved', 'closed', 'all'].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setFilterStatus(s)}
+                  className={`seg-control__item ${filterStatus === s ? 'seg-control__item--active' : ''}`}
+                >
+                  {s.replace(/_/g, ' ')}
+                </button>
+              ))}
+            </div>
+            <button onClick={fetchTickets} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
-          ))}
-          <button onClick={fetchTickets} className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="table-card">
         {loading ? (
-          <div className="p-12 text-center">
-            <RefreshCw size={24} className="animate-spin text-[#2C6E35] mx-auto mb-2" />
-            <p className="text-xs text-gray-400 font-bold uppercase">Loading Support Tickets…</p>
+          <div className="flex items-center justify-center h-48">
+            <RefreshCw size={22} className="text-indigo-500 animate-spin" />
           </div>
         ) : error ? (
-          <div className="p-8 text-center text-red-500 text-sm">{error}</div>
+          <div className="alert alert-error m-4 text-center">{error}</div>
         ) : tickets.length === 0 ? (
-          <div className="p-12 text-center text-gray-400 text-sm">
-            No {filterStatus !== 'all' ? filterStatus.replace(/_/g, ' ') : ''} tickets found.
+          <div className="flex flex-col items-center justify-center h-48 text-gray-400">
+            <MessageSquare size={36} className="mb-3 text-gray-300" />
+            <p className="font-medium text-sm">No {filterStatus !== 'all' ? filterStatus.replace(/_/g, ' ') : ''} tickets</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
+            <table className="data-table">
               <thead>
-                <tr className="bg-gray-50/50 border-b border-gray-100 text-[10px] uppercase tracking-wider font-bold text-gray-400">
-                  <th className="px-6 py-4">Ticket #</th>
-                  <th className="px-6 py-4">Customer</th>
-                  <th className="px-6 py-4">Subject</th>
-                  <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4">Priority</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4">Updated</th>
-                  <th className="px-6 py-4 text-right">Action</th>
+                <tr>
+                  <th>Ticket #</th>
+                  <th>Customer</th>
+                  <th>Subject</th>
+                  <th>Category</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Updated</th>
+                  <th className="text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody>
                 {tickets.map((t) => (
-                  <tr key={t.id} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="px-6 py-4 font-mono font-bold text-[#2C6E35]">{t.ticket_number}</td>
-                    <td className="px-6 py-4">
-                      <div className="font-bold text-gray-900">{t.user_name || 'Customer'}</div>
-                      <div className="text-xs text-gray-500">{t.user_email || `#${t.user_id}`}</div>
+                  <tr key={t.id}>
+                    <td className="cell-mono text-indigo-600">{t.ticket_number}</td>
+                    <td>
+                      <div className="font-semibold text-gray-900">{t.user_name || 'Customer'}</div>
+                      <div className="cell-sub">{t.user_email || `#${t.user_id}`}</div>
                     </td>
-                    <td className="px-6 py-4 font-medium text-gray-800 max-w-xs truncate">{t.subject}</td>
-                    <td className="px-6 py-4 text-xs uppercase font-bold text-gray-500">{t.category}</td>
-                    <td className="px-6 py-4">
+                    <td className="font-medium text-gray-800 max-w-xs truncate">{t.subject}</td>
+                    <td className="text-xs uppercase font-bold text-gray-500">{t.category}</td>
+                    <td>
                       <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' ? 'text-red-600' : t.priority === 'high' ? 'text-orange-500' : 'text-gray-600'}`}>
                         {t.priority}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${t.status === 'resolved' || t.status === 'closed' ? 'bg-green-100 text-green-800' : t.status === 'in_progress' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
-                        }`}>
+                    <td>
+                      <span className={`badge ${t.status === 'resolved' || t.status === 'closed' ? 'badge-green' : t.status === 'in_progress' ? 'badge-blue' : 'badge-amber'}`}>
                         {t.status.replace(/_/g, ' ')}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-xs text-gray-400">{new Date(t.updated_at).toLocaleDateString('en-IN')}</td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="text-xs text-gray-400">{new Date(t.updated_at).toLocaleDateString('en-IN')}</td>
+                    <td className="text-right">
                       <button
                         onClick={() => { setActiveTicket(t); setTicketActionError(''); }}
-                        className="bg-[#171A17] hover:bg-[#2C6E35] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors"
+                        className="btn-outline py-1.5 px-3 text-xs"
                       >
                         Respond ({t.replies.length})
                       </button>
@@ -2178,6 +2715,7 @@ export function PricingAdminSection() {
   const [countryName, setCountryName] = useState('');
   const [perKgRate, setPerKgRate] = useState(500);
   const [addingOverride, setAddingOverride] = useState(false);
+  const [overrideSearch, setOverrideSearch] = useState('');
 
   const loadConfig = useCallback(() => {
     setLoading(true);
@@ -2234,22 +2772,33 @@ export function PricingAdminSection() {
     }
   };
 
+  const handleDeleteOverride = async (id: number, country: string) => {
+    if (!confirm(`Delete rate override for ${country}?`)) return;
+    try {
+      await pricingAdminApi.deleteOverride(id);
+      setMsg({ type: 'success', text: `Rate override for ${country} deleted.` });
+      loadConfig();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Failed to delete override.' });
+    }
+  };
+
+  const filteredOverrides = (config?.country_overrides || []).filter(o =>
+    o.country_name.toLowerCase().includes(overrideSearch.toLowerCase())
+  );
+
   return (
     <div className="space-y-6">
       <PageIntro
         icon={DollarSign}
         title="Pricing Configuration"
-        description="Set the global GST and fuel surcharge rates, and add per-country flat-rate overrides that apply on top of the default pricing."
+        description="Set global GST and fuel surcharge rates, and manage country flat-rate overrides."
+        actions={
+          <button onClick={loadConfig} className="btn-outline">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        }
       />
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Global Pricing Rules</h2>
-          <p className="text-xs text-gray-500 mt-1">Default GST and fuel surcharge, plus per-country flat-rate overrides. Per-courier rates and surcharges live in Delivery Partners.</p>
-        </div>
-        <button onClick={loadConfig} className="p-2 hover:bg-gray-100 rounded-xl text-gray-600">
-          <RefreshCw size={16} />
-        </button>
-      </div>
 
       {msg && (
         <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
@@ -2301,9 +2850,18 @@ export function PricingAdminSection() {
           </div>
 
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-            <h3 className="font-bold text-gray-900 text-base border-b border-gray-100 pb-3 flex items-center gap-2">
-              <Globe size={18} className="text-[#2C6E35]" /> Per-Country Rate Overrides
-            </h3>
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
+                <Globe size={18} className="text-[#2C6E35]" /> Country Rate Overrides
+              </h3>
+              <input
+                type="text"
+                placeholder="Filter country..."
+                value={overrideSearch}
+                onChange={e => setOverrideSearch(e.target.value)}
+                className="px-3 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-medium"
+              />
+            </div>
 
             <form onSubmit={handleAddOverride} className="flex gap-3">
               <input
@@ -2332,18 +2890,29 @@ export function PricingAdminSection() {
             </form>
 
             <div className="divide-y divide-gray-100 max-h-80 overflow-y-auto pr-1">
-              {config?.country_overrides && config.country_overrides.length > 0 ? (
-                config.country_overrides.map(o => (
-                  <div key={o.id} className="py-3 flex items-center justify-between">
+              {filteredOverrides.length > 0 ? (
+                filteredOverrides.map(o => (
+                  <div key={o.id} className="py-3 flex items-center justify-between group">
                     <div>
                       <p className="font-bold text-sm text-gray-900">{o.country_name}</p>
                       <p className="text-xs text-gray-500">{o.estimated_days}</p>
                     </div>
-                    <span className="font-bold text-sm text-[#2C6E35]">₹{o.per_kg_rate} / kg</span>
+                    <div className="flex items-center gap-3">
+                      <span className="font-bold text-sm text-[#2C6E35]">₹{o.per_kg_rate} / kg</span>
+                      <button
+                        onClick={() => handleDeleteOverride(o.id, o.country_name)}
+                        className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                        title="Delete override"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                 ))
               ) : (
-                <p className="text-xs text-gray-400 py-6 text-center">No custom country rate overrides set. Standard carrier rate tables active.</p>
+                <p className="text-xs text-gray-400 py-6 text-center">
+                  {overrideSearch ? 'No matching country overrides found.' : 'No custom country rate overrides set.'}
+                </p>
               )}
             </div>
           </div>
@@ -2526,7 +3095,7 @@ export function CouponsAdminSection() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+        <PortalModal onClose={() => setShowModal(false)}>
           <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
             <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
               <X size={18} />
@@ -2560,23 +3129,28 @@ export function CouponsAdminSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Type</label>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Discount Type</label>
                   <select
                     value={discountType}
-                    onChange={e => setDiscountType(e.target.value)}
-                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                    onChange={e => setDiscountType(e.target.value as 'percentage' | 'flat')}
+                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm bg-white"
                   >
                     <option value="percentage">Percentage (%)</option>
-                    <option value="fixed">Fixed Amount (₹)</option>
+                    <option value="flat">Flat Amount (₹)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Discount Value *</label>
+                  <label className="block text-xs font-bold text-gray-600 uppercase mb-1">
+                    Value {discountType === 'percentage' ? '(%)' : '(₹)'} *
+                  </label>
                   <input
                     type="number"
+                    step="0.01"
+                    min="0.01"
+                    placeholder={discountType === 'percentage' ? '10' : '250'}
                     value={discountValue}
-                    onChange={e => setDiscountValue(Number(e.target.value))}
-                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
+                    onChange={e => setDiscountValue(e.target.value)}
+                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2 text-sm font-mono font-bold"
                     required
                   />
                 </div>
@@ -2622,7 +3196,7 @@ export function CouponsAdminSection() {
               </div>
             </form>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

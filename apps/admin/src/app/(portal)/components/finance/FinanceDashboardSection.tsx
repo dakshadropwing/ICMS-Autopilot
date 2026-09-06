@@ -1,0 +1,237 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { financeApi, FinanceDashboard } from '@/lib/api';
+import { 
+  TrendingUp, 
+  DollarSign, 
+  AlertTriangle,
+  Receipt,
+  CreditCard,
+  Percent,
+  Clock,
+  LayoutDashboard,
+  CheckCircle2
+} from 'lucide-react';
+import PageIntro from '../PageIntro';
+import Link from 'next/link';
+
+export default function FinanceDashboardSection() {
+  const [data, setData] = useState<FinanceDashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await financeApi.getDashboard();
+        setData(res);
+      } catch (err: any) {
+        setError(err?.message || 'Failed to load finance dashboard');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="p-10 flex flex-col items-center justify-center text-slate-400 space-y-4">
+        <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-sm font-medium">Loading financial metrics...</p>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="p-6 bg-red-50 text-red-700 rounded-2xl border border-red-200">
+        <AlertTriangle className="w-5 h-5 mb-2" />
+        <h3 className="font-bold">Dashboard Error</h3>
+        <p className="text-sm">{error}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-[1400px] mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      <PageIntro
+        icon={LayoutDashboard}
+        title="Finance Overview"
+        description="High-level financial KPIs, recent transactions, and partner margin alerts."
+        stat="Real-time"
+      />
+
+      {/* KPI Stats Row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="stat-card stat-card--emerald">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl">
+              <DollarSign size={20} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Revenue</p>
+              <h3 className="text-2xl font-black text-slate-900">₹{data.total_revenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+            </div>
+          </div>
+          <p className="text-xs text-slate-500 font-medium">From delivered & transit shipments</p>
+        </div>
+
+        <div className="stat-card stat-card--amber">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="p-3 bg-amber-100 text-amber-600 rounded-xl">
+              <Clock size={20} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Receivables</p>
+              <h3 className="text-2xl font-black text-slate-900">₹{data.pending_receivables.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+            </div>
+          </div>
+          <p className="text-xs text-slate-500 font-medium">Unpaid invoices & pending cash</p>
+        </div>
+
+        <div className="stat-card stat-card--indigo">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="p-3 bg-indigo-100 text-indigo-600 rounded-xl">
+              <Percent size={20} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Gross Margin</p>
+              <h3 className="text-2xl font-black text-slate-900">{data.gross_margin_percentage.toFixed(1)}%</h3>
+            </div>
+          </div>
+          <p className="text-xs text-slate-500 font-medium">Overall system profitability</p>
+        </div>
+
+        <div className="stat-card stat-card--rose">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="p-3 bg-rose-100 text-rose-600 rounded-xl">
+              <TrendingUp size={20} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Carrier Cost</p>
+              <h3 className="text-2xl font-black text-slate-900">₹{data.carrier_cost_accrued.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
+            </div>
+          </div>
+          <p className="text-xs text-slate-500 font-medium">Base costs + surcharges accrued</p>
+        </div>
+      </div>
+
+      {/* Bento Grid layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Left Column: Invoices & Alerts */}
+        <div className="lg:col-span-2 space-y-6">
+          <div className="card p-6 border border-slate-100">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2 text-slate-800">
+                <Receipt className="w-5 h-5 text-indigo-500" />
+                <h2 className="text-sm font-black uppercase tracking-wide">Recent Invoices</h2>
+              </div>
+              <Link href="/invoices" className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+                View All →
+              </Link>
+            </div>
+            
+            {data.recent_invoices.length === 0 ? (
+              <p className="text-sm text-slate-500 italic">No recent invoices found.</p>
+            ) : (
+              <div className="table-card overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase font-bold tracking-wider border-b border-slate-100">
+                    <tr>
+                      <th className="px-4 py-3">Invoice #</th>
+                      <th className="px-4 py-3">Customer</th>
+                      <th className="px-4 py-3">Amount</th>
+                      <th className="px-4 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {data.recent_invoices.map((inv) => (
+                      <tr key={inv.id} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-4 py-3 font-mono font-medium text-slate-700">{inv.invoice_number}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{inv.customer_name}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900">₹{inv.amount.toLocaleString('en-IN')}</td>
+                        <td className="px-4 py-3">
+                          <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {inv.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {data.alerts.length > 0 && (
+            <div className="card p-6 border border-rose-100 bg-rose-50/30">
+              <div className="flex items-center gap-2 text-rose-800 mb-4">
+                <AlertTriangle className="w-5 h-5" />
+                <h2 className="text-sm font-black uppercase tracking-wide">Partner Margin Alerts</h2>
+              </div>
+              <div className="space-y-3">
+                {data.alerts.map((alert, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-xl border border-rose-100 shadow-sm">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{alert.name} ({alert.code})</p>
+                      <p className="text-xs text-rose-600 font-medium">{alert.issue}</p>
+                    </div>
+                    <Link href="/delivery-partners" className="text-[10px] font-bold uppercase px-3 py-1.5 bg-rose-100 text-rose-700 rounded-lg hover:bg-rose-200 transition-colors">
+                      Fix
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right Column: Payments */}
+        <div className="space-y-6">
+          <div className="card p-6 border border-slate-100">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2 text-slate-800">
+                <CreditCard className="w-5 h-5 text-emerald-500" />
+                <h2 className="text-sm font-black uppercase tracking-wide">Inbound Payments</h2>
+              </div>
+              <Link href="/payments" className="text-xs font-bold text-emerald-600 hover:text-emerald-800 transition-colors">
+                All →
+              </Link>
+            </div>
+
+            {data.recent_payments.length === 0 ? (
+              <p className="text-sm text-slate-500 italic">No recent payments.</p>
+            ) : (
+              <div className="space-y-3">
+                {data.recent_payments.map((pay) => (
+                  <div key={pay.id} className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{pay.customer_name || 'Walk-in'}</p>
+                      <p className="text-[10px] font-mono text-slate-500 mt-0.5">{pay.transaction_ref}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-black text-emerald-600">+₹{pay.amount.toLocaleString('en-IN')}</p>
+                      {pay.is_reconciled ? (
+                        <span className="flex items-center justify-end gap-1 text-[9px] font-bold text-emerald-600 uppercase mt-1">
+                          <CheckCircle2 className="w-3 h-3" /> Reconciled
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-bold text-amber-500 uppercase mt-1 block">Pending Recon</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}

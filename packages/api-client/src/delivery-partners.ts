@@ -28,9 +28,13 @@ export interface DeliveryPartner {
   gst_percentage: number | null;
   awb_fee: number;
   covid_surcharge: number;
+  percentage_surcharge: number | null;
+  per_kg_surcharge: number | null;
   margin_percentage: number | null;
   margin_flat_inr: number | null;
   margin_per_kg_inr: number | null;
+  min_chargeable_weight_kg: number | null;
+  min_cost: number | null;
   estimated_days: string;
   default_service: string | null;
   zone_count: number;
@@ -69,6 +73,18 @@ export interface PartnerRateSlab {
   effective_from: string | null;
   effective_to: string | null;
   is_active: boolean;
+}
+
+export interface PartnerZoneRule {
+  id: number;
+  partner_code: string;
+  zone: string;
+  percentage_surcharge: number | null;
+  per_kg_surcharge: number | null;
+  min_cost: number | null;
+  margin_percentage: number | null;
+  margin_flat_inr: number | null;
+  margin_per_kg_inr: number | null;
 }
 
 export interface ImportResult {
@@ -112,6 +128,16 @@ export const deliveryPartnersApi = {
       body: JSON.stringify(data),
     }),
 
+  delete: (code: string) =>
+    request<{ success: boolean; message: string }>(`/api/partners/${code}`, {
+      method: 'DELETE',
+    }),
+
+  seedFromDoc: () =>
+    request<{ success: boolean; message: string; partners: any[] }>('/api/partners/seed-from-doc', {
+      method: 'POST',
+    }),
+
   listZones: (code: string, params: { q?: string; limit?: number; offset?: number } = {}) =>
     request<{ total: number; rows: PartnerZone[] }>(
       `/api/partners/${code}/zones?${toQueryString(params)}`
@@ -125,6 +151,24 @@ export const deliveryPartnersApi = {
 
   deleteZone: (zoneId: number) =>
     request<{ deleted: boolean }>(`/api/partners/zones/${zoneId}`, { method: 'DELETE' }),
+
+  listZoneRules: (code: string) =>
+    request<PartnerZoneRule[]>(`/api/partners/${code}/zone-rules`),
+
+  createZoneRule: (code: string, data: Partial<PartnerZoneRule>) =>
+    request<PartnerZoneRule>(`/api/partners/${code}/zone-rules`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateZoneRule: (ruleId: number, data: Partial<PartnerZoneRule>) =>
+    request<PartnerZoneRule>(`/api/partners/zone-rules/${ruleId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteZoneRule: (ruleId: number) =>
+    request<{ deleted: boolean }>(`/api/partners/zone-rules/${ruleId}`, { method: 'DELETE' }),
 
   listSlabs: (code: string, params: { zone?: string; limit?: number; offset?: number } = {}) =>
     request<{ total: number; rows: PartnerRateSlab[] }>(
@@ -155,4 +199,90 @@ export const deliveryPartnersApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  // ── Legacy Lane Rate Management ──────────────────────────────────────────
+
+  listLanes: (params?: { q?: string; limit?: number; offset?: number }) => {
+    const qs = params ? toQueryString(params as Record<string, unknown>) : '';
+    return request<{ total: number; rows: DestinationLaneRow[] }>(`/api/partners/lanes${qs ? `?${qs}` : ''}`);
+  },
+
+  createLane: (data: {
+    code: string; name: string; carrier?: string;
+    service_name?: string; transit_days?: string;
+    default_zone?: string; is_active?: boolean;
+  }) =>
+    request<DestinationLaneRow>('/api/partners/lanes', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateLane: (laneId: number, data: Partial<DestinationLaneRow>) =>
+    request<DestinationLaneRow>(`/api/partners/lanes/${laneId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteLane: (laneId: number) =>
+    request<{ deleted: boolean }>(`/api/partners/lanes/${laneId}`, { method: 'DELETE' }),
+
+  listLaneCountries: (laneCode: string) =>
+    request<LaneCountryRow[]>(`/api/partners/lanes/${laneCode}/countries`),
+
+  createLaneCountry: (laneCode: string, country_name: string) =>
+    request<LaneCountryRow>(`/api/partners/lanes/${laneCode}/countries`, {
+      method: 'POST',
+      body: JSON.stringify({ country_name, lane_code: laneCode }),
+    }),
+
+  deleteLaneCountry: (countryId: number) =>
+    request<{ deleted: boolean }>(`/api/partners/lanes/countries/${countryId}`, { method: 'DELETE' }),
+
+  listLaneSlabs: (laneCode: string) =>
+    request<LaneRateRow[]>(`/api/partners/lanes/${laneCode}/slabs`),
+
+  createLaneSlab: (laneCode: string, data: { zone?: string; upto_weight_kg: number; rate_per_kg: number; source?: string }) =>
+    request<LaneRateRow>(`/api/partners/lanes/${laneCode}/slabs`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateLaneSlab: (slabId: number, data: Partial<LaneRateRow>) =>
+    request<LaneRateRow>(`/api/partners/lanes/slabs/${slabId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteLaneSlab: (slabId: number) =>
+    request<{ deleted: boolean }>(`/api/partners/lanes/slabs/${slabId}`, { method: 'DELETE' }),
 };
+
+export interface DestinationLaneRow {
+  id: number;
+  code: string;
+  name: string;
+  carrier: string | null;
+  service_name: string | null;
+  transit_days: string | null;
+  default_zone: string | null;
+  is_active: boolean;
+  country_count: number;
+  slab_count: number;
+}
+
+export interface LaneCountryRow {
+  id: number;
+  country_name: string;
+  lane_code: string;
+}
+
+export interface LaneRateRow {
+  id: number;
+  lane_code: string;
+  zone: string;
+  upto_weight_kg: number;
+  rate_per_kg: number;
+  source: string | null;
+  is_active: boolean;
+}
+

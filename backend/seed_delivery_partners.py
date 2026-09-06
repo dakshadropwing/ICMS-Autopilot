@@ -117,6 +117,7 @@ def seed_atlantic(db: Session):
     partner = _get_or_create_partner(
         db, code="ATLANTIC", name="Atlantic Courier", pricing_mode="RATE_CARD",
         fuel_percentage=CARRIER_FUEL_PERCENT.get("ATLANTIC", 0.0),
+        awb_fee=100.0,
         estimated_days="4-7 Business Days", default_service="SELF",
     )
     _clear_partner_data(db, "ATLANTIC")

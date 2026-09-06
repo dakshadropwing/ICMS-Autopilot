@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 from app.core.carrier_data import get_dhl_zone
 from app.models.delivery_partner import DeliveryPartner
 from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
-from app.models.pricing_rule import CountryRateOverride, PricingConfig
+from app.models.pricing_rule import CountryRateOverride, PricingConfig, CustomerPricingRule
+from app.models.delivery_partner import DeliveryPartner, PartnerZoneRule
 from app.schemas.pricing import (
     BoxBreakdown,
     CourierOption,
@@ -184,26 +185,33 @@ def calculate_courier_bill(
     integration_mode: str = "RATE_CARD_ONLY",
     gst_percent_override: Optional[float] = None,
     margin_percent_override: Optional[float] = None,
+    percentage_surcharge: float = 0.0,
+    per_kg_surcharge: float = 0.0,
+    min_cost: float = 0.0,
 ) -> CourierOption:
     """
     Applies the 4-Step Formula from RATE_CALCULATION_GUIDE.md:
-      Step A: Fuel Surcharge = ROUND((base_price / 100) * fuel_percent)
-      Step B: COVID Surcharge = covid_base + ((covid_base / 100) * fuel_percent)
-              Subtotal 2 = base + fuel + covid + awb_charge + add_on_surcharges (commercial, food, medicine, electronics, remote, insurance)
+      Step A: Base Rate (gated by min_cost) + Fuel Surcharge
+      Step B: Emergency / COVID + Add-on Surcharges (Commercial, Food, Medicine, Remote, Insurance, Percentage Surcharge, Per-KG Surcharge)
       Step C: GST (18%) = Subtotal 2 * 0.18
-              Subtotal 3 = Subtotal 2 + GST
       Step D: Gross Rate = Subtotal 3 * (1 + margin_percent / 100)
-              Customer Rate = Gross Rate * (1 - discount_percent / 100)
       Step E: 3% Margin Floor Check
     """
+    # Min Cost Gate Floor Check
+    effective_base_rate = max(float(base_rate or 0.0), float(min_cost or 0.0))
+
     # Step A: Fuel Surcharge
-    fuel_surcharge = round((base_rate / 100.0) * fuel_percent, 2)
-    subtotal_1 = base_rate + fuel_surcharge
+    fuel_surcharge = round((effective_base_rate / 100.0) * fuel_percent, 2)
+    subtotal_1 = effective_base_rate + fuel_surcharge
 
     # Step B: Emergency / COVID Surcharge & Add-ons
     covid_surcharge = 0.0
     if covid_base > 0:
         covid_surcharge = round(covid_base + ((covid_base / 100.0) * fuel_percent), 2)
+
+    # Criteria Surcharges (Percentage Surcharge & Per-KG Surcharge)
+    pct_surcharge_val = round((effective_base_rate / 100.0) * percentage_surcharge, 2) if percentage_surcharge > 0 else 0.0
+    pkg_surcharge_val = round(chargeable_weight * per_kg_surcharge, 2) if per_kg_surcharge > 0 else 0.0
 
     # Configured Add-on Surcharges
     commercial = 0.0
@@ -222,7 +230,7 @@ def calculate_courier_bill(
     if req.declared_value and req.declared_value > 0:
         insurance = round(req.declared_value * _f(config.insurance_percentage, 1.5) / 100.0, 2)
 
-    total_surcharges = round(commercial + food_herbal + medicine_fee + electronics_fee + remote_fee + insurance, 2)
+    total_surcharges = round(commercial + food_herbal + medicine_fee + electronics_fee + remote_fee + insurance + pct_surcharge_val + pkg_surcharge_val, 2)
     subtotal_2 = round(subtotal_1 + covid_surcharge + awb_charge + total_surcharges, 2)
 
     # Step C: GST — always added on top of vendor cost + surcharges (per-partner
@@ -371,23 +379,86 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     reference_costs: Dict[str, float] = {}
 
     def _bill_partner(partner: DeliveryPartner, quote: Dict) -> CourierOption:
+        effective_weight = max(chargeable, _f(getattr(partner, "min_chargeable_weight_kg", None), 0.0))
+        
+        # 1. Partner Global Defaults
+        partner_gst = getattr(partner, "gst_percentage", None)
+        partner_margin = getattr(partner, "margin_percentage", None)
+        pct_surcharge = _f(getattr(partner, "percentage_surcharge", None), 0.0)
+        pkg_surcharge = _f(getattr(partner, "per_kg_surcharge", None), 0.0)
+        min_cost = _f(getattr(partner, "min_cost", None), 0.0)
+        
+        partner_code = partner.code
+        zone = quote.get("zone")
+        
+        # 2. Zone Level Overrides
+        if zone:
+            zone_rule = db.query(PartnerZoneRule).filter(
+                PartnerZoneRule.partner_code == partner_code,
+                PartnerZoneRule.zone == zone
+            ).first()
+            if zone_rule:
+                if zone_rule.margin_percentage is not None:
+                    partner_margin = zone_rule.margin_percentage
+                if zone_rule.percentage_surcharge is not None:
+                    pct_surcharge = zone_rule.percentage_surcharge
+                if zone_rule.per_kg_surcharge is not None:
+                    pkg_surcharge = zone_rule.per_kg_surcharge
+                if zone_rule.min_cost is not None:
+                    min_cost = zone_rule.min_cost
+        
+        # 3. Customer Level Overrides
+        customer_discount = 0.0
+        if req.customer_id:
+            # Check for customer override specifically for this partner+zone, or just partner
+            cust_rule = db.query(CustomerPricingRule).filter(
+                CustomerPricingRule.customer_id == req.customer_id,
+                CustomerPricingRule.partner_code == partner_code,
+                CustomerPricingRule.zone == zone
+            ).first()
+            if not cust_rule:
+                cust_rule = db.query(CustomerPricingRule).filter(
+                    CustomerPricingRule.customer_id == req.customer_id,
+                    CustomerPricingRule.partner_code == partner_code,
+                    CustomerPricingRule.zone.is_(None)
+                ).first()
+            if not cust_rule:
+                cust_rule = db.query(CustomerPricingRule).filter(
+                    CustomerPricingRule.customer_id == req.customer_id,
+                    CustomerPricingRule.partner_code.is_(None),
+                    CustomerPricingRule.zone.is_(None)
+                ).first()
+                
+            if cust_rule:
+                if cust_rule.margin_override_percentage is not None:
+                    partner_margin = cust_rule.margin_override_percentage
+                if cust_rule.discount_percentage is not None:
+                    customer_discount = max(cust_rule.discount_percentage, customer_discount)
+                    
+        # Apply the customer discount if it overrides the generic request discount
+        if customer_discount > req.discount_percentage:
+            req.discount_percentage = customer_discount
+
         return calculate_courier_bill(
-            courier_name=partner.name,
-            service_name=quote.get("service") or partner.default_service or partner.name,
-            estimated_days=partner.estimated_days or "3-6 Business Days",
+            courier_name=getattr(partner, "name", "Courier"),
+            service_name=quote.get("service") or getattr(partner, "default_service", None) or getattr(partner, "name", "Courier"),
+            estimated_days=getattr(partner, "estimated_days", None) or "3-6 Business Days",
             base_rate=quote["base_cost"],
-            chargeable_weight=chargeable,
+            chargeable_weight=effective_weight,
             actual_weight=actual,
             volumetric_weight=volumetric,
-            fuel_percent=_f(partner.fuel_percentage, 0.0),
-            covid_base=_f(partner.covid_surcharge, 0.0),
-            awb_charge=_f(partner.awb_fee, 0.0),
+            fuel_percent=_f(getattr(partner, "fuel_percentage", None), 0.0),
+            covid_base=_f(getattr(partner, "covid_surcharge", None), 0.0),
+            awb_charge=_f(getattr(partner, "awb_fee", None), 0.0),
             remote_area_surcharge=remote_surcharge,
             req=req,
             config=config,
             rate_per_kg=quote.get("rate_per_kg", 0.0),
-            gst_percent_override=partner.gst_percentage,
-            margin_percent_override=partner.margin_percentage,
+            gst_percent_override=partner_gst,
+            margin_percent_override=partner_margin,
+            percentage_surcharge=pct_surcharge,
+            per_kg_surcharge=pkg_surcharge,
+            min_cost=min_cost,
         )
 
     for partner in rate_card_partners:
@@ -410,6 +481,36 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
         if not quote:
             continue
         options.append(_bill_partner(partner, quote))
+
+    if not options:
+        mapping = db.query(LaneCountry).filter(LaneCountry.country_name.ilike(f"%{clean_country}%")).first()
+        if mapping:
+            legacy_lane = db.query(DestinationLane).filter(DestinationLane.code == mapping.lane_code, DestinationLane.is_active.is_(True)).first()
+            if legacy_lane:
+                lane_rate = db.query(LaneRate).filter(
+                    LaneRate.lane_code == legacy_lane.code,
+                    LaneRate.is_active.is_(True),
+                    LaneRate.upto_weight_kg >= chargeable
+                ).order_by(LaneRate.upto_weight_kg.asc()).first()
+                if lane_rate:
+                    base_rate = round(float(lane_rate.rate_per_kg) * chargeable, 2)
+                    opt_legacy = calculate_courier_bill(
+                        courier_name=legacy_lane.carrier or "UniEx Express",
+                        service_name=legacy_lane.service_name or "Standard Express",
+                        estimated_days=legacy_lane.transit_days or "3-5 Business Days",
+                        base_rate=base_rate,
+                        chargeable_weight=chargeable,
+                        actual_weight=actual,
+                        volumetric_weight=volumetric,
+                        fuel_percent=_f(getattr(config, "fuel_surcharge_percentage", None), 0.0),
+                        covid_base=_f(getattr(config, "covid_surcharge_per_kg", None), 0.0) * chargeable,
+                        awb_charge=0.0,
+                        remote_area_surcharge=remote_surcharge,
+                        req=req,
+                        config=config,
+                        rate_per_kg=float(lane_rate.rate_per_kg),
+                    )
+                    options.append(opt_legacy)
 
     options.sort(key=lambda o: (o.requires_ceo_approval, o.total))
     response.options = options

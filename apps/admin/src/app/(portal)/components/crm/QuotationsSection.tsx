@@ -2,15 +2,17 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { crmApi, CRMQuotation, CRMLead } from '@/lib/api';
+import { crmApi, CRMQuotation, CRMLead, QuotationBreakdown } from '@/lib/api';
 import {
   FileText, Plus, Search, RefreshCw, CheckCircle2,
-  AlertCircle, DollarSign, X, ArrowRight, Package, Truck
+  AlertCircle, DollarSign, X, ArrowRight, Package, Truck, ShieldAlert,
+  ShieldCheck, Calculator, Info, Send, XCircle, ChevronRight, Eye
 } from 'lucide-react';
 import {
   validateFullName, validatePhone, validatePositiveNumber, validateRequiredText, validatePincode
 } from '@/lib/validation';
 import PageIntro from '../PageIntro';
+import PortalModal from '../PortalModal';
 
 interface QuotationsSectionProps {
   initialLead?: CRMLead | null;
@@ -22,12 +24,21 @@ const COUNTRIES = [
   'France', 'New Zealand', 'Kuwait', 'Qatar', 'Oman'
 ];
 
+type QuoteStatusFilter = 'all' | 'requested' | 'sent' | 'accepted' | 'rejected';
+
 export default function QuotationsSection({ initialLead }: QuotationsSectionProps) {
   const searchParams = useSearchParams();
   const [quotes, setQuotes] = useState<CRMQuotation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<QuoteStatusFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAcceptModal, setShowAcceptModal] = useState<CRMQuotation | null>(null);
+  const [verifyQuote, setVerifyQuote] = useState<CRMQuotation | null>(null);
+  const [breakdown, setBreakdown] = useState<QuotationBreakdown | null>(null);
+  const [loadingBreakdown, setLoadingBreakdown] = useState(false);
 
   useEffect(() => {
     if (searchParams?.get('action') === 'new') {
@@ -53,6 +64,12 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   const [bookError, setBookError] = useState('');
   const [bookFieldErrors, setBookFieldErrors] = useState<Record<string, string>>({});
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Verification & Status update form state
+  const [verifyDiscount, setVerifyDiscount] = useState<number>(0);
+  const [verifyNotes, setVerifyNotes] = useState<string>('');
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [verifyError, setVerifyError] = useState('');
 
   // Accept & Book Form
   const [bookForm, setBookForm] = useState({
@@ -86,6 +103,29 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   useEffect(() => {
     loadQuotes();
   }, [loadQuotes]);
+
+  // Load Breakdown when verifying quote
+  useEffect(() => {
+    if (!verifyQuote) {
+      setBreakdown(null);
+      return;
+    }
+    const fetchBreakdown = async () => {
+      setLoadingBreakdown(true);
+      setVerifyError('');
+      try {
+        const bd = await crmApi.getQuoteBreakdown(verifyQuote.id);
+        setBreakdown(bd);
+        setVerifyDiscount(bd.discount_amount || 0);
+        setVerifyNotes(bd.notes || '');
+      } catch (err: any) {
+        setVerifyError(err.message || 'Failed to fetch cost and margin breakdown.');
+      } finally {
+        setLoadingBreakdown(false);
+      }
+    };
+    fetchBreakdown();
+  }, [verifyQuote]);
 
   const handleCreateQuote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,11 +170,37 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       });
       setQuotes([q, ...quotes]);
       setShowCreateModal(false);
-      setSuccessMsg(`Quote #${q.quote_number} generated successfully! Total: ₹${q.final_total}`);
+      setSuccessMsg(`Quote #${q.quote_number} generated successfully! Total: ₹${q.final_total?.toLocaleString()}`);
     } catch (err: any) {
       setFormError(err.message || 'Failed to calculate quote using rate engine');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleStatusUpdate = async (status: 'sent' | 'accepted' | 'rejected') => {
+    if (!verifyQuote) return;
+    setUpdatingStatus(true);
+    setVerifyError('');
+    try {
+      const updated = await crmApi.updateQuoteStatus(verifyQuote.id, {
+        status,
+        discount_amount: verifyDiscount,
+        staff_notes: verifyNotes,
+      });
+      setSuccessMsg(`Quotation #${updated.quote_number} status updated to ${status.toUpperCase()}.`);
+      setVerifyQuote(null);
+      loadQuotes();
+
+      if (status === 'accepted') {
+        setBookForm({ ...bookForm, receiver_country: updated.destination_country });
+        setBookError('');
+        setShowAcceptModal(updated);
+      }
+    } catch (err: any) {
+      setVerifyError(err.message || `Failed to update status to ${status}`);
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -182,7 +248,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
         ...bookForm,
         receiver_country: showAcceptModal.destination_country,
       });
-      setSuccessMsg(`Booking #${res.booking_number} created successfully.`);
+      setSuccessMsg(`Booking #${res.booking_number} created successfully from Quote #${showAcceptModal.quote_number}.`);
       setShowAcceptModal(null);
       loadQuotes();
     } catch (err: any) {
@@ -192,47 +258,107 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
     }
   };
 
+  // Filtered quotes logic
+  const filteredQuotes = quotes.filter((q) => {
+    const matchesFilter = statusFilter === 'all' || q.status.toLowerCase() === statusFilter;
+    const matchesSearch =
+      q.quote_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      q.destination_country.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      q.courier_name.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesFilter && matchesSearch;
+  });
+
+  const getStatusBadge = (status: string) => {
+    switch (status.toLowerCase()) {
+      case 'requested':
+        return <span className="px-2.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><AlertCircle size={12} /> Customer Requested</span>;
+      case 'sent':
+        return <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><Send size={12} /> Approved & Sent</span>;
+      case 'accepted':
+        return <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><CheckCircle2 size={12} /> Accepted & Booked</span>;
+      case 'rejected':
+        return <span className="px-2.5 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded-md text-xs font-bold uppercase flex items-center gap-1"><XCircle size={12} /> Rejected</span>;
+      default:
+        return <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-semibold uppercase">{status}</span>;
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageIntro
         icon={FileText}
-        title="Quotations"
-        description="Generate live international shipping rate quotes from the pricing engine, then convert accepted quotes directly into bookings."
-        stat={`${quotes.length} quotations`}
+        title="Quotations & Margin Verification"
+        description="Verify vendor tariffs, fuel surcharges, 18% GST, gross margins, and protection compliance before sending quotes to customers or converting into active bookings."
+        stat={`${quotes.length} total quotes`}
+        actions={
+          <>
+            {successMsg && (
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-semibold text-emerald-700">
+                <CheckCircle2 size={13} /> {successMsg}
+                <button onClick={() => setSuccessMsg('')} className="ml-1 text-emerald-500 hover:text-emerald-700"><X size={12} /></button>
+              </div>
+            )}
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="btn-primary"
+            >
+              <Plus size={15} />
+              <span>New Quotation</span>
+            </button>
+          </>
+        }
       />
-      {/* Header */}
-      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#171A17]">Quotation Management</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Real-time international tariff quotes connected to linehaul pricing engine.</p>
+
+      {/* Filter Tabs & Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+        <div className="flex flex-wrap gap-1.5">
+          {(['all', 'requested', 'sent', 'accepted', 'rejected'] as QuoteStatusFilter[]).map((tab) => {
+            const count = tab === 'all' ? quotes.length : quotes.filter((q) => q.status.toLowerCase() === tab).length;
+            return (
+              <button
+                key={tab}
+                onClick={() => setStatusFilter(tab)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors flex items-center gap-1.5 ${
+                  statusFilter === tab
+                    ? 'bg-[#1d4ed8] text-white shadow-sm'
+                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                <span>{tab}</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${statusFilter === tab ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        {successMsg && (
-          <div className="flex items-center gap-2 mt-3 sm:mt-0 px-4 py-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-semibold text-emerald-700">
-            <CheckCircle2 size={14} /> {successMsg}
-            <button onClick={() => setSuccessMsg('')} className="ml-1 text-emerald-500 hover:text-emerald-700"><X size={12} /></button>
-          </div>
-        )}
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center space-x-2 px-5 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-lg font-bold text-sm shadow-md transition-all hover:scale-105"
-        >
-          <Plus size={18} />
-          <span>New Quotation</span>
-        </button>
+        <div className="relative w-full sm:w-64">
+          <Search size={14} className="absolute left-3 top-3 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search by quote #, country..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 font-medium"
+          />
+        </div>
       </div>
 
       {/* Quotation List */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
-        {quotes.length > 0 ? (
-          quotes.map((q) => (
+        {loading ? (
+          <div className="p-12 text-center text-gray-400">
+            <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[#1d4ed8]" />
+            <p className="text-xs font-medium">Loading quotations list...</p>
+          </div>
+        ) : filteredQuotes.length > 0 ? (
+          filteredQuotes.map((q) => (
             <div key={q.id} className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-gray-50/60 transition-colors">
               <div>
                 <div className="flex items-center space-x-3">
                   <span className="font-black text-[#171A17] text-base">#{q.quote_number}</span>
-                  <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 rounded-md text-xs font-bold uppercase">
-                    {q.status}
-                  </span>
+                  {getStatusBadge(q.status)}
                   <span className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-semibold">
                     {q.courier_name} {q.service_name}
                   </span>
@@ -245,11 +371,19 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 </div>
               </div>
 
-              <div className="flex items-center space-x-4 self-end md:self-center">
-                <div className="text-right">
-                  <div className="text-xs text-gray-400 uppercase font-bold">Final Total</div>
+              <div className="flex items-center space-x-3 self-end md:self-center">
+                <div className="text-right mr-2">
+                  <div className="text-xs text-gray-400 uppercase font-bold">Customer Total</div>
                   <div className="text-xl font-black text-[#1d4ed8]">₹{q.final_total?.toLocaleString()}</div>
                 </div>
+
+                <button
+                  onClick={() => setVerifyQuote(q)}
+                  className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm transition-colors flex items-center space-x-1.5"
+                >
+                  <Calculator size={13} />
+                  <span>Verify Cost & Margin</span>
+                </button>
 
                 {q.status !== 'accepted' && (
                   <button
@@ -258,9 +392,9 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                       setBookError('');
                       setShowAcceptModal(q);
                     }}
-                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center space-x-1.5"
+                    className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center space-x-1.5"
                   >
-                    <CheckCircle2 size={14} />
+                    <CheckCircle2 size={13} />
                     <span>Accept & Book</span>
                   </button>
                 )}
@@ -270,15 +404,229 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
         ) : (
           <div className="p-16 text-center text-gray-400">
             <FileText size={36} className="mx-auto text-gray-300 mb-2" />
-            <p className="font-semibold text-gray-600">No quotations generated yet</p>
-            <p className="text-xs text-gray-400 mt-1">Click "New Quotation" to calculate quotes with the live rate matrix.</p>
+            <p className="font-semibold text-gray-600">No matching quotations found</p>
+            <p className="text-xs text-gray-400 mt-1">Try adjusting your status filter or search query, or click "New Quotation".</p>
           </div>
         )}
       </div>
 
+      {/* Verify Vendor Cost & Margin Modal */}
+      {verifyQuote && (
+        <PortalModal onClose={() => setVerifyQuote(null)}>
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-4 border-b border-gray-100">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xl font-bold text-[#171A17]">Verify Cost & Margin</h3>
+                  <span className="text-xs font-bold text-[#1d4ed8] bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200">
+                    #{verifyQuote.quote_number}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Destination: <strong className="text-gray-800">{verifyQuote.destination_country}</strong> · Weight: <strong className="text-gray-800">{verifyQuote.actual_weight} kg</strong> (Chargeable: {verifyQuote.chargeable_weight} kg)
+                </p>
+              </div>
+              <button onClick={() => setVerifyQuote(null)} className="text-gray-400 hover:text-gray-600 p-1">
+                <X size={20} />
+              </button>
+            </div>
+
+            {verifyError && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center space-x-2">
+                <AlertCircle size={15} />
+                <span>{verifyError}</span>
+              </div>
+            )}
+
+            {loadingBreakdown ? (
+              <div className="py-12 text-center text-gray-400">
+                <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[#1d4ed8]" />
+                <p className="text-xs font-semibold">Calculating vendor tariffs & margin protection...</p>
+              </div>
+            ) : breakdown ? (
+              <div className="space-y-6">
+
+                {/* Vendor Base Cost Breakdown Box */}
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+                  <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <Truck size={14} className="text-[#1d4ed8]" /> Vendor Linehaul Cost ({breakdown.courier_name} {breakdown.service_name})
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500">Live Rate Matrix</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
+                      <span className="text-slate-600">Base Vendor Tariff:</span>
+                      <span className="font-semibold text-slate-900">₹{breakdown.vendor_base_cost?.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
+                      <span className="text-slate-600">Fuel Surcharge (FSC):</span>
+                      <span className="font-semibold text-slate-900">₹{breakdown.fuel_surcharge?.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
+                      <span className="text-slate-600">GST (18% Input/Output):</span>
+                      <span className="font-semibold text-slate-900">₹{breakdown.gst_amount?.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-dashed border-slate-200">
+                      <span className="text-slate-600">Special Surcharges:</span>
+                      <span className="font-semibold text-slate-900">₹{breakdown.special_surcharges?.toLocaleString()}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between items-center pt-2 text-sm font-black text-slate-900 bg-slate-200/60 p-3 rounded-xl">
+                    <span>Total Accrued Vendor Cost:</span>
+                    <span className="text-base text-slate-900">₹{breakdown.total_vendor_cost?.toLocaleString()}</span>
+                  </div>
+                </div>
+
+                {/* External Market Reference Rates */}
+                {breakdown.reference_rates && breakdown.reference_rates.length > 0 && (
+                  <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+                    <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
+                        <Info size={14} className="text-[#1d4ed8]" /> Live Market Reference Rates
+                      </span>
+                    </div>
+                    <div className="space-y-2 pt-1">
+                      {breakdown.reference_rates.map((ref, idx) => (
+                        <div key={idx} className="flex justify-between items-center py-2 px-3 bg-gray-50 rounded-lg text-xs">
+                          <div className="flex flex-col">
+                            <span className="font-bold text-gray-800">{ref.provider}</span>
+                            <span className="text-gray-500 font-medium">{ref.estimated_days}</span>
+                          </div>
+                          <span className={`font-black text-sm ${ref.rate < (breakdown.total_vendor_cost || 0) ? 'text-red-600' : 'text-emerald-600'}`}>
+                            ₹{ref.rate.toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Margin & Floor Protection Banner */}
+                <div className={`p-4 rounded-2xl border ${
+                  !breakdown.requires_ceo_approval
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-red-50 border-red-200 text-red-900'
+                }`}>
+                  <div className="flex items-start gap-3">
+                    {!breakdown.requires_ceo_approval ? (
+                      <ShieldCheck size={22} className="text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <ShieldAlert size={22} className="text-red-600 shrink-0 mt-0.5" />
+                    )}
+                    <div className="flex-1">
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs font-black uppercase tracking-wider">
+                          Gross Margin: {breakdown.gross_margin_percentage}% (₹{breakdown.gross_margin_amount?.toLocaleString()})
+                        </span>
+                        <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase ${
+                          !breakdown.requires_ceo_approval
+                            ? 'bg-emerald-200/80 text-emerald-900'
+                            : 'bg-red-200/80 text-red-900'
+                        }`}>
+                          {!breakdown.requires_ceo_approval ? '3% Safety Floor Passed' : 'Floor Protection Triggered'}
+                        </span>
+                      </div>
+                      <p className="text-xs mt-1.5 opacity-90 leading-relaxed">
+                        {!breakdown.requires_ceo_approval
+                          ? `This quotation retains a safe profit margin above the mandatory minimum protection floor.`
+                          : `WARNING: The effective margin is below the mandatory floor protection limit! Manager override or pricing adjustment required.`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Pickup Executive Payout */}
+                <div className="flex justify-between items-center p-3.5 bg-blue-50/60 border border-blue-100 rounded-xl text-xs text-blue-900 font-medium">
+                  <span className="flex items-center gap-1.5 font-bold">
+                    <Package size={14} className="text-blue-600" /> Doorstep Pickup Executive Payout Allowance:
+                  </span>
+                  <span className="font-extrabold text-blue-900 text-sm">₹{breakdown.pickup_executive_payout.toLocaleString()}</span>
+                </div>
+
+                {/* Customer Price & Discount Adjustments */}
+                <div className="border-t border-gray-100 pt-4 space-y-4">
+                  <h4 className="text-xs font-bold uppercase text-gray-400 tracking-wider">Customer Final Pricing & Adjustments</h4>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Negotiated Discount (₹)</label>
+                      <input
+                        type="number"
+                        value={verifyDiscount}
+                        onChange={(e) => setVerifyDiscount(Number(e.target.value))}
+                        placeholder="0"
+                        className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                      />
+                    </div>
+
+                    <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 text-right flex flex-col justify-center">
+                      <span className="text-[11px] font-bold text-gray-500 uppercase">Calculated Customer Total</span>
+                      <span className="text-2xl font-black text-[#1d4ed8]">
+                        ₹{Math.max(0, (breakdown.final_customer_price + (breakdown.discount_amount || 0)) - verifyDiscount).toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Staff Verification Notes</label>
+                    <textarea
+                      rows={2}
+                      value={verifyNotes}
+                      onChange={(e) => setVerifyNotes(e.target.value)}
+                      placeholder="Add staff notes regarding margin approval, special rates, or customer negotiations..."
+                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    />
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex flex-wrap gap-2 pt-3 border-t border-gray-100">
+                  <button
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={() => handleStatusUpdate('rejected')}
+                    className="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <XCircle size={14} />
+                    <span>Reject Request</span>
+                  </button>
+
+                  <div className="flex-1 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={updatingStatus}
+                      onClick={() => handleStatusUpdate('sent')}
+                      className="px-5 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Send size={14} />
+                      <span>{updatingStatus ? 'Updating...' : 'Approve & Send Quote'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={updatingStatus}
+                      onClick={() => handleStatusUpdate('accepted')}
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <CheckCircle2 size={14} />
+                      <span>Accept & Book Now</span>
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+            ) : null}
+
+          </div>
+        </PortalModal>
+      )}
+
       {/* Generate Quote Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <PortalModal onClose={() => setShowCreateModal(false)}>
           <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <h3 className="text-xl font-bold text-[#171A17]">Generate Quotation</h3>
@@ -394,12 +742,12 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               </div>
             </form>
           </div>
-        </div>
+        </PortalModal>
       )}
 
       {/* Accept Quote & Convert to Booking Modal */}
       {showAcceptModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <PortalModal onClose={() => setShowAcceptModal(null)}>
           <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <div>
@@ -412,10 +760,10 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
             </div>
 
             {bookError && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700">
-                  <AlertCircle size={14} /> {bookError}
-                </div>
-              )}
+              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700">
+                <AlertCircle size={14} /> {bookError}
+              </div>
+            )}
             <form onSubmit={handleAcceptAndBook} className="space-y-4">
               <h4 className="text-xs font-bold uppercase text-gray-400 tracking-wider">Receiver Information</h4>
               <div>
@@ -481,7 +829,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
               </div>
             </form>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

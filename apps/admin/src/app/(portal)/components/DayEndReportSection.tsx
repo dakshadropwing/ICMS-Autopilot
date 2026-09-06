@@ -56,30 +56,25 @@ export default function DayEndReportSection() {
           icon={Calendar}
           title="Day-End Report"
           description="Pull a printable operational summary for any single day — shipments booked, picked up, and revenue collected."
+          actions={
+            <>
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-xl shadow-xs">
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="text-xs font-bold text-gray-700 outline-none"
+                />
+              </div>
+              <button onClick={fetchReport} className="btn-outline">
+                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+              </button>
+              <button onClick={handlePrint} className="btn-primary">
+                <Printer size={14} /> Print Report
+              </button>
+            </>
+          }
         />
-      </div>
-      {/* Header - Hidden on Print */}
-      <div className="flex items-center justify-between print:hidden">
-        <div>
-          <h2 className="text-2xl font-extrabold text-[#171A17] tracking-tight">Day-End Report</h2>
-          <p className="text-sm font-medium text-[#565C56] mt-1">Operational summary for a selected date</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl shadow-sm">
-            <input 
-              type="date" 
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="text-sm font-bold text-gray-700 outline-none"
-            />
-          </div>
-          <button onClick={fetchReport} className="p-2.5 bg-white border border-gray-200 rounded-xl shadow-sm text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition-colors">
-            <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
-          </button>
-          <button onClick={handlePrint} className="flex items-center gap-2 px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl font-bold transition-colors shadow-sm">
-            <Printer size={18} /> Print Report
-          </button>
-        </div>
       </div>
 
       {error && (
@@ -120,103 +115,103 @@ export default function DayEndReportSection() {
         <div className="h-0.5 w-full bg-blue-600"></div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-3">
-          <div className="p-8 border-b border-r border-gray-100 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-              <Package size={20} strokeWidth={2.5} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-6 bg-gray-50/50">
+          <div className="stat-card stat-card--indigo flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-indigo-100/80 text-indigo-700 flex items-center justify-center shrink-0">
+              <Package size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className="text-3xl font-extrabold text-[#171A17]">{report.total_bookings}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Total Bookings</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Total Bookings</div>
             </div>
           </div>
 
-          <div className="p-8 border-b border-r border-gray-100 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center text-purple-600">
-              <Truck size={20} strokeWidth={2.5} />
+          <div className="stat-card stat-card--sky flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
+              <Truck size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className="text-3xl font-extrabold text-[#171A17]">{report.picked_up}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Picked Up</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Picked Up</div>
             </div>
           </div>
 
-          <div className="p-8 border-b border-gray-100 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-500">
-              <TrendingUp size={20} strokeWidth={2.5} />
+          <div className="stat-card stat-card--sky flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-sky-100/80 text-sky-700 flex items-center justify-center shrink-0">
+              <TrendingUp size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className="text-3xl font-extrabold text-[#171A17]">{report.in_transit}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">In Transit</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">In Transit</div>
             </div>
           </div>
 
-          <div className="p-8 border-b border-r border-gray-100 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <CheckCircle2 size={20} strokeWidth={2.5} />
+          <div className="stat-card stat-card--emerald flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
+              <CheckCircle2 size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className="text-3xl font-extrabold text-[#171A17]">{report.delivered}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Delivered</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Delivered</div>
             </div>
           </div>
 
-          <div className="p-8 border-b border-r border-gray-100 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center text-orange-500">
-              <Clock size={20} strokeWidth={2.5} />
+          <div className="stat-card stat-card--amber flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-amber-100/80 text-amber-700 flex items-center justify-center shrink-0">
+              <Clock size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className="text-3xl font-extrabold text-[#171A17]">{report.pending}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Pending</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Pending</div>
             </div>
           </div>
 
-          <div className="p-8 border-b border-gray-100 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-500">
-              <XCircle size={20} strokeWidth={2.5} />
+          <div className="stat-card stat-card--rose flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-rose-100/80 text-rose-700 flex items-center justify-center shrink-0">
+              <XCircle size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className="text-3xl font-extrabold text-[#171A17]">{report.cancelled}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Cancelled</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Cancelled</div>
             </div>
           </div>
         </div>
 
         {/* Cash reconciliation (spec 7.3: cash must be reconciled daily) */}
-        <div className="grid grid-cols-3 border-b border-gray-100">
-          <div className="p-8 border-r border-gray-100 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center text-orange-500">
-              <AlertTriangle size={20} strokeWidth={2.5} />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-6 pt-0 bg-gray-50/50 border-b border-gray-100">
+          <div className="stat-card stat-card--amber flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-orange-100/80 text-orange-700 flex items-center justify-center shrink-0">
+              <AlertTriangle size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className="text-3xl font-extrabold text-[#171A17]">{report.ndr}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Failed Attempts</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Failed Attempts</div>
             </div>
           </div>
-          <div className="p-8 border-r border-gray-100 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-              <Banknote size={20} strokeWidth={2.5} />
+          <div className="stat-card stat-card--emerald flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
+              <Banknote size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className="text-3xl font-extrabold text-[#171A17]">
                 ₹{report.cash_collected.toLocaleString('en-IN')}
               </div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Cash Collected</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Cash Collected</div>
             </div>
           </div>
-          <div className="p-8 flex items-center gap-4">
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-              report.cash_unreconciled > 0 ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-400'
+          <div className="stat-card stat-card--rose flex items-center gap-4">
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+              report.cash_unreconciled > 0 ? 'bg-rose-100/80 text-rose-700' : 'bg-gray-100 text-gray-400'
             }`}>
-              <Clock size={20} strokeWidth={2.5} />
+              <Clock size={22} strokeWidth={2.5} />
             </div>
             <div>
               <div className={`text-3xl font-extrabold ${
-                report.cash_unreconciled > 0 ? 'text-red-600' : 'text-[#171A17]'
+                report.cash_unreconciled > 0 ? 'text-rose-700' : 'text-[#171A17]'
               }`}>
                 ₹{report.cash_unreconciled.toLocaleString('en-IN')}
               </div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-1">Unreconciled</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Unreconciled</div>
             </div>
           </div>
         </div>

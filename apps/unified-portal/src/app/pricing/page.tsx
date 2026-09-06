@@ -4,10 +4,10 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Check, Calculator, Clock, ShieldCheck, Truck, Package, Globe, ChevronDown, Loader2, AlertCircle, Sparkles, BadgeCheck, Zap, Link2, History, Info } from 'lucide-react';
+import { ArrowRight, Check, Calculator, Clock, ShieldCheck, Truck, Package, Globe, ChevronDown, Loader2, AlertCircle, Sparkles, BadgeCheck, Zap, Link2, History, Info, X, Send, CheckCircle2 } from 'lucide-react';
 import Footer from '@/components/Footer';
 import CourierLogo from '@/components/CourierLogo';
-import { pricingApi, CourierOption } from '@/lib/api';
+import { pricingApi, crmApi, CourierOption } from '@/lib/api';
 import { fadeUp, fastStagger, staggerItem, staggerContainer, VIEW_ONCE } from '@/lib/motion';
 import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
 
@@ -80,6 +80,71 @@ export default function PricingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+
+  // Custom Quotation Request Modal state
+  const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [quoteSuccessMsg, setQuoteSuccessMsg] = useState('');
+  const [submittingQuote, setSubmittingQuote] = useState(false);
+  const [quoteFormError, setQuoteFormError] = useState('');
+  const [quoteForm, setQuoteForm] = useState({
+    customer_name: '',
+    customer_email: '',
+    customer_phone: '',
+    destination_country: '',
+    origin_pincode: '',
+    actual_weight: '2.5',
+    length: '',
+    width: '',
+    height: '',
+    category: 'documents',
+    notes: '',
+  });
+
+  const openCustomQuoteModal = () => {
+    setQuoteForm(qf => ({
+      ...qf,
+      destination_country: form.destination_country || qf.destination_country,
+      actual_weight: form.actual_weight || qf.actual_weight,
+      length: form.length || qf.length,
+      width: form.width || qf.width,
+      height: form.height || qf.height,
+      category: form.category || qf.category,
+    }));
+    setQuoteSuccessMsg('');
+    setQuoteFormError('');
+    setShowQuoteModal(true);
+  };
+
+  const handleCustomQuoteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setQuoteFormError('');
+    if (!quoteForm.destination_country || !quoteForm.customer_name || !quoteForm.customer_phone) {
+      setQuoteFormError('Please fill in your name, contact phone, and destination country.');
+      return;
+    }
+
+    setSubmittingQuote(true);
+    try {
+      const res = await crmApi.requestCustomerQuote({
+        customer_name: quoteForm.customer_name,
+        customer_email: quoteForm.customer_email || undefined,
+        customer_phone: quoteForm.customer_phone,
+        destination_country: quoteForm.destination_country,
+        origin_pincode: quoteForm.origin_pincode || undefined,
+        actual_weight: parseFloat(quoteForm.actual_weight) || 1.0,
+        length: quoteForm.length ? parseFloat(quoteForm.length) : undefined,
+        width: quoteForm.width ? parseFloat(quoteForm.width) : undefined,
+        height: quoteForm.height ? parseFloat(quoteForm.height) : undefined,
+        category: quoteForm.category,
+        notes: quoteForm.notes || undefined,
+      });
+      setQuoteSuccessMsg(`Your quotation request #${res.quote_number} has been submitted! Our staff will review vendor tariffs and confirm your rate.`);
+    } catch (err: any) {
+      setQuoteFormError(err.message || 'Failed to submit quotation request.');
+    } finally {
+      setSubmittingQuote(false);
+    }
+  };
 
   useEffect(() => { setRecentSearches(loadRecentSearches()); }, []);
 
@@ -482,9 +547,12 @@ export default function PricingPage() {
                     <Globe size={32} className="mx-auto mb-4 text-gray-300" />
                     <div className="mb-2 text-lg font-bold text-ink">No routes found</div>
                     <div className="mx-auto mb-4 max-w-xs text-sm font-medium text-ink-soft">No live rates available for this specific route and weight configuration.</div>
-                    <Link href="/contact" className="btn-primary text-xs uppercase tracking-wider shadow-sm">
-                      Request custom quote
-                    </Link>
+                    <button
+                      onClick={openCustomQuoteModal}
+                      className="btn-primary text-xs uppercase tracking-wider shadow-sm inline-flex items-center gap-1.5"
+                    >
+                      <Send size={14} /> Request Custom Quotation
+                    </button>
                   </div>
                 )}
 
@@ -630,6 +698,195 @@ export default function PricingPage() {
           </div>
         </motion.div>
       </section>
+
+      {/* ── CUSTOM QUOTATION REQUEST MODAL ───────────────────────── */}
+      {showQuoteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-4 border-b border-gray-100">
+              <div>
+                <h3 className="text-xl font-extrabold text-ink">Request Custom Quotation</h3>
+                <p className="text-xs font-semibold text-ink-soft mt-0.5">
+                  Submit details for staff cost &amp; margin verification
+                </p>
+              </div>
+              <button
+                onClick={() => setShowQuoteModal(false)}
+                className="text-gray-400 hover:text-ink p-1 rounded-full hover:bg-gray-100 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {quoteSuccessMsg ? (
+              <div className="py-6 text-center space-y-4">
+                <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                  <CheckCircle2 size={32} />
+                </div>
+                <h4 className="text-lg font-bold text-ink">Quotation Request Received!</h4>
+                <p className="text-sm font-medium text-ink-soft leading-relaxed max-w-md mx-auto">
+                  {quoteSuccessMsg}
+                </p>
+                <button
+                  onClick={() => setShowQuoteModal(false)}
+                  className="btn-primary py-3 px-8 text-xs uppercase tracking-wider mx-auto shadow-md"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleCustomQuoteSubmit} className="space-y-4">
+                {quoteFormError && (
+                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold flex items-center gap-2">
+                    <AlertCircle size={15} />
+                    <span>{quoteFormError}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Your Full Name *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Rahul Sharma"
+                      value={quoteForm.customer_name}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, customer_name: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Mobile / WhatsApp *</label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="+91 98765 43210"
+                      value={quoteForm.customer_phone}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, customer_phone: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      placeholder="rahul@example.com"
+                      value={quoteForm.customer_email}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, customer_email: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Pickup Pincode</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 600032"
+                      value={quoteForm.origin_pincode}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, origin_pincode: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Destination Country *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. United States"
+                      value={quoteForm.destination_country}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, destination_country: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Approx. Weight (kg) *</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      required
+                      placeholder="2.5"
+                      value={quoteForm.actual_weight}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, actual_weight: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-hairline rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">Length (cm)</label>
+                    <input
+                      type="number"
+                      placeholder="L"
+                      value={quoteForm.length}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, length: e.target.value })}
+                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-semibold text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">Width (cm)</label>
+                    <input
+                      type="number"
+                      placeholder="W"
+                      value={quoteForm.width}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, width: e.target.value })}
+                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-semibold text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">Height (cm)</label>
+                    <input
+                      type="number"
+                      placeholder="H"
+                      value={quoteForm.height}
+                      onChange={(e) => setQuoteForm({ ...quoteForm, height: e.target.value })}
+                      className="w-full px-3 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-semibold text-ink"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-soft mb-1">Special Requirements / Goods Description</label>
+                  <textarea
+                    rows={2}
+                    placeholder="Provide details about contents, urgent delivery requirement, commercial invoice, etc..."
+                    value={quoteForm.notes}
+                    onChange={(e) => setQuoteForm({ ...quoteForm, notes: e.target.value })}
+                    className="w-full px-4 py-2 bg-gray-50 border border-hairline rounded-xl text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-light focus:bg-white"
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowQuoteModal(false)}
+                    className="flex-1 py-3 border border-gray-200 text-ink-soft rounded-xl text-xs font-bold hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingQuote}
+                    className="flex-1 py-3 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  >
+                    {submittingQuote ? <Loader2 size={16} className="animate-spin" /> : <Send size={14} />}
+                    <span>{submittingQuote ? 'Submitting...' : 'Submit Quotation Request'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

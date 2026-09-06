@@ -90,3 +90,23 @@ class CountryRateOverride(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+
+class CustomerPricingRule(Base):
+    """Customer-specific pricing exceptions (discounts, margin overrides)."""
+    __tablename__ = "customer_pricing_rules"
+
+    id = Column(Integer, primary_key=True, index=True)
+    customer_id = Column(Integer, index=True, nullable=False)
+    
+    # Optional boundaries for the rule
+    partner_code = Column(String(50), nullable=True, index=True)
+    zone = Column(String(30), nullable=True)
+
+    # Overrides
+    margin_override_percentage = Column(Float, nullable=True)
+    discount_percentage = Column(Float, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow,
+                        onupdate=datetime.datetime.utcnow)

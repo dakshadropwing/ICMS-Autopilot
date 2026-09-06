@@ -180,7 +180,7 @@ def otp_verify(request: Request, req: OTPVerifyRequest, db: Session = Depends(ge
 def phone_otp_send(request: Request, req: PhoneOTPSendRequest, db: Session = Depends(get_db)):
     """Send a 6-digit SMS OTP to customer mobile number for instant login."""
     clean_p, code = generate_and_store_phone_otp(req.phone, db)
-    dev_code = code if not settings.is_production else None
+    dev_code = code if (getattr(settings, "ALLOW_DEV_OTP", False) and not settings.is_production) else None
     return PhoneOTPSendResponse(
         message=f"SMS OTP sent to {clean_p}. Valid for 5 minutes.",
         expires_in_seconds=300,

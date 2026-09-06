@@ -68,15 +68,20 @@ def award_incentive(
 
 def get_staff_incentive_summary(db: Session, user_id: Optional[int] = None) -> Dict[str, Any]:
     """Aggregate incentive totals across staff or for a specific user."""
-    query = db.query(StaffIncentive)
+    base_query = db.query(StaffIncentive)
     if user_id:
-        query = query.filter(StaffIncentive.user_id == user_id)
+        base_query = base_query.filter(StaffIncentive.user_id == user_id)
 
-    total_accrued = query.filter(StaffIncentive.status.in_(["accrued", "approved"])).with_entities(func.sum(StaffIncentive.amount)).scalar() or 0.0
-    total_paid = query.filter(StaffIncentive.status == "paid").with_entities(func.sum(StaffIncentive.amount)).scalar() or 0.0
-    count = query.count()
+    total_accrued = base_query.filter(StaffIncentive.status.in_(["accrued", "approved"])).with_entities(func.sum(StaffIncentive.amount)).scalar() or 0.0
+    total_pending = base_query.filter(StaffIncentive.status.in_(["pending", "accrued"])).with_entities(func.sum(StaffIncentive.amount)).scalar() or 0.0
+    total_paid = base_query.filter(StaffIncentive.status == "paid").with_entities(func.sum(StaffIncentive.amount)).scalar() or 0.0
+    total_amount = base_query.with_entities(func.sum(StaffIncentive.amount)).scalar() or 0.0
+    
+    total_pickups = base_query.filter(StaffIncentive.event_type == "pickup").count()
+    total_deliveries = base_query.filter(StaffIncentive.event_type == "delivery").count()
+    count = base_query.count()
 
-    recent_items = query.order_by(StaffIncentive.created_at.desc()).limit(50).all()
+    recent_items = base_query.order_by(StaffIncentive.created_at.desc()).limit(100).all()
 
     items = []
     for it in recent_items:
@@ -97,7 +102,11 @@ def get_staff_incentive_summary(db: Session, user_id: Optional[int] = None) -> D
 
     return {
         "total_accrued": round(float(total_accrued), 2),
+        "total_pending": round(float(total_pending), 2),
         "total_paid": round(float(total_paid), 2),
+        "total_amount": round(float(total_amount), 2),
+        "total_pickups": total_pickups,
+        "total_deliveries": total_deliveries,
         "total_incentives_count": count,
         "items": items,
     }

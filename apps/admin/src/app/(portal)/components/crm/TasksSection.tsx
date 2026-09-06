@@ -7,6 +7,7 @@ import {
   Calendar, AlertCircle, X, User
 } from 'lucide-react';
 import PageIntro from '../PageIntro';
+import PortalModal from '../PortalModal';
 
 export default function TasksSection() {
   const [tasks, setTasks] = useState<CRMTask[]>([]);
@@ -88,21 +89,16 @@ export default function TasksSection() {
         title="Tasks"
         description="Assign, prioritize, and check off sales team to-dos linked to leads so nothing on the CRM deliverable list slips through."
         stat={`${tasks.length} tasks`}
+        actions={
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="btn-primary"
+          >
+            <Plus size={15} />
+            <span>Add Task</span>
+          </button>
+        }
       />
-      {/* Header */}
-      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-[#171A17]">Sales Team Task List</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Assign, prioritize and track CRM deliverables.</p>
-        </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center space-x-2 px-4 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-lg font-bold text-xs shadow-md transition-all"
-        >
-          <Plus size={16} />
-          <span>Add Task</span>
-        </button>
-      </div>
 
       {taskError && (
         <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
@@ -163,7 +159,7 @@ export default function TasksSection() {
 
       {/* Add Task Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <PortalModal onClose={() => setShowAddModal(false)}>
           <div className="bg-white rounded-xl max-w-md w-full p-8 shadow-2xl space-y-6">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <h3 className="text-xl font-bold text-[#171A17]">Create Sales Task</h3>
@@ -253,7 +249,7 @@ export default function TasksSection() {
               </div>
             </form>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

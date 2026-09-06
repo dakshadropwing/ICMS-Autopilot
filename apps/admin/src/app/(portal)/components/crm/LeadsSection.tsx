@@ -1,17 +1,19 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { crmApi, CRMLead, CRMActivity } from '@/lib/api';
 import {
   Users, Search, Plus, Filter, ArrowUpRight, Phone, Mail,
   Building, Calendar, Clock, RefreshCw, CheckCircle2, UserCheck,
-  Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award, Package
+  Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award, Package,
+  ArrowUpDown, ArrowUp, ArrowDown
 } from 'lucide-react';
 import {
   validateEmail, validatePhone, validateFullName, validatePositiveNumber
 } from '@/lib/validation';
 import PageIntro from '../PageIntro';
+import PortalModal from '../PortalModal';
 
 interface LeadsSectionProps {
   onOpenCreateQuote?: (lead: CRMLead) => void;
@@ -28,6 +30,8 @@ const SOURCES = [
   'WhatsApp', 'Phone', 'Email', 'Social Media', 'Campaign', 'Manual Entry'
 ];
 
+type LeadSortKey = 'full_name' | 'phone' | 'source' | 'lead_score' | 'pipeline_stage' | 'estimated_monthly_value';
+
 export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }: LeadsSectionProps) {
   const searchParams = useSearchParams();
   const [leads, setLeads] = useState<CRMLead[]>([]);
@@ -35,6 +39,15 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
   const [search, setSearch] = useState('');
   const [selectedStage, setSelectedStage] = useState('');
   const [selectedSource, setSelectedSource] = useState('');
+  const [colFilters, setColFilters] = useState({
+    name: '',
+    contact: '',
+    source: '',
+    score: '',
+    stage: '',
+    value: '',
+  });
+  const [sortConfig, setSortConfig] = useState<{ key: LeadSortKey; dir: 'asc' | 'desc' } | null>({ key: 'lead_score', dir: 'desc' });
   
   // Modals & Drawers
   const [selectedLead, setSelectedLead] = useState<CRMLead | null>(null);
@@ -72,11 +85,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await crmApi.listLeads({
-        query: search || undefined,
-        stage: selectedStage || undefined,
-        source: selectedSource || undefined,
-      });
+      const data = await crmApi.listLeads({});
       setLeads(data || []);
     } catch (err: any) {
       setLoadError(err?.message || 'Unable to load leads. Please check your connection.');
@@ -84,38 +93,101 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
     } finally {
       setLoading(false);
     }
-  }, [search, selectedStage, selectedSource]);
+  }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const data = await crmApi.listLeads({
-          query: search || undefined,
-          stage: selectedStage || undefined,
-          source: selectedSource || undefined,
-        });
-        if (isMounted) {
-          setLeads(data || []);
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setLoadError(err?.message || 'Unable to load leads. Please check your connection.');
-          setLeads([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+    loadLeads();
+  }, [loadLeads]);
+
+  const filteredLeads = useMemo(() => {
+    return leads.filter(lead => {
+      // Global Search
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const matchesGlobal =
+          lead.full_name.toLowerCase().includes(q) ||
+          (lead.company_name && lead.company_name.toLowerCase().includes(q)) ||
+          (lead.phone && lead.phone.toLowerCase().includes(q)) ||
+          (lead.email && lead.email.toLowerCase().includes(q));
+        if (!matchesGlobal) return false;
       }
-    };
-    load();
-    return () => {
-      isMounted = false;
-    };
-  }, [search, selectedStage, selectedSource]);
+
+      // Stage / Source dropdowns
+      if (selectedStage && lead.pipeline_stage !== selectedStage) return false;
+      if (selectedSource && lead.source !== selectedSource) return false;
+
+      // Per-column
+      if (colFilters.name) {
+        const q = colFilters.name.toLowerCase();
+        const nMatch = lead.full_name.toLowerCase().includes(q) || (lead.company_name || '').toLowerCase().includes(q);
+        if (!nMatch) return false;
+      }
+      if (colFilters.contact) {
+        const q = colFilters.contact.toLowerCase();
+        const cMatch = (lead.phone || '').toLowerCase().includes(q) || (lead.email || '').toLowerCase().includes(q);
+        if (!cMatch) return false;
+      }
+      if (colFilters.source && !lead.source.toLowerCase().includes(colFilters.source.toLowerCase())) return false;
+      if (colFilters.score) {
+        const scoreStr = `${lead.lead_score} ${lead.score_category}`.toLowerCase();
+        if (!scoreStr.includes(colFilters.score.toLowerCase())) return false;
+      }
+      if (colFilters.stage && !lead.pipeline_stage.toLowerCase().includes(colFilters.stage.toLowerCase())) return false;
+      if (colFilters.value && !(lead.estimated_monthly_value || 0).toString().includes(colFilters.value)) return false;
+
+      return true;
+    });
+  }, [leads, search, selectedStage, selectedSource, colFilters]);
+
+  const sortedLeads = useMemo(() => {
+    if (!sortConfig) return filteredLeads;
+    return [...filteredLeads].sort((a, b) => {
+      let valA: any = a[sortConfig.key];
+      let valB: any = b[sortConfig.key];
+
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return sortConfig.dir === 'asc' ? valA - valB : valB - valA;
+      }
+
+      const strA = String(valA || '').toLowerCase();
+      const strB = String(valB || '').toLowerCase();
+      return sortConfig.dir === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+    });
+  }, [filteredLeads, sortConfig]);
+
+  const handleSort = (key: LeadSortKey) => {
+    setSortConfig(current => {
+      if (!current || current.key !== key) return { key, dir: 'asc' };
+      if (current.dir === 'asc') return { key, dir: 'desc' };
+      return null;
+    });
+  };
+
+  const activeFilterCount = useMemo(() => {
+    let cnt = 0;
+    if (search) cnt++;
+    if (selectedStage) cnt++;
+    if (selectedSource) cnt++;
+    if (colFilters.name) cnt++;
+    if (colFilters.contact) cnt++;
+    if (colFilters.source) cnt++;
+    if (colFilters.score) cnt++;
+    if (colFilters.stage) cnt++;
+    if (colFilters.value) cnt++;
+    return cnt;
+  }, [search, selectedStage, selectedSource, colFilters]);
+
+  const clearAllFilters = () => {
+    setSearch('');
+    setSelectedStage('');
+    setSelectedSource('');
+    setColFilters({ name: '', contact: '', source: '', score: '', stage: '', value: '' });
+  };
+
+  const renderSortIcon = (key: LeadSortKey) => {
+    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-blue-600 font-bold" /> : <ArrowDown size={12} className="text-blue-600 font-bold" />;
+  };
 
   const handleSelectLead = async (lead: CRMLead) => {
     setSelectedLead(lead);
@@ -318,24 +390,180 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
         </div>
       )}
 
+      {/* Active Filter Chips */}
+      {activeFilterCount > 0 && (
+        <div className="px-5 py-2.5 bg-gray-50 border border-gray-100 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-gray-500 flex items-center gap-1">
+              <Filter size={12} /> Active Filters ({activeFilterCount}):
+            </span>
+            {search && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Search: "{search}"
+                <button onClick={() => setSearch('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+            {selectedStage && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Stage: {selectedStage}
+                <button onClick={() => setSelectedStage('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+            {selectedSource && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Source: {selectedSource}
+                <button onClick={() => setSelectedSource('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+            {colFilters.name && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Name: "{colFilters.name}"
+                <button onClick={() => setColFilters(f => ({ ...f, name: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+            {colFilters.contact && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Contact: "{colFilters.contact}"
+                <button onClick={() => setColFilters(f => ({ ...f, contact: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+            {colFilters.source && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Source Col: "{colFilters.source}"
+                <button onClick={() => setColFilters(f => ({ ...f, source: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+            {colFilters.score && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Score: "{colFilters.score}"
+                <button onClick={() => setColFilters(f => ({ ...f, score: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+            {colFilters.stage && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Stage Col: "{colFilters.stage}"
+                <button onClick={() => setColFilters(f => ({ ...f, stage: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+            {colFilters.value && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                Value: "{colFilters.value}"
+                <button onClick={() => setColFilters(f => ({ ...f, value: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+              </span>
+            )}
+          </div>
+          <button onClick={clearAllFilters} className="text-blue-600 hover:underline font-bold text-xs">
+            Clear All
+          </button>
+        </div>
+      )}
+
       {/* Leads Table */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] font-bold tracking-wider border-b border-gray-100">
               <tr>
-                <th className="px-6 py-4">Lead Name & Company</th>
-                <th className="px-6 py-4">Contact</th>
-                <th className="px-6 py-4">Source</th>
-                <th className="px-6 py-4">Score & Priority</th>
-                <th className="px-6 py-4">Pipeline Stage</th>
-                <th className="px-6 py-4">Est. Monthly</th>
+                <th onClick={() => handleSort('full_name')} className="px-6 py-4 cursor-pointer group select-none">
+                  <div className="flex items-center gap-1.5">
+                    <span>Lead Name & Company</span>
+                    {renderSortIcon('full_name')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('phone')} className="px-6 py-4 cursor-pointer group select-none">
+                  <div className="flex items-center gap-1.5">
+                    <span>Contact</span>
+                    {renderSortIcon('phone')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('source')} className="px-6 py-4 cursor-pointer group select-none">
+                  <div className="flex items-center gap-1.5">
+                    <span>Source</span>
+                    {renderSortIcon('source')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('lead_score')} className="px-6 py-4 cursor-pointer group select-none">
+                  <div className="flex items-center gap-1.5">
+                    <span>Score & Priority</span>
+                    {renderSortIcon('lead_score')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('pipeline_stage')} className="px-6 py-4 cursor-pointer group select-none">
+                  <div className="flex items-center gap-1.5">
+                    <span>Pipeline Stage</span>
+                    {renderSortIcon('pipeline_stage')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('estimated_monthly_value')} className="px-6 py-4 cursor-pointer group select-none">
+                  <div className="flex items-center gap-1.5">
+                    <span>Est. Monthly</span>
+                    {renderSortIcon('estimated_monthly_value')}
+                  </div>
+                </th>
                 <th className="px-6 py-4 text-right">Actions</th>
+              </tr>
+              {/* Per column search row */}
+              <tr className="bg-gray-50/70 border-t border-b border-gray-200">
+                <td className="px-4 py-1.5">
+                  <input
+                    type="text"
+                    placeholder="Filter name..."
+                    value={colFilters.name}
+                    onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                  />
+                </td>
+                <td className="px-4 py-1.5">
+                  <input
+                    type="text"
+                    placeholder="Filter contact..."
+                    value={colFilters.contact}
+                    onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))}
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                  />
+                </td>
+                <td className="px-4 py-1.5">
+                  <input
+                    type="text"
+                    placeholder="Filter source..."
+                    value={colFilters.source}
+                    onChange={e => setColFilters(f => ({ ...f, source: e.target.value }))}
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                  />
+                </td>
+                <td className="px-4 py-1.5">
+                  <input
+                    type="text"
+                    placeholder="Filter score..."
+                    value={colFilters.score}
+                    onChange={e => setColFilters(f => ({ ...f, score: e.target.value }))}
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                  />
+                </td>
+                <td className="px-4 py-1.5">
+                  <input
+                    type="text"
+                    placeholder="Filter stage..."
+                    value={colFilters.stage}
+                    onChange={e => setColFilters(f => ({ ...f, stage: e.target.value }))}
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                  />
+                </td>
+                <td className="px-4 py-1.5">
+                  <input
+                    type="text"
+                    placeholder="Filter est value..."
+                    value={colFilters.value}
+                    onChange={e => setColFilters(f => ({ ...f, value: e.target.value }))}
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                  />
+                </td>
+                <td className="px-4 py-1.5"></td>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {leads.length > 0 ? (
-                leads.map((lead) => (
+              {sortedLeads.length > 0 ? (
+                sortedLeads.map((lead) => (
                   <tr key={lead.id} className="hover:bg-[#1d4ed8]/5 transition-colors cursor-pointer" onClick={() => handleSelectLead(lead)}>
                     <td className="px-6 py-4">
                       <div className="font-bold text-[#171A17]">{lead.full_name}</div>
@@ -400,19 +628,24 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center text-gray-400">
                     <Users size={32} className="mx-auto text-gray-300 mb-2" />
-                    <p className="font-semibold text-gray-600">No leads found</p>
-                    <p className="text-xs text-gray-400 mt-1">Try adjusting your filters or click "Add Lead" to create a new one.</p>
+                    <p className="font-semibold text-gray-600">No leads found matching criteria</p>
+                    <p className="text-xs text-gray-400 mt-1">Try adjusting your active filters or clear them.</p>
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        {!loading && sortedLeads.length > 0 && (
+          <div className="px-6 py-3 bg-gray-50 border-t border-gray-100 flex justify-between items-center text-xs font-semibold text-gray-500">
+            <span>Showing {sortedLeads.length} of {leads.length} leads</span>
+          </div>
+        )}
       </div>
 
       {/* Lead Detail Drawer / Modal */}
       {selectedLead && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <PortalModal onClose={() => setSelectedLead(null)}>
           <div className="bg-white rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-8 shadow-2xl border border-gray-100 space-y-6">
             <div className="flex items-start justify-between border-b border-gray-100 pb-5">
               <div>
@@ -544,12 +777,12 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
               </div>
             </div>
           </div>
-        </div>
+        </PortalModal>
       )}
 
       {/* Convert Lead Confirmation Modal */}
       {showConvertModal && selectedLead && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <PortalModal onClose={() => setShowConvertModal(false)}>
           <div className="bg-white rounded-xl max-w-md w-full p-8 shadow-2xl space-y-6">
             <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center">
               <UserCheck size={24} />
@@ -575,12 +808,12 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
               </button>
             </div>
           </div>
-        </div>
+        </PortalModal>
       )}
 
       {/* Add Lead Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <PortalModal onClose={() => setShowAddModal(false)}>
           <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <h3 className="text-xl font-bold text-[#171A17]">Add New Sales Lead</h3>
@@ -745,7 +978,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
               </div>
             </form>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

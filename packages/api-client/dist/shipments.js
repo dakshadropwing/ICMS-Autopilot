@@ -28,6 +28,10 @@ export const shipmentsApi = {
     },
     get: (id) => request(`/api/shipments/${id}`),
     getByBooking: (bookingNumber) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
+    /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
+    generateAeroBill: (shipmentId) => request(`/api/shipments/${shipmentId}/generate-aero-bill`, {
+        method: 'POST',
+    }),
 };
 export const trackingApi = {
     get: (bookingNumber) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
