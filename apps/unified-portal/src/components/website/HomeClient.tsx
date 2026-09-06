@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ChevronDown, Loader2, Check, ArrowRight, Zap, Shield, Clock, 
-  Package, Award, MapPin, CheckCircle2, Star, Calculator, AlertCircle, RefreshCw,
+  Package, MapPin, CheckCircle2, Star, Calculator, AlertCircle, RefreshCw,
   ChevronLeft, ChevronRight, Plane, Truck, Globe, FileText,
   GraduationCap, Smartphone, ShieldCheck, Search
 } from 'lucide-react';
@@ -322,15 +322,33 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       <WhatsAppButton />
 
       {/* ── CONTINUOUS MARQUEE TICKER TAPE BANNER ──────────────────────── */}
-      <div className="bg-[#0B230F] text-emerald-300 text-xs font-semibold py-2.5 overflow-hidden border-b border-emerald-900/80 shadow-md">
-        <div className="animate-marquee whitespace-nowrap flex items-center gap-12">
+      <div className="w-full bg-[#0B230F] text-emerald-300 text-xs font-semibold py-2.5 border-b border-emerald-900/80 shadow-md" style={{ overflow: 'hidden' }}>
+        <style>{`
+          @keyframes ticker {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+          }
+          .ticker-tape {
+            display: flex;
+            width: 200%;
+            gap: 3rem;
+            white-space: nowrap;
+            animation: ticker 60s linear infinite;
+            will-change: transform;
+          }
+          .ticker-tape:hover {
+            animation-play-state: paused;
+          }
+        `}</style>
+        <div className="ticker-tape">
           {/* The second copy is purely for the seamless loop, so it is hidden
               from assistive tech rather than read out twice. */}
           {TICKER_ITEMS.concat(TICKER_ITEMS).map((item, idx) => (
             <span
               key={idx}
               aria-hidden={idx >= TICKER_ITEMS.length ? 'true' : undefined}
-              className="flex items-center gap-2.5 shrink-0 text-emerald-100 font-medium"
+              className="flex items-center gap-2.5 text-emerald-100 font-medium"
+              style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
             >
               {/* The icon already marks each item; the extra amber dot that sat
                   here was pure decoration. */}
@@ -369,13 +387,6 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              <motion.div variants={staggerItem}>
-                <div className="glass-dark inline-flex items-center gap-2 text-emerald-200 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5">
-                  <Award size={14} className="text-amber-300" aria-hidden="true" />
-                  Official Master Rate Cards, July 2026
-                </div>
-              </motion.div>
-
               <motion.h1 
                 variants={staggerItem}
                 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.05] tracking-tight mb-5 text-white"
@@ -403,16 +414,17 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </label>
                 <form
                   onSubmit={handleTrack}
-                  className="glass-dark flex items-center rounded-2xl p-2 max-w-lg transition-all"
+                  className="flex items-center rounded-2xl p-2 max-w-lg transition-all border-2 border-emerald-400/40 bg-white/10 backdrop-blur-xl focus-within:border-emerald-400/70 focus-within:bg-white/14"
+                  style={{ boxShadow: '0 4px 24px -4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.15)' }}
                 >
-                  <Search className="text-emerald-200 ml-3 mr-2 shrink-0" size={20} aria-hidden="true" />
+                  <Search className="text-emerald-300 ml-3 mr-2 shrink-0" size={22} aria-hidden="true" />
                   <input
                     id="hero-track"
                     type="text"
                     value={trackQuery}
                     onChange={e => { setTrackQuery(e.target.value); setTrackResult(null); setTrackError(''); }}
                     placeholder="Enter tracking or AWB number"
-                    className="bg-transparent text-white placeholder-emerald-100/70 font-medium text-base w-full focus:outline-none px-2 py-1"
+                    className="bg-transparent text-white placeholder-emerald-100/60 font-semibold text-base w-full focus:outline-none px-2 py-1.5"
                     required
                   />
                   <button
@@ -583,7 +595,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              <div className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
+              <div id="rate-calculator" className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
                 
                 <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
                   <div className="flex items-center gap-2.5">
@@ -755,8 +767,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   </span>
                 )}
               </div>
-              <button 
-                onClick={() => setResult(null)} 
+              <button
+                onClick={() => {
+                  setResult(null);
+                  setTimeout(() => {
+                    document.getElementById('rate-calculator')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }, 50);
+                }}
                 className="text-xs font-semibold text-brand hover:underline flex items-center gap-1"
               >
                 <RefreshCw size={12} /> Modify Search
@@ -839,11 +856,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       )}
 
       {/* ── INTERACTIVE LOGISTICS OPERATIONS CAROUSEL SECTION ──────────── */}
-      <section className="py-20 sm:py-24">
+      <section className="py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <motion.div 
-            className="text-center max-w-3xl mx-auto mb-10"
+
+          <motion.div
+            className="text-center max-w-3xl mx-auto mb-7"
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
@@ -942,20 +959,20 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── LOGISTICS SERVICES GRID WITH REAL UN SPLASH IMAGERY ──────────── */}
-      <section className="py-20 sm:py-28">
+      <section className="py-10 sm:py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <motion.div 
-            className="text-center max-w-2xl mx-auto mb-14"
+
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-8"
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink tracking-tight mb-3 leading-tight">
+            <h2 className="text-2xl sm:text-3xl lg:text-[2rem] font-bold text-ink tracking-tight mb-2 leading-tight">
               Tailored for Students, Families &amp; Exporters
             </h2>
-            <p className="text-ink-soft text-base leading-relaxed">
+            <p className="text-ink-soft text-sm leading-relaxed">
               Whether sending university transcripts to the US or homemade snacks to the Gulf, we deliver with speed and care.
             </p>
           </motion.div>
@@ -1022,11 +1039,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── COUNTRY HUBS & CUSTOMS GUIDE SECTION ───────────────────── */}
-      <section className="py-20 sm:py-24">
+      <section className="py-10 sm:py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <motion.div 
-            className="text-center max-w-2xl mx-auto mb-14"
+
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-8"
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
@@ -1131,10 +1148,10 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── CUSTOMER REVIEWS ────────────────────────────────────────── */}
-      <section className="py-20 sm:py-24">
+      <section className="py-10 sm:py-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          
-          <div className="text-center mb-12">
+
+          <div className="text-center mb-8">
             <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-ink mb-3 tracking-tight">
               Trusted by 50,000+ Shippers
             </h2>
@@ -1168,10 +1185,10 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── FAQ ACCORDION ───────────────────────────────────────────── */}
-      <section className="py-20 sm:py-28">
+      <section className="py-10 sm:py-14">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
-          
-          <div className="text-center mb-10">
+
+          <div className="text-center mb-8">
             <h2 className="text-3xl sm:text-4xl font-bold text-ink mb-2 tracking-tight">
               Frequently Asked Questions
             </h2>
