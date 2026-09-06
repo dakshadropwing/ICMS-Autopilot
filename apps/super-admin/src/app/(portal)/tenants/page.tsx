@@ -448,7 +448,7 @@ export default function TenantsPage() {
 
                 <div>
                   <label className={labelCls} style={{ color: 'var(--text-2)' }}>Module Entitlements</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                  <div className="rg-3" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                     {[
                       { key: 'crm',        label: 'CRM & Sales' },
                       { key: 'operations', label: 'Operations' },

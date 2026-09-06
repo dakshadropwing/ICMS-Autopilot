@@ -55,19 +55,19 @@ export default function Footer() {
                 {contactEmail && (
                   <a
                     href={`mailto:${contactEmail}`}
-                    className="flex items-center gap-2 transition-colors hover:text-white"
+                    className="flex min-w-0 items-center gap-2 transition-colors hover:text-white"
                   >
-                    <Mail size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {contactEmail}
+                    <Mail size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-all">{contactEmail}</span>
                   </a>
                 )}
                 {contactPhone && (
                   <a
                     href={`tel:${contactPhone.replace(/\s+/g, '')}`}
-                    className="flex items-center gap-2 transition-colors hover:text-white"
+                    className="flex min-w-0 items-center gap-2 transition-colors hover:text-white"
                   >
-                    <Phone size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {contactPhone}
+                    <Phone size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-all">{contactPhone}</span>
                   </a>
                 )}
               </div>

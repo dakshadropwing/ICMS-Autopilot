@@ -171,27 +171,28 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
       <div className="bg-[#F8FAFC] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 bg-white border-b border-gray-100 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 shrink-0 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100">
               <PackageCheck size={20} />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-base font-bold text-gray-900 leading-tight">Pickup Verification Flow</h3>
-              <p className="text-xs text-gray-500 font-medium">
+              <p className="text-xs text-gray-500 font-medium truncate">
                 {job.booking_number} · {job.contact_name}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors"
+            aria-label="Close"
+            className="w-10 h-10 shrink-0 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Scrollable Flow Body */}
-        <div className="px-5 py-5 space-y-4 overflow-y-auto">
+        <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* STEP 1: Assignment Banner */}
           <div className="p-3.5 bg-white rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
             <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-700">

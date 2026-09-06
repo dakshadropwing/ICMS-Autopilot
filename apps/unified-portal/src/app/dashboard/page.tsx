@@ -442,7 +442,7 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
         />
 
         <motion.div
-          className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden"
+          className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-3xl shadow-2xl"
           initial={{ opacity: 0, y: 40, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -492,7 +492,7 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
 
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center text-white transition-colors"
+            className="absolute top-3 right-3 w-10 h-10 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center text-white transition-colors"
             aria-label="Close"
           >
             <X size={14} strokeWidth={2.5} />
@@ -763,17 +763,17 @@ function KYCSection() {
           <div className="divide-y divide-gray-100">
             {docs.map(d => (
               <div key={d.id} className="py-3 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <FileUp size={18} className="text-brand" />
-                  <div>
+                <div className="flex min-w-0 items-center gap-3">
+                  <FileUp size={18} className="text-brand shrink-0" />
+                  <div className="min-w-0">
                     <p className="text-sm font-bold text-ink capitalize">{d.doc_type.replace('_', ' ')}</p>
-                    <p className="text-xs text-ink-muted flex items-center gap-2">
-                      <span>{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
+                    <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2">
+                      <span className="min-w-0 break-all">{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
                       {d.file_url && (
                         <button
                           type="button"
                           onClick={() => openDocInNewTab(d.file_url, d.file_name || 'KYC_Doc')}
-                          className="text-brand font-bold hover:underline"
+                          className="shrink-0 text-brand font-bold hover:underline"
                         >
                           View File ↗
                         </button>
@@ -781,7 +781,7 @@ function KYCSection() {
                     </p>
                   </div>
                 </div>
-                <span className={`text-xs font-bold px-3 py-1 rounded-full ${
+                <span className={`shrink-0 text-xs font-bold px-3 py-1 rounded-full ${
                   d.status === 'approved' ? 'bg-brand-light text-brand' :
                   d.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700'
                 }`}>
@@ -795,10 +795,11 @@ function KYCSection() {
 
       {showUploadModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl relative">
             <button
               onClick={() => setShowUploadModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+              aria-label="Close"
+              className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-gray-400 hover:text-gray-600"
             >
               <X size={18} />
             </button>
@@ -1029,7 +1030,8 @@ function AddressesSection() {
           <div className="bg-white rounded-3xl p-6 w-full max-w-lg shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setShowAddModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+              aria-label="Close"
+              className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-gray-400 hover:text-gray-600"
             >
               <X size={18} />
             </button>
@@ -1537,7 +1539,8 @@ export default function DashboardPage() {
                       {searchQuery && (
                         <button
                           onClick={() => setSearchQuery('')}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                          aria-label="Clear search"
+                          className="absolute right-0.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-gray-400 hover:text-gray-600"
                         >
                           <X size={14} />
                         </button>

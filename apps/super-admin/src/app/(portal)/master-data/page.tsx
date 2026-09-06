@@ -137,7 +137,7 @@ export default function MasterDataPage() {
       {/* Add Modal */}
       {showAddModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl">
+          <div className="panel p-6 w-full max-w-md shadow-xl" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 20 }}>
               <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>Add Master Data Entry</h3>
               <button onClick={() => setShowAddModal(false)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>

@@ -293,8 +293,8 @@ class OperatorUpdateIn(BaseModel):
 def internal_list_operators(db: Session = Depends(get_db)):
     ops = db.query(User).filter(User.role == "superadmin").order_by(User.created_at.desc()).all()
     return [
-        {"id": u.id, "email": u.email, "full_name": u.full_name, "is_active": u.is_active,
-         "created_at": u.created_at}
+        {"id": u.id, "email": u.email, "full_name": u.full_name, "role": u.role,
+         "is_active": u.is_active, "created_at": u.created_at}
         for u in ops
     ]
 

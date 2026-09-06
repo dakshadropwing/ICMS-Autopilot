@@ -160,7 +160,7 @@ export default function IntegrationsPage() {
               <button onClick={() => setSelectedInt(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
             <form onSubmit={handleSave} className="space-y-4">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Status</label>
                   <select className={inp} value={form.is_enabled ? 'true' : 'false'} onChange={e => setForm(p => ({ ...p, is_enabled: e.target.value === 'true' }))}>
@@ -184,7 +184,7 @@ export default function IntegrationsPage() {
                 <label className={lbl} style={{ color: 'var(--text-2)' }}>API Secret / Password</label>
                 <input className={inp} type="password" maxLength={256} placeholder="Enter API Secret" value={form.api_secret} onChange={e => setForm(p => ({ ...p, api_secret: e.target.value }))} style={{ fontFamily: 'monospace' }} />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Account Number</label>
                   <input className={inp} type="text" maxLength={256} placeholder="e.g. 51008742" value={form.account_number} onChange={e => setForm(p => ({ ...p, account_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />

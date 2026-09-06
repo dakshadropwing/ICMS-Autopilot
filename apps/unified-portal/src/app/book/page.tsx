@@ -1781,14 +1781,14 @@ function BookContent() {
 
                       {/* Route Review Pill */}
                       <div className="bg-[#F9FBF9] border border-gray-200 rounded-2xl p-5 space-y-3">
-                        <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                          <div>
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gray-100 pb-3">
+                          <div className="min-w-0">
                             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Shipment Lane</span>
-                            <span className="text-sm font-extrabold text-ink">
+                            <span className="text-sm font-extrabold text-ink break-words">
                               {sender.city}, India ➔ {receiver.city}, {destinationCountry} ({receiver.postal_code || destinationPostal})
                             </span>
                           </div>
-                          <div className="text-right">
+                          <div className="shrink-0 text-right">
                             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Carrier Tier</span>
                             <span className="text-sm font-extrabold text-emerald-700">{selectedCourier}</span>
                           </div>
@@ -1851,8 +1851,9 @@ function BookContent() {
                             type="button"
                             onClick={fetchKyc}
                             disabled={loadingKyc}
-                            className="text-xs font-bold text-gray-600 hover:text-brand flex items-center gap-1 shrink-0 p-1.5 rounded-lg border border-gray-200 bg-white"
+                            className="text-xs font-bold text-gray-600 hover:text-brand flex h-10 w-10 items-center justify-center shrink-0 rounded-lg border border-gray-200 bg-white"
                             title="Refresh KYC Status"
+                            aria-label="Refresh KYC status"
                           >
                             <RefreshCw size={13} className={loadingKyc ? 'animate-spin' : ''} />
                           </button>
@@ -1905,8 +1906,8 @@ function BookContent() {
                                 </div>
                               )}
 
-                              <div className="flex items-center justify-between pt-1">
-                                <span className="text-[11px] text-gray-500 font-medium">
+                              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1">
+                                <span className="min-w-0 text-[11px] text-gray-500 font-medium">
                                   Need help? <Link href="/kyc" target="_blank" className="font-bold underline text-brand">Visit KYC Dashboard</Link>
                                 </span>
                                 <button

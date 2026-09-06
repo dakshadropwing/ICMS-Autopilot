@@ -157,10 +157,10 @@ export default function ProfilePage() {
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center text-3xl font-bold flex-shrink-0">
             {(profile?.full_name ?? profile?.email ?? 'U')[0].toUpperCase()}
           </div>
-          <div>
-            <h1 className="text-xl font-bold">{profile?.full_name ?? 'Your Account'}</h1>
-            <p className="text-white/70 text-sm">{profile?.email}</p>
-            <div className="flex items-center space-x-3 mt-2">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold break-words">{profile?.full_name ?? 'Your Account'}</h1>
+            <p className="text-white/70 text-sm break-all">{profile?.email}</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
               <span className="text-xs bg-white/20 rounded-full px-3 py-0.5 capitalize font-medium">
                 {profile?.role?.replace(/_/g, ' ')}
               </span>
@@ -178,10 +178,10 @@ export default function ProfilePage() {
           <form onSubmit={handleProfileSave} className="space-y-4">
             <div>
               <p className="block text-sm font-medium text-ink mb-1.5">Email address</p>
-              <div className="flex items-center border border-[#E5E8E5] rounded-xl px-4 py-3 bg-[#F8FAF8]">
+              <div className="flex flex-wrap items-center gap-y-1 border border-[#E5E8E5] rounded-xl px-4 py-3 bg-[#F8FAF8]">
                 <Mail size={16} className="text-gray-400 mr-3 flex-shrink-0" />
-                <span className="text-sm text-ink-soft">{profile?.email}</span>
-                <span className="ml-auto text-xs text-gray-400 bg-gray-200 rounded-full px-2 py-0.5">Cannot change</span>
+                <span className="min-w-0 break-all text-sm text-ink-soft">{profile?.email}</span>
+                <span className="ml-auto shrink-0 text-xs text-gray-400 bg-gray-200 rounded-full px-2 py-0.5">Cannot change</span>
               </div>
             </div>
             <div>
@@ -250,7 +250,7 @@ export default function ProfilePage() {
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Current password"
                   className="flex-1 text-sm bg-transparent focus:outline-none text-ink" />
-                <button type="button" onClick={() => setShowCurrent(!showCurrent)} aria-label={showCurrent ? 'Hide current password' : 'Show current password'} aria-pressed={showCurrent} className="text-gray-400 hover:text-gray-600">
+                <button type="button" onClick={() => setShowCurrent(!showCurrent)} aria-label={showCurrent ? 'Hide current password' : 'Show current password'} aria-pressed={showCurrent} className="-my-3 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-gray-400 hover:text-gray-600">
                   {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
@@ -263,7 +263,7 @@ export default function ProfilePage() {
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min 6 characters"
                   className="flex-1 text-sm bg-transparent focus:outline-none text-ink" />
-                <button type="button" onClick={() => setShowNew(!showNew)} aria-label={showNew ? 'Hide new password' : 'Show new password'} aria-pressed={showNew} className="text-gray-400 hover:text-gray-600">
+                <button type="button" onClick={() => setShowNew(!showNew)} aria-label={showNew ? 'Hide new password' : 'Show new password'} aria-pressed={showNew} className="-my-3 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-gray-400 hover:text-gray-600">
                   {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>

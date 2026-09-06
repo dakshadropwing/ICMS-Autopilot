@@ -75,19 +75,41 @@ function SignaturePad({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ratio = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * ratio;
-    canvas.height = rect.height * ratio;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.scale(ratio, ratio);
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#171A17';
-    }
-  }, []);
+
+    // Re-measured on resize/rotation as well as mount: the CSS width is fluid,
+    // so a backing store sized once would put strokes under the wrong finger
+    // after a rotation.
+    const size = () => {
+      const ratio = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.round(rect.width * ratio);
+      const height = Math.round(rect.height * ratio);
+      if (!width || !height) return;
+      if (canvas.width === width && canvas.height === height) return;
+      const hadStroke = dirty.current;
+      canvas.width = width;
+      canvas.height = height;
+      // Resizing a canvas wipes it, so keep the reported value in step with
+      // what the rider can actually see.
+      if (hadStroke) {
+        dirty.current = false;
+        onChange(null);
+      }
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.scale(ratio, ratio);
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#171A17';
+      }
+    };
+
+    size();
+    const observer = new ResizeObserver(size);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [onChange]);
 
   const pointFrom = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -141,7 +163,7 @@ function SignaturePad({
         <button
           type="button"
           onClick={clear}
-          className="text-[11px] font-bold text-gray-500 hover:text-red-600 flex items-center gap-1 transition-colors"
+          className="min-h-10 -my-2 px-2 text-[11px] font-bold text-gray-500 hover:text-red-600 flex items-center gap-1 transition-colors"
         >
           <Eraser size={12} /> Clear
         </button>
@@ -270,7 +292,7 @@ export default function PodSheet({
         </div>
 
         {/* Body */}
-        <div className="px-5 py-5 space-y-4 overflow-y-auto">
+        <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* GPS strip */}
           <div
             className={`flex items-start gap-2.5 px-3.5 py-3 rounded-2xl border text-xs font-semibold ${
@@ -303,7 +325,7 @@ export default function PodSheet({
               {gps.kind !== 'ok' && gps.kind !== 'locating' && (
                 <button
                   onClick={locate}
-                  className="ml-1 underline font-bold hover:no-underline"
+                  className="ml-1 inline-flex min-h-10 items-center px-1 underline font-bold hover:no-underline"
                 >
                   Retry
                 </button>
@@ -371,7 +393,7 @@ export default function PodSheet({
                 />
                 <button
                   onClick={() => setPhoto(null)}
-                  className="absolute top-2 right-2 p-1.5 bg-black/60 text-white rounded-full hover:bg-black/80 transition-colors"
+                  className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center bg-black/60 text-white rounded-full hover:bg-black/80 transition-colors"
                   aria-label="Remove photo"
                 >
                   <X size={14} />

@@ -274,9 +274,9 @@ function TrackContent() {
               <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#2C6E35] to-[#84E184]" />
               
               <div className="flex items-start justify-between flex-wrap gap-4 mb-8 border-b border-gray-100 pb-6">
-                <div>
+                <div className="min-w-0">
                   <p className="text-[11px] font-semibold text-[#565C56] uppercase tracking-[0.2em] mb-1.5">Booking Number</p>
-                  <p className="font-mono font-bold text-[#171A17] text-3xl tracking-tight">{result.booking_number}</p>
+                  <p className="font-mono font-bold text-[#171A17] text-2xl sm:text-3xl tracking-tight break-all">{result.booking_number}</p>
                 </div>
                 {statusCfg && (
                   <span className={`px-4 py-1.5 rounded-full text-xs font-semibold ${statusCfg.cls}`}>
@@ -318,18 +318,18 @@ function TrackContent() {
               </div>
 
               {/* Detail fields */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-gray-100 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-gray-100 text-xs [&>*]:min-w-0">
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">Carrier</p>
-                  <p className="font-semibold text-[#171A17]">{result.courier_name ?? 'Direct Express'}</p>
+                  <p className="font-semibold text-[#171A17] break-words">{result.courier_name ?? 'Direct Express'}</p>
                 </div>
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">AWB Tracking Code</p>
-                  <p className="font-mono font-bold text-[#2C6E35]">{result.awb_number || result.booking_number}</p>
+                  <p className="font-mono font-bold text-[#2C6E35] break-all">{result.awb_number || result.booking_number}</p>
                 </div>
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">Destination Country</p>
-                  <p className="font-bold text-[#171A17]">
+                  <p className="font-bold text-[#171A17] break-words">
                     {result.destination_country || result.receiver_country || (result.destination_city ? `${result.destination_city}, International` : 'International Destination')}
                   </p>
                 </div>
@@ -352,13 +352,13 @@ function TrackContent() {
                       <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-bold text-xs">
                         {arr.length - idx}
                       </div>
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
                           <p className="text-xs font-bold text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
                           {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
                         </div>
-                        {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5">📍 Location: {evt.location}</p>}
-                        {evt.description && <p className="text-xs text-[#565C56] font-normal">{evt.description}</p>}
+                        {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5 break-words">📍 Location: {evt.location}</p>}
+                        {evt.description && <p className="text-xs text-[#565C56] font-normal break-words">{evt.description}</p>}
                       </div>
                     </div>
                   ))}

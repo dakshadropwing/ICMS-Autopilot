@@ -64,7 +64,7 @@ export default function DomainsPage() {
               <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-4)' }} />
               <input
                 type="text" value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Search tenant…" className="input"
+                placeholder="Search tenant…" className="input rg-search"
                 style={{ paddingLeft: 32, width: 220 }}
               />
             </div>

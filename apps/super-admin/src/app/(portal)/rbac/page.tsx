@@ -148,7 +148,7 @@ export default function RbacPage() {
       {/* Create modal */}
       {createOpen && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Create Role</h3>
               <button onClick={() => { setCreateOpen(false); setFormError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
@@ -200,7 +200,7 @@ export default function RbacPage() {
       ) : roles.length === 0 ? (
         <div className="panel"><EmptyState icon={ShieldCheck} title="No roles" description="Create the first role above." /></div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 16, alignItems: 'start' }}>
+        <div className="rg-split" style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 16, alignItems: 'start' }}>
           {/* Roles list */}
           <div className="panel overflow-hidden">
             <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Roles</div>

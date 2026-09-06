@@ -73,8 +73,8 @@ function Toast({
         }`}
       >
         <CheckCircle2 size={15} className="mt-0.5 flex-shrink-0" />
-        <span className="flex-1 leading-snug">{message}</span>
-        <button onClick={onClose} className="flex-shrink-0 opacity-70 hover:opacity-100">
+        <span className="min-w-0 flex-1 break-words leading-snug">{message}</span>
+        <button onClick={onClose} aria-label="Dismiss" className="-my-1 flex h-10 w-10 flex-shrink-0 items-center justify-center opacity-70 hover:opacity-100">
           <X size={15} />
         </button>
       </div>

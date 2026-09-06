@@ -56,7 +56,7 @@ export function ConfirmModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
-      <div className="relative panel p-6 w-full max-w-md shadow-xl animate-[slideUp_180ms_ease_both]">
+      <div className="relative panel p-6 w-full max-w-md shadow-xl animate-[slideUp_180ms_ease_both] max-h-[calc(100vh-2rem)] overflow-y-auto">
         <button
           onClick={onCancel}
           className="absolute top-4 right-4 btn btn-ghost btn-sm p-1.5"

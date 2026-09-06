@@ -179,7 +179,7 @@ export default function PaymentPage() {
 
   if (status === 'success') return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
-      <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-12 text-center shadow-2xl max-w-md w-full mx-4">
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-8 sm:p-12 text-center shadow-2xl max-w-md w-full mx-4">
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
           <CheckCircle className="w-10 h-10 text-green-600" />
         </div>
@@ -191,12 +191,12 @@ export default function PaymentPage() {
 
   if (status === 'failed') return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
-      <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-12 text-center shadow-2xl max-w-md w-full mx-4">
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-8 sm:p-12 text-center shadow-2xl max-w-md w-full mx-4">
         <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-6">
           <XCircle className="w-10 h-10 text-red-600" />
         </div>
         <h2 className="text-2xl font-bold text-ink mb-2">Payment Failed</h2>
-        <p className="text-ink-soft mb-6">{errorMsg || 'Something went wrong. Please try again.'}</p>
+        <p className="text-ink-soft mb-6 break-words">{errorMsg || 'Something went wrong. Please try again.'}</p>
         <button
           onClick={() => setStatus('idle')}
           className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl transition"
@@ -272,7 +272,7 @@ export default function PaymentPage() {
             </button>
 
             {/* Trust signals */}
-            <div className="mt-5 flex items-center justify-center gap-6 text-xs text-slate-400">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-400">
               <span className="flex items-center gap-1"><Shield className="w-3.5 h-3.5" /> 256-bit SSL</span>
               <span className="flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> PCI-DSS Compliant</span>
               <span>Razorpay Secured</span>

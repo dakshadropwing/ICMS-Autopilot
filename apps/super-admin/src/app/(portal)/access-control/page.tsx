@@ -71,7 +71,7 @@ export default function AccessControlPage() {
       {/* Invite Modal */}
       {inviteModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Invite Super Admin Operator</h3>
               <button onClick={() => { setInviteModal(false); setInviteResult(null); setError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>

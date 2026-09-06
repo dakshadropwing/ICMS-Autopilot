@@ -77,7 +77,7 @@ function ConfirmationContent() {
           variants={fadeUp}
           initial="hidden"
           animate="show"
-          className="bg-white rounded-2xl shadow-xl border border-gray-100 w-full max-w-lg p-10 text-center"
+          className="bg-white rounded-2xl shadow-xl border border-gray-100 w-full max-w-lg p-6 sm:p-10 text-center"
         >
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle size={44} className="text-brand" />
@@ -90,7 +90,7 @@ function ConfirmationContent() {
           {booking && (
             <div className="bg-green-50 border border-green-200 rounded-xl p-5 mb-6">
               <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Booking Number</div>
-              <div className="text-2xl font-bold font-mono text-brand">{booking}</div>
+              <div className="text-2xl font-bold font-mono text-brand break-all">{booking}</div>
               <div className="text-xs text-ink-soft mt-1">Save this number to track your shipment</div>
             </div>
           )}
@@ -149,7 +149,7 @@ function ConfirmationContent() {
               <MessageCircle size={18} />
               <span>WhatsApp Us</span>
             </a>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Link href="/dashboard" className="flex-1 flex items-center justify-center gap-2 border border-gray-200 text-gray-700 hover:bg-gray-50 px-5 py-3 rounded-xl font-semibold transition-colors text-sm">
                 <span>Dashboard</span>
                 <ArrowRight size={16} />

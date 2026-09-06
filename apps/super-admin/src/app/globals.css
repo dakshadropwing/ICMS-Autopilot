@@ -171,6 +171,41 @@ body {
 .badge-info    { background: var(--info-bg);    color: var(--info-text);    border: 1px solid var(--info-border);    }
 .badge-neutral { background: var(--neutral-bg); color: var(--neutral-text); border: 1px solid var(--neutral-border); }
 
+/* ── Responsive helpers ──────────────────────────────
+   Layout in this app is written with inline styles, so fixed-column grids
+   can't collapse via Tailwind breakpoints. These classes are applied
+   alongside the inline `gridTemplateColumns` and override it below the
+   matching breakpoint. Desktop rendering is unchanged. */
+
+/* Tablet and below */
+@media (max-width: 1023px) {
+  /* Dashboard KPI strip: 6 across -> 3 across */
+  .rg-stats { grid-template-columns: repeat(3, 1fr) !important; }
+  /* Content + rail splits (1fr 300px, 320px 1fr, 260px 1fr) -> stacked */
+  .rg-split { grid-template-columns: 1fr !important; }
+  .rg-split > * { min-width: 0; }
+}
+
+/* Phones */
+@media (max-width: 640px) {
+  .rg-stats { grid-template-columns: repeat(2, 1fr) !important; }
+  .rg-2, .rg-3 { grid-template-columns: 1fr !important; }
+
+  /* Filter/search controls sized in fixed px on desktop go full width */
+  .rg-search { width: 100% !important; min-width: 0 !important; }
+
+  /* Denser table cells so more columns fit before scrolling */
+  .data-table thead th { padding: 8px 10px; }
+  .data-table tbody td { padding: 9px 10px; }
+
+  /* Comfortable tap targets */
+  .btn { padding: 8px 12px; }
+  .btn-sm { padding: 6px 10px; }
+}
+
+/* Any horizontally-scrollable region should scroll smoothly on touch */
+.table-scroll, .panel > div[style*="overflow"] { -webkit-overflow-scrolling: touch; }
+
 /* Skeleton */
 @keyframes shimmer {
   0%   { background-position: -800px 0; }

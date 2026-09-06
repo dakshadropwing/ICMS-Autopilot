@@ -178,7 +178,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
       {/* Extend Modal */}
       {extendModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
               <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>Extend Subscription</h3>
               <button onClick={() => setExtendModal(false)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
@@ -202,7 +202,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
       {/* Change Plan Modal */}
       {planModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
               <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>Change Subscription Plan</h3>
               <button onClick={() => setPlanModal(false)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
@@ -232,7 +232,7 @@ function SubscriptionTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh:
       {/* Cancel Confirm Modal */}
       {cancelConfirm && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ borderColor: 'var(--error-border)' }}>
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ borderColor: 'var(--error-border)', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
               <AlertCircle size={20} style={{ color: 'var(--error-text)', flexShrink: 0, marginTop: 1 }} />
               <div>
@@ -549,7 +549,7 @@ function FeaturesTab({ tenantId }: { tenantId: number }) {
     <div className="space-y-4">
       {editingConfig && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-lg shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-lg shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>Configure: <span style={{ color: 'var(--text-2)' }}>{editingConfig.key.replace(/_/g, ' ')}</span></h3>
               <button onClick={() => setEditingConfig(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
@@ -671,7 +671,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
       {/* Invite Modal */}
       {inviteModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
               <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>Invite Tenant User</h3>
               <button onClick={() => { setInviteModal(false); setInviteResult(null); setError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
@@ -838,7 +838,7 @@ function IntegrationsTab({ tenantId }: { tenantId: number }) {
     <div className="space-y-4">
       {editTarget && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
               <h3 style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)', textTransform: 'capitalize' }}>{editTarget.provider_name || editTarget.provider_code} Override</h3>
               <button onClick={() => { setEditTarget(null); setError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
@@ -1086,7 +1086,7 @@ export default function TenantControlCenterPage() {
       {/* Impersonation Warning Modal */}
       {impersonateConfirm && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ borderColor: 'var(--warning-border)' }}>
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ borderColor: 'var(--warning-border)', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
               <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <ShieldAlert size={20} style={{ color: 'var(--warning-text)' }} />

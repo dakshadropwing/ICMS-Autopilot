@@ -141,9 +141,9 @@ export default function AboutPage() {
               <motion.div
                 key={s.label}
                 variants={staggerItem}
-                className="text-center p-6 rounded-2xl border border-gray-100 bg-[#F9FBF9] hover:border-brand/30 hover:shadow-md transition-all"
+                className="min-w-0 text-center p-4 sm:p-6 rounded-2xl border border-gray-100 bg-[#F9FBF9] hover:border-brand/30 hover:shadow-md transition-all"
               >
-                <p className="text-3xl font-extrabold text-brand tracking-tight mb-1">{s.val}</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-brand tracking-tight mb-1">{s.val}</p>
                 <p className="text-xs font-bold text-ink mb-0.5">{s.label}</p>
                 <p className="text-[11px] text-ink-soft font-medium">{s.detail}</p>
               </motion.div>

@@ -98,6 +98,14 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
 
     ALLOWED_PATH_PREFIXES = (
         "/api/superadmin",
+        # Service-to-service control-plane calls from superadmin-backend.
+        # These MUST stay reachable during maintenance: the call that turns
+        # maintenance back OFF is itself an /internal request, so blocking
+        # them locks the platform into maintenance mode permanently (the
+        # flag is persisted, so a restart no longer clears it either).
+        # Safe to allow: every /internal route is gated by the shared
+        # X-Internal-Secret and is never reachable from a browser.
+        "/internal",
         "/api/health",
         "/docs",
         "/redoc",

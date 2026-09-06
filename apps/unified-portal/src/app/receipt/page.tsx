@@ -140,17 +140,17 @@ function ReceiptContent() {
         className="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden print:shadow-none print:rounded-none print:max-w-full"
       >
         {/* Header */}
-        <div className="bg-brand text-white px-8 py-6">
-          <div className="flex items-start justify-between">
-            <div>
+        <div className="bg-brand text-white px-5 py-6 sm:px-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
               <div className="flex items-center space-x-2 mb-1">
                 <Package size={20} />
                 <span className="font-bold text-lg">UniEx Courier</span>
               </div>
               <div className="text-white/60 text-xs">UniEx International Courier & Freight Services</div>
-              <div className="text-white/60 text-xs mt-0.5">GSTIN: 33AADCU0475Q1ZP | uniexam@gmail.com</div>
+              <div className="text-white/60 text-xs mt-0.5 break-words">GSTIN: 33AADCU0475Q1ZP | uniexam@gmail.com</div>
             </div>
-            <div className="text-right">
+            <div className="min-w-0 text-right">
               <div className="text-xs text-white/60 uppercase tracking-wider mb-1">Tax Invoice</div>
               <div className="font-mono text-sm font-bold">{shipment.booking_number}</div>
               <div className="text-white/60 text-xs mt-1">
@@ -161,18 +161,18 @@ function ReceiptContent() {
         </div>
 
         {/* Status banner */}
-        <div className={`px-8 py-3 text-sm font-semibold flex items-center space-x-2 ${
+        <div className={`px-5 py-3 sm:px-8 text-sm font-semibold flex flex-wrap items-center gap-x-2 gap-y-1 ${
           shipment.status === 'delivered' ? 'bg-green-50 text-green-700' : 'bg-blue-50 text-blue-700'}`}>
-          <CheckCircle size={15} />
+          <CheckCircle size={15} className="shrink-0" />
           <span>Shipment {shipment.status.replace(/_/g, ' ')}</span>
           {shipment.awb_number && (
-            <span className="ml-auto font-mono text-xs">AWB: {shipment.awb_number}</span>
+            <span className="ml-auto min-w-0 break-all font-mono text-xs">AWB: {shipment.awb_number}</span>
           )}
         </div>
 
-        <div className="px-8 py-6 space-y-6">
+        <div className="px-5 py-6 sm:px-8 space-y-6">
           {/* Sender / Receiver */}
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 [&>*]:min-w-0">
             <div>
               <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center space-x-1">
                 <MapPin size={12} /><span>Sender</span>
@@ -204,7 +204,7 @@ function ReceiptContent() {
             <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center space-x-1">
               <Package size={12} /><span>Shipment Details</span>
             </div>
-            <div className="grid grid-cols-3 gap-4 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm [&>*]:min-w-0">
               <div>
                 <div className="text-xs text-gray-400 mb-0.5">Courier</div>
                 <div className="font-medium text-gray-800">{shipment.courier_name ?? '—'}</div>
@@ -285,7 +285,7 @@ function ReceiptContent() {
 
           {/* Booking info */}
           <div className="border-t border-gray-50 pt-5">
-            <div className="grid grid-cols-2 gap-3 text-xs text-ink-soft">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-ink-soft [&>*]:min-w-0">
               <div className="flex items-center space-x-1.5">
                 <Calendar size={12} />
                 <span>Booked: {bookedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
@@ -305,7 +305,7 @@ function ReceiptContent() {
         </div>
 
         {/* Footer */}
-        <div className="bg-gray-50 px-8 py-4 text-center text-xs text-gray-400 border-t border-gray-100">
+        <div className="bg-gray-50 px-5 py-4 sm:px-8 text-center text-xs text-gray-400 border-t border-gray-100">
           <p>Thank you for shipping with UniEx International Courier & Freight Services</p>
           <p className="mt-0.5">+91 96008 79666 · uniexam@gmail.com · www.uniex.in</p>
           <p className="mt-1 text-gray-300">This is a computer-generated invoice and does not require a signature.</p>

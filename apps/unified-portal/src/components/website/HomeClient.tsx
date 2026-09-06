@@ -597,17 +597,17 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             >
               <div id="rate-calculator" className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
                 
-                <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-brand-light flex items-center justify-center text-brand">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-6 pb-3 border-b border-gray-100">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="w-9 h-9 shrink-0 rounded-xl bg-brand-light flex items-center justify-center text-brand">
                       <Calculator size={19} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="text-lg font-bold text-ink tracking-wide">Live Rate Calculator</h2>
                       <p className="text-[11px] text-ink-soft font-medium">Instant quotes derived from official tariffs</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-semibold uppercase tracking-tightst text-brand bg-brand-light px-3 py-1 rounded-full border border-brand/20">
+                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-tightst text-brand bg-brand-light px-3 py-1 rounded-full border border-brand/20">
                     July 2026 Tariffs
                   </span>
                 </div>
@@ -927,10 +927,16 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       <button
                         key={idx}
                         onClick={() => setCurrentSlide(idx)}
-                        className={`h-2 rounded-full transition-all ${
-                          currentSlide === idx ? 'w-8 bg-amber-400' : 'w-2 bg-emerald-800'
-                        }`}
-                      />
+                        aria-label={`Go to slide ${idx + 1}`}
+                        aria-current={currentSlide === idx}
+                        className="-my-4 flex h-10 items-center justify-center"
+                      >
+                        <span
+                          className={`block h-2 rounded-full transition-all ${
+                            currentSlide === idx ? 'w-8 bg-amber-400' : 'w-2 bg-emerald-800'
+                          }`}
+                        />
+                      </button>
                     ))}
                   </div>
 
@@ -1089,15 +1095,15 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 const hub = COUNTRY_HUBS[activeHubIndex];
                 return (
                   <div>
-                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-hairline">
-                      <div className="flex items-center gap-3">
-                        <span className="text-4xl">{hub.flag}</span>
-                        <div>
-                          <h3 className="text-2xl font-bold text-ink tracking-tight">{hub.country} Express Route</h3>
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-6 pb-4 border-b border-hairline">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="text-4xl shrink-0">{hub.flag}</span>
+                        <div className="min-w-0">
+                          <h3 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">{hub.country} Express Route</h3>
                           <p className="text-xs text-ink-soft font-medium">Direct carriers: {hub.carrier}</p>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="shrink-0 text-right">
                         <span className="text-xs text-ink-soft font-medium">Starting Rate</span>
                         <p className="text-2xl font-bold text-brand">{hub.starting}</p>
                       </div>

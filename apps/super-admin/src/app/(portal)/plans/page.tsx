@@ -163,7 +163,7 @@ export default function PlansPage() {
               <button onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFeaturesError(null); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
             <form onSubmit={handleSavePlan} className="space-y-4">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Plan Name *</label>
                   <input className={inp} type="text" required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} />

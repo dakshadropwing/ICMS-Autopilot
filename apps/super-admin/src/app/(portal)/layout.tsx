@@ -439,17 +439,22 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           )}
 
           {/* Main content */}
-          <main style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
-            <div style={{ padding: '28px 32px', maxWidth: 1400, margin: '0 auto' }}>
+          <main style={{ flex: 1, overflowY: 'auto', minWidth: 0, minHeight: 0 }}>
+            <div className="portal-content" style={{ maxWidth: 1400, margin: '0 auto' }}>
               {children}
             </div>
           </main>
         </div>
 
         <style>{`
+          .portal-content { padding: 28px 32px; }
           @media (max-width: 1023px) {
             .desktop-sidebar { display: none !important; }
             .mobile-header { display: flex !important; }
+            .portal-content { padding: 20px 20px; }
+          }
+          @media (max-width: 640px) {
+            .portal-content { padding: 16px 14px; }
           }
         `}</style>
       </div>

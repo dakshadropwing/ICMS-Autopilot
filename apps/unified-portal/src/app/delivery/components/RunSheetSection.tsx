@@ -276,7 +276,7 @@ function JobCard({
         {/* Details toggle */}
         <button
           onClick={() => setOpen((v) => !v)}
-          className="mt-2 w-full flex items-center justify-center gap-1 text-[11px] font-bold text-gray-400 hover:text-gray-700 py-1 transition-colors"
+          className="mt-2 w-full min-h-10 flex items-center justify-center gap-1 text-[11px] font-bold text-gray-400 hover:text-gray-700 py-1 transition-colors"
         >
           Parcel details
           <ChevronDown
@@ -406,7 +406,7 @@ export default function RunSheetSection({
             {query && (
               <button
                 onClick={() => setQuery('')}
-                className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
+                className="min-h-10 px-2 -mr-2 text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
               >
                 Clear <ArrowRight size={11} />
               </button>

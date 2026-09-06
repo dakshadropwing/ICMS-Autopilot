@@ -159,7 +159,7 @@ export default function LiveSupportPage() {
 
       {error && <ErrorState compact message={error} onRetry={loadList} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'stretch', minHeight: 560 }}>
+      <div className="rg-split" style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'stretch', minHeight: 560 }}>
         {/* Conversation list */}
         <div className="panel overflow-hidden" style={{ display: 'flex', flexDirection: 'column', maxHeight: 640 }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>

@@ -15,9 +15,19 @@ import pytest
 
 # Configure the app BEFORE it is imported: settings are read at import time.
 _TMP = tempfile.mkdtemp(prefix="uniex-tests-")
+
+# The suite DROPs and rebuilds the whole public schema (see the `_schema`
+# fixture), so it must never point at a database anyone is developing
+# against. Override with TEST_DATABASE_URL to use a dedicated throwaway DB
+# (and to supply credentials that differ from the default below).
+_TEST_DB_URL = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql://uniex:postgres@localhost:5432/uniex_test",
+)
+
 os.environ.update({
     "ENV": "development",
-    "DATABASE_URL": "postgresql://uniex:postgres@localhost:5432/uniex_test",
+    "DATABASE_URL": _TEST_DB_URL,
     "ALLOW_SQLITE_FALLBACK": "false",
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
     "UPLOAD_DIR": os.path.join(_TMP, "uploads"),

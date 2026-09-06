@@ -85,24 +85,24 @@ export default function NavbarClient() {
 
       {/* Contact strip. Kept dark so the glass navbar below has something with
           real contrast to sit against. */}
-      <div className="border-b border-white/5 bg-[#0F2B13] px-6 py-2.5 text-xs text-emerald-100/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-5">
+      <div className="border-b border-white/5 bg-[#0F2B13] px-4 py-2.5 text-xs text-emerald-100/90 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="flex items-center gap-1.5 opacity-80 transition-opacity hover:opacity-100"
+                className="flex min-w-0 items-center gap-1.5 opacity-80 transition-opacity hover:opacity-100"
               >
-                <Mail size={11} strokeWidth={1.8} aria-hidden="true" />
-                <span>{contactEmail}</span>
+                <Mail size={11} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{contactEmail}</span>
               </a>
             )}
             {contactPhone && (
               <a
                 href={`tel:${contactPhone.replace(/\s+/g, '')}`}
-                className="flex items-center gap-1.5 opacity-80 transition-opacity hover:opacity-100"
+                className="flex shrink-0 items-center gap-1.5 opacity-80 transition-opacity hover:opacity-100"
               >
-                <Phone size={11} strokeWidth={1.8} aria-hidden="true" />
+                <Phone size={11} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
                 <span>{contactPhone}</span>
               </a>
             )}
@@ -235,11 +235,12 @@ export default function NavbarClient() {
             id="mobile-nav"
             className="glass-strong border-x-0 border-b-0 lg:hidden"
           >
-            <div className="mx-auto max-w-7xl space-y-1 px-4 py-3">
+            <div className="mx-auto max-h-[calc(100dvh-8rem)] max-w-7xl space-y-1 overflow-y-auto px-4 py-3">
               {NAV_LINKS.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
+                  onClick={() => setMobileOpen(false)}
                   aria-current={isActive(link.href) ? 'page' : undefined}
                   className={mobileLinkClass(link.href)}
                 >
@@ -247,12 +248,20 @@ export default function NavbarClient() {
                 </Link>
               ))}
               {isLoggedIn && !isAdmin && (
-                <Link href="/dashboard" className={mobileLinkClass('/dashboard')}>
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className={mobileLinkClass('/dashboard')}
+                >
                   Dashboard
                 </Link>
               )}
               {isAdmin && (
-                <Link href="/admin" className={mobileLinkClass('/admin')}>
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className={mobileLinkClass('/admin')}
+                >
                   Admin Panel
                 </Link>
               )}
@@ -293,12 +302,14 @@ export default function NavbarClient() {
                   <div className="flex gap-2 px-3 pb-1">
                     <Link
                       href="/login"
+                      onClick={() => setMobileOpen(false)}
                       className="flex min-h-12 flex-1 items-center justify-center rounded-md bg-brand text-sm font-semibold text-white"
                     >
                       Sign In
                     </Link>
                     <Link
                       href="/register"
+                      onClick={() => setMobileOpen(false)}
                       className="glass glass-interactive flex min-h-12 flex-1 items-center justify-center rounded-md text-sm font-semibold text-ink"
                     >
                       Register

@@ -251,7 +251,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
             )}
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-center">
+          <div className="flex flex-wrap items-center justify-end gap-2 self-end sm:self-center">
             <Link
               href={`/receipt?booking=${encodeURIComponent(shipment.booking_number)}`}
               className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-3 py-2 rounded-xl border border-gray-200 transition-all"
@@ -509,7 +509,8 @@ export default function ShipmentsPage() {
               {query && (
                 <button
                   onClick={() => setQuery('')}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  aria-label="Clear search"
+                  className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-gray-400 hover:text-gray-600"
                 >
                   <X size={15} />
                 </button>

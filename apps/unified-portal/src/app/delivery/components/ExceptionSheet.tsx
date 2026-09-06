@@ -95,7 +95,7 @@ function NdrForm({
 
   return (
     <>
-      <div className="px-5 py-5 space-y-4 overflow-y-auto">
+      <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
         {job.ndr_attempts > 0 && (
           <div className="px-3.5 py-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs font-semibold text-amber-800 flex items-start gap-2">
             <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
@@ -153,8 +153,8 @@ function NdrForm({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="min-w-0">
             <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
               Location
             </label>
@@ -166,7 +166,7 @@ function NdrForm({
             />
           </div>
           {needsDate && (
-            <div>
+            <div className="min-w-0">
               <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
                 Next attempt
               </label>
@@ -272,7 +272,7 @@ function CashForm({
 
   return (
     <>
-      <div className="px-5 py-5 space-y-4 overflow-y-auto">
+      <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
         <div className="px-4 py-4 bg-[#171A17] rounded-2xl text-white">
           <div className="text-[10px] uppercase tracking-widest font-bold text-gray-400">
             Amount to collect
@@ -307,7 +307,7 @@ function CashForm({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
             <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
               Amount collected

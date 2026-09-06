@@ -131,12 +131,15 @@ export default function LiveSupportPage() {
 
   return (
     <div className="space-y-5">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
-        <div>
+      <div
+        className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        style={{ marginBottom: 24 }}
+      >
+        <div className="min-w-0">
           <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-1)' }}>Live Support</h1>
           <p style={{ fontSize: 14, color: 'var(--text-3)', marginTop: 4 }}>Real-time platform support conversations</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="flex flex-wrap items-center gap-2">
           <>
             <div style={{ display: 'flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)' }}>
               {(['inbox', 'all'] as const).map(f => (
@@ -161,9 +164,14 @@ export default function LiveSupportPage() {
 
       {error && <ErrorState compact message={error} onRetry={loadList} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'stretch', minHeight: 560 }}>
+      {/* Single column on phones and small tablets; the desktop two-pane split
+          returns at lg, where 320px + the thread pane actually fits. */}
+      <div
+        className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[320px_minmax(0,1fr)]"
+        style={{ minHeight: 560 }}
+      >
         {/* Conversation list */}
-        <div className="panel overflow-hidden" style={{ display: 'flex', flexDirection: 'column', maxHeight: 640 }}>
+        <div className="panel overflow-hidden min-w-0" style={{ display: 'flex', flexDirection: 'column', maxHeight: 640 }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             {filter === 'inbox' ? 'Awaiting response' : 'All conversations'} · {conversations.length}
           </div>
@@ -212,7 +220,7 @@ export default function LiveSupportPage() {
         </div>
 
         {/* Thread */}
-        <div className="panel overflow-hidden" style={{ display: 'flex', flexDirection: 'column', maxHeight: 640 }}>
+        <div className="panel overflow-hidden min-w-0" style={{ display: 'flex', flexDirection: 'column', maxHeight: 640 }}>
           {!active ? (
             <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center', color: 'var(--text-4)' }}>
@@ -272,9 +280,9 @@ export default function LiveSupportPage() {
                   placeholder="Type a reply…  (Enter to send, Shift+Enter for newline)"
                   rows={2}
                   className="input"
-                  style={{ flex: 1, resize: 'none', fontFamily: 'inherit' }}
+                  style={{ flex: 1, minWidth: 0, resize: 'none', fontFamily: 'inherit' }}
                 />
-                <button onClick={send} disabled={sending || !draft.trim()} className="btn btn-primary" style={{ height: 38 }}>
+                <button onClick={send} aria-label="Send reply" disabled={sending || !draft.trim()} className="btn btn-primary" style={{ height: 40, minWidth: 40 }}>
                   {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                 </button>
               </div>

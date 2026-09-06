@@ -81,7 +81,7 @@ export default function SuperAdminDashboardPage() {
     return (
       <div className="space-y-6">
         <PageHeader title="Platform Dashboard" subtitle="Loading metrics…" />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16 }}>
+        <div className="rg-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16 }}>
           {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       </div>
@@ -226,7 +226,7 @@ export default function SuperAdminDashboardPage() {
       )}
 
       {/* Tenant Usage + Quick Links */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16 }}>
+      <div className="rg-split" style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16 }}>
         <div className="panel overflow-hidden">
           <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
@@ -302,7 +302,7 @@ export default function SuperAdminDashboardPage() {
       {/* AI Reminder Modal */}
       {reminderModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-lg shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-lg shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Send AI Renewal Notice</h3>
               <button onClick={() => setReminderModal(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>

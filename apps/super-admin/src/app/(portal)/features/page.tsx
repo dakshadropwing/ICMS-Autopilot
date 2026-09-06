@@ -342,7 +342,7 @@ export default function FeaturesPage() {
       {/* JSON Config Modal */}
       {configModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-xl shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-xl shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 4 }}>
               <div>
                 <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)' }}>Custom JSON Configuration</h3>
