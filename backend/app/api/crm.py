@@ -18,7 +18,13 @@ from app.schemas.crm import (
 )
 from app.services import crm_service
 
-router = APIRouter(prefix="/crm", tags=["CRM"])
+router = APIRouter(
+    prefix="/crm", tags=["CRM"],
+    # Server-side enforcement of the "crm" tenant feature flag -- previously
+    # imported here but never actually applied, so a tenant with "crm"
+    # disabled in Super Admin had no enforcement at all (frontend-only).
+    dependencies=[Depends(require_tenant_feature("crm"))],
+)
 
 
 # --- Dashboard ---

@@ -44,6 +44,11 @@ from app.models.tenant import (
     Tenant, Plan, TenantSubscription, TenantFeature, GlobalIntegration, GlobalMasterData,
 )
 from app.models.audit_log import AuditLog
+from app.models.provisioning import (
+    TenantProvisioningEvent,
+    STEP_CREATED, STEP_SUBSCRIPTION_CREATED, STEP_FEATURES_CONFIGURED,
+    STEP_ADMIN_USER_CREATED, STEP_READY,
+)
 from app.schemas.superadmin import (
     TenantCreate, TenantUpdate, TenantStatusUpdate,
     PlanCreate, PlanUpdate, FeatureFlagUpdate,
@@ -193,9 +198,14 @@ def get_superadmin_dashboard(db: Session) -> SuperAdminDashboardStats:
     total_users = global_stats.get("total_users", 0)
     total_customers = global_stats.get("total_customers", 0)
     total_shipments = global_stats.get("total_shipments", 0)
-    today_shipments = 0
-    monthly_shipments = 0
-    platform_rev = 0.0
+    today_shipments = global_stats.get("today_shipments", 0)
+    monthly_shipments = global_stats.get("monthly_shipments", 0)
+
+    # Platform (SaaS subscription) revenue — deliberately NOT shipment
+    # GMV/COD/wallet data, which lives in the monolith and is reported
+    # separately. Mirrors the active-subscription sum in get_billing_summary().
+    active_subs = db.query(TenantSubscription).filter(TenantSubscription.status == "active").all()
+    platform_rev = sum(sub.amount * sub.duration_months for sub in active_subs)
 
     active_integrations = db.query(func.count(GlobalIntegration.id)).filter(GlobalIntegration.is_enabled == True).scalar() or 0
 
@@ -305,6 +315,8 @@ def _tenant_to_dict(
         "gst_number": t.gst_number,
         "status": t.status,
         "is_active": t.is_active,
+        "provisioning_status": t.provisioning_status,
+        "provisioning_error": t.provisioning_error,
         "plan_id": t.plan_id,
         "plan_name": t.plan.name if t.plan else "None",
         "created_at": t.created_at,
@@ -341,6 +353,118 @@ def get_tenant(tenant_id: int, db: Session) -> Dict[str, Any]:
     return _tenant_to_dict(t, db, stats=stats_map.get(str(t.id)))
 
 
+# All feature keys a tenant can have configured. `initial_features` (or the
+# default subset below) decides which ones start enabled.
+_ALL_FEATURE_KEYS = [
+    "crm", "operations", "tracking", "invoices", "reports",
+    "ai_agent", "custom_branding", "whatsapp_api", "developer_webhooks",
+]
+_DEFAULT_ENABLED_FEATURES = ["crm", "operations", "tracking", "invoices", "reports"]
+
+
+def _log_provisioning_event(db: Session, tenant_id: int, step: str, outcome: str,
+                             message: Optional[str] = None) -> None:
+    db.add(TenantProvisioningEvent(tenant_id=tenant_id, step=step, outcome=outcome,
+                                    message=message[:2000] if message else None))
+
+
+def _advance_tenant_provisioning(
+    db: Session, tenant: Tenant, *,
+    duration_months: int, sub_amount: float, plan_id_for_sub: int,
+    now: datetime.datetime, ends_at: datetime.datetime,
+    features_to_enable: List[str], target_status: str,
+) -> None:
+    """Resume tenant provisioning from `tenant.provisioning_status` onward.
+
+    Idempotent and resumable: each step checks whether its work already
+    exists (from a prior, partially-successful attempt) before doing it, so
+    calling this again after a failure only completes the steps that didn't
+    finish last time -- it never recreates a subscription/feature-set/admin
+    user that a previous run already created.
+    """
+    try:
+        if tenant.provisioning_status == STEP_CREATED:
+            _log_provisioning_event(db, tenant.id, STEP_SUBSCRIPTION_CREATED, "started")
+            existing_sub = db.query(TenantSubscription).filter(
+                TenantSubscription.tenant_id == tenant.id
+            ).first()
+            if not existing_sub:
+                db.add(TenantSubscription(
+                    tenant_id=tenant.id,
+                    plan_id=plan_id_for_sub,
+                    status="active",
+                    billing_cycle=f"{duration_months}_months" if duration_months > 1 else "monthly",
+                    duration_months=duration_months,
+                    amount=sub_amount,
+                    currency="INR",
+                    start_date=now,
+                    renewal_date=ends_at,
+                ))
+            tenant.provisioning_status = STEP_SUBSCRIPTION_CREATED
+            db.commit()
+            _log_provisioning_event(db, tenant.id, STEP_SUBSCRIPTION_CREATED, "succeeded")
+            db.commit()
+
+        if tenant.provisioning_status == STEP_SUBSCRIPTION_CREATED:
+            _log_provisioning_event(db, tenant.id, STEP_FEATURES_CONFIGURED, "started")
+            existing_features = db.query(TenantFeature).filter(
+                TenantFeature.tenant_id == tenant.id
+            ).count()
+            if not existing_features:
+                for fkey in _ALL_FEATURE_KEYS:
+                    db.add(TenantFeature(
+                        tenant_id=tenant.id, feature_key=fkey,
+                        is_enabled=(fkey in features_to_enable), config="{}",
+                    ))
+            tenant.provisioning_status = STEP_FEATURES_CONFIGURED
+            db.commit()
+            _log_provisioning_event(db, tenant.id, STEP_FEATURES_CONFIGURED, "succeeded")
+            db.commit()
+
+        if tenant.provisioning_status == STEP_FEATURES_CONFIGURED:
+            _log_provisioning_event(db, tenant.id, STEP_ADMIN_USER_CREATED, "started")
+            # The primary tenant-admin User account is NOT created locally --
+            # User lives in the monolith's database. Check first so a retry
+            # never re-invites a user a prior attempt already created.
+            existing_users = monolith_client.list_tenant_users(tenant.id) or []
+            if not existing_users:
+                monolith_client.invite_tenant_user(tenant.id, {
+                    "email": tenant.pending_admin_email,
+                    "full_name": tenant.pending_admin_name,
+                    "role": "admin",
+                    "phone": tenant.pending_admin_phone,
+                    # No password on a retry -- the monolith generates one
+                    # and the admin resets it; we never persist a plaintext
+                    # password past the original request.
+                    "password": None,
+                })
+            tenant.provisioning_status = STEP_ADMIN_USER_CREATED
+            tenant.pending_admin_name = None
+            tenant.pending_admin_email = None
+            tenant.pending_admin_phone = None
+            db.commit()
+            _log_provisioning_event(db, tenant.id, STEP_ADMIN_USER_CREATED, "succeeded")
+            db.commit()
+
+        if tenant.provisioning_status == STEP_ADMIN_USER_CREATED:
+            tenant.status = target_status
+            tenant.is_active = True
+            tenant.provisioning_status = STEP_READY
+            tenant.provisioning_error = None
+            db.commit()
+            _log_provisioning_event(db, tenant.id, STEP_READY, "succeeded")
+            db.commit()
+
+    except Exception as exc:
+        db.rollback()
+        failing_step = tenant.provisioning_status or STEP_CREATED
+        tenant.provisioning_error = str(exc)[:2000]
+        db.commit()
+        _log_provisioning_event(db, tenant.id, failing_step, "failed", message=str(exc))
+        db.commit()
+        raise
+
+
 def create_tenant(tenant_in: TenantCreate, admin_claims: dict, db: Session) -> Tenant:
     existing_slug = db.query(Tenant).filter(Tenant.slug == tenant_in.slug).first()
     if existing_slug:
@@ -355,7 +479,11 @@ def create_tenant(tenant_in: TenantCreate, admin_claims: dict, db: Session) -> T
         plan = db.query(Plan).filter(Plan.id == tenant_in.plan_id).first()
 
     sub_amount = (tenant_in.custom_monthly_price or (plan.price_monthly if plan else 0.0)) * duration_months
+    features_to_enable = tenant_in.initial_features or _DEFAULT_ENABLED_FEATURES
 
+    # Step CREATED: the tenant starts "pending" (not "active") until every
+    # provisioning step below succeeds -- a half-provisioned tenant must
+    # never look indistinguishable from a fully-ready one.
     tenant = Tenant(
         company_name=tenant_in.company_name,
         slug=tenant_in.slug,
@@ -368,51 +496,34 @@ def create_tenant(tenant_in: TenantCreate, admin_claims: dict, db: Session) -> T
         country=tenant_in.country or "India",
         gst_number=tenant_in.gst_number,
         plan_id=tenant_in.plan_id,
-        status="active",
+        status="pending",
         activation_date=now,
         subscription_ends_at=ends_at,
         last_payment_date=now,
         grace_period_days=3,
-        is_active=True,
+        is_active=False,
+        provisioning_status=STEP_CREATED,
+        pending_admin_name=tenant_in.admin_name,
+        pending_admin_email=tenant_in.admin_email,
+        pending_admin_phone=tenant_in.admin_phone,
     )
     db.add(tenant)
     db.commit()
     db.refresh(tenant)
-
-    subscription = TenantSubscription(
-        tenant_id=tenant.id,
-        plan_id=tenant_in.plan_id or (plan.id if plan else 1),
-        status="active",
-        billing_cycle=f"{duration_months}_months" if duration_months > 1 else "monthly",
-        duration_months=duration_months,
-        amount=sub_amount,
-        currency="INR",
-        start_date=now,
-        renewal_date=ends_at,
-    )
-    db.add(subscription)
-
-    # Enable requested or default feature flags (local table)
-    features_to_enable = tenant_in.initial_features or ["crm", "operations", "tracking", "invoices", "reports"]
-    for fkey in ["crm", "operations", "tracking", "invoices", "reports", "ai_agent", "custom_branding", "whatsapp_api", "developer_webhooks"]:
-        is_on = fkey in features_to_enable
-        db.add(TenantFeature(tenant_id=tenant.id, feature_key=fkey, is_enabled=is_on, config="{}"))
-
+    _log_provisioning_event(db, tenant.id, STEP_CREATED, "succeeded")
     db.commit()
 
-    # The primary tenant-admin User account is NOT created locally -- User
-    # lives in the monolith's database. Ask the monolith to create it via
-    # the same internal endpoint used by invite_tenant_user(). If this call
-    # fails, the tenant row exists but has no admin user yet; the exception
-    # propagates as a 502 so the caller (and operator) knows to retry rather
-    # than silently leaving a half-provisioned tenant.
-    monolith_client.invite_tenant_user(tenant.id, {
-        "email": tenant_in.admin_email,
-        "full_name": tenant_in.admin_name,
-        "role": "admin",
-        "phone": tenant_in.admin_phone,
-        "password": tenant_in.admin_password,
-    })
+    # If this raises, the tenant row is left at whatever provisioning_status
+    # it reached -- see retry_tenant_provisioning() to resume rather than
+    # silently leaving (or worse, recreating) a half-provisioned tenant.
+    _advance_tenant_provisioning(
+        db, tenant,
+        duration_months=duration_months, sub_amount=sub_amount,
+        plan_id_for_sub=tenant_in.plan_id or (plan.id if plan else 1),
+        now=now, ends_at=ends_at,
+        features_to_enable=features_to_enable,
+        target_status="active",
+    )
 
     _log_audit(
         db, action="TENANT_PROVISIONED", actor=admin_claims, tenant_id=tenant.id,
@@ -428,6 +539,75 @@ def create_tenant(tenant_in: TenantCreate, admin_claims: dict, db: Session) -> T
 
     _notify_monolith_tenant_sync(tenant)
     return tenant
+
+
+def retry_tenant_provisioning(tenant_id: int, admin_claims: dict, db: Session) -> Tenant:
+    """Resume a tenant stuck mid-provisioning (provisioning_status != 'ready')
+    from wherever it left off. Safe to call repeatedly -- each underlying
+    step is idempotent (see _advance_tenant_provisioning)."""
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    if tenant.provisioning_status == STEP_READY:
+        raise HTTPException(status_code=400, detail="Tenant is already fully provisioned")
+
+    # If provisioning failed before the subscription step ever ran, there's
+    # no persisted record of the originally-requested duration/price -- fall
+    # back to a 1-month/₹0 subscription that an operator can correct via the
+    # subscription-update endpoint. This only affects the narrow window
+    # where the very first step (subscription creation) itself failed.
+    subscription = db.query(TenantSubscription).filter(TenantSubscription.tenant_id == tenant.id).first()
+    duration_months = subscription.duration_months if subscription else 1
+    sub_amount = subscription.amount if subscription else 0.0
+    plan_id_for_sub = (subscription.plan_id if subscription else tenant.plan_id) or 1
+    now = datetime.datetime.utcnow()
+    ends_at = tenant.subscription_ends_at or (now + datetime.timedelta(days=int(duration_months * 30.5)))
+
+    existing_features = {
+        f.feature_key for f in db.query(TenantFeature).filter(
+            TenantFeature.tenant_id == tenant.id, TenantFeature.is_enabled == True,
+        ).all()
+    }
+    features_to_enable = list(existing_features) or _DEFAULT_ENABLED_FEATURES
+
+    _advance_tenant_provisioning(
+        db, tenant,
+        duration_months=duration_months, sub_amount=sub_amount, plan_id_for_sub=plan_id_for_sub,
+        now=now, ends_at=ends_at,
+        features_to_enable=features_to_enable,
+        target_status="active",
+    )
+
+    _log_audit(
+        db, action="TENANT_PROVISIONING_RETRIED", actor=admin_claims, tenant_id=tenant.id,
+        entity_type="tenant", entity_id=tenant.id,
+        new_val=json.dumps({"provisioning_status": tenant.provisioning_status}),
+    )
+    db.commit()
+
+    _notify_monolith_tenant_sync(tenant)
+    return tenant
+
+
+def get_tenant_provisioning(tenant_id: int, db: Session) -> Dict[str, Any]:
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    events = (
+        db.query(TenantProvisioningEvent)
+        .filter(TenantProvisioningEvent.tenant_id == tenant_id)
+        .order_by(TenantProvisioningEvent.created_at.asc())
+        .all()
+    )
+    return {
+        "tenant_id": tenant.id,
+        "provisioning_status": tenant.provisioning_status,
+        "provisioning_error": tenant.provisioning_error,
+        "events": [
+            {"step": e.step, "outcome": e.outcome, "message": e.message, "created_at": e.created_at}
+            for e in events
+        ],
+    }
 
 
 def update_tenant(tenant_id: int, tenant_in: TenantUpdate, admin_claims: dict, db: Session) -> Tenant:
@@ -457,12 +637,34 @@ def update_tenant(tenant_id: int, tenant_in: TenantUpdate, admin_claims: dict, d
     return tenant
 
 
+# Server-enforced lifecycle graph -- the schema's Literal[...] only bounds the
+# set of valid status *values*; without this, any value could be set from any
+# prior status regardless of business sense (most notably, resurrecting a
+# "cancelled" tenant with a single PATCH, or a same-state no-op that would
+# spam the audit log). "pending" is provisioning-only and never a valid
+# target of this endpoint (see create_tenant/retry_tenant_provisioning).
+_ALL_TENANT_STATUSES = {"pending", "trial", "active", "suspended", "expired", "cancelled"}
+_TENANT_STATUS_TRANSITIONS: Dict[str, set] = {
+    s: (_ALL_TENANT_STATUSES - {s}) for s in _ALL_TENANT_STATUSES
+}
+_TENANT_STATUS_TRANSITIONS["cancelled"] = set()  # terminal -- reactivation needs a new tenant/subscription
+
+
 def update_tenant_status(tenant_id: int, status_in: TenantStatusUpdate, admin_claims: dict, db: Session) -> Tenant:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
 
     old_status = tenant.status
+    if status_in.status == old_status:
+        raise HTTPException(status_code=400, detail=f"Tenant is already '{old_status}'")
+    allowed = _TENANT_STATUS_TRANSITIONS.get(old_status, set())
+    if status_in.status not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot transition tenant from '{old_status}' to '{status_in.status}'. "
+                   f"Allowed: {sorted(allowed) or 'none (terminal state)'}",
+        )
     tenant.status = status_in.status
     tenant.is_active = (status_in.status in ("active", "trial"))
     db.commit()

@@ -15,7 +15,9 @@ import bcrypt
 import datetime
 import hashlib
 import hmac
+import re
 import secrets
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
@@ -92,8 +94,12 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     request_tenant_id = resolve_tenant_from_request(request, db)
     token_response = login_user(db, req, client_ip=client_ip, request_tenant_id=request_tenant_id)
 
-    # Track superadmin sessions for audit / revocation
-    if token_response and getattr(token_response, "role", None) == "superadmin":
+    # Track superadmin sessions for audit / revocation (only when MFA is not pending)
+    if (
+        token_response
+        and getattr(token_response, "role", None) == "superadmin"
+        and not getattr(token_response, "mfa_required", False)
+    ):
         from app.models.superadmin import SuperAdminSession
         import datetime as _dt
         _user = db.query(User).filter(User.email == req.email).first()
@@ -298,7 +304,7 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session =
     """
     user = db.query(User).filter(User.email == body.email.lower()).first()
     if user:
-        token = secrets.token_hex(3).upper()  # 6-char hex uppercase e.g. "A3F9C1"
+        token = secrets.token_hex(6).upper()  # 12-char hex uppercase, 48 bits of entropy
         code_hash = _hash_token(token)
         expires = datetime.datetime.utcnow() + datetime.timedelta(minutes=15)
 
@@ -353,6 +359,12 @@ def reset_password(request: Request, body: ResetPasswordRequest, db: Session = D
     ).decode()
     otp.consumed_at = datetime.datetime.utcnow()
     db.commit()
+
+    # A password reset means any existing session (including a stolen one)
+    # must not survive it.
+    from app.services.refresh_service import revoke_all_for_user
+    revoke_all_for_user(db, user.id)
+
     return None
 
 
@@ -371,6 +383,256 @@ class ImpersonateRedeemResponse(BaseModel):
     audit_ref: str
 
 
+# ---------------------------------------------------------------------------
+# TOTP MFA — superadmin operators only
+# ---------------------------------------------------------------------------
+
+import pyotp
+
+from app.core.crypto import encrypt_secret, decrypt_secret
+from app.models.mfa_backup_code import MFABackupCode
+
+_BACKUP_CODE_COUNT = 10
+
+
+class MFASetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+    issuer: str = "UNiEx ICMS"
+
+
+class MFAVerifyRequest(BaseModel):
+    totp_code: str
+
+
+class MFAEnableResponse(BaseModel):
+    backup_codes: List[str]
+
+
+class MFACompleteLoginRequest(BaseModel):
+    mfa_token: str
+    totp_code: Optional[str] = None
+    backup_code: Optional[str] = None
+
+
+class MFABackupCodesResponse(BaseModel):
+    backup_codes: List[str]
+
+
+class MFABackupCodesStatus(BaseModel):
+    remaining: int
+
+
+def _get_superadmin_user(db: Session, current_user: User) -> User:
+    if current_user.role != "superadmin":
+        raise HTTPException(status_code=403, detail="MFA is only available for superadmin accounts.")
+    return current_user
+
+
+def _normalize_backup_code(raw: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+
+
+def _generate_and_store_backup_codes(db: Session, user: User, count: int = _BACKUP_CODE_COUNT) -> List[str]:
+    """Replace this user's unused backup codes with a fresh set.
+
+    Only ever returns plaintext at generation time -- from here on only the
+    HMAC-SHA256 hash is stored (same treatment as password-reset tokens).
+    """
+    db.query(MFABackupCode).filter(
+        MFABackupCode.user_id == user.id, MFABackupCode.used_at.is_(None),
+    ).delete(synchronize_session=False)
+
+    plaintext_codes = []
+    for _ in range(count):
+        raw = secrets.token_hex(4).upper()  # 8 hex chars
+        code = f"{raw[:4]}-{raw[4:]}"
+        plaintext_codes.append(code)
+        db.add(MFABackupCode(user_id=user.id, code_hash=_hash_token(_normalize_backup_code(code))))
+    return plaintext_codes
+
+
+def _consume_backup_code(db: Session, user: User, raw_code: str) -> bool:
+    """Atomically mark one unused backup code as used. Returns False if the
+    code is wrong, already used, or doesn't belong to this user."""
+    code_hash = _hash_token(_normalize_backup_code(raw_code))
+    updated = (
+        db.query(MFABackupCode)
+        .filter(
+            MFABackupCode.user_id == user.id,
+            MFABackupCode.code_hash == code_hash,
+            MFABackupCode.used_at.is_(None),
+        )
+        .update({MFABackupCode.used_at: datetime.datetime.utcnow()}, synchronize_session=False)
+    )
+    return updated > 0
+
+
+@router.post("/mfa/setup", response_model=MFASetupResponse)
+def mfa_setup(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Generate a new TOTP secret for the superadmin. Call /mfa/enable to activate it."""
+    _get_superadmin_user(db, current_user)
+    if current_user.mfa_enabled:
+        raise HTTPException(status_code=400, detail="MFA is already enabled. Disable it first.")
+    secret = pyotp.random_base32()
+    totp = pyotp.TOTP(secret)
+    uri = totp.provisioning_uri(name=current_user.email, issuer_name="UNiEx ICMS")
+    # Store provisional secret encrypted at rest (not yet active — user must
+    # verify to enable). The plaintext is only ever returned here, once, so
+    # the authenticator app can scan/enter it.
+    current_user.mfa_secret = encrypt_secret(secret)
+    db.commit()
+    return MFASetupResponse(secret=secret, otpauth_uri=uri)
+
+
+@router.post("/mfa/enable", response_model=MFAEnableResponse)
+def mfa_enable(
+    body: MFAVerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Verify a TOTP code from the authenticator app, activate MFA, and issue
+    one-time recovery ("backup") codes -- shown exactly once in this response."""
+    _get_superadmin_user(db, current_user)
+    if not current_user.mfa_secret:
+        raise HTTPException(status_code=400, detail="Call /auth/mfa/setup first to generate a secret.")
+    if current_user.mfa_enabled:
+        raise HTTPException(status_code=400, detail="MFA is already enabled.")
+    totp = pyotp.TOTP(decrypt_secret(current_user.mfa_secret))
+    if not totp.verify(body.totp_code, valid_window=1):
+        raise HTTPException(status_code=400, detail="Invalid TOTP code.")
+    current_user.mfa_enabled = True
+    backup_codes = _generate_and_store_backup_codes(db, current_user)
+    db.commit()
+    return MFAEnableResponse(backup_codes=backup_codes)
+
+
+@router.post("/mfa/disable", status_code=204)
+def mfa_disable(
+    body: MFAVerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Verify current TOTP code and disable MFA, clearing the stored secret
+    and any unused backup codes."""
+    _get_superadmin_user(db, current_user)
+    if not current_user.mfa_enabled or not current_user.mfa_secret:
+        raise HTTPException(status_code=400, detail="MFA is not enabled.")
+    totp = pyotp.TOTP(decrypt_secret(current_user.mfa_secret))
+    if not totp.verify(body.totp_code, valid_window=1):
+        raise HTTPException(status_code=400, detail="Invalid TOTP code.")
+    current_user.mfa_enabled = False
+    current_user.mfa_secret = None
+    db.query(MFABackupCode).filter(MFABackupCode.user_id == current_user.id).delete(synchronize_session=False)
+    db.commit()
+    return None
+
+
+@router.post("/mfa/backup-codes/regenerate", response_model=MFABackupCodesResponse)
+def mfa_regenerate_backup_codes(
+    body: MFAVerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Invalidate all unused backup codes and issue a fresh set. Requires a
+    valid TOTP code, same as disabling MFA."""
+    _get_superadmin_user(db, current_user)
+    if not current_user.mfa_enabled or not current_user.mfa_secret:
+        raise HTTPException(status_code=400, detail="MFA is not enabled.")
+    totp = pyotp.TOTP(decrypt_secret(current_user.mfa_secret))
+    if not totp.verify(body.totp_code, valid_window=1):
+        raise HTTPException(status_code=400, detail="Invalid TOTP code.")
+    backup_codes = _generate_and_store_backup_codes(db, current_user)
+    db.commit()
+    return MFABackupCodesResponse(backup_codes=backup_codes)
+
+
+@router.get("/mfa/backup-codes/status", response_model=MFABackupCodesStatus)
+def mfa_backup_codes_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _get_superadmin_user(db, current_user)
+    remaining = db.query(MFABackupCode).filter(
+        MFABackupCode.user_id == current_user.id, MFABackupCode.used_at.is_(None),
+    ).count()
+    return MFABackupCodesStatus(remaining=remaining)
+
+
+@router.post("/mfa/complete-login", response_model=TokenResponse)
+def mfa_complete_login(
+    request: Request,
+    body: MFACompleteLoginRequest,
+    db: Session = Depends(get_db),
+):
+    """Exchange an MFA challenge token + TOTP (or backup) code for real access
+    and refresh tokens.
+
+    This is the second step when login returns mfa_required=true. The mfa_token
+    is a 2-minute JWT with claim mfa_pending=true. On success, a SuperAdminSession
+    row is created for audit purposes.
+    """
+    from app.core.security import decode_access_token
+    payload = decode_access_token(body.mfa_token)
+    if not payload or not payload.get("mfa_pending"):
+        raise HTTPException(status_code=400, detail="Invalid or expired MFA token.")
+
+    user_id = int(payload.get("sub", 0))
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or user.role != "superadmin":
+        raise HTTPException(status_code=400, detail="Invalid MFA token.")
+    if not user.mfa_enabled or not user.mfa_secret:
+        raise HTTPException(status_code=400, detail="MFA is not configured for this account.")
+
+    if body.backup_code:
+        if not _consume_backup_code(db, user, body.backup_code):
+            db.rollback()
+            raise HTTPException(status_code=400, detail="Invalid or already-used backup code.")
+    elif body.totp_code:
+        totp = pyotp.TOTP(decrypt_secret(user.mfa_secret))
+        if not totp.verify(body.totp_code, valid_window=1):
+            raise HTTPException(status_code=400, detail="Invalid TOTP code.")
+    else:
+        raise HTTPException(status_code=400, detail="Provide either totp_code or backup_code.")
+
+    # MFA verified — create session record and issue real tokens
+    from app.models.superadmin import SuperAdminSession
+    import datetime as _dt
+    _forwarded = request.headers.get("x-forwarded-for", "")
+    client_ip = _forwarded.split(",")[-1].strip() if _forwarded else (
+        request.client.host if request.client else "unknown"
+    )
+    _session = SuperAdminSession(
+        user_id=user.id,
+        user_email=user.email,
+        ip_address=client_ip,
+        user_agent=request.headers.get("user-agent"),
+        created_at=_dt.datetime.utcnow(),
+        last_activity_at=_dt.datetime.utcnow(),
+    )
+    db.add(_session)
+    db.commit()
+
+    access_token = create_access_token({"sub": str(user.id), "role": user.role})
+    refresh_token = refresh_service.issue(
+        db, user,
+        user_agent=request.headers.get("user-agent"),
+        ip_address=client_ip,
+    )
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user_id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        role=user.role,
+    )
+
+
+# --- Impersonation redemption (unauthenticated — code IS the credential) ---
 @router.post("/impersonation/redeem", response_model=ImpersonateRedeemResponse)
 def redeem_impersonation(body: ImpersonationRedeemRequest, db: Session = Depends(get_db)):
     """Exchange a one-time impersonation code for a scoped JWT.

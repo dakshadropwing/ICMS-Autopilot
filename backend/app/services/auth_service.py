@@ -279,6 +279,24 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
         user.id, user.email, user.role, client_ip,
     )
 
+    # MFA interception: superadmin operators with MFA enabled must complete TOTP
+    # before receiving real tokens. Issue a short-lived challenge token instead.
+    if user.role == "superadmin" and user.mfa_enabled and user.mfa_secret:
+        mfa_token = create_access_token(
+            {"sub": str(user.id), "mfa_pending": True},
+            expires_delta=timedelta(minutes=2),
+        )
+        return TokenResponse(
+            access_token=None,
+            refresh_token=None,
+            user_id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+            mfa_required=True,
+            mfa_token=mfa_token,
+        )
+
     token = create_access_token({"sub": str(user.id), "role": user.role})
     return TokenResponse(
         access_token=token,

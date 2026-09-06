@@ -15,7 +15,7 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
+    access_token: Optional[str] = None
     refresh_token: Optional[str] = None
     token_type: str = "bearer"
     user_id: int
@@ -23,6 +23,8 @@ class TokenResponse(BaseModel):
     phone: Optional[str] = None
     full_name: Optional[str] = None
     role: str
+    mfa_required: bool = False
+    mfa_token: Optional[str] = None
 
 
 class RefreshRequest(BaseModel):

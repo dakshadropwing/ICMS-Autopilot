@@ -47,17 +47,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (data: LoginPayload) => {
     const res: TokenResponse = await authApi.login(data);
+    if (res.mfa_required) {
+      // Caller (login page) handles the MFA step; do not apply a null token.
+      throw Object.assign(new Error('mfa_required'), { mfa_required: true, mfa_token: res.mfa_token });
+    }
+    if (!res.access_token) throw new Error('Login failed: no access token returned.');
     await applyToken(res.access_token);
   };
 
   const loginWithPhoneOtp = async (phone: string, otp: string) => {
     const res: TokenResponse = await authApi.phoneOtpVerify(phone, otp);
+    if (!res.access_token) throw new Error('Phone OTP login failed: no token returned.');
     await applyToken(res.access_token);
     return res;
   };
 
   const register = async (data: RegisterPayload) => {
     const res: TokenResponse = await authApi.register(data);
+    if (!res.access_token) throw new Error('Registration failed: no token returned.');
     await applyToken(res.access_token);
   };
 

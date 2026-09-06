@@ -171,6 +171,20 @@ def get_tenant_stats_batch(tenant_ids: List[int]) -> Dict[str, dict]:
     )
 
 
+# ─── Maintenance mode ────────────────────────────────────────────────────────
+
+def get_maintenance_mode() -> dict:
+    return _request("GET", "/internal/maintenance", "fetching maintenance state")
+
+
+def set_maintenance_mode(enabled: bool, message: Optional[str], updated_by: Optional[str]) -> dict:
+    return _request(
+        "POST", "/internal/maintenance/toggle",
+        "toggling maintenance mode",
+        json={"enabled": enabled, "message": message, "updated_by": updated_by},
+    )
+
+
 # ─── Tenant status sync (best-effort, fire-and-forget from the caller) ──────
 
 def sync_tenant_status(payload: Dict[str, Any]) -> Optional[dict]:

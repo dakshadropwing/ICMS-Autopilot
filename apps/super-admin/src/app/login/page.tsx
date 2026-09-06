@@ -3,12 +3,18 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
+import { authApi } from '@/lib/api';
+import { Eye, EyeOff, Loader2, ShieldCheck, KeyRound } from 'lucide-react';
+
+type Step = 'credentials' | 'mfa';
 
 export default function LoginPage() {
-  const { login, user, loading: authLoading } = useAuth();
+  const { applyToken, user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [form, setForm] = useState({ email: '', password: '' });
+  const [totpCode, setTotpCode] = useState('');
+  const [mfaToken, setMfaToken] = useState('');
+  const [step, setStep] = useState<Step>('credentials');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
@@ -19,15 +25,42 @@ export default function LoginPage() {
     }
   }, [user, authLoading, router]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await login(form);
-      router.replace('/');
+      const res = await authApi.login(form);
+      if (res.mfa_required && res.mfa_token) {
+        setMfaToken(res.mfa_token);
+        setStep('mfa');
+      } else if (res.access_token) {
+        await applyToken(res.access_token);
+        router.replace('/');
+      } else {
+        setError('Unexpected login response. Please try again.');
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid credentials');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await authApi.mfaCompleteLogin(mfaToken, totpCode);
+      if (res.access_token) {
+        await applyToken(res.access_token);
+        router.replace('/');
+      } else {
+        setError('MFA verification failed. Please try again.');
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Invalid TOTP code');
     } finally {
       setLoading(false);
     }
@@ -95,77 +128,150 @@ export default function LoginPage() {
             </span>
           </div>
 
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Sign in</h1>
-            <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
-              Enter your credentials to access the admin console
-            </p>
-          </div>
+          {step === 'credentials' ? (
+            <>
+              <div className="mb-8">
+                <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Sign in</h1>
+                <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
+                  Enter your credentials to access the admin console
+                </p>
+              </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
-                Email address
-              </label>
-              <input
-                className="input"
-                type="email"
-                placeholder="admin@example.com"
-                value={form.email}
-                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                required
-                autoFocus
-                autoComplete="email"
-              />
-            </div>
+              <form onSubmit={handleCredentials} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Email address
+                  </label>
+                  <input
+                    className="input"
+                    type="email"
+                    placeholder="admin@example.com"
+                    value={form.email}
+                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                    required
+                    autoFocus
+                    autoComplete="email"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  className="input pr-10"
-                  type={showPw ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  value={form.password}
-                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                  required
-                  autoComplete="current-password"
-                />
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      className="input pr-10"
+                      type={showPw ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      value={form.password}
+                      onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                      required
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw(v => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2"
+                      style={{ color: 'var(--text-4)' }}
+                    >
+                      {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                {error && (
+                  <div
+                    className="text-sm px-3 py-2.5 rounded-md border"
+                    style={{
+                      background: 'var(--error-bg)',
+                      color: 'var(--error-text)',
+                      borderColor: 'var(--error-border)',
+                    }}
+                  >
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn btn-primary w-full justify-center py-2.5 mt-2"
+                >
+                  {loading && <Loader2 size={14} className="animate-spin" />}
+                  {loading ? 'Signing in…' : 'Sign in'}
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <div className="mb-8">
+                <div
+                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
+                  style={{ background: 'var(--accent-light)', border: '1px solid var(--accent-border)' }}
+                >
+                  <KeyRound size={22} style={{ color: 'var(--accent)' }} />
+                </div>
+                <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>
+                  Two-factor authentication
+                </h1>
+                <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
+                  Enter the 6-digit code from your authenticator app
+                </p>
+              </div>
+
+              <form onSubmit={handleMfa} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Authenticator code
+                  </label>
+                  <input
+                    className="input text-center text-xl tracking-[0.4em] font-mono"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    placeholder="000000"
+                    value={totpCode}
+                    onChange={e => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    required
+                    autoFocus
+                    autoComplete="one-time-code"
+                  />
+                </div>
+
+                {error && (
+                  <div
+                    className="text-sm px-3 py-2.5 rounded-md border"
+                    style={{
+                      background: 'var(--error-bg)',
+                      color: 'var(--error-text)',
+                      borderColor: 'var(--error-border)',
+                    }}
+                  >
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading || totpCode.length !== 6}
+                  className="btn btn-primary w-full justify-center py-2.5 mt-2"
+                >
+                  {loading && <Loader2 size={14} className="animate-spin" />}
+                  {loading ? 'Verifying…' : 'Verify'}
+                </button>
+
                 <button
                   type="button"
-                  onClick={() => setShowPw(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ color: 'var(--text-4)' }}
+                  onClick={() => { setStep('credentials'); setError(''); setTotpCode(''); setMfaToken(''); }}
+                  className="w-full text-sm text-center py-1"
+                  style={{ color: 'var(--text-3)' }}
                 >
-                  {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  Back to sign in
                 </button>
-              </div>
-            </div>
-
-            {error && (
-              <div
-                className="text-sm px-3 py-2.5 rounded-md border"
-                style={{
-                  background: 'var(--error-bg)',
-                  color: 'var(--error-text)',
-                  borderColor: 'var(--error-border)',
-                }}
-              >
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn btn-primary w-full justify-center py-2.5 mt-2"
-            >
-              {loading && <Loader2 size={14} className="animate-spin" />}
-              {loading ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
+              </form>
+            </>
+          )}
 
           <p className="text-xs text-center mt-8" style={{ color: 'var(--text-4)' }}>
             Restricted system. Unauthorized access is prohibited.

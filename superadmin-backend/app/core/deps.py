@@ -45,6 +45,12 @@ def get_current_claims(
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if payload.get("mfa_pending"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="MFA verification required. Complete /auth/mfa/complete-login first.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return payload
 
 
@@ -68,6 +74,13 @@ def get_current_superadmin_claims(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if payload.get("mfa_pending"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="MFA verification required. Complete /auth/mfa/complete-login first.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 

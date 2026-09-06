@@ -21,8 +21,10 @@ from app.models.tenant import (
 from app.models.audit_log import AuditLog
 from app.models.rbac import Role, Permission
 from app.models.live_support import SupportConversation, SupportMessage
+from app.models.provisioning import TenantProvisioningEvent
 
 __all__ = [
+    "TenantProvisioningEvent",
     "Role",
     "Permission",
     "SupportConversation",

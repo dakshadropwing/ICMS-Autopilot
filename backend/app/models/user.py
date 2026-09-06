@@ -20,6 +20,10 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
     tracking_alerts = Column(Boolean, default=True)
+    # Fernet-encrypted (app/core/crypto.py), not plaintext -- ciphertext is
+    # much longer than the raw base32 TOTP secret it wraps.
+    mfa_secret = Column(String(255), nullable=True)
+    mfa_enabled = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     tenant = relationship("Tenant", back_populates="users", foreign_keys=[tenant_id])

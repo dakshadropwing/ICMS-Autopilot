@@ -1,0 +1,226 @@
+"""Tenant branding and domain configuration endpoints.
+
+Called by the super-admin frontend with:
+  Authorization: Bearer <superadmin-jwt>
+  X-Tenant-ID: <tenant_id>
+"""
+import json
+import datetime
+from typing import Optional, List
+
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.core.deps import get_db, get_current_superadmin_claims
+from app.models.tenant import Tenant, TenantBranding, TenantDomain
+from app.models.audit_log import AuditLog
+
+router = APIRouter(prefix="/tenant", tags=["Tenant Config (Superadmin)"])
+
+
+# ── Pydantic schemas ──────────────────────────────────────────────────────────
+
+class BrandingOut(BaseModel):
+    id: int
+    tenant_id: int
+    logo_url: Optional[str] = None
+    favicon_url: Optional[str] = None
+    primary_color: Optional[str] = None
+    secondary_color: Optional[str] = None
+    theme_css: Optional[str] = None
+    white_label_portal_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class BrandingPatch(BaseModel):
+    logo_url: Optional[str] = None
+    favicon_url: Optional[str] = None
+    primary_color: Optional[str] = None
+    secondary_color: Optional[str] = None
+    theme_css: Optional[str] = None
+    white_label_portal_name: Optional[str] = None
+
+
+class DomainOut(BaseModel):
+    id: int
+    tenant_id: int
+    domain: str
+    is_primary: bool
+    is_verified: bool
+    ssl_status: str
+
+    class Config:
+        from_attributes = True
+
+
+class DomainCreate(BaseModel):
+    domain: str
+    is_primary: bool = False
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _get_tenant_or_404(tenant_id: int, db: Session) -> Tenant:
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail=f"Tenant {tenant_id} not found")
+    return tenant
+
+
+def _write_audit(
+    db: Session,
+    claims: dict,
+    action: str,
+    tenant_id: int,
+    entity_type: str,
+    entity_id: Optional[int] = None,
+    old_value: Optional[str] = None,
+    new_value: Optional[str] = None,
+) -> None:
+    actor_id = claims.get("sub")
+    try:
+        actor_id = int(actor_id) if actor_id is not None else None
+    except (TypeError, ValueError):
+        actor_id = None
+    db.add(AuditLog(
+        tenant_id=tenant_id,
+        actor_id=actor_id,
+        actor_email=claims.get("email"),
+        actor_role=claims.get("role", "superadmin"),
+        action=action,
+        entity_type=entity_type,
+        entity_id=str(entity_id) if entity_id is not None else None,
+        old_value=old_value,
+        new_value=new_value,
+        created_at=datetime.datetime.utcnow(),
+    ))
+
+
+# ── Branding endpoints ────────────────────────────────────────────────────────
+
+@router.get("/branding", response_model=BrandingOut)
+def get_tenant_branding(
+    x_tenant_id: int = Header(..., alias="X-Tenant-ID"),
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    _get_tenant_or_404(x_tenant_id, db)
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == x_tenant_id).first()
+    if not branding:
+        raise HTTPException(status_code=404, detail="No branding configured for this tenant")
+    return branding
+
+
+@router.patch("/branding", response_model=BrandingOut)
+def upsert_tenant_branding(
+    patch: BrandingPatch,
+    x_tenant_id: int = Header(..., alias="X-Tenant-ID"),
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    _get_tenant_or_404(x_tenant_id, db)
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == x_tenant_id).first()
+
+    old_snapshot = None
+    if branding:
+        old_snapshot = json.dumps({
+            "logo_url": branding.logo_url,
+            "favicon_url": branding.favicon_url,
+            "primary_color": branding.primary_color,
+            "secondary_color": branding.secondary_color,
+            "white_label_portal_name": branding.white_label_portal_name,
+        })
+    else:
+        branding = TenantBranding(tenant_id=x_tenant_id)
+        db.add(branding)
+
+    patch_data = patch.model_dump(exclude_none=True)
+    for field, value in patch_data.items():
+        setattr(branding, field, value)
+
+    db.flush()
+    _write_audit(
+        db, claims, "tenant_branding_updated", x_tenant_id,
+        "tenant_branding", branding.id,
+        old_snapshot, json.dumps(patch_data),
+    )
+    db.commit()
+    db.refresh(branding)
+    return branding
+
+
+# ── Domain endpoints ──────────────────────────────────────────────────────────
+
+@router.get("/domains", response_model=List[DomainOut])
+def list_tenant_domains(
+    x_tenant_id: int = Header(..., alias="X-Tenant-ID"),
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    _get_tenant_or_404(x_tenant_id, db)
+    return db.query(TenantDomain).filter(TenantDomain.tenant_id == x_tenant_id).all()
+
+
+@router.post("/domains", response_model=DomainOut, status_code=status.HTTP_201_CREATED)
+def add_tenant_domain(
+    body: DomainCreate,
+    x_tenant_id: int = Header(..., alias="X-Tenant-ID"),
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    _get_tenant_or_404(x_tenant_id, db)
+
+    existing = db.query(TenantDomain).filter(TenantDomain.domain == body.domain).first()
+    if existing:
+        raise HTTPException(status_code=409, detail=f"Domain '{body.domain}' is already in use")
+
+    if body.is_primary:
+        db.query(TenantDomain).filter(TenantDomain.tenant_id == x_tenant_id).update(
+            {"is_primary": False}
+        )
+
+    new_domain = TenantDomain(
+        tenant_id=x_tenant_id,
+        domain=body.domain,
+        is_primary=body.is_primary,
+        is_verified=False,
+        ssl_status="pending",
+    )
+    db.add(new_domain)
+    db.flush()
+    _write_audit(
+        db, claims, "tenant_domain_added", x_tenant_id,
+        "tenant_domain", new_domain.id,
+        None, json.dumps({"domain": body.domain, "is_primary": body.is_primary}),
+    )
+    db.commit()
+    db.refresh(new_domain)
+    return new_domain
+
+
+@router.delete("/domains/{domain_id}", status_code=status.HTTP_200_OK)
+def delete_tenant_domain(
+    domain_id: int,
+    x_tenant_id: int = Header(..., alias="X-Tenant-ID"),
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    _get_tenant_or_404(x_tenant_id, db)
+
+    domain = db.query(TenantDomain).filter(TenantDomain.id == domain_id).first()
+    if not domain:
+        raise HTTPException(status_code=404, detail="Domain not found")
+    if domain.tenant_id != x_tenant_id:
+        raise HTTPException(status_code=403, detail="Domain does not belong to this tenant")
+
+    _write_audit(
+        db, claims, "tenant_domain_deleted", x_tenant_id,
+        "tenant_domain", domain_id,
+        json.dumps({"domain": domain.domain, "is_primary": domain.is_primary}), None,
+    )
+    db.delete(domain)
+    db.commit()
+    return {"success": True, "deleted_domain_id": domain_id}

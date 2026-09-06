@@ -16,6 +16,14 @@ export declare const authApi: {
         current_password: string;
         new_password: string;
     }) => Promise<void>;
+    mfaSetup: () => Promise<{
+        secret: string;
+        otpauth_uri: string;
+        issuer: string;
+    }>;
+    mfaEnable: (totp_code: string) => Promise<void>;
+    mfaDisable: (totp_code: string) => Promise<void>;
+    mfaCompleteLogin: (mfa_token: string, totp_code: string) => Promise<TokenResponse>;
 };
 export declare const usersApi: {
     me: () => Promise<UserOut>;

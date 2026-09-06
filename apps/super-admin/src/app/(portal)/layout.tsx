@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
-  ShieldAlert, Building2, CreditCard, Sliders,
+  ShieldAlert, ShieldCheck, Building2, CreditCard, Sliders,
   Radio, Database, History, Activity, LogOut, Zap,
   XCircle, LayoutDashboard, Receipt, Globe, Lock,
   Monitor, BellRing, Wrench, KeyRound, Menu, X, ChevronLeft,
@@ -28,6 +28,7 @@ const NAV: NavGroup[] = [
     label: 'Tenants',
     items: [
       { href: '/tenants', label: 'All Tenants', icon: Building2 },
+      { href: '/kyc', label: 'KYC Review', icon: ShieldCheck },
     ],
   },
   {

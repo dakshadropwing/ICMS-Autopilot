@@ -66,7 +66,7 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ email: fpEmail }),
       });
       if (res.ok || res.status === 202) {
-        setFpMessage(`If ${fpEmail} is registered, a 6-character reset code has been sent. Check your inbox.`);
+        setFpMessage(`If ${fpEmail} is registered, a 12-character reset code has been sent. Check your inbox.`);
         setStep('reset');
       } else {
         setFpError('Something went wrong. Try again.');
@@ -288,7 +288,7 @@ export default function AdminLoginPage() {
               </button>
               <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em', marginBottom: '0.375rem' }}>Reset your password</h2>
               <p style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: '1.75rem' }}>
-                Enter your account email. We&apos;ll send a 6-character reset code to your inbox.
+                Enter your account email. We&apos;ll send a 12-character reset code to your inbox.
               </p>
 
               {fpError && (
@@ -369,13 +369,13 @@ export default function AdminLoginPage() {
                     type="text" required autoFocus
                     value={fpCode}
                     onChange={e => setFpCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. A3F9C1"
-                    maxLength={6}
+                    placeholder="e.g. A3F9C1E08B2D"
+                    maxLength={12}
                     style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.15em', textTransform: 'uppercase' }}
                     onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
-                  <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Check your email for the 6-character code.</div>
+                  <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Check your email for the 12-character code.</div>
                 </div>
 
                 <div style={{ marginBottom: '1rem' }}>

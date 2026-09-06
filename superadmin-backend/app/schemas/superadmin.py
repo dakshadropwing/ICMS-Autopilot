@@ -53,6 +53,8 @@ class TenantOut(TenantBase):
     id: int
     status: str
     is_active: bool
+    provisioning_status: str = "ready"
+    provisioning_error: Optional[str] = None
     created_at: Optional[datetime] = None
     activation_date: Optional[datetime] = None
     subscription_ends_at: Optional[datetime] = None
@@ -214,6 +216,20 @@ class ExpiringTenantOut(BaseModel):
     days_remaining: int
     is_expired: bool
     reminder_sent_at: Optional[datetime]
+
+
+class ProvisioningEventOut(BaseModel):
+    step: str
+    outcome: str
+    message: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class TenantProvisioningOut(BaseModel):
+    tenant_id: int
+    provisioning_status: str
+    provisioning_error: Optional[str] = None
+    events: List[ProvisioningEventOut]
 
 
 class AIReminderRequest(BaseModel):

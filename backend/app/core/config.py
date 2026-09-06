@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     DEFAULT_TENANT_ID: int = 1
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
+    # Key for encrypting MFA TOTP secrets at rest (app/core/crypto.py). If unset,
+    # a key is derived from JWT_SECRET -- set this explicitly in production so
+    # rotating JWT_SECRET doesn't also silently re-key (and lock out) MFA secrets.
+    MFA_ENCRYPTION_KEY: Optional[str] = None
     # Reduced from 30 days → 8 hours for tighter session security.
     # Staff / ops sessions should not persist for a month.
     JWT_EXPIRE_MINUTES: int = 480

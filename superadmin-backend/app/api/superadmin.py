@@ -28,6 +28,7 @@ from app.schemas.superadmin import (
     ExpiringTenantOut, AIReminderRequest, AIReminderResponse,
 )
 from app.services import superadmin_service
+from app.services import monolith_client
 import app.schemas.superadmin as schemas
 
 router = APIRouter(prefix="/superadmin", tags=["Super Admin Platform"])
@@ -67,7 +68,30 @@ def create_tenant(
         "tenant_id": t.id,
         "slug": t.slug,
         "subscription_ends_at": t.subscription_ends_at.isoformat() if t.subscription_ends_at else None,
+        "provisioning_status": t.provisioning_status,
     }
+
+
+@router.get("/tenants/{tenant_id}/provisioning", response_model=schemas.TenantProvisioningOut)
+def get_tenant_provisioning(
+    tenant_id: int,
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.get_tenant_provisioning(tenant_id=tenant_id, db=db)
+
+
+@router.post("/tenants/{tenant_id}/provisioning/retry")
+@limiter.limit(settings.MUTATION_RATE_LIMIT)
+def retry_tenant_provisioning(
+    request: Request,
+    tenant_id: int,
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    t = superadmin_service.retry_tenant_provisioning(tenant_id=tenant_id, admin_claims=claims, db=db)
+    return {"success": True, "tenant_id": t.id, "provisioning_status": t.provisioning_status,
+            "provisioning_error": t.provisioning_error}
 
 
 @router.get("/tenants/{tenant_id}", response_model=TenantOut)
@@ -301,19 +325,41 @@ def get_system_health(
 def get_maintenance_mode(
     claims: dict = Depends(get_current_superadmin_claims),
 ):
-    # TODO: This needs to fetch from the monolith via monolith_client
-    return {"enabled": False, "message": ""}
+    return monolith_client.get_maintenance_mode()
 
 
 @router.post("/maintenance/toggle")
 def toggle_maintenance_mode(
     payload: Dict[str, Any],
     claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
 ):
-    # TODO: This needs to send to the monolith via monolith_client
     enabled = payload.get("enabled", False)
     message = payload.get("message")
-    return {"enabled": enabled, "message": message, "updated_by": claims.get("email")}
+    updated_by = claims.get("email")
+    result = monolith_client.set_maintenance_mode(enabled=enabled, message=message, updated_by=updated_by)
+
+    actor_id = claims.get("sub")
+    try:
+        actor_id = int(actor_id) if actor_id is not None else None
+    except (TypeError, ValueError):
+        actor_id = None
+
+    import json as _json
+    from app.models.audit_log import AuditLog
+    import datetime
+    db.add(AuditLog(
+        tenant_id=None,
+        actor_id=actor_id,
+        actor_email=updated_by,
+        actor_role=claims.get("role", "superadmin"),
+        action="maintenance_mode_toggled",
+        entity_type="system",
+        new_value=_json.dumps({"enabled": enabled, "message": message}),
+        created_at=datetime.datetime.utcnow(),
+    ))
+    db.commit()
+    return result
 
 
 # --- Impersonation ---

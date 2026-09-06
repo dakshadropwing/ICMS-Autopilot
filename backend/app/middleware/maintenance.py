@@ -4,9 +4,15 @@ When maintenance mode is active, non-superadmin and operational customer
 requests are gracefully intercepted with HTTP 503 Service Unavailable,
 while Super Admin control-plane, docs, and health monitoring endpoints
 remain operational.
+
+State is persisted in the `maintenance_state` singleton DB row so the flag
+survives restarts and stays consistent across multiple worker processes --
+a plain in-process dict would reset on restart and diverge between workers.
+A short-TTL cache avoids a DB round trip on every single request (the
+common case is maintenance mode disabled).
 """
 
-import json
+import datetime
 import logging
 from typing import Optional
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -15,29 +21,76 @@ from starlette.responses import JSONResponse, Response
 from jose import jwt
 
 from app.core.config import settings
+from app.core.cache import TTLCache
 
 logger = logging.getLogger("icms.maintenance")
 
-# In-memory maintenance mode state (can also be backed by DB/cache)
-_maintenance_state = {
-    "enabled": False,
-    "message": "System is currently undergoing scheduled maintenance. Please check back shortly.",
-    "updated_at": None,
-    "updated_by": None,
-}
+_DEFAULT_MESSAGE = "System is currently undergoing scheduled maintenance. Please check back shortly."
+_CACHE_KEY = "maintenance_state"
+# 5s TTL: bounds how stale a worker's view of the flag can be after another
+# worker/instance toggles it, without hitting the DB on every request.
+_state_cache = TTLCache(default_ttl_seconds=5)
 
-def get_maintenance_state() -> dict:
-    return dict(_maintenance_state)
+
+def _row_to_dict(row) -> dict:
+    return {
+        "enabled": bool(row.enabled),
+        "message": row.message or _DEFAULT_MESSAGE,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "updated_by": row.updated_by,
+    }
+
+
+def get_maintenance_state(use_cache: bool = True) -> dict:
+    if use_cache:
+        cached = _state_cache.get(_CACHE_KEY)
+        if cached is not None:
+            return cached
+
+    from app.database import SessionLocal
+    from app.models.maintenance_state import MaintenanceState
+
+    db = SessionLocal()
+    try:
+        row = db.query(MaintenanceState).filter(MaintenanceState.id == 1).first()
+        if row is None:
+            row = MaintenanceState(id=1, enabled=False, message=_DEFAULT_MESSAGE)
+            db.add(row)
+            db.commit()
+            db.refresh(row)
+        state = _row_to_dict(row)
+        _state_cache.set(_CACHE_KEY, state)
+        return state
+    finally:
+        db.close()
+
 
 def set_maintenance_state(enabled: bool, message: Optional[str] = None, updated_by: Optional[str] = None) -> dict:
-    import datetime
-    _maintenance_state["enabled"] = bool(enabled)
-    if message:
-        _maintenance_state["message"] = str(message)
-    _maintenance_state["updated_at"] = datetime.datetime.utcnow().isoformat()
-    _maintenance_state["updated_by"] = updated_by
-    logger.warning("MAINTENANCE_MODE_CHANGED enabled=%s updated_by=%s", _maintenance_state["enabled"], updated_by)
-    return get_maintenance_state()
+    from app.database import SessionLocal
+    from app.models.maintenance_state import MaintenanceState
+
+    db = SessionLocal()
+    try:
+        row = db.query(MaintenanceState).filter(MaintenanceState.id == 1).first()
+        if row is None:
+            row = MaintenanceState(id=1)
+            db.add(row)
+
+        row.enabled = bool(enabled)
+        if message:
+            row.message = str(message)
+        row.updated_at = datetime.datetime.utcnow()
+        row.updated_by = updated_by
+        db.commit()
+        db.refresh(row)
+
+        state = _row_to_dict(row)
+        _state_cache.delete(_CACHE_KEY)
+        _state_cache.set(_CACHE_KEY, state)
+        logger.warning("MAINTENANCE_MODE_CHANGED enabled=%s updated_by=%s", state["enabled"], updated_by)
+        return state
+    finally:
+        db.close()
 
 
 class MaintenanceMiddleware(BaseHTTPMiddleware):
@@ -54,7 +107,8 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
     )
 
     async def dispatch(self, request: Request, call_next) -> Response:
-        if not _maintenance_state["enabled"]:
+        state = get_maintenance_state()
+        if not state["enabled"]:
             return await call_next(request)
 
         path = request.url.path
@@ -90,7 +144,7 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
         return JSONResponse(
             status_code=503,
             content={
-                "detail": _maintenance_state["message"],
+                "detail": state["message"],
                 "maintenance": True,
                 "retry_after_seconds": 300,
             },

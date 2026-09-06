@@ -35,6 +35,22 @@ class Tenant(Base):
     reminder_sent_at = Column(DateTime, nullable=True)
     is_active = Column(Boolean, default=True)
 
+    # Provisioning state machine -- see create_tenant/retry_tenant_provisioning
+    # in app/services/superadmin_service.py.
+    # "created" -> "subscription_created" -> "features_configured" ->
+    # "admin_user_created" -> "ready", or "failed" (provisioning_error set)
+    # at any step, resumable via retry_tenant_provisioning().
+    provisioning_status = Column(String, default="created", index=True, nullable=False)
+    provisioning_error = Column(Text, nullable=True)
+    # The intended tenant-admin's identity, held only until the
+    # "admin_user_created" step succeeds -- needed so a *retried* run can
+    # invite the same person without the original request payload. Never
+    # holds the admin's password (that step is idempotent/re-runnable via
+    # the monolith generating a fresh one on retry instead).
+    pending_admin_name = Column(String, nullable=True)
+    pending_admin_email = Column(String, nullable=True)
+    pending_admin_phone = Column(String, nullable=True)
+
     # Relationships (NOTE: no `users` relationship here -- User lives in the
     # monolith's database, not this one; see app/services/monolith_client.py)
     plan = relationship("Plan", back_populates="tenants")

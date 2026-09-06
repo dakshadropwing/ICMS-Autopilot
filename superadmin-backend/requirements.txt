@@ -23,5 +23,10 @@ limits==5.8.0
 
 python-dotenv==1.0.1
 
+# Background scheduler for tenant subscription expiration scans.
+apscheduler==3.10.4
+# System health memory check.
+psutil==6.1.1
+
 # Testing
 pytest==9.0.1

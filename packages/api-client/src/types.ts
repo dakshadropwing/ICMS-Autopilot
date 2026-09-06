@@ -4,12 +4,15 @@
 
 // ---- Auth ----
 export interface TokenResponse {
-  access_token: string;
+  access_token: string | null;
+  refresh_token?: string | null;
   token_type: string;
   user_id: number;
   email: string;
   full_name: string | null;
   role: string;
+  mfa_required?: boolean;
+  mfa_token?: string | null;
 }
 
 export interface RegisterPayload {

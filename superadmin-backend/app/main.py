@@ -14,6 +14,8 @@ for _stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -35,6 +37,7 @@ from app.models import (  # noqa: F401
     Tenant, TenantDomain, TenantBranding, Plan, TenantSubscription,
     TenantFeature, GlobalIntegration, TenantIntegrationOverride, GlobalMasterData,
     AuditLog, Role, Permission, SupportConversation, SupportMessage,
+    TenantProvisioningEvent,
 )
 
 _log_format = "%(asctime)s  %(levelname)-8s  %(name)s  %(message)s"
@@ -42,7 +45,16 @@ logging.basicConfig(level=logging.INFO, format=_log_format, handlers=[logging.St
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from app.core.scheduler import start_scheduler, stop_scheduler
+    start_scheduler()
+    yield
+    stop_scheduler()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="UniEx Super Admin Service",
     version="1.0.0",
     description="Standalone platform-administration API: tenants, plans, billing, feature flags, "

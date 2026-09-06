@@ -26,6 +26,8 @@ from app.models.rbac import Role, Permission
 from app.models.live_support import SupportConversation, SupportMessage
 from app.models.superadmin import SuperAdminSession
 from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab
+from app.models.maintenance_state import MaintenanceState
+from app.models.mfa_backup_code import MFABackupCode
 
 __all__ = [
     "Tenant",
@@ -80,4 +82,6 @@ __all__ = [
     "DeliveryPartner",
     "PartnerZone",
     "PartnerRateSlab",
+    "MaintenanceState",
+    "MFABackupCode",
 ]

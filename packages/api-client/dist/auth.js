@@ -24,6 +24,21 @@ export const authApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    mfaSetup: () => request('/api/auth/mfa/setup', {
+        method: 'POST',
+    }),
+    mfaEnable: (totp_code) => request('/api/auth/mfa/enable', {
+        method: 'POST',
+        body: JSON.stringify({ totp_code }),
+    }),
+    mfaDisable: (totp_code) => request('/api/auth/mfa/disable', {
+        method: 'POST',
+        body: JSON.stringify({ totp_code }),
+    }),
+    mfaCompleteLogin: (mfa_token, totp_code) => request('/api/auth/mfa/complete-login', {
+        method: 'POST',
+        body: JSON.stringify({ mfa_token, totp_code }),
+    }),
 };
 export const usersApi = {
     me: () => request('/api/users/me'),
