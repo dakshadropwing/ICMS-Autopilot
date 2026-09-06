@@ -117,6 +117,20 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
         headers=headers,
     )
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    origin = request.headers.get("origin")
+    headers: dict = {}
+    if origin:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+    logging.getLogger("icms").error("Unhandled exception: %s", exc, exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+        headers=headers,
+    )
+
 # ---------------------------------------------------------------------------
 # Middleware  (applied bottom-to-top; outermost = last added)
 # ---------------------------------------------------------------------------
