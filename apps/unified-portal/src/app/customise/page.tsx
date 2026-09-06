@@ -288,7 +288,7 @@ function CustomiseContent() {
                     <p className="text-xs font-semibold text-ink-soft mt-1.5">{selectedC.name} · {selectedC.days}</p>
                   </>
                 )}
-                {quoteError && <p className="text-xs text-amber-600 mt-1">{quoteError}</p>}
+                {quoteError && <p className="text-xs text-[var(--brand-dark)] mt-1">{quoteError}</p>}
               </div>
 
               <p className="text-sm font-bold text-ink mb-3 pt-3 border-t border-dashed border-gray-100">

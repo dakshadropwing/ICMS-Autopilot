@@ -306,7 +306,7 @@ export default function LoginPage() {
             <div
               role="alert"
               className={`mb-4 flex items-start gap-2 rounded-md p-3.5 text-xs font-medium ${
-                isLocked ? 'bg-orange-50 text-orange-900' : 'bg-red-50 text-red-800'
+                isLocked ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-red-50 text-red-800'
               }`}
             >
               <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />

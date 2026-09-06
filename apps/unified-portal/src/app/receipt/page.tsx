@@ -162,7 +162,7 @@ function ReceiptContent() {
 
         {/* Status banner */}
         <div className={`px-5 py-3 sm:px-8 text-sm font-semibold flex flex-wrap items-center gap-x-2 gap-y-1 ${
-          shipment.status === 'delivered' ? 'bg-green-50 text-green-700' : 'bg-blue-50 text-blue-700'}`}>
+          shipment.status === 'delivered' ? 'bg-green-50 text-green-700' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'}`}>
           <CheckCircle size={15} className="shrink-0" />
           <span>Shipment {shipment.status.replace(/_/g, ' ')}</span>
           {shipment.awb_number && (

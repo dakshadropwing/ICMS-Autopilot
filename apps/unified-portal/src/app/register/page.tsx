@@ -36,8 +36,8 @@ function scorePassword(pw: string): StrengthLevel {
 }
 
 const STRENGTH_LABELS = ['', 'Weak', 'Fair', 'Good', 'Strong'];
-const STRENGTH_TEXT = ['', 'text-red-600', 'text-amber-700', 'text-blue-700', 'text-brand'];
-const STRENGTH_BG = ['', 'bg-red-500', 'bg-amber-400', 'bg-blue-500', 'bg-brand'];
+const STRENGTH_TEXT = ['', 'text-red-600', 'text-[var(--brand-dark)]', 'text-[var(--brand-dark)]', 'text-brand'];
+const STRENGTH_BG = ['', 'bg-red-500', 'bg-[var(--brand-light)]', 'bg-[var(--brand-primary)]', 'bg-brand'];
 
 function PasswordStrengthBar({ password }: { password: string }) {
   const score = scorePassword(password);

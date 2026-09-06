@@ -99,12 +99,23 @@
   --border-strong:      #C7D1C8;
   --border-soft:        #EEF3EF;
 
-  /* Status. Paired surface and text, each pair clearing 4.5:1. */
-  --status-pending:     #92680A;  --status-pending-bg:     #FEF9EC;
-  --status-confirmed:   #1D52A4;  --status-confirmed-bg:   #EFF6FF;
-  --status-picked:      #5B3DB3;  --status-picked-bg:      #F5F3FF;
-  --status-transit:     #B04800;  --status-transit-bg:     #FFF4ED;
-  --status-delivered:   #1A6B34;  --status-delivered-bg:   #EAFBEE;
+  /* Status. Paired surface and text, each pair clearing 4.5:1.
+     Single-hue by design: the lifecycle now reads as one green ramp that
+     darkens as a shipment progresses, so "further along" is legible as
+     "deeper green" rather than requiring the reader to learn that purple
+     means picked-up. Progression: pending (palest) -> confirmed -> picked
+     -> transit -> delivered (deepest).
+
+     Failure states keep red. They are the one case where hue is carrying
+     safety-critical meaning: an operator scanning a list must not mistake a
+     cancelled or undeliverable shipment for one merely early in the ramp,
+     and a green-on-green distinction is exactly what gets missed under time
+     pressure. */
+  --status-pending:     #4C7A54;  --status-pending-bg:     #F1F8F2;
+  --status-confirmed:   #3A6E44;  --status-confirmed-bg:   #EAF5EB;
+  --status-picked:      #2C6E35;  --status-picked-bg:      #E3F2E5;
+  --status-transit:     #226028;  --status-transit-bg:     #D9EEDC;
+  --status-delivered:   #14501C;  --status-delivered-bg:   #CDE8D2;
   --status-cancelled:   #B32E2E;  --status-cancelled-bg:   #FEF2F2;
 
   /* Shadow, tinted to the page hue rather than pure black.

@@ -76,7 +76,7 @@ export default function NavbarClient() {
       {config?.payment_mock_mode && (
         <div
           role="status"
-          className="flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-center text-xs font-semibold text-amber-950"
+          className="flex items-center justify-center gap-2 bg-[var(--brand-primary)] px-4 py-2 text-center text-xs font-semibold text-[var(--ink-deep)]"
         >
           <AlertTriangle size={13} strokeWidth={2} aria-hidden="true" />
           Payment mock mode is active. No real transactions will be processed.

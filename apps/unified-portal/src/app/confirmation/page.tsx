@@ -109,7 +109,7 @@ function ConfirmationContent() {
               <button
                 onClick={() => downloadDoc('awb')}
                 disabled={loadingDocs}
-                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
+                className="flex-1 flex items-center justify-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
               >
                 {loadingDocs ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download size={16} />}
                 Download AWB
@@ -117,7 +117,7 @@ function ConfirmationContent() {
               <button
                 onClick={() => downloadDoc('invoice')}
                 disabled={loadingDocs}
-                className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
+                className="flex-1 flex items-center justify-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 text-white px-4 py-3 rounded-xl font-semibold text-sm transition"
               >
                 {loadingDocs ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText size={16} />}
                 Download Invoice

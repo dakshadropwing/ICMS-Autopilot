@@ -53,12 +53,19 @@ const ITEM_TYPES = [
   'Medicines & Prescriptions', 'Electronics & Gadgets', 'Excess Baggage', 'Commercial Samples',
 ];
 
+/* Carrier chips previously borrowed each carrier's own brand hue (FedEx
+   purple, DHL red, UPS amber). On a single-hue palette that reintroduced
+   five foreign colours into the busiest part of the page, and the DHL red
+   collided with the cancelled-shipment red. They now share one green chip
+   and are told apart by name, which is what customers actually read. */
+const COURIER_BADGE = {
+  bg: 'bg-[var(--brand-light)]',
+  text: 'text-[var(--brand-dark)]',
+  border: 'border-[var(--brand-tint-border)]',
+};
 const COURIER_BADGES: Record<string, { bg: string; text: string; border: string }> = {
-  FedEx:    { bg: 'bg-purple-50', text: 'text-purple-800', border: 'border-purple-200' },
-  DHL:      { bg: 'bg-red-50',    text: 'text-red-800',    border: 'border-red-200' },
-  UPS:      { bg: 'bg-amber-50',  text: 'text-amber-900',  border: 'border-amber-200' },
-  Aramex:   { bg: 'bg-orange-50', text: 'text-orange-800', border: 'border-orange-200' },
-  Atlantic: { bg: 'bg-blue-50',   text: 'text-blue-800',   border: 'border-blue-200' },
+  FedEx: COURIER_BADGE, DHL: COURIER_BADGE, UPS: COURIER_BADGE,
+  Aramex: COURIER_BADGE, Atlantic: COURIER_BADGE,
 };
 
 const TICKER_ITEMS = [
@@ -75,7 +82,7 @@ const LOGISTICS_SERVICES = [
     tag: '50%+ Student Discount',
     desc: 'Express dispatch for University Transcripts, I-20 Forms, and Admissions Packets with 2–4 day guaranteed delivery.',
     image: '/images/travel_baggage_packing.jpg',
-    bg: 'bg-emerald-50/70 border-emerald-200',
+    bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#student',
     highlights: ['Free WES / University Envelope', 'Live AWB WhatsApp Alerts', '100% On-Time Guarantee'],
   },
@@ -84,7 +91,7 @@ const LOGISTICS_SERVICES = [
     tag: '100% Duty Transparency',
     desc: 'Hassle-free customs clearance, commercial invoice generation, and FSSAI food / CSB-V export filing.',
     image: '/images/customs_documentation.jpg',
-    bg: 'bg-blue-50/70 border-blue-200',
+    bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#customs',
     highlights: ['CSB-V E-Commerce Export Filing', 'Free Commercial Invoice Template', 'Duty-Prepaid (DDP) Option'],
   },
@@ -93,7 +100,7 @@ const LOGISTICS_SERVICES = [
     tag: 'Direct Courier Hubs',
     desc: 'Fastest door-to-door courier via DHL Express, FedEx Priority, and UPS Saver at discounted wholesale rates.',
     image: '/images/express_air_cargo.jpg',
-    bg: 'bg-purple-50/70 border-purple-200',
+    bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#express',
     highlights: ['22% Wholesale Tariff Savings', 'Daily Flights from MAA/BOM/DEL', 'Full Transit Insurance'],
   },
@@ -102,7 +109,7 @@ const LOGISTICS_SERVICES = [
     tag: 'Zero Pickup Charges',
     desc: 'Free doorstep pickup across Chennai, Bangalore, Mumbai, Delhi and 150+ Indian cities with complimentary packing.',
     image: '/images/doorstep_delivery.jpg',
-    bg: 'bg-amber-50/70 border-amber-200',
+    bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#pickup',
     highlights: ['Free Double-Wall Corrugated Boxes', 'Vacuum Compression for Clothes', 'Digital Weight Verification'],
   },
@@ -215,29 +222,34 @@ const TRACK_STATUSES: Record<string, string> = {
   ndr: 'Non-Delivery Report (NDR)',
 };
 
+/* Single-hue lifecycle ramp: the green deepens as the shipment advances, so
+   progress is readable as colour value rather than as a legend of hues.
+   Only genuine failure states (cancelled, NDR) break the ramp into red —
+   those must not be mistakable for an early-stage green at a glance. */
 const TRACK_PILL: Record<string, string> = {
-  pending: 'bg-amber-100 text-amber-800',
-  booked: 'bg-blue-100 text-blue-800',
-  confirmed: 'bg-blue-100 text-blue-800',
-  pickup_assigned: 'bg-blue-100 text-blue-800',
-  assigned: 'bg-blue-100 text-blue-800',
-  driver_assigned: 'bg-blue-100 text-blue-800',
-  picked_up: 'bg-purple-100 text-purple-800',
-  received_hub: 'bg-purple-100 text-purple-800',
-  weight_verified: 'bg-purple-100 text-purple-800',
-  manifested: 'bg-purple-100 text-purple-800',
-  dispatched: 'bg-orange-100 text-orange-800',
-  in_transit: 'bg-orange-100 text-orange-800',
-  arrived_destination: 'bg-orange-100 text-orange-800',
-  customs_delay: 'bg-rose-100 text-rose-800',
-  customs_issue: 'bg-rose-100 text-rose-800',
-  customs_hold: 'bg-rose-100 text-rose-800',
-  on_hold: 'bg-amber-100 text-amber-800',
-  customs_cleared: 'bg-teal-100 text-teal-800',
-  out_for_delivery: 'bg-sky-100 text-sky-800',
-  delivered: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-red-100 text-red-800',
-  ndr: 'bg-rose-100 text-rose-800',
+  pending:             'bg-[var(--status-pending-bg)] text-[var(--status-pending)]',
+  booked:              'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  confirmed:           'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  pickup_assigned:     'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  assigned:            'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  driver_assigned:     'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  picked_up:           'bg-[var(--status-picked-bg)] text-[var(--status-picked)]',
+  received_hub:        'bg-[var(--status-picked-bg)] text-[var(--status-picked)]',
+  weight_verified:     'bg-[var(--status-picked-bg)] text-[var(--status-picked)]',
+  manifested:          'bg-[var(--status-picked-bg)] text-[var(--status-picked)]',
+  dispatched:          'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  in_transit:          'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  arrived_destination: 'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  customs_delay:       'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  customs_issue:       'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  customs_hold:        'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  on_hold:             'bg-[var(--status-pending-bg)] text-[var(--status-pending)]',
+  customs_cleared:     'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  out_for_delivery:    'bg-[var(--status-delivered-bg)] text-[var(--status-transit)]',
+  delivered:           'bg-[var(--status-delivered-bg)] text-[var(--status-delivered)]',
+  // Failure states — deliberately the only non-green pills in the system.
+  cancelled:           'bg-[var(--status-cancelled-bg)] text-[var(--status-cancelled)]',
+  ndr:                 'bg-[var(--status-cancelled-bg)] text-[var(--status-cancelled)]',
 };
 
 const TRACK_STEPS = [
@@ -434,7 +446,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             >
               {/* The icon already marks each item; the extra amber dot that sat
                   here was pure decoration. */}
-              <item.Icon size={16} className="text-amber-400" strokeWidth={2} aria-hidden="true" />
+              <item.Icon size={16} className="text-emerald-300" strokeWidth={2} aria-hidden="true" />
               <span>{item.text}</span>
             </span>
           ))}
@@ -626,7 +638,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                                 <span className="text-xs text-white/60">{s.courier_name}</span>
                               )}
                               {s.estimated_days && (
-                                <span className="text-xs text-amber-300 font-semibold">ETA: {s.estimated_days}</span>
+                                <span className="text-xs text-emerald-300 font-semibold">ETA: {s.estimated_days}</span>
                               )}
                             </div>
 
@@ -674,7 +686,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 className="grid grid-cols-3 gap-3 border-t border-emerald-800/60 pt-6"
               >
                 {[
-                  { value: '18+ Yrs',  label: 'Chennai Hub since 2006', tone: 'text-amber-300' },
+                  { value: '18+ Yrs',  label: 'Chennai Hub since 2006', tone: 'text-emerald-300' },
                   { value: '50,000+',  label: 'Delivered Globally',     tone: 'text-emerald-300' },
                   { value: '220+',     label: 'Active Air Routes',      tone: 'text-white' },
                 ].map(stat => (
@@ -941,7 +953,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 <span className="text-[#6B716B]">|</span>
                 <span className="text-brand font-bold">Chargeable Billed Weight: {result.chargeable_weight} kg</span>
                 {result.volumetric_weight > result.actual_weight && (
-                  <span className="text-amber-800 text-xs font-bold bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200">
+                  <span className="text-[var(--brand-dark)] text-xs font-bold bg-[var(--brand-light)] px-2.5 py-0.5 rounded border border-[var(--brand-tint-border)]">
                     Volumetric Rule Applied ({result.volumetric_weight} kg)
                   </span>
                 )}
@@ -1080,7 +1092,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </AnimatePresence>
 
                 {/* Stage Tag Overlay */}
-                <div className="glass-dark-strong absolute top-5 left-5 text-amber-200 text-xs font-semibold px-3.5 py-1.5 rounded-full">
+                <div className="glass-dark-strong absolute top-5 left-5 text-emerald-200 text-xs font-semibold px-3.5 py-1.5 rounded-full">
                   {CAROUSEL_SLIDES[currentSlide].tag}
                 </div>
               </div>
@@ -1112,7 +1124,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       >
                         <span
                           className={`block h-2 rounded-full transition-all ${
-                            currentSlide === idx ? 'w-8 bg-amber-400' : 'w-2 bg-emerald-800'
+                            currentSlide === idx ? 'w-8 bg-emerald-400' : 'w-2 bg-emerald-800'
                           }`}
                         />
                       </button>
@@ -1305,7 +1317,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       </div>
 
                       <div className="card p-5 rounded-xl">
-                        <h4 className="text-xs font-semibold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <h4 className="text-xs font-semibold text-[var(--brand-dark)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <Shield size={14} /> Customs Requirements
                         </h4>
                         <p className="text-xs text-ink-soft leading-relaxed font-medium">
@@ -1352,7 +1364,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             {dynamicTestimonials.map((rev: any, i: number) => (
               <div key={i} className="card p-6 rounded-xl flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-1 text-amber-400 mb-3">
+                  <div className="flex items-center gap-1 text-emerald-300 mb-3">
                     {[...Array(rev.rating)].map((_, idx) => (
                       <Star key={idx} size={14} fill="currentColor" />
                     ))}

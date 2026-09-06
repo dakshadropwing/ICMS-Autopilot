@@ -194,7 +194,7 @@ export default function DeliveryPortalPage() {
         <div className="max-w-md mx-auto">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.4)]">
+              <div className="w-9 h-9 bg-[var(--brand-primary)] rounded-lg flex items-center justify-center flex-shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.4)]">
                 <Truck size={18} strokeWidth={2.5} />
               </div>
               <div className="min-w-0">
@@ -230,7 +230,7 @@ export default function DeliveryPortalPage() {
             <Metric
               label="To collect"
               value={`₹${(summary?.cash_to_collect ?? 0).toLocaleString('en-IN')}`}
-              accent="text-amber-400"
+              accent="text-emerald-300"
             />
             <Metric
               label="Collected"
@@ -291,16 +291,16 @@ export default function DeliveryPortalPage() {
                 key={t.id}
                 onClick={() => setTab(t.id)}
                 className={`relative flex flex-col items-center gap-1 py-3 transition-colors ${
-                  active ? 'text-blue-600' : 'text-gray-400 hover:text-gray-700'
+                  active ? 'text-[var(--brand-dark)]' : 'text-gray-400 hover:text-gray-700'
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-0.5 bg-blue-600 rounded-full" />
+                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-0.5 bg-[var(--brand-primary)] rounded-full" />
                 )}
                 <div className="relative">
                   {t.icon}
                   {counts[t.id] > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 bg-[var(--brand-primary)] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
                       {counts[t.id]}
                     </span>
                   )}

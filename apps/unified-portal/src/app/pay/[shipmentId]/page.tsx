@@ -172,13 +172,13 @@ export default function PaymentPage() {
   };
 
   if (loading) return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
-      <Loader2 className="w-10 h-10 animate-spin text-blue-400" />
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-[var(--brand-dark)] flex items-center justify-center">
+      <Loader2 className="w-10 h-10 animate-spin text-emerald-300" />
     </div>
   );
 
   if (status === 'success') return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-[var(--brand-dark)] flex items-center justify-center">
       <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-8 sm:p-12 text-center shadow-2xl max-w-md w-full mx-4">
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
           <CheckCircle className="w-10 h-10 text-green-600" />
@@ -190,7 +190,7 @@ export default function PaymentPage() {
   );
 
   if (status === 'failed') return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-blue-950 flex items-center justify-center">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-[var(--brand-dark)] flex items-center justify-center">
       <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-8 sm:p-12 text-center shadow-2xl max-w-md w-full mx-4">
         <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-6">
           <XCircle className="w-10 h-10 text-red-600" />
@@ -199,7 +199,7 @@ export default function PaymentPage() {
         <p className="text-ink-soft mb-6 break-words">{errorMsg || 'Something went wrong. Please try again.'}</p>
         <button
           onClick={() => setStatus('idle')}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl transition"
+          className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white font-bold py-3 px-8 rounded-xl transition"
         >
           Try Again
         </button>
@@ -213,12 +213,12 @@ export default function PaymentPage() {
         {/* Card */}
         <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl shadow-2xl overflow-hidden">
           {/* Header */}
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-6 text-white">
+          <div className="bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] px-8 py-6 text-white">
             <div className="flex items-center gap-3 mb-2">
               <CreditCard className="w-6 h-6" />
               <h1 className="text-xl font-bold">Complete Payment</h1>
             </div>
-            <p className="text-blue-100 text-sm">Secure payment powered by Razorpay</p>
+            <p className="text-emerald-300 text-sm">Secure payment powered by Razorpay</p>
           </div>
 
           <div className="p-8">
@@ -244,7 +244,7 @@ export default function PaymentPage() {
                 </div>
                 <div className="border-t border-slate-200 mt-3 pt-3 flex justify-between items-center">
                   <span className="text-sm font-semibold text-slate-700">Total Amount</span>
-                  <span className="text-xl font-black text-blue-600">
+                  <span className="text-xl font-black text-[var(--brand-dark)]">
                     ₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
@@ -262,7 +262,7 @@ export default function PaymentPage() {
             <button
               onClick={handlePay}
               disabled={paying || !shipment}
-              className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-60 text-white font-bold py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-blue-500/30"
+              className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-bold py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-blue-500/30"
             >
               {paying ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Processing...</>

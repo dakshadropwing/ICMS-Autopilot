@@ -71,7 +71,7 @@ export default function AboutPage() {
             >
               <motion.div variants={staggerItem}>
                 <span className="inline-flex items-center gap-2 bg-white/10 border border-white/20 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5">
-                  <Award size={13} className="text-amber-300" />
+                  <Award size={13} className="text-emerald-300" />
                   Established 2006 · Chennai, India
                 </span>
               </motion.div>
@@ -117,7 +117,7 @@ export default function AboutPage() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
                 <div className="absolute bottom-5 left-5 right-5 bg-black/50 backdrop-blur-md p-4 rounded-2xl border border-white/20">
-                  <p className="text-xs font-bold text-amber-300 uppercase tracking-widest">Chennai Hub</p>
+                  <p className="text-xs font-bold text-emerald-300 uppercase tracking-widest">Chennai Hub</p>
                   <p className="text-sm font-bold text-white">Daily Departures from MAA · BOM · DEL</p>
                 </div>
               </div>

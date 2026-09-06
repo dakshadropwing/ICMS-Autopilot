@@ -44,10 +44,10 @@ const CATEGORIES = ['clothing', 'documents', 'electronics', 'other', 'parcel'];
 
 const COURIERS: Record<string, { badge: string }> = {
   DHL:      { badge: 'bg-red-50 text-red-700 border-red-200' },
-  FedEx:    { badge: 'bg-purple-50 text-purple-700 border-purple-200' },
-  UPS:      { badge: 'bg-amber-50 text-amber-800 border-amber-200' },
-  Aramex:   { badge: 'bg-orange-50 text-orange-700 border-orange-200' },
-  Atlantic: { badge: 'bg-blue-50 text-blue-700 border-blue-200' },
+  FedEx:    { badge: 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]' },
+  UPS:      { badge: 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]' },
+  Aramex:   { badge: 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]' },
+  Atlantic: { badge: 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]' },
 };
 
 const WHAT_IS_INCLUDED = [
@@ -464,7 +464,7 @@ export default function PricingPage() {
                         <div className="text-[11px] font-bold text-ink-soft">
                           Chargeable: <strong className="ml-1 text-sm text-ink">{results[0].chargeable_weight} kg</strong>
                           {results[0].volumetric_weight > results[0].actual_weight && (
-                            <span className="ml-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] uppercase tracking-wider text-amber-600">Volumetric</span>
+                            <span className="ml-1.5 rounded border border-[var(--brand-tint-border)] bg-[var(--brand-light)] px-2 py-0.5 text-[9px] uppercase tracking-wider text-[var(--brand-dark)]">Volumetric</span>
                           )}
                         </div>
                       )}
@@ -491,7 +491,7 @@ export default function PricingPage() {
                               </div>
                             )}
                             {isFastest && (
-                              <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-2xl bg-blue-600 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                              <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-2xl bg-[var(--brand-primary)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white">
                                 <Zap size={12} /> Fastest
                               </div>
                             )}

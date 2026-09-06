@@ -90,25 +90,25 @@ const STATUS_SHORT: Record<string, string> = {
 };
 
 const STATUS_PILL: Record<string, string> = {
-  pending:             'bg-amber-50   text-amber-700 border border-amber-200',
-  booked:              'bg-blue-50    text-blue-700 border border-blue-200',
+  pending:             'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  booked:              'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   confirmed:           'bg-emerald-50 text-emerald-700 border border-emerald-200',
-  pickup_assigned:     'bg-blue-50    text-blue-700 border border-blue-200',
-  assigned:            'bg-blue-50    text-blue-700 border border-blue-200',
-  driver_assigned:     'bg-blue-50    text-blue-700 border border-blue-200',
-  picked_up:           'bg-purple-50  text-purple-700 border border-purple-200',
-  received_hub:        'bg-purple-50  text-purple-700 border border-purple-200',
-  weight_verified:     'bg-purple-50  text-purple-700 border border-purple-200',
-  manifested:          'bg-purple-50  text-purple-700 border border-purple-200',
-  dispatched:          'bg-orange-50  text-orange-700 border border-orange-200',
-  in_transit:          'bg-orange-50  text-orange-700 border border-orange-200',
-  arrived_destination: 'bg-orange-50  text-orange-700 border border-orange-200',
+  pickup_assigned:     'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  assigned:            'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  driver_assigned:     'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  picked_up:           'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  received_hub:        'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  weight_verified:     'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  manifested:          'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  dispatched:          'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  in_transit:          'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  arrived_destination: 'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   customs_delay:       'bg-rose-50    text-rose-700 border border-rose-200',
   customs_issue:       'bg-rose-50    text-rose-700 border border-rose-200',
   customs_hold:        'bg-rose-50    text-rose-700 border border-rose-200',
-  on_hold:             'bg-amber-50   text-amber-700 border border-amber-200',
-  customs_cleared:     'bg-teal-50    text-teal-700 border border-teal-200',
-  out_for_delivery:    'bg-sky-50     text-sky-700 border border-sky-200',
+  on_hold:             'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  customs_cleared:     'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  out_for_delivery:    'bg-[var(--brand-light)]     text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   delivered:           'bg-brand-light  text-brand border border-[#C6E6C9]',
   cancelled:           'bg-red-50     text-red-700 border border-red-200',
   ndr:                 'bg-rose-50    text-rose-700 border border-rose-200',
@@ -689,19 +689,19 @@ function KYCSection() {
               </div>
             </div>
           ) : docs.length > 0 ? (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3 text-amber-800">
+            <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
               <Clock size={20} className="shrink-0" />
               <div>
                 <p className="font-bold text-sm">Under Verification ⏳</p>
-                <p className="text-xs text-amber-700 font-medium">Your submitted documents are currently being reviewed by our compliance team.</p>
+                <p className="text-xs text-[var(--brand-dark)] font-medium">Your submitted documents are currently being reviewed by our compliance team.</p>
               </div>
             </div>
           ) : (
-            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-center gap-3 text-blue-800">
+            <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
               <FileText size={20} className="shrink-0" />
               <div>
                 <p className="font-bold text-sm">Verification Pending</p>
-                <p className="text-xs text-blue-700 font-medium">Upload at least one government ID proof (Aadhaar, Passport, PAN) to enable quick customs clearance.</p>
+                <p className="text-xs text-[var(--brand-dark)] font-medium">Upload at least one government ID proof (Aadhaar, Passport, PAN) to enable quick customs clearance.</p>
               </div>
             </div>
           )}
@@ -727,7 +727,7 @@ function KYCSection() {
                   {submitted ? (
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                       submitted.status === 'approved' ? 'bg-brand-light text-brand' :
-                      submitted.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700'
+                      submitted.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'
                     }`}>
                       {submitted.status.toUpperCase()}
                     </span>
@@ -783,7 +783,7 @@ function KYCSection() {
                 </div>
                 <span className={`shrink-0 text-xs font-bold px-3 py-1 rounded-full ${
                   d.status === 'approved' ? 'bg-brand-light text-brand' :
-                  d.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700'
+                  d.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'
                 }`}>
                   {d.status}
                 </span>
@@ -1000,7 +1000,7 @@ function AddressesSection() {
                     {addr.label || 'Address'}
                   </span>
                   {addr.is_default && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-md">
+                    <span className="text-[10px] font-bold px-2 py-0.5 bg-[var(--brand-light)] text-[var(--brand-dark)] rounded-md">
                       Default
                     </span>
                   )}
@@ -1459,7 +1459,7 @@ export default function DashboardPage() {
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--brand-primary)] animate-pulse" />
                     <h2 className="text-sm font-bold text-ink uppercase tracking-wider">
                       Active In-Flight Deliveries ({activeShipments.length})
                     </h2>
@@ -1747,8 +1747,8 @@ export default function DashboardPage() {
               className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center"
               aria-label="Call us"
             >
-              <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center group-hover:bg-blue-500 transition-colors">
-                <Phone size={18} className="text-blue-500 group-hover:text-white transition-colors" strokeWidth={2} />
+              <div className="w-10 h-10 bg-[var(--brand-light)] rounded-xl flex items-center justify-center group-hover:bg-[var(--brand-primary)] transition-colors">
+                <Phone size={18} className="text-[var(--brand-dark)] group-hover:text-white transition-colors" strokeWidth={2} />
               </div>
               <span className="text-xs font-bold text-ink">Call us</span>
             </a>
@@ -1758,8 +1758,8 @@ export default function DashboardPage() {
               className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center"
               aria-label="Help centre"
             >
-              <div className="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center group-hover:bg-amber-400 transition-colors">
-                <HelpCircle size={18} className="text-amber-500 group-hover:text-white transition-colors" strokeWidth={2} />
+              <div className="w-10 h-10 bg-[var(--brand-light)] rounded-xl flex items-center justify-center group-hover:bg-[var(--brand-light)] transition-colors">
+                <HelpCircle size={18} className="text-[var(--brand-dark)] group-hover:text-white transition-colors" strokeWidth={2} />
               </div>
               <span className="text-xs font-bold text-ink">Help centre</span>
             </Link>

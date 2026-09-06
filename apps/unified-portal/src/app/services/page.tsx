@@ -36,12 +36,12 @@ const SERVICES = [
     id: 'student',
     Icon: GraduationCap,
     tag: '50% Student Discount',
-    tagColor: 'bg-amber-400 text-amber-900',
+    tagColor: 'bg-[var(--brand-primary)] text-[var(--brand-dark)]',
     title: 'University & Student Express',
     subtitle: 'Priority document lane for study-abroad students',
     desc: 'Specially designed for university applicants — send transcripts, I-20 forms, SOPs and admissions packets with up to 50% off standard rates and guaranteed delivery timelines.',
     image: '/images/travel_baggage_packing.jpg',
-    accent: 'from-amber-600 to-amber-800',
+    accent: 'from-[var(--brand-primary)] to-[var(--brand-dark)]',
     features: [
       { icon: Zap,   text: 'Up to 50% discounted rates' },
       { icon: Clock, text: 'Priority document handling' },
@@ -56,12 +56,12 @@ const SERVICES = [
     id: 'customs',
     Icon: ShoppingCart,
     tag: 'CSB-V Compliant',
-    tagColor: 'bg-blue-100 text-blue-800',
+    tagColor: 'bg-[var(--brand-light)] text-[var(--brand-dark)]',
     title: 'E-Commerce & B2B Exports',
     subtitle: 'Automated customs paperwork for online sellers',
     desc: 'Scale your international e-commerce store with bulk shipment rates, automated commercial invoice generation, and CSB-V customs filing. Ideal for Shopify, Amazon, and Etsy exporters.',
     image: '/images/customs_documentation.jpg',
-    accent: 'from-blue-600 to-blue-800',
+    accent: 'from-[var(--brand-primary)] to-[var(--brand-dark)]',
     features: [
       { icon: Zap,   text: 'Bulk shipment discounts' },
       { icon: Clock, text: 'Automated CSB-V filing' },
@@ -76,12 +76,12 @@ const SERVICES = [
     id: 'pickup',
     Icon: Weight,
     tag: 'Save up to 70%',
-    tagColor: 'bg-purple-100 text-purple-800',
+    tagColor: 'bg-[var(--brand-light)] text-[var(--brand-dark)]',
     title: 'Excess Baggage & Heavy Freight',
     subtitle: 'Air & sea cargo for shipments above 25 kg',
     desc: 'For large shipments, our heavy cargo service offers air freight and economy sea options with competitive tariffs — saving up to 70% compared to airline excess baggage fees.',
     image: '/images/doorstep_delivery.jpg',
-    accent: 'from-purple-600 to-purple-800',
+    accent: 'from-[var(--brand-primary)] to-[var(--brand-dark)]',
     features: [
       { icon: Zap,   text: 'Air & sea cargo options' },
       { icon: Clock, text: 'Vacuum compression packaging' },
@@ -128,7 +128,7 @@ export default function ServicesPage() {
           >
             <motion.div variants={staggerItem}>
               <span className="inline-flex items-center gap-2 bg-white/10 border border-white/20 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5">
-                <Plane size={13} className="text-amber-300" />
+                <Plane size={13} className="text-emerald-300" />
                 International Courier &amp; Cargo Services
               </span>
             </motion.div>

@@ -299,8 +299,8 @@ export default function PodSheet({
               gps.kind === 'ok'
                 ? 'bg-green-50 border-green-200 text-green-800'
                 : gps.kind === 'locating'
-                ? 'bg-blue-50 border-blue-200 text-blue-800'
-                : 'bg-amber-50 border-amber-200 text-amber-800'
+                ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]'
+                : 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]'
             }`}
           >
             {gps.kind === 'ok' ? (
@@ -341,7 +341,7 @@ export default function PodSheet({
               value={receiverName}
               onChange={(e) => setReceiverName(e.target.value)}
               placeholder="Who took delivery?"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
             />
           </div>
 
@@ -355,7 +355,7 @@ export default function PodSheet({
                 onChange={(e) => setReceiverPhone(e.target.value)}
                 inputMode="tel"
                 placeholder="Optional"
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
               />
             </div>
             <div>
@@ -365,7 +365,7 @@ export default function PodSheet({
               <select
                 value={relationship}
                 onChange={(e) => setRelationship(e.target.value)}
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
               >
                 {RELATIONSHIPS.map((r) => (
                   <option key={r} value={r}>
@@ -400,7 +400,7 @@ export default function PodSheet({
                 </button>
               </div>
             ) : (
-              <label className="mt-1.5 flex items-center justify-center gap-2 w-full py-4 bg-white border-2 border-dashed border-gray-300 rounded-2xl text-sm font-bold text-gray-500 cursor-pointer hover:border-blue-400 hover:text-blue-600 transition-colors">
+              <label className="mt-1.5 flex items-center justify-center gap-2 w-full py-4 bg-white border-2 border-dashed border-gray-300 rounded-2xl text-sm font-bold text-gray-500 cursor-pointer hover:border-[var(--brand-tint-border)] hover:text-[var(--brand-dark)] transition-colors">
                 <Camera size={16} />
                 Take / attach photo
                 <input
@@ -423,7 +423,7 @@ export default function PodSheet({
               onChange={(e) => setRemarks(e.target.value)}
               rows={2}
               placeholder="Anything the office should know"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 resize-none transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
             />
           </div>
 

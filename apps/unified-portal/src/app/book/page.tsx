@@ -128,8 +128,8 @@ function OrderSummary({
 
       {/* Remote Zone Alert in Summary */}
       {isRemote && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 mb-4 text-xs text-amber-900 font-medium flex items-center gap-2">
-          <AlertTriangle size={15} className="text-amber-600 shrink-0" />
+        <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-xl p-2.5 mb-4 text-xs text-[var(--brand-dark)] font-medium flex items-center gap-2">
+          <AlertTriangle size={15} className="text-[var(--brand-dark)] shrink-0" />
           <span>Remote Delivery Zone (+₹{remoteSurcharge.toLocaleString('en-IN')})</span>
         </div>
       )}
@@ -177,7 +177,7 @@ function OrderSummary({
           <span className="font-bold text-ink">₹{((total - (isRemote ? remoteSurcharge : 0)) / 1.18).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
         </div>
         {isRemote && (
-          <div className="flex justify-between text-amber-800 font-semibold">
+          <div className="flex justify-between text-[var(--brand-dark)] font-semibold">
             <span>Remote Area Surcharge</span>
             <span>+₹{remoteSurcharge.toLocaleString('en-IN')}</span>
           </div>
@@ -193,7 +193,7 @@ function OrderSummary({
           </div>
         )}
         {useWallet && walletDeduction > 0 && (
-          <div className="flex justify-between text-indigo-700 font-bold bg-indigo-50 px-2 py-1 rounded-lg">
+          <div className="flex justify-between text-[var(--brand-dark)] font-bold bg-[var(--brand-light)] px-2 py-1 rounded-lg">
             <span>UniEx Wallet Credits</span>
             <span>-₹{walletDeduction.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
           </div>
@@ -1007,11 +1007,11 @@ function BookContent() {
         )}
 
         {!isLoggedIn && (
-          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 bg-amber-50 border-2 border-amber-200 text-amber-900 rounded-2xl p-5 flex items-start gap-3 shadow-sm">
-            <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-600" strokeWidth={2.5} />
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 bg-[var(--brand-light)] border-2 border-[var(--brand-tint-border)] text-[var(--brand-dark)] rounded-2xl p-5 flex items-start gap-3 shadow-sm">
+            <AlertTriangle size={20} className="mt-0.5 shrink-0 text-[var(--brand-dark)]" strokeWidth={2.5} />
             <div>
               <p className="font-black text-sm">Action Required: Sign In to Book</p>
-              <p className="text-xs font-semibold mt-0.5 text-amber-800">
+              <p className="text-xs font-semibold mt-0.5 text-[var(--brand-dark)]">
                 You can configure package details, but you will need to <Link href="/login?redirect=/book" className="font-extrabold underline decoration-2 underline-offset-2 text-black">sign in</Link> or <Link href="/register?redirect=/book" className="font-extrabold underline decoration-2 underline-offset-2 text-black">create an account</Link> to complete pickup confirmation.
               </p>
             </div>
@@ -1089,15 +1089,15 @@ function BookContent() {
                       {destinationPostal && (
                         <div className={`p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between border ${
                           isRemote 
-                            ? 'bg-amber-50 border-amber-300 text-amber-900' 
+                            ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]' 
                             : 'bg-emerald-50 border-emerald-300 text-emerald-900'
                         }`}>
                           <div className="flex items-center gap-2">
-                            {isRemote ? <AlertTriangle size={16} className="text-amber-600" /> : <CheckCircle2 size={16} className="text-emerald-600" />}
+                            {isRemote ? <AlertTriangle size={16} className="text-[var(--brand-dark)]" /> : <CheckCircle2 size={16} className="text-emerald-600" />}
                             <span>{postalStatusMsg || (isRemote ? `Remote Area Detected (+₹${remoteSurcharge.toLocaleString('en-IN')} Surcharge)` : 'Standard Serviceable Destination')}</span>
                           </div>
                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase font-black ${
-                            isRemote ? 'bg-amber-200 text-amber-900' : 'bg-emerald-200 text-emerald-900'
+                            isRemote ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-emerald-200 text-emerald-900'
                           }`}>
                             {isRemote ? 'REMOTE ZONE' : 'VERIFIED ZIP'}
                           </span>
@@ -1818,12 +1818,12 @@ function BookContent() {
                       <div className={`p-6 rounded-3xl border-2 transition-all ${
                         isKycVerified 
                           ? 'bg-emerald-50/60 border-emerald-300' 
-                          : 'bg-amber-50/60 border-amber-300 ring-2 ring-amber-400/20'
+                          : 'bg-[var(--brand-light)]/60 border-[var(--brand-tint-border)] ring-2 ring-[var(--brand-tint-border)]/20'
                       }`}>
                         <div className="flex items-start justify-between gap-4 mb-4">
                           <div className="flex items-start gap-3">
                             <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
-                              isKycVerified ? 'bg-brand text-white' : 'bg-amber-500 text-white'
+                              isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white'
                             }`}>
                               {isKycVerified ? <ShieldCheck size={22} /> : <AlertTriangle size={22} />}
                             </div>
@@ -1833,7 +1833,7 @@ function BookContent() {
                                   {isKycVerified ? 'Customs KYC Compliance: Verified' : 'Mandatory Customs KYC Verification Required'}
                                 </h3>
                                 <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
-                                  isKycVerified ? 'bg-brand text-white' : 'bg-amber-500 text-white animate-pulse'
+                                  isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white animate-pulse'
                                 }`}>
                                   {isKycVerified ? 'APPROVED' : 'ACTION REQUIRED'}
                                 </span>
@@ -1861,8 +1861,8 @@ function BookContent() {
 
                         {/* If NOT Verified: Show Quick Inline Document Uploader */}
                         {!isKycVerified && (
-                          <div className="mt-4 pt-4 border-t border-amber-200/80">
-                            <form onSubmit={handleInlineKycUpload} className="space-y-4 bg-white p-5 rounded-2xl border border-amber-200 shadow-sm">
+                          <div className="mt-4 pt-4 border-t border-[var(--brand-tint-border)]/80">
+                            <form onSubmit={handleInlineKycUpload} className="space-y-4 bg-white p-5 rounded-2xl border border-[var(--brand-tint-border)] shadow-sm">
                               <p className="text-xs font-black text-ink uppercase tracking-wide">
                                 Upload KYC Document (Instant Compliance Submission)
                               </p>
@@ -1933,7 +1933,7 @@ function BookContent() {
 
                       {/* Customer Wallet Deduction Toggle */}
                       {walletBalance > 0 && (
-                        <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
+                        <div className="bg-gradient-to-r from-emerald-50 to-[var(--brand-dark)] border-2 border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center">
                               <Wallet size={20} />
@@ -2030,7 +2030,7 @@ function BookContent() {
                           )}
                         </button>
                         {!isKycVerified && (
-                          <p className="text-center text-xs text-amber-800 font-bold mt-2">
+                          <p className="text-center text-xs text-[var(--brand-dark)] font-bold mt-2">
                             ⚠️ Please submit and verify your KYC document above to enable shipment checkout.
                           </p>
                         )}

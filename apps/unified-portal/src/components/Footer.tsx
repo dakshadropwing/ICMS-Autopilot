@@ -119,6 +119,17 @@ export default function Footer() {
             </Link>
           </div>
         </div>
+
+        {/* Build attribution. Kept on its own row below the copyright so it
+            reads as the builder's credit rather than part of the tenant's own
+            legal line, which matters on white-labelled portals where
+            companyName is the customer's brand. */}
+        <div className="mt-4 flex justify-center border-t border-[#17451E]/60 pt-4">
+          <p className="text-[11px] font-medium tracking-wide text-emerald-100/45">
+            Powered by{' '}
+            <span className="font-semibold text-emerald-200/80">Fenixa Solutions</span>
+          </p>
+        </div>
       </div>
     </footer>
   );
