@@ -14,4 +14,13 @@ export {
   fastStagger,
   staggerItem,
   VIEW_ONCE,
+  // Added for the public-site animation pass:
+  fieldError,
+  shake,
+  popIn,
+  blurUp,
+  drawLine,
+  float,
+  cardHover,
+  noMotion,
 } from '@uniex/shared-ui';

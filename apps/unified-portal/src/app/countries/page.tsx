@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Search, Globe2, Package, ArrowRight, MapPin, Plane } from 'lucide-react';
-import { fadeUp } from '@/lib/motion';
+import { fadeUp, blurUp, popIn, fastStagger, staggerContainer, VIEW_ONCE } from '@/lib/motion';
 import { COUNTRIES, REGIONS } from '@/lib/countries';
 
 const containerVariants = {
@@ -41,24 +41,33 @@ export default function CountriesPage() {
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#1a4d22]/10 rounded-full blur-3xl" />
 
         <div className="max-w-5xl mx-auto text-center relative z-10">
-          <motion.div variants={fadeUp} initial="hidden" animate="show">
-            <span className="glass-dark-strong inline-flex items-center gap-2 text-emerald-300 text-[11px] font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-7">
+          {/* Hero elements cascade rather than appearing as one block. */}
+          <motion.div variants={staggerContainer} initial="hidden" animate="show">
+            <motion.span
+              variants={popIn}
+              className="glass-dark-strong inline-flex items-center gap-2 text-emerald-300 text-[11px] font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-7"
+            >
               <Globe2 size={14} /> 180+ Countries &amp; Territories
-            </span>
-            <h1 className="h1-hero mb-5 text-white">
+            </motion.span>
+            <motion.h1 variants={blurUp} className="h1-hero mb-5 text-white">
               We ship <span className="gradient-text-accent">everywhere</span><br />
               you need to go.
-            </h1>
-            <p className="text-lg font-medium text-white/60 max-w-2xl mx-auto mb-10">
+            </motion.h1>
+            <motion.p
+              variants={fadeUp}
+              className="text-lg font-medium text-white/60 max-w-2xl mx-auto mb-10"
+            >
               From express international deliveries to economy options — UniEx connects
               India to the world with reliable, trackable courier services.
-            </p>
-            <Link
-              href="/pricing"
-              className="btn-primary shadow-lg shadow-brand/30"
-            >
-              <Package size={18} /> Get a Quote <ArrowRight size={16} />
-            </Link>
+            </motion.p>
+            <motion.div variants={fadeUp}>
+              <Link
+                href="/pricing"
+                className="btn-primary shadow-lg shadow-brand/30"
+              >
+                <Package size={18} /> Get a Quote <ArrowRight size={16} />
+              </Link>
+            </motion.div>
           </motion.div>
         </div>
       </section>
@@ -69,21 +78,28 @@ export default function CountriesPage() {
           <div className="flex items-center gap-3 mb-6">
             <p className="eyebrow text-emerald-300"><Plane size={14} /> Popular destinations</p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <motion.div
+            variants={fastStagger}
+            initial="hidden"
+            whileInView="show"
+            viewport={VIEW_ONCE}
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"
+          >
             {popular.map((c) => (
-              <Link
-                key={c.code}
-                href={`/pricing?to=${c.code}`}
-                className="glass-dark group flex flex-col items-center gap-2 hover:bg-brand/20 hover:border-brand/50 rounded-2xl p-4 transition-all duration-200"
-              >
-                <span className="text-3xl">{c.flag}</span>
-                <span className="text-sm font-medium text-white/80 group-hover:text-white text-center leading-tight">
-                  {c.name}
-                </span>
-                <span className="text-xs text-[#4ade80] font-medium">{c.transitDays} days</span>
-              </Link>
+              <motion.div key={c.code} variants={popIn} whileHover={{ y: -4 }}>
+                <Link
+                  href={`/pricing?to=${c.code}`}
+                  className="glass-dark group flex flex-col items-center gap-2 hover:bg-brand/20 hover:border-brand/50 rounded-2xl p-4 transition-all duration-200 h-full"
+                >
+                  <span className="text-3xl">{c.flag}</span>
+                  <span className="text-sm font-medium text-white/80 group-hover:text-white text-center leading-tight">
+                    {c.name}
+                  </span>
+                  <span className="text-xs text-[#4ade80] font-medium">{c.transitDays} days</span>
+                </Link>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </motion.div>
       </section>
 

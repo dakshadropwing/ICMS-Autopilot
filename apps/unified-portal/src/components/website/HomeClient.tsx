@@ -12,19 +12,41 @@ import {
 } from 'lucide-react';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
-import { fadeUp, fadeIn, staggerContainer, staggerItem, VIEW_ONCE, fastStagger } from '@/lib/motion';
+import {
+  fadeUp, fadeIn, staggerContainer, staggerItem, VIEW_ONCE, fastStagger,
+  fieldError, popIn, blurUp, drawLine,
+} from '@/lib/motion';
 import { getApiBaseUrl } from '@/lib/api';
+import { COUNTRY_NAMES, RECOMMENDED_COUNTRIES } from '@/lib/countries';
+import {
+  validateTrackingNumber, validateRateForm, hasErrors,
+  WEIGHT_MIN_KG, WEIGHT_MAX_KG, DIMENSION_MIN_CM, DIMENSION_MAX_CM,
+  type RateFormErrors,
+} from '@/lib/validation';
 
 const API_URL = getApiBaseUrl();
 
-const COUNTRIES = [
-  'United States', 'United Kingdom', 'United Arab Emirates', 'Canada', 'Australia',
-  'Singapore', 'Germany', 'France', 'Japan', 'China', 'Malaysia', 'Netherlands',
-  'New Zealand', 'Switzerland', 'Sweden', 'Italy', 'Spain', 'South Korea',
-  'Hong Kong', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Bahrain', 'Oman',
-];
+// Country names and the recommended set both come from '@/lib/countries'
+// (see COUNTRY_NAMES / RECOMMENDED_COUNTRIES above) rather than a second
+// hand-maintained copy that would silently drift out of step with it.
 
-const POPULAR_CHIPS = ['United States', 'United Kingdom', 'United Arab Emirates', 'Canada', 'Australia', 'Singapore'];
+/** Splits a country list into a recommended group and an alphabetical
+ *  remainder. The recommended set comes from `@/lib/countries`, the portal's
+ *  single source of truth, so this dropdown stays in step with the booking
+ *  form and the /countries directory instead of drifting from its own copy.
+ *
+ *  Both groups are sorted with localeCompare, so accented names land where a
+ *  reader expects rather than where their code point falls. Country names can
+ *  also arrive from the CMS, which is why this takes a list rather than
+ *  reading the module directly. */
+export function groupCountries(all: string[]): { recommended: string[]; others: string[] } {
+  const seen = new Set<string>();
+  const unique = all.filter(c => (seen.has(c) ? false : (seen.add(c), true)));
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  const recommended = unique.filter(c => RECOMMENDED_COUNTRIES.includes(c)).sort(byName);
+  const others = unique.filter(c => !RECOMMENDED_COUNTRIES.includes(c)).sort(byName);
+  return { recommended, others };
+}
 
 const ITEM_TYPES = [
   'Document & Parcels', 'University Express', 'Clothing & Household', 'Food Products Express',
@@ -243,13 +265,27 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   
   const heroData = getSection('hero');
   const dynamicServices = getSection('services')?.items || LOGISTICS_SERVICES;
-  const dynamicCountries = getSection('countries')?.items || COUNTRIES;
+  const dynamicCountries = getSection('countries')?.items || COUNTRY_NAMES;
   const dynamicFaq = getSection('faq')?.items || FAQ;
   const dynamicTestimonials = getSection('testimonials')?.items || REVIEWS;
   const dynamicTicker = getSection('ticker')?.items || TICKER_ITEMS;
 
+  // Country list can come from the CMS, where entries are objects; normalise
+  // to plain names once, then split into recommended + alphabetical.
+  const allCountryNames: string[] = React.useMemo(
+    () => (dynamicCountries as Array<string | { name?: string }>).map(c =>
+      typeof c === 'string' ? c : (c?.name ?? '')).filter(Boolean),
+    [dynamicCountries],
+  );
+  const { recommended: recommendedCountries, others: otherCountries } = React.useMemo(
+    () => groupCountries(allCountryNames),
+    [allCountryNames],
+  );
+
   const [country, setCountry] = useState('United States');
-  const [weight, setWeight] = useState(2.5);
+  // Held as a string so the field can be cleared and partially typed ("0.",
+  // "1.2") without a clamp fighting the keystrokes. Parsed at submit time.
+  const [weight, setWeight] = useState('2.5');
   const [itemType, setItemType] = useState('Document & Parcels');
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
@@ -257,6 +293,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PricingResult | null>(null);
   const [error, setError] = useState('');
+  // Field-level messages for the rate calculator. Populated on blur and on
+  // submit; `touched` keeps them from appearing while the customer is still
+  // typing their first value into a field.
+  const [fieldErrors, setFieldErrors] = useState<RateFormErrors>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [activeHubIndex, setActiveHubIndex] = useState(0);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -270,7 +311,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   const handleTrack = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = trackQuery.trim();
-    if (!q) return;
+    // Catch typos and pasted URLs before spending a request on them.
+    const invalid = validateTrackingNumber(trackQuery);
+    if (invalid) {
+      setTrackError(invalid);
+      setTrackResult(null);
+      document.getElementById('hero-track')?.focus();
+      return;
+    }
     setTrackLoading(true); setTrackError(''); setTrackResult(null);
     try {
       const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`);
@@ -291,17 +339,51 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
     return () => clearInterval(timer);
   }, []);
 
+  /** Re-runs validation for one field once it has been touched, so a message
+   *  clears the moment the customer fixes it rather than on next submit. */
+  const revalidate = (next: Partial<{ country: string; weight: string; length: string; width: string; height: string }>) => {
+    const values = { country, weight, length, width, height, ...next };
+    setFieldErrors(prev => {
+      const fresh = validateRateForm(values, allCountryNames);
+      // Only surface messages for fields the customer has already visited.
+      const visible: RateFormErrors = {};
+      (Object.keys(fresh) as (keyof RateFormErrors)[]).forEach(k => {
+        if (touched[k] || prev[k]) visible[k] = fresh[k];
+      });
+      return visible;
+    });
+  };
+
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!country) { setError('Please select a destination country.'); return; }
+
+    // Validate everything up front — a bad weight or half-filled dimension
+    // set would otherwise come back as an opaque 422 from the pricing API.
+    const errors = validateRateForm({ country, weight, length, width, height }, allCountryNames);
+    if (hasErrors(errors)) {
+      setFieldErrors(errors);
+      setTouched({ country: true, weight: true, length: true, width: true, height: true });
+      setError('');
+      setResult(null);
+      // Move focus to the first bad field so keyboard and screen-reader users
+      // are taken to the problem instead of hunting for it.
+      const firstBad = (['country', 'weight', 'length', 'width', 'height', 'dimensions'] as const)
+        .find(k => errors[k]);
+      if (firstBad) {
+        document.getElementById(firstBad === 'dimensions' ? 'rate-length' : `rate-${firstBad}`)?.focus();
+      }
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true); setError(''); setResult(null);
     try {
       const res = await fetch(`${API_URL}/api/pricing/calculate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          destination_country: country, 
-          actual_weight: weight, 
+        body: JSON.stringify({
+          destination_country: country,
+          actual_weight: parseFloat(weight),
           category: itemType || 'Document & Parcels',
           ...(length && { length: parseFloat(length) }),
           ...(width && { width: parseFloat(width) }),
@@ -387,16 +469,24 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              <motion.h1 
-                variants={staggerItem}
+              <motion.h1
+                variants={blurUp}
                 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.05] tracking-tight mb-5 text-white"
               >
                 {heroData?.title?.split("\n")[0] || "Ship Internationally."}<br />
                 {/* The second line was a three-stop gradient clipped to the
                     text. Emphasis now comes from colour alone, which survives
                     high-contrast mode and forced-colours. */}
-                <span className="text-emerald-300">
+                <span className="text-emerald-300 relative inline-block">
                   {heroData?.title?.split("\n")[1] || "Direct Verified Rates."}
+                  {/* Underline draws itself in after the headline resolves.
+                      Purely decorative, so it is hidden from assistive tech. */}
+                  <motion.span
+                    aria-hidden="true"
+                    variants={drawLine}
+                    style={{ transformOrigin: 'left center' }}
+                    className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-emerald-400/60"
+                  />
                 </span>
               </motion.h1>
 
@@ -423,7 +513,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     type="text"
                     value={trackQuery}
                     onChange={e => { setTrackQuery(e.target.value); setTrackResult(null); setTrackError(''); }}
+                    onBlur={() => { if (trackQuery.trim()) setTrackError(validateTrackingNumber(trackQuery) ?? ''); }}
                     placeholder="Enter tracking or AWB number"
+                    aria-invalid={!!trackError}
+                    aria-describedby={trackError ? 'hero-track-error' : undefined}
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={40}
                     className="bg-transparent text-white placeholder-emerald-100/60 font-semibold text-base w-full focus:outline-none px-2 py-1.5"
                     required
                   />
@@ -451,6 +547,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     >
                       {trackError ? (
                         <div
+                          id="hero-track-error"
                           role="alert"
                           className="bg-red-950/70 backdrop-blur-xl border border-red-400/40 rounded-2xl px-4 py-3.5 flex items-start gap-3"
                         >
@@ -572,19 +669,25 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               </motion.div>
 
               {/* Floating Glassmorphism Badges */}
-              <motion.div variants={staggerItem} className="grid grid-cols-3 gap-3 border-t border-emerald-800/60 pt-6">
-                <div className="glass-dark p-3 rounded-xl">
-                  <p className="text-xl font-bold text-amber-300">18+ Yrs</p>
-                  <p className="text-[11px] text-emerald-200/80">Chennai Hub since 2006</p>
-                </div>
-                <div className="glass-dark p-3 rounded-xl">
-                  <p className="text-xl font-bold text-emerald-300">50,000+</p>
-                  <p className="text-[11px] text-emerald-200/80">Delivered Globally</p>
-                </div>
-                <div className="glass-dark p-3 rounded-xl">
-                  <p className="text-xl font-bold text-white">220+</p>
-                  <p className="text-[11px] text-emerald-200/80">Active Air Routes</p>
-                </div>
+              <motion.div
+                variants={fastStagger}
+                className="grid grid-cols-3 gap-3 border-t border-emerald-800/60 pt-6"
+              >
+                {[
+                  { value: '18+ Yrs',  label: 'Chennai Hub since 2006', tone: 'text-amber-300' },
+                  { value: '50,000+',  label: 'Delivered Globally',     tone: 'text-emerald-300' },
+                  { value: '220+',     label: 'Active Air Routes',      tone: 'text-white' },
+                ].map(stat => (
+                  <motion.div
+                    key={stat.value}
+                    variants={popIn}
+                    whileHover={{ y: -4, transition: { duration: 0.2 } }}
+                    className="glass-dark p-3 rounded-xl cursor-default"
+                  >
+                    <p className={`text-xl font-bold ${stat.tone}`}>{stat.value}</p>
+                    <p className="text-[11px] text-emerald-200/80">{stat.label}</p>
+                  </motion.div>
+                ))}
               </motion.div>
             </motion.div>
 
@@ -621,23 +724,51 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     </label>
                     <div className="relative">
                       <select
+                        id="rate-country"
                         required
                         value={country}
-                        onChange={e => setCountry(e.target.value)}
-                        className="w-full border border-hairline rounded-xl px-4 py-3 bg-white text-sm text-ink font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all"
+                        aria-invalid={!!fieldErrors.country}
+                        aria-describedby={fieldErrors.country ? 'rate-country-error' : undefined}
+                        onChange={e => { setCountry(e.target.value); revalidate({ country: e.target.value }); }}
+                        onBlur={() => { setTouched(t => ({ ...t, country: true })); revalidate({}); }}
+                        className={`w-full border rounded-xl px-4 py-3 bg-white text-sm text-ink font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:border-transparent transition-all ${
+                          fieldErrors.country
+                            ? 'border-red-400 focus:ring-red-400'
+                            : 'border-hairline focus:ring-brand'
+                        }`}
                       >
-                        {(dynamicCountries.map((c: any) => c.name || c)).map((c: string) => <option key={c} value={c}>{c}</option>)}
+                        {/* Highest-volume lanes first, then everything else A→Z. */}
+                        {recommendedCountries.length > 0 && (
+                          <optgroup label="★ Recommended destinations">
+                            {recommendedCountries.map((c: string) => <option key={`rec-${c}`} value={c}>{c}</option>)}
+                          </optgroup>
+                        )}
+                        <optgroup label="All destinations (A–Z)">
+                          {otherCountries.map((c: string) => <option key={c} value={c}>{c}</option>)}
+                        </optgroup>
                       </select>
                       <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />
                     </div>
+                    <AnimatePresence>
+                      {fieldErrors.country && (
+                        <motion.p
+                          id="rate-country-error" role="alert"
+                          variants={fieldError} initial="hidden" animate="show" exit="hidden"
+                          className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center gap-1"
+                        >
+                          <AlertCircle size={12} className="shrink-0" aria-hidden="true" />
+                          {fieldErrors.country}
+                        </motion.p>
+                      )}
+                    </AnimatePresence>
 
                     {/* Quick Popular Country Chips */}
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {(dynamicCountries.slice(0, 6).map((c: any) => c.name || c)).map((c: string) => (
+                      {recommendedCountries.map((c: string) => (
                         <button
                           key={c}
                           type="button"
-                          onClick={() => setCountry(c)}
+                          onClick={() => { setCountry(c); revalidate({ country: c }); }}
                           className={`text-[11px] px-2.5 py-0.5 rounded-md border font-semibold transition-all ${
                             country === c
                               ? 'bg-brand text-white border-brand'
@@ -658,24 +789,53 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       <label className="block text-[11px] font-semibold text-ink-soft uppercase tracking-[0.14em] mb-1.5">
                         Weight (kg) *
                       </label>
-                      <div className="flex items-center border border-hairline rounded-xl overflow-hidden bg-white">
-                        <button 
+                      <div className={`flex items-center border rounded-xl overflow-hidden bg-white transition-colors ${
+                        fieldErrors.weight ? 'border-red-400' : 'border-hairline'
+                      }`}>
+                        <button
                           type="button"
-                          onClick={() => setWeight(w => Math.max(0.5, parseFloat((w - 0.5).toFixed(1))))} 
+                          aria-label="Decrease weight by 0.5 kg"
+                          onClick={() => {
+                            const next = Math.max(WEIGHT_MIN_KG, parseFloat(((parseFloat(weight) || 0) - 0.5).toFixed(1)));
+                            const v = String(next);
+                            setWeight(v); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: v });
+                          }}
                           className="px-3 py-2.5 text-ink-soft hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
                         >−</button>
                         <input
-                          type="number" step="0.1" min="0.1" required
+                          id="rate-weight"
+                          type="number" step="0.1" min={WEIGHT_MIN_KG} max={WEIGHT_MAX_KG} required
+                          inputMode="decimal"
                           value={weight}
-                          onChange={e => setWeight(Math.max(0.1, parseFloat(e.target.value) || 0.5))}
+                          aria-invalid={!!fieldErrors.weight}
+                          aria-describedby={fieldErrors.weight ? 'rate-weight-error' : undefined}
+                          onChange={e => { setWeight(e.target.value); revalidate({ weight: e.target.value }); }}
+                          onBlur={() => { setTouched(t => ({ ...t, weight: true })); revalidate({}); }}
                           className="w-full text-center text-sm font-bold text-ink focus:outline-none"
                         />
-                        <button 
+                        <button
                           type="button"
-                          onClick={() => setWeight(w => parseFloat((w + 0.5).toFixed(1)))} 
+                          aria-label="Increase weight by 0.5 kg"
+                          onClick={() => {
+                            const next = Math.min(WEIGHT_MAX_KG, parseFloat(((parseFloat(weight) || 0) + 0.5).toFixed(1)));
+                            const v = String(next);
+                            setWeight(v); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: v });
+                          }}
                           className="px-3 py-2.5 text-ink-soft hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
                         >+</button>
                       </div>
+                      <AnimatePresence>
+                        {fieldErrors.weight && (
+                          <motion.p
+                            id="rate-weight-error" role="alert"
+                            variants={fieldError} initial="hidden" animate="show" exit="hidden"
+                            className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center gap-1"
+                          >
+                            <AlertCircle size={12} className="shrink-0" aria-hidden="true" />
+                            {fieldErrors.weight}
+                          </motion.p>
+                        )}
+                      </AnimatePresence>
                     </div>
 
                     {/* Category */}
@@ -703,22 +863,41 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       Dimensions (cm) <span className="font-normal text-ink-muted normal-case">(optional, for volumetric check)</span>
                     </p>
                     <div className="grid grid-cols-3 gap-2">
-                      <input
-                        type="number" min="1" placeholder="L cm"
-                        value={length} onChange={e => setLength(e.target.value)}
-                        className="border border-hairline rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand"
-                      />
-                      <input
-                        type="number" min="1" placeholder="W cm"
-                        value={width} onChange={e => setWidth(e.target.value)}
-                        className="border border-hairline rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand"
-                      />
-                      <input
-                        type="number" min="1" placeholder="H cm"
-                        value={height} onChange={e => setHeight(e.target.value)}
-                        className="border border-hairline rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand"
-                      />
+                      {([
+                        { id: 'rate-length', key: 'length' as const, ph: 'L cm', val: length, set: setLength },
+                        { id: 'rate-width',  key: 'width'  as const, ph: 'W cm', val: width,  set: setWidth  },
+                        { id: 'rate-height', key: 'height' as const, ph: 'H cm', val: height, set: setHeight },
+                      ]).map(f => (
+                        <input
+                          key={f.id}
+                          id={f.id}
+                          type="number" min={DIMENSION_MIN_CM} max={DIMENSION_MAX_CM} placeholder={f.ph}
+                          inputMode="decimal"
+                          aria-label={`${f.ph.replace(' cm', '')} in centimetres`}
+                          aria-invalid={!!fieldErrors[f.key]}
+                          value={f.val}
+                          onChange={e => { f.set(e.target.value); revalidate({ [f.key]: e.target.value }); }}
+                          onBlur={() => { setTouched(t => ({ ...t, [f.key]: true })); revalidate({}); }}
+                          className={`border rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 transition-colors ${
+                            fieldErrors[f.key] || fieldErrors.dimensions
+                              ? 'border-red-400 focus:ring-red-400'
+                              : 'border-hairline focus:ring-brand'
+                          }`}
+                        />
+                      ))}
                     </div>
+                    <AnimatePresence>
+                      {(fieldErrors.length || fieldErrors.width || fieldErrors.height || fieldErrors.dimensions) && (
+                        <motion.p
+                          role="alert"
+                          variants={fieldError} initial="hidden" animate="show" exit="hidden"
+                          className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center gap-1"
+                        >
+                          <AlertCircle size={12} className="shrink-0" aria-hidden="true" />
+                          {fieldErrors.length || fieldErrors.width || fieldErrors.height || fieldErrors.dimensions}
+                        </motion.p>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   {/* Submit Button */}
@@ -983,14 +1162,20 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Staggered as a group: the cards now cascade in reading order
+              instead of each one firing its own viewport trigger, which made
+              them pop in together and read as a single flash. */}
+          <motion.div
+            variants={fastStagger}
+            initial="hidden"
+            whileInView="show"
+            viewport={VIEW_ONCE}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+          >
             {dynamicServices.map((service: any) => (
               <motion.div
                 key={service.title}
                 variants={fadeUp}
-                initial="hidden"
-                whileInView="show"
-                viewport={VIEW_ONCE}
                 whileHover={{ y: -6 }}
                 className="card hover-lift rounded-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
               >
@@ -1039,7 +1224,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </div>
               </motion.div>
             ))}
-          </div>
+          </motion.div>
 
         </div>
       </section>

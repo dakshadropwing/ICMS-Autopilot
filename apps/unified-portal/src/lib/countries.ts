@@ -15,7 +15,10 @@ export interface CountryInfo {
   recommended: boolean;
 }
 
-export const COUNTRIES: CountryInfo[] = [
+// Annotated here rather than on the sorted result: a contextual type does not
+// propagate through `.sort()`, so the literal's `region` would widen to
+// `string` and stop matching the union.
+const ALL_COUNTRIES: CountryInfo[] = [
   { name: 'Australia', code: 'AU', flag: '🇦🇺', region: 'Asia Pacific', transitDays: '6–9', recommended: true },
   { name: 'Bahrain', code: 'BH', flag: '🇧🇭', region: 'Middle East', transitDays: '3–5', recommended: false },
   { name: 'Belgium', code: 'BE', flag: '🇧🇪', region: 'Europe', transitDays: '5–7', recommended: false },
@@ -46,7 +49,11 @@ export const COUNTRIES: CountryInfo[] = [
   { name: 'United Arab Emirates', code: 'AE', flag: '🇦🇪', region: 'Middle East', transitDays: '2–4', recommended: true },
   { name: 'United Kingdom', code: 'GB', flag: '🇬🇧', region: 'Europe', transitDays: '4–6', recommended: true },
   { name: 'United States', code: 'US', flag: '🇺🇸', region: 'Americas', transitDays: '3–5', recommended: true },
-].sort((a, b) => a.name.localeCompare(b.name));
+];
+
+export const COUNTRIES: CountryInfo[] = [...ALL_COUNTRIES].sort((a, b) =>
+  a.name.localeCompare(b.name),
+);
 
 export const REGIONS = ['All', 'Americas', 'Europe', 'Asia Pacific', 'Middle East', 'Africa'] as const;
 
