@@ -11,6 +11,32 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   allowedDevOrigins: ["100.123.246.46"],
+
+  /**
+   * HTML documents must revalidate; hashed assets must not.
+   *
+   * Next serves prerendered pages with `s-maxage=31536000`, so a shared cache
+   * (Cloudflare sits in front of these) can keep serving a year-old document
+   * that references /_next/static chunks a later deploy has already deleted.
+   * The browser then 404s on those chunks and the app runs on whatever it
+   * still has cached -- which is how a fixed login kept posting to the old
+   * host after the fix was live.
+   *
+   * `no-cache` does not mean "do not store": the document is still cached and
+   * revalidated with an ETag, so an unchanged page is a cheap 304. Everything
+   * under /_next/static keeps its immutable year, which is safe because those
+   * filenames are content-hashed.
+   */
+  async headers() {
+    return [
+      {
+        source: "/((?!_next/static|_next/image).*)",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, must-revalidate" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
