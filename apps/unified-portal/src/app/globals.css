@@ -168,6 +168,14 @@
   --ink-deep:        #0F2B13;
   --ink-deep-2:       #0A1D0D;  /* subtle gradient partner for --ink-deep */
 
+  /* Gold — the single sanctioned accent outside the green ramp, for the hero
+     headline emphasis. Deliberately a token rather than a literal so it stays
+     one edit wide and does not spread: everything else on the site remains
+     single-hue green. Tuned for the dark hero ground (--ink-deep), where it
+     clears 10:1 against #0B230F. */
+  --accent-gold:      #F0C75E;
+  --accent-gold-soft: #E0B44A;  /* underline / secondary marks */
+
   --background: #ffffff;
   --foreground: #171a17;
 }

@@ -489,15 +489,17 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 {/* The second line was a three-stop gradient clipped to the
                     text. Emphasis now comes from colour alone, which survives
                     high-contrast mode and forced-colours. */}
-                <span className="text-emerald-300 relative inline-block">
+                <span className="text-[var(--accent-gold)] relative inline-block">
                   {heroData?.title?.split("\n")[1] || "Direct Verified Rates."}
                   {/* Underline draws itself in after the headline resolves.
-                      Purely decorative, so it is hidden from assistive tech. */}
+                      Purely decorative, so it is hidden from assistive tech.
+                      Follows the headline to gold so the mark and the words it
+                      underlines read as one element. */}
                   <motion.span
                     aria-hidden="true"
                     variants={drawLine}
                     style={{ transformOrigin: 'left center' }}
-                    className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-emerald-400/60"
+                    className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-[var(--accent-gold-soft)]/70"
                   />
                 </span>
               </motion.h1>
