@@ -105,15 +105,39 @@ export default function RbacPage() {
     } finally { setSaving(false); }
   };
 
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const validateRole = () => {
+    const errs: Record<string, string> = {};
+    const name = newName.trim().toLowerCase().replace(/\s+/g, '_');
+    if (!name) {
+      errs.name = 'Role name is required';
+    } else if (name.length < 2) {
+      errs.name = 'Role name must be at least 2 characters';
+    } else if (!/^[a-z0-9_]{2,40}$/.test(name)) {
+      errs.name = 'Role name must contain only lowercase letters, numbers, and underscores';
+    }
+
+    if (newDesc.trim() && newDesc.trim().length > 200) {
+      errs.desc = 'Description must be under 200 characters';
+    }
+
+    return errs;
+  };
+
   const create = async () => {
     setFormError('');
-    if (!newName.trim() || newName.trim().length < 2) { setFormError('Role name must be at least 2 characters'); return; }
+    const errs = validateRole();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setCreating(true);
+    const roleName = newName.trim().toLowerCase().replace(/\s+/g, '_');
     try {
-      const role = await rbacApi.createRole({ name: newName.trim(), description: newDesc.trim() || undefined, permissions: [] });
+      const role = await rbacApi.createRole({ name: roleName, description: newDesc.trim() || undefined, permissions: [] });
       setRoles(prev => [...prev, role].sort((a, b) => Number(b.is_system) - Number(a.is_system) || a.name.localeCompare(b.name)));
       setSelectedId(role.id);
-      setCreateOpen(false); setNewName(''); setNewDesc('');
+      setCreateOpen(false); setNewName(''); setNewDesc(''); setFieldErrors({});
       showNotice(`Role "${role.name}" created.`);
     } catch (e: unknown) {
       setFormError(e instanceof Error ? e.message : 'Failed to create role');
@@ -151,21 +175,38 @@ export default function RbacPage() {
           <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Create Role</h3>
-              <button onClick={() => { setCreateOpen(false); setFormError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+              <button onClick={() => { setCreateOpen(false); setFormError(''); setFieldErrors({}); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
             <form onSubmit={e => { e.preventDefault(); create(); }} className="space-y-4">
               <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Role Name</label>
-                <input className="input" value={newName} onChange={e => setNewName(e.target.value)} placeholder="tier_1_support" />
-                <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 4 }}>Lowercased; spaces become underscores.</div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Role Name *</label>
+                <input
+                  className="input"
+                  value={newName}
+                  onChange={e => { setNewName(e.target.value); setFieldErrors(p => ({ ...p, name: '' })); }}
+                  placeholder="tier_1_support"
+                  style={{ borderColor: fieldErrors.name ? 'var(--error-border, #ef4444)' : undefined }}
+                />
+                {fieldErrors.name ? (
+                  <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>
+                ) : (
+                  <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 4 }}>Lowercased; spaces become underscores.</div>
+                )}
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Description</label>
-                <input className="input" value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="First-line support operators" />
+                <input
+                  className="input"
+                  value={newDesc}
+                  onChange={e => { setNewDesc(e.target.value); setFieldErrors(p => ({ ...p, desc: '' })); }}
+                  placeholder="First-line support operators"
+                  style={{ borderColor: fieldErrors.desc ? 'var(--error-border, #ef4444)' : undefined }}
+                />
+                {fieldErrors.desc && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.desc}</div>}
               </div>
               {formError && <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{formError}</div>}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" onClick={() => { setCreateOpen(false); setFormError(''); }} className="btn btn-secondary">Cancel</button>
+                <button type="button" onClick={() => { setCreateOpen(false); setFormError(''); setFieldErrors({}); }} className="btn btn-secondary">Cancel</button>
                 <button type="submit" disabled={creating} className="btn btn-primary">
                   {creating && <Loader2 size={13} className="animate-spin" />}{creating ? 'Creating…' : 'Create'}
                 </button>

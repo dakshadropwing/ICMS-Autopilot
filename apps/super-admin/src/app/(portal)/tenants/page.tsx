@@ -7,9 +7,14 @@ import {
 } from 'lucide-react';
 import { superadminApi, TenantInfo, SaaSPlan } from '@/lib/api';
 import { ErrorState, EmptyState, SkeletonTable, PageHeader, ConfirmModal } from '@/components/ui';
-
-const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import {
+  isValidEmail,
+  isValidPhone,
+  isValidGSTIN,
+  isValidSlug,
+  isValidCity,
+  validatePasswordStrength,
+} from '@/lib/validation';
 
 function statusBadge(s: string) {
   const map: Record<string, string> = {
@@ -58,6 +63,20 @@ export default function TenantsPage() {
     initial_features: ['crm', 'operations', 'tracking', 'invoices', 'reports'] as string[],
   });
 
+  const clearFieldError = (field: string) => {
+    setFieldErrors(prev => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const updateFormField = <K extends keyof typeof form>(field: K, value: typeof form[K]) => {
+    setForm(prev => ({ ...prev, [field]: value }));
+    clearFieldError(field as string);
+  };
+
   const loadData = () => {
     setLoading(true);
     setLoadError('');
@@ -78,31 +97,99 @@ export default function TenantsPage() {
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
-    const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 30);
-    setForm(prev => ({ ...prev, company_name: val, slug }));
+    const slug = val.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+    setForm(prev => ({ ...prev, company_name: val, slug: prev.slug && prev.slug !== prev.company_name.toLowerCase().replace(/[^a-z0-9]/g, '-').slice(0, 30) ? prev.slug : slug }));
+    clearFieldError('company_name');
+    clearFieldError('slug');
   };
 
   const validateStep1 = () => {
     const errs: Record<string, string> = {};
-    if (!form.company_name.trim()) errs.company_name = 'Company name is required';
-    if (!form.slug.trim()) errs.slug = 'Tenant slug is required';
-    else if (!SLUG_RE.test(form.slug)) errs.slug = 'Slug must be lowercase alphanumeric with hyphens only (e.g. acme-cargo)';
+    const compName = form.company_name.trim();
+    if (!compName) {
+      errs.company_name = 'Company name is required';
+    } else if (compName.length < 2) {
+      errs.company_name = 'Company name must be at least 2 characters';
+    } else if (compName.length > 100) {
+      errs.company_name = 'Company name must be under 100 characters';
+    }
+
+    const slug = form.slug.trim();
+    if (!slug) {
+      errs.slug = 'Tenant slug is required';
+    } else if (!isValidSlug(slug)) {
+      errs.slug = 'Slug must be 2–40 lowercase alphanumeric characters with hyphens only (e.g. acme-cargo)';
+    }
+
+    const email = form.email.trim();
+    if (!email) {
+      errs.email = 'Official company email is required';
+    } else if (!isValidEmail(email)) {
+      errs.email = 'Enter a valid official email address (e.g. contact@company.com)';
+    }
+
+    const phone = form.phone.trim();
+    if (phone && !isValidPhone(phone)) {
+      errs.phone = 'Enter a valid phone number (7–15 digits)';
+    }
+
+    const city = form.city.trim();
+    if (city && !isValidCity(city)) {
+      errs.city = 'Enter a valid city name (letters & spaces only)';
+    }
+
+    const gst = form.gst_number.trim();
+    if (gst && !isValidGSTIN(gst, form.country === 'India')) {
+      errs.gst_number = form.country === 'India'
+        ? 'Enter a valid 15-character GSTIN (e.g. 29ABCDE1234F1Z5)'
+        : 'Enter a valid Tax ID (4–24 alphanumeric characters)';
+    }
+
     return errs;
   };
 
   const validateStep2 = () => {
     const errs: Record<string, string> = {};
-    if (!form.admin_name.trim()) errs.admin_name = 'Admin name is required';
-    if (!form.admin_email.trim()) errs.admin_email = 'Admin email is required';
-    else if (!EMAIL_RE.test(form.admin_email)) errs.admin_email = 'Enter a valid email address';
-    if (!form.admin_password) errs.admin_password = 'Admin password is required';
-    else if (form.admin_password.length < 8) errs.admin_password = 'Password must be at least 8 characters';
+    const adminName = form.admin_name.trim();
+    if (!adminName) {
+      errs.admin_name = 'Admin full name is required';
+    } else if (adminName.length < 2) {
+      errs.admin_name = 'Admin name must be at least 2 characters';
+    } else if (adminName.length > 100) {
+      errs.admin_name = 'Admin name must be under 100 characters';
+    }
+
+    const adminEmail = form.admin_email.trim();
+    if (!adminEmail) {
+      errs.admin_email = 'Admin login email is required';
+    } else if (!isValidEmail(adminEmail)) {
+      errs.admin_email = 'Enter a valid admin email address';
+    }
+
+    const pwCheck = validatePasswordStrength(form.admin_password);
+    if (!pwCheck.valid) {
+      errs.admin_password = pwCheck.message || 'Password must be at least 8 characters with letters and numbers';
+    }
+
+    const adminPhone = form.admin_phone.trim();
+    if (adminPhone && !isValidPhone(adminPhone)) {
+      errs.admin_phone = 'Enter a valid admin phone number (7–15 digits)';
+    }
+
     return errs;
   };
 
   const validateStep3 = () => {
     const errs: Record<string, string> = {};
-    if (!form.plan_id) errs.plan_id = 'Select a plan to continue';
+    if (!form.plan_id || Number(form.plan_id) <= 0) {
+      errs.plan_id = 'Select a plan to continue';
+    }
+    if (!form.subscription_duration_months || form.subscription_duration_months < 1 || form.subscription_duration_months > 60) {
+      errs.subscription_duration_months = 'Duration must be between 1 and 60 months';
+    }
+    if (!form.initial_features || form.initial_features.length === 0) {
+      errs.initial_features = 'Select at least one module entitlement';
+    }
     return errs;
   };
 
@@ -123,11 +210,14 @@ export default function TenantsPage() {
 
   const handleCreateTenant = async () => {
     // Defense in depth: re-validate every step before provisioning.
-    const errs = { ...validateStep1(), ...validateStep2(), ...validateStep3() };
+    const errs1 = validateStep1();
+    const errs2 = validateStep2();
+    const errs3 = validateStep3();
+    const errs = { ...errs1, ...errs2, ...errs3 };
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
-      if (errs.company_name || errs.slug) setWizardStep(1);
-      else if (errs.admin_name || errs.admin_email || errs.admin_password) setWizardStep(2);
+      if (Object.keys(errs1).length > 0) setWizardStep(1);
+      else if (Object.keys(errs2).length > 0) setWizardStep(2);
       else setWizardStep(3);
       return;
     }
@@ -135,7 +225,18 @@ export default function TenantsPage() {
     setWizardError('');
     setSubmitting(true);
     try {
-      await superadminApi.createTenant(form);
+      await superadminApi.createTenant({
+        ...form,
+        company_name: form.company_name.trim(),
+        slug: form.slug.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim() || undefined,
+        city: form.city.trim() || undefined,
+        gst_number: form.gst_number.trim() || undefined,
+        admin_name: form.admin_name.trim(),
+        admin_email: form.admin_email.trim(),
+        admin_phone: form.admin_phone.trim() || undefined,
+      });
       setShowWizard(false);
       setWizardStep(1);
       loadData();
@@ -147,12 +248,13 @@ export default function TenantsPage() {
   };
 
   const handleToggleFeature = (fkey: string) => {
-    setForm(prev => ({
-      ...prev,
-      initial_features: prev.initial_features.includes(fkey)
+    setForm(prev => {
+      const nextFeatures = prev.initial_features.includes(fkey)
         ? prev.initial_features.filter(k => k !== fkey)
-        : [...prev.initial_features, fkey],
-    }));
+        : [...prev.initial_features, fkey];
+      return { ...prev, initial_features: nextFeatures };
+    });
+    clearFieldError('initial_features');
   };
 
   const handleImpersonate = async (tenant: TenantInfo) => {
@@ -349,29 +451,81 @@ export default function TenantsPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Company Name *</label>
-                    <input className={inputCls} type="text" placeholder="e.g. Apex Express Cargo" value={form.company_name} onChange={handleNameChange} required />
+                    <input
+                      className={inputCls}
+                      type="text"
+                      placeholder="e.g. Apex Express Cargo"
+                      value={form.company_name}
+                      onChange={handleNameChange}
+                      style={{ borderColor: fieldErrors.company_name ? 'var(--error-border, #ef4444)' : undefined }}
+                      required
+                    />
                     {fieldErrors.company_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Tenant Slug *</label>
-                    <input className={inputCls} type="text" value={form.slug} onChange={e => setForm(p => ({ ...p, slug: e.target.value }))} style={{ fontFamily: 'monospace' }} />
-                    {fieldErrors.slug && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.slug}</div>}
+                    <input
+                      className={inputCls}
+                      type="text"
+                      placeholder="e.g. apex-express"
+                      value={form.slug}
+                      onChange={e => updateFormField('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                      style={{ fontFamily: 'monospace', borderColor: fieldErrors.slug ? 'var(--error-border, #ef4444)' : undefined }}
+                    />
+                    {fieldErrors.slug ? (
+                      <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.slug}</div>
+                    ) : (
+                      <div style={{ fontSize: 10, color: 'var(--text-4)', marginTop: 2 }}>Subdomain & URL path identifier</div>
+                    )}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Official Email *</label>
-                    <input className={inputCls} type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required />
+                    <input
+                      className={inputCls}
+                      type="email"
+                      placeholder="contact@company.com"
+                      value={form.email}
+                      onChange={e => updateFormField('email', e.target.value)}
+                      style={{ borderColor: fieldErrors.email ? 'var(--error-border, #ef4444)' : undefined }}
+                      required
+                    />
+                    {fieldErrors.email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.email}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Phone Number</label>
-                    <input className={inputCls} type="text" value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} />
+                    <input
+                      className={inputCls}
+                      type="tel"
+                      placeholder="+91 98765 43210"
+                      value={form.phone}
+                      onChange={e => updateFormField('phone', e.target.value)}
+                      style={{ borderColor: fieldErrors.phone ? 'var(--error-border, #ef4444)' : undefined }}
+                    />
+                    {fieldErrors.phone && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.phone}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>City</label>
-                    <input className={inputCls} type="text" value={form.city} onChange={e => setForm(p => ({ ...p, city: e.target.value }))} />
+                    <input
+                      className={inputCls}
+                      type="text"
+                      placeholder="e.g. Mumbai, Dubai"
+                      value={form.city}
+                      onChange={e => updateFormField('city', e.target.value)}
+                      style={{ borderColor: fieldErrors.city ? 'var(--error-border, #ef4444)' : undefined }}
+                    />
+                    {fieldErrors.city && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.city}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>GSTIN / Tax ID</label>
-                    <input className={inputCls} type="text" value={form.gst_number} onChange={e => setForm(p => ({ ...p, gst_number: e.target.value }))} />
+                    <input
+                      className={inputCls}
+                      type="text"
+                      placeholder="e.g. 29ABCDE1234F1Z5"
+                      value={form.gst_number}
+                      onChange={e => updateFormField('gst_number', e.target.value.toUpperCase())}
+                      style={{ fontFamily: 'monospace', borderColor: fieldErrors.gst_number ? 'var(--error-border, #ef4444)' : undefined }}
+                    />
+                    {fieldErrors.gst_number && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.gst_number}</div>}
                   </div>
                 </div>
               </div>
@@ -384,22 +538,58 @@ export default function TenantsPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Full Name *</label>
-                    <input className={inputCls} type="text" value={form.admin_name} onChange={e => setForm(p => ({ ...p, admin_name: e.target.value }))} required />
+                    <input
+                      className={inputCls}
+                      type="text"
+                      placeholder="e.g. Rahul Sharma"
+                      value={form.admin_name}
+                      onChange={e => updateFormField('admin_name', e.target.value)}
+                      style={{ borderColor: fieldErrors.admin_name ? 'var(--error-border, #ef4444)' : undefined }}
+                      required
+                    />
                     {fieldErrors.admin_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_name}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Login Email *</label>
-                    <input className={inputCls} type="email" value={form.admin_email} onChange={e => setForm(p => ({ ...p, admin_email: e.target.value }))} required />
+                    <input
+                      className={inputCls}
+                      type="email"
+                      placeholder="admin@company.com"
+                      value={form.admin_email}
+                      onChange={e => updateFormField('admin_email', e.target.value)}
+                      style={{ borderColor: fieldErrors.admin_email ? 'var(--error-border, #ef4444)' : undefined }}
+                      required
+                    />
                     {fieldErrors.admin_email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_email}</div>}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Password *</label>
-                    <input className={inputCls} type="password" placeholder="Minimum 8 characters" value={form.admin_password} onChange={e => setForm(p => ({ ...p, admin_password: e.target.value }))} required />
-                    {fieldErrors.admin_password && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_password}</div>}
+                    <input
+                      className={inputCls}
+                      type="password"
+                      placeholder="Minimum 8 characters (letters & numbers)"
+                      value={form.admin_password}
+                      onChange={e => updateFormField('admin_password', e.target.value)}
+                      style={{ borderColor: fieldErrors.admin_password ? 'var(--error-border, #ef4444)' : undefined }}
+                      required
+                    />
+                    {fieldErrors.admin_password ? (
+                      <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_password}</div>
+                    ) : (
+                      <div style={{ fontSize: 10, color: 'var(--text-4)', marginTop: 2 }}>Min 8 chars, alphanumeric</div>
+                    )}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: 'var(--text-2)' }}>Admin Phone</label>
-                    <input className={inputCls} type="text" value={form.admin_phone} onChange={e => setForm(p => ({ ...p, admin_phone: e.target.value }))} />
+                    <input
+                      className={inputCls}
+                      type="tel"
+                      placeholder="+91 98765 43210"
+                      value={form.admin_phone}
+                      onChange={e => updateFormField('admin_phone', e.target.value)}
+                      style={{ borderColor: fieldErrors.admin_phone ? 'var(--error-border, #ef4444)' : undefined }}
+                    />
+                    {fieldErrors.admin_phone && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.admin_phone}</div>}
                   </div>
                 </div>
               </div>
@@ -414,7 +604,10 @@ export default function TenantsPage() {
                   {plans.map(p => (
                     <div
                       key={p.id}
-                      onClick={() => setForm(prev => ({ ...prev, plan_id: p.id, custom_monthly_price: p.price_monthly }))}
+                      onClick={() => {
+                        setForm(prev => ({ ...prev, plan_id: p.id, custom_monthly_price: p.price_monthly }));
+                        clearFieldError('plan_id');
+                      }}
                       style={{
                         padding: '12px', borderRadius: 8, cursor: 'pointer',
                         border: `2px solid ${Number(form.plan_id) === p.id ? 'var(--btn-primary-bg)' : 'var(--border)'}`,
@@ -437,13 +630,19 @@ export default function TenantsPage() {
                       <button
                         key={m}
                         type="button"
-                        onClick={() => setForm(p => ({ ...p, subscription_duration_months: m }))}
+                        onClick={() => {
+                          setForm(p => ({ ...p, subscription_duration_months: m }));
+                          clearFieldError('subscription_duration_months');
+                        }}
                         className={form.subscription_duration_months === m ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
                       >
                         {m} {m === 1 ? 'Month' : 'Months'}
                       </button>
                     ))}
                   </div>
+                  {fieldErrors.subscription_duration_months && (
+                    <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.subscription_duration_months}</div>
+                  )}
                 </div>
 
                 <div>
@@ -472,6 +671,9 @@ export default function TenantsPage() {
                       </label>
                     ))}
                   </div>
+                  {fieldErrors.initial_features && (
+                    <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.initial_features}</div>
+                  )}
                 </div>
               </div>
             )}

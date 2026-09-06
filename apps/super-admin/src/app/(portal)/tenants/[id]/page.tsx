@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { superadminApi, TenantInfo, PlatformAuditLog, TenantUserOut, SaaSPlan, TenantIntegrationOverride } from '@/lib/api';
 import { ConfirmModal, ErrorState, EmptyState, SkeletonTable } from '@/components/ui';
+import { isValidEmail, isValidPhone, isValidDomain, isValidHexColor, isValidUrl } from '@/lib/validation';
 
 type Tab = 'overview' | 'subscription' | 'branding' | 'domains' | 'features' | 'users' | 'integrations' | 'activity';
 
@@ -327,6 +328,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
   const [branding, setBranding] = useState<Record<string, string> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [form, setForm] = useState({ company_name: '', primary_color: '#111827', logo_url: '', support_email: '', support_phone: '' });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -342,11 +344,41 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
       .finally(() => setLoading(false));
   }, [tenantId]);
 
+  const validateBranding = () => {
+    const errs: Record<string, string> = {};
+    if (form.company_name.trim() && form.company_name.trim().length < 2) {
+      errs.company_name = 'Company name must be at least 2 characters';
+    }
+    if (form.primary_color && !isValidHexColor(form.primary_color)) {
+      errs.primary_color = 'Enter a valid hex color code (e.g. #2563eb)';
+    }
+    if (form.logo_url.trim() && !isValidUrl(form.logo_url.trim())) {
+      errs.logo_url = 'Enter a valid URL (e.g. https://example.com/logo.png)';
+    }
+    if (form.support_email.trim() && !isValidEmail(form.support_email.trim())) {
+      errs.support_email = 'Enter a valid support email address';
+    }
+    if (form.support_phone.trim() && !isValidPhone(form.support_phone.trim())) {
+      errs.support_phone = 'Enter a valid support phone number (7–15 digits)';
+    }
+    return errs;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errs = validateBranding();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSaving(true); setSaved(false); setError('');
     try {
-      await superadminApi.updateBranding(tenantId, form);
+      await superadminApi.updateBranding(tenantId, {
+        ...form,
+        company_name: form.company_name.trim(),
+        logo_url: form.logo_url.trim(),
+        support_email: form.support_email.trim(),
+        support_phone: form.support_phone.trim(),
+      });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Save failed'); }
@@ -369,20 +401,73 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
         <div className="panel p-5 space-y-4">
           <h3 style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)' }}>Brand Identity</h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
-            <div><label style={lbl}>Display Name</label><input type="text" value={form.company_name} onChange={e => setForm(p => ({ ...p, company_name: e.target.value }))} className="input" /></div>
+            <div>
+              <label style={lbl}>Display Name</label>
+              <input
+                type="text"
+                value={form.company_name}
+                onChange={e => { setForm(p => ({ ...p, company_name: e.target.value })); setFieldErrors(p => ({ ...p, company_name: '' })); }}
+                className="input"
+                style={{ borderColor: fieldErrors.company_name ? 'var(--error-border, #ef4444)' : undefined }}
+              />
+              {fieldErrors.company_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.company_name}</div>}
+            </div>
             <div>
               <label style={lbl}>Primary Brand Color</label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <input type="color" value={form.primary_color} onChange={e => setForm(p => ({ ...p, primary_color: e.target.value }))} style={{ width: 36, height: 34, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', cursor: 'pointer', padding: 2 }} />
-                <input type="text" value={form.primary_color} onChange={e => setForm(p => ({ ...p, primary_color: e.target.value }))} className="input" style={{ fontFamily: 'monospace', flex: 1 }} />
+                <input
+                  type="color"
+                  value={form.primary_color}
+                  onChange={e => { setForm(p => ({ ...p, primary_color: e.target.value })); setFieldErrors(p => ({ ...p, primary_color: '' })); }}
+                  style={{ width: 36, height: 34, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', cursor: 'pointer', padding: 2 }}
+                />
+                <input
+                  type="text"
+                  value={form.primary_color}
+                  onChange={e => { setForm(p => ({ ...p, primary_color: e.target.value })); setFieldErrors(p => ({ ...p, primary_color: '' })); }}
+                  className="input"
+                  style={{ fontFamily: 'monospace', flex: 1, borderColor: fieldErrors.primary_color ? 'var(--error-border, #ef4444)' : undefined }}
+                />
               </div>
+              {fieldErrors.primary_color && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.primary_color}</div>}
             </div>
-            <div><label style={lbl}>Logo URL</label><input type="url" value={form.logo_url} onChange={e => setForm(p => ({ ...p, logo_url: e.target.value }))} placeholder="https://…" className="input" /></div>
-            <div><label style={lbl}>Support Email</label><input type="email" value={form.support_email} onChange={e => setForm(p => ({ ...p, support_email: e.target.value }))} className="input" /></div>
-            <div><label style={lbl}>Support Phone</label><input type="text" value={form.support_phone} onChange={e => setForm(p => ({ ...p, support_phone: e.target.value }))} className="input" /></div>
+            <div>
+              <label style={lbl}>Logo URL</label>
+              <input
+                type="url"
+                value={form.logo_url}
+                onChange={e => { setForm(p => ({ ...p, logo_url: e.target.value })); setFieldErrors(p => ({ ...p, logo_url: '' })); }}
+                placeholder="https://…"
+                className="input"
+                style={{ borderColor: fieldErrors.logo_url ? 'var(--error-border, #ef4444)' : undefined }}
+              />
+              {fieldErrors.logo_url && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.logo_url}</div>}
+            </div>
+            <div>
+              <label style={lbl}>Support Email</label>
+              <input
+                type="email"
+                value={form.support_email}
+                onChange={e => { setForm(p => ({ ...p, support_email: e.target.value })); setFieldErrors(p => ({ ...p, support_email: '' })); }}
+                className="input"
+                style={{ borderColor: fieldErrors.support_email ? 'var(--error-border, #ef4444)' : undefined }}
+              />
+              {fieldErrors.support_email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_email}</div>}
+            </div>
+            <div>
+              <label style={lbl}>Support Phone</label>
+              <input
+                type="tel"
+                value={form.support_phone}
+                onChange={e => { setForm(p => ({ ...p, support_phone: e.target.value })); setFieldErrors(p => ({ ...p, support_phone: '' })); }}
+                className="input"
+                style={{ borderColor: fieldErrors.support_phone ? 'var(--error-border, #ef4444)' : undefined }}
+              />
+              {fieldErrors.support_phone && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.support_phone}</div>}
+            </div>
           </div>
         </div>
-        {form.logo_url && (
+        {form.logo_url && !fieldErrors.logo_url && (
           <div className="panel p-4">
             <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-3)', marginBottom: 10 }}>Logo Preview</div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -636,14 +721,42 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
 
   useEffect(() => { load(); }, [tenantId]);
 
-  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const validateInvite = () => {
+    const errs: Record<string, string> = {};
+    if (!inviteForm.full_name.trim()) {
+      errs.full_name = 'Full name is required';
+    } else if (inviteForm.full_name.trim().length < 2) {
+      errs.full_name = 'Full name must be at least 2 characters';
+    }
+
+    if (!inviteForm.email.trim()) {
+      errs.email = 'Email address is required';
+    } else if (!isValidEmail(inviteForm.email.trim())) {
+      errs.email = 'Enter a valid email address';
+    }
+
+    if (inviteForm.phone && inviteForm.phone.trim() && !isValidPhone(inviteForm.phone.trim())) {
+      errs.phone = 'Enter a valid phone number (7–15 digits)';
+    }
+
+    return errs;
+  };
 
   const handleInvite = async () => {
-    if (!inviteForm.email || !inviteForm.full_name) { setError('Email and full name are required'); return; }
-    if (!EMAIL_RE.test(inviteForm.email)) { setError('Enter a valid email address'); return; }
+    const errs = validateInvite();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setInviting(true); setError('');
     try {
-      const res = await superadminApi.inviteTenantUser(tenantId, inviteForm as Parameters<typeof superadminApi.inviteTenantUser>[1]);
+      const res = await superadminApi.inviteTenantUser(tenantId, {
+        ...inviteForm,
+        full_name: inviteForm.full_name.trim(),
+        email: inviteForm.email.trim(),
+        phone: inviteForm.phone?.trim() || undefined,
+      } as Parameters<typeof superadminApi.inviteTenantUser>[1]);
       setInviteResult({ temp_password: res.temp_password, email: res.email });
       showNotice(`User ${res.email} invited.`);
       load();
@@ -674,7 +787,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
           <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
               <h3 style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-1)' }}>Invite Tenant User</h3>
-              <button onClick={() => { setInviteModal(false); setInviteResult(null); setError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+              <button onClick={() => { setInviteModal(false); setInviteResult(null); setError(''); setFieldErrors({}); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
             {inviteResult ? (
               <div className="space-y-3">
@@ -684,13 +797,38 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                     <div style={{ fontSize: 12, color: 'var(--text-2)' }}>Temp password: <code style={{ background: 'var(--surface-subtle)', padding: '1px 4px', borderRadius: 4, fontFamily: 'monospace' }}>{inviteResult.temp_password}</code><div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>Share securely. Not shown again.</div></div>
                   )}
                 </div>
-                <button onClick={() => { setInviteModal(false); setInviteResult(null); }} className="btn btn-primary w-full justify-center" style={{ display: 'flex' }}>Done</button>
+                <button onClick={() => { setInviteModal(false); setInviteResult(null); setFieldErrors({}); }} className="btn btn-primary w-full justify-center" style={{ display: 'flex' }}>Done</button>
               </div>
             ) : (
               <form onSubmit={e => { e.preventDefault(); handleInvite(); }} className="space-y-3">
-                <div><label style={lbl}>Full Name</label><input type="text" required value={inviteForm.full_name} onChange={e => setInviteForm(f => ({ ...f, full_name: e.target.value }))} placeholder="Jane Smith" className="input" /></div>
-                <div><label style={lbl}>Email</label><input type="email" required value={inviteForm.email} onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))} placeholder="user@company.com" className="input" /></div>
-                <div><label style={lbl}>Role</label>
+                <div>
+                  <label style={lbl}>Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={inviteForm.full_name}
+                    onChange={e => { setInviteForm(f => ({ ...f, full_name: e.target.value })); setFieldErrors(p => ({ ...p, full_name: '' })); }}
+                    placeholder="Jane Smith"
+                    className="input"
+                    style={{ borderColor: fieldErrors.full_name ? 'var(--error-border, #ef4444)' : undefined }}
+                  />
+                  {fieldErrors.full_name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.full_name}</div>}
+                </div>
+                <div>
+                  <label style={lbl}>Email Address *</label>
+                  <input
+                    type="email"
+                    required
+                    value={inviteForm.email}
+                    onChange={e => { setInviteForm(f => ({ ...f, email: e.target.value })); setFieldErrors(p => ({ ...p, email: '' })); }}
+                    placeholder="user@company.com"
+                    className="input"
+                    style={{ borderColor: fieldErrors.email ? 'var(--error-border, #ef4444)' : undefined }}
+                  />
+                  {fieldErrors.email && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.email}</div>}
+                </div>
+                <div>
+                  <label style={lbl}>Role</label>
                   <select value={inviteForm.role} onChange={e => setInviteForm(f => ({ ...f, role: e.target.value }))} className="input">
                     <option value="admin">Admin</option>
                     <option value="pickup_executive">Pickup Executive</option>
@@ -699,7 +837,7 @@ function UsersTab({ tenantId, tenant }: { tenantId: number; tenant: TenantInfo }
                 </div>
                 {error && <div style={{ fontSize: 12, color: 'var(--error-text)' }}>{error}</div>}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-                  <button type="button" onClick={() => { setInviteModal(false); setError(''); }} className="btn btn-secondary">Cancel</button>
+                  <button type="button" onClick={() => { setInviteModal(false); setError(''); setFieldErrors({}); }} className="btn btn-secondary">Cancel</button>
                   <button type="submit" disabled={inviting} className="btn btn-primary">
                     {inviting && <Loader2 size={13} className="animate-spin" />}{inviting ? 'Inviting…' : 'Invite User'}
                   </button>

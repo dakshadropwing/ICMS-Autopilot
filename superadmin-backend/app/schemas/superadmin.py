@@ -1,12 +1,18 @@
 import json
+import re
 from typing import Optional, List, Any, Dict, Literal
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
+PHONE_RE = re.compile(r'^\+?[\d\s\-()]{7,20}$')
+GSTIN_RE = re.compile(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}[Zz][0-9A-Z]{1}$')
+GENERAL_TAX_ID_RE = re.compile(r'^[A-Za-z0-9\-_/]{4,24}$')
+
+
 class TenantBase(BaseModel):
-    company_name: str = Field(..., max_length=255)
-    slug: str = Field(..., max_length=63, pattern=r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+    company_name: str = Field(..., min_length=2, max_length=255)
+    slug: str = Field(..., min_length=2, max_length=63, pattern=r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
     legal_name: Optional[str] = Field(None, max_length=255)
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
@@ -17,15 +23,81 @@ class TenantBase(BaseModel):
     gst_number: Optional[str] = Field(None, max_length=32)
     plan_id: Optional[int] = None
 
+    @field_validator("company_name")
+    @classmethod
+    def validate_company_name(cls, v: str) -> str:
+        s = v.strip()
+        if len(s) < 2:
+            raise ValueError("Company name must be at least 2 characters")
+        return s
+
+    @field_validator("slug")
+    @classmethod
+    def validate_slug(cls, v: str) -> str:
+        s = v.strip().lower()
+        if not re.match(r'^[a-z0-9]+(?:-[a-z0-9]+)*$', s):
+            raise ValueError("Slug must be lowercase alphanumeric with hyphens only")
+        return s
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        s = v.strip()
+        if not s:
+            return None
+        if not PHONE_RE.match(s):
+            raise ValueError("Invalid phone number format")
+        digits = re.sub(r'\D', '', s)
+        if len(digits) < 7 or len(digits) > 15:
+            raise ValueError("Phone number must contain between 7 and 15 digits")
+        return s
+
+    @field_validator("gst_number")
+    @classmethod
+    def validate_gst(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        s = v.strip().upper()
+        if not s:
+            return None
+        if not (GSTIN_RE.match(s) or GENERAL_TAX_ID_RE.match(s)):
+            raise ValueError("Invalid GSTIN / Tax ID format")
+        return s
+
 
 class TenantCreate(TenantBase):
-    admin_name: str
+    admin_name: str = Field(..., min_length=2, max_length=100)
     admin_email: EmailStr
     admin_password: str = Field(..., min_length=8)
     admin_phone: Optional[str] = None
-    subscription_duration_months: Optional[int] = 1
-    custom_monthly_price: Optional[float] = None
+    subscription_duration_months: Optional[int] = Field(1, ge=1, le=60)
+    custom_monthly_price: Optional[float] = Field(None, ge=0)
     initial_features: Optional[List[str]] = None
+
+    @field_validator("admin_name")
+    @classmethod
+    def validate_admin_name(cls, v: str) -> str:
+        s = v.strip()
+        if len(s) < 2:
+            raise ValueError("Admin name must be at least 2 characters")
+        return s
+
+    @field_validator("admin_phone")
+    @classmethod
+    def validate_admin_phone(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        s = v.strip()
+        if not s:
+            return None
+        if not PHONE_RE.match(s):
+            raise ValueError("Invalid admin phone number format")
+        digits = re.sub(r'\D', '', s)
+        if len(digits) < 7 or len(digits) > 15:
+            raise ValueError("Admin phone number must contain between 7 and 15 digits")
+        return s
 
 
 class TenantUpdate(BaseModel):

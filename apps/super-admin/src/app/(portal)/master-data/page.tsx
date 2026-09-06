@@ -32,16 +32,54 @@ export default function MasterDataPage() {
     return () => { isMounted = false; };
   }, [loadData]);
 
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const validateMasterData = () => {
+    const errs: Record<string, string> = {};
+    if (!form.category) {
+      errs.category = 'Category is required';
+    }
+
+    const code = form.code.trim().toUpperCase();
+    if (!code) {
+      errs.code = 'Code is required';
+    } else if (code.length < 2) {
+      errs.code = 'Code must be at least 2 characters';
+    } else if (!/^[A-Z0-9_\-]{2,30}$/.test(code)) {
+      errs.code = 'Code must contain only uppercase letters, numbers, hyphens, and underscores';
+    }
+
+    const name = form.name.trim();
+    if (!name) {
+      errs.name = 'Standard name is required';
+    } else if (name.length < 2) {
+      errs.name = 'Name must be at least 2 characters';
+    }
+
+    return errs;
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errs = validateMasterData();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setFormError(null);
     setSubmitting(true);
     try {
-      await superadminApi.createMasterData(form);
+      await superadminApi.createMasterData({
+        ...form,
+        code: form.code.trim().toUpperCase(),
+        name: form.name.trim(),
+      });
       setShowAddModal(false);
       setForm({ category: 'destination_country', code: '', name: '' });
+      setFieldErrors({});
       await loadData(true);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to add master data');
+      setFormError(err instanceof Error ? err.message : 'Failed to add master data');
     } finally {
       setSubmitting(false);
     }
@@ -140,27 +178,53 @@ export default function MasterDataPage() {
           <div className="panel p-6 w-full max-w-md shadow-xl" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 20 }}>
               <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>Add Master Data Entry</h3>
-              <button onClick={() => setShowAddModal(false)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
+              <button onClick={() => { setShowAddModal(false); setFieldErrors({}); setFormError(null); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
+
+            {formError && (
+              <div style={{ fontSize: 12, color: 'var(--error-text)', background: 'var(--error-bg)', border: '1px solid var(--error-border)', borderRadius: 6, padding: '8px 12px', marginBottom: 14 }}>
+                {formError}
+              </div>
+            )}
+
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Category</label>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Category *</label>
                 <select className="input" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
                   <option value="destination_country">Destination Country</option>
                   <option value="currency">Currency</option>
                   <option value="shipment_category">Shipment Category</option>
                 </select>
+                {fieldErrors.category && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.category}</div>}
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Code *</label>
-                <input className="input" type="text" required placeholder="e.g. US, AED, DOC" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} style={{ fontFamily: 'monospace' }} />
+                <input
+                  className="input"
+                  type="text"
+                  required
+                  placeholder="e.g. US, AED, DOC"
+                  value={form.code}
+                  onChange={e => { setForm(f => ({ ...f, code: e.target.value.toUpperCase() })); setFieldErrors(p => ({ ...p, code: '' })); }}
+                  style={{ fontFamily: 'monospace', borderColor: fieldErrors.code ? 'var(--error-border, #ef4444)' : undefined }}
+                />
+                {fieldErrors.code && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.code}</div>}
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Standard Name *</label>
-                <input className="input" type="text" required placeholder="e.g. United States" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+                <input
+                  className="input"
+                  type="text"
+                  required
+                  placeholder="e.g. United States"
+                  value={form.name}
+                  onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFieldErrors(p => ({ ...p, name: '' })); }}
+                  style={{ borderColor: fieldErrors.name ? 'var(--error-border, #ef4444)' : undefined }}
+                />
+                {fieldErrors.name && <div style={{ fontSize: 11, color: 'var(--error-text)', marginTop: 4 }}>{fieldErrors.name}</div>}
               </div>
               <div style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                <button type="button" onClick={() => setShowAddModal(false)} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>Cancel</button>
+                <button type="button" onClick={() => { setShowAddModal(false); setFieldErrors({}); setFormError(null); }} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>Cancel</button>
                 <button type="submit" disabled={submitting} className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
                   {submitting && <Loader2 size={13} className="animate-spin" />}
                   {submitting ? 'Saving…' : 'Save Entry'}
