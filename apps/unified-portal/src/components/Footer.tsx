@@ -7,10 +7,10 @@ import { useTenantConfig } from '@/contexts/TenantConfigContext';
 
 const FOOTER_LINKS = {
   services: [
-    { label: 'International Courier', href: '/services' },
-    { label: 'University Express', href: '/services' },
-    { label: 'E-commerce Shipping', href: '/services' },
-    { label: 'Heavy Cargo', href: '/services' },
+    { label: 'International Courier', href: '/services#express' },
+    { label: 'University Express',    href: '/services#student' },
+    { label: 'E-commerce Shipping',   href: '/services#customs' },
+    { label: 'Heavy Cargo',           href: '/services#pickup' },
   ],
   company: [
     { label: 'Home', href: '/' },

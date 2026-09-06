@@ -68,7 +68,7 @@ export default function AboutPage() {
 
               <motion.div variants={staggerItem} className="flex flex-wrap gap-3">
                 <Link
-                  href="/#calculator-block"
+                  href="/#rate-calculator"
                   className="btn-primary shadow-md hover:-translate-y-0.5"
                 >
                   Get Instant Rate Quote <ArrowRight size={15} />
