@@ -106,7 +106,7 @@ export default function ServicesPage() {
     <div className="min-h-screen font-sans selection:bg-brand selection:text-white">
 
       {/* ── HERO ─────────────────────────────────────────────────────── */}
-      <section className="relative bg-[#0A1D0D] text-white overflow-hidden py-16 lg:py-24">
+      <section className="relative bg-[#0A1D0D] text-white overflow-hidden py-14 lg:py-20">
         <div className="absolute inset-0 z-0">
           <Image
             src="/images/express_air_cargo.jpg"
@@ -134,13 +134,31 @@ export default function ServicesPage() {
             </motion.div>
 
             <motion.h1 variants={staggerItem} className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] tracking-tight mb-5">
-              Every Shipment.<br />
-              <span className="text-emerald-300">Every Destination.</span>
+              International Shipping,<br />
+              <span className="text-emerald-300">Built Around Your Needs.</span>
             </motion.h1>
 
-            <motion.p variants={staggerItem} className="text-emerald-100/80 text-base sm:text-lg leading-relaxed mb-8 max-w-xl">
-              From university transcripts to bulk export cargo — connecting India to 220+ countries via DHL, FedEx, UPS, Aramex & Atlantic with free doorstep pickup.
+            <motion.p variants={staggerItem} className="text-emerald-100/80 text-base sm:text-lg leading-relaxed mb-7 max-w-xl">
+              Documents, parcels, student shipments, e-commerce, excess baggage, heavy cargo — doorstep pickup, transparent pricing, 220+ countries.
             </motion.p>
+
+            {/* Service navigation chips */}
+            <motion.div variants={staggerItem} className="flex flex-wrap gap-2 mb-8">
+              {[
+                { label: 'Worldwide Express', href: '#express' },
+                { label: 'University Express', href: '#student' },
+                { label: 'E-Commerce & B2B', href: '#customs' },
+                { label: 'Heavy Cargo', href: '#pickup' },
+              ].map(({ label, href }) => (
+                <a
+                  key={label}
+                  href={href}
+                  className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 hover:border-white/40 text-white text-xs font-semibold px-4 py-2 rounded-full transition-all"
+                >
+                  {label}
+                </a>
+              ))}
+            </motion.div>
 
             <motion.div variants={staggerItem} className="flex flex-wrap gap-3">
               <Link href="/#rate-calculator" className="btn-primary shadow-lg">
@@ -183,7 +201,7 @@ export default function ServicesPage() {
             id={srv.id}
             className="scroll-mt-28 border-b border-gray-200 last:border-0"
           >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
               <motion.div
                 variants={fadeUp}
                 initial="hidden"
@@ -221,12 +239,13 @@ export default function ServicesPage() {
                 {/* Content */}
                 <div>
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-11 h-11 rounded-2xl bg-brand-light text-brand flex items-center justify-center shrink-0">
-                      <srv.Icon size={22} strokeWidth={2} />
+                    <span className="text-[10px] font-black text-brand bg-brand-light border border-[#C6E6C9] px-3 py-1 rounded-full uppercase tracking-widest">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div className="w-9 h-9 rounded-xl bg-brand-light text-brand flex items-center justify-center shrink-0">
+                      <srv.Icon size={18} strokeWidth={2} />
                     </div>
-                    <div>
-                      <p className="text-xs font-bold text-brand uppercase tracking-wider">{srv.subtitle}</p>
-                    </div>
+                    <p className="text-xs font-bold text-brand uppercase tracking-wider">{srv.subtitle}</p>
                   </div>
 
                   <h2 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight mb-3 leading-tight">
@@ -264,7 +283,7 @@ export default function ServicesPage() {
       </div>
 
       {/* ── HOW IT WORKS ─────────────────────────────────────────────── */}
-      <section className="py-16 lg:py-20 bg-white border-b border-gray-100">
+      <section className="py-12 lg:py-16 bg-white border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div

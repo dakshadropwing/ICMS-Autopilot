@@ -3,7 +3,7 @@
 import React, { useState, Suspense, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Loader2, Search, Package, MapPin, Calendar, Weight, CheckCircle2, ArrowRight, ShieldCheck, Clock } from 'lucide-react';
+import { Loader2, Search, Package, MapPin, Calendar, Weight, CheckCircle2, ArrowRight, ShieldCheck, Clock, MessageCircle, Phone, Plane, Truck } from 'lucide-react';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -139,7 +139,7 @@ function TrackContent() {
       <WhatsAppButton message={result ? `Hi${companyName ? ` ${companyName}` : ''}, I want updates for booking: ${result.booking_number}` : undefined} />
 
       {/* ── HERO TRACKING SEARCH SECTION ───────────────────────────────────── */}
-      <section className="relative py-16 text-white overflow-hidden bg-[#0A1F0D]">
+      <section className="relative py-12 text-white overflow-hidden bg-[#0A1F0D]">
         {/* Animated Mesh & Grain */}
         <div className="absolute inset-0 z-0 opacity-40">
           <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-brand rounded-full blur-[100px] opacity-70" aria-hidden="true" />
@@ -194,6 +194,75 @@ function TrackContent() {
 
         </div>
       </section>
+
+      {/* ── EMPTY STATE ───────────────────────────────────────────────────── */}
+      {!result && !loading && (
+        <section className="py-14 bg-[#F9FBF9]">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6">
+
+            {/* What you'll see */}
+            <div className="bg-white rounded-2xl border border-[#E1E6E1] p-8 sm:p-10 mb-6 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center mx-auto mb-5">
+                <Package size={26} strokeWidth={1.75} />
+              </div>
+              <h2 className="text-xl font-bold text-[#171A17] mb-2 tracking-tight">Track your shipment</h2>
+              <p className="text-sm text-[#565C56] font-medium max-w-md mx-auto mb-8 leading-relaxed">
+                Enter your AWB number or booking reference above to see the latest shipment status.
+              </p>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-lg mx-auto">
+                {[
+                  { Icon: CheckCircle2, label: 'Shipment status' },
+                  { Icon: MapPin,       label: 'Current location' },
+                  { Icon: Clock,        label: 'Transit milestones' },
+                  { Icon: Plane,        label: 'Estimated delivery' },
+                ].map(({ Icon, label }) => (
+                  <div key={label} className="flex flex-col items-center gap-2 bg-[#F9FBF9] rounded-xl border border-[#E1E6E1] p-4">
+                    <Icon size={18} className="text-[#2C6E35]" strokeWidth={2} />
+                    <span className="text-[11px] font-semibold text-[#565C56] text-center leading-tight">{label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Supported carriers */}
+            <div className="bg-white rounded-2xl border border-[#E1E6E1] p-6 mb-6">
+              <p className="text-[11px] font-bold text-[#565C56] uppercase tracking-widest text-center mb-5">Supported Courier Partners</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                {['DHL Express', 'FedEx', 'UPS', 'Aramex', 'Atlantic'].map((carrier) => (
+                  <span key={carrier} className="px-4 py-2 rounded-lg border border-[#CBD2CB] bg-[#F9FBF9] text-xs font-bold text-[#171A17]">
+                    {carrier}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Support CTA */}
+            <div className="bg-[#0A1D0D] rounded-2xl p-7 text-center">
+              <p className="text-xs font-bold text-[#84E184] uppercase tracking-widest mb-2">Need Help?</p>
+              <h3 className="text-lg font-bold text-white mb-1 tracking-tight">Can&apos;t find your shipment?</h3>
+              <p className="text-sm text-white/70 mb-5 font-medium">Our support team is ready to help within minutes.</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <a
+                  href="https://wa.me/919600879666"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors"
+                >
+                  <MessageCircle size={15} /> WhatsApp Us
+                </a>
+                <a
+                  href="tel:+919600879666"
+                  className="inline-flex items-center gap-2 border border-white/25 hover:border-white/50 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-all bg-white/5 hover:bg-white/10"
+                >
+                  <Phone size={15} /> Call Us
+                </a>
+              </div>
+            </div>
+
+          </div>
+        </section>
+      )}
 
       {/* ── SHIPMENT RESULT CARD ───────────────────────────────────────────── */}
       {result && (

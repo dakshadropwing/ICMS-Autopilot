@@ -133,7 +133,7 @@ export default function FAQPage() {
   return (
     <div className="min-h-screen bg-white">
       {/* Hero */}
-      <section className="relative overflow-hidden border-b border-[#E1E6E1] pb-32 pt-14 text-white lg:pt-16">
+      <section className="relative overflow-hidden border-b border-[#E1E6E1] pb-24 pt-14 text-white lg:pt-16">
         <div className="absolute inset-0 gradient-brand" />
         <div className="absolute inset-0 opacity-30">
           <Image
@@ -168,7 +168,14 @@ export default function FAQPage() {
                 <input
                   type="text"
                   value={searchQ}
-                  onChange={(e) => { setSearchQ(e.target.value); setVisibleCount(6); setOpenIdx(null); }}
+                  onChange={(e) => {
+                    setSearchQ(e.target.value);
+                    setVisibleCount(6);
+                    setOpenIdx(null);
+                    if (e.target.value) {
+                      setTimeout(() => document.getElementById('faq-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+                    }
+                  }}
                   placeholder="Search for an answer..."
                   className="w-full rounded-xl border-2 border-white/20 bg-white py-4 pl-6 pr-12 text-base font-medium text-ink shadow-lg transition-all placeholder-gray-400 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
                 />
@@ -187,9 +194,9 @@ export default function FAQPage() {
         </div>
       </section>
 
-      <div className="max-w-4xl mx-auto px-4 py-16 -mt-16 relative z-20">
+      <div id="faq-results" className="max-w-4xl mx-auto px-4 py-12 -mt-16 relative z-20">
         {/* Category tabs */}
-        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="flex flex-wrap justify-center gap-2.5 mb-12 bg-white p-4 rounded-3xl shadow-sm border border-gray-100">
+        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="flex flex-wrap justify-center gap-2.5 mb-8 bg-white p-4 rounded-3xl shadow-sm border border-gray-100">
           {['All', ...CATEGORIES].map((cat) => (
             <button
               key={cat}
@@ -271,13 +278,13 @@ export default function FAQPage() {
         )}
 
         {/* Still have questions CTA */}
-        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mt-16 bg-[var(--ink-deep)] rounded-[2rem] p-10 sm:p-12 text-center relative overflow-hidden shadow-2xl">
+        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mt-10 bg-[var(--ink-deep)] rounded-[2rem] p-8 sm:p-10 text-center relative overflow-hidden shadow-2xl">
           <div className="absolute right-0 top-0 w-64 h-64 bg-brand/20 blur-[80px] rounded-full pointer-events-none" />
           <div className="absolute left-0 bottom-0 w-64 h-64 bg-brand-dark/20 blur-[80px] rounded-full pointer-events-none" />
 
           <div className="relative z-10">
             <h2 className="h2-section text-white mb-3">Still need help?</h2>
-            <p className="text-ink-muted text-base font-medium mb-10 max-w-md mx-auto">Our logistics experts are available Monday to Saturday, 9am to 7pm IST to assist you.</p>
+            <p className="text-ink-muted text-base font-medium mb-6 max-w-md mx-auto">Our logistics experts are available Monday to Saturday, 9am to 7pm IST to assist you.</p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <a
                 href="https://wa.me/919600879666?text=Hi UniEx, I need help with my shipment"

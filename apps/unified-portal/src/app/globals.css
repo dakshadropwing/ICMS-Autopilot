@@ -384,6 +384,30 @@ h1, h2, h3, h4, h5, h6 {
   .section-hero { padding-top: 6rem;  padding-bottom: 8rem; }     /* lg:pt-24 lg:pb-32 */
 }
 
+/* ── Utility classes referenced across pages ─────────────────────────────── */
+
+/* Dark-green hero gradient background — used in contact, FAQ, and service heroes */
+.gradient-brand {
+  background: linear-gradient(135deg, var(--ink-deep) 0%, #1A4A22 60%, #0F2B13 100%);
+}
+
+/* Accent gradient text — used on hero headline emphasis words */
+.gradient-text-accent {
+  background: linear-gradient(90deg, #6EE7B7, #34D399);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Eyebrow label — small uppercase category label above section headings */
+.eyebrow {
+  font-size: 0.6875rem;        /* 11px */
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brand-primary);
+}
+
 /* ── Focus ───────────────────────────────────────────────────────────────── */
 /* Drawn outside the element so a glass blur never softens it. */
 *:focus-visible {

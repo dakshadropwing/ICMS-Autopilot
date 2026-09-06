@@ -856,7 +856,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       )}
 
       {/* ── INTERACTIVE LOGISTICS OPERATIONS CAROUSEL SECTION ──────────── */}
-      <section className="py-12 sm:py-16">
+      <section className="py-12 sm:py-16 bg-[#F4F9F5] border-y border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -1039,7 +1039,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── COUNTRY HUBS & CUSTOMS GUIDE SECTION ───────────────────── */}
-      <section className="py-10 sm:py-14">
+      <section className="py-10 sm:py-14 bg-[#F4F9F5] border-y border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -1185,7 +1185,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── FAQ ACCORDION ───────────────────────────────────────────── */}
-      <section className="py-10 sm:py-14">
+      <section className="py-10 sm:py-14 bg-[#F4F9F5] border-t border-gray-100">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
 
           <div className="text-center mb-8">
