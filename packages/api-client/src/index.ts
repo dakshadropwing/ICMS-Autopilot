@@ -34,6 +34,14 @@ export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
+export { deliveryPartnersApi } from './delivery-partners';
+export type {
+  DeliveryPartner,
+  PartnerZone,
+  PartnerRateSlab,
+  ImportResult,
+  CourierBreakdown,
+} from './delivery-partners';
 
 // All type definitions
 export type {

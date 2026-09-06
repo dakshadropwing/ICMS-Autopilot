@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   Headphones, RefreshCw, Send, Loader2, CheckCircle2, Circle, Wifi, WifiOff, User as UserIcon, AlertCircle,
 } from 'lucide-react';
+import PageIntro from '../components/PageIntro';
 
 const STATUS_COLORS: Record<string, { bg: string; border: string; text: string }> = {
   open: { bg: 'var(--warning-bg)', border: 'var(--warning-border)', text: 'var(--warning-text)' },
@@ -131,6 +132,13 @@ export default function LiveSupportPage() {
 
   return (
     <div className="space-y-5">
+      <PageIntro
+        icon={Headphones}
+        title="Live Support"
+        description="Chat with customers in real time over WebSocket, review conversation history, and update ticket status as issues are resolved."
+        stat={`${conversations.length} conversations`}
+      />
+
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-1)' }}>Live Support</h1>

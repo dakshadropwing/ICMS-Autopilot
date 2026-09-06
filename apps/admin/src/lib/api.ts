@@ -116,6 +116,15 @@ export {
   carrierApi,
   walletApi,
   incentivesApi,
+  deliveryPartnersApi,
   NDR_REASONS,
   NDR_ACTIONS,
+} from '@uniex/api-client';
+
+export type {
+  DeliveryPartner,
+  PartnerZone,
+  PartnerRateSlab,
+  ImportResult,
+  CourierBreakdown,
 } from '@uniex/api-client';

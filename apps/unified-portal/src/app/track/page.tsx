@@ -139,7 +139,7 @@ function TrackContent() {
       <WhatsAppButton message={result ? `Hi${companyName ? ` ${companyName}` : ''}, I want updates for booking: ${result.booking_number}` : undefined} />
 
       {/* ── HERO TRACKING SEARCH SECTION ───────────────────────────────────── */}
-      <section className="relative py-24 text-white overflow-hidden bg-[#0A1F0D]">
+      <section className="relative py-16 text-white overflow-hidden bg-[#0A1F0D]">
         {/* Animated Mesh & Grain */}
         <div className="absolute inset-0 z-0 opacity-40">
           <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-brand rounded-full blur-[100px] opacity-70" aria-hidden="true" />
@@ -149,12 +149,12 @@ function TrackContent() {
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center relative z-10">
           
-          <div className="glass-dark inline-flex items-center gap-2 text-emerald-200 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6">
-            <ShieldCheck size={14} className="text-amber-300" /> Live Air Courier Tracking
+          <div className="glass-dark-strong inline-flex items-center gap-2 text-emerald-200 text-[11px] font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-7">
+            <ShieldCheck size={14} className="text-[var(--accent-primary)]" /> Live air courier tracking
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight tracking-tight mb-4">
-            Track Your Shipment
+          <h1 className="h1-hero text-white mb-4">
+            Track your <span className="gradient-text-accent">shipment.</span>
           </h1>
           <p className="text-emerald-100/70 text-sm sm:text-base max-w-lg mx-auto mb-10 font-medium">
             Enter your booking reference or carrier AWB number to get real-time updates.

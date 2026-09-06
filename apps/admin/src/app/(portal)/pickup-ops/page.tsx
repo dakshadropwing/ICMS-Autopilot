@@ -14,9 +14,12 @@ import {
   RefreshCw,
   ClipboardList,
   UserCheck,
+  Zap,
+  Navigation2,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { AssignPickupModal } from '../page';
+import PageIntro from '../components/PageIntro';
 
 interface ShipmentItem {
   id: number;
@@ -77,6 +80,9 @@ export default function PickupOpsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [assigningShipment, setAssigningShipment] = useState<any | null>(null);
+  const [autoAssigningId, setAutoAssigningId] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkUpdating, setBulkUpdating] = useState(false);
 
   if (user && !ALLOWED_ROLES.includes(user.role)) {
     return (
@@ -131,6 +137,81 @@ export default function PickupOpsPage() {
     }
   };
 
+  // Ranks active pickup executives by current open-pickup load and assigns
+  // the least-busy one — the same call an ops coordinator makes manually
+  // when eyeballing the roster, done in one click instead of a lookup +
+  // a pick from a dropdown.
+  const handleAutoAssign = async (shipmentId: number) => {
+    setAutoAssigningId(shipmentId);
+    try {
+      const suggestRes = await fetch(`${getApiBaseUrl()}/api/admin/pickup-partners/suggest`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!suggestRes.ok) throw new Error('Could not fetch executive suggestions.');
+      const { suggested } = await suggestRes.json();
+      if (!suggested) throw new Error('No active pickup executives available to assign.');
+
+      const assignRes = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipmentId}/assign-pickup`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ rider_id: suggested.id }),
+      });
+      if (!assignRes.ok) {
+        let detail = `Assignment failed (${assignRes.status})`;
+        try { detail = (await assignRes.json())?.detail || detail; } catch { /* ignore */ }
+        throw new Error(detail);
+      }
+      setShipments(prev => prev.map(s => s.id === shipmentId
+        ? { ...s, status: 'pickup_assigned', assigned_rider_id: suggested.id, assigned_rider_name: suggested.full_name }
+        : s));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Could not auto-assign an executive.');
+    } finally {
+      setAutoAssigningId(null);
+    }
+  };
+
+  const toggleSelected = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = (ids: number[]) => {
+    setSelectedIds(prev => prev.size === ids.length ? new Set() : new Set(ids));
+  };
+
+  // One request per shipment, run concurrently — the backend has no bulk
+  // status-update route, so this is the fan-out a human would otherwise do
+  // one row at a time.
+  const handleBulkMarkPickedUp = async () => {
+    setBulkUpdating(true);
+    const ids = Array.from(selectedIds);
+    try {
+      await Promise.all(ids.map(id =>
+        fetch(`${getApiBaseUrl()}/api/shipments/${id}/status`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ status: 'picked_up', location: 'Operations Hub' }),
+        })
+      ));
+      setShipments(prev => prev.map(s => ids.includes(s.id) ? { ...s, status: 'picked_up' } : s));
+      setSelectedIds(new Set());
+    } catch {
+      alert('Some shipments could not be updated. Refresh and check their status.');
+    } finally {
+      setBulkUpdating(false);
+    }
+  };
+
   const pendingPickups = shipments.filter(s => ['booked', 'pending', 'pickup_assigned'].includes(s.status));
 
   const filteredShipments = shipments.filter(s => {
@@ -148,12 +229,12 @@ export default function PickupOpsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">Pickup Operations Console</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Admin-side oversight of pending pickups and shipment status management.
-        </p>
-      </div>
+      <PageIntro
+        icon={Navigation2}
+        title="Pickup Console"
+        description="Assign pickups to executives, auto-assign to whoever's least busy, and move shipments through their status lifecycle — the daily control room for pickup operations."
+        stat={`${pendingPickups.length} pending pickups`}
+      />
 
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -257,6 +338,19 @@ export default function PickupOpsPage() {
                     </div>
                   </div>
                   <div className="mt-4 pt-2 border-t border-gray-100 flex items-center gap-2">
+                    {!s.assigned_rider_name && (
+                      <button
+                        onClick={() => handleAutoAssign(s.id)}
+                        disabled={autoAssigningId === s.id}
+                        title="Assign the least-busy active pickup executive automatically"
+                        className="shrink-0 bg-amber-50 hover:bg-amber-100 text-amber-700 py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-amber-200 shadow-xs cursor-pointer disabled:opacity-60"
+                      >
+                        {autoAssigningId === s.id
+                          ? <RefreshCw size={13} className="animate-spin" />
+                          : <Zap size={13} />}
+                        Auto-assign
+                      </button>
+                    )}
                     <button
                       onClick={() => setAssigningShipment({
                         id: s.id,
@@ -302,10 +396,36 @@ export default function PickupOpsPage() {
             </h2>
             <span className="text-xs text-gray-500">{filteredShipments.length} shipments</span>
           </div>
+          {selectedIds.size > 0 && (
+            <div className="bulk-bar mx-4 mt-4">
+              <span className="text-xs font-bold">{selectedIds.size} selected</span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleBulkMarkPickedUp}
+                  disabled={bulkUpdating}
+                  className="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  {bulkUpdating ? <RefreshCw size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                  Mark Picked Up
+                </button>
+                <button onClick={() => setSelectedIds(new Set())} className="text-xs font-semibold text-white/70 hover:text-white">
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-gray-600">
               <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 font-bold uppercase tracking-wider">
                 <tr>
+                  <th className="px-4 py-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={filteredShipments.length > 0 && selectedIds.size === filteredShipments.length}
+                      onChange={() => toggleSelectAllVisible(filteredShipments.map(s => s.id))}
+                      aria-label="Select all shipments"
+                    />
+                  </th>
                   <th className="px-4 py-3">AWB / Booking</th>
                   <th className="px-4 py-3">Sender</th>
                   <th className="px-4 py-3">Route</th>
@@ -316,7 +436,10 @@ export default function PickupOpsPage() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredShipments.map(s => (
-                  <tr key={s.id} className="hover:bg-gray-50/80 transition-colors">
+                  <tr key={s.id} className={`hover:bg-gray-50/80 transition-colors ${selectedIds.has(s.id) ? 'bg-[var(--brand-light)]' : ''}`}>
+                    <td className="px-4 py-3">
+                      <input type="checkbox" checked={selectedIds.has(s.id)} onChange={() => toggleSelected(s.id)} aria-label={`Select ${getIdentifier(s)}`} />
+                    </td>
                     <td className="px-4 py-3 font-mono font-bold text-emerald-800">{getIdentifier(s)}</td>
                     <td className="px-4 py-3 font-semibold text-gray-900">{s.sender_name}</td>
                     <td className="px-4 py-3 font-medium text-gray-700">{getOriginText(s)} → {getDestinationText(s)}</td>

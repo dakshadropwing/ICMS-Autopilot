@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { adminApi, DayEndReport } from '@/lib/api';
 import { Calendar, RefreshCw, Printer, Package, Truck, TrendingUp, CheckCircle2, Clock, XCircle, AlertCircle, AlertTriangle, Banknote } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 export default function DayEndReportSection() {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]); // YYYY-MM-DD
@@ -50,6 +51,13 @@ export default function DayEndReportSection() {
 
   return (
     <div className="max-w-[1400px] mx-auto space-y-6 print:m-0 print:p-0">
+      <div className="print:hidden">
+        <PageIntro
+          icon={Calendar}
+          title="Day-End Report"
+          description="Pull a printable operational summary for any single day — shipments booked, picked up, and revenue collected."
+        />
+      </div>
       {/* Header - Hidden on Print */}
       <div className="flex items-center justify-between print:hidden">
         <div>

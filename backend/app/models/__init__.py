@@ -25,6 +25,7 @@ from app.models.incentive import StaffIncentive
 from app.models.rbac import Role, Permission
 from app.models.live_support import SupportConversation, SupportMessage
 from app.models.superadmin import SuperAdminSession
+from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab
 
 __all__ = [
     "Tenant",
@@ -76,4 +77,7 @@ __all__ = [
     "SupportConversation",
     "SupportMessage",
     "SuperAdminSession",
+    "DeliveryPartner",
+    "PartnerZone",
+    "PartnerRateSlab",
 ]

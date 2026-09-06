@@ -62,16 +62,15 @@ export default function ServicesPage() {
           initial="hidden"
           animate="show"
         >
-          <motion.span variants={staggerItem} className="inline-block bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6">
-            Our Services
-          </motion.span>
-          <motion.h1 variants={staggerItem} className="h1-hero mb-4">
-            Shipping Solutions for{' '}
-            <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
-              Every Need
-            </span>
+          <motion.div variants={staggerItem} className="glass-dark-strong mb-7 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
+            <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)] animate-pulse" aria-hidden="true" />
+            <span className="text-[11px] font-bold uppercase tracking-widest text-white">Our Services</span>
+          </motion.div>
+          <motion.h1 variants={staggerItem} className="h1-hero mb-6">
+            Shipping solutions for{' '}
+            <span className="gradient-text-accent">every need.</span>
           </motion.h1>
-          <motion.p variants={staggerItem} className="text-white/70 text-lg max-w-2xl mx-auto">
+          <motion.p variants={staggerItem} className="text-white/80 text-lg font-medium leading-relaxed max-w-2xl mx-auto">
             From urgent documents to heavy cargo — UniEx handles every type of shipment with speed, reliability, and full transparency.
           </motion.p>
           <motion.div variants={staggerItem} className="mt-8 flex flex-wrap gap-4 justify-center">
@@ -95,20 +94,20 @@ export default function ServicesPage() {
           viewport={VIEW_ONCE}
         >
           {SERVICES.map(({ icon: Icon, title, description, link, color }) => (
-            <motion.div key={title} variants={staggerItem}>
+            <motion.div key={title} variants={staggerItem} whileHover={{ y: -5 }}>
               <Link
                 href={link}
-                className="group border border-gray-100 rounded-2xl p-6 hover:shadow-lg hover:border-brand/30 transition-all bg-white block h-full"
+                className="group card rounded-3xl p-7 transition-all hover:shadow-xl hover:border-brand/30 block h-full"
               >
                 <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
+                  className="w-14 h-14 rounded-2xl flex items-center justify-center mb-5 shadow-sm"
                   style={{ backgroundColor: color + '15' }}
                 >
-                  <Icon size={22} style={{ color }} />
+                  <Icon size={24} style={{ color }} strokeWidth={2} />
                 </div>
                 <h3 className="text-lg font-bold text-ink mb-2">{title}</h3>
-                <p className="text-sm text-ink-soft leading-relaxed mb-4">{description}</p>
-                <div className="flex items-center gap-1 text-sm font-semibold text-brand group-hover:gap-2 transition-all">
+                <p className="text-sm font-medium text-ink-soft leading-relaxed mb-5">{description}</p>
+                <div className="flex items-center gap-1 text-sm font-bold text-brand group-hover:gap-2 transition-all">
                   Learn more <ArrowRight size={14} />
                 </div>
               </Link>
@@ -123,10 +122,11 @@ export default function ServicesPage() {
         initial="hidden"
         whileInView="show"
         viewport={VIEW_ONCE}
-        className="bg-gray-50 border-t border-gray-100 section px-4 text-center"
+        className="bg-[#F9FBF9] border-t border-gray-100 section px-4 text-center"
       >
+        <p className="eyebrow justify-center mb-3">Get started</p>
         <h2 className="h2-section mb-3">Ready to ship?</h2>
-        <p className="text-ink-soft text-sm mb-6 max-w-md mx-auto">
+        <p className="text-ink-soft text-sm font-medium mb-6 max-w-md mx-auto">
           Get an instant quote in seconds — no account needed.
         </p>
         <Link href="/pricing" className="btn-primary">

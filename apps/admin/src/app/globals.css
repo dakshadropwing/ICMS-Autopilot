@@ -12,17 +12,25 @@
 }
 
 /* ── Design Tokens ─────────────────────────────────────────────────────── */
+/* Refreshed toward a richer indigo (was flat #1d4ed8 blue) with a warm
+   amber accent for "needs attention" moments (auto-assign suggestions,
+   live badges) — same enterprise-flat shape language, less generic. */
 :root {
   /* Brand */
-  --brand-primary:  #1d4ed8;
-  --brand-hover:    #1e40af;
-  --brand-light:    #eff6ff;
-  --brand-muted:    #dbeafe;
+  --brand-primary:  #4338ca;
+  --brand-hover:    #3730a3;
+  --brand-light:    #eef2ff;
+  --brand-muted:    #e0e7ff;
+  --brand-gradient: linear-gradient(135deg, #4338ca, #6366f1);
+
+  /* Accent — sparingly, for automation/attention cues only */
+  --accent-primary: #d97706;
+  --accent-light:   #fef3c7;
 
   /* Surface */
   --bg-page:        #f4f6f9;
   --bg-card:        #ffffff;
-  --bg-sidebar:     #111827;
+  --bg-sidebar:     #0f1120;
   --bg-header:      #ffffff;
 
   /* Text */
@@ -34,17 +42,19 @@
   /* Border */
   --border-default: #e5e7eb;
   --border-strong:  #d1d5db;
-  --border-sidebar: #1f2937;
+  --border-sidebar: #1f2233;
 
-  /* Shadow — flat enterprise */
+  /* Shadow — flat enterprise, one step richer for popovers/palette */
   --shadow-xs:   0 1px 2px 0 rgb(0 0 0 / 0.04);
   --shadow-sm:   0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.04);
   --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.06);
+  --shadow-elevated: 0 20px 45px -12px rgb(15 23 42 / 0.25), 0 4px 12px -4px rgb(15 23 42 / 0.12);
 
   /* Radius — consistent rounded */
   --radius-sm:  4px;
   --radius-md:  6px;
   --radius-lg:  8px;
+  --radius-xl:  14px;
 
   /* Transitions */
   --t-fast: 100ms ease;
@@ -569,3 +579,56 @@ textarea.input { resize: vertical; min-height: 80px; }
 .page-btn:hover { background: var(--border-default); color: var(--text-primary); }
 .page-btn.active { background: var(--brand-primary); color: white; border-color: var(--brand-primary); }
 .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Command palette ──────────────────────────────────────────────────── */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-page);
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
+}
+
+/* ── Bulk action bar ──────────────────────────────────────────────────── */
+.bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+  background: var(--brand-primary);
+  color: white;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  animation: bulk-in 150ms ease;
+}
+@keyframes bulk-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Automation cue ───────────────────────────────────────────────────── */
+.badge-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-light);
+  color: var(--accent-primary);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

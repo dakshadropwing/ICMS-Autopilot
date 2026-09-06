@@ -90,41 +90,18 @@ class CarrierRegistry:
         return self._adapters.keys()
 
     def get_quotes_for_all_carriers(self, request: CarrierQuoteRequest) -> List[CarrierQuoteResponse]:
-        """Retrieve normalized quotes from all registered carriers.
-
-        Strategy — keep both Shiprocket (primary) and direct adapters (fallback):
-          1. Shiprocket is queried first via get_all_quotes() so every sub-carrier
-             it can route through appears as a separate line item.
-          2. Direct adapters (DHL, FedEx, …) run in parallel and are included
-             ONLY when they are LIVE; if a direct adapter is live, its quote
-             replaces the Shiprocket sub-carrier quote for the same service name
-             (direct is preferred when credentials are available).
-          3. Rate-card adapters still appear so staff can compare.
-        """
+        """Retrieve normalized quotes from all registered carriers, excluding
+        Shiprocket — quotes now come from UniEx's own imported rate cards
+        (see app/services/pricing_service.py), not Shiprocket's panel."""
         all_quotes: List[CarrierQuoteResponse] = []
 
-        # ── Step 1: Shiprocket — get all sub-carrier options ──────────────
-        sr_adapter = self._adapters.get("shiprocket")
-        shiprocket_service_names: set = set()
-        if sr_adapter:
-            try:
-                sr_quotes = sr_adapter.get_all_quotes(request)  # type: ignore[attr-defined]
-                for q in sr_quotes:
-                    all_quotes.append(q)
-                    shiprocket_service_names.add(q.service_name.lower())
-            except Exception as exc:
-                logger.warning("Shiprocket get_all_quotes failed: %s", exc)
-
-        # ── Step 2: Direct adapters ────────────────────────────────────────
         for code, adapter in self._adapters.items():
             if code == "shiprocket":
-                continue  # already handled above
+                continue
 
             caps = adapter.get_capabilities()
             if not caps.quote:
                 continue
-
-            cred = adapter.get_credential_status()
 
             try:
                 q = adapter.get_quote(request)
@@ -135,20 +112,8 @@ class CarrierRegistry:
             if not q:
                 continue
 
-            # If this carrier is LIVE (direct credentials), it overrides the
-            # Shiprocket sub-carrier quote for the same service name.
-            if cred == CredentialStatus.LIVE:
-                # Mark as direct-preferred; relabel so UI can show clearly
+            if adapter.get_credential_status() == CredentialStatus.LIVE:
                 q.carrier_name = f"{adapter.display_name} (Direct)"
-                # Remove the Shiprocket quote for the same courier if present
-                all_quotes = [
-                    existing for existing in all_quotes
-                    if existing.service_name.lower() != q.service_name.lower()
-                    or existing.carrier_code != "shiprocket"
-                ]
-            # Rate-card adapters are added only if Shiprocket doesn't cover them
-            elif q.service_name.lower() not in shiprocket_service_names:
-                pass  # include as-is
 
             all_quotes.append(q)
 
@@ -159,17 +124,21 @@ class CarrierRegistry:
         self,
         carrier_code: str,
         request: "CarrierShipmentRequest",
-        fallback_to_shiprocket: bool = True,
+        fallback_to_shiprocket: bool = False,
     ) -> "CarrierShipmentResponse":
-        """Book a shipment with the given carrier, falling back to Shiprocket if it fails.
+        """Book a shipment with the given carrier.
 
-        Primary: direct adapter for carrier_code (when LIVE).
-        Fallback: Shiprocket (when primary is rate-card-only or fails).
+        Primary: direct adapter for carrier_code (when LIVE). Shiprocket is no
+        longer used as a fallback — bookings go direct to the vendor whose
+        rate card produced the quote, or fall through to a simulated
+        allocation so ops flow isn't blocked while direct credentials are
+        pending. `fallback_to_shiprocket` is kept only for callers that
+        explicitly opt back in.
         """
         from app.carriers.base import CarrierShipmentResponse
 
         primary = self._adapters.get(carrier_code)
-        sr_adapter = self._adapters.get("shiprocket")
+        sr_adapter = self._adapters.get("shiprocket") if fallback_to_shiprocket else None
 
         def _try(adapter) -> "CarrierShipmentResponse":
             resp = adapter.create_shipment(request)
@@ -186,12 +155,11 @@ class CarrierRegistry:
                     return _try(primary)
                 except Exception as exc:
                     logger.warning(
-                        "Direct carrier '%s' create_shipment failed (%s); trying Shiprocket fallback",
+                        "Direct carrier '%s' create_shipment failed (%s)",
                         carrier_code, exc,
                     )
 
-        # Fallback: Shiprocket
-        if fallback_to_shiprocket and sr_adapter:
+        if sr_adapter:
             try:
                 return _try(sr_adapter)
             except Exception as exc:

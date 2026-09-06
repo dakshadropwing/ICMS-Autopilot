@@ -15,13 +15,14 @@ import {
   validateEmail,
   INDIAN_STATES 
 } from '@/lib/pincode';
-import { 
-  validateFullName, 
-  validatePhone, 
-  validateRequiredText, 
-  validatePositiveNumber, 
-  validatePincode 
+import {
+  validateFullName,
+  validatePhone,
+  validateRequiredText,
+  validatePositiveNumber,
+  validatePincode
 } from '@/lib/validation';
+import PageIntro from './PageIntro';
 
 const POPULAR_COUNTRIES = [
   'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates',
@@ -344,6 +345,11 @@ function CreateBookingInner() {
 
   return (
     <div className="max-w-[1400px] mx-auto space-y-8">
+      <PageIntro
+        icon={Package}
+        title="Create Booking"
+        description="Walk through address, package, and courier selection to book a new international shipment on behalf of a customer."
+      />
       {/* Header */}
       <div>
         <h2 className="text-2xl font-extrabold text-[#171A17] tracking-tight">Create Booking</h2>

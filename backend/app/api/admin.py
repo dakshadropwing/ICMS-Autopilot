@@ -163,6 +163,55 @@ def list_pickup_partners(
     return q.order_by(User.full_name.asc(), User.id.asc()).all()
 
 
+@router.get("/pickup-partners/suggest")
+def suggest_pickup_partner(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Rank active pickup executives by current open-pickup load, lightest
+    first — the same "who's least busy right now" judgment call an ops
+    coordinator makes manually, done automatically. An executive currently
+    assigned zero pending pickups is suggested over one already carrying five,
+    even if both are otherwise identical in the roster."""
+    execs = db.query(User).filter(
+        User.role == "pickup_executive",
+        User.is_active.is_(True),
+    )
+    if tenant_id is not None:
+        execs = execs.filter((User.tenant_id == tenant_id) | (User.tenant_id.is_(None)))
+    execs = execs.order_by(User.full_name.asc(), User.id.asc()).all()
+
+    if not execs:
+        return {"suggested": None, "ranked": []}
+
+    open_statuses = ["pickup_assigned", "assigned", "driver_assigned"]
+    load_counts = dict(
+        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            Shipment.assigned_rider_id.in_([e.id for e in execs]),
+            Shipment.status.in_(open_statuses),
+        )
+        .group_by(Shipment.assigned_rider_id)
+        .all()
+    )
+
+    ranked = sorted(
+        (
+            {
+                "id": e.id,
+                "full_name": e.full_name,
+                "email": e.email,
+                "open_pickups": load_counts.get(e.id, 0),
+            }
+            for e in execs
+        ),
+        key=lambda r: (r["open_pickups"], r["full_name"] or ""),
+    )
+    return {"suggested": ranked[0], "ranked": ranked}
+
+
 @router.patch("/shipments/{shipment_id}/assign-pickup", response_model=ShipmentAdminOut)
 def assign_pickup(
     shipment_id: int,

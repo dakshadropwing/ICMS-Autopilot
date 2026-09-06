@@ -221,10 +221,11 @@ export default function LoginPage() {
         </div>
 
         <div className="my-10 max-w-md lg:my-0">
+          <p className="eyebrow mb-3 text-emerald-300">Trusted logistics partner</p>
           <h2 className="text-3xl font-bold leading-[1.15] tracking-tight sm:text-[2.5rem]">
             Ship anywhere.
             <br />
-            <span className="text-emerald-300">Track everything.</span>
+            <span className="gradient-text-accent">Track everything.</span>
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-emerald-100/75">
             Live rates from four global carriers, free doorstep pickup, and customs
@@ -234,7 +235,7 @@ export default function LoginPage() {
           <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-white/12 pt-6">
             {PROOF.map((item) => (
               <div key={item.label}>
-                <dt className="text-xl font-semibold tabular-nums sm:text-2xl">{item.value}</dt>
+                <dt className="text-xl font-bold tabular-nums text-white sm:text-2xl">{item.value}</dt>
                 <dd className="mt-1 text-[11px] leading-snug text-emerald-100/60">
                   {item.label}
                 </dd>
@@ -261,8 +262,9 @@ export default function LoginPage() {
       <main className="flex flex-1 items-center justify-center bg-white px-5 py-12 sm:px-8">
         <motion.div variants={fadeUp} initial="hidden" animate="show" className="w-full max-w-sm">
           <div className="mb-7">
-            <h1 className="text-2xl font-bold tracking-tight text-ink">Sign in</h1>
-            <p className="mt-1.5 text-sm text-ink-soft">
+            <p className="eyebrow mb-2">Welcome back</p>
+            <h1 className="text-3xl font-bold tracking-tight text-ink">Sign in</h1>
+            <p className="mt-1.5 text-sm font-medium text-ink-soft">
               Access your shipments, wallet and documents.
             </p>
           </div>

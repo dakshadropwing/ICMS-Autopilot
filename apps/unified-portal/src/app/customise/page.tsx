@@ -129,9 +129,10 @@ function CustomiseContent() {
     <div className="min-h-screen bg-white pb-20">
 
       {/* Page header */}
-      <motion.div variants={fadeUp} initial="hidden" animate="show" className="max-w-5xl mx-auto px-4 pt-8 pb-4">
-        <h1 className="text-2xl font-bold text-ink mb-1">Customise your shipment</h1>
-        <p className="text-sm text-ink-soft">Fine-tune the details — your rate updates as you go.</p>
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="max-w-5xl mx-auto px-4 pt-10 pb-6">
+        <p className="eyebrow mb-2">Step 1 of 2</p>
+        <h1 className="text-3xl font-bold tracking-tight text-ink mb-1.5">Customise your shipment</h1>
+        <p className="text-sm font-medium text-ink-soft">Fine-tune the details — your rate updates as you go.</p>
       </motion.div>
 
       <div className="max-w-5xl mx-auto px-4">
@@ -141,7 +142,7 @@ function CustomiseContent() {
           <motion.div variants={fadeUp} initial="hidden" animate="show" className="lg:col-span-3 space-y-8">
 
             {/* Weight */}
-            <div>
+            <div className="card rounded-2xl p-6">
               <div className="flex justify-between items-center mb-3">
                 <h3 className="font-bold text-ink">Weight</h3>
                 <span className="text-sm font-bold text-gray-600">{weight} kg</span>
@@ -165,7 +166,7 @@ function CustomiseContent() {
             </div>
 
             {/* Packaging */}
-            <div>
+            <div className="card rounded-2xl p-6">
               <h3 className="font-bold text-ink mb-3">Packaging</h3>
               <div className="flex gap-3 flex-wrap">
                 {PACKAGING_OPTIONS.map((opt, i) => (
@@ -183,7 +184,7 @@ function CustomiseContent() {
             </div>
 
             {/* Insurance */}
-            <div>
+            <div className="card rounded-2xl p-6">
               <h3 className="font-bold text-ink mb-3">Insurance</h3>
               <div className="flex gap-3 flex-wrap">
                 {INSURANCE_OPTIONS.map((opt, i) => (
@@ -201,7 +202,7 @@ function CustomiseContent() {
             </div>
 
             {/* DHL Delivery window */}
-            <div>
+            <div className="card rounded-2xl p-6">
               <h3 className="font-bold text-ink mb-3">DHL delivery window</h3>
               <div className="flex gap-3 flex-wrap">
                 {DELIVERY_WINDOW_OPTIONS.map((opt, i) => (
@@ -222,7 +223,7 @@ function CustomiseContent() {
             </div>
 
             {/* Pickup pincode */}
-            <div>
+            <div className="card rounded-2xl p-6">
               <h3 className="font-bold text-ink mb-3">Your pickup pincode</h3>
               <input
                 type="text"
@@ -267,10 +268,10 @@ function CustomiseContent() {
 
           {/* RIGHT: Courier options panel */}
           <motion.div variants={slideRight} initial="hidden" animate="show" className="lg:col-span-2">
-            <div className="sticky top-24">
+            <div className="sticky top-24 card rounded-3xl p-6">
               {/* Selected total */}
               <div className="mb-4">
-                <p className="text-xs text-gray-400 uppercase font-bold tracking-widest mb-1">Worldwide</p>
+                <p className="eyebrow mb-1">Worldwide</p>
                 {quoteFetching ? (
                   <div className="flex items-center gap-2">
                     <RefreshCw size={18} className="animate-spin text-brand" />
@@ -278,19 +279,19 @@ function CustomiseContent() {
                   </div>
                 ) : (
                   <>
-                    <p className="text-3xl font-bold text-ink">
+                    <p className="text-4xl font-extrabold tracking-tight text-ink">
                       {selectedC.contact
                         ? <span className="text-base font-normal text-ink-soft">Contact for price</span>
                         : <>₹{Math.round(courierTotal).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</>
                       }
                     </p>
-                    <p className="text-xs text-ink-soft mt-1">{selectedC.name} · {selectedC.days}</p>
+                    <p className="text-xs font-semibold text-ink-soft mt-1.5">{selectedC.name} · {selectedC.days}</p>
                   </>
                 )}
                 {quoteError && <p className="text-xs text-amber-600 mt-1">{quoteError}</p>}
               </div>
 
-              <p className="text-sm font-bold text-gray-700 mb-3">
+              <p className="text-sm font-bold text-ink mb-3 pt-3 border-t border-dashed border-gray-100">
                 All options — {countryParam} {weight}kg
               </p>
 
@@ -306,13 +307,13 @@ function CustomiseContent() {
                   <button
                     key={c.name}
                     onClick={() => !c.contact && setSelectedCourier(i)}
-                    className={`w-full flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-all ${selectedCourier === i
-                      ? 'border-brand bg-green-50'
-                      : 'border-gray-200 hover:border-gray-300 bg-white'}`}
+                    className={`w-full flex items-center gap-3 p-3.5 rounded-2xl border-2 text-left transition-all ${selectedCourier === i
+                      ? 'border-brand bg-brand-light shadow-sm'
+                      : 'border-gray-200 hover:border-brand/40 hover:shadow-sm bg-white'}`}
                   >
                     {/* Badge */}
                     <span
-                      className="text-[10px] font-bold px-2 py-1 rounded text-white shrink-0"
+                      className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-lg text-white shrink-0"
                       style={{ backgroundColor: c.badgeColor }}
                     >
                       {c.badge}
@@ -345,11 +346,11 @@ function CustomiseContent() {
                     const total = Math.round(courierTotal);
                     router.push(`/book?plan=${planParam}&courier=${encodeURIComponent(selectedC.name)}&service=${encodeURIComponent(selectedC.name)}&country=${encodeURIComponent(countryParam)}&weight=${weight}&total=${total}&days=${encodeURIComponent(selectedC.days)}`);
                   }}
-                  className="w-full btn-primary shadow-md"
+                  className="w-full btn-primary shadow-[var(--shadow-glow-brand)]"
                 >
                   Next →
                 </button>
-                <p className="text-center text-xs text-gray-400 mt-2">
+                <p className="text-center text-xs font-medium text-gray-400 mt-2.5">
                   Step 1 of 2 — Customisation complete. Next: sender details.
                 </p>
               </div>

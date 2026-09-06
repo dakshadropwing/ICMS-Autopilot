@@ -10,6 +10,7 @@ import {
   ToggleLeft, ToggleRight, X, Save, ChevronRight, MapPin,
   TrendingUp, Activity, Users, Hash,
 } from 'lucide-react';
+import PageIntro from '../components/PageIntro';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -670,6 +671,12 @@ export default function PickupExecutivesPage() {
 
   return (
     <div>
+      <PageIntro
+        icon={Truck}
+        title="Pickup Executives"
+        description="Manage field pickup staff, monitor their live workload, and see how each one is performing."
+        stat={`${pes.length} executives`}
+      />
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 gap-3">
         <div>

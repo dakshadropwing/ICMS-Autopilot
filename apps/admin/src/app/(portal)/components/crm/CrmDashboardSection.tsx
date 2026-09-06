@@ -7,6 +7,7 @@ import {
   DollarSign, ArrowUpRight, Plus, RefreshCw, BarChart2,
   Calendar, PhoneCall, FileText, Target
 } from 'lucide-react';
+import PageIntro from '../PageIntro';
 
 interface CrmDashboardProps {
   onNavigate: (section: string) => void;
@@ -67,6 +68,12 @@ export default function CrmDashboardSection({
 
   return (
     <div className="space-y-8">
+      <PageIntro
+        icon={BarChart2}
+        title="CRM Dashboard"
+        description="Get an at-a-glance view of lead volume, pipeline value, and sales team performance across the funnel."
+        stat={`${stats?.total_leads ?? 0} total leads`}
+      />
       {/* Header with Quick Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-[#171A17] to-[#1d4ed8] p-8 rounded-xl text-white shadow-xl">
         <div>

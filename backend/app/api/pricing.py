@@ -5,7 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_role
 from app.schemas.pricing import PricingRequest, PricingResponse
-from app.services.pricing_service import calculate_pricing
+from app.services.pricing_service import (
+    calculate_pricing,
+    calculate_pricing_for_customer,
+    build_admin_breakdown,
+)
 from app.models.pricing_rule import PricingConfig, CountryRateOverride
 from app.models.user import User
 from app.services import audit_service
@@ -35,11 +39,10 @@ class PricingConfigUpdate(BaseModel):
     food_herbal_flat_inr: Optional[float] = None
     insurance_percentage: Optional[float] = None
 
-    # Legacy carrier multipliers
-    dhl_multiplier: Optional[float] = None
-    fedex_multiplier: Optional[float] = None
-    ups_multiplier: Optional[float] = None
-    aramex_multiplier: Optional[float] = None
+    # Pickup executive payout: max(min flat, per-kg rate, pct of customer price)
+    pickup_payout_min_inr: Optional[float] = None
+    pickup_payout_per_kg_inr: Optional[float] = None
+    pickup_payout_pct: Optional[float] = None
 
 
 class CountryRateCreate(BaseModel):
@@ -52,8 +55,23 @@ class CountryRateCreate(BaseModel):
 
 @router.post("/calculate", response_model=PricingResponse)
 def calculate_rate(req: PricingRequest, db: Session = Depends(get_db)):
-    """Protected Price quote. Rates and margin rules come from the database."""
-    return calculate_pricing(req, db)
+    """Customer-facing quote: final price only — no margin/cost breakdown."""
+    return calculate_pricing_for_customer(req, db)
+
+
+@router.post("/calculate/breakdown")
+def calculate_rate_with_breakdown(
+    req: PricingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
+    """Staff-only quote: full per-courier cost split — vendor cost, fuel, GST,
+    margin, and the pickup-executive payout rule."""
+    response = calculate_pricing(req, db)
+    return {
+        "quote": response,
+        "breakdown": build_admin_breakdown(response, db),
+    }
 
 
 @router.get("/config")
@@ -78,8 +96,7 @@ def get_pricing_config(
         "min_margin_floor_pct",
         "commercial_per_kg_inr", "commercial_cap_inr",
         "food_herbal_flat_inr", "insurance_percentage",
-        "dhl_multiplier", "fedex_multiplier", "ups_multiplier",
-        "aramex_multiplier",
+        "pickup_payout_min_inr", "pickup_payout_per_kg_inr", "pickup_payout_pct",
     ]
     payload = {name: getattr(cfg, name) for name in fields}
     payload["country_overrides"] = rates

@@ -6,6 +6,7 @@ import {
   CheckSquare, Plus, RefreshCw, CheckCircle2, Clock,
   Calendar, AlertCircle, X, User
 } from 'lucide-react';
+import PageIntro from '../PageIntro';
 
 export default function TasksSection() {
   const [tasks, setTasks] = useState<CRMTask[]>([]);
@@ -82,6 +83,12 @@ export default function TasksSection() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={CheckSquare}
+        title="Tasks"
+        description="Assign, prioritize, and check off sales team to-dos linked to leads so nothing on the CRM deliverable list slips through."
+        stat={`${tasks.length} tasks`}
+      />
       {/* Header */}
       <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
         <div>

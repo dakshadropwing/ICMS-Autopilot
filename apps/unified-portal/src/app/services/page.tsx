@@ -62,23 +62,23 @@ export default function ServicesPage() {
     <div className="min-h-screen bg-white font-sans selection:bg-brand selection:text-white">
 
       {/* ── HERO SECTION ─────────────────────────────────────────── */}
-      <section className="bg-gradient-to-b from-[var(--ink-deep)] to-[#17451E] text-white border-b border-[#E1E6E1] overflow-hidden py-16 lg:py-20 relative">
+      <section className="bg-gradient-to-b from-[var(--ink-deep)] to-[#17451E] text-white border-b border-[#E1E6E1] overflow-hidden py-16 lg:py-12 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             
             {/* Left Column */}
             <motion.div className="lg:col-span-7" variants={staggerContainer} initial="hidden" animate="show">
               <motion.div variants={staggerItem}>
-                <span className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-sm font-semibold uppercase tracking-widest px-4 py-2 rounded-full mb-6 shadow-inner">
+                <span className="glass-dark-strong inline-flex items-center gap-2 text-emerald-300 text-[11px] font-bold uppercase tracking-widest px-4 py-2 rounded-full mb-7">
                   <Award size={16} className="text-amber-300" />
                   International Courier &amp; Cargo Services
                 </span>
               </motion.div>
 
               <motion.h1 variants={staggerItem} className="h1-hero text-white mb-6">
-                Every Shipment.<br />
-                <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
-                  Every Destination.
+                Every shipment.<br />
+                <span className="gradient-text-accent">
+                  Every destination.
                 </span>
               </motion.h1>
 
@@ -126,13 +126,11 @@ export default function ServicesPage() {
       </section>
 
       {/* ── SERVICES LIST ─────────────────────────────────────────── */}
-      <section className="py-20 bg-white border-b border-[#E1E6E1]">
+      <section className="py-12 bg-white border-b border-[#E1E6E1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
-          <motion.div className="text-center max-w-3xl mx-auto mb-16" variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
-            <span className="text-xs font-bold text-brand uppercase tracking-widest bg-brand-light px-4 py-1.5 rounded-full border border-[#C6E6C9]">
-              Core Offerings
-            </span>
+          <motion.div className="text-center max-w-3xl mx-auto mb-12" variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
+            <p className="eyebrow justify-center">Core offerings</p>
             <h2 className="h2-section text-ink mt-5 mb-4">
               Comprehensive Courier &amp; Cargo Solutions
             </h2>
@@ -205,9 +203,7 @@ export default function ServicesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="text-xs font-bold text-brand uppercase tracking-widest bg-brand-light px-4 py-1.5 rounded-full border border-[#C6E6C9]">
-              Simple 4-Step Process
-            </span>
+            <p className="eyebrow justify-center">Simple 4-step process</p>
             <h2 className="h2-section text-ink mt-4 mb-3">How Booking Works</h2>
           </div>
 

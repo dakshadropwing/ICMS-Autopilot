@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { trackingApi, ShipmentOut } from '@/lib/api';
 import { Search, Loader2, MapPin, Package, CheckCircle, AlertTriangle } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 const TRACK_STEPS_ADMIN = [
   { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
@@ -57,6 +58,11 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+      <PageIntro
+        icon={Search}
+        title="Track Shipment"
+        description="Look up a single shipment by AWB or booking number and see exactly which milestone it has reached."
+      />
       <div className="text-center mb-8">
         <h2 className="text-3xl font-bold text-gray-900">Track Shipment</h2>
         <p className="text-gray-500 mt-2">Enter AWB or Booking Number</p>

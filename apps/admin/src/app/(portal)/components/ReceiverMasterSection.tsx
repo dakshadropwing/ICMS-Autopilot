@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { adminApi, addressesApi, SavedAddress } from '@/lib/api';
 import { Search, Loader2, MapPin, UserCheck, Plus, X, AlertCircle } from 'lucide-react';
 import { validateFullName, validatePhone, validateRequiredText, validatePostalCode } from '@/lib/validation';
+import PageIntro from './PageIntro';
 
 export default function ReceiverMasterSection() {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
@@ -117,6 +118,13 @@ export default function ReceiverMasterSection() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={UserCheck}
+        title="Receiver Master"
+        description="Maintain the shared directory of international consignee/receiver addresses that users can pick from when booking a shipment, instead of retyping them each time."
+        stat={`${addresses.length} saved receivers`}
+      />
+
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Receiver Master</h2>

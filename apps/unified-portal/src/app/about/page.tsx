@@ -43,26 +43,25 @@ export default function AboutPage() {
     <div className="min-h-screen bg-white font-sans selection:bg-brand selection:text-white">
 
       {/* ── HERO SECTION ─────────────────────────────────────────── */}
-      <section className="bg-gradient-to-b from-[var(--ink-deep)] via-[#163D1C] to-[#1D4F24] text-white border-b border-[#E1E6E1] overflow-hidden py-16 lg:py-24 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            
+      <section className="relative overflow-hidden border-b border-[#E1E6E1] py-12 text-white lg:py-16">
+        <div className="absolute inset-0 gradient-brand" />
+        <div aria-hidden className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
+        <div aria-hidden className="absolute top-10 right-0 h-72 w-72 rounded-full bg-[var(--accent-primary)]/20 blur-3xl" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+
             <motion.div className="lg:col-span-7" variants={staggerContainer} initial="hidden" animate="show">
-              <motion.div variants={staggerItem}>
-                <span className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5 shadow-inner">
-                  <Award size={14} className="text-amber-300" />
-                  Established 2006 · Chennai, India
-                </span>
+              <motion.div variants={staggerItem} className="glass-dark-strong mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
+                <Award size={14} className="text-[var(--accent-primary)]" />
+                <span className="text-[11px] font-bold uppercase tracking-widest text-white">Established 2006 · Chennai, India</span>
               </motion.div>
 
-              <motion.h1 variants={staggerItem} className="h1-hero text-white mb-5">
+              <motion.h1 variants={staggerItem} className="h1-hero mb-6 text-white">
                 India&apos;s Trusted<br />
-                <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
-                  International Courier Partner.
-                </span>
+                <span className="gradient-text-accent">International Courier Partner.</span>
               </motion.h1>
 
-              <motion.p variants={staggerItem} className="text-emerald-100/85 text-base sm:text-lg leading-relaxed mb-8 font-normal max-w-xl">
+              <motion.p variants={staggerItem} className="mb-9 max-w-xl text-base font-medium leading-relaxed text-white/85 sm:text-lg">
                 Connecting businesses, students, and families across 220+ countries with transparent live pricing, real-time tracking, and zero hidden costs — for over 18 years.
               </motion.p>
 
@@ -75,15 +74,15 @@ export default function AboutPage() {
                 </Link>
                 <Link
                   href="/contact"
-                  className="inline-flex items-center gap-2 border border-white/30 hover:border-white text-white font-bold px-6 py-4 rounded-2xl text-sm transition-all bg-white/5 hover:bg-white/10"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/30 bg-white/5 px-6 py-4 text-sm font-bold text-white transition-all hover:border-white hover:bg-white/10"
                 >
                   Contact Our Support Team
                 </Link>
               </motion.div>
             </motion.div>
 
-            <motion.div variants={slideRight} initial="hidden" animate="show" className="lg:col-span-5 hidden lg:block">
-              <div className="rounded-3xl overflow-hidden shadow-2xl border-2 border-white/20 relative h-[400px]">
+            <motion.div variants={slideRight} initial="hidden" animate="show" className="hidden lg:col-span-5 lg:block">
+              <div className="relative h-[400px] overflow-hidden rounded-3xl border-2 border-white/20 shadow-2xl">
                 <Image
                   src="/images/about_logistics_hub.jpg"
                   alt="International Logistics Hub Operations"
@@ -100,71 +99,76 @@ export default function AboutPage() {
       </section>
 
       {/* ── STATS SECTION ─────────────────────────────────────────── */}
-      <section className="py-14 bg-white border-b border-[#E1E6E1]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+      <section className="relative z-20 -mt-10 border-b border-[#E1E6E1] bg-white px-4 pb-14 pt-4 sm:-mt-14">
+        <div className="mx-auto max-w-6xl px-0 sm:px-6">
+          <motion.div
+            variants={fastStagger} initial="hidden" whileInView="show" viewport={VIEW_ONCE}
+            className="grid grid-cols-2 gap-6 rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.15)] sm:p-8 md:grid-cols-4"
+          >
             {STATS.map(s => (
-              <div key={s.label} className="bg-[#F9FBF9] p-6 rounded-2xl border border-hairline text-center">
-                <p className="text-3xl font-bold text-brand mb-1">{s.val}</p>
-                <p className="text-xs font-bold text-ink mb-0.5">{s.label}</p>
-                <p className="text-[11px] text-ink-soft">{s.detail}</p>
-              </div>
+              <motion.div key={s.label} variants={staggerItem} className="rounded-2xl border border-hairline bg-[#F9FBF9] p-6 text-center transition-all hover:border-brand/30 hover:shadow-md">
+                <p className="mb-1 text-3xl font-extrabold tracking-tight text-brand">{s.val}</p>
+                <p className="mb-0.5 text-xs font-bold text-ink">{s.label}</p>
+                <p className="text-[11px] font-medium text-ink-soft">{s.detail}</p>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </div>
       </section>
 
       {/* ── CORE VALUES ────────────────────────────────────────────── */}
-      <section className="py-16 bg-[#F9FBF9] border-b border-[#E1E6E1]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <span className="text-[11px] font-semibold text-brand uppercase tracking-[0.16em] bg-brand-light px-3.5 py-1 rounded-full border border-[#C6E6C9]">
-              Our Core Principles
-            </span>
-            <h2 className="h2-section text-ink mt-3 mb-2">
+      <section className="border-b border-[#E1E6E1] bg-[#F9FBF9] py-12">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+
+          <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mx-auto mb-10 max-w-3xl text-center">
+            <p className="eyebrow justify-center">Our Core Principles</p>
+            <h2 className="h2-section mb-3 mt-3 text-ink">
               Why Customers Rely on UniEx
             </h2>
-            <p className="text-ink-soft text-sm">Built on transparency, speed, and dedicated customer support.</p>
-          </div>
+            <p className="text-sm font-medium text-ink-soft">Built on transparency, speed, and dedicated customer support.</p>
+          </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <motion.div
+            className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+            variants={fastStagger} initial="hidden" whileInView="show" viewport={VIEW_ONCE}
+          >
             {VALUES.map((val) => (
-              <div key={val.title} className="bg-white p-6 rounded-2xl border border-hairline shadow-xs">
-                <div className="w-10 h-10 rounded-xl bg-brand-light text-brand flex items-center justify-center font-bold mb-4">
-                  <val.Icon size={20} />
+              <motion.div key={val.title} variants={staggerItem} whileHover={{ y: -5 }} className="card rounded-2xl p-7 transition-all">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-light text-brand shadow-sm">
+                  <val.Icon size={22} strokeWidth={2.25} />
                 </div>
-                <h3 className="text-base font-semibold text-ink mb-2">{val.title}</h3>
-                <p className="text-xs text-ink-soft leading-relaxed font-normal">{val.desc}</p>
-              </div>
+                <h3 className="mb-2 text-base font-bold text-ink">{val.title}</h3>
+                <p className="text-sm font-medium leading-relaxed text-ink-soft">{val.desc}</p>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
 
         </div>
       </section>
 
       {/* ── MILESTONES TIMELINE ────────────────────────────────────── */}
-      <section className="py-16 bg-white border-b border-[#E1E6E1]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6">
-          
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="h2-section text-ink mb-2">Our 18-Year Journey</h2>
-            <p className="text-ink-soft text-sm">From a local Chennai storefront to a full digital international courier platform.</p>
-          </div>
+      <section className="border-b border-[#E1E6E1] bg-white py-12">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6">
 
-          <div className="space-y-6">
+          <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mx-auto mb-10 max-w-2xl text-center">
+            <p className="eyebrow justify-center">Our Journey</p>
+            <h2 className="h2-section mb-3 mt-3 text-ink">Our 18-Year Journey</h2>
+            <p className="text-sm font-medium text-ink-soft">From a local Chennai storefront to a full digital international courier platform.</p>
+          </motion.div>
+
+          <motion.div className="space-y-5" variants={fastStagger} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
             {MILESTONES.map((m) => (
-              <div key={m.year} className="flex gap-6 items-start bg-[#F9FBF9] p-6 rounded-2xl border border-hairline">
-                <span className="text-xl font-bold text-brand bg-brand-light px-4 py-2 rounded-xl shrink-0">
+              <motion.div key={m.year} variants={staggerItem} className="flex items-start gap-6 rounded-2xl border border-hairline bg-[#F9FBF9] p-6 transition-all hover:border-brand/30 hover:shadow-lg">
+                <span className="shrink-0 rounded-xl bg-brand px-4 py-2 text-xl font-bold text-white shadow-[var(--shadow-glow-brand)]">
                   {m.year}
                 </span>
                 <div>
-                  <h4 className="text-base font-bold text-ink mb-1">{m.title}</h4>
-                  <p className="text-xs text-ink-soft leading-relaxed">{m.desc}</p>
+                  <h4 className="mb-1 text-base font-bold text-ink">{m.title}</h4>
+                  <p className="text-sm font-medium leading-relaxed text-ink-soft">{m.desc}</p>
                 </div>
-              </div>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
 
         </div>
       </section>

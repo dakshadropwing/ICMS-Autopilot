@@ -148,13 +148,14 @@ export default function RegisterPage() {
             <Link href="/" className="mb-4 inline-flex" aria-label="UniEx home">
               <Logo size="md" variant="light" />
             </Link>
+            <p className="eyebrow mb-2 justify-center text-emerald-300">Join UniEx</p>
             <h1 className="mb-2 text-3xl font-bold tracking-tight text-white">Create account</h1>
-            <p className="text-xs text-emerald-100/80">
+            <p className="text-xs font-medium text-emerald-100/80">
               Ship to 220 countries with rates from DHL, FedEx, UPS and Aramex.
             </p>
           </div>
 
-          <div className="glass-strong rounded-2xl p-6 sm:p-8">
+          <div className="glass-strong rounded-2xl p-6 shadow-2xl sm:p-8">
             {error && (
               <div
                 role="alert"
@@ -349,7 +350,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading || !agreed || passwordsMatch === false}
-                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand py-4 text-sm font-semibold text-white shadow-[var(--shadow-glow-brand)] transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? (
                   <>

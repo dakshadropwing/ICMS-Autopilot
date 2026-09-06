@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/apiFetch';
+import { LayoutTemplate } from 'lucide-react';
+import PageIntro from '../components/PageIntro';
 
 type CMSSection = {
   id: number;
@@ -149,6 +151,13 @@ export default function CmsAdminPage() {
 
   return (
     <div style={{ padding: '1.5rem', maxWidth: 1100 }}>
+      <PageIntro
+        icon={LayoutTemplate}
+        title="Homepage Editor"
+        description="Edit sections of the white-label portal homepage — hero, services, countries, FAQ, and testimonials — and publish changes live."
+        stat={`${sections.length} sections`}
+      />
+
       {/* Page header */}
       <div className="page-header" style={{ marginBottom: '1.25rem' }}>
         <div>

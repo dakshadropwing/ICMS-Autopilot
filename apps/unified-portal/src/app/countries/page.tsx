@@ -5,39 +5,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Search, Globe2, Package, ArrowRight, MapPin, Plane } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
-
-const COUNTRIES = [
-  { name: 'United States', code: 'US', flag: '🇺🇸', region: 'Americas', transitDays: '3–5', popular: true },
-  { name: 'United Kingdom', code: 'GB', flag: '🇬🇧', region: 'Europe', transitDays: '4–6', popular: true },
-  { name: 'United Arab Emirates', code: 'AE', flag: '🇦🇪', region: 'Middle East', transitDays: '2–4', popular: true },
-  { name: 'Singapore', code: 'SG', flag: '🇸🇬', region: 'Asia Pacific', transitDays: '3–5', popular: true },
-  { name: 'Germany', code: 'DE', flag: '🇩🇪', region: 'Europe', transitDays: '5–7', popular: true },
-  { name: 'Australia', code: 'AU', flag: '🇦🇺', region: 'Asia Pacific', transitDays: '6–9', popular: true },
-  { name: 'Canada', code: 'CA', flag: '🇨🇦', region: 'Americas', transitDays: '5–8', popular: false },
-  { name: 'France', code: 'FR', flag: '🇫🇷', region: 'Europe', transitDays: '5–7', popular: false },
-  { name: 'Japan', code: 'JP', flag: '🇯🇵', region: 'Asia Pacific', transitDays: '4–6', popular: false },
-  { name: 'Netherlands', code: 'NL', flag: '🇳🇱', region: 'Europe', transitDays: '5–7', popular: false },
-  { name: 'Hong Kong', code: 'HK', flag: '🇭🇰', region: 'Asia Pacific', transitDays: '3–5', popular: false },
-  { name: 'Saudi Arabia', code: 'SA', flag: '🇸🇦', region: 'Middle East', transitDays: '3–5', popular: false },
-  { name: 'Malaysia', code: 'MY', flag: '🇲🇾', region: 'Asia Pacific', transitDays: '3–5', popular: false },
-  { name: 'Italy', code: 'IT', flag: '🇮🇹', region: 'Europe', transitDays: '5–7', popular: false },
-  { name: 'China', code: 'CN', flag: '🇨🇳', region: 'Asia Pacific', transitDays: '5–8', popular: false },
-  { name: 'South Africa', code: 'ZA', flag: '🇿🇦', region: 'Africa', transitDays: '7–10', popular: false },
-  { name: 'Brazil', code: 'BR', flag: '🇧🇷', region: 'Americas', transitDays: '8–12', popular: false },
-  { name: 'New Zealand', code: 'NZ', flag: '🇳🇿', region: 'Asia Pacific', transitDays: '7–10', popular: false },
-  { name: 'Switzerland', code: 'CH', flag: '🇨🇭', region: 'Europe', transitDays: '5–7', popular: false },
-  { name: 'Thailand', code: 'TH', flag: '🇹🇭', region: 'Asia Pacific', transitDays: '4–6', popular: false },
-  { name: 'Kuwait', code: 'KW', flag: '🇰🇼', region: 'Middle East', transitDays: '3–5', popular: false },
-  { name: 'Qatar', code: 'QA', flag: '🇶🇦', region: 'Middle East', transitDays: '3–5', popular: false },
-  { name: 'Bahrain', code: 'BH', flag: '🇧🇭', region: 'Middle East', transitDays: '3–5', popular: false },
-  { name: 'Oman', code: 'OM', flag: '🇴🇲', region: 'Middle East', transitDays: '3–5', popular: false },
-  { name: 'Spain', code: 'ES', flag: '🇪🇸', region: 'Europe', transitDays: '6–8', popular: false },
-  { name: 'Indonesia', code: 'ID', flag: '🇮🇩', region: 'Asia Pacific', transitDays: '5–8', popular: false },
-  { name: 'Belgium', code: 'BE', flag: '🇧🇪', region: 'Europe', transitDays: '5–7', popular: false },
-  { name: 'Kenya', code: 'KE', flag: '🇰🇪', region: 'Africa', transitDays: '6–9', popular: false },
-];
-
-const REGIONS = ['All', 'Americas', 'Europe', 'Asia Pacific', 'Middle East', 'Africa'];
+import { COUNTRIES, REGIONS } from '@/lib/countries';
 
 const containerVariants = {
   hidden: {},
@@ -61,27 +29,27 @@ export default function CountriesPage() {
     });
   }, [search, region]);
 
-  const popular = COUNTRIES.filter((c) => c.popular);
+  const popular = COUNTRIES.filter((c) => c.recommended);
 
   return (
     <main className="min-h-screen bg-[var(--ink-deep)] text-white font-sans">
 
       {/* ── HERO ─────────────────────────────────────────────────────────── */}
-      <section className="relative py-24 px-4 overflow-hidden">
+      <section className="relative py-16 px-4 overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_#1a4d2230_0%,_transparent_70%)]" />
         <div className="absolute top-20 left-1/4 w-72 h-72 bg-brand/10 rounded-full blur-3xl" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#1a4d22]/10 rounded-full blur-3xl" />
 
         <div className="max-w-5xl mx-auto text-center relative z-10">
           <motion.div variants={fadeUp} initial="hidden" animate="show">
-            <span className="inline-flex items-center gap-2 bg-brand/20 border border-brand/40 text-[#4ade80] text-sm font-medium px-4 py-1.5 rounded-full mb-6">
-              <Globe2 size={14} /> 180+ Countries & Territories
+            <span className="glass-dark-strong inline-flex items-center gap-2 text-emerald-300 text-[11px] font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-7">
+              <Globe2 size={14} /> 180+ Countries &amp; Territories
             </span>
-            <h1 className="h1-hero mb-5">
-              We Ship <span className="text-[#4ade80]">Everywhere</span><br />
-              You Need To Go
+            <h1 className="h1-hero mb-5 text-white">
+              We ship <span className="gradient-text-accent">everywhere</span><br />
+              you need to go.
             </h1>
-            <p className="text-lg text-white/60 max-w-2xl mx-auto mb-10">
+            <p className="text-lg font-medium text-white/60 max-w-2xl mx-auto mb-10">
               From express international deliveries to economy options — UniEx connects
               India to the world with reliable, trackable courier services.
             </p>
@@ -99,15 +67,14 @@ export default function CountriesPage() {
       <section className="max-w-6xl mx-auto px-4 pb-12">
         <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }}>
           <div className="flex items-center gap-3 mb-6">
-            <Plane size={20} className="text-[#4ade80]" />
-            <h2 className="text-xl font-semibold text-white">Popular Destinations</h2>
+            <p className="eyebrow text-emerald-300"><Plane size={14} /> Popular destinations</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {popular.map((c) => (
               <Link
                 key={c.code}
                 href={`/pricing?to=${c.code}`}
-                className="group flex flex-col items-center gap-2 bg-white/5 hover:bg-brand/20 border border-white/10 hover:border-brand/50 rounded-2xl p-4 transition-all duration-200"
+                className="glass-dark group flex flex-col items-center gap-2 hover:bg-brand/20 hover:border-brand/50 rounded-2xl p-4 transition-all duration-200"
               >
                 <span className="text-3xl">{c.flag}</span>
                 <span className="text-sm font-medium text-white/80 group-hover:text-white text-center leading-tight">
@@ -156,7 +123,7 @@ export default function CountriesPage() {
       {/* ── COUNTRIES GRID ───────────────────────────────────────────────── */}
       <section className="max-w-6xl mx-auto px-4 pb-24">
         {filtered.length === 0 ? (
-          <div className="text-center py-20 text-white/40">
+          <div className="text-center py-12 text-white/40">
             <Globe2 size={48} className="mx-auto mb-4 opacity-30" />
             <p className="text-lg">No countries found for &ldquo;{search}&rdquo;</p>
           </div>
@@ -200,11 +167,11 @@ export default function CountriesPage() {
 
       {/* ── CTA BANNER ───────────────────────────────────────────────────── */}
       <section className="max-w-6xl mx-auto px-4 pb-20">
-        <div className="bg-gradient-to-r from-brand/30 to-[#1a4d22]/20 border border-brand/30 rounded-3xl p-10 text-center">
-          <h2 className="text-2xl sm:text-3xl font-bold mb-3">
+        <div className="glass-dark-strong bg-gradient-to-r from-brand/30 to-[#1a4d22]/20 rounded-3xl p-10 text-center">
+          <h2 className="h2-section text-white mb-3">
             Don&apos;t see your country?
           </h2>
-          <p className="text-white/60 mb-6 max-w-xl mx-auto">
+          <p className="text-white/60 font-medium mb-6 max-w-xl mx-auto">
             We cover 180+ countries. Contact our team for a custom quote to any destination.
           </p>
           <Link

@@ -6,7 +6,7 @@ GET /api/search?q=<query>&limit=20
 Searches across:
   - Shipments  (booking_number, receiver_name, receiver_email)
   - Customers  (full_name, email, phone)
-  - CRM Leads  (company_name, contact_name, email)
+  - CRM Leads  (company_name, full_name, email)
   - Support Tickets (ticket_number, subject)
 
 Results are scoped to the current user's tenant. Admin/staff only.
@@ -114,7 +114,7 @@ def global_search(
             CRMLead.tenant_id == tenant_id,
             or_(
                 CRMLead.company_name.ilike(like),
-                CRMLead.contact_name.ilike(like),
+                CRMLead.full_name.ilike(like),
                 CRMLead.email.ilike(like),
             ),
         )
@@ -125,8 +125,8 @@ def global_search(
         results.append(SearchResult(
             type="lead",
             id=lead.id,
-            title=lead.company_name or lead.contact_name or "—",
-            subtitle=f"{lead.contact_name or '—'} · {lead.stage.replace('_', ' ').title()}",
+            title=lead.company_name or lead.full_name or "—",
+            subtitle=f"{lead.full_name or '—'} · {lead.stage.replace('_', ' ').title()}",
             url=f"/crm/leads",
         ))
 

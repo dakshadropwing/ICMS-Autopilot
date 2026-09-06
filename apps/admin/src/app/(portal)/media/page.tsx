@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { UploadCloud, Image as ImageIcon, Trash2, Copy, FileText, Search, ExternalLink } from 'lucide-react';
 import { apiFetch } from '@/lib/apiFetch';
+import PageIntro from '../components/PageIntro';
 
 export default function MediaLibraryPage() {
   const [assets, setAssets] = useState<any[]>([]);
@@ -79,6 +80,13 @@ export default function MediaLibraryPage() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={ImageIcon}
+        title="Media Library"
+        description="Upload, search, and manage the tenant's public images and documents, and copy their URLs for use elsewhere."
+        stat={`${assets.length} files`}
+      />
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Media Library</h2>

@@ -7,9 +7,10 @@ import {
   FileText, Plus, Search, RefreshCw, CheckCircle2,
   AlertCircle, DollarSign, X, ArrowRight, Package, Truck
 } from 'lucide-react';
-import { 
-  validateFullName, validatePhone, validatePositiveNumber, validateRequiredText, validatePincode 
+import {
+  validateFullName, validatePhone, validatePositiveNumber, validateRequiredText, validatePincode
 } from '@/lib/validation';
+import PageIntro from '../PageIntro';
 
 interface QuotationsSectionProps {
   initialLead?: CRMLead | null;
@@ -193,6 +194,12 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={FileText}
+        title="Quotations"
+        description="Generate live international shipping rate quotes from the pricing engine, then convert accepted quotes directly into bookings."
+        stat={`${quotes.length} quotations`}
+      />
       {/* Header */}
       <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

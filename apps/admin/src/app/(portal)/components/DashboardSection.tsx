@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { adminApi, ReportsOverview, ShipmentAdminOut } from '@/lib/api';
-import { Package, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, ArrowUp, RefreshCw, AlertCircle } from 'lucide-react';
+import { Package, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, ArrowUp, RefreshCw, AlertCircle, LayoutDashboard } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 export default function DashboardSection() {
   const [overview, setOverview] = useState<ReportsOverview | null>(null);
@@ -103,7 +104,13 @@ export default function DashboardSection() {
 
   return (
     <div className="max-w-[1400px] mx-auto space-y-6">
-      
+      <PageIntro
+        icon={LayoutDashboard}
+        title="Overview"
+        description="Your at-a-glance dashboard — total shipments, revenue, and delivery performance across the whole operation. Come here first each day to see what needs attention."
+        stat={`${total} shipments tracked`}
+      />
+
       {/* 4 Top Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
         <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">

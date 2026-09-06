@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { getApiBaseUrl, isDevelopmentEnvironment, kycApi, KYCDoc, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
+import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
   LayoutDashboard,
@@ -51,24 +51,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import CreateBookingSection from './components/CreateBookingSection';
-import OpsConsoleSection from './components/OpsConsoleSection';
-import TrackingSection from './components/TrackingSection';
-import RateCalculatorSection from './components/RateCalculatorSection';
-import InvoicesSection from './components/InvoicesSection';
-import PaymentsSection from './components/PaymentsSection';
-import SenderMasterSection from './components/SenderMasterSection';
-import ReceiverMasterSection from './components/ReceiverMasterSection';
-import SettingsSection from './components/SettingsSection';
-import DayEndReportSection from './components/DayEndReportSection';
 import DashboardSection from './components/DashboardSection';
-import CrmDashboardSection from './components/crm/CrmDashboardSection';
-import LeadsSection from './components/crm/LeadsSection';
-import PipelineSection from './components/crm/PipelineSection';
-import FollowupsSection from './components/crm/FollowupsSection';
-import TasksSection from './components/crm/TasksSection';
-import QuotationsSection from './components/crm/QuotationsSection';
-import CrmReportsSection from './components/crm/CrmReportsSection';
+import PageIntro from './components/PageIntro';
 import ShipmentDetailModal from './components/ShipmentDetailModal';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -1315,6 +1299,12 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
 
   return (
     <div className="space-y-4">
+      <PageIntro
+        icon={Package}
+        title="Shipments Directory"
+        description="Browse, search, and filter every shipment in the system, and dig into individual booking details when something needs a closer look."
+        stat={`${filtered.length} shipments`}
+      />
       {/* Filters Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -1453,96 +1443,6 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
   );
 }
 
-// ─── Pickup Management Section ────────────────────────────────────────────────
-
-export function PickupSection() {
-  const [shipments, setShipments] = useState<AdminShipment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [assigning, setAssigning] = useState<AdminShipment | null>(null);
-
-  const load = useCallback(() => {
-    setLoading(true); setError('');
-    apiFetch<AdminShipment[]>('/api/admin/shipments/pending-pickups')
-      .then(setShipments)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Pickup Management</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Shipments awaiting pickup assignment</p>
-        </div>
-        <button onClick={load} className="flex items-center space-x-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors">
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><span>Refresh</span>
-        </button>
-      </div>
-
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center space-x-2 mb-4">
-          <AlertCircle size={16} /><span>{error}</span>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex items-center justify-center h-48"><RefreshCw size={24} className="text-[#2C6E35] animate-spin" /></div>
-      ) : shipments.length === 0 ? (
-        <div className="bg-green-50 border border-green-100 rounded-xl p-10 text-center">
-          <CheckCircle size={36} className="text-green-400 mx-auto mb-3" />
-          <h3 className="font-semibold text-gray-700">All caught up!</h3>
-          <p className="text-sm text-gray-500 mt-1">No pending pickups at the moment.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {shipments.map((s) => (
-            <div key={s.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 hover:border-[#2C6E35]/30 transition-colors">
-              <div className="flex items-start justify-between mb-3">
-                <span className="font-mono text-xs font-semibold text-[#2C6E35] bg-[#2C6E35]/5 px-2 py-1 rounded">
-                  {s.booking_number}
-                </span>
-                <StatusBadge status={s.status} />
-              </div>
-              <div className="space-y-2 text-sm">
-                <div className="flex items-center space-x-2 text-gray-600">
-                  <Users size={13} className="text-gray-400 flex-shrink-0" />
-                  <span className="truncate">{s.sender_name}</span>
-                </div>
-                <div className="flex items-center space-x-2 text-gray-600">
-                  <MapPin size={13} className="text-gray-400 flex-shrink-0" />
-                  <span>{s.sender_city ?? 'Unknown'}</span>
-                  <ArrowRight size={12} className="text-gray-300" />
-                  <span className="font-medium text-gray-700">{s.receiver_country}</span>
-                </div>
-                {s.user_email && (
-                  <div className="text-xs text-gray-400 truncate">{s.user_email}</div>
-                )}
-              </div>
-              <div className="mt-4 pt-3 border-t border-gray-50 flex items-center justify-between">
-                <div className="text-xs text-gray-400">
-                  {new Date(s.created_at).toLocaleDateString('en-IN')}
-                </div>
-                <button onClick={() => setAssigning(s)}
-                  className="flex items-center space-x-1.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
-                  <UserCheck size={13} /><span>Assign Pickup</span>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {assigning && (
-        <AssignPickupModal shipment={assigning} onClose={() => setAssigning(null)} onDone={load} />
-      )}
-    </div>
-  );
-}
-
 // ─── Reports Section ──────────────────────────────────────────────────────────
 
 export function ReportsSection() {
@@ -1569,6 +1469,12 @@ export function ReportsSection() {
 
   return (
     <div>
+      <PageIntro
+        icon={BarChart3}
+        title="Reports"
+        description="Review revenue, shipment volume, and performance trends over a chosen time window to understand how the business is doing."
+        stat={overview ? `${fmtCurr(overview.total_revenue)} revenue` : undefined}
+      />
       <div className="flex flex-col sm:flex-row sm:items-center justify-end mb-5 gap-3">
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -1738,6 +1644,13 @@ export function StaffSection() {
 
   return (
     <div>
+      <PageIntro
+        icon={UserCog}
+        title="Staff Management"
+        description="Create and manage internal staff accounts, assign organisation roles, and activate or deactivate access."
+        stat={`${staffOnly.length} staff members`}
+      />
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Staff Management</h2>
@@ -1915,6 +1828,13 @@ export function CustomersSection() {
 
   return (
     <div>
+      <PageIntro
+        icon={Users}
+        title="Customers"
+        description="Browse all registered customer accounts, search by email or phone, and activate or deactivate access."
+        stat={`${users.length} customer accounts`}
+      />
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Customers</h2>
@@ -2000,270 +1920,6 @@ export function CustomersSection() {
         <p className="text-xs text-gray-400 mt-2 text-right">
           {filtered.length !== users.length ? `${filtered.length} of ${users.length}` : users.length} customers
         </p>
-      )}
-    </div>
-  );
-}
-
-// ─── KYC Section ─────────────────────────────────────────────────────────────
-
-function openDocInNewTab(fileUrl: string, fileName: string) {
-  if (!fileUrl) return;
-  if (fileUrl.startsWith('data:')) {
-    try {
-      const parts = fileUrl.split(';base64,');
-      const contentType = parts[0].split(':')[1];
-      const raw = window.atob(parts[1]);
-      const rawLength = raw.length;
-      const uInt8Array = new Uint8Array(rawLength);
-      for (let i = 0; i < rawLength; ++i) {
-        uInt8Array[i] = raw.charCodeAt(i);
-      }
-      const blob = new Blob([uInt8Array], { type: contentType });
-      const blobUrl = URL.createObjectURL(blob);
-      const win = window.open(blobUrl, '_blank');
-      if (win) win.focus();
-    } catch (e) {
-      console.warn('Failed to parse base64 data URL', e);
-      const win = window.open();
-      if (win) {
-        win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);
-      }
-    }
-  } else {
-    window.open(fileUrl, '_blank');
-  }
-}
-
-export function KYCSection() {
-  const [docs, setDocs] = useState<KYCDoc[]>([]);
-  const [filter, setFilter] = useState<string>('pending');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [selectedDoc, setSelectedDoc] = useState<KYCDoc | null>(null);
-  const [rejectionReason, setRejectionReason] = useState('');
-  const [processing, setProcessing] = useState(false);
-  const [actionError, setActionError] = useState('');
-
-  const fetchDocs = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await kycApi.adminAll(filter === 'all' ? undefined : filter);
-      setDocs(data);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to load KYC records');
-    } finally {
-      setLoading(false);
-    }
-  }, [filter]);
-
-  useEffect(() => {
-    fetchDocs();
-  }, [fetchDocs]);
-
-  const handleReview = async (status: 'approved' | 'rejected') => {
-    if (!selectedDoc) return;
-    if (status === 'rejected' && !rejectionReason.trim()) {
-      setActionError('Please specify a rejection reason for the customer.');
-      return;
-    }
-    setActionError('');
-    setProcessing(true);
-    try {
-      await kycApi.adminReview(selectedDoc.id, {
-        status,
-        rejection_reason: status === 'rejected' ? rejectionReason.trim() : undefined,
-      });
-      setSelectedDoc(null);
-      setRejectionReason('');
-      fetchDocs();
-    } catch (e: unknown) {
-      setActionError(e instanceof Error ? e.message : 'Failed to update KYC status');
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900 tracking-tight">KYC Document Verification</h2>
-          <p className="text-xs text-gray-500 mt-1">Review government ID proofs submitted by customers for export clearance.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {['pending', 'approved', 'rejected', 'all'].map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${filter === f
-                ? 'bg-[#2C6E35] text-white shadow-sm'
-                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-                }`}
-            >
-              {f}
-            </button>
-          ))}
-          <button onClick={fetchDocs} className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center">
-            <RefreshCw size={24} className="animate-spin text-[#2C6E35] mx-auto mb-2" />
-            <p className="text-xs text-gray-400 font-bold uppercase">Loading KYC Submissions…</p>
-          </div>
-        ) : error ? (
-          <div className="p-8 text-center text-red-500 text-sm">{error}</div>
-        ) : docs.length === 0 ? (
-          <div className="p-12 text-center text-gray-400 text-sm">
-            No {filter !== 'all' ? filter : ''} KYC records found.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead>
-                <tr className="bg-gray-50/50 border-b border-gray-100 text-[10px] uppercase tracking-wider font-bold text-gray-400">
-                  <th className="px-6 py-4">Customer</th>
-                  <th className="px-6 py-4">Doc Type</th>
-                  <th className="px-6 py-4">File Name / Link</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4">Submitted</th>
-                  <th className="px-6 py-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {docs.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="font-bold text-gray-900">{doc.user_name || 'Customer'}</div>
-                      <div className="text-xs text-gray-500">{doc.user_email || `User #${doc.user_id}`}</div>
-                    </td>
-                    <td className="px-6 py-4 uppercase font-bold text-xs text-[#2C6E35]">{doc.doc_type}</td>
-                    <td className="px-6 py-4 text-xs font-mono text-gray-600">
-                      {doc.file_url ? (
-                        <button
-                          type="button"
-                          onClick={() => openDocInNewTab(doc.file_url, doc.file_name || 'KYC_Document')}
-                          className="inline-flex items-center gap-1 text-[#2C6E35] hover:underline font-bold"
-                        >
-                          {doc.file_name || 'View File'} <ExternalLink size={12} />
-                        </button>
-                      ) : (
-                        doc.file_name || '—'
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${doc.status === 'approved' ? 'bg-green-100 text-green-800' : doc.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'
-                        }`}>
-                        {doc.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-xs text-gray-400">{new Date(doc.created_at).toLocaleDateString('en-IN')}</td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); setActionError(''); }}
-                        className="bg-[#171A17] hover:bg-[#2C6E35] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors"
-                      >
-                        Review
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Review Modal */}
-      {selectedDoc && (
-        <Modal title={`Review KYC — ${selectedDoc.user_email || `User #${selectedDoc.user_id}`}`} onClose={() => setSelectedDoc(null)}>
-          <div className="space-y-4">
-            <div>
-              <div className="text-xs font-bold uppercase text-gray-400 tracking-wider">Document Type</div>
-              <div className="text-base font-bold text-gray-900 uppercase mt-0.5">{selectedDoc.doc_type}</div>
-            </div>
-
-            <div>
-              <div className="text-xs font-bold uppercase text-gray-400 tracking-wider mb-2">Uploaded Document Preview</div>
-              {selectedDoc.file_url ? (
-                <div className="space-y-3">
-                  <div className="bg-gray-900/5 p-3 rounded-2xl border border-gray-200 flex flex-col items-center justify-center min-h-[220px]">
-                    {selectedDoc.file_url.startsWith('data:image') || selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp)$/i) || selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp)$/i) ? (
-                      <img
-                        src={selectedDoc.file_url}
-                        alt={selectedDoc.file_name || 'KYC Document'}
-                        className="max-h-80 w-auto object-contain rounded-xl shadow-md"
-                      />
-                    ) : selectedDoc.file_url.startsWith('data:application/pdf') || selectedDoc.file_name?.endsWith('.pdf') ? (
-                      <iframe
-                        src={selectedDoc.file_url}
-                        title={selectedDoc.file_name || 'PDF Document'}
-                        className="w-full h-80 rounded-xl border border-gray-200"
-                      />
-                    ) : (
-                      <div className="text-center p-6 text-xs text-gray-500">
-                        <FileText size={40} className="mx-auto text-gray-400 mb-2" />
-                        <p className="font-bold text-gray-700">{selectedDoc.file_name || 'Attached File'}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
-                    className="w-full inline-flex items-center justify-center gap-1.5 bg-[#EAF5EB] border border-[#2C6E35]/20 px-4 py-2.5 rounded-xl text-xs font-bold text-[#2C6E35] hover:bg-[#2C6E35] hover:text-white transition-all shadow-sm"
-                  >
-                    <ExternalLink size={14} /> Open Full Size in New Tab: {selectedDoc.file_name || 'Attachment'}
-                  </button>
-                </div>
-              ) : (
-                <span className="text-xs text-gray-500 italic">No document file provided</span>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase text-gray-500 tracking-wider mb-1">Rejection Reason (if rejecting)</label>
-              <textarea
-                rows={3}
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. Image blurry / Name mismatch with booking..."
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
-              />
-            </div>
-
-            {actionError && (
-              <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-red-700">
-                <AlertCircle size={14} className="flex-shrink-0" /> {actionError}
-              </div>
-            )}
-
-            <div className="flex gap-3 pt-2">
-              <button
-                type="button"
-                disabled={processing}
-                onClick={() => handleReview('rejected')}
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
-              >
-                <X size={14} /> {processing ? 'Processing…' : 'Reject Document'}
-              </button>
-              <button
-                type="button"
-                disabled={processing}
-                onClick={() => handleReview('approved')}
-                className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2.5 rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-1 shadow-md"
-              >
-                <Check size={14} /> {processing ? 'Processing…' : 'Approve Document'}
-              </button>
-            </div>
-          </div>
-        </Modal>
       )}
     </div>
   );
@@ -2518,10 +2174,6 @@ export function PricingAdminSection() {
 
   const [gst, setGst] = useState(18.0);
   const [fuel, setFuel] = useState(18.0);
-  const [dhlMult, setDhlMult] = useState(1.0);
-  const [fedexMult, setFedexMult] = useState(1.05);
-  const [upsMult, setUpsMult] = useState(0.95);
-  const [aramexMult, setAramexMult] = useState(0.88);
 
   const [countryName, setCountryName] = useState('');
   const [perKgRate, setPerKgRate] = useState(500);
@@ -2534,10 +2186,6 @@ export function PricingAdminSection() {
         setConfig(data);
         setGst(data.gst_percentage);
         setFuel(data.fuel_surcharge_percentage);
-        setDhlMult(data.dhl_multiplier);
-        setFedexMult(data.fedex_multiplier);
-        setUpsMult(data.ups_multiplier);
-        setAramexMult(data.aramex_multiplier);
       })
       .catch(e => setMsg({ type: 'error', text: e.message }))
       .finally(() => setLoading(false));
@@ -2555,10 +2203,6 @@ export function PricingAdminSection() {
       await pricingAdminApi.updateConfig({
         gst_percentage: Number(gst),
         fuel_surcharge_percentage: Number(fuel),
-        dhl_multiplier: Number(dhlMult),
-        fedex_multiplier: Number(fedexMult),
-        ups_multiplier: Number(upsMult),
-        aramex_multiplier: Number(aramexMult),
       });
       setMsg({ type: 'success', text: 'Global pricing rules updated successfully!' });
       loadConfig();
@@ -2592,10 +2236,15 @@ export function PricingAdminSection() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={DollarSign}
+        title="Pricing Configuration"
+        description="Set the global GST and fuel surcharge rates, and add per-country flat-rate overrides that apply on top of the default pricing."
+      />
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Pricing & Rate Matrix Manager</h2>
-          <p className="text-xs text-gray-500 mt-1">Configure global GST tax rates, fuel surcharges, courier multipliers, and per-country rate rules.</p>
+          <h2 className="text-xl font-bold text-gray-900">Global Pricing Rules</h2>
+          <p className="text-xs text-gray-500 mt-1">Default GST and fuel surcharge, plus per-country flat-rate overrides. Per-courier rates and surcharges live in Delivery Partners.</p>
         </div>
         <button onClick={loadConfig} className="p-2 hover:bg-gray-100 rounded-xl text-gray-600">
           <RefreshCw size={16} />
@@ -2614,7 +2263,7 @@ export function PricingAdminSection() {
         <div className="grid lg:grid-cols-2 gap-6">
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
             <h3 className="font-bold text-gray-900 text-base border-b border-gray-100 pb-3 flex items-center gap-2">
-              <Percent size={18} className="text-[#2C6E35]" /> Global Taxes & Multipliers
+              <Percent size={18} className="text-[#2C6E35]" /> Global Tax Defaults
             </h3>
 
             <form onSubmit={handleSaveConfig} className="space-y-4">
@@ -2638,52 +2287,6 @@ export function PricingAdminSection() {
                     onChange={e => setFuel(Number(e.target.value))}
                     className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold"
                   />
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-gray-100">
-                <p className="text-xs font-bold text-gray-500 uppercase mb-3">Courier Rate Multipliers</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-600">DHL Express Multiplier</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={dhlMult}
-                      onChange={e => setDhlMult(Number(e.target.value))}
-                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-600">FedEx Priority Multiplier</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={fedexMult}
-                      onChange={e => setFedexMult(Number(e.target.value))}
-                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-600">UPS Multiplier</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={upsMult}
-                      onChange={e => setUpsMult(Number(e.target.value))}
-                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-600">Aramex Multiplier</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={aramexMult}
-                      onChange={e => setAramexMult(Number(e.target.value))}
-                      className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold"
-                    />
-                  </div>
                 </div>
               </div>
 
@@ -2827,6 +2430,13 @@ export function CouponsAdminSection() {
 
   return (
     <div className="space-y-6">
+      <PageIntro
+        icon={Tag}
+        title="Coupons & Promo Codes"
+        description="Create and manage promotional discount codes for marketing campaigns and referral offers, and toggle them active or inactive."
+        stat={`${coupons.length} promo codes`}
+      />
+
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Coupons & Promo Codes Manager</h2>

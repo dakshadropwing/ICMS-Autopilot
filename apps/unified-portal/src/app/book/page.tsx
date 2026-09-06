@@ -17,10 +17,11 @@ import {
   couponsApi, CouponValidateResponse, shipmentsApi, pricingApi, 
   CourierOption, walletApi, WalletSummary, kycApi, KYCDoc 
 } from '@/lib/api';
-import { 
-  lookupIndianPincode, INDIAN_STATES, validateIndianCity, 
-  validateIndianState, validateIndianPhone, validateEmail, validatePostalCode, INVALID_CITY_WORDS 
+import {
+  lookupIndianPincode, INDIAN_STATES, validateIndianCity,
+  validateIndianState, validateIndianPhone, validateEmail, validatePostalCode, INVALID_CITY_WORDS
 } from '@/lib/pincode';
+import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
 
 const API_URL = getApiBaseUrl();
 const DRAFT_STORAGE_KEY = 'uniex_booking_draft_v1';
@@ -31,34 +32,41 @@ const TIME_SLOTS = [
   { label: '3 PM – 6 PM',  tag: 'Evening' },
 ];
 
-const POPULAR_COUNTRIES = [
-  'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates',
-  'Germany', 'Singapore', 'Saudi Arabia', 'France', 'Japan', 'Malaysia', 'New Zealand',
-  'Netherlands', 'Italy', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Spain', 'Switzerland',
-  'South Africa', 'Ireland', 'Sweden', 'Belgium', 'Austria', 'Denmark', 'Norway',
-  'Finland', 'Poland', 'Portugal', 'Philippines', 'Thailand', 'Indonesia', 'Vietnam',
-  'Hong Kong', 'South Korea', 'Sri Lanka', 'Bangladesh', 'Nepal', 'Maldives', 'Mauritius'
-];
+// The full set of destinations this booking form accepts — broader than the
+// portal-wide "recommended" shortlist, so it's kept as its own alphabetical
+// list rather than narrowed to the shared one (that would silently drop
+// valid booking destinations like Vietnam or Ireland).
+const BOOKING_COUNTRIES = [
+  'Australia', 'Austria', 'Bahrain', 'Bangladesh', 'Belgium', 'Canada', 'Denmark',
+  'Finland', 'France', 'Germany', 'Hong Kong', 'Indonesia', 'Ireland', 'Italy',
+  'Japan', 'Kuwait', 'Malaysia', 'Maldives', 'Mauritius', 'Nepal', 'Netherlands',
+  'New Zealand', 'Norway', 'Oman', 'Philippines', 'Poland', 'Portugal', 'Qatar',
+  'Saudi Arabia', 'Singapore', 'South Africa', 'South Korea', 'Spain', 'Sri Lanka',
+  'Sweden', 'Switzerland', 'Thailand', 'United Arab Emirates', 'United Kingdom',
+  'United States', 'Vietnam',
+].sort((a, b) => a.localeCompare(b));
 
+// Alphabetical by label, so a shipper scanning the dropdown for their item
+// type finds it by name rather than by scrolling every option.
 const CATEGORIES = [
-  { id: 'Document & Parcels', label: 'Documents & Letters', desc: 'Passports, legal contracts, certificates, visa papers', isMed: false, isElec: false },
-  { id: 'Commercial Goods', label: 'Commercial Cargo & Samples', desc: 'B2B export samples, trade goods, corporate shipments', isMed: false, isElec: false },
   { id: 'Apparel & Textiles', label: 'Apparel & Garments', desc: 'Fabrics, clothing, fashion wear, designer textiles', isMed: false, isElec: false },
-  { id: 'Handicrafts & Gifts', label: 'Handicrafts & Gifts', desc: 'Artisanal crafts, gift hampers, personal presents', isMed: false, isElec: false },
-  { id: 'Electronics & Spares', label: 'Electronics & Spare Parts', desc: 'Hardware components, circuit boards, battery devices (+₹350 handling)', isMed: false, isElec: true },
+  { id: 'Commercial Goods', label: 'Commercial Cargo & Samples', desc: 'B2B export samples, trade goods, corporate shipments', isMed: false, isElec: false },
+  { id: 'Document & Parcels', label: 'Documents & Letters', desc: 'Passports, legal contracts, certificates, visa papers', isMed: false, isElec: false },
   { id: 'Spices & Foodstuffs', label: 'Dry Foodstuffs & Spices', desc: 'Packaged dry spices, tea, snacks (customs compliant)', isMed: false, isElec: false },
+  { id: 'Electronics & Spares', label: 'Electronics & Spare Parts', desc: 'Hardware components, circuit boards, battery devices (+₹350 handling)', isMed: false, isElec: true },
+  { id: 'Handicrafts & Gifts', label: 'Handicrafts & Gifts', desc: 'Artisanal crafts, gift hampers, personal presents', isMed: false, isElec: false },
+  { id: 'Pharmaceuticals', label: 'Medicines & Health Samples', desc: 'Prescription medicines, certified health supplies (+₹450 regulatory)', isMed: true, isElec: false },
   { id: 'Personal Effects', label: 'Personal & Household Goods', desc: 'Relocation items, books, personal belongings', isMed: false, isElec: false },
-  { id: 'Pharmaceuticals', label: 'Medicines & Health Samples', desc: 'Prescription medicines, certified health supplies (+₹450 regulatory)', isMed: true, isElec: false }
-];
+].sort((a, b) => a.label.localeCompare(b.label));
 
 const KYC_DOC_TYPES = [
   { id: 'aadhaar', label: 'Aadhaar Card (Front & Back)' },
-  { id: 'passport', label: 'Passport (First & Last Page)' },
-  { id: 'pan', label: 'PAN Card' },
-  { id: 'gst_certificate', label: 'GST Certificate (B2B Consignments)' },
-  { id: 'voter_id', label: 'Voter ID Card' },
   { id: 'driving_license', label: 'Driving License' },
-];
+  { id: 'gst_certificate', label: 'GST Certificate (B2B Consignments)' },
+  { id: 'pan', label: 'PAN Card' },
+  { id: 'passport', label: 'Passport (First & Last Page)' },
+  { id: 'voter_id', label: 'Voter ID Card' },
+].sort((a, b) => a.label.localeCompare(b.label));
 
 // ─── Shared Styles ────────────────────────────────────────────────────────────
 const INPUT_BASE = "w-full border-2 rounded-2xl px-5 py-3.5 text-sm font-bold text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-sm";
@@ -1043,9 +1051,16 @@ function BookContent() {
                             className={fieldErrors.destinationCountry ? INPUT_ERROR : INPUT_VALID}
                             required
                           >
-                            {POPULAR_COUNTRIES.map(c => (
-                              <option key={c} value={c}>{c}</option>
-                            ))}
+                            <optgroup label="Recommended">
+                              {RECOMMENDED_COUNTRIES.filter(c => BOOKING_COUNTRIES.includes(c)).map(c => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="All countries">
+                              {BOOKING_COUNTRIES.filter(c => !RECOMMENDED_COUNTRIES.includes(c)).map(c => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                            </optgroup>
                           </select>
                           {fieldErrors.destinationCountry && <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.destinationCountry}</p>}
                         </div>
