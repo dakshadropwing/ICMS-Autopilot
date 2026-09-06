@@ -41,7 +41,7 @@ function NumberField({
         placeholder={placeholder}
         value={value ?? ''}
         onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
-        className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 transition-all"
+        className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 transition-all"
       />
     </label>
   );
@@ -379,7 +379,7 @@ export default function VendorPricingMasterSection() {
                 onClick={() => setActivePartnerCode(p.code)}
                 className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 border ${
                   isActive
-                    ? 'bg-[#1d4ed8] text-white border-[#1d4ed8] shadow-md scale-[1.02]'
+                    ? 'bg-[#1A4A22] text-white border-[#1A4A22] shadow-md scale-[1.02]'
                     : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100 hover:text-gray-900'
                 }`}
               >
@@ -417,13 +417,13 @@ export default function VendorPricingMasterSection() {
               <div>
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-xl font-extrabold text-gray-900">{activePartner.name}</h2>
-                  <span className="px-2.5 py-0.5 bg-blue-50 text-[#1d4ed8] border border-blue-200 rounded-md text-xs font-black uppercase">
+                  <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] border border-[var(--brand-tint-border,#C6E6C9)] rounded-md text-xs font-black uppercase">
                     {activePartner.code}
                   </span>
                   <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold ${
                     activePartner.pricing_mode === 'RATE_CARD'
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]'
                   }`}>
                     {activePartner.pricing_mode === 'RATE_CARD' ? 'Own Rate Card' : `Derived off ${activePartner.derived_reference}`}
                   </span>
@@ -465,7 +465,7 @@ export default function VendorPricingMasterSection() {
                     type="checkbox"
                     checked={draft.is_active}
                     onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })}
-                    className="rounded text-[#1d4ed8] focus:ring-[#1d4ed8]"
+                    className="rounded text-[#1A4A22] focus:ring-[#1A4A22]"
                   />
                   <span>Active in Engine</span>
                 </label>
@@ -490,7 +490,7 @@ export default function VendorPricingMasterSection() {
                       onClick={() => setActiveTab(tab.id as any)}
                       className={`px-5 py-3.5 text-xs font-bold transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap ${
                         isActive
-                          ? 'border-[#1d4ed8] text-[#1d4ed8] bg-blue-50/40'
+                          ? 'border-[#1A4A22] text-[#1A4A22] bg-[var(--brand-light,#EAF5EB)]/40'
                           : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                       }`}
                     >
@@ -498,7 +498,7 @@ export default function VendorPricingMasterSection() {
                       <span>{tab.label}</span>
                       {tab.count !== undefined && (
                         <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                          isActive ? 'bg-blue-100 text-[#1d4ed8]' : 'bg-gray-100 text-gray-600'
+                          isActive ? 'bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22]' : 'bg-gray-100 text-gray-600'
                         }`}>
                           {tab.count}
                         </span>
@@ -523,7 +523,7 @@ export default function VendorPricingMasterSection() {
                         placeholder="Filter zone, category..."
                         value={slabSearch}
                         onChange={(e) => setSlabSearch(e.target.value)}
-                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                       />
                     </div>
                   </div>
@@ -550,7 +550,7 @@ export default function VendorPricingMasterSection() {
 
                           <div className="flex items-center gap-4">
                             <div className="text-right">
-                              <span className="text-sm font-black text-[#1d4ed8]">
+                              <span className="text-sm font-black text-[#1A4A22]">
                                 ₹{s.rate}
                               </span>
                               <span className="text-[10px] text-gray-500 block font-semibold">
@@ -581,7 +581,7 @@ export default function VendorPricingMasterSection() {
                   {/* Add New Slab Form */}
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <Plus size={14} className="text-[#1d4ed8]" /> Add New Weight Rate Slab
+                      <Plus size={14} className="text-[#1A4A22]" /> Add New Weight Rate Slab
                     </h4>
 
                     {slabError && (
@@ -692,7 +692,7 @@ export default function VendorPricingMasterSection() {
                               setSlabError(e.message || 'Failed to add slab.');
                             }
                           }}
-                          className="w-full py-2 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center justify-center gap-1"
+                          className="w-full py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center justify-center gap-1"
                         >
                           <Plus size={13} /> Add Rate Slab
                         </button>
@@ -729,7 +729,7 @@ export default function VendorPricingMasterSection() {
                         <div key={z.id} className="p-3 text-xs flex items-center justify-between gap-3">
                           <span className="font-bold text-gray-900">{z.match_value}</span>
                           <span className="text-gray-500 font-medium">{z.match_type} {z.service ? `· ${z.service}` : ''}</span>
-                          <span className="px-2.5 py-0.5 bg-blue-50 text-[#1d4ed8] font-extrabold rounded-md border border-blue-200">
+                          <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
                             Zone {z.zone}
                           </span>
                           <button
@@ -814,7 +814,7 @@ export default function VendorPricingMasterSection() {
                     <button
                       onClick={handleSaveRubric}
                       disabled={savingRubric}
-                      className="px-6 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center gap-2 disabled:opacity-50"
+                      className="px-6 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center gap-2 disabled:opacity-50"
                     >
                       {savingRubric && <Loader2 size={14} className="animate-spin" />}
                       <span>Save Pricing Rubric</span>
@@ -839,7 +839,7 @@ export default function VendorPricingMasterSection() {
                           <div className="text-gray-600 space-x-3 font-semibold">
                             {zr.percentage_surcharge !== null && <span>Pct Surcharge: {zr.percentage_surcharge}%</span>}
                             {zr.per_kg_surcharge !== null && <span>Per-KG: ₹{zr.per_kg_surcharge}</span>}
-                            {zr.margin_percentage !== null && <span className="text-[#1d4ed8]">Margin: {zr.margin_percentage}%</span>}
+                            {zr.margin_percentage !== null && <span className="text-[#1A4A22]">Margin: {zr.margin_percentage}%</span>}
                           </div>
                           <button
                             onClick={async () => {
@@ -881,7 +881,7 @@ export default function VendorPricingMasterSection() {
                       />
                     </label>
 
-                    <label className="px-4 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-2 shadow-md">
+                    <label className="px-4 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-2 shadow-md">
                       <Upload size={14} />
                       <span>Import &amp; Commit Rate Card</span>
                       <input
@@ -892,20 +892,20 @@ export default function VendorPricingMasterSection() {
                       />
                     </label>
 
-                    {importing && <Loader2 size={16} className="animate-spin text-[#1d4ed8]" />}
+                    {importing && <Loader2 size={16} className="animate-spin text-[#1A4A22]" />}
                   </div>
 
                   {importResult && (
                     <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-2">
                       <div className="font-bold text-slate-900 flex items-center gap-2">
-                        {importResult.warnings.length === 0 ? <CheckCircle2 size={15} className="text-emerald-600" /> : <AlertTriangle size={15} className="text-amber-600" />}
+                        {importResult.warnings.length === 0 ? <CheckCircle2 size={15} className="text-emerald-600" /> : <AlertTriangle size={15} className="text-[var(--brand-dark,#1A4A22)]" />}
                         <span>{importResult.dry_run ? 'Dry-Run Preview Result' : 'Import Committed Successfully'}</span>
                       </div>
                       <p className="text-slate-600">
                         Found {importResult.zones_found ?? importResult.zones_imported ?? 0} zones and {importResult.slabs_found ?? importResult.slabs_imported ?? 0} rate slabs in file.
                       </p>
                       {importResult.warnings.map((w, i) => (
-                        <div key={i} className="text-amber-700 font-semibold">⚠ {w}</div>
+                        <div key={i} className="text-[var(--brand-dark,#1A4A22)] font-semibold">⚠ {w}</div>
                       ))}
                     </div>
                   )}
@@ -919,7 +919,7 @@ export default function VendorPricingMasterSection() {
           <div className="lg:col-span-4 space-y-6">
             <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-5">
               <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100">
-                <div className="p-2 bg-blue-50 text-[#1d4ed8] rounded-xl">
+                <div className="p-2 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] rounded-xl">
                   <Calculator size={18} />
                 </div>
                 <div>
@@ -995,7 +995,7 @@ export default function VendorPricingMasterSection() {
                       <div key={i} className="p-3 bg-gray-50 border border-gray-200 rounded-xl text-xs space-y-1">
                         <div className="flex justify-between items-center font-extrabold text-gray-900">
                           <span>{opt.courier_name} {opt.service_name}</span>
-                          <span className="text-sm font-black text-[#1d4ed8]">₹{opt.total.toLocaleString()}</span>
+                          <span className="text-sm font-black text-[#1A4A22]">₹{opt.total.toLocaleString()}</span>
                         </div>
                         <div className="text-[11px] text-gray-500 font-medium flex justify-between">
                           <span>Base: ₹{opt.base_rate} · Fuel: ₹{opt.fuel_surcharge}</span>
@@ -1069,7 +1069,7 @@ export default function VendorPricingMasterSection() {
                 <button
                   type="submit"
                   disabled={creatingVendor}
-                  className="flex-1 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
                 >
                   {creatingVendor ? 'Adding...' : 'Add Vendor'}
                 </button>
@@ -1092,7 +1092,7 @@ export default function VendorPricingMasterSection() {
                   required
                   value={editVendorName}
                   onChange={(e) => setEditVendorName(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 transition-all"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 transition-all"
                 />
               </div>
 
@@ -1101,7 +1101,7 @@ export default function VendorPricingMasterSection() {
                 <select
                   value={editVendorMode}
                   onChange={(e) => setEditVendorMode(e.target.value as any)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 transition-all"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 transition-all"
                 >
                   <option value="RATE_CARD">RATE_CARD (Has own pricing sheets)</option>
                   <option value="DERIVED">DERIVED (Based on another vendor)</option>
@@ -1117,7 +1117,7 @@ export default function VendorPricingMasterSection() {
                     placeholder="e.g. DHL"
                     value={editVendorRef}
                     onChange={(e) => setEditVendorRef(e.target.value)}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 transition-all"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 transition-all"
                   />
                   <p className="text-[10px] text-gray-500 mt-1">Which RATE_CARD vendor should this be based on?</p>
                 </div>
@@ -1134,7 +1134,7 @@ export default function VendorPricingMasterSection() {
                 <button
                   type="submit"
                   disabled={updatingVendor}
-                  className="px-6 py-2 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-xl text-xs font-bold transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+                  className="px-6 py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
                 >
                   {updatingVendor && <Loader2 size={14} className="animate-spin" />}
                   Save Changes

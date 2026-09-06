@@ -303,9 +303,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Impersonation banner */}
       {impersonatingTenant && (
-        <div className="bg-amber-800 text-amber-50 px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 border-b border-amber-900 shadow-sm">
+        <div className="bg-[var(--brand-primary,#2C6E35)] text-emerald-300 px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 border-b border-[var(--brand-tint-border,#C6E6C9)] shadow-sm">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+            <span className="w-2 h-2 rounded-full bg-[var(--brand-light,#EAF5EB)] animate-ping" />
             <span>Impersonation mode active — currently acting on behalf of <strong className="text-white underline underline-offset-2">{impersonatingTenant}</strong></span>
           </div>
           <button
@@ -335,14 +335,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Brand header */}
         <div className="h-14 px-4 border-b border-slate-800/80 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3 group min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center flex-shrink-0 shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] flex items-center justify-center flex-shrink-0 shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-white font-bold text-sm tracking-tight truncate leading-snug">{tenantDisplayName}</div>
-              <div className="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider leading-none mt-0.5">{roleTitle}</div>
+              <div className="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider leading-none mt-0.5">{roleTitle}</div>
             </div>
           </Link>
           <button
@@ -374,7 +374,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       onClick={() => setNavOpen(false)}
                       className={`flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 group ${
                         isActive
-                          ? 'bg-indigo-600/20 text-white font-semibold border-l-2 border-indigo-500 pl-2 shadow-xs'
+                          ? 'bg-[var(--brand-primary,#2C6E35)]/20 text-white font-semibold border-l-2 border-[var(--brand-tint-border,#C6E6C9)] pl-2 shadow-xs'
                           : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
                       }`}
                     >
@@ -382,7 +382,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         <ItemIcon
                           size={16}
                           className={`flex-shrink-0 transition-colors ${
-                            isActive ? 'text-indigo-400' : 'text-slate-400 group-hover:text-slate-300'
+                            isActive ? 'text-emerald-300' : 'text-slate-400 group-hover:text-slate-300'
                           }`}
                         />
                       )}
@@ -396,12 +396,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           {user?.role === 'superadmin' && (
             <div className="pt-3 border-t border-slate-800/80">
-              <div className="px-2.5 text-[10px] font-bold tracking-widest text-amber-500 uppercase mb-1.5">
+              <div className="px-2.5 text-[10px] font-bold tracking-widest text-[var(--brand-dark,#1A4A22)] uppercase mb-1.5">
                 Platform
               </div>
               <a
                 href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
-                className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-amber-400 rounded-lg bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-all"
+                className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-emerald-300 rounded-lg bg-[var(--brand-primary,#2C6E35)]/10 border border-[var(--brand-tint-border,#C6E6C9)]/20 hover:bg-[var(--brand-primary,#2C6E35)]/20 transition-all"
               >
                 <ShieldCheck size={15} />
                 <span>Super Admin Portal</span>
@@ -413,7 +413,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* User profile footer */}
         <div className="p-3.5 border-t border-slate-800/80 bg-slate-950/50 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-xs ring-1 ring-white/10">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-xs ring-1 ring-white/10">
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
@@ -475,7 +475,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   value={searchQuery}
                   onChange={e => handleSearch(e.target.value)}
                   onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
-                  className="w-full pl-9 pr-14 py-1.5 text-xs rounded-xl bg-slate-100/90 border border-slate-200/80 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                  className="w-full pl-9 pr-14 py-1.5 text-xs rounded-xl bg-slate-100/90 border border-slate-200/80 focus:bg-white focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 text-slate-900 placeholder:text-slate-400 outline-none transition-all"
                 />
                 {searchLoading ? (
                   <span className="absolute right-3 text-slate-400 text-[10px] font-semibold animate-pulse">...</span>
@@ -484,7 +484,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     type="button"
                     onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
                     title="Open command palette (⌘K)"
-                    className="absolute right-2 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-mono text-slate-500 hover:text-indigo-600 hover:border-indigo-200 flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
+                    className="absolute right-2 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-mono text-slate-500 hover:text-[var(--brand-dark,#1A4A22)] hover:border-[var(--brand-tint-border,#C6E6C9)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
                   >
                     ⌘K
                   </button>
@@ -502,10 +502,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-slate-50 transition-colors text-left"
                     >
                       <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md flex-shrink-0 mt-0.5 ${
-                        r.type === 'shipment' ? 'bg-blue-50 text-blue-700 border border-blue-200/60' :
+                        r.type === 'shipment' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60' :
                         r.type === 'customer' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' :
-                        r.type === 'lead' ? 'bg-purple-50 text-purple-700 border border-purple-200/60' :
-                        'bg-amber-50 text-amber-700 border border-amber-200/60'
+                        r.type === 'lead' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60' :
+                        'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60'
                       }`}>
                         {r.type}
                       </span>
@@ -554,7 +554,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     {unreadCount > 0 && (
                       <button
                         onClick={markAllRead}
-                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors cursor-pointer"
+                        className="text-xs font-semibold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors cursor-pointer"
                       >
                         Mark all read
                       </button>
@@ -568,11 +568,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     ) : notifications.map(n => (
                       <div
                         key={n.id}
-                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-white' : 'bg-indigo-50/40'}`}
+                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-white' : 'bg-[var(--brand-light,#EAF5EB)]/40'}`}
                       >
                         <div className="flex items-start gap-2.5">
                           {!n.is_read && (
-                            <span className="w-2 h-2 rounded-full bg-indigo-600 flex-shrink-0 mt-1.5" />
+                            <span className="w-2 h-2 rounded-full bg-[var(--brand-primary,#2C6E35)] flex-shrink-0 mt-1.5" />
                           )}
                           <div className="flex-1 min-w-0">
                             <div className={`text-xs ${n.is_read ? 'font-medium text-slate-800' : 'font-bold text-slate-900'}`}>
@@ -596,8 +596,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div className="h-5 w-px bg-slate-200 hidden sm:block" />
 
             {/* Role Badge */}
-            <div className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 font-semibold text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse" />
+            <div className="px-2.5 py-1 rounded-full bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] font-semibold text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary,#2C6E35)] animate-pulse" />
               <span>{roleTitle}</span>
             </div>
           </div>

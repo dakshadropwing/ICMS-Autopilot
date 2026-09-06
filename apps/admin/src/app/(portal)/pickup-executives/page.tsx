@@ -64,13 +64,13 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-blue-100 text-blue-700',
-  pickup_assigned: 'bg-amber-100 text-amber-700',
-  picked_up: 'bg-purple-100 text-purple-700',
-  received_hub: 'bg-indigo-100 text-indigo-700',
-  weight_verified: 'bg-cyan-100 text-cyan-700',
-  in_transit: 'bg-sky-100 text-sky-700',
-  out_for_delivery: 'bg-orange-100 text-orange-700',
+  booked: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  pickup_assigned: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  picked_up: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  received_hub: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  weight_verified: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  in_transit: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  out_for_delivery: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
   delivered: 'bg-green-100 text-green-700',
   cancelled: 'bg-red-100 text-red-700',
   ndr: 'bg-rose-100 text-rose-700',
@@ -233,7 +233,7 @@ function PEModal({
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.full_name
                     ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                 }`}
               />
               {fieldErrors.full_name && (
@@ -260,7 +260,7 @@ function PEModal({
                   className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                     fieldErrors.email
                       ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                      : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                      : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                   }`}
                 />
                 {fieldErrors.email && (
@@ -286,7 +286,7 @@ function PEModal({
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.phone
                     ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                 }`}
               />
               {fieldErrors.phone && (
@@ -310,7 +310,7 @@ function PEModal({
                 className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   fieldErrors.role
                     ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                 }`}
               >
                 <option value="pickup_executive">Pickup Executive</option>
@@ -341,7 +341,7 @@ function PEModal({
                   className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
                     fieldErrors.password
                       ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                      : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                      : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                   }`}
                 />
                 {fieldErrors.password ? (
@@ -378,7 +378,7 @@ function PEModal({
               Cancel
             </button>
             <button type="submit" disabled={saving}
-              className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
+              className="flex-1 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
               {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
               {pe ? 'Save Changes' : 'Create Account'}
             </button>
@@ -441,7 +441,7 @@ function PEDrawer({
         {/* Header */}
         <div className="px-6 py-5 border-b border-gray-100 flex items-start justify-between sticky top-0 bg-white z-10">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--brand-primary,#2C6E35)] flex items-center justify-center text-white font-black text-lg shadow-md">
               {(pe.full_name || pe.email)[0].toUpperCase()}
             </div>
             <div>
@@ -489,9 +489,9 @@ function PEDrawer({
         {/* Stats */}
         <div className="px-6 py-4 border-b border-gray-50 grid grid-cols-3 gap-3">
           {[
-            { label: 'Active Jobs', value: active.length, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'Active Jobs', value: active.length, color: 'text-[var(--brand-dark,#1A4A22)]', bg: 'bg-[var(--brand-light,#EAF5EB)]' },
             { label: 'Delivered', value: completed.length, color: 'text-green-600', bg: 'bg-green-50' },
-            { label: 'Cash Pending', value: `₹${cashPending.toFixed(0)}`, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Cash Pending', value: `₹${cashPending.toFixed(0)}`, color: 'text-[var(--brand-dark,#1A4A22)]', bg: 'bg-[var(--brand-light,#EAF5EB)]' },
           ].map(({ label, value, color, bg }) => (
             <div key={label} className={`${bg} rounded-xl p-3 text-center`}>
               <div className={`text-xl font-black ${color}`}>{value}</div>
@@ -501,9 +501,9 @@ function PEDrawer({
         </div>
 
         {/* Quick Assign Shipment to this Executive */}
-        <div className="px-6 py-4 border-b border-gray-100 bg-blue-50/50">
+        <div className="px-6 py-4 border-b border-gray-100 bg-[var(--brand-light,#EAF5EB)]/50">
           <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <UserCheck size={14} className="text-blue-600" /> Assign Pending Shipment
+            <UserCheck size={14} className="text-[var(--brand-dark,#1A4A22)]" /> Assign Pending Shipment
           </h4>
           {assignMsg && (
             <div className={`p-2 rounded-lg text-xs font-semibold mb-2 ${
@@ -519,7 +519,7 @@ function PEDrawer({
               <select
                 value={selectedShipmentToAssign}
                 onChange={e => setSelectedShipmentToAssign(e.target.value)}
-                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20"
                 required
               >
                 <option value="">Select unassigned shipment ({unassigned.length} available)…</option>
@@ -532,7 +532,7 @@ function PEDrawer({
               <button
                 type="submit"
                 disabled={assigning || !selectedShipmentToAssign}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
+                className="bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
               >
                 {assigning ? 'Assigning…' : 'Assign'}
               </button>
@@ -681,7 +681,7 @@ export default function PickupExecutivesPage() {
       <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Truck size={20} className="text-blue-600" />
+            <Truck size={20} className="text-[var(--brand-dark,#1A4A22)]" />
             Pickup Executives
           </h2>
           <p className="text-sm text-gray-500 mt-0.5">
@@ -695,7 +695,7 @@ export default function PickupExecutivesPage() {
             <span>Refresh</span>
           </button>
           <button onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
+            className="flex items-center gap-1.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
             <Plus size={14} />
             <span>Add Executive</span>
           </button>
@@ -713,7 +713,7 @@ export default function PickupExecutivesPage() {
         {[
           {
             label: 'Total Field Staff', value: pes.length,
-            icon: <Users size={20} />, color: 'bg-blue-50 text-blue-600', ring: 'border-blue-100',
+            icon: <Users size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
           },
           {
             label: 'Active', value: totalActive,
@@ -721,11 +721,11 @@ export default function PickupExecutivesPage() {
           },
           {
             label: 'Pending Pickups', value: pendingPickups,
-            icon: <Clock size={20} />, color: 'bg-amber-50 text-amber-600', ring: 'border-amber-100',
+            icon: <Clock size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
           },
           {
             label: 'Active Jobs', value: activeJobs,
-            icon: <Activity size={20} />, color: 'bg-purple-50 text-purple-600', ring: 'border-purple-100',
+            icon: <Activity size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
           },
         ].map(({ label, value, icon, color, ring }) => (
           <div key={label} className={`bg-white rounded-2xl border ${ring} shadow-sm p-4 flex items-center gap-3`}>
@@ -743,7 +743,7 @@ export default function PickupExecutivesPage() {
         <input
           type="search" placeholder="Search by name, email, phone…"
           value={search} onChange={e => setSearch(e.target.value)}
-          className="border border-gray-200 rounded-xl pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 w-64"
+          className="border border-gray-200 rounded-xl pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 w-64"
         />
         <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}
           className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none bg-white">
@@ -756,7 +756,7 @@ export default function PickupExecutivesPage() {
           <button key={s} onClick={() => setStatusFilter(s)}
             className={`px-3 py-2 rounded-xl text-sm font-semibold capitalize transition-colors ${
               statusFilter === s
-                ? 'bg-blue-600 text-white'
+                ? 'bg-[var(--brand-primary,#2C6E35)] text-white'
                 : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
             }`}>
             {s}
@@ -767,14 +767,14 @@ export default function PickupExecutivesPage() {
       {/* ── Table ── */}
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <RefreshCw size={28} className="text-blue-600 animate-spin" />
+          <RefreshCw size={28} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
         </div>
       ) : filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm text-center py-16">
           <Truck size={36} className="mx-auto text-gray-200 mb-3" />
           <p className="text-gray-400 text-sm">No pickup executives found</p>
           <button onClick={() => setShowCreate(true)}
-            className="mt-4 text-blue-600 text-sm font-semibold hover:underline">
+            className="mt-4 text-[var(--brand-dark,#1A4A22)] text-sm font-semibold hover:underline">
             + Add your first executive
           </button>
         </div>
@@ -800,13 +800,13 @@ export default function PickupExecutivesPage() {
                   const doneCount = peCompletedCount(pe.id);
                   return (
                     <tr key={pe.id}
-                      className="hover:bg-blue-50/30 transition-colors cursor-pointer"
+                      className="hover:bg-[var(--brand-light,#EAF5EB)]/30 transition-colors cursor-pointer"
                       onClick={() => setSelectedPE(pe)}
                     >
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
-                            pe.is_active ? 'bg-blue-600' : 'bg-gray-300'
+                            pe.is_active ? 'bg-[var(--brand-primary,#2C6E35)]' : 'bg-gray-300'
                           }`}>
                             {(pe.full_name || pe.email)[0].toUpperCase()}
                           </div>
@@ -821,7 +821,7 @@ export default function PickupExecutivesPage() {
                       <td className="px-5 py-3.5 text-gray-600">
                         {pe.phone ? (
                           <a href={`tel:${pe.phone}`} onClick={e => e.stopPropagation()}
-                            className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
+                            className="flex items-center gap-1.5 hover:text-[var(--brand-dark,#1A4A22)] transition-colors">
                             <Phone size={12} className="text-gray-400" />
                             {pe.phone}
                           </a>
@@ -830,13 +830,13 @@ export default function PickupExecutivesPage() {
                         )}
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
+                        <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
                           {pe.role.replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-center">
                         {activeCount > 0 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-100 text-amber-700 text-xs font-black">
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] text-xs font-black">
                             {activeCount}
                           </span>
                         ) : (
@@ -873,7 +873,7 @@ export default function PickupExecutivesPage() {
                           <button
                             onClick={() => setSelectedPE(pe)}
                             title="View details"
-                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                            className="p-1.5 text-gray-400 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-[var(--brand-light,#EAF5EB)] rounded-lg transition-colors"
                           >
                             <Eye size={14} />
                           </button>

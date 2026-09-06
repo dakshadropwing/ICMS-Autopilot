@@ -186,7 +186,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
 
   const renderSortIcon = (key: LeadSortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
-    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-blue-600 font-bold" /> : <ArrowDown size={12} className="text-blue-600 font-bold" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" />;
   };
 
   const handleSelectLead = async (lead: CRMLead) => {
@@ -337,14 +337,14 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
               placeholder="Search leads by name, company, phone, email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8] transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 focus:border-[#1A4A22] transition-all"
             />
           </div>
 
           <select
             value={selectedStage}
             onChange={(e) => setSelectedStage(e.target.value)}
-            className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+            className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
           >
             <option value="">All Stages</option>
             {STAGES.map((s) => (
@@ -355,7 +355,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
           <select
             value={selectedSource}
             onChange={(e) => setSelectedSource(e.target.value)}
-            className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 hidden sm:block"
+            className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 hidden sm:block"
           >
             <option value="">All Sources</option>
             {SOURCES.map((s) => (
@@ -373,7 +373,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
           </button>
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-lg font-bold text-sm shadow-md transition-all hover:scale-105"
+            className="flex items-center space-x-2 px-5 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-lg font-bold text-sm shadow-md transition-all hover:scale-105"
           >
             <Plus size={18} />
             <span>Add Lead</span>
@@ -452,7 +452,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
               </span>
             )}
           </div>
-          <button onClick={clearAllFilters} className="text-blue-600 hover:underline font-bold text-xs">
+          <button onClick={clearAllFilters} className="text-[var(--brand-dark,#1A4A22)] hover:underline font-bold text-xs">
             Clear All
           </button>
         </div>
@@ -510,7 +510,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter name..."
                     value={colFilters.name}
                     onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -519,7 +519,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter contact..."
                     value={colFilters.contact}
                     onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -528,7 +528,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter source..."
                     value={colFilters.source}
                     onChange={e => setColFilters(f => ({ ...f, source: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -537,7 +537,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter score..."
                     value={colFilters.score}
                     onChange={e => setColFilters(f => ({ ...f, score: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -546,7 +546,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter stage..."
                     value={colFilters.stage}
                     onChange={e => setColFilters(f => ({ ...f, stage: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5">
@@ -555,7 +555,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     placeholder="Filter est value..."
                     value={colFilters.value}
                     onChange={e => setColFilters(f => ({ ...f, value: e.target.value }))}
-                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                    className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                   />
                 </td>
                 <td className="px-4 py-1.5"></td>
@@ -564,7 +564,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
             <tbody className="divide-y divide-gray-100">
               {sortedLeads.length > 0 ? (
                 sortedLeads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-[#1d4ed8]/5 transition-colors cursor-pointer" onClick={() => handleSelectLead(lead)}>
+                  <tr key={lead.id} className="hover:bg-[#1A4A22]/5 transition-colors cursor-pointer" onClick={() => handleSelectLead(lead)}>
                     <td className="px-6 py-4">
                       <div className="font-bold text-[#171A17]">{lead.full_name}</div>
                       {lead.company_name && (
@@ -587,8 +587,8 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                       <div className="flex items-center space-x-2">
                         <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${
                           lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' :
-                          lead.score_category === 'Warm' ? 'bg-amber-100 text-amber-700' :
-                          'bg-blue-100 text-blue-700'
+                          lead.score_category === 'Warm' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
+                          'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
                         }`}>
                           {lead.lead_score} pts ({lead.score_category})
                         </span>
@@ -616,7 +616,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                       <div className="flex items-center justify-end space-x-2">
                         <button
                           onClick={() => handleSelectLead(lead)}
-                          className="px-3 py-1.5 bg-gray-100 hover:bg-[#1d4ed8] hover:text-white rounded-xl text-xs font-bold text-gray-700 transition-colors"
+                          className="px-3 py-1.5 bg-gray-100 hover:bg-[#1A4A22] hover:text-white rounded-xl text-xs font-bold text-gray-700 transition-colors"
                         >
                           View 360
                         </button>
@@ -652,7 +652,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                 <div className="flex items-center space-x-3">
                   <h3 className="text-2xl font-black text-[#171A17]">{selectedLead.full_name}</h3>
                   <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                    selectedLead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                    selectedLead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
                   }`}>
                     {selectedLead.score_category} Lead ({selectedLead.lead_score} pts)
                   </span>
@@ -691,7 +691,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                   onOpenCreateQuote?.(selectedLead);
                   setSelectedLead(null);
                 }}
-                className="px-4 py-2 bg-[#1d4ed8] text-white rounded-xl text-xs font-bold hover:bg-[#1e40af] transition-colors"
+                className="px-4 py-2 bg-[#1A4A22] text-white rounded-xl text-xs font-bold hover:bg-[#14501C] transition-colors"
               >
                 Create Quotation
               </button>
@@ -738,7 +738,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
             {/* Interaction Log & Add Note */}
             <div className="space-y-4">
               <h4 className="font-bold text-[#171A17] flex items-center space-x-2">
-                <MessageSquare size={16} className="text-[#1d4ed8]" />
+                <MessageSquare size={16} className="text-[#1A4A22]" />
                 <span>Activities & Interaction Timeline</span>
               </h4>
 
@@ -748,12 +748,12 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                   placeholder="Add a call note, meeting takeaway or update..."
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
-                  className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                  className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                 />
                 <button
                   type="submit"
                   disabled={savingNote || !newNote.trim()}
-                  className="px-5 py-2.5 bg-[#1d4ed8] text-white rounded-xl text-sm font-bold hover:bg-[#1e40af] disabled:opacity-50 flex items-center space-x-1.5"
+                  className="px-5 py-2.5 bg-[#1A4A22] text-white rounded-xl text-sm font-bold hover:bg-[#14501C] disabled:opacity-50 flex items-center space-x-1.5"
                 >
                   <Send size={14} />
                   <span>Log</span>
@@ -802,7 +802,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
               </button>
               <button
                 onClick={handleConvertLead}
-                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md"
+                className="flex-1 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-xl text-sm font-bold shadow-md"
               >
                 Confirm Conversion
               </button>
@@ -842,7 +842,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                   }}
                   placeholder="e.g. Ramesh Patel"
                   className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                    fieldErrors.full_name ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                    fieldErrors.full_name ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1A4A22]/30'
                   }`}
                 />
                 {fieldErrors.full_name && (
@@ -865,7 +865,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     }}
                     placeholder="+91 98765 43210"
                     className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      fieldErrors.phone ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                      fieldErrors.phone ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1A4A22]/30'
                     }`}
                   />
                   {fieldErrors.phone && (
@@ -885,7 +885,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     }}
                     placeholder="client@company.com"
                     className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      fieldErrors.email ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                      fieldErrors.email ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1A4A22]/30'
                     }`}
                   />
                   {fieldErrors.email && (
@@ -904,7 +904,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                     value={newLeadForm.company_name}
                     onChange={(e) => setNewLeadForm({ ...newLeadForm, company_name: e.target.value })}
                     placeholder="Patel Textiles LLP"
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                   />
                 </div>
                 <div>
@@ -912,7 +912,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                   <select
                     value={newLeadForm.source}
                     onChange={(e) => setNewLeadForm({ ...newLeadForm, source: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                   >
                     {SOURCES.map((s) => (
                       <option key={s} value={s}>{s}</option>
@@ -933,7 +933,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                       if (fieldErrors.expected_monthly_shipments) setFieldErrors(fe => { const c = { ...fe }; delete c.expected_monthly_shipments; return c; });
                     }}
                     className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      fieldErrors.expected_monthly_shipments ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                      fieldErrors.expected_monthly_shipments ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1A4A22]/30'
                     }`}
                   />
                   {fieldErrors.expected_monthly_shipments && (
@@ -951,7 +951,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                       if (fieldErrors.estimated_monthly_value) setFieldErrors(fe => { const c = { ...fe }; delete c.estimated_monthly_value; return c; });
                     }}
                     className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
-                      fieldErrors.estimated_monthly_value ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1d4ed8]/30'
+                      fieldErrors.estimated_monthly_value ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1A4A22]/30'
                     }`}
                   />
                   {fieldErrors.estimated_monthly_value && (
@@ -971,7 +971,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                 <button
                   type="submit"
                   disabled={submittingLead}
-                  className="flex-1 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
                   {submittingLead ? 'Saving...' : 'Create Lead'}
                 </button>

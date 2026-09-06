@@ -241,14 +241,14 @@ export default function MyPickupsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <ClipboardList className="w-5 h-5 text-blue-600" /> My Pickups
+            <ClipboardList className="w-5 h-5 text-[var(--brand-dark,#1A4A22)]" /> My Pickups
           </h1>
           <p className="text-sm text-gray-500">Your run sheet, cash collections, and pickup actions for today.</p>
         </div>
         <button
           onClick={load}
           disabled={loading}
-          className="flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-800 disabled:opacity-50"
+          className="flex items-center gap-1.5 text-sm font-medium text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
         </button>
@@ -273,13 +273,13 @@ export default function MyPickupsPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleLookup(); }}
             placeholder="Look up by AWB or booking number…"
-            className="w-full pl-9 pr-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full pl-9 pr-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]"
           />
         </div>
         <button
           onClick={handleLookup}
           disabled={searching || !searchQuery.trim()}
-          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl"
+          className="px-4 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 text-white text-sm font-semibold rounded-xl"
         >
           {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Find'}
         </button>
@@ -311,7 +311,7 @@ export default function MyPickupsPage() {
             key={key}
             onClick={() => setTab(key)}
             className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition ${
-              tab === key ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+              tab === key ? 'border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)]' : 'border-transparent text-gray-500 hover:text-gray-800'
             }`}
           >
             {label}{typeof count === 'number' ? ` (${count})` : ''}
@@ -335,13 +335,13 @@ export default function MyPickupsPage() {
             <button
               key={`${j.leg}-${j.id}`}
               onClick={() => setSelected(j)}
-              className="w-full text-left bg-white border border-gray-200 rounded-2xl p-4 hover:border-blue-300 hover:shadow-sm transition flex items-center justify-between gap-4"
+              className="w-full text-left bg-white border border-gray-200 rounded-2xl p-4 hover:border-[var(--brand-tint-border,#C6E6C9)] hover:shadow-sm transition flex items-center justify-between gap-4"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <Package className="w-4 h-4 text-blue-500 shrink-0" />
+                  <Package className="w-4 h-4 text-[var(--brand-dark,#1A4A22)] shrink-0" />
                   <span className="font-semibold text-gray-900 truncate">{j.booking_number}</span>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]">
                     {STATUS_LABEL[j.status] || j.status}
                   </span>
                   {j.is_cash && !j.is_cash_collected && (
@@ -355,7 +355,7 @@ export default function MyPickupsPage() {
                     </span>
                   )}
                   {j.ndr_attempts > 0 && (
-                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]">
                       NDR ×{j.ndr_attempts}
                     </span>
                   )}
@@ -371,7 +371,7 @@ export default function MyPickupsPage() {
                   <a
                     href={`tel:${j.contact_phone}`}
                     onClick={(e) => e.stopPropagation()}
-                    className="flex items-center gap-1 text-xs font-semibold text-blue-600 border border-blue-200 rounded-lg px-2.5 py-1.5 hover:bg-blue-50"
+                    className="flex items-center gap-1 text-xs font-semibold text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-lg px-2.5 py-1.5 hover:bg-[var(--brand-light,#EAF5EB)]"
                   >
                     <Phone className="w-3.5 h-3.5" /> Call
                   </a>
@@ -583,7 +583,7 @@ function JobDetail({
   };
 
   return (
-    <div className="bg-white border border-blue-200 rounded-2xl p-5 space-y-4 shadow-sm">
+    <div className="bg-white border border-[var(--brand-tint-border,#C6E6C9)] rounded-2xl p-5 space-y-4 shadow-sm">
       <div className="flex items-start justify-between">
         <div>
           <div className="font-bold text-gray-900">{job.booking_number}</div>
@@ -621,7 +621,7 @@ function JobDetail({
             ) : (
               <div className="flex flex-wrap gap-2">
                 <button onClick={sendPickupOtp} disabled={otpBusy}
-                  className="px-3 py-2 text-xs font-semibold bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 disabled:opacity-50">
+                  className="px-3 py-2 text-xs font-semibold bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-lg hover:bg-[var(--brand-light,#EAF5EB)] disabled:opacity-50">
                   {otpSent ? 'Resend OTP' : 'Send OTP'}
                 </button>
                 <input value={otpValue} onChange={(e) => setOtpValue(e.target.value)} placeholder="Enter OTP"
@@ -646,7 +646,7 @@ function JobDetail({
               ) : (
                 <div className="flex flex-wrap gap-2">
                   <button onClick={sendCashOtp} disabled={cashBusy}
-                    className="px-3 py-2 text-xs font-semibold bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 disabled:opacity-50">
+                    className="px-3 py-2 text-xs font-semibold bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-lg hover:bg-[var(--brand-light,#EAF5EB)] disabled:opacity-50">
                     {cashSent ? 'Resend OTP' : 'Send Cash OTP'}
                   </button>
                   <input value={cashOtpValue} onChange={(e) => setCashOtpValue(e.target.value)} placeholder="Enter OTP"
@@ -684,13 +684,13 @@ function JobDetail({
               <input ref={scaleInputRef} type="file" accept="image/*" capture="environment" className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto('scale', f); }} />
               <button onClick={() => scaleInputRef.current?.click()} disabled={photoBusy}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 disabled:opacity-50">
+                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-lg hover:bg-[var(--brand-light,#EAF5EB)] disabled:opacity-50">
                 <Camera className="w-3.5 h-3.5" /> Scale Photo
               </button>
               <input ref={packageInputRef} type="file" accept="image/*" capture="environment" className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto('package', f); }} />
               <button onClick={() => packageInputRef.current?.click()} disabled={photoBusy}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 disabled:opacity-50">
+                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-lg hover:bg-[var(--brand-light,#EAF5EB)] disabled:opacity-50">
                 <Camera className="w-3.5 h-3.5" /> Package Photo
               </button>
             </div>
@@ -724,7 +724,7 @@ function JobDetail({
           </p>
           {whatsappFailed && (
             <button onClick={retryNotification} disabled={notifyBusy}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 disabled:opacity-50">
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-lg hover:bg-[var(--brand-light,#EAF5EB)] disabled:opacity-50">
               {notifyBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Resend WhatsApp Confirmation
             </button>
           )}
@@ -812,7 +812,7 @@ function CashTab({ token }: { token: string | null }) {
       ) : (
         <div className="space-y-2">
           {pending.map((t) => (
-            <label key={t.id} className="flex items-center gap-3 bg-white border border-gray-200 rounded-xl p-3 cursor-pointer hover:border-blue-300">
+            <label key={t.id} className="flex items-center gap-3 bg-white border border-gray-200 rounded-xl p-3 cursor-pointer hover:border-[var(--brand-tint-border,#C6E6C9)]">
               <input type="checkbox" checked={selectedIds.has(t.id)} onChange={() => toggle(t.id)} className="w-4 h-4" />
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold text-gray-900">{t.booking_number || t.transaction_ref}</div>
@@ -825,7 +825,7 @@ function CashTab({ token }: { token: string | null }) {
       )}
 
       {pending.length > 0 && (
-        <div className="border border-blue-200 bg-blue-50/40 rounded-2xl p-4 space-y-3">
+        <div className="border border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,#EAF5EB)]/40 rounded-2xl p-4 space-y-3">
           <div className="text-sm font-semibold text-gray-800">
             Hand over selected cash {selectedIds.size > 0 && <>— ₹{selectedTotal.toLocaleString('en-IN')}</>}
           </div>

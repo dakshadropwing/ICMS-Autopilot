@@ -102,8 +102,8 @@ export default function AeroBillPage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center">
-          <Loader2 size={24} className="animate-spin text-indigo-600" />
+        <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light,#EAF5EB)] flex items-center justify-center">
+          <Loader2 size={24} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
         </div>
         <div className="text-center">
           <p className="text-sm font-semibold text-slate-900">Generating Aero Bill…</p>
@@ -151,11 +151,11 @@ export default function AeroBillPage() {
           <h1 className="text-lg font-bold text-slate-900 truncate">
             Aero Bill — {bill.booking_number}
           </h1>
-          <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-indigo-700">{bill.awb_number}</span></p>
+          <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-[var(--brand-dark,#1A4A22)]">{bill.awb_number}</span></p>
         </div>
         <button
           onClick={handlePrint}
-          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 cursor-pointer shadow-md shadow-indigo-200 transition-all"
+          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] cursor-pointer shadow-md shadow-indigo-200 transition-all"
         >
           <Printer size={15} /> Print / Save PDF
         </button>
@@ -174,12 +174,12 @@ export default function AeroBillPage() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center shadow-md">
+                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] flex items-center justify-center shadow-md">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
                   </svg>
                 </div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-400">UniEx International Courier</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">UniEx International Courier</span>
               </div>
               <h1 className="text-2xl font-black text-white tracking-tight print:text-xl">AIR WAYBILL</h1>
               <p className="text-xs text-slate-400 mt-0.5">International Express Courier Document</p>
@@ -189,7 +189,7 @@ export default function AeroBillPage() {
               <div className="font-mono text-lg font-black text-white tracking-widest print:text-base">{bill.awb_number}</div>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                 bill.status === 'delivered' ? 'bg-emerald-500/20 text-emerald-400' :
-                bill.status === 'in_transit' ? 'bg-blue-500/20 text-blue-400' :
+                bill.status === 'in_transit' ? 'bg-[var(--brand-primary,#2C6E35)]/20 text-emerald-300' :
                 'bg-slate-700 text-slate-300'
               }`}>
                 {bill.status?.replace(/_/g, ' ')}
@@ -218,7 +218,7 @@ export default function AeroBillPage() {
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
               <AddressBlock label="Shipper / Origin" data={bill.sender} />
             </div>
-            <div className="bg-indigo-50 rounded-xl p-4 border border-indigo-100">
+            <div className="bg-[var(--brand-light,#EAF5EB)] rounded-xl p-4 border border-[var(--brand-tint-border,#C6E6C9)]">
               <AddressBlock label="Consignee / Destination" data={bill.receiver} />
             </div>
           </div>
@@ -240,9 +240,9 @@ export default function AeroBillPage() {
                   <div className="text-lg font-black text-slate-900">{pkg.volumetric_weight_kg} <span className="text-sm font-normal text-slate-500">kg</span></div>
                 </div>
               )}
-              <div className="bg-indigo-50 rounded-xl p-3 border border-indigo-200">
-                <div className="text-[10px] text-indigo-500 mb-1 uppercase tracking-wider">Chargeable Weight</div>
-                <div className="text-lg font-black text-indigo-900">{pkg.chargeable_weight_kg ?? '—'} <span className="text-sm font-normal text-indigo-600">kg</span></div>
+              <div className="bg-[var(--brand-light,#EAF5EB)] rounded-xl p-3 border border-[var(--brand-tint-border,#C6E6C9)]">
+                <div className="text-[10px] text-[var(--brand-dark,#1A4A22)] mb-1 uppercase tracking-wider">Chargeable Weight</div>
+                <div className="text-lg font-black text-[var(--brand-dark,#1A4A22)]">{pkg.chargeable_weight_kg ?? '—'} <span className="text-sm font-normal text-[var(--brand-dark,#1A4A22)]">kg</span></div>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -285,7 +285,7 @@ export default function AeroBillPage() {
                   </div>
                 )}
               </div>
-              <div className="flex items-center justify-between px-4 py-3 bg-indigo-600 text-white">
+              <div className="flex items-center justify-between px-4 py-3 bg-[var(--brand-primary,#2C6E35)] text-white">
                 <span className="text-sm font-bold">Total Amount</span>
                 <span className="font-mono text-xl font-black">{fmtInr(pricing.total_price)} {pricing.currency}</span>
               </div>

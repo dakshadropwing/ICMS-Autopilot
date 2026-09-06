@@ -350,7 +350,7 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
       errs.company_name = 'Company name must be at least 2 characters';
     }
     if (form.primary_color && !isValidHexColor(form.primary_color)) {
-      errs.primary_color = 'Enter a valid hex color code (e.g. #2563eb)';
+      errs.primary_color = 'Enter a valid hex color code (e.g. #2C6E35)';
     }
     if (form.logo_url.trim() && !isValidUrl(form.logo_url.trim())) {
       errs.logo_url = 'Enter a valid URL (e.g. https://example.com/logo.png)';

@@ -213,24 +213,24 @@ const STATUSES = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-blue-100 text-blue-700 border-blue-200',
-  confirmed: 'bg-teal-100 text-teal-700 border-teal-200',
-  pickup_assigned: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-  assigned: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-  picked_up: 'bg-orange-100 text-orange-700 border-orange-200',
-  received_hub: 'bg-amber-100 text-amber-700 border-amber-200',
+  booked: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  confirmed: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  pickup_assigned: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  assigned: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  picked_up: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  received_hub: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
   weight_verified: 'bg-lime-100 text-lime-700 border-lime-200',
   awb_generated: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  vendor_allocated: 'bg-cyan-100 text-cyan-700 border-cyan-200',
-  dispatched: 'bg-purple-100 text-purple-700 border-purple-200',
-  in_transit: 'bg-indigo-100 text-indigo-700 border-indigo-200',
-  customs_cleared: 'bg-sky-100 text-sky-700 border-sky-200',
-  out_for_delivery: 'bg-cyan-100 text-cyan-700 border-cyan-200',
+  vendor_allocated: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  dispatched: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  in_transit: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  customs_cleared: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  out_for_delivery: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
   delivered: 'bg-green-100 text-green-700 border-green-200',
   ndr: 'bg-rose-100 text-rose-700 border-rose-200',
   returned: 'bg-red-100 text-red-700 border-red-200',
   return_to_origin: 'bg-red-100 text-red-700 border-red-200',
-  on_hold: 'bg-amber-100 text-amber-700 border-amber-200',
+  on_hold: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -258,13 +258,13 @@ const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
 };
 
 const ROLE_COLORS: Record<string, string> = {
-  superadmin: 'bg-purple-100 text-purple-700 border-purple-200',
-  operations: 'bg-blue-100 text-blue-700 border-blue-200',
+  superadmin: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  operations: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
   finance: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  crm: 'bg-orange-100 text-orange-700 border-orange-200',
-  pickup_executive: 'bg-cyan-100 text-cyan-700 border-cyan-200',
-  driver: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-  vendor: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+  crm: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  pickup_executive: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  driver: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
+  vendor: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',
   customer: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -1200,11 +1200,11 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               <FileText size={12} /><span>Details</span>
             </button>
             <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
+              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium">
               <Plus size={11} /><span>Track</span>
             </button>
             <button onClick={() => setShowAWB(true)}
-              className="flex items-center space-x-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 px-2 py-1.5 rounded-lg transition-colors font-medium">
+              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium">
               <TrendingUp size={11} /><span>AWB</span>
             </button>
           </div>
@@ -1389,7 +1389,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
         <div className="flex items-center gap-2">
           <h2 className="text-base font-bold text-slate-900">Shipments Master List</h2>
-          <span className="bg-indigo-50 text-indigo-700 text-xs px-2.5 py-0.5 rounded-full font-bold border border-indigo-100">
+          <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] text-xs px-2.5 py-0.5 rounded-full font-bold border border-[var(--brand-tint-border,#C6E6C9)]">
             {sortedShipments.length} filtered
           </span>
         </div>
@@ -1400,13 +1400,13 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             value={searchQ} 
             onChange={(e) => setSearchQ(e.target.value)}
             placeholder="Global search (AWB, customer, city...)"
-            className="border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 w-56 bg-slate-50/80" 
+            className="border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 focus:border-[var(--brand-tint-border,#C6E6C9)] w-56 bg-slate-50/80" 
           />
           <div className="relative">
             <select 
               value={statusFilter} 
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-xs border border-slate-200 rounded-xl pl-3 pr-8 py-1.5 bg-slate-50/80 appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium"
+              className="text-xs border border-slate-200 rounded-xl pl-3 pr-8 py-1.5 bg-slate-50/80 appearance-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 focus:border-[var(--brand-tint-border,#C6E6C9)] font-medium"
             >
               <option value="">All Statuses</option>
               {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
@@ -1418,13 +1418,13 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             onClick={() => setShowColFilterRow(v => !v)}
             className={`flex items-center space-x-1.5 border px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
               showColFilterRow || activeColFilterCount > 0
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                ? 'bg-[var(--brand-light,#EAF5EB)] border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)]'
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
             <span>Column Filters</span>
             {activeColFilterCount > 0 && (
-              <span className="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="w-4 h-4 rounded-full bg-[var(--brand-primary,#2C6E35)] text-white text-[10px] font-bold flex items-center justify-center">
                 {activeColFilterCount}
               </span>
             )}
@@ -1466,39 +1466,39 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             </span>
           )}
           {colFilters.bookingNumber && (
-            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
               Booking: {colFilters.bookingNumber}
-              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
+              <X size={12} className="cursor-pointer text-emerald-300 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
             </span>
           )}
           {colFilters.customer && (
-            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
               Customer: {colFilters.customer}
-              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
+              <X size={12} className="cursor-pointer text-emerald-300 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
             </span>
           )}
           {colFilters.route && (
-            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
               Route: {colFilters.route}
-              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
+              <X size={12} className="cursor-pointer text-emerald-300 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
             </span>
           )}
           {colFilters.courier && (
-            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
               Courier: {colFilters.courier}
-              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
+              <X size={12} className="cursor-pointer text-emerald-300 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
             </span>
           )}
           {colFilters.awbNumber && (
-            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
               AWB: {colFilters.awbNumber}
-              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
+              <X size={12} className="cursor-pointer text-emerald-300 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
             </span>
           )}
           {colFilters.status && (
-            <span className="bg-indigo-50 border border-indigo-200 text-indigo-800 px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
+            <span className="bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-0.5 rounded-lg flex items-center gap-1.5 font-semibold shadow-2xs">
               Col Status: {colFilters.status}
-              <X size={12} className="cursor-pointer text-indigo-400 hover:text-indigo-800" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
+              <X size={12} className="cursor-pointer text-emerald-300 hover:text-[var(--brand-dark,#1A4A22)]" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
             </span>
           )}
           <button
@@ -1519,7 +1519,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       {/* Main Table */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-indigo-600 animate-spin" /></div>
+          <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[var(--brand-dark,#1A4A22)] animate-spin" /></div>
         ) : sortedShipments.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-56 text-slate-400">
             <Package size={40} className="mb-3 text-slate-300" />
@@ -1527,7 +1527,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             <p className="text-xs text-slate-400 mt-1">Try modifying or resetting individual column filter fields</p>
             <button
               onClick={clearAllFilters}
-              className="mt-3 text-xs font-semibold text-indigo-600 hover:text-indigo-800 border border-indigo-200 bg-indigo-50 px-3 py-1.5 rounded-xl cursor-pointer"
+              className="mt-3 text-xs font-semibold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,#EAF5EB)] px-3 py-1.5 rounded-xl cursor-pointer"
             >
               Reset All Filters
             </button>
@@ -1576,7 +1576,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter booking..."
                         value={colFilters.bookingNumber}
                         onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       />
                     </th>
                     <th className="p-2">
@@ -1585,7 +1585,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter customer..."
                         value={colFilters.customer}
                         onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       />
                     </th>
                     <th className="p-2">
@@ -1594,7 +1594,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter route..."
                         value={colFilters.route}
                         onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       />
                     </th>
                     <th className="p-2">
@@ -1603,7 +1603,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter courier..."
                         value={colFilters.courier}
                         onChange={e => setColFilters(f => ({ ...f, courier: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       />
                     </th>
                     <th className="p-2">
@@ -1612,7 +1612,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter weight..."
                         value={colFilters.weight}
                         onChange={e => setColFilters(f => ({ ...f, weight: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       />
                     </th>
                     <th className="p-2">
@@ -1621,7 +1621,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter AWB..."
                         value={colFilters.awbNumber}
                         onChange={e => setColFilters(f => ({ ...f, awbNumber: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       />
                     </th>
                     <th className="p-2">
@@ -1630,7 +1630,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter date..."
                         value={colFilters.date}
                         onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       />
                     </th>
                     <th className="p-2">
@@ -1639,14 +1639,14 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter total..."
                         value={colFilters.total}
                         onChange={e => setColFilters(f => ({ ...f, total: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       />
                     </th>
                     <th className="p-2">
                       <select
                         value={colFilters.status}
                         onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-indigo-500"
+                        className="w-full text-xs px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                       >
                         <option value="">All Statuses</option>
                         {STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
@@ -1786,7 +1786,7 @@ export function ReportsSection() {
 
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <RefreshCw size={22} className="text-indigo-500 animate-spin" />
+          <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
         </div>
       ) : (
         <div className="space-y-5">
@@ -1814,7 +1814,7 @@ export function ReportsSection() {
               <div className="table-card">
                 <div className="table-card__toolbar">
                   <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Globe size={15} className="text-indigo-500" /> By Destination
+                    <Globe size={15} className="text-[var(--brand-dark,#1A4A22)]" /> By Destination
                   </h3>
                 </div>
                 {shipmentReport.by_country.length === 0 ? (
@@ -1847,7 +1847,7 @@ export function ReportsSection() {
               <div className="table-card">
                 <div className="table-card__toolbar">
                   <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Truck size={15} className="text-indigo-500" /> By Courier
+                    <Truck size={15} className="text-[var(--brand-dark,#1A4A22)]" /> By Courier
                   </h3>
                 </div>
                 {shipmentReport.by_courier.length === 0 ? (
@@ -1883,7 +1883,7 @@ export function ReportsSection() {
             <div className="table-card">
               <div className="table-card__toolbar">
                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                  <BarChart3 size={15} className="text-indigo-500" /> Status Breakdown
+                  <BarChart3 size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Status Breakdown
                 </h3>
               </div>
               <div className="p-4">
@@ -2024,7 +2024,7 @@ export function StaffSection() {
 
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <RefreshCw size={22} className="text-indigo-500 animate-spin" />
+          <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
         </div>
       ) : (
         <div className="space-y-5">
@@ -2033,7 +2033,7 @@ export function StaffSection() {
             <div className="table-card">
               <div className="table-card__toolbar">
                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                  <Shield size={15} className="text-indigo-500" /> Organisation Staff ({sortedStaff.length})
+                  <Shield size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Organisation Staff ({sortedStaff.length})
                 </h3>
               </div>
               {sortedStaff.length === 0 ? (
@@ -2046,22 +2046,22 @@ export function StaffSection() {
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-indigo-600">
+                        <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                           Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-indigo-600">
+                        <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                           Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-indigo-600">
+                        <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                           Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('role')} className="cursor-pointer hover:text-indigo-600">
+                        <th onClick={() => handleSort('role')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                           Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-indigo-600">
+                        <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                           Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
-                        <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-indigo-600">
+                        <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                           Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                         </th>
                         <th>Actions</th>
@@ -2135,7 +2135,7 @@ export function StaffSection() {
                           </td>
                           <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
                           <td>
-                            <button onClick={() => setEditUser(u)} className="text-xs font-medium text-indigo-600 hover:underline">
+                            <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-dark,#1A4A22)] hover:underline">
                               Edit
                             </button>
                           </td>
@@ -2181,7 +2181,7 @@ export function StaffSection() {
                         </td>
                         <td className="text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
                         <td>
-                          <button onClick={() => setEditUser(u)} className="text-xs font-medium text-indigo-600 hover:underline">
+                          <button onClick={() => setEditUser(u)} className="text-xs font-medium text-[var(--brand-dark,#1A4A22)] hover:underline">
                             Edit
                           </button>
                         </td>
@@ -2329,7 +2329,7 @@ export function CustomersSection() {
       <div className="table-card">
         {loading ? (
           <div className="flex items-center justify-center h-48">
-            <RefreshCw size={22} className="text-indigo-500 animate-spin" />
+            <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
           </div>
         ) : sortedCustomers.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
@@ -2342,19 +2342,19 @@ export function CustomersSection() {
               <thead>
                 <tr>
                   <th className="w-12">#</th>
-                  <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-indigo-600">
+                  <th onClick={() => handleSort('email')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                     Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-indigo-600">
+                  <th onClick={() => handleSort('name')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                     Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-indigo-600">
+                  <th onClick={() => handleSort('phone')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                     Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-indigo-600">
+                  <th onClick={() => handleSort('status')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                     Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-indigo-600">
+                  <th onClick={() => handleSort('created_at')} className="cursor-pointer hover:text-[var(--brand-dark,#1A4A22)]">
                     Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
                   <th>Actions</th>
@@ -2555,7 +2555,7 @@ export function SupportSection() {
       <div className="table-card">
         {loading ? (
           <div className="flex items-center justify-center h-48">
-            <RefreshCw size={22} className="text-indigo-500 animate-spin" />
+            <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
           </div>
         ) : error ? (
           <div className="alert alert-error m-4 text-center">{error}</div>
@@ -2582,7 +2582,7 @@ export function SupportSection() {
               <tbody>
                 {tickets.map((t) => (
                   <tr key={t.id}>
-                    <td className="cell-mono text-indigo-600">{t.ticket_number}</td>
+                    <td className="cell-mono text-[var(--brand-dark,#1A4A22)]">{t.ticket_number}</td>
                     <td>
                       <div className="font-semibold text-gray-900">{t.user_name || 'Customer'}</div>
                       <div className="cell-sub">{t.user_email || `#${t.user_id}`}</div>
@@ -2590,7 +2590,7 @@ export function SupportSection() {
                     <td className="font-medium text-gray-800 max-w-xs truncate">{t.subject}</td>
                     <td className="text-xs uppercase font-bold text-gray-500">{t.category}</td>
                     <td>
-                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' ? 'text-red-600' : t.priority === 'high' ? 'text-orange-500' : 'text-gray-600'}`}>
+                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' ? 'text-red-600' : t.priority === 'high' ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-600'}`}>
                         {t.priority}
                       </span>
                     </td>

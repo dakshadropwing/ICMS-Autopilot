@@ -133,7 +133,7 @@ export default function MediaLibraryPage() {
               placeholder="Search files..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#1d4ed8]/20 focus:bg-white transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#1A4A22]/20 focus:bg-white transition-all"
             />
           </div>
           <div className="text-xs text-gray-500 font-medium">
@@ -143,7 +143,7 @@ export default function MediaLibraryPage() {
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[#1d4ed8]"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[#1A4A22]"></div>
             <p className="text-sm">Loading media...</p>
           </div>
         ) : filteredAssets.length === 0 ? (

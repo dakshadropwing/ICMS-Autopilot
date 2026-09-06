@@ -82,7 +82,7 @@ export default function FinanceDashboardSection() {
 
         <div className="stat-card stat-card--amber">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-amber-100 text-amber-600 rounded-xl">
+            <div className="p-3 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-xl">
               <Clock size={20} />
             </div>
             <div>
@@ -95,7 +95,7 @@ export default function FinanceDashboardSection() {
 
         <div className="stat-card stat-card--indigo">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-indigo-100 text-indigo-600 rounded-xl">
+            <div className="p-3 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-xl">
               <Percent size={20} />
             </div>
             <div>
@@ -128,10 +128,10 @@ export default function FinanceDashboardSection() {
           <div className="card p-6 border border-slate-100">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2 text-slate-800">
-                <Receipt className="w-5 h-5 text-indigo-500" />
+                <Receipt className="w-5 h-5 text-[var(--brand-dark,#1A4A22)]" />
                 <h2 className="text-sm font-black uppercase tracking-wide">Recent Invoices</h2>
               </div>
-              <Link href="/invoices" className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+              <Link href="/invoices" className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors">
                 View All →
               </Link>
             </div>
@@ -156,7 +156,7 @@ export default function FinanceDashboardSection() {
                         <td className="px-4 py-3 font-semibold text-slate-900">{inv.customer_name}</td>
                         <td className="px-4 py-3 font-bold text-slate-900">₹{inv.amount.toLocaleString('en-IN')}</td>
                         <td className="px-4 py-3">
-                          <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                          <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'}`}>
                             {inv.status}
                           </span>
                         </td>
@@ -221,7 +221,7 @@ export default function FinanceDashboardSection() {
                           <CheckCircle2 className="w-3 h-3" /> Reconciled
                         </span>
                       ) : (
-                        <span className="text-[9px] font-bold text-amber-500 uppercase mt-1 block">Pending Recon</span>
+                        <span className="text-[9px] font-bold text-[var(--brand-dark,#1A4A22)] uppercase mt-1 block">Pending Recon</span>
                       )}
                     </div>
                   </div>

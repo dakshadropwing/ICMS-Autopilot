@@ -38,7 +38,7 @@ function NumberField({
         step={step}
         value={value ?? ''}
         onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
-        className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-sm font-medium text-[#171A17] focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+        className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-sm font-medium text-[#171A17] focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30"
       />
     </label>
   );
@@ -141,7 +141,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold text-[#171A17]">{partner.name}</h3>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600">{partner.code}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${partner.pricing_mode === 'RATE_CARD' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${partner.pricing_mode === 'RATE_CARD' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'}`}>
                 {partner.pricing_mode === 'RATE_CARD' ? 'Rate Card' : `Derived off ${partner.derived_reference}`}
               </span>
               {!partner.is_active && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Inactive</span>}
@@ -204,7 +204,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                   Dry-run preview
                   <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0], true)} />
                 </label>
-                <label className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2">
+                <label className="px-4 py-2 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2">
                   <Upload size={14} />
                   Import & Commit
                   <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0], false)} />
@@ -214,13 +214,13 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
               {importResult && (
                 <div className="mt-3 p-3 bg-gray-50 rounded-lg text-xs space-y-1">
                   <div className="flex items-center gap-2 font-bold text-[#171A17]">
-                    {importResult.warnings.length === 0 ? <CheckCircle2 size={14} className="text-emerald-600" /> : <AlertTriangle size={14} className="text-amber-600" />}
+                    {importResult.warnings.length === 0 ? <CheckCircle2 size={14} className="text-emerald-600" /> : <AlertTriangle size={14} className="text-[var(--brand-dark,#1A4A22)]" />}
                     {importResult.dry_run ? 'Preview' : 'Imported'}:{' '}
                     {importResult.zones_found ?? importResult.zones_imported ?? 0} zones,{' '}
                     {importResult.slabs_found ?? importResult.slabs_imported ?? 0} slabs
                   </div>
                   {importResult.warnings.map((w, i) => (
-                    <div key={i} className="text-amber-700">⚠ {w}</div>
+                    <div key={i} className="text-[var(--brand-dark,#1A4A22)]">⚠ {w}</div>
                   ))}
                 </div>
               )}
@@ -287,7 +287,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                   <span className="shrink-0">{s.from_weight_kg > 0 ? `${s.from_weight_kg}–` : 'up to '}{s.upto_weight_kg}kg</span>
                   <span className="font-bold shrink-0">₹{s.rate} {s.rate_basis === 'PER_KG' || s.rate_basis === 'INCREMENTAL_PER_KG' ? '/kg' : ''}</span>
                   {(s.effective_from || s.effective_to) && (
-                    <span className="text-[10px] text-blue-600 font-semibold shrink-0">
+                    <span className="text-[10px] text-[var(--brand-dark,#1A4A22)] font-semibold shrink-0">
                       {s.effective_from ? new Date(s.effective_from).toLocaleDateString() : '…'}
                       {' → '}
                       {s.effective_to ? new Date(s.effective_to).toLocaleDateString() : '…'}

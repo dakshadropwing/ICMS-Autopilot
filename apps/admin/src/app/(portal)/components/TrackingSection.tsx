@@ -72,7 +72,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           value={awb}
           onChange={e => setAwb(e.target.value)}
           placeholder="e.g. ICMS-2026..."
-          className="w-full pl-12 pr-28 py-3.5 text-base border border-gray-200 rounded-2xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 outline-none transition-all bg-white"
+          className="w-full pl-12 pr-28 py-3.5 text-base border border-gray-200 rounded-2xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-4 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all bg-white"
         />
         <button 
           type="submit"
@@ -105,7 +105,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
           <div className="p-6">
             {/* Milestone bar */}
-            <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 mb-6">
+            <div className="bg-[var(--brand-light,#EAF5EB)]/50 border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl p-4 mb-6">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Delivery Milestones</h4>
                 <span className="badge badge-blue">
@@ -122,7 +122,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                       key={st.label}
                       className={`p-2 rounded-lg border text-center transition-all ${
                         isCur
-                          ? 'border-indigo-400 bg-indigo-50 text-indigo-700 font-bold ring-1 ring-indigo-300'
+                          ? 'border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-bold ring-1 ring-[var(--brand-tint-border,#C6E6C9)]'
                           : isDone
                           ? 'border-emerald-200 bg-emerald-50 text-gray-800 font-semibold'
                           : 'border-gray-200 bg-white text-gray-400 opacity-50'
@@ -132,7 +132,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         {isDone ? (
                           <CheckCircle size={14} className="text-emerald-600" />
                         ) : (
-                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-indigo-500 bg-white ring-2 ring-indigo-200' : 'border-gray-300'}`} />
+                          <div className={`w-3 h-3 rounded-full border-2 ${isCur ? 'border-[var(--brand-tint-border,#C6E6C9)] bg-white ring-2 ring-[var(--brand-tint-border,#C6E6C9)]' : 'border-gray-300'}`} />
                         )}
                       </div>
                       <p className="text-[10px] leading-tight">{st.label}</p>
@@ -158,7 +158,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                     const isLatest = index === events.length - 1;
                     return (
                       <div key={event.id || index} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-indigo-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary,#2C6E35)] text-white' : 'bg-gray-100 text-gray-500'}`}>
                           {event.status === 'delivered' ? <CheckCircle size={16} /> :
                            event.status === 'exception' ? <AlertTriangle size={16} /> :
                            <MapPin size={16} />}
@@ -166,7 +166,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         
                         <div className="w-[calc(100%-3.5rem)] md:w-[calc(50%-3rem)] p-3.5 rounded-xl border border-gray-100 bg-white">
                           <div className="flex items-center justify-between mb-1">
-                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-indigo-600' : 'text-gray-700'}`}>
+                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-700'}`}>
                               {(event.title || event.status || '').replace(/_/g, ' ')}
                             </div>
                             {event.timestamp && (

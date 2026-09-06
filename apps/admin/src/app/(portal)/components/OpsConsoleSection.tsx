@@ -163,7 +163,7 @@ export default function OpsConsoleSection() {
 
   const renderSortIcon = (key: SortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
-    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-blue-600 font-bold" /> : <ArrowDown size={12} className="text-blue-600 font-bold" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" />;
   };
 
   const handleSetAwb = async (e: React.FormEvent) => {
@@ -293,13 +293,13 @@ export default function OpsConsoleSection() {
       case 'booked': return 'bg-[#F3E8FF] text-[#7E22CE]';
       case 'delivered': return 'bg-[#DCFCE7] text-[#166534]';
       case 'confirmed': return 'bg-[#E0F2FE] text-[#0369A1]';
-      case 'picked_up': return 'bg-amber-100 text-amber-800';
-      case 'received_hub': return 'bg-blue-100 text-blue-800';
-      case 'weight_verified': return 'bg-indigo-100 text-indigo-800';
-      case 'vendor_allocated': return 'bg-teal-100 text-teal-800';
-      case 'dispatched': return 'bg-cyan-100 text-cyan-800';
-      case 'in_transit': return 'bg-sky-100 text-sky-800';
-      case 'pending': return 'bg-orange-100 text-orange-700';
+      case 'picked_up': return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]';
+      case 'received_hub': return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]';
+      case 'weight_verified': return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]';
+      case 'vendor_allocated': return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]';
+      case 'dispatched': return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]';
+      case 'in_transit': return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]';
+      case 'pending': return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]';
       case 'cancelled': return 'bg-red-100 text-red-700';
       default: return 'bg-gray-100 text-gray-700';
     }
@@ -317,7 +317,7 @@ export default function OpsConsoleSection() {
             <button
               onClick={handleRunAutoSyncCycle}
               disabled={pollingBatch}
-              className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl shadow-sm text-xs font-bold transition-all flex items-center gap-2 disabled:opacity-50"
+              className="px-4 py-2 bg-gradient-to-r from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] hover:from-[var(--brand-primary,#2C6E35)] hover:to-[var(--brand-dark,#1A4A22)] text-white rounded-xl shadow-sm text-xs font-bold transition-all flex items-center gap-2 disabled:opacity-50"
             >
               <RefreshCw size={14} className={pollingBatch ? 'animate-spin' : ''} />
               <span>{pollingBatch ? 'Syncing...' : 'Trigger Auto-Sync Batch'}</span>
@@ -349,7 +349,7 @@ export default function OpsConsoleSection() {
               placeholder="Search booking / Master AWB / Carrier..." 
               value={globalSearch}
               onChange={e => setGlobalSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all placeholder:text-gray-400 placeholder:font-medium"
+              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] focus:border-[var(--brand-tint-border,#C6E6C9)] transition-all placeholder:text-gray-400 placeholder:font-medium"
             />
           </div>
 
@@ -423,7 +423,7 @@ export default function OpsConsoleSection() {
                 </span>
               )}
             </div>
-            <button onClick={clearAllFilters} className="text-blue-600 hover:underline font-bold text-xs">
+            <button onClick={clearAllFilters} className="text-[var(--brand-dark,#1A4A22)] hover:underline font-bold text-xs">
               Clear All
             </button>
           </div>
@@ -485,7 +485,7 @@ export default function OpsConsoleSection() {
                       placeholder="Filter booking..." 
                       value={colFilters.booking}
                       onChange={e => setColFilters(f => ({ ...f, booking: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -494,7 +494,7 @@ export default function OpsConsoleSection() {
                       placeholder="Filter carrier..." 
                       value={colFilters.carrier}
                       onChange={e => setColFilters(f => ({ ...f, carrier: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -503,7 +503,7 @@ export default function OpsConsoleSection() {
                       placeholder="Filter route..." 
                       value={colFilters.route}
                       onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -512,7 +512,7 @@ export default function OpsConsoleSection() {
                       placeholder="Filter status..." 
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -521,7 +521,7 @@ export default function OpsConsoleSection() {
                       placeholder="Filter handover..." 
                       value={colFilters.handover}
                       onChange={e => setColFilters(f => ({ ...f, handover: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5"></td>
@@ -532,7 +532,7 @@ export default function OpsConsoleSection() {
                   <tr key={s.id} className="hover:bg-gray-50/50 transition-colors">
                     <td className="px-6 py-5">
                       <div className="flex flex-col">
-                        <span className="text-sm font-bold text-[#2563EB]">{s.booking_number || '—'}</span>
+                        <span className="text-sm font-bold text-[#2C6E35]">{s.booking_number || '—'}</span>
                         <span className="text-xs text-gray-500 font-mono">Master: {s.awb_number || 'Not generated'}</span>
                       </div>
                     </td>
@@ -569,7 +569,7 @@ export default function OpsConsoleSection() {
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md w-max border ${
                           s.payment_status === 'paid' || s.payment_status === 'cash_collected'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]'
                         }`}>
                           {s.payment_status === 'cash_collected' ? 'Cash Collected' : s.payment_status === 'paid' ? 'Paid Online' : 'Payment Pending'}
                         </span>
@@ -581,10 +581,10 @@ export default function OpsConsoleSection() {
                           onClick={() => handleOpenCarrier(s.id)}
                           className="px-3 py-1.5 text-xs font-bold bg-[#111827] hover:bg-black text-white rounded-lg transition-colors shadow-sm flex items-center gap-1.5"
                         >
-                          <Globe size={13} className="text-amber-400" />
+                          <Globe size={13} className="text-emerald-300" />
                           <span>Carrier Layer</span>
                         </button>
-                        <button onClick={() => setAwbModal(s.id)} className="px-2.5 py-1.5 text-xs font-bold border border-[#BFDBFE] text-[#2563EB] rounded-lg hover:bg-blue-50 transition-colors shadow-sm">
+                        <button onClick={() => setAwbModal(s.id)} className="px-2.5 py-1.5 text-xs font-bold border border-[#C6E6C9] text-[#2C6E35] rounded-lg hover:bg-[var(--brand-light,#EAF5EB)] transition-colors shadow-sm">
                           AWB
                         </button>
                         <button onClick={() => setEventModal(s.id)} className="px-2.5 py-1.5 text-xs font-bold border border-[#BBF7D0] text-[#16A34A] rounded-lg hover:bg-green-50 transition-colors shadow-sm">
@@ -617,7 +617,7 @@ export default function OpsConsoleSection() {
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto transform transition-all border border-gray-100">
             <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-6">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-amber-500/10 text-amber-600 rounded-2xl">
+                <div className="p-2.5 bg-[var(--brand-primary,#2C6E35)]/10 text-[var(--brand-dark,#1A4A22)] rounded-2xl">
                   <Globe size={22} />
                 </div>
                 <div>
@@ -635,7 +635,7 @@ export default function OpsConsoleSection() {
 
             {loadingCarrier ? (
               <div className="p-12 flex flex-col items-center justify-center text-gray-400 gap-3">
-                <Loader2 className="animate-spin w-8 h-8 text-blue-600" />
+                <Loader2 className="animate-spin w-8 h-8 text-[var(--brand-dark,#1A4A22)]" />
                 <span className="text-sm font-semibold">Querying Universal Carrier Registry & Live Tariffs...</span>
               </div>
             ) : carrierData ? (
@@ -649,7 +649,7 @@ export default function OpsConsoleSection() {
                         {carrierData.selected_carrier || 'No Carrier Selected'}
                       </h4>
                     </div>
-                    <span className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-full capitalize">
+                    <span className="px-3 py-1 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] text-xs font-bold rounded-full capitalize">
                       Stage: {carrierData.current_status.replace('_', ' ')}
                     </span>
                   </div>
@@ -695,7 +695,7 @@ export default function OpsConsoleSection() {
                       <button
                         onClick={handleCreateCarrierShipment}
                         disabled={carrierActionLoading}
-                        className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm"
+                        className="w-full py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm"
                       >
                         {carrierActionLoading ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                         <span>Book Consignment with Carrier & Generate Label</span>
@@ -720,7 +720,7 @@ export default function OpsConsoleSection() {
                     {carrierData.options.map((opt) => (
                       <div 
                         key={opt.carrier_code + opt.service_code}
-                        className="p-4 bg-white border border-gray-200 hover:border-blue-400 rounded-2xl transition-all flex items-center justify-between gap-4 shadow-sm"
+                        className="p-4 bg-white border border-gray-200 hover:border-[var(--brand-tint-border,#C6E6C9)] rounded-2xl transition-all flex items-center justify-between gap-4 shadow-sm"
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -728,7 +728,7 @@ export default function OpsConsoleSection() {
                             <span className={`px-2 py-0.5 text-[9px] font-black rounded uppercase tracking-wider ${
                               opt.source === 'LIVE_API' 
                                 ? 'bg-emerald-100 text-emerald-800' 
-                                : 'bg-blue-50 text-blue-700'
+                                : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
                             }`}>
                               {opt.source === 'LIVE_API' ? 'Carrier API Connected' : 'Rate Card Available'}
                             </span>
@@ -792,13 +792,13 @@ export default function OpsConsoleSection() {
                     value={awbValue} 
                     onChange={e => setAwbValue(e.target.value)} 
                     placeholder="e.g. UX12345678" 
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-semibold" 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] focus:border-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all font-semibold" 
                   />
                 </div>
               </div>
               <div className="flex justify-end gap-3 mt-8">
                 <button type="button" onClick={() => setAwbModal(null)} className="px-5 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-colors">Cancel</button>
-                <button type="submit" disabled={submitting} className="px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl font-bold disabled:opacity-50 transition-colors shadow-sm">
+                <button type="submit" disabled={submitting} className="px-5 py-2.5 bg-[#2C6E35] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-xl font-bold disabled:opacity-50 transition-colors shadow-sm">
                   {submitting ? <Loader2 size={18} className="animate-spin" /> : 'Save Master AWB'}
                 </button>
               </div>
@@ -819,7 +819,7 @@ export default function OpsConsoleSection() {
                   <select 
                     value={eventStatus} 
                     onChange={e => setEventStatus(e.target.value)} 
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-semibold bg-white"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] focus:border-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all font-semibold bg-white"
                   >
                     <option value="pending">Pending</option>
                     <option value="booked">Booked</option>
@@ -842,7 +842,7 @@ export default function OpsConsoleSection() {
                     value={eventLocation} 
                     onChange={e => setEventLocation(e.target.value)} 
                     placeholder="e.g. Dubai Hub" 
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold" 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all font-semibold" 
                   />
                 </div>
                 <div>
@@ -851,7 +851,7 @@ export default function OpsConsoleSection() {
                     value={eventDesc} 
                     onChange={e => setEventDesc(e.target.value)} 
                     placeholder="Add details about this event..." 
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-medium resize-none" 
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all font-medium resize-none" 
                     rows={3}
                   />
                 </div>

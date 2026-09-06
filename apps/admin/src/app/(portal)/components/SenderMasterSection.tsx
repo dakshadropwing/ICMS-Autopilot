@@ -178,7 +178,7 @@ export default function SenderMasterSection() {
 
   const renderSortIcon = (key: SortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
-    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-blue-600 font-bold" /> : <ArrowDown size={12} className="text-blue-600 font-bold" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" />;
   };
 
   const validateForm = () => {
@@ -275,7 +275,7 @@ export default function SenderMasterSection() {
               placeholder="Search by name, phone, city..." 
               value={globalSearch}
               onChange={e => setGlobalSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]"
             />
           </div>
         </div>
@@ -324,7 +324,7 @@ export default function SenderMasterSection() {
                 </span>
               )}
             </div>
-            <button onClick={clearAllFilters} className="text-blue-600 hover:underline font-bold text-xs">
+            <button onClick={clearAllFilters} className="text-[var(--brand-dark,#1A4A22)] hover:underline font-bold text-xs">
               Clear All
             </button>
           </div>
@@ -386,7 +386,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter name..." 
                       value={colFilters.name}
                       onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -395,7 +395,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter phone..." 
                       value={colFilters.phone}
                       onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -404,7 +404,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter address..." 
                       value={colFilters.address}
                       onChange={e => setColFilters(f => ({ ...f, address: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -413,7 +413,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter location..." 
                       value={colFilters.location}
                       onChange={e => setColFilters(f => ({ ...f, location: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5">
@@ -422,7 +422,7 @@ export default function SenderMasterSection() {
                       placeholder="Filter user..." 
                       value={colFilters.user}
                       onChange={e => setColFilters(f => ({ ...f, user: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="px-4 py-1.5"></td>
@@ -501,7 +501,7 @@ export default function SenderMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.full_name
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                        : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                     }`}
                   />
                   {formErrors.full_name && (
@@ -526,7 +526,7 @@ export default function SenderMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.phone
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                        : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                     }`}
                   />
                   {formErrors.phone && (
@@ -552,7 +552,7 @@ export default function SenderMasterSection() {
                   className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                     formErrors.address_line1
                       ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                      : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                      : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                   }`}
                 />
                 {formErrors.address_line1 && (
@@ -578,7 +578,7 @@ export default function SenderMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.country
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                        : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                     }`}
                   />
                   {formErrors.country && (
@@ -601,11 +601,11 @@ export default function SenderMasterSection() {
                       className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                         formErrors.postal_code
                           ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                          : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                          : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                       }`}
                     />
                     {pincodeLoading && (
-                      <Loader2 size={14} className="animate-spin text-blue-600 absolute right-3 top-3" />
+                      <Loader2 size={14} className="animate-spin text-[var(--brand-dark,#1A4A22)] absolute right-3 top-3" />
                     )}
                     {pincodeResolved && (
                       <CheckCircle2 size={14} className="text-green-600 absolute right-3 top-3" />
@@ -639,7 +639,7 @@ export default function SenderMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.city
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                        : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                     }`}
                   />
                   {formErrors.city && (
@@ -664,7 +664,7 @@ export default function SenderMasterSection() {
                     className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
                       formErrors.state
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                        : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                     }`}
                   />
                   {formErrors.state && (
@@ -687,7 +687,7 @@ export default function SenderMasterSection() {
                 <button
                   type="submit"
                   disabled={adding}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
                 >
                   {adding ? <Loader2 size={16} className="animate-spin" /> : null}
                   <span>{adding ? 'Saving...' : 'Save Sender'}</span>

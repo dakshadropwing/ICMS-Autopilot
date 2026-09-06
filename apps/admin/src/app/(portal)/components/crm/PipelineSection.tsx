@@ -84,7 +84,7 @@ export default function PipelineSection() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <RefreshCw className="animate-spin text-[#1d4ed8]" size={32} />
+        <RefreshCw className="animate-spin text-[#1A4A22]" size={32} />
         <span className="ml-3 text-gray-600 font-medium">Loading Kanban Pipeline...</span>
       </div>
     );
@@ -138,7 +138,7 @@ export default function PipelineSection() {
               <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-200/60">
                 <div>
                   <h3 className="text-xs font-bold text-[#171A17] uppercase tracking-wider">{stageName}</h3>
-                  <span className="text-[11px] font-bold text-[#1d4ed8]">₹{col.total_value.toLocaleString()}</span>
+                  <span className="text-[11px] font-bold text-[#1A4A22]">₹{col.total_value.toLocaleString()}</span>
                 </div>
                 <span className="w-6 h-6 rounded-full bg-white text-gray-700 flex items-center justify-center text-xs font-bold shadow-xs border border-gray-200">
                   {col.count}
@@ -156,7 +156,7 @@ export default function PipelineSection() {
                       <div className="flex justify-between items-start">
                         <div className="font-bold text-sm text-[#171A17] line-clamp-1">{lead.full_name}</div>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'
+                          lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
                         }`}>
                           {lead.lead_score} pts
                         </span>
@@ -187,7 +187,7 @@ export default function PipelineSection() {
                         <button
                           disabled={stageName === STAGES[STAGES.length - 1]}
                           onClick={() => moveStage(lead.id, stageName, 'next')}
-                          className="p-1 rounded-lg text-gray-400 hover:text-[#1d4ed8] hover:bg-[#1d4ed8]/10 disabled:opacity-20"
+                          className="p-1 rounded-lg text-gray-400 hover:text-[#1A4A22] hover:bg-[#1A4A22]/10 disabled:opacity-20"
                           title="Next stage"
                         >
                           <ChevronRight size={16} />

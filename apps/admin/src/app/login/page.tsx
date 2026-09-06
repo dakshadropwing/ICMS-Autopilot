@@ -150,7 +150,7 @@ export default function AdminLoginPage() {
       }} className="login-left-panel">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '3.5rem' }}>
-            <div style={{ width: 32, height: 32, background: '#1d4ed8', borderRadius: '0px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 32, height: 32, background: '#1A4A22', borderRadius: '0px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
@@ -172,7 +172,7 @@ export default function AdminLoginPage() {
         <div style={{ borderTop: '1px solid #1f2937', paddingTop: '1.5rem' }}>
           {['Shipment lifecycle management', 'Multi-carrier allocation', 'CRM & sales pipeline', 'Financial reconciliation'].map(f => (
             <div key={f} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <div style={{ width: 4, height: 4, background: '#1d4ed8', borderRadius: '0px', flexShrink: 0 }} />
+              <div style={{ width: 4, height: 4, background: '#1A4A22', borderRadius: '0px', flexShrink: 0 }} />
               <span style={{ color: '#6b7280', fontSize: '0.8125rem' }}>{f}</span>
             </div>
           ))}
@@ -218,7 +218,7 @@ export default function AdminLoginPage() {
                     onChange={e => setForm({ ...form, email: e.target.value })}
                     placeholder="admin@company.com"
                     style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
@@ -232,7 +232,7 @@ export default function AdminLoginPage() {
                       onChange={e => setForm({ ...form, password: e.target.value })}
                       placeholder="Enter password"
                       style={{ ...inputStyle, paddingRight: '2.5rem' }}
-                      onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                      onFocus={e => (e.target.style.borderColor = '#1A4A22')}
                       onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                     />
                     <button type="button" onClick={() => setShowPw(v => !v)} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
@@ -251,7 +251,7 @@ export default function AdminLoginPage() {
                   <button
                     type="button"
                     onClick={() => { setStep('forgot'); setFpEmail(form.email); setFpError(''); setFpMessage(''); }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', color: '#1d4ed8', fontWeight: 500 }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', color: '#1A4A22', fontWeight: 500 }}
                   >
                     Forgot password?
                   </button>
@@ -259,9 +259,9 @@ export default function AdminLoginPage() {
 
                 <button
                   type="submit" disabled={loading}
-                  style={{ width: '100%', background: loading ? '#93c5fd' : '#1d4ed8', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                  onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#1e40af'; }}
-                  onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#1d4ed8'; }}
+                  style={{ width: '100%', background: loading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#14501C'; }}
+                  onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#1A4A22'; }}
                 >
                   {loading
                     ? 'Signing in...'
@@ -306,13 +306,13 @@ export default function AdminLoginPage() {
                     onChange={e => setFpEmail(e.target.value)}
                     placeholder="admin@company.com"
                     style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
                 <button
                   type="submit" disabled={fpLoading}
-                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1d4ed8', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
                 >
                   {fpLoading
                     ? 'Sending...'
@@ -323,7 +323,7 @@ export default function AdminLoginPage() {
 
               <div style={{ marginTop: '1rem', textAlign: 'center', fontSize: '0.8125rem', color: '#6b7280' }}>
                 Already have a code?{' '}
-                <button onClick={() => setStep('reset')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1d4ed8', fontWeight: 500, fontSize: '0.8125rem' }}>
+                <button onClick={() => setStep('reset')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1A4A22', fontWeight: 500, fontSize: '0.8125rem' }}>
                   Enter it here
                 </button>
               </div>
@@ -358,7 +358,7 @@ export default function AdminLoginPage() {
                     value={fpEmail}
                     onChange={e => setFpEmail(e.target.value)}
                     style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
@@ -372,7 +372,7 @@ export default function AdminLoginPage() {
                     placeholder="e.g. A3F9C1E08B2D"
                     maxLength={12}
                     style={{ ...inputStyle, fontFamily: 'monospace', letterSpacing: '0.15em', textTransform: 'uppercase' }}
-                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                   <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '0.25rem' }}>Check your email for the 12-character code.</div>
@@ -387,7 +387,7 @@ export default function AdminLoginPage() {
                       onChange={e => setFpPw(e.target.value)}
                       placeholder="Min. 8 characters"
                       style={{ ...inputStyle, paddingRight: '2.5rem' }}
-                      onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                      onFocus={e => (e.target.style.borderColor = '#1A4A22')}
                       onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                     />
                     <button type="button" onClick={() => setFpShowPw(v => !v)} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 0, display: 'flex', alignItems: 'center' }}>
@@ -409,14 +409,14 @@ export default function AdminLoginPage() {
                     onChange={e => setFpPwConfirm(e.target.value)}
                     placeholder="Repeat password"
                     style={inputStyle}
-                    onFocus={e => (e.target.style.borderColor = '#1d4ed8')}
+                    onFocus={e => (e.target.style.borderColor = '#1A4A22')}
                     onBlur={e => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
 
                 <button
                   type="submit" disabled={fpLoading}
-                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1d4ed8', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
                 >
                   {fpLoading
                     ? 'Updating...'

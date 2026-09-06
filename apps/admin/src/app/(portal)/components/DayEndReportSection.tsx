@@ -97,7 +97,7 @@ export default function DayEndReportSection() {
         {/* Card Header */}
         <div className="p-8 pb-6 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-md">
+            <div className="w-12 h-12 bg-[var(--brand-primary,#2C6E35)] rounded-xl flex items-center justify-center text-white shadow-md">
               <Package size={24} />
             </div>
             <div>
@@ -112,12 +112,12 @@ export default function DayEndReportSection() {
         </div>
 
         {/* Separator */}
-        <div className="h-0.5 w-full bg-blue-600"></div>
+        <div className="h-0.5 w-full bg-[var(--brand-primary,#2C6E35)]"></div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-6 bg-gray-50/50">
           <div className="stat-card stat-card--indigo flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-indigo-100/80 text-indigo-700 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
               <Package size={22} strokeWidth={2.5} />
             </div>
             <div>
@@ -127,7 +127,7 @@ export default function DayEndReportSection() {
           </div>
 
           <div className="stat-card stat-card--sky flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
               <Truck size={22} strokeWidth={2.5} />
             </div>
             <div>
@@ -137,7 +137,7 @@ export default function DayEndReportSection() {
           </div>
 
           <div className="stat-card stat-card--sky flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-sky-100/80 text-sky-700 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
               <TrendingUp size={22} strokeWidth={2.5} />
             </div>
             <div>
@@ -157,7 +157,7 @@ export default function DayEndReportSection() {
           </div>
 
           <div className="stat-card stat-card--amber flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-amber-100/80 text-amber-700 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
               <Clock size={22} strokeWidth={2.5} />
             </div>
             <div>
@@ -180,7 +180,7 @@ export default function DayEndReportSection() {
         {/* Cash reconciliation (spec 7.3: cash must be reconciled daily) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-6 pt-0 bg-gray-50/50 border-b border-gray-100">
           <div className="stat-card stat-card--amber flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-orange-100/80 text-orange-700 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
               <AlertTriangle size={22} strokeWidth={2.5} />
             </div>
             <div>
@@ -217,42 +217,42 @@ export default function DayEndReportSection() {
         </div>
 
         {/* Financial P&L & Revenue Banner */}
-        <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 px-8 py-6 border-b border-gray-100">
+        <div className="bg-gradient-to-r from-[var(--brand-primary,#2C6E35)] via-[var(--brand-primary,#2C6E35)] to-emerald-50 px-8 py-6 border-b border-gray-100">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <span className="text-xs font-bold text-blue-600 uppercase tracking-widest block">Executive Financial P&L</span>
+              <span className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] uppercase tracking-widest block">Executive Financial P&L</span>
               <span className="text-lg font-black text-gray-900">Day-End Financial Audit for {displayDate}</span>
             </div>
             <div className="text-right">
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">Gross Booked Revenue</span>
-              <span className="text-2xl font-black text-[#2563EB]">
+              <span className="text-2xl font-black text-[#2C6E35]">
                 ₹{report.total_revenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-blue-100/80 text-xs">
-            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-[var(--brand-tint-border,#C6E6C9)]/80 text-xs">
+            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
               <span className="text-gray-500 block font-medium">Net Revenue (excl. GST)</span>
               <span className="text-sm font-extrabold text-gray-900">₹{(report.net_revenue ?? (report.total_revenue / 1.18)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
             </div>
-            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
               <span className="text-gray-500 block font-medium">GST Collected (18%)</span>
               <span className="text-sm font-extrabold text-gray-900">₹{(report.gst_collected ?? (report.total_revenue - report.total_revenue / 1.18)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
             </div>
-            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
               <span className="text-gray-500 block font-medium">Linehaul Carrier Cost</span>
               <span className="text-sm font-extrabold text-gray-900">₹{(report.carrier_costs ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
             </div>
-            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
               <span className="text-gray-500 block font-medium">Gross Profit & Margin</span>
               <span className="text-sm font-black text-emerald-700">
                 ₹{(report.gross_profit ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({report.gross_margin_percentage ?? 0}%)
               </span>
             </div>
-            <div className="bg-white/80 p-3 rounded-xl border border-blue-100">
+            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
               <span className="text-gray-500 block font-medium">Staff Incentives Accrued</span>
-              <span className="text-sm font-black text-indigo-700">₹{(report.staff_incentives ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+              <span className="text-sm font-black text-[var(--brand-dark,#1A4A22)]">₹{(report.staff_incentives ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
             </div>
           </div>
         </div>

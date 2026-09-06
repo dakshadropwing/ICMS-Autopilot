@@ -204,12 +204,12 @@ export default function LaneRatesPage() {
         <div className="relative flex-1 min-w-[200px]">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input type="text" placeholder="Search lanes..." value={search} onChange={e => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all" />
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all" />
         </div>
         <button onClick={loadLanes} disabled={loading} className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer">
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
-        <button onClick={() => setShowAddLane(true)} className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 cursor-pointer shadow-sm shadow-indigo-200">
+        <button onClick={() => setShowAddLane(true)} className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] cursor-pointer shadow-sm shadow-indigo-200">
           <Plus size={14} /> Add Lane
         </button>
       </div>
@@ -224,7 +224,7 @@ export default function LaneRatesPage() {
 
       {/* Add Lane Form */}
       {showAddLane && (
-        <div className="bg-white rounded-2xl border-2 border-indigo-200 shadow-lg p-5">
+        <div className="bg-white rounded-2xl border-2 border-[var(--brand-tint-border,#C6E6C9)] shadow-lg p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-slate-900">New Destination Lane</h3>
             <button onClick={() => setShowAddLane(false)} className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"><X size={14} /></button>
@@ -244,12 +244,12 @@ export default function LaneRatesPage() {
                   value={(newLane as any)[f.key]}
                   onChange={e => setNewLane(p => ({ ...p, [f.key]: e.target.value }))}
                   placeholder={f.placeholder}
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none uppercase"
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none uppercase"
                 />
               </label>
             ))}
             <div className="flex items-end gap-2 col-span-2 sm:col-span-1">
-              <button type="submit" disabled={savingLane} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 disabled:opacity-50 cursor-pointer shadow-sm">
+              <button type="submit" disabled={savingLane} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 cursor-pointer shadow-sm">
                 {savingLane ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                 {savingLane ? 'Creating…' : 'Create Lane'}
               </button>
@@ -261,7 +261,7 @@ export default function LaneRatesPage() {
 
       {/* Lanes List */}
       {loading ? (
-        <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-indigo-500" /></div>
+        <div className="flex items-center justify-center py-20"><Loader2 size={24} className="animate-spin text-[var(--brand-dark,#1A4A22)]" /></div>
       ) : (
         <div className="space-y-2">
           {filtered.length === 0 && (
@@ -279,7 +279,7 @@ export default function LaneRatesPage() {
               >
                 <div className="flex items-center gap-2 flex-1 min-w-0">
                   {expandedLane === lane.code ? <ChevronDown size={15} className="text-slate-400 flex-shrink-0" /> : <ChevronRight size={15} className="text-slate-400 flex-shrink-0" />}
-                  <span className="font-mono font-bold text-indigo-700 text-sm bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">{lane.code}</span>
+                  <span className="font-mono font-bold text-[var(--brand-dark,#1A4A22)] text-sm bg-[var(--brand-light,#EAF5EB)] px-2 py-0.5 rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">{lane.code}</span>
                   <span className="font-semibold text-slate-900 text-sm truncate">{lane.name}</span>
                   {lane.carrier && <span className="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">{lane.carrier}</span>}
                   {lane.transit_days && <span className="text-xs text-slate-400">{lane.transit_days}</span>}
@@ -308,7 +308,7 @@ export default function LaneRatesPage() {
                         onClick={() => setLaneTab(p => ({ ...p, [lane.code]: tab }))}
                         className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
                           (laneTab[lane.code] || 'countries') === tab
-                            ? 'bg-indigo-600 text-white shadow-sm'
+                            ? 'bg-[var(--brand-primary,#2C6E35)] text-white shadow-sm'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
                       >
@@ -343,16 +343,16 @@ export default function LaneRatesPage() {
                             value={newCountry}
                             onChange={e => setNewCountry(e.target.value)}
                             placeholder="Enter country name..."
-                            className="flex-1 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                            className="flex-1 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none"
                             autoFocus
                           />
-                          <button type="submit" disabled={savingCountry} className="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 rounded-lg disabled:opacity-50 cursor-pointer">
+                          <button type="submit" disabled={savingCountry} className="px-3 py-1.5 text-xs font-semibold text-white bg-[var(--brand-primary,#2C6E35)] rounded-lg disabled:opacity-50 cursor-pointer">
                             {savingCountry ? '…' : 'Add'}
                           </button>
                           <button type="button" onClick={() => setAddCountryLane(null)} className="px-2 py-1.5 text-xs text-slate-500 bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
                         </form>
                       ) : (
-                        <button onClick={() => setAddCountryLane(lane.code)} className="flex items-center gap-1 text-xs text-indigo-600 font-semibold hover:text-indigo-800 cursor-pointer">
+                        <button onClick={() => setAddCountryLane(lane.code)} className="flex items-center gap-1 text-xs text-[var(--brand-dark,#1A4A22)] font-semibold hover:text-[var(--brand-dark,#1A4A22)] cursor-pointer">
                           <Plus size={12} /> Add country
                         </button>
                       )}
@@ -397,14 +397,14 @@ export default function LaneRatesPage() {
                       )}
                       {addSlabLane === lane.code ? (
                         <form onSubmit={handleAddSlab} className="flex items-center gap-2 flex-wrap">
-                          <input type="text" value={newSlab.zone} onChange={e => setNewSlab(p => ({ ...p, zone: e.target.value }))} placeholder="Zone (DEFAULT)" className="w-28 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" />
-                          <input type="number" step="0.1" required value={newSlab.upto_weight_kg} onChange={e => setNewSlab(p => ({ ...p, upto_weight_kg: e.target.value }))} placeholder="Up to kg" className="w-24 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" />
-                          <input type="number" step="0.01" required value={newSlab.rate_per_kg} onChange={e => setNewSlab(p => ({ ...p, rate_per_kg: e.target.value }))} placeholder="₹/kg" className="w-24 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500" />
-                          <button type="submit" disabled={savingSlab} className="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 rounded-lg disabled:opacity-50 cursor-pointer">{savingSlab ? '…' : 'Add'}</button>
+                          <input type="text" value={newSlab.zone} onChange={e => setNewSlab(p => ({ ...p, zone: e.target.value }))} placeholder="Zone (DEFAULT)" className="w-28 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]" />
+                          <input type="number" step="0.1" required value={newSlab.upto_weight_kg} onChange={e => setNewSlab(p => ({ ...p, upto_weight_kg: e.target.value }))} placeholder="Up to kg" className="w-24 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]" />
+                          <input type="number" step="0.01" required value={newSlab.rate_per_kg} onChange={e => setNewSlab(p => ({ ...p, rate_per_kg: e.target.value }))} placeholder="₹/kg" className="w-24 px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]" />
+                          <button type="submit" disabled={savingSlab} className="px-3 py-1.5 text-xs font-semibold text-white bg-[var(--brand-primary,#2C6E35)] rounded-lg disabled:opacity-50 cursor-pointer">{savingSlab ? '…' : 'Add'}</button>
                           <button type="button" onClick={() => setAddSlabLane(null)} className="px-2 py-1.5 text-xs text-slate-500 bg-slate-100 rounded-lg cursor-pointer">Cancel</button>
                         </form>
                       ) : (
-                        <button onClick={() => setAddSlabLane(lane.code)} className="flex items-center gap-1 text-xs text-indigo-600 font-semibold hover:text-indigo-800 cursor-pointer">
+                        <button onClick={() => setAddSlabLane(lane.code)} className="flex items-center gap-1 text-xs text-[var(--brand-dark,#1A4A22)] font-semibold hover:text-[var(--brand-dark,#1A4A22)] cursor-pointer">
                           <Plus size={12} /> Add rate slab
                         </button>
                       )}

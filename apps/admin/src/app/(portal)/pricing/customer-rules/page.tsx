@@ -220,13 +220,13 @@ export default function CustomerRulesPage() {
             placeholder="Search by customer, vendor, zone..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
           />
         </div>
         <button onClick={loadRules} disabled={loading} className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer">
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
-        <button onClick={openAdd} className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 cursor-pointer shadow-sm shadow-indigo-200">
+        <button onClick={openAdd} className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] cursor-pointer shadow-sm shadow-indigo-200">
           <Plus size={14} /> Add Rule
         </button>
       </div>
@@ -241,7 +241,7 @@ export default function CustomerRulesPage() {
 
       {/* Form */}
       {showForm && (
-        <div className="bg-white rounded-2xl border-2 border-indigo-200 shadow-lg p-5">
+        <div className="bg-white rounded-2xl border-2 border-[var(--brand-tint-border,#C6E6C9)] shadow-lg p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-slate-900">{editRule ? 'Edit Pricing Rule' : 'Add Customer Pricing Rule'}</h3>
             <button onClick={() => setShowForm(false)} className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"><X size={14} className="text-slate-500" /></button>
@@ -256,7 +256,7 @@ export default function CustomerRulesPage() {
                   value={customerSearch}
                   onChange={e => handleCustomerSearch(e.target.value)}
                   placeholder="Type name or email to search..."
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
                   required={!form.customer_id}
                 />
                 {customerLoading && <Loader2 size={12} className="absolute right-3 top-9 animate-spin text-slate-400" />}
@@ -297,30 +297,30 @@ export default function CustomerRulesPage() {
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-slate-700">Vendor Code</span>
               <input type="text" placeholder="e.g. DHL (leave blank = all)" value={form.partner_code} onChange={e => setForm(p => ({ ...p, partner_code: e.target.value }))}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all uppercase"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all uppercase"
               />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-slate-700">Zone</span>
               <input type="text" placeholder="e.g. A, Zone 2 (leave blank = all)" value={form.zone} onChange={e => setForm(p => ({ ...p, zone: e.target.value }))}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
               />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-slate-700">Margin Override %</span>
               <input type="number" step="0.1" placeholder="e.g. 10 (leave blank = use global)" value={form.margin_override_percentage} onChange={e => setForm(p => ({ ...p, margin_override_percentage: e.target.value }))}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
               />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-slate-700">Discount %</span>
               <input type="number" step="0.1" min="0" max="100" placeholder="e.g. 5 (leave blank = no discount)" value={form.discount_percentage} onChange={e => setForm(p => ({ ...p, discount_percentage: e.target.value }))}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
               />
             </label>
             <div className="flex items-end gap-2">
               <button type="submit" disabled={submitting || (!editRule && !form.customer_id)}
-                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 disabled:opacity-50 cursor-pointer shadow-sm">
+                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 cursor-pointer shadow-sm">
                 {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                 {submitting ? 'Saving…' : 'Save Rule'}
               </button>
@@ -336,7 +336,7 @@ export default function CustomerRulesPage() {
           <span className="text-sm font-bold text-slate-900">{filtered.length} rule{filtered.length !== 1 ? 's' : ''}</span>
         </div>
         {loading ? (
-          <div className="flex items-center justify-center py-16"><Loader2 size={22} className="animate-spin text-indigo-500" /></div>
+          <div className="flex items-center justify-center py-16"><Loader2 size={22} className="animate-spin text-[var(--brand-dark,#1A4A22)]" /></div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center">
             <Users size={32} className="mx-auto text-slate-300 mb-3" />
@@ -360,14 +360,14 @@ export default function CustomerRulesPage() {
                     </td>
                     <td className="px-4 py-3">
                       {r.partner_code
-                        ? <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-mono text-xs font-bold">{r.partner_code}</span>
+                        ? <span className="px-2 py-0.5 rounded-md bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-mono text-xs font-bold">{r.partner_code}</span>
                         : <span className="text-slate-400 text-xs italic">All</span>
                       }
                     </td>
                     <td className="px-4 py-3 text-slate-600 text-xs">{r.zone || <span className="text-slate-400 italic">All</span>}</td>
                     <td className="px-4 py-3">
                       {r.margin_override_percentage != null
-                        ? <span className="font-mono font-bold text-violet-700">{r.margin_override_percentage}%</span>
+                        ? <span className="font-mono font-bold text-[var(--brand-dark,#1A4A22)]">{r.margin_override_percentage}%</span>
                         : <span className="text-slate-400 text-xs">—</span>
                       }
                     </td>
@@ -379,7 +379,7 @@ export default function CustomerRulesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => openEdit(r)} className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer" title="Edit">
+                        <button onClick={() => openEdit(r)} className="p-1.5 rounded-lg text-slate-500 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-[var(--brand-light,#EAF5EB)] cursor-pointer" title="Edit">
                           <Edit2 size={13} />
                         </button>
                         <button onClick={() => { setDeleteTarget(r); setEditCustomerId(r.customer_id); }} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" title="Delete">

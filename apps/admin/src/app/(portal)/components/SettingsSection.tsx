@@ -50,7 +50,7 @@ const TABS = [
 ];
 
 const inputCls =
-  'w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow';
+  'w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] focus:border-[var(--brand-tint-border,#C6E6C9)] outline-none transition-shadow';
 
 export default function SettingsSection() {
   const { user, refreshUser } = useAuth();
@@ -156,7 +156,7 @@ export default function SettingsSection() {
             onClick={() => setActiveTab(t.id)}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
               activeTab === t.id
-                ? 'bg-blue-50 text-blue-700'
+                ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
                 : 'text-gray-600 hover:bg-gray-50'
             }`}
           >
@@ -207,7 +207,7 @@ export default function SettingsSection() {
               </div>
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Role</label>
-                <div className="px-4 py-3 bg-blue-50 text-blue-700 rounded-xl font-bold capitalize inline-block">
+                <div className="px-4 py-3 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-xl font-bold capitalize inline-block">
                   {(user?.role || 'Admin').replace(/_/g, ' ')}
                 </div>
               </div>
@@ -215,7 +215,7 @@ export default function SettingsSection() {
                 <button
                   type="submit"
                   disabled={profileBusy}
-                  className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
+                  className="flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
                 >
                   {profileBusy ? (
                     <Loader2 size={18} className="animate-spin" />
@@ -282,7 +282,7 @@ export default function SettingsSection() {
                 <button
                   type="submit"
                   disabled={passwordBusy}
-                  className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
+                  className="flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
                 >
                   {passwordBusy ? (
                     <Loader2 size={18} className="animate-spin" />
@@ -317,7 +317,7 @@ export default function SettingsSection() {
                     checked={trackingAlerts}
                     onChange={(e) => setTrackingAlerts(e.target.checked)}
                   />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
                 </label>
               </div>
               <p className="text-xs text-gray-500 font-medium bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
@@ -330,7 +330,7 @@ export default function SettingsSection() {
               <button
                 onClick={handlePrefsSave}
                 disabled={prefsBusy}
-                className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
+                className="flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
               >
                 {prefsBusy ? (
                   <Loader2 size={18} className="animate-spin" />
@@ -348,11 +348,11 @@ export default function SettingsSection() {
             <h3 className="text-xl font-bold text-gray-900 mb-6 border-b pb-4">
               API Configuration
             </h3>
-            <div className="flex items-start gap-3 px-5 py-4 bg-amber-50 border border-amber-200 rounded-xl">
-              <AlertCircle size={18} className="text-amber-600 mt-0.5 flex-shrink-0" />
+            <div className="flex items-start gap-3 px-5 py-4 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl">
+              <AlertCircle size={18} className="text-[var(--brand-dark,#1A4A22)] mt-0.5 flex-shrink-0" />
               <div className="text-sm">
-                <div className="font-bold text-amber-900">Not available yet</div>
-                <p className="text-amber-800 mt-1 font-medium">
+                <div className="font-bold text-[var(--brand-dark,#1A4A22)]">Not available yet</div>
+                <p className="text-[var(--brand-dark,#1A4A22)] mt-1 font-medium">
                   UniEx does not issue API keys. This screen previously displayed a
                   placeholder key that was never real and could not be used or
                   revoked; it has been removed rather than left to mislead. Staff

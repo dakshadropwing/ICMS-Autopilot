@@ -139,17 +139,17 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
       case 'in_transit':
       case 'dispatched':
       case 'manifested':
-        return 'bg-blue-100 text-blue-800 border-blue-300';
+        return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]';
       case 'picked_up':
       case 'received_hub':
       case 'weight_verified':
-        return 'bg-teal-100 text-teal-800 border-teal-300';
+        return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]';
       case 'pickup_assigned':
       case 'assigned':
-        return 'bg-purple-100 text-purple-800 border-purple-300';
+        return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]';
       case 'booked':
       case 'pending':
-        return 'bg-amber-100 text-amber-800 border-amber-300';
+        return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]';
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
@@ -178,7 +178,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
               </span>
               {shipment.payment_status && (
                 <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider ${
-                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-amber-950 text-amber-300 border border-amber-700'
+                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--brand-primary,#2C6E35)] text-emerald-300 border border-[var(--brand-tint-border,#C6E6C9)]'
                 }`}>
                   Payment: {shipment.payment_status}
                 </span>
@@ -201,7 +201,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
           <div className="flex items-center gap-2">
             <button
               onClick={() => window.open(`/shipments/${shipment.id}/aero-bill`, '_blank')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 hover:text-white text-xs font-bold transition-all border border-indigo-400/30 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary,#2C6E35)]/20 hover:bg-[var(--brand-primary,#2C6E35)]/30 text-emerald-300 hover:text-white text-xs font-bold transition-all border border-[var(--brand-tint-border,#C6E6C9)]/30 cursor-pointer"
               title="Generate Aero Bill (opens in new tab)"
             >
               <FileArchive size={14} />
@@ -257,7 +257,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
             <div className="space-y-6 animate-in fade-in duration-200">
               
               {/* Route Banner */}
-              <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="bg-gradient-to-r from-emerald-50 via-[var(--brand-primary,#2C6E35)] to-emerald-50 border border-emerald-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-widest block">Air Cargo Lane</span>
                   <div className="flex items-center gap-2.5 mt-0.5">
@@ -339,7 +339,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
                     {shipment.assigned_rider_id && (
                       <div className="flex items-center justify-between pt-1 border-t border-gray-200">
                         <span className="text-gray-500 font-medium">Assigned Executive:</span>
-                        <span className="font-bold text-purple-700">Rider #{shipment.assigned_rider_id} {shipment.assigned_rider_name ? `(${shipment.assigned_rider_name})` : ''}</span>
+                        <span className="font-bold text-[var(--brand-dark,#1A4A22)]">Rider #{shipment.assigned_rider_id} {shipment.assigned_rider_name ? `(${shipment.assigned_rider_name})` : ''}</span>
                       </div>
                     )}
                   </div>
@@ -454,7 +454,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
                 </div>
                 <div className="bg-white border-2 border-gray-100 rounded-2xl p-5 shadow-xs">
                   <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Verified Scale Weight</span>
-                  <p className="text-2xl font-black text-purple-900 mt-1">{shipment.verified_scale_weight != null ? `${shipment.verified_scale_weight} KG` : 'Pending Scale'}</p>
+                  <p className="text-2xl font-black text-[var(--brand-dark,#1A4A22)] mt-1">{shipment.verified_scale_weight != null ? `${shipment.verified_scale_weight} KG` : 'Pending Scale'}</p>
                 </div>
               </div>
 
@@ -491,7 +491,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
                 {shipment.special_instructions && (
                   <div className="pt-1">
                     <span className="text-gray-400 font-medium block text-xs">Special Instructions</span>
-                    <p className="text-xs font-semibold text-gray-700 bg-amber-50 p-3 rounded-xl border border-amber-200 mt-1">
+                    <p className="text-xs font-semibold text-gray-700 bg-[var(--brand-light,#EAF5EB)] p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)] mt-1">
                       {shipment.special_instructions}
                     </p>
                   </div>
@@ -548,7 +548,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
                     )}
 
                     {shipment.remote_area_surcharge != null && shipment.remote_area_surcharge > 0 && (
-                      <div className="flex justify-between text-amber-800 font-semibold">
+                      <div className="flex justify-between text-[var(--brand-dark,#1A4A22)] font-semibold">
                         <span>Remote Area Surcharge</span>
                         <span>+₹{shipment.remote_area_surcharge.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                       </div>
@@ -569,7 +569,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
                     )}
 
                     {shipment.wallet_amount_used != null && shipment.wallet_amount_used > 0 && (
-                      <div className="flex justify-between text-indigo-700 font-bold bg-indigo-50 px-2 py-1 rounded-lg">
+                      <div className="flex justify-between text-[var(--brand-dark,#1A4A22)] font-bold bg-[var(--brand-light,#EAF5EB)] px-2 py-1 rounded-lg">
                         <span>UniEx Wallet Credits</span>
                         <span>-₹{shipment.wallet_amount_used.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                       </div>
@@ -596,7 +596,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
                     <div>
                       <span className="text-gray-400 font-medium block">Payment Status</span>
                       <span className={`inline-block mt-0.5 px-2.5 py-0.5 rounded-full font-black text-[10px] uppercase ${
-                        shipment.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                        shipment.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
                       }`}>
                         {shipment.payment_status || 'PENDING'}
                       </span>

@@ -77,7 +77,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
         {/* Header */}
         <div className="flex items-start justify-between border-b border-gray-100 pb-5">
           <div className="flex items-center space-x-4">
-            <div className="w-14 h-14 rounded-lg bg-gradient-to-br from-[#171A17] to-[#1d4ed8] text-white flex items-center justify-center font-black text-xl shadow-md">
+            <div className="w-14 h-14 rounded-lg bg-gradient-to-br from-[#171A17] to-[#1A4A22] text-white flex items-center justify-center font-black text-xl shadow-md">
               {data?.customer.full_name?.charAt(0) || 'C'}
             </div>
             <div>
@@ -105,7 +105,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
 
         {loading ? (
           <div className="py-20 text-center">
-            <RefreshCw className="animate-spin mx-auto text-[#1d4ed8]" size={28} />
+            <RefreshCw className="animate-spin mx-auto text-[#1A4A22]" size={28} />
             <p className="text-xs text-gray-500 mt-2 font-semibold">Aggregating Customer 360 records...</p>
           </div>
         ) : data ? (
@@ -122,11 +122,11 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400">Lifetime Revenue</span>
-                <div className="text-xl font-black text-[#1d4ed8] mt-0.5">₹{data.payments_summary.total_spent_inr.toLocaleString()}</div>
+                <div className="text-xl font-black text-[#1A4A22] mt-0.5">₹{data.payments_summary.total_spent_inr.toLocaleString()}</div>
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400">Open Tickets</span>
-                <div className="text-xl font-black text-blue-600 mt-0.5">
+                <div className="text-xl font-black text-[var(--brand-dark,#1A4A22)] mt-0.5">
                   {data.support_tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed').length}
                 </div>
               </div>
@@ -149,7 +149,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                     activeTab === tab.id
-                      ? 'bg-[#1d4ed8] text-white shadow-xs'
+                      ? 'bg-[#1A4A22] text-white shadow-xs'
                       : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
                   }`}
                 >
@@ -189,7 +189,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                         <div className="text-gray-500 mt-0.5">Receiver: {s.receiver_name} · Destination: {s.receiver_country}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-sm text-[#1d4ed8]">₹{s.total_price?.toLocaleString()}</div>
+                        <div className="font-bold text-sm text-[#1A4A22]">₹{s.total_price?.toLocaleString()}</div>
                         <span className="px-2 py-0.5 bg-white rounded font-bold text-[10px] uppercase border border-gray-200 mt-1 inline-block">
                           {s.status}
                         </span>
@@ -212,8 +212,8 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                         <div className="text-gray-500 mt-0.5">Destination: {q.destination_country}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-sm text-[#1d4ed8]">₹{q.final_total?.toLocaleString()}</div>
-                        <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-bold text-[10px] uppercase mt-1 inline-block">
+                        <div className="font-bold text-sm text-[#1A4A22]">₹{q.final_total?.toLocaleString()}</div>
+                        <span className="px-2 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded font-bold text-[10px] uppercase mt-1 inline-block">
                           {q.status}
                         </span>
                       </div>
@@ -229,7 +229,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               <div className="space-y-3 relative pl-4 before:absolute before:left-1 before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200">
                 {data.timeline.map((event, idx) => (
                   <div key={idx} className="relative pl-6">
-                    <div className="absolute left-0 top-1 w-2.5 h-2.5 rounded-full bg-[#1d4ed8] border-2 border-white shadow-xs" />
+                    <div className="absolute left-0 top-1 w-2.5 h-2.5 rounded-full bg-[#1A4A22] border-2 border-white shadow-xs" />
                     <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 text-xs">
                       <div className="flex justify-between items-center text-gray-400 mb-0.5">
                         <span className="font-bold text-gray-700">{event.title}</span>
@@ -254,7 +254,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                         <span className="text-gray-500 ml-2">{rule.zone ? `Zone: ${rule.zone}` : 'All Zones'}</span>
                       </div>
                       <div className="flex items-center space-x-4">
-                        {rule.margin_override_percentage !== null && <span className="font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">Margin: {rule.margin_override_percentage}%</span>}
+                        {rule.margin_override_percentage !== null && <span className="font-semibold text-[var(--brand-dark,#1A4A22)] bg-[var(--brand-light,#EAF5EB)] px-2 py-0.5 rounded">Margin: {rule.margin_override_percentage}%</span>}
                         {rule.discount_percentage !== null && <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Discount: {rule.discount_percentage}%</span>}
                         <button onClick={async () => {
                           await pricingAdminApi.deleteCustomerPricingRule(customerId, rule.id);

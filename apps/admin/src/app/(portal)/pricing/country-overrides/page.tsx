@@ -142,7 +142,7 @@ export default function CountryOverridesPage() {
             placeholder="Search country..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
           />
         </div>
         <button
@@ -155,7 +155,7 @@ export default function CountryOverridesPage() {
         </button>
         <button
           onClick={openAdd}
-          className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 transition-all cursor-pointer shadow-sm shadow-indigo-200"
+          className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] transition-all cursor-pointer shadow-sm shadow-indigo-200"
         >
           <Plus size={14} />
           Add Country Override
@@ -174,7 +174,7 @@ export default function CountryOverridesPage() {
 
       {/* Add/Edit Form */}
       {showForm && (
-        <div className="bg-white rounded-2xl border-2 border-indigo-200 shadow-lg p-5">
+        <div className="bg-white rounded-2xl border-2 border-[var(--brand-tint-border,#C6E6C9)] shadow-lg p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-slate-900">
               {editItem ? `Edit: ${editItem.country_name}` : 'Add Country Override'}
@@ -193,7 +193,7 @@ export default function CountryOverridesPage() {
                 onChange={e => setForm(p => ({ ...p, country_name: e.target.value }))}
                 disabled={!!editItem}
                 placeholder="e.g. United Kingdom"
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all disabled:opacity-60"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all disabled:opacity-60"
               />
             </label>
             <label className="flex flex-col gap-1.5">
@@ -205,7 +205,7 @@ export default function CountryOverridesPage() {
                 value={form.per_kg_rate}
                 onChange={e => setForm(p => ({ ...p, per_kg_rate: e.target.value }))}
                 placeholder="e.g. 850"
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
               />
             </label>
             <label className="flex flex-col gap-1.5">
@@ -215,7 +215,7 @@ export default function CountryOverridesPage() {
                 step="0.01"
                 value={form.documents_base_rate}
                 onChange={e => setForm(p => ({ ...p, documents_base_rate: e.target.value }))}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
               />
             </label>
             <label className="flex flex-col gap-1.5">
@@ -225,7 +225,7 @@ export default function CountryOverridesPage() {
                 value={form.estimated_days}
                 onChange={e => setForm(p => ({ ...p, estimated_days: e.target.value }))}
                 placeholder="3-5 Business Days"
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"
               />
             </label>
             <label className="flex items-center gap-3 pt-4 cursor-pointer select-none">
@@ -235,7 +235,7 @@ export default function CountryOverridesPage() {
                 className="cursor-pointer"
               >
                 {form.is_active
-                  ? <ToggleRight size={24} className="text-indigo-600" />
+                  ? <ToggleRight size={24} className="text-[var(--brand-dark,#1A4A22)]" />
                   : <ToggleLeft size={24} className="text-slate-400" />
                 }
               </button>
@@ -245,7 +245,7 @@ export default function CountryOverridesPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 disabled:opacity-50 cursor-pointer shadow-sm"
+                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 cursor-pointer shadow-sm"
               >
                 {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                 {submitting ? 'Saving…' : 'Save Override'}
@@ -277,7 +277,7 @@ export default function CountryOverridesPage() {
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 size={22} className="animate-spin text-indigo-500" />
+            <Loader2 size={22} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center">
@@ -312,7 +312,7 @@ export default function CountryOverridesPage() {
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => openEdit(o)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-[var(--brand-light,#EAF5EB)] transition-colors cursor-pointer"
                           title="Edit"
                         >
                           <Edit2 size={13} />

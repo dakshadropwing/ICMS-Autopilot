@@ -238,9 +238,9 @@ export default function CmsAdminPage() {
           ) : (
             sections.map((sec, idx) => (
               <div key={sec.id} style={{
-                background: activeSection?.id === sec.id ? '#eff6ff' : 'white',
-                border: `1px solid ${activeSection?.id === sec.id ? '#bfdbfe' : 'var(--border-default)'}`,
-                borderLeft: activeSection?.id === sec.id ? '3px solid #1d4ed8' : '1px solid var(--border-default)',
+                background: activeSection?.id === sec.id ? '#EAF5EB' : 'white',
+                border: `1px solid ${activeSection?.id === sec.id ? '#C6E6C9' : 'var(--border-default)'}`,
+                borderLeft: activeSection?.id === sec.id ? '3px solid #1A4A22' : '1px solid var(--border-default)',
                 borderRadius: '2px',
                 padding: '0.625rem 0.75rem',
                 marginBottom: '0.375rem',
@@ -251,7 +251,7 @@ export default function CmsAdminPage() {
                 gap: '0.375rem',
               }} onClick={() => setActiveSection(sec)}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: activeSection?.id === sec.id ? '#1d4ed8' : 'var(--text-primary)', textTransform: 'capitalize' }}>
+                  <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: activeSection?.id === sec.id ? '#1A4A22' : 'var(--text-primary)', textTransform: 'capitalize' }}>
                     {sec.section_type.replace(/_/g, ' ')}
                   </div>
                   <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>Section {idx + 1}</div>

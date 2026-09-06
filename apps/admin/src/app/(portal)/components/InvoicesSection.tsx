@@ -156,7 +156,7 @@ export default function InvoicesSection() {
 
   const renderSortIcon = (key: SortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
-    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-blue-600 font-bold" /> : <ArrowDown size={12} className="text-blue-600 font-bold" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" />;
   };
 
   return (
@@ -252,7 +252,7 @@ export default function InvoicesSection() {
                 </span>
               )}
             </div>
-            <button onClick={clearAllFilters} className="text-blue-600 hover:underline font-bold text-xs">
+            <button onClick={clearAllFilters} className="text-[var(--brand-dark,#1A4A22)] hover:underline font-bold text-xs">
               Clear All
             </button>
           </div>
@@ -308,7 +308,7 @@ export default function InvoicesSection() {
                       placeholder="Filter booking..." 
                       value={colFilters.booking}
                       onChange={e => setColFilters(f => ({ ...f, booking: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="p-1.5">
@@ -317,7 +317,7 @@ export default function InvoicesSection() {
                       placeholder="Filter customer..." 
                       value={colFilters.customer}
                       onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="p-1.5 text-right">
@@ -326,7 +326,7 @@ export default function InvoicesSection() {
                       placeholder="Filter amount..." 
                       value={colFilters.amount}
                       onChange={e => setColFilters(f => ({ ...f, amount: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none text-right"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none text-right"
                     />
                   </td>
                   <td className="p-1.5">
@@ -335,7 +335,7 @@ export default function InvoicesSection() {
                       placeholder="Filter status..." 
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
                     />
                   </td>
                   <td className="p-1.5"></td>
@@ -366,7 +366,7 @@ export default function InvoicesSection() {
                           title="Download PDF Invoice"
                         >
                           {downloadingId === s.id ? (
-                            <Loader2 size={14} className="animate-spin text-blue-600" />
+                            <Loader2 size={14} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
                           ) : (
                             <Download size={14} />
                           )}

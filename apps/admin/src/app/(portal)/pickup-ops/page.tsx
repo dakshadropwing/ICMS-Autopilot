@@ -239,9 +239,9 @@ export default function PickupOpsPage() {
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Pending Pickups', value: pendingPickups.length, icon: <Clock size={20} />, bg: 'bg-amber-50', fg: 'text-amber-600' },
+          { label: 'Pending Pickups', value: pendingPickups.length, icon: <Clock size={20} />, bg: 'bg-[var(--brand-light,#EAF5EB)]', fg: 'text-[var(--brand-dark,#1A4A22)]' },
           { label: 'Total Active AWBs', value: shipments.length, icon: <Package size={20} />, bg: 'bg-emerald-50', fg: 'text-emerald-600' },
-          { label: 'In Hub / Transit', value: shipments.filter(s => ['picked_up', 'in_transit', 'received_hub'].includes(s.status)).length, icon: <Truck size={20} />, bg: 'bg-blue-50', fg: 'text-blue-600' },
+          { label: 'In Hub / Transit', value: shipments.filter(s => ['picked_up', 'in_transit', 'received_hub'].includes(s.status)).length, icon: <Truck size={20} />, bg: 'bg-[var(--brand-light,#EAF5EB)]', fg: 'text-[var(--brand-dark,#1A4A22)]' },
           { label: 'Delivered', value: shipments.filter(s => s.status === 'delivered').length, icon: <CheckCircle2 size={20} />, bg: 'bg-green-50', fg: 'text-green-600' },
         ].map(kpi => (
           <motion.div key={kpi.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
@@ -314,7 +314,7 @@ export default function PickupOpsPage() {
                         {getIdentifier(s)}
                       </span>
                       <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                        s.status === 'booked' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
+                        s.status === 'booked' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
                       }`}>{s.status.replace('_', ' ')}</span>
                     </div>
                     <div className="space-y-2 text-xs">
@@ -343,7 +343,7 @@ export default function PickupOpsPage() {
                         onClick={() => handleAutoAssign(s.id)}
                         disabled={autoAssigningId === s.id}
                         title="Assign the least-busy active pickup executive automatically"
-                        className="shrink-0 bg-amber-50 hover:bg-amber-100 text-amber-700 py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-amber-200 shadow-xs cursor-pointer disabled:opacity-60"
+                        className="shrink-0 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer disabled:opacity-60"
                       >
                         {autoAssigningId === s.id
                           ? <RefreshCw size={13} className="animate-spin" />
@@ -364,7 +364,7 @@ export default function PickupOpsPage() {
                         pickup_date: s.pickup_date,
                         pickup_slot: s.pickup_slot,
                       })}
-                      className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-blue-200 shadow-xs cursor-pointer"
+                      className="flex-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer"
                     >
                       <UserCheck size={13} />
                       {s.assigned_rider_name ? 'Reassign Rider' : 'Assign Executive'}
@@ -457,7 +457,7 @@ export default function PickupOpsPage() {
                             receiver_country: getDestinationText(s),
                             status: s.status,
                           })}
-                          className="text-blue-600 font-bold hover:underline"
+                          className="text-[var(--brand-dark,#1A4A22)] font-bold hover:underline"
                         >
                           + Assign Rider
                         </button>
@@ -466,11 +466,11 @@ export default function PickupOpsPage() {
                     <td className="px-4 py-3">
                       <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
                         s.status === 'delivered' ? 'bg-green-100 text-green-800' :
-                        s.status === 'picked_up' ? 'bg-purple-100 text-purple-800' :
-                        s.status === 'in_transit' ? 'bg-orange-100 text-orange-800' :
-                        s.status === 'out_for_delivery' ? 'bg-sky-100 text-sky-800' :
+                        s.status === 'picked_up' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
+                        s.status === 'in_transit' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
+                        s.status === 'out_for_delivery' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
                         s.status === 'customs_delay' ? 'bg-rose-100 text-rose-800' :
-                        'bg-amber-100 text-amber-800'
+                        'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
                       }`}>{s.status.replace('_', ' ')}</span>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -485,7 +485,7 @@ export default function PickupOpsPage() {
                             receiver_country: getDestinationText(s),
                             status: s.status,
                           })}
-                          className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-bold border border-blue-200"
+                          className="px-2 py-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-lg text-[11px] font-bold border border-[var(--brand-tint-border,#C6E6C9)]"
                         >
                           Assign
                         </button>

@@ -27,38 +27,38 @@
   --text-3:         #6B7280;
   --text-4:         #9CA3AF;
 
-  /* Navigation — light sidebar, blue active */
+  /* Navigation — light sidebar, green active */
   --nav-bg:           #FFFFFF;
   --nav-border:       #E5E7EB;
   --nav-text:         #6B7280;
   --nav-text-hover:   #111827;
-  --nav-text-active:  #1D4ED8;
+  --nav-text-active:  #1A4A22;
   --nav-item-hover:   #F3F4F6;
-  --nav-item-active:  #EFF6FF;
-  --nav-active-accent:#2563EB;
+  --nav-item-active:  #EAF5EB;
+  --nav-active-accent:#2C6E35;
 
-  /* Action — blue accent */
-  --accent:           #2563EB;
-  --accent-hover:     #1D4ED8;
-  --accent-light:     #EFF6FF;
-  --accent-border:    #BFDBFE;
-  --btn-primary-bg:   #2563EB;
+  /* Action — brand green accent (was blue; single-hue palette) */
+  --accent:           #2C6E35;
+  --accent-hover:     #1A4A22;
+  --accent-light:     #EAF5EB;
+  --accent-border:    #C6E6C9;
+  --btn-primary-bg:   #2C6E35;
   --btn-primary-text: #FFFFFF;
-  --btn-primary-hover:#1D4ED8;
+  --btn-primary-hover:#1A4A22;
 
   /* Semantic */
   --success-text:  #15803D;
   --success-bg:    #F0FDF4;
   --success-border:#BBF7D0;
-  --warning-text:  #B45309;
-  --warning-bg:    #FFFBEB;
-  --warning-border:#FDE68A;
+  --warning-text:  #4C7A54;
+  --warning-bg:    #F1F8F2;
+  --warning-border:#C6E6C9;
   --error-text:    #B91C1C;
   --error-bg:      #FEF2F2;
   --error-border:  #FECACA;
-  --info-text:     #1D4ED8;
-  --info-bg:       #EFF6FF;
-  --info-border:   #BFDBFE;
+  --info-text:     #1A4A22;
+  --info-bg:       #EAF5EB;
+  --info-border:   #C6E6C9;
   --neutral-text:  #374151;
   --neutral-bg:    #F3F4F6;
   --neutral-border:#D1D5DB;

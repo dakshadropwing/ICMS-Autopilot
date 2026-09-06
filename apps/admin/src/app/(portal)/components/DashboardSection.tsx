@@ -124,10 +124,10 @@ export default function DashboardSection() {
   };
 
   const topStats = [
-    { label: 'Total Shipments', value: total,  sub: 'All time',       icon: Package,    tint: 'stat-card--indigo',  iconBg: 'bg-indigo-100 text-indigo-600' },
-    { label: 'In Transit',      value: inTransit, sub: 'Currently moving', icon: TrendingUp, tint: 'stat-card--sky',     iconBg: 'bg-sky-100 text-sky-600' },
+    { label: 'Total Shipments', value: total,  sub: 'All time',       icon: Package,    tint: 'stat-card--indigo',  iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' },
+    { label: 'In Transit',      value: inTransit, sub: 'Currently moving', icon: TrendingUp, tint: 'stat-card--sky',     iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' },
     { label: 'Total Revenue',   value: `₹${totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, sub: 'All time', icon: DollarSign, tint: 'stat-card--emerald', iconBg: 'bg-emerald-100 text-emerald-600' },
-    { label: 'Pending',         value: pending, sub: 'Awaiting pickup', icon: Clock,      tint: 'stat-card--amber',   iconBg: 'bg-amber-100 text-amber-600' },
+    { label: 'Pending',         value: pending, sub: 'Awaiting pickup', icon: Clock,      tint: 'stat-card--amber',   iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' },
   ];
 
   const handleSort = (field: string) => {
@@ -220,7 +220,7 @@ export default function DashboardSection() {
         <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Package size={16} className="text-indigo-600" />
+              <Package size={16} className="text-[var(--brand-dark,#1A4A22)]" />
               <span>Shipment Status Breakdown</span>
             </h3>
             <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
@@ -233,7 +233,7 @@ export default function DashboardSection() {
               <svg width="100%" height="100%" viewBox="0 0 42 42" className="transform -rotate-90">
                 <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#F1F5F9" strokeWidth="8"></circle>
                 {delivered > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#22C55E" strokeWidth="8" strokeDasharray={deliveredDash} strokeDashoffset={deliveredOffset}></circle>}
-                {inTransit > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#3B82F6" strokeWidth="8" strokeDasharray={inTransitDash} strokeDashoffset={inTransitOffset}></circle>}
+                {inTransit > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#3A6E44" strokeWidth="8" strokeDasharray={inTransitDash} strokeDashoffset={inTransitOffset}></circle>}
                 {pending > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#F97316" strokeWidth="8" strokeDasharray={pendingDash} strokeDashoffset="25"></circle>}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -244,8 +244,8 @@ export default function DashboardSection() {
 
             <div className="space-y-3 flex-1 min-w-[180px]">
               {[
-                { color: 'bg-orange-500', label: 'Pending', val: pending, pct: total > 0 ? Math.round((pending / total) * 100) : 0 },
-                { color: 'bg-blue-500', label: 'In Transit', val: inTransit, pct: total > 0 ? Math.round((inTransit / total) * 100) : 0 },
+                { color: 'bg-[var(--brand-primary,#2C6E35)]', label: 'Pending', val: pending, pct: total > 0 ? Math.round((pending / total) * 100) : 0 },
+                { color: 'bg-[var(--brand-primary,#2C6E35)]', label: 'In Transit', val: inTransit, pct: total > 0 ? Math.round((inTransit / total) * 100) : 0 },
                 { color: 'bg-green-500', label: 'Delivered', val: delivered, pct: total > 0 ? Math.round((delivered / total) * 100) : 0 },
               ].map(r => (
                 <div key={r.label} className="flex items-center justify-between text-xs font-medium">
@@ -273,8 +273,8 @@ export default function DashboardSection() {
             {[
               { label: 'Delivered',    val: delivered,   bg: 'stat-card--emerald', icon: CheckCircle2, iconCls: 'text-green-600' },
               { label: 'Cancelled',    val: cancelled,   bg: 'stat-card--rose',    icon: XCircle,      iconCls: 'text-rose-500' },
-              { label: 'Total Users',  val: totalUsers,  bg: 'stat-card--sky',     icon: Users,        iconCls: 'text-blue-600' },
-              { label: 'Active Users', val: activeUsers, bg: 'stat-card--indigo',  icon: ArrowUp,      iconCls: 'text-indigo-600' },
+              { label: 'Total Users',  val: totalUsers,  bg: 'stat-card--sky',     icon: Users,        iconCls: 'text-[var(--brand-dark,#1A4A22)]' },
+              { label: 'Active Users', val: activeUsers, bg: 'stat-card--indigo',  icon: ArrowUp,      iconCls: 'text-[var(--brand-dark,#1A4A22)]' },
             ].map(c => (
               <div key={c.label} className={`stat-card ${c.bg} !p-4 rounded-xl`}>
                 <div className="flex items-center justify-between">
@@ -296,7 +296,7 @@ export default function DashboardSection() {
           <div className="flex items-center gap-2.5">
             <h3 className="text-sm font-bold text-slate-900">Recent Shipments</h3>
             {activeFilterCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-semibold text-xs">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-semibold text-xs">
                 {activeFilterCount} column filter{activeFilterCount > 1 ? 's' : ''} active
               </span>
             )}
@@ -311,7 +311,7 @@ export default function DashboardSection() {
                 Clear Filters
               </button>
             )}
-            <Link href="/shipments" className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors flex items-center gap-1">
+            <Link href="/shipments" className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors flex items-center gap-1">
               View All Directory →
             </Link>
           </div>
@@ -350,7 +350,7 @@ export default function DashboardSection() {
                     placeholder="Filter Booking..."
                     value={colFilters.bookingNumber}
                     onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
-                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                   />
                 </th>
                 <th className="p-2">
@@ -359,7 +359,7 @@ export default function DashboardSection() {
                     placeholder="Filter Customer..."
                     value={colFilters.customer}
                     onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                   />
                 </th>
                 <th className="p-2">
@@ -368,7 +368,7 @@ export default function DashboardSection() {
                     placeholder="Filter City/Country..."
                     value={colFilters.route}
                     onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
-                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                   />
                 </th>
                 <th className="p-2">
@@ -378,7 +378,7 @@ export default function DashboardSection() {
                   <select
                     value={colFilters.status}
                     onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
                   >
                     <option value="">All Statuses</option>
                     <option value="booked">Booked</option>
@@ -400,7 +400,7 @@ export default function DashboardSection() {
             <tbody className="divide-y divide-slate-100 bg-white">
               {sortedRecentShipments.map(s => (
                 <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="px-4 py-3 font-mono font-semibold text-indigo-600 whitespace-nowrap">{s.booking_number}</td>
+                  <td className="px-4 py-3 font-mono font-semibold text-[var(--brand-dark,#1A4A22)] whitespace-nowrap">{s.booking_number}</td>
                   <td className="px-4 py-3 font-medium text-slate-800">{s.user_email || s.sender_name}</td>
                   <td className="px-4 py-3 text-slate-600">
                     {s.sender_city} <span className="text-slate-300 mx-0.5">→</span> {s.receiver_city || s.receiver_country}

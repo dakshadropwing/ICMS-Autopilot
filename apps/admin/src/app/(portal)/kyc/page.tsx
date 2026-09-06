@@ -7,7 +7,7 @@ import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
 
 const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
-  pending:  { pill: 'bg-amber-100 text-amber-800 border-amber-200',  label: 'Pending' },
+  pending:  { pill: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',  label: 'Pending' },
   approved: { pill: 'bg-green-100 text-green-800 border-green-200',  label: 'Approved' },
   rejected: { pill: 'bg-red-100  text-red-800  border-red-200',      label: 'Rejected' },
 };
@@ -128,8 +128,8 @@ export default function KYCPage() {
       {/* Summary stat cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total', count: counts.total, color: 'text-blue-600',   bg: 'bg-blue-50' },
-          { label: 'Pending',  count: counts.pending,  color: 'text-amber-700', bg: 'bg-amber-50' },
+          { label: 'Total', count: counts.total, color: 'text-[var(--brand-dark,#1A4A22)]',   bg: 'bg-[var(--brand-light,#EAF5EB)]' },
+          { label: 'Pending',  count: counts.pending,  color: 'text-[var(--brand-dark,#1A4A22)]', bg: 'bg-[var(--brand-light,#EAF5EB)]' },
           { label: 'Approved', count: counts.approved, color: 'text-green-700', bg: 'bg-green-50' },
           { label: 'Rejected', count: counts.rejected, color: 'text-red-700',   bg: 'bg-red-50' },
         ].map(s => (
@@ -151,7 +151,7 @@ export default function KYCPage() {
       <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-48">
-            <RefreshCw size={24} className="animate-spin text-blue-600 mb-2" />
+            <RefreshCw size={24} className="animate-spin text-[var(--brand-dark,#1A4A22)] mb-2" />
             <p className="text-xs text-gray-400 font-bold uppercase">Loading KYC Records…</p>
           </div>
         ) : docs.length === 0 ? (
@@ -181,7 +181,7 @@ export default function KYCPage() {
                         <div className="text-xs text-gray-500">{doc.user_email}</div>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-xs font-bold uppercase text-blue-600">
+                    <td className="px-6 py-4 text-xs font-bold uppercase text-[var(--brand-dark,#1A4A22)]">
                       {doc.doc_type.replace(/_/g, ' ')}
                     </td>
                     <td className="px-6 py-4">
@@ -189,7 +189,7 @@ export default function KYCPage() {
                         <button
                           type="button"
                           onClick={() => openDocInNewTab(doc.file_url, doc.file_name || 'KYC_Document')}
-                          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold text-xs"
+                          className="inline-flex items-center gap-1 text-[var(--brand-dark,#1A4A22)] hover:underline font-semibold text-xs"
                         >
                           {doc.file_name || 'View File'} <ExternalLink size={11} />
                         </button>
@@ -208,7 +208,7 @@ export default function KYCPage() {
                         onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); setActionError(''); }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
                           doc.status === 'pending'
-                            ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                            ? 'bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white'
                             : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                         }`}
                       >
@@ -231,7 +231,7 @@ export default function KYCPage() {
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
               <h3 className="text-base font-bold text-gray-900">
-                KYC Review — <span className="uppercase text-blue-600">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
+                KYC Review — <span className="uppercase text-[var(--brand-dark,#1A4A22)]">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
               </h3>
               <button onClick={() => setSelectedDoc(null)} className="text-gray-400 hover:text-gray-700 transition-colors">
                 <X size={18} />
@@ -288,7 +288,7 @@ export default function KYCPage() {
                   <button
                     type="button"
                     onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
-                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-blue-100 transition-colors"
+                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-[var(--brand-light,#EAF5EB)] transition-colors"
                   >
                     <ExternalLink size={13} /> Open Full Size in New Tab
                   </button>
@@ -317,7 +317,7 @@ export default function KYCPage() {
                       onChange={e => setRejectionReason(e.target.value)}
                       rows={3}
                       placeholder="e.g. Image blurry, name mismatch with booking..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] resize-none"
                     />
                   </div>
 
