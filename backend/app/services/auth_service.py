@@ -248,6 +248,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
                 detail="Invalid email or password", # Vague message to avoid enumerating accounts
             )
             
+        tenant = None
         if user.tenant_id:
             from app.models.tenant import Tenant
             tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).first()

@@ -287,7 +287,7 @@ class Settings(BaseSettings):
         return self
 
     class Config:
-        env_file = ".env"
+        env_file = (".env", "backend/.env")
         extra = "ignore"
 
 

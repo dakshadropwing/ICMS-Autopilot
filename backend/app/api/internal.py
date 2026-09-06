@@ -86,6 +86,7 @@ class TenantSyncIn(BaseModel):
     grace_period_days: int = 3
     plan_id: Optional[int] = None
     plan_name: Optional[str] = None
+    plan_code: Optional[str] = None
     plan_price_monthly: Optional[float] = None
 
 
@@ -107,11 +108,14 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
     if body.plan_id is not None:
         plan = db.query(Plan).filter(Plan.id == body.plan_id).first()
         if plan is None and body.plan_name:
-            plan = Plan(id=body.plan_id, name=body.plan_name,
+            code = body.plan_code or body.plan_name.lower().replace(" ", "-")
+            plan = Plan(id=body.plan_id, name=body.plan_name, code=code,
                         price_monthly=body.plan_price_monthly or 0)
             db.add(plan)
         elif plan is not None and body.plan_name:
             plan.name = body.plan_name
+            if body.plan_code:
+                plan.code = body.plan_code
             if body.plan_price_monthly is not None:
                 plan.price_monthly = body.plan_price_monthly
 
@@ -206,7 +210,7 @@ def internal_invite_tenant_user(tenant_id: int, body: TenantUserInviteIn, db: Se
     new_user = User(
         tenant_id=tenant_id, email=body.email, full_name=body.full_name, phone=body.phone,
         role=body.role, hashed_password=get_password_hash(raw_password),
-        is_active=True, is_verified=False,
+        is_active=True, is_verified=True,
     )
     db.add(new_user)
     db.flush()

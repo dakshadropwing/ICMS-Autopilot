@@ -373,6 +373,7 @@ def _advance_tenant_provisioning(
     duration_months: int, sub_amount: float, plan_id_for_sub: int,
     now: datetime.datetime, ends_at: datetime.datetime,
     features_to_enable: List[str], target_status: str,
+    admin_password: Optional[str] = None,
 ) -> None:
     """Resume tenant provisioning from `tenant.provisioning_status` onward.
 
@@ -433,10 +434,7 @@ def _advance_tenant_provisioning(
                     "full_name": tenant.pending_admin_name,
                     "role": "admin",
                     "phone": tenant.pending_admin_phone,
-                    # No password on a retry -- the monolith generates one
-                    # and the admin resets it; we never persist a plaintext
-                    # password past the original request.
-                    "password": None,
+                    "password": admin_password,
                 })
             tenant.provisioning_status = STEP_ADMIN_USER_CREATED
             tenant.pending_admin_name = None
@@ -523,6 +521,7 @@ def create_tenant(tenant_in: TenantCreate, admin_claims: dict, db: Session) -> T
         now=now, ends_at=ends_at,
         features_to_enable=features_to_enable,
         target_status="active",
+        admin_password=tenant_in.admin_password,
     )
 
     _log_audit(
@@ -768,12 +767,45 @@ def batch_update_tenant_features(tenant_id: int, flags: List[FeatureFlagUpdate],
     return updated_features
 
 
+_DEFAULT_GLOBAL_INTEGRATIONS = [
+    {"provider_code": "fedex", "name": "FedEx Express", "category": "courier", "is_enabled": True, "environment": "sandbox"},
+    {"provider_code": "dhl", "name": "DHL Express", "category": "courier", "is_enabled": True, "environment": "sandbox"},
+    {"provider_code": "ups", "name": "UPS Global", "category": "courier", "is_enabled": True, "environment": "sandbox"},
+    {"provider_code": "aramex", "name": "Aramex International", "category": "courier", "is_enabled": True, "environment": "sandbox"},
+    {"provider_code": "bluedart", "name": "Blue Dart Express", "category": "courier", "is_enabled": True, "environment": "sandbox"},
+    {"provider_code": "dtdc", "name": "DTDC Courier", "category": "courier", "is_enabled": True, "environment": "sandbox"},
+    {"provider_code": "razorpay", "name": "Razorpay Payments", "category": "payment", "is_enabled": True, "environment": "sandbox"},
+    {"provider_code": "twilio", "name": "Twilio SMS & WhatsApp", "category": "messaging", "is_enabled": True, "environment": "sandbox"},
+    {"provider_code": "msg91", "name": "MSG91 SMS Gateway", "category": "messaging", "is_enabled": True, "environment": "sandbox"},
+]
+
+
+def ensure_global_integrations_seeded(db: Session) -> None:
+    existing = {gi[0] for gi in db.query(GlobalIntegration.provider_code).all()}
+    added = False
+    for item in _DEFAULT_GLOBAL_INTEGRATIONS:
+        if item["provider_code"] not in existing:
+            db.add(GlobalIntegration(
+                provider_code=item["provider_code"],
+                name=item["name"],
+                category=item["category"],
+                is_enabled=item["is_enabled"],
+                environment=item["environment"],
+                credentials_json="{}",
+            ))
+            added = True
+    if added:
+        db.commit()
+
+
 # --- Dynamic Integrations & Tester ---
 def list_global_integrations(db: Session) -> List[GlobalIntegration]:
+    ensure_global_integrations_seeded(db)
     return db.query(GlobalIntegration).order_by(GlobalIntegration.category.asc()).all()
 
 
 def update_global_integration(provider_code: str, gi_in: GlobalIntegrationUpdate, admin_claims: dict, db: Session) -> GlobalIntegration:
+    ensure_global_integrations_seeded(db)
     gi = db.query(GlobalIntegration).filter(GlobalIntegration.provider_code == provider_code).first()
     if not gi:
         raise HTTPException(status_code=404, detail="Integration provider not found")
@@ -1433,6 +1465,7 @@ def list_tenant_integration_overrides(tenant_id: int, db: Session) -> List[dict]
     from app.models.tenant import TenantIntegrationOverride
     import json as _json
 
+    ensure_global_integrations_seeded(db)
     global_ints = {gi.provider_code: gi for gi in db.query(GlobalIntegration).all()}
     overrides = {
         o.provider_code: o
@@ -1473,6 +1506,7 @@ def upsert_tenant_integration_override(
     from app.models.tenant import TenantIntegrationOverride
     import json as _json
 
+    ensure_global_integrations_seeded(db)
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(404, "Tenant not found")
@@ -1546,6 +1580,7 @@ def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> 
     import json as _json
     from app.models.tenant import TenantIntegrationOverride
 
+    ensure_global_integrations_seeded(db)
     override = db.query(TenantIntegrationOverride).filter(
         TenantIntegrationOverride.tenant_id == tenant_id,
         TenantIntegrationOverride.provider_code == provider_code,

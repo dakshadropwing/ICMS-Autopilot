@@ -133,9 +133,24 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
     This prevents accidental cross-tenant data leaks if an unmapped domain
     receives a request.
     """
-    from app.models.tenant import TenantDomain
+    from app.models.tenant import Tenant, TenantDomain
     import urllib.parse
 
+    # 1. Check explicit tenant headers if passed by frontend portal or API clients
+    x_tid = request.headers.get("x-tenant-id")
+    if x_tid:
+        try:
+            return int(x_tid)
+        except ValueError:
+            pass
+
+    x_slug = request.headers.get("x-tenant-slug")
+    if x_slug:
+        t = db.query(Tenant).filter(Tenant.slug == x_slug).first()
+        if t:
+            return t.id
+
+    # 2. Check Origin or Host header
     origin = request.headers.get("origin")
     host_header = request.headers.get("host")
 
@@ -148,26 +163,20 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
 
     if domain:
         # Strip port if present
-        domain = domain.split(":")[0]
+        domain = domain.split(":")[0].strip().lower()
 
-        from app.core.cache import tenant_cache
-        cache_key = f"domain:{domain}"
-        cached_id = tenant_cache.get(cache_key)
-        if cached_id is not None:
-            return cached_id
+        if domain not in ("localhost", "127.0.0.1", "testclient", "testserver"):
+            from app.core.cache import tenant_cache
+            cache_key = f"domain:{domain}"
+            cached_id = tenant_cache.get(cache_key)
+            if cached_id is not None:
+                return cached_id
 
-        tenant_domain = db.query(TenantDomain).filter(TenantDomain.domain == domain).first()
-        if tenant_domain:
-            tenant_cache.set(cache_key, tenant_domain.tenant_id, ttl_seconds=300)
-            return tenant_domain.tenant_id
+            tenant_domain = db.query(TenantDomain).filter(TenantDomain.domain == domain).first()
+            if tenant_domain:
+                tenant_cache.set(cache_key, tenant_domain.tenant_id, ttl_seconds=300)
+                return tenant_domain.tenant_id
 
-    # In development mode, fall back to DEFAULT_TENANT_ID so localhost
-    # requests can resolve tenant branding without DB domain entries.
-    if settings.ENV in ("development", "dev"):
-        default_id = getattr(settings, "DEFAULT_TENANT_ID", None)
-        if default_id:
-            return int(default_id)
-
-    # Do NOT silently default to tenant 1 in production. Return None so caller can decide behavior.
+    # Do not force tenant 1 on unmapped localhost/direct logins so multi-tenant accounts can authenticate.
     return None
 

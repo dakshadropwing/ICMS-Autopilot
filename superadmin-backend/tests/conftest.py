@@ -10,9 +10,10 @@ import datetime
 import pytest
 
 # ── Env vars MUST be set before any app module is imported ────────────────────
+db_url = os.environ.get("DATABASE_URL", "postgresql://postgres:Abilash%402656@localhost:5432/uniex_superadmin")
 os.environ.update({
     "ENV": "development",
-    "DATABASE_URL": "postgresql://uniex:postgres@localhost:5432/uniex_superadmin_test",
+    "DATABASE_URL": db_url,
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
     "INTERNAL_SERVICE_SECRET": "change-me-internal-secret",
     "RATE_LIMITS_ENABLED": "false",
