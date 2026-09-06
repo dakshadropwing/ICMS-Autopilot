@@ -8,6 +8,7 @@ import {
   Plus, AlertCircle, RefreshCw, X, ChevronRight, User
 } from 'lucide-react';
 import PageIntro from '../PageIntro';
+import PortalModal from '../PortalModal';
 
 export default function FollowupsSection() {
   const searchParams = useSearchParams();
@@ -116,38 +117,30 @@ export default function FollowupsSection() {
         title="Follow-ups"
         description="Schedule and track calls, emails, and WhatsApp follow-ups with leads so no customer engagement milestone is missed."
         stat={`${followups.length} follow-ups`}
+        actions={
+          <>
+            <div className="seg-control">
+              {(['all', 'today', 'overdue', 'completed'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`seg-control__item ${activeTab === tab ? 'seg-control__item--active' : ''}`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="btn-primary"
+            >
+              <Plus size={15} />
+              <span>Schedule Follow-up</span>
+            </button>
+          </>
+        }
       />
-      {/* Header & Tabs */}
-      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#171A17]">Follow-up Reminders</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Stay on top of every customer engagement milestone.</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="flex bg-gray-100 p-1 rounded-lg">
-            {(['all', 'today', 'overdue', 'completed'] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold capitalize transition-all ${
-                  activeTab === tab ? 'bg-white text-[#171A17] shadow-xs' : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-lg font-bold text-xs shadow-md transition-all"
-          >
-            <Plus size={16} />
-            <span>Schedule</span>
-          </button>
-        </div>
-      </div>
 
       {actionError && (
         <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
@@ -223,7 +216,7 @@ export default function FollowupsSection() {
 
       {/* Schedule Follow-up Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <PortalModal onClose={() => setShowAddModal(false)}>
           <div className="bg-white rounded-xl max-w-md w-full p-8 shadow-2xl space-y-6">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <h3 className="text-xl font-bold text-[#171A17]">Schedule Follow-up</h3>
@@ -340,7 +333,7 @@ export default function FollowupsSection() {
               </div>
             </form>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

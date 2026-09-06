@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { 
   AdminShipment, 
   adminApi, 
@@ -31,7 +33,8 @@ import {
   Tag,
   Printer,
   Navigation,
-  Box
+  Box,
+  FileArchive,
 } from 'lucide-react';
 
 interface ShipmentDetailModalProps {
@@ -55,11 +58,16 @@ function getAdminStepIndex(status: string): number {
   for (let i = ADMIN_TRACKING_STEPS.length - 1; i >= 0; i--) {
     if (ADMIN_TRACKING_STEPS[i].statuses.includes(s)) return i;
   }
-  return 0;
+  return -1;
 }
 
 export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: ShipmentDetailModalProps) {
+  const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'package' | 'financials' | 'tracking'>('overview');
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   
   // Tracking milestone creation state
   const [showAddEvent, setShowAddEvent] = useState(false);
@@ -151,9 +159,12 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100">
+  if (!mounted || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
+      <div className="relative bg-white rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100 z-10">
         
         {/* Top Header */}
         <div className="bg-[#171A17] text-white p-6 sm:p-7 flex flex-wrap items-start justify-between gap-4 shrink-0">
@@ -188,6 +199,14 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => window.open(`/shipments/${shipment.id}/aero-bill`, '_blank')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 hover:text-white text-xs font-bold transition-all border border-indigo-400/30 cursor-pointer"
+              title="Generate Aero Bill (opens in new tab)"
+            >
+              <FileArchive size={14} />
+              <span>Aero Bill</span>
+            </button>
             <button
               onClick={handleDownloadInvoice}
               disabled={downloadingInvoice}
@@ -773,6 +792,7 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

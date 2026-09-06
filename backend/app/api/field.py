@@ -293,6 +293,7 @@ def get_run_sheet(
 
 @router.get("/summary", response_model=FieldSummaryOut)
 def get_field_summary(
+    mine: bool = Query(default=False, description="When true, filter summary counters by assigned rider."),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
 ):
@@ -305,13 +306,14 @@ def get_field_summary(
         )
     tenant_id = current_user.tenant_id
     day_start = ist_today_start_utc()
+    rider_id = current_user.id if mine else None
 
-    pickups = _fetch(db, PICKUP_STATUSES, 300, tenant_id)
-    handovers = _fetch(db, HANDOVER_STATUSES, 300, tenant_id)
+    pickups = _fetch(db, PICKUP_STATUSES, 300, tenant_id, rider_id=rider_id)
+    handovers = _fetch(db, HANDOVER_STATUSES, 300, tenant_id, rider_id=rider_id)
 
     # Mirror the run sheet's leg split so the tab badges and these counters
     # cannot disagree.
-    delivery_rows = _fetch(db, DELIVERY_STATUSES, 300, tenant_id)
+    delivery_rows = _fetch(db, DELIVERY_STATUSES, 300, tenant_id, rider_id=rider_id)
     collected = _picked_up_ids(
         db, [s for s in delivery_rows if s.status == NDR_STATUS])
     deliveries = [s for s in delivery_rows
@@ -338,15 +340,15 @@ def get_field_summary(
     ):
         collected_today += txn.amount or 0.0
 
-    delivered_today = (
-        db.query(Shipment)
-        .filter(
-            Shipment.tenant_id == tenant_id,
-            Shipment.status == "delivered",
-            Shipment.updated_at >= day_start,
-        )
-        .count()
+    del_query = db.query(Shipment).filter(
+        Shipment.tenant_id == tenant_id,
+        Shipment.status == "delivered",
+        Shipment.updated_at >= day_start,
     )
+    if rider_id:
+        del_query = del_query.filter(Shipment.assigned_rider_id == rider_id)
+    delivered_today = del_query.count()
+
     ndr_open = (
         db.query(NonDeliveryReport)
         .join(Shipment, NonDeliveryReport.shipment_id == Shipment.id)
@@ -386,11 +388,7 @@ def list_hub_managers(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
 ):
-    """Return active users who can accept a cash handover in this tenant.
-
-    Used by the rider's handover screen to populate the hub-manager picker
-    without exposing free-text that could be forged.
-    """
+    """Return active users who can accept a cash handover in this tenant."""
     if not current_user.tenant_id:
         from fastapi import HTTPException as _HTTPException, status as _status
         raise _HTTPException(
@@ -407,3 +405,78 @@ def list_hub_managers(
         .order_by(User.full_name.asc())
         .all()
     )
+
+
+class HubInwardRequest(BaseModel):
+    booking_number: str
+    hub_notes: Optional[str] = None
+
+
+@router.post("/hub-inward")
+def mark_hub_inward(
+    req: HubInwardRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """Mark a collected parcel as received at operations hub (BE0)."""
+    from fastapi import HTTPException as _HTTPException
+    shipment = db.query(Shipment).filter(
+        Shipment.booking_number == req.booking_number,
+        Shipment.tenant_id == current_user.tenant_id
+    ).first()
+    if not shipment:
+        raise _HTTPException(404, f"Shipment {req.booking_number} not found.")
+
+    shipment.status = "received_hub"
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="received_hub",
+        title="Received at Operations Hub",
+        source="Field Executive / Hub Counter",
+        location=f"Hub #{current_user.hub_id or 1}",
+        description=req.hub_notes or f"Handed over by {current_user.full_name or current_user.email} at hub counter.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+    db.commit()
+    return {"success": True, "shipment_id": shipment.id, "status": "received_hub"}
+
+
+class PickupExceptionRequest(BaseModel):
+    reason: str
+    remarks: Optional[str] = None
+    rescheduled_date: Optional[str] = None
+
+
+@router.post("/pickup-exception/{shipment_id}")
+def record_pickup_exception(
+    shipment_id: int,
+    req: PickupExceptionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*FIELD_ROLES)),
+):
+    """First-mile pickup exception (BE1). Logs pickup failure without delivery NDR titles."""
+    from fastapi import HTTPException as _HTTPException
+    shipment = db.query(Shipment).filter(
+        Shipment.id == shipment_id,
+        Shipment.tenant_id == current_user.tenant_id
+    ).first()
+    if not shipment:
+        raise _HTTPException(404, "Shipment not found.")
+
+    desc = f"Pickup Attempt Exception: {req.reason}."
+    if req.remarks:
+        desc += f" Remarks: {req.remarks}"
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="pickup_assigned",
+        title="Pickup Attempt Unsuccessful",
+        source="Rider App",
+        location="Sender Doorstep",
+        description=desc,
+        timestamp=datetime.datetime.utcnow(),
+    ))
+    db.commit()
+    return {"success": True, "shipment_id": shipment.id, "status": shipment.status, "reason": req.reason}

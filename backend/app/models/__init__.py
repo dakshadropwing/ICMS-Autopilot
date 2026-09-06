@@ -8,7 +8,10 @@ from app.models.address import Address
 from app.models.kyc import KYCDocument
 from app.models.shipment_document import ShipmentDocument
 from app.models.support import SupportTicket, SupportTicketReply
-from app.models.pricing_rule import PricingConfig, CountryRateOverride
+from app.models.cms import CmsPage, CmsSection
+from app.models.media import MediaAsset
+from app.models.pricing_rule import PricingConfig, CountryRateOverride, CustomerPricingRule
+from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab, PartnerZoneRule
 from app.models.coupon import Coupon
 from app.models.notification import Notification
 from app.models.email_otp import EmailOTP
@@ -28,6 +31,9 @@ from app.models.superadmin import SuperAdminSession
 from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab
 from app.models.maintenance_state import MaintenanceState
 from app.models.mfa_backup_code import MFABackupCode
+from app.models.rider_application import RiderApplication
+from app.models.device import DeviceToken
+from app.models.legal_consent import UserPolicyConsent
 
 __all__ = [
     "Tenant",
@@ -37,6 +43,9 @@ __all__ = [
     "GlobalIntegration",
     "GlobalMasterData",
     "User",
+    "RiderApplication",
+    "DeviceToken",
+    "UserPolicyConsent",
     "CRMLead",
     "CRMFollowUp",
     "CRMTask",
@@ -51,6 +60,7 @@ __all__ = [
     "SupportTicketReply",
     "PricingConfig",
     "CountryRateOverride",
+    "CustomerPricingRule",
     "Coupon",
     "Notification",
     "EmailOTP",
@@ -84,4 +94,8 @@ __all__ = [
     "PartnerRateSlab",
     "MaintenanceState",
     "MFABackupCode",
+    "PartnerZoneRule",
+    "CmsPage",
+    "CmsSection",
+    "MediaAsset",
 ]

@@ -13,10 +13,16 @@ from app.api import media
 from app.api import rbac
 from app.api import live_support
 from app.api import delivery_partners
+from app.api import finance
+from app.api import riders
+from app.api import devices
+from app.api import legal
+from app.api import version
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(tenant.router)
+api_router.include_router(tenant.public_router)
 api_router.include_router(cms.router)
 api_router.include_router(media.router)
 api_router.include_router(pricing.router)
@@ -54,3 +60,8 @@ api_router.include_router(rbac.router)
 # Live support — real-time customer/agent chat (REST + WebSocket)
 api_router.include_router(live_support.router)
 api_router.include_router(delivery_partners.router)
+api_router.include_router(finance.router)
+api_router.include_router(riders.router)
+api_router.include_router(devices.router)
+api_router.include_router(legal.router)
+api_router.include_router(version.router)

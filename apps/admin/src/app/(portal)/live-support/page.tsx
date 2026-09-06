@@ -9,15 +9,16 @@ import {
 } from '@uniex/api-client';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  Headphones, RefreshCw, Send, Loader2, CheckCircle2, Circle, Wifi, WifiOff, User as UserIcon, AlertCircle,
+  Headphones, RefreshCw, Send, Loader2, Wifi, WifiOff, User as UserIcon, AlertCircle, ChevronDown, CheckCircle2, MessageSquare, Clock
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import { motion, AnimatePresence } from 'framer-motion';
 
-const STATUS_COLORS: Record<string, { bg: string; border: string; text: string }> = {
-  open: { bg: 'var(--warning-bg)', border: 'var(--warning-border)', text: 'var(--warning-text)' },
-  pending: { bg: 'var(--info-bg)', border: 'var(--info-border)', text: 'var(--info-text)' },
-  resolved: { bg: 'var(--success-bg)', border: 'var(--success-border)', text: 'var(--success-text)' },
-  closed: { bg: 'var(--surface-subtle)', border: 'var(--border)', text: 'var(--text-3)' },
+const STATUS_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
+  open: { bg: 'bg-amber-100/80', text: 'text-amber-700', dot: 'bg-amber-500' },
+  pending: { bg: 'bg-blue-100/80', text: 'text-blue-700', dot: 'bg-blue-500' },
+  resolved: { bg: 'bg-emerald-100/80', text: 'text-emerald-700', dot: 'bg-emerald-500' },
+  closed: { bg: 'bg-gray-100/80', text: 'text-gray-600', dot: 'bg-gray-400' },
 };
 
 export default function LiveSupportPage() {
@@ -65,6 +66,7 @@ export default function LiveSupportPage() {
   }, []);
 
   const openConversation = useCallback(async (id: number) => {
+    if (activeId === id) return;
     closeSocket();
     setActiveId(id);
     setLoadingThread(true); setError('');
@@ -93,7 +95,7 @@ export default function LiveSupportPage() {
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to open conversation');
     } finally { setLoadingThread(false); }
-  }, [closeSocket]);
+  }, [closeSocket, activeId]);
 
   // Tidy up the socket on unmount.
   useEffect(() => () => closeSocket(), [closeSocket]);
@@ -129,190 +131,274 @@ export default function LiveSupportPage() {
   }, [activeId]);
 
   const active = conversations.find(c => c.id === activeId) || null;
+  const activeStatusColor = active ? (STATUS_COLORS[active.status] || STATUS_COLORS.open) : null;
 
   return (
-    <div className="space-y-5">
-      <PageIntro
-        icon={Headphones}
-        title="Live Support"
-        description="Chat with customers in real time over WebSocket, review conversation history, and update ticket status as issues are resolved."
-        stat={`${conversations.length} conversations`}
-      />
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
-        <div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-1)' }}>Live Support</h1>
-          <p style={{ fontSize: 14, color: 'var(--text-3)', marginTop: 4 }}>Real-time platform support conversations</p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <>
-            <div style={{ display: 'flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)' }}>
-              {(['inbox', 'all'] as const).map(f => (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  className="btn btn-sm"
-                  style={{
-                    borderRadius: 0, border: 'none',
-                    background: filter === f ? 'var(--accent)' : 'transparent',
-                    color: filter === f ? '#fff' : 'var(--text-2)',
-                    textTransform: 'capitalize',
-                  }}
-                >{f}</button>
-              ))}
+    <div className="flex flex-col h-[calc(100vh-90px)]">
+      <div className="shrink-0 mb-4">
+        <PageIntro
+          icon={MessageSquare}
+          title="Live Support"
+          description="Resolve customer tickets dynamically via real-time WebSocket communication."
+          stat={`${conversations.length} conversations`}
+          actions={
+            <div className="flex items-center gap-3">
+              <div className="flex items-center bg-white/60 backdrop-blur border border-gray-200 rounded-xl p-1 shadow-sm">
+                {(['inbox', 'all'] as const).map(f => (
+                  <button
+                    key={f}
+                    onClick={() => setFilter(f)}
+                    className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                      filter === f ? 'bg-white text-blue-700 shadow-sm ring-1 ring-black/5' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
+                    }`}
+                  >
+                    {f === 'inbox' ? 'Inbox' : 'All'}
+                  </button>
+                ))}
+              </div>
+              <button 
+                onClick={loadList} 
+                className="flex items-center gap-2 px-3 py-2 bg-white/60 backdrop-blur border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-white hover:shadow-sm transition-all"
+              >
+                <RefreshCw size={14} className={loading ? 'animate-spin text-blue-600' : ''} />
+              </button>
             </div>
-            <button onClick={loadList} className="btn btn-secondary"><RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh</button>
-          </>
-        </div>
+          }
+        />
+
+        <AnimatePresence>
+          {error && (
+            <motion.div 
+              initial={{ opacity: 0, y: -10, height: 0 }} 
+              animate={{ opacity: 1, y: 0, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-4 flex items-center justify-between bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl shadow-sm"
+            >
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <AlertCircle size={16} className="text-red-600" />
+                <span>{error}</span>
+              </div>
+              <button onClick={loadList} className="text-xs font-bold text-red-700 hover:text-red-900 px-3 py-1 bg-red-100 rounded-lg transition-colors">
+                Retry
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {error && (
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: 'var(--danger-bg, #fef2f2)', border: '1px solid var(--danger-border, #fecaca)',
-          color: 'var(--danger-text, #991b1b)', padding: '10px 14px', borderRadius: 8,
-          marginBottom: 16, fontSize: 13, fontWeight: 500
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <AlertCircle size={16} />
-            <span>{error}</span>
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 min-h-0">
+        
+        {/* Sidebar: Conversation List */}
+        <div className="flex flex-col bg-white/40 backdrop-blur-xl border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.02)] rounded-3xl overflow-hidden relative">
+          <div className="px-5 py-4 border-b border-gray-100/50 bg-white/40 backdrop-blur-sm flex justify-between items-center z-10">
+            <span className="text-xs font-black text-gray-800 uppercase tracking-widest">
+              {filter === 'inbox' ? 'Awaiting Response' : 'Conversations'}
+            </span>
+            <span className="bg-blue-100 text-blue-700 text-[10px] font-black px-2 py-0.5 rounded-full">{conversations.length}</span>
           </div>
-          <button onClick={loadList} className="btn btn-sm btn-secondary" style={{ marginLeft: 12 }}>
-            <RefreshCw size={12} style={{ marginRight: 4 }} /> Retry
-          </button>
-        </div>
-      )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'stretch', minHeight: 560 }}>
-        {/* Conversation list */}
-        <div className="panel overflow-hidden" style={{ display: 'flex', flexDirection: 'column', maxHeight: 640 }}>
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)', fontSize: 11, fontWeight: 600, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            {filter === 'inbox' ? 'Awaiting response' : 'All conversations'} · {conversations.length}
-          </div>
-          <div style={{ overflowY: 'auto', flex: 1 }}>
+          <div className="flex-1 overflow-y-auto no-scrollbar relative z-0">
             {loading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}><Loader2 size={18} className="animate-spin" style={{ color: 'var(--text-4)' }} /></div>
+              <div className="flex justify-center items-center h-full"><Loader2 size={24} className="animate-spin text-gray-400" /></div>
             ) : conversations.length === 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center', color: 'var(--text-4)' }}>
-                <Headphones size={32} style={{ marginBottom: 16, opacity: 0.5 }} />
-                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>No conversations</div>
-                <div style={{ fontSize: 12, marginTop: 4 }}>{filter === 'inbox' ? 'The inbox is clear.' : 'No conversations yet.'}</div>
-              </div>
-            ) : conversations.map(c => {
-              const sc = STATUS_COLORS[c.status] || STATUS_COLORS.open;
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => openConversation(c.id)}
-                  style={{
-                    width: '100%', textAlign: 'left', display: 'block', padding: '12px 16px',
-                    borderBottom: '1px solid var(--border)', cursor: 'pointer', border: 'none',
-                    borderLeft: c.id === activeId ? '2px solid var(--accent)' : '2px solid transparent',
-                    background: c.id === activeId ? 'var(--surface-subtle)' : 'transparent',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {c.subject || `Conversation #${c.id}`}
-                    </span>
-                    {c.unread_count > 0 && (
-                      <span style={{ fontSize: 10, fontWeight: 700, background: 'var(--accent)', color: '#fff', padding: '1px 6px', borderRadius: 10 }}>{c.unread_count}</span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 5 }}>
-                    {c.requester_email || `User #${c.requester_id}`} · {c.last_message_preview || '—'}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10, background: sc.bg, border: `1px solid ${sc.border}`, color: sc.text, textTransform: 'uppercase' }}>{c.status}</span>
-                    {c.priority !== 'normal' && <span style={{ fontSize: 10, color: 'var(--text-4)', textTransform: 'uppercase' }}>{c.priority}</span>}
-                    <span style={{ fontSize: 10, color: 'var(--text-4)', marginLeft: 'auto' }}>{new Date(c.last_message_at).toLocaleString()}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Thread */}
-        <div className="panel overflow-hidden" style={{ display: 'flex', flexDirection: 'column', maxHeight: 640 }}>
-          {!active ? (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center', color: 'var(--text-4)' }}>
-                <Headphones size={32} style={{ marginBottom: 16, opacity: 0.5 }} />
-                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>Select a conversation</div>
-                <div style={{ fontSize: 12, marginTop: 4 }}>Choose a conversation to view and respond.</div>
-              </div>
-            </div>
-          ) : (
-            <>
-              {/* Thread header */}
-              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {active.subject || `Conversation #${active.id}`}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{active.requester_email || `User #${active.requester_id}`}{active.tenant_id ? ` · Tenant #${active.tenant_id}` : ''}</div>
+              <div className="flex flex-col items-center justify-center h-full text-center px-6 text-gray-400">
+                <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm mb-3">
+                  <CheckCircle2 size={20} className="text-emerald-500" />
                 </div>
-                <span title={connected ? 'Live connection active' : 'Offline — messages sent via REST'} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: connected ? 'var(--success-text)' : 'var(--text-4)' }}>
-                  {connected ? <Wifi size={13} /> : <WifiOff size={13} />}{connected ? 'Live' : 'Offline'}
-                </span>
-                <select
-                  value={active.status}
-                  onChange={e => changeStatus(e.target.value as 'open' | 'pending' | 'resolved' | 'closed')}
-                  className="input"
-                  style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
-                >
-                  <option value="open">Open</option>
-                  <option value="pending">Pending</option>
-                  <option value="resolved">Resolved</option>
-                  <option value="closed">Closed</option>
-                </select>
+                <div className="text-sm font-bold text-gray-800">Inbox Zero!</div>
+                <div className="text-xs mt-1">You have no active conversations.</div>
               </div>
-
-              {/* Messages */}
-              <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg)' }}>
-                {loadingThread ? (
-                  <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}><Loader2 size={18} className="animate-spin" style={{ color: 'var(--text-4)' }} /></div>
-                ) : messages.map(m => {
-                  const mine = user ? m.sender_id === (user as { id?: number }).id : m.is_staff;
+            ) : (
+              <div className="p-2 space-y-1">
+                {conversations.map((c) => {
+                  const sc = STATUS_COLORS[c.status] || STATUS_COLORS.open;
+                  const isActive = c.id === activeId;
+                  
                   return (
-                    <div key={m.id} style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                      <div style={{
-                        maxWidth: '72%', padding: '8px 12px', borderRadius: 12,
-                        background: mine ? 'var(--accent)' : 'var(--surface)',
-                        color: mine ? '#fff' : 'var(--text-1)',
-                        border: mine ? 'none' : '1px solid var(--border)',
-                        fontSize: 13, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                      }}>
-                        {m.body}
+                    <motion.button
+                      key={c.id}
+                      onClick={() => openConversation(c.id)}
+                      whileHover={{ scale: 0.98, x: 2 }}
+                      whileTap={{ scale: 0.96 }}
+                      className={`w-full text-left flex flex-col p-4 rounded-2xl transition-all duration-200 border ${
+                        isActive 
+                          ? 'bg-white border-blue-100 shadow-[0_4px_12px_rgb(0,0,0,0.04)] ring-1 ring-blue-50' 
+                          : 'bg-transparent border-transparent hover:bg-white/60 hover:shadow-sm'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5 gap-2">
+                        <span className={`text-sm font-extrabold truncate ${isActive ? 'text-blue-900' : 'text-gray-900'}`}>
+                          {c.subject || `Conversation #${c.id}`}
+                        </span>
+                        {c.unread_count > 0 && (
+                          <motion.span 
+                            initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                            className="shrink-0 bg-blue-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-sm"
+                          >
+                            {c.unread_count}
+                          </motion.span>
+                        )}
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-4)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 4 }}>
-                        {m.is_staff ? <Headphones size={9} /> : <UserIcon size={9} />}
-                        {m.sender_name || m.sender_email || m.sender_role} · {new Date(m.created_at).toLocaleTimeString()}
+                      
+                      <div className="text-xs text-gray-500 truncate mb-3 font-medium">
+                        {c.last_message_preview || 'No messages yet'}
                       </div>
-                    </div>
+                      
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${sc.bg} ${sc.text}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
+                            {c.status}
+                          </span>
+                          {c.priority && c.priority !== 'normal' && (
+                            <span className="text-[10px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-lg uppercase tracking-wider">
+                              {c.priority}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] font-semibold text-gray-400 flex items-center gap-1">
+                          <Clock size={10} />
+                          {new Date(c.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    </motion.button>
                   );
                 })}
               </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Pane: Thread Area */}
+        <div className="flex flex-col bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-gray-100 overflow-hidden relative">
+          {!active ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }}
+                className="w-20 h-20 bg-blue-50/50 rounded-[2rem] flex items-center justify-center mb-6 shadow-inner border border-white"
+              >
+                <MessageSquare size={32} className="text-blue-500" strokeWidth={1.5} />
+              </motion.div>
+              <h3 className="text-lg font-black text-gray-900 mb-2">No Conversation Selected</h3>
+              <p className="text-sm text-gray-500 max-w-sm">Choose a conversation from the sidebar to view the thread and respond to the customer.</p>
+            </div>
+          ) : (
+            <>
+              {/* Active Thread Header */}
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white/80 backdrop-blur-md z-10 shadow-sm relative">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-blue-50 rounded-2xl flex items-center justify-center shadow-inner border border-white">
+                    <UserIcon size={18} className="text-blue-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-gray-900 mb-0.5">
+                      {active.subject || `Conversation #${active.id}`}
+                    </h3>
+                    <div className="text-[11px] font-semibold text-gray-500 flex items-center gap-3">
+                      <span>{active.requester_email || `User #${active.requester_id}`}</span>
+                      {active.tenant_id && <span className="bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">Tenant #{active.tenant_id}</span>}
+                      
+                      <div className="flex items-center gap-1.5">
+                        <span className="relative flex h-2 w-2">
+                          {connected && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
+                          <span className={`relative inline-flex rounded-full h-2 w-2 ${connected ? 'bg-emerald-500' : 'bg-gray-300'}`}></span>
+                        </span>
+                        <span className={connected ? 'text-emerald-600' : 'text-gray-400'}>{connected ? 'Live Sync' : 'REST Fallback'}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {activeStatusColor && (
+                  <div className="relative">
+                    <select
+                      value={active.status}
+                      onChange={e => changeStatus(e.target.value as 'open' | 'pending' | 'resolved' | 'closed')}
+                      className={`appearance-none pl-4 pr-8 py-2 text-xs font-black uppercase tracking-wider rounded-xl border outline-none transition-all cursor-pointer shadow-sm ${activeStatusColor.bg} ${activeStatusColor.text} border-transparent focus:ring-2 focus:ring-blue-500/20`}
+                    >
+                      <option value="open">Open</option>
+                      <option value="pending">Pending</option>
+                      <option value="resolved">Resolved</option>
+                      <option value="closed">Closed</option>
+                    </select>
+                    <ChevronDown size={12} className={`absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none ${activeStatusColor.text}`} />
+                  </div>
+                )}
+              </div>
+
+              {/* Chat Thread */}
+              <div 
+                ref={scrollRef} 
+                className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50 scroll-smooth relative"
+                style={{ backgroundImage: 'radial-gradient(circle at 100% 100%, #f1f5f9 0, transparent 40%), radial-gradient(circle at 0% 0%, #f8fafc 0, transparent 40%)' }}
+              >
+                {loadingThread ? (
+                  <div className="flex justify-center items-center h-full"><Loader2 size={24} className="animate-spin text-blue-500" /></div>
+                ) : (
+                  messages.map((m, idx) => {
+                    const mine = user ? m.sender_id === (user as { id?: number }).id : m.is_staff;
+                    return (
+                      <motion.div 
+                        key={m.id}
+                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.3) }}
+                        className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
+                      >
+                        <div className="flex items-end gap-2 max-w-[75%]">
+                          {!mine && (
+                            <div className="w-6 h-6 shrink-0 bg-gray-200 rounded-full flex items-center justify-center mb-5">
+                              <UserIcon size={12} className="text-gray-500" />
+                            </div>
+                          )}
+                          <div 
+                            className={`px-4 py-3 text-[13px] leading-relaxed shadow-sm whitespace-pre-wrap word-break ${
+                              mine 
+                                ? 'bg-gradient-to-b from-blue-600 to-blue-700 text-white rounded-2xl rounded-br-sm border border-blue-500/50 shadow-blue-900/10' 
+                                : 'bg-white text-gray-800 rounded-2xl rounded-bl-sm border border-gray-100 shadow-black/5'
+                            }`}
+                          >
+                            {m.body}
+                          </div>
+                        </div>
+                        <div className={`text-[10px] font-semibold text-gray-400 mt-1.5 flex items-center gap-1.5 ${mine ? 'mr-1' : 'ml-9'}`}>
+                          {mine ? <span className="text-blue-500">You</span> : <span>{m.sender_name || 'Customer'}</span>}
+                          <span>·</span>
+                          <span>{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                      </motion.div>
+                    );
+                  })
+                )}
+              </div>
 
               {/* Composer */}
-              <div style={{ borderTop: '1px solid var(--border)', padding: 12, display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                <textarea
-                  value={draft}
-                  onChange={e => setDraft(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-                  placeholder="Type a reply…  (Enter to send, Shift+Enter for newline)"
-                  rows={2}
-                  className="input"
-                  style={{ flex: 1, resize: 'none', fontFamily: 'inherit' }}
-                />
-                <button onClick={send} disabled={sending || !draft.trim()} className="btn btn-primary" style={{ height: 38 }}>
-                  {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                </button>
+              <div className="p-4 bg-white border-t border-gray-100 z-10">
+                <div className="flex items-end gap-3 bg-slate-50 border border-gray-200 focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-500/10 rounded-[1.5rem] p-2 transition-all">
+                  <textarea
+                    value={draft}
+                    onChange={e => setDraft(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+                    placeholder="Type a reply... (Enter to send, Shift+Enter for newline)"
+                    rows={1}
+                    className="flex-1 max-h-32 min-h-[40px] resize-none bg-transparent border-none focus:outline-none focus:ring-0 text-sm text-gray-800 placeholder:text-gray-400 px-3 py-2.5 font-medium"
+                    style={{ overflowY: draft.split('\n').length > 1 ? 'auto' : 'hidden' }}
+                  />
+                  <motion.button 
+                    onClick={send} 
+                    disabled={sending || !draft.trim()} 
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="w-10 h-10 shrink-0 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-full flex items-center justify-center shadow-md disabled:shadow-none transition-colors"
+                  >
+                    {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} className="-ml-0.5 mt-0.5" />}
+                  </motion.button>
+                </div>
               </div>
             </>
           )}
         </div>
+
       </div>
     </div>
   );

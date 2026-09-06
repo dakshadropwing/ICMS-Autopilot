@@ -119,9 +119,9 @@ services:
       context: .
       dockerfile: apps/unified-portal/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
+        NEXT_PUBLIC_API_URL: http://dropwing.local:8000
+        NEXT_PUBLIC_ADMIN_URL: http://dropwing.local:3001
+        NEXT_PUBLIC_SUPERADMIN_URL: http://dropwing.local:3002
     image: uniex_portal:latest
     container_name: uniex_portal
     restart: unless-stopped
@@ -137,10 +137,10 @@ services:
       context: .
       dockerfile: apps/admin/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
-        NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
+        NEXT_PUBLIC_API_URL: http://dropwing.local:8000
+        NEXT_PUBLIC_MAIN_URL: http://dropwing.local:3000
+        NEXT_PUBLIC_ADMIN_URL: http://dropwing.local:3001
+        NEXT_PUBLIC_SUPERADMIN_URL: http://dropwing.local:3002
     image: uniex_admin:latest
     container_name: uniex_admin
     restart: unless-stopped
@@ -159,12 +159,12 @@ services:
         # Points at superadmin-backend, NOT the main backend — this app's API
         # client (packages/api-client/src/superadmin.ts) only ever talks to
         # the separate tenant/plan/billing service.
-        NEXT_PUBLIC_API_URL: https://superadminapi.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_API_URL: https://superadminapi.santhoshv.xyz
-        NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_APP_URL: https://adminuniex.santhoshv.xyz
-        NEXT_PUBLIC_ADMIN_URL: https://adminuniex.santhoshv.xyz
-        NEXT_PUBLIC_SUPERADMIN_URL: https://superadminuniex.santhoshv.xyz
+        NEXT_PUBLIC_API_URL: http://dropwing.local:8100
+        NEXT_PUBLIC_SUPERADMIN_API_URL: http://dropwing.local:8100
+        NEXT_PUBLIC_MAIN_URL: http://dropwing.local:3000
+        NEXT_PUBLIC_ADMIN_APP_URL: http://dropwing.local:3001
+        NEXT_PUBLIC_ADMIN_URL: http://dropwing.local:3001
+        NEXT_PUBLIC_SUPERADMIN_URL: http://dropwing.local:3002
         NEXT_PUBLIC_PLATFORM_NAME: UniEx Platform
     image: uniex_superadmin:latest
     container_name: uniex_superadmin

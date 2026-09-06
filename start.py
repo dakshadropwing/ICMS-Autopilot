@@ -21,6 +21,10 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKEND_DIR = os.path.join(ROOT_DIR, "backend")
 SUPERADMIN_BACKEND_DIR = os.path.join(ROOT_DIR, "superadmin-backend")
 
+VENV_PYTHON_LINUX = os.path.join(ROOT_DIR, "venv", "bin", "python")
+VENV_PYTHON_WIN = os.path.join(ROOT_DIR, "venv", "Scripts", "python.exe")
+PYTHON_EXE = VENV_PYTHON_WIN if os.path.exists(VENV_PYTHON_WIN) else (VENV_PYTHON_LINUX if os.path.exists(VENV_PYTHON_LINUX) else sys.executable)
+
 def print_banner():
     print("=" * 75)
     print("  *  UNIEX ICMS -- MULTI-TENANT LOGISTICS PLATFORM LAUNCHER")
@@ -44,7 +48,7 @@ def run_migrations():
     print("[1/4] Checking Core database schema & migrations...")
     try:
         res = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            [PYTHON_EXE, "-m", "alembic", "upgrade", "head"],
             cwd=BACKEND_DIR,
             capture_output=True,
             text=True
@@ -59,7 +63,7 @@ def run_migrations():
     print("[2/4] Checking Superadmin database schema & migrations...")
     try:
         res_sa = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            [PYTHON_EXE, "-m", "alembic", "upgrade", "head"],
             cwd=SUPERADMIN_BACKEND_DIR,
             capture_output=True,
             text=True
@@ -71,7 +75,16 @@ def run_migrations():
     except Exception as e:
         print(f"   [WARN] Could not run superadmin alembic: {e}")
 
+def kill_port_holders():
+    if os.name != "nt":
+        for port in [8000, 8100, 3000, 3001, 3002]:
+            try:
+                subprocess.run(["fuser", "-k", f"{port}/tcp"], capture_output=True, timeout=2)
+            except Exception:
+                pass
+
 def main():
+    kill_port_holders()
     print_banner()
     run_migrations()
 
@@ -81,7 +94,7 @@ def main():
         # 1. Start Core Backend Server (Port 8000)
         print("[3/4] Starting FastAPI Core Backend (Port 8000)...")
         backend_proc = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
+            [PYTHON_EXE, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
             cwd=BACKEND_DIR,
             shell=False
         )
@@ -90,7 +103,7 @@ def main():
         # 2. Start Super Admin Backend Server (Port 8100)
         print("[3/4] Starting FastAPI Superadmin Backend (Port 8100)...")
         superadmin_backend_proc = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8100", "--reload"],
+            [PYTHON_EXE, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8100", "--reload"],
             cwd=SUPERADMIN_BACKEND_DIR,
             shell=False
         )

@@ -141,14 +141,14 @@ export default function SettingsSection() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto flex flex-col md:flex-row gap-8">
+    <div className="max-w-5xl mx-auto space-y-6">
       <PageIntro
         icon={Settings}
         title="Account Settings"
         description="Update your own admin profile, change your password, and manage your notification preferences."
       />
 
-      {/* Sidebar Navigation */}
+      <div className="flex flex-col md:flex-row gap-8">
       <div className="w-full md:w-64 shrink-0 space-y-1">
         {TABS.map((t) => (
           <button
@@ -363,6 +363,7 @@ export default function SettingsSection() {
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { pricingApi, CourierOption, PricingResponse } from '@/lib/api';
+import { pricingApi, deliveryPartnersApi, CourierOption, PricingResponse } from '@/lib/api';
 import { Loader2, Calculator, Search, Globe, Shield, RefreshCw, AlertCircle, CheckCircle, Package, ArrowRight, Sparkles, DollarSign } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 const TOP_DESTINATIONS = [
   'United Kingdom',
@@ -56,9 +57,31 @@ export default function RateCalculatorSection() {
       setLoading(false);
       return;
     }
+    
+    if (weightNum > 5000) {
+      setError('Actual weight exceeds maximum allowed (5000 kg).');
+      setLoading(false);
+      return;
+    }
+
+    if (!destinationCountry.trim()) {
+      setError('Please enter a destination country.');
+      setLoading(false);
+      return;
+    }
+
+    if (
+      (length && (isNaN(l) || l < 0)) ||
+      (width && (isNaN(w) || w < 0)) ||
+      (height && (isNaN(h) || h < 0))
+    ) {
+      setError('Box dimensions must be positive numbers.');
+      setLoading(false);
+      return;
+    }
 
     try {
-      const res = await pricingApi.calculate({
+      const res = await deliveryPartnersApi.calculateBreakdown({
         destination_country: destinationCountry.trim(),
         actual_weight: weightNum,
         length: l > 0 ? l : undefined,
@@ -70,10 +93,13 @@ export default function RateCalculatorSection() {
         is_medicine: isMedicine,
       });
 
-      setResponse(res);
-      setOptions(res.options || []);
+      const quote = res?.quote;
+      const breakdown = res?.breakdown || [];
 
-      if (!res.options || res.options.length === 0) {
+      setResponse(quote);
+      setOptions(quote?.options || []);
+
+      if (!quote?.options || quote.options.length === 0) {
         setError(`No active courier routes configured for "${destinationCountry}". Check Destination Lanes in settings.`);
       }
     } catch (err: unknown) {
@@ -86,18 +112,11 @@ export default function RateCalculatorSection() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-black text-gray-900 flex items-center gap-2">
-            <Calculator className="text-[#2C6E35]" size={24} />
-            Live Freight Rate Calculator
-          </h2>
-          <p className="text-xs text-gray-500 mt-1">
-            Simulate live carrier quotes, volumetric divisors, surcharges, and margin rules for customer inquiries.
-          </p>
-        </div>
-      </div>
+      <PageIntro
+        icon={Calculator}
+        title="Freight Rate Calculator"
+        description="Simulate live carrier quotes, volumetric divisors, surcharges, and margin rules for customer inquiries."
+      />
 
       {/* Main Calculator Card */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
@@ -285,7 +304,7 @@ export default function RateCalculatorSection() {
         </form>
 
         {/* Results Area */}
-        <div className="p-6 border-t border-gray-100 bg-[#FAFBF9]">
+        <div className="p-6 border-t border-slate-100 bg-slate-50/50">
           
           {error && (
             <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-bold flex items-center gap-2 mb-4">
@@ -297,12 +316,12 @@ export default function RateCalculatorSection() {
           {options.length > 0 && (
             <div className="space-y-4 animate-in fade-in duration-200">
               <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-sm text-gray-900 flex items-center gap-1.5">
-                  <Package size={16} className="text-[#2C6E35]" />
+                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
+                  <Package size={16} className="text-emerald-600" />
                   Available Courier Options ({options.length})
                 </h3>
                 {response && (
-                  <span className="text-[11px] font-semibold text-gray-500">
+                  <span className="text-[11px] font-semibold text-slate-500 bg-white px-3 py-1 rounded-full border border-slate-200 shadow-2xs">
                     Billed for {response.chargeable_weight} kg (GST 18% inclusive)
                   </span>
                 )}
@@ -312,42 +331,42 @@ export default function RateCalculatorSection() {
                 {options.map((opt, i) => (
                   <div 
                     key={i} 
-                    className="bg-white p-5 border-2 border-emerald-100/80 rounded-2xl flex flex-col justify-between hover:border-[#2C6E35] hover:shadow-md transition-all group"
+                    className="bg-white p-5 border border-slate-200 rounded-2xl flex flex-col justify-between hover:border-emerald-500 hover:shadow-lg hover:-translate-y-0.5 transition-all group"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <div>
-                          <div className="font-black text-base text-gray-900 group-hover:text-[#2C6E35] transition-colors">
+                          <div className="font-black text-base text-slate-900 group-hover:text-emerald-700 transition-colors">
                             {opt.courier_name}
                           </div>
-                          <div className="text-xs text-gray-500 font-medium">
-                            {opt.service_name} • Transit: <b className="text-gray-700">{opt.estimated_days}</b>
+                          <div className="text-xs text-slate-500 font-medium mt-0.5">
+                            {opt.service_name} • Transit: <b className="text-slate-800">{opt.estimated_days}</b>
                           </div>
                         </div>
-                        <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          Verified
+                        <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/80 shadow-2xs">
+                          Verified Route
                         </span>
                       </div>
 
-                      <div className="space-y-1.5 text-xs text-gray-600 pt-3 border-t border-gray-100">
+                      <div className="space-y-1.5 text-xs text-slate-600 pt-3 border-t border-slate-100">
                         <div className="flex justify-between">
                           <span>Base Tariff:</span>
-                          <span className="font-semibold text-gray-800">₹{opt.base_rate.toLocaleString('en-IN')}</span>
+                          <span className="font-bold text-slate-800">₹{opt.base_rate.toLocaleString('en-IN')}</span>
                         </div>
                         {opt.fuel_surcharge > 0 && (
-                          <div className="flex justify-between text-gray-500">
+                          <div className="flex justify-between text-slate-500">
                             <span>Fuel Surcharge:</span>
                             <span>+₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
                           </div>
                         )}
                         {opt.gst > 0 && (
-                          <div className="flex justify-between text-gray-500">
+                          <div className="flex justify-between text-slate-500">
                             <span>GST (18%):</span>
                             <span>+₹{opt.gst.toLocaleString('en-IN')}</span>
                           </div>
                         )}
                         {opt.special_surcharges > 0 && (
-                          <div className="flex justify-between text-amber-700">
+                          <div className="flex justify-between text-amber-700 font-medium">
                             <span>Special Handling:</span>
                             <span>+₹{opt.special_surcharges.toLocaleString('en-IN')}</span>
                           </div>
@@ -355,9 +374,9 @@ export default function RateCalculatorSection() {
                       </div>
                     </div>
 
-                    <div className="pt-4 mt-3 border-t border-gray-100 flex items-center justify-between">
-                      <span className="text-xs text-gray-400 font-medium">Total Invoiced</span>
-                      <div className="font-black text-2xl text-[#2C6E35]">
+                    <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Total Invoiced</span>
+                      <div className="font-black text-2xl text-emerald-700">
                         ₹{opt.total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </div>
                     </div>
@@ -368,9 +387,9 @@ export default function RateCalculatorSection() {
           )}
 
           {!loading && options.length === 0 && !error && (
-            <div className="text-center py-12 text-gray-400">
-              <Search size={36} className="mx-auto mb-3 text-gray-300" />
-              <p className="text-xs font-semibold text-gray-500">
+            <div className="text-center py-12 text-slate-400">
+              <Search size={36} className="mx-auto mb-3 text-slate-300" />
+              <p className="text-xs font-semibold text-slate-500">
                 Select destination country and enter package weight above to calculate live courier rates.
               </p>
             </div>

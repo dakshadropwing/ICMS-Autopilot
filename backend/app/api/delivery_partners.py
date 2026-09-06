@@ -1,6 +1,5 @@
 """Admin API for delivery-partner rate cards: config, manual zone/slab entry,
-and rule-based file import (DHL/FedEx/Atlantic sheets today; any vendor whose
-sheet fits the same shape can be pointed at the same parser).
+rule-based file import, and legacy lane-rate management.
 """
 import datetime
 from typing import List, Optional
@@ -10,7 +9,8 @@ from pydantic import BaseModel, model_validator
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_role
-from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab
+from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab, PartnerZoneRule
+from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
 from app.models.user import User
 from app.services import audit_service
 from app.services.partner_import_service import (
@@ -33,12 +33,34 @@ class PartnerUpdate(BaseModel):
     gst_percentage: Optional[float] = None
     awb_fee: Optional[float] = None
     covid_surcharge: Optional[float] = None
+    percentage_surcharge: Optional[float] = None
+    per_kg_surcharge: Optional[float] = None
     margin_percentage: Optional[float] = None
     margin_flat_inr: Optional[float] = None
     margin_per_kg_inr: Optional[float] = None
     min_chargeable_weight_kg: Optional[float] = None
+    min_cost: Optional[float] = None
     estimated_days: Optional[str] = None
     default_service: Optional[str] = None
+
+
+class PartnerZoneRuleCreate(BaseModel):
+    partner_code: str
+    zone: str
+    percentage_surcharge: Optional[float] = None
+    per_kg_surcharge: Optional[float] = None
+    min_cost: Optional[float] = None
+    margin_percentage: Optional[float] = None
+    margin_flat_inr: Optional[float] = None
+    margin_per_kg_inr: Optional[float] = None
+
+class PartnerZoneRuleUpdate(BaseModel):
+    percentage_surcharge: Optional[float] = None
+    per_kg_surcharge: Optional[float] = None
+    min_cost: Optional[float] = None
+    margin_percentage: Optional[float] = None
+    margin_flat_inr: Optional[float] = None
+    margin_per_kg_inr: Optional[float] = None
 
 
 class ZoneCreate(BaseModel):
@@ -81,13 +103,54 @@ def list_partners(db: Session = Depends(get_db), current_user: User = Depends(re
             "pricing_mode": p.pricing_mode, "derived_multiplier": p.derived_multiplier,
             "derived_reference": p.derived_reference, "fuel_percentage": p.fuel_percentage,
             "gst_percentage": p.gst_percentage, "awb_fee": p.awb_fee,
-            "covid_surcharge": p.covid_surcharge, "margin_percentage": p.margin_percentage,
+            "covid_surcharge": p.covid_surcharge, "percentage_surcharge": p.percentage_surcharge,
+            "per_kg_surcharge": p.per_kg_surcharge, "margin_percentage": p.margin_percentage,
             "margin_flat_inr": p.margin_flat_inr, "margin_per_kg_inr": p.margin_per_kg_inr,
+            "min_chargeable_weight_kg": p.min_chargeable_weight_kg, "min_cost": p.min_cost,
             "estimated_days": p.estimated_days, "default_service": p.default_service,
             "zone_count": db.query(PartnerZone).filter(PartnerZone.partner_code == p.code).count(),
             "slab_count": db.query(PartnerRateSlab).filter(PartnerRateSlab.partner_code == p.code).count(),
         })
     return result
+
+
+@router.post("/seed-from-doc")
+def seed_partners_from_doc(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    """Seed / re-import rate sheets directly from `/home/ashwin/Beyawned/Uniex/doc`."""
+    import os
+    import seed_delivery_partners
+
+    doc_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "doc")
+    fedex_pdf = os.path.join(doc_dir, "FedEx South WHJune 16, 2026.pdf")
+
+    try:
+        seed_delivery_partners.seed_dhl(db)
+        seed_delivery_partners.seed_atlantic(db)
+        seed_delivery_partners.seed_fedex(db, fedex_pdf)
+        seed_delivery_partners.seed_derived_partners(db)
+
+        partners = db.query(DeliveryPartner).all()
+        summary = []
+        for p in partners:
+            summary.append({
+                "code": p.code,
+                "name": p.name,
+                "pricing_mode": p.pricing_mode,
+                "zone_count": db.query(PartnerZone).filter(PartnerZone.partner_code == p.code).count(),
+                "slab_count": db.query(PartnerRateSlab).filter(PartnerRateSlab.partner_code == p.code).count(),
+            })
+
+        audit_service.record(
+            db, action="delivery_partner.seed_from_doc", actor=current_user,
+            entity_type="delivery_partner", entity_id=None,
+            new_value={"doc_dir": doc_dir, "summary": summary},
+        )
+        return {"success": True, "message": "Rate cards successfully seeded from /doc directory", "partners": summary}
+    except Exception as e:
+        raise HTTPException(500, f"Seeding failed: {str(e)}")
 
 
 @router.post("/{code}")
@@ -126,6 +189,25 @@ def update_partner(
     db.commit()
     db.refresh(partner)
     return partner
+
+
+@router.delete("/{code}")
+def delete_partner(
+    code: str, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF)),
+):
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
+    if not partner:
+        raise HTTPException(404, "Partner not found")
+    
+    # Optional: We could check if shipments are linked to this partner before deleting.
+    # For now, we will allow deletion (which might cascade or leave orphans if not properly foreign-keyed).
+    # Assuming standard soft-delete isn't implemented on DeliveryPartner, we hard delete.
+    db.delete(partner)
+    audit_service.record(db, action="delivery_partner.delete", actor=current_user,
+                          entity_type="delivery_partner", entity_id=partner.id,
+                          old_value={"code": partner.code, "name": partner.name})
+    db.commit()
+    return {"success": True, "message": "Partner deleted"}
 
 
 @router.get("/{code}/zones")
@@ -207,6 +289,62 @@ def delete_slab(slab_id: int, db: Session = Depends(get_db), current_user: User 
     return {"deleted": True}
 
 
+@router.get("/{code}/zone-rules")
+def list_zone_rules(
+    code: str, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF)),
+):
+    rules = db.query(PartnerZoneRule).filter(PartnerZoneRule.partner_code == code.upper()).all()
+    return rules
+
+
+@router.post("/{code}/zone-rules")
+def create_zone_rule(
+    code: str, req: PartnerZoneRuleCreate, db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    rule = PartnerZoneRule(
+        partner_code=code.upper(), zone=req.zone,
+        percentage_surcharge=req.percentage_surcharge,
+        per_kg_surcharge=req.per_kg_surcharge,
+        min_cost=req.min_cost,
+        margin_percentage=req.margin_percentage,
+        margin_flat_inr=req.margin_flat_inr,
+        margin_per_kg_inr=req.margin_per_kg_inr,
+    )
+    db.add(rule)
+    db.commit()
+    db.refresh(rule)
+    return rule
+
+
+@router.patch("/zone-rules/{rule_id}")
+def update_zone_rule(
+    rule_id: int, req: PartnerZoneRuleUpdate, db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    rule = db.query(PartnerZoneRule).filter(PartnerZoneRule.id == rule_id).first()
+    if not rule:
+        raise HTTPException(404, "Rule not found")
+    changes = req.model_dump(exclude_unset=True)
+    for field, val in changes.items():
+        setattr(rule, field, val)
+    db.commit()
+    db.refresh(rule)
+    return rule
+
+
+@router.delete("/zone-rules/{rule_id}")
+def delete_zone_rule(
+    rule_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))
+):
+    rule = db.query(PartnerZoneRule).filter(PartnerZoneRule.id == rule_id).first()
+    if not rule:
+        raise HTTPException(404, "Rule not found")
+    db.delete(rule)
+    db.commit()
+    return {"deleted": True}
+
+
 @router.post("/{code}/import")
 def import_rate_card(
     code: str,
@@ -269,3 +407,245 @@ def import_rate_card(
     )
     db.commit()
     return {"dry_run": False, "warnings": warnings, "sample_quotes": sample_quotes, **staged}
+
+
+# ---------------------------------------------------------------------------
+# Legacy Lane Rate CRUD  (DestinationLane / LaneCountry / LaneRate)
+# ---------------------------------------------------------------------------
+
+class LaneCreate(BaseModel):
+    code: str
+    name: str
+    carrier: Optional[str] = None
+    service_name: Optional[str] = None
+    transit_days: Optional[str] = None
+    default_zone: Optional[str] = None
+    is_active: bool = True
+
+
+class LaneUpdate(BaseModel):
+    name: Optional[str] = None
+    carrier: Optional[str] = None
+    service_name: Optional[str] = None
+    transit_days: Optional[str] = None
+    default_zone: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class LaneCountryCreate(BaseModel):
+    country_name: str
+    lane_code: str
+
+
+class LaneRateCreate(BaseModel):
+    zone: str = "DEFAULT"
+    upto_weight_kg: float
+    rate_per_kg: float
+    source: Optional[str] = None
+    is_active: bool = True
+
+
+class LaneRateUpdate(BaseModel):
+    zone: Optional[str] = None
+    upto_weight_kg: Optional[float] = None
+    rate_per_kg: Optional[float] = None
+    source: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+@router.get("/lanes")
+def list_lanes(
+    q: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    """List all destination lanes with their country and slab counts."""
+    query = db.query(DestinationLane)
+    if q:
+        query = query.filter(
+            (DestinationLane.name.ilike(f"%{q}%")) |
+            (DestinationLane.code.ilike(f"%{q}%")) |
+            (DestinationLane.carrier.ilike(f"%{q}%"))
+        )
+    total = query.count()
+    lanes = query.order_by(DestinationLane.code).offset(offset).limit(limit).all()
+    result = []
+    for lane in lanes:
+        country_count = db.query(LaneCountry).filter(LaneCountry.lane_code == lane.code).count()
+        slab_count = db.query(LaneRate).filter(LaneRate.lane_code == lane.code).count()
+        result.append({
+            "id": lane.id,
+            "code": lane.code,
+            "name": lane.name,
+            "carrier": lane.carrier,
+            "service_name": lane.service_name,
+            "transit_days": lane.transit_days,
+            "default_zone": lane.default_zone,
+            "is_active": lane.is_active,
+            "country_count": country_count,
+            "slab_count": slab_count,
+        })
+    return {"total": total, "rows": result}
+
+
+@router.post("/lanes")
+def create_lane(
+    req: LaneCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    existing = db.query(DestinationLane).filter(DestinationLane.code == req.code.upper()).first()
+    if existing:
+        raise HTTPException(400, f"Lane '{req.code}' already exists")
+    lane = DestinationLane(
+        code=req.code.upper(), name=req.name, carrier=req.carrier,
+        service_name=req.service_name, transit_days=req.transit_days,
+        default_zone=req.default_zone, is_active=req.is_active,
+    )
+    db.add(lane)
+    db.commit()
+    db.refresh(lane)
+    audit_service.record(db, action="lane.create", actor=current_user,
+                         entity_type="destination_lane", entity_id=lane.id,
+                         new_value={"code": lane.code})
+    return lane
+
+
+@router.patch("/lanes/{lane_id}")
+def update_lane(
+    lane_id: int,
+    req: LaneUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    lane = db.query(DestinationLane).filter(DestinationLane.id == lane_id).first()
+    if not lane:
+        raise HTTPException(404, "Lane not found")
+    changes = req.model_dump(exclude_unset=True)
+    for field, val in changes.items():
+        setattr(lane, field, val)
+    db.commit()
+    db.refresh(lane)
+    return lane
+
+
+@router.delete("/lanes/{lane_id}")
+def delete_lane(
+    lane_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    lane = db.query(DestinationLane).filter(DestinationLane.id == lane_id).first()
+    if not lane:
+        raise HTTPException(404, "Lane not found")
+    db.delete(lane)
+    db.commit()
+    return {"deleted": True}
+
+
+@router.get("/lanes/{lane_code}/countries")
+def list_lane_countries(
+    lane_code: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    rows = db.query(LaneCountry).filter(LaneCountry.lane_code == lane_code.upper()).order_by(LaneCountry.country_name).all()
+    return rows
+
+
+@router.post("/lanes/{lane_code}/countries")
+def create_lane_country(
+    lane_code: str,
+    req: LaneCountryCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    existing = db.query(LaneCountry).filter(LaneCountry.country_name == req.country_name.strip().lower()).first()
+    if existing:
+        raise HTTPException(400, f"Country '{req.country_name}' already mapped to lane '{existing.lane_code}'")
+    lc = LaneCountry(country_name=req.country_name.strip().lower(), lane_code=lane_code.upper())
+    db.add(lc)
+    db.commit()
+    db.refresh(lc)
+    return lc
+
+
+@router.delete("/lanes/countries/{country_id}")
+def delete_lane_country(
+    country_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    lc = db.query(LaneCountry).filter(LaneCountry.id == country_id).first()
+    if not lc:
+        raise HTTPException(404, "Lane country not found")
+    db.delete(lc)
+    db.commit()
+    return {"deleted": True}
+
+
+@router.get("/lanes/{lane_code}/slabs")
+def list_lane_slabs(
+    lane_code: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    slabs = (
+        db.query(LaneRate)
+        .filter(LaneRate.lane_code == lane_code.upper())
+        .order_by(LaneRate.zone, LaneRate.upto_weight_kg)
+        .all()
+    )
+    return slabs
+
+
+@router.post("/lanes/{lane_code}/slabs")
+def create_lane_slab(
+    lane_code: str,
+    req: LaneRateCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    slab = LaneRate(
+        lane_code=lane_code.upper(), zone=req.zone,
+        upto_weight_kg=req.upto_weight_kg, rate_per_kg=req.rate_per_kg,
+        source=req.source or "manual entry", is_active=req.is_active,
+    )
+    db.add(slab)
+    db.commit()
+    db.refresh(slab)
+    return slab
+
+
+@router.patch("/lanes/slabs/{slab_id}")
+def update_lane_slab(
+    slab_id: int,
+    req: LaneRateUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    slab = db.query(LaneRate).filter(LaneRate.id == slab_id).first()
+    if not slab:
+        raise HTTPException(404, "Lane slab not found")
+    changes = req.model_dump(exclude_unset=True)
+    for field, val in changes.items():
+        setattr(slab, field, val)
+    db.commit()
+    db.refresh(slab)
+    return slab
+
+
+@router.delete("/lanes/slabs/{slab_id}")
+def delete_lane_slab(
+    slab_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    slab = db.query(LaneRate).filter(LaneRate.id == slab_id).first()
+    if not slab:
+        raise HTTPException(404, "Lane slab not found")
+    db.delete(slab)
+    db.commit()
+    return {"deleted": True}

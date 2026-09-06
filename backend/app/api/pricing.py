@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, require_role
+from app.core.deps import get_db, require_role, get_current_user, get_current_user_optional
 from app.schemas.pricing import PricingRequest, PricingResponse
 from app.services.pricing_service import (
     calculate_pricing,
@@ -54,7 +54,11 @@ class CountryRateCreate(BaseModel):
 
 
 @router.post("/calculate", response_model=PricingResponse)
-def calculate_rate(req: PricingRequest, db: Session = Depends(get_db)):
+def calculate_rate(
+    req: PricingRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
     """Customer-facing quote: final price only — no margin/cost breakdown."""
     return calculate_pricing_for_customer(req, db)
 
@@ -154,4 +158,19 @@ def create_or_update_rate_override(
     db.commit()
     db.refresh(override)
     return override
+
+
+@router.delete("/rate-override/{override_id}")
+def delete_rate_override(
+    override_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
+    override = db.query(CountryRateOverride).filter(CountryRateOverride.id == override_id).first()
+    if not override:
+        raise HTTPException(status_code=404, detail="Rate override not found")
+    db.delete(override)
+    db.commit()
+    return {"message": "Rate override deleted successfully"}
+
 

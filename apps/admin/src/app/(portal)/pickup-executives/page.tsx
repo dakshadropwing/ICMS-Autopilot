@@ -11,6 +11,7 @@ import {
   TrendingUp, Activity, Users, Hash,
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import PortalModal from '../components/PortalModal';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -198,7 +199,7 @@ function PEModal({
   }, [form, pe, onSaved]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <PortalModal onClose={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h3 className="font-bold text-gray-900 text-base">
@@ -384,7 +385,7 @@ function PEModal({
           </div>
         </form>
       </div>
-    </div>
+    </PortalModal>
   );
 }
 
@@ -435,9 +436,8 @@ function PEDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
+    <PortalModal onClose={onClose} backdropClassName="bg-black/30" className="flex justify-end p-0">
+      <div className="relative w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl flex flex-col z-10">
         {/* Header */}
         <div className="px-6 py-5 border-b border-gray-100 flex items-start justify-between sticky top-0 bg-white z-10">
           <div className="flex items-center gap-3">
@@ -577,7 +577,7 @@ function PEDrawer({
           )}
         </div>
       </div>
-    </div>
+    </PortalModal>
   );
 }
 

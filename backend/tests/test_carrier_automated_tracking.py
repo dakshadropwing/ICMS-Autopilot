@@ -1,4 +1,4 @@
-﻿"""Comprehensive Test Suite for Fully Automated Carrier API Tracking Engine."""
+"""Comprehensive Test Suite for Fully Automated Carrier API Tracking Engine."""
 import datetime
 import pytest
 from fastapi.testclient import TestClient
@@ -64,7 +64,7 @@ def test_automated_polling_worker_updates_active_shipments(db: Session):
         receiver_country="United Kingdom",
         receiver_pincode="EC1A1BB",
         actual_weight=2.5,
-        courier_name="DHL Express Worldwide",
+        courier_name="Test Carrier Express",
         status="vendor_allocated",
         awb_number=f"UX-MTR-{now_str}",
         carrier_awb=f"99{now_str[:8]}",
@@ -77,8 +77,8 @@ def test_automated_polling_worker_updates_active_shipments(db: Session):
 
     cs = CarrierShipment(
         shipment_id=shipment.id,
-        carrier_code="dhl",
-        carrier_service="Express Worldwide",
+        carrier_code="test_carrier",
+        carrier_service="Test Standard Express",
         carrier_tracking_number=shipment.carrier_awb,
         idempotency_key=f"idemp-track-{now_str}",
         status="allocated",

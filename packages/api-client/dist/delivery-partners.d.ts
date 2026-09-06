@@ -14,9 +14,13 @@ export interface DeliveryPartner {
     gst_percentage: number | null;
     awb_fee: number;
     covid_surcharge: number;
+    percentage_surcharge: number | null;
+    per_kg_surcharge: number | null;
     margin_percentage: number | null;
     margin_flat_inr: number | null;
     margin_per_kg_inr: number | null;
+    min_chargeable_weight_kg: number | null;
+    min_cost: number | null;
     estimated_days: string;
     default_service: string | null;
     zone_count: number;
@@ -53,6 +57,17 @@ export interface PartnerRateSlab {
     effective_to: string | null;
     is_active: boolean;
 }
+export interface PartnerZoneRule {
+    id: number;
+    partner_code: string;
+    zone: string;
+    percentage_surcharge: number | null;
+    per_kg_surcharge: number | null;
+    min_cost: number | null;
+    margin_percentage: number | null;
+    margin_flat_inr: number | null;
+    margin_per_kg_inr: number | null;
+}
 export interface ImportResult {
     dry_run: boolean;
     zones_found?: number;
@@ -81,6 +96,15 @@ export declare const deliveryPartnersApi: {
     list: () => Promise<DeliveryPartner[]>;
     create: (code: string, name: string, pricing_mode?: "RATE_CARD" | "DERIVED") => Promise<DeliveryPartner>;
     update: (code: string, data: Partial<DeliveryPartner>) => Promise<DeliveryPartner>;
+    delete: (code: string) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
+    seedFromDoc: () => Promise<{
+        success: boolean;
+        message: string;
+        partners: any[];
+    }>;
     listZones: (code: string, params?: {
         q?: string;
         limit?: number;
@@ -91,6 +115,12 @@ export declare const deliveryPartnersApi: {
     }>;
     createZone: (code: string, data: Partial<PartnerZone>) => Promise<PartnerZone>;
     deleteZone: (zoneId: number) => Promise<{
+        deleted: boolean;
+    }>;
+    listZoneRules: (code: string) => Promise<PartnerZoneRule[]>;
+    createZoneRule: (code: string, data: Partial<PartnerZoneRule>) => Promise<PartnerZoneRule>;
+    updateZoneRule: (ruleId: number, data: Partial<PartnerZoneRule>) => Promise<PartnerZoneRule>;
+    deleteZoneRule: (ruleId: number) => Promise<{
         deleted: boolean;
     }>;
     listSlabs: (code: string, params?: {
@@ -110,5 +140,68 @@ export declare const deliveryPartnersApi: {
         quote: any;
         breakdown: CourierBreakdown[];
     }>;
+    listLanes: (params?: {
+        q?: string;
+        limit?: number;
+        offset?: number;
+    }) => Promise<{
+        total: number;
+        rows: DestinationLaneRow[];
+    }>;
+    createLane: (data: {
+        code: string;
+        name: string;
+        carrier?: string;
+        service_name?: string;
+        transit_days?: string;
+        default_zone?: string;
+        is_active?: boolean;
+    }) => Promise<DestinationLaneRow>;
+    updateLane: (laneId: number, data: Partial<DestinationLaneRow>) => Promise<DestinationLaneRow>;
+    deleteLane: (laneId: number) => Promise<{
+        deleted: boolean;
+    }>;
+    listLaneCountries: (laneCode: string) => Promise<LaneCountryRow[]>;
+    createLaneCountry: (laneCode: string, country_name: string) => Promise<LaneCountryRow>;
+    deleteLaneCountry: (countryId: number) => Promise<{
+        deleted: boolean;
+    }>;
+    listLaneSlabs: (laneCode: string) => Promise<LaneRateRow[]>;
+    createLaneSlab: (laneCode: string, data: {
+        zone?: string;
+        upto_weight_kg: number;
+        rate_per_kg: number;
+        source?: string;
+    }) => Promise<LaneRateRow>;
+    updateLaneSlab: (slabId: number, data: Partial<LaneRateRow>) => Promise<LaneRateRow>;
+    deleteLaneSlab: (slabId: number) => Promise<{
+        deleted: boolean;
+    }>;
 };
+export interface DestinationLaneRow {
+    id: number;
+    code: string;
+    name: string;
+    carrier: string | null;
+    service_name: string | null;
+    transit_days: string | null;
+    default_zone: string | null;
+    is_active: boolean;
+    country_count: number;
+    slab_count: number;
+}
+export interface LaneCountryRow {
+    id: number;
+    country_name: string;
+    lane_code: string;
+}
+export interface LaneRateRow {
+    id: number;
+    lane_code: string;
+    zone: string;
+    upto_weight_kg: number;
+    rate_per_kg: number;
+    source: string | null;
+    is_active: boolean;
+}
 //# sourceMappingURL=delivery-partners.d.ts.map

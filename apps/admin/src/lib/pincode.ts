@@ -584,3 +584,42 @@ export function validatePostalCode(postalCode: string, country?: string): { vali
 
   return { valid: true };
 }
+
+/**
+ * Perform a global reverse-lookup of a postal code using OpenStreetMap's Nominatim API.
+ * This will attempt to find the Country, City, and State for a given postal code.
+ */
+export async function lookupGlobalPincode(pincode: string): Promise<{
+  valid: boolean;
+  country?: string;
+  city?: string;
+  state?: string;
+  message?: string;
+}> {
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(pincode)}&format=json&addressdetails=1`, {
+      headers: {
+        'Accept-Language': 'en-US,en;q=0.9',
+      }
+    });
+    if (!res.ok) return { valid: false, message: 'Service unavailable' };
+    
+    const data = await res.json();
+    if (!data || data.length === 0) {
+      return { valid: false, message: 'Postal code not found' };
+    }
+
+    // Try to find the most populated match or the first one
+    const match = data[0];
+    const address = match.address || {};
+    
+    return {
+      valid: true,
+      country: address.country,
+      city: address.city || address.town || address.county || address.village,
+      state: address.state,
+    };
+  } catch (err: any) {
+    return { valid: false, message: 'Network error checking postal code' };
+  }
+}

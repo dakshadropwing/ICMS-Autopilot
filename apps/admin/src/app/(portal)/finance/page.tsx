@@ -1,10 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import FinanceDashboardSection from '../components/finance/FinanceDashboardSection';
 
 export default function Page() {
-  const router = useRouter();
-  useEffect(() => { router.replace('/payments'); }, [router]);
-  return null;
+  return <FinanceDashboardSection />;
 }

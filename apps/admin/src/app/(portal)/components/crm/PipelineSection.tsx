@@ -99,21 +99,15 @@ export default function PipelineSection() {
         title="Sales Pipeline"
         description="Visualize every deal on a Kanban board and move leads forward or backward through the sales qualification stages."
         stat={`${totalDeals} deals in pipeline`}
+        actions={
+          <button
+            onClick={loadPipeline}
+            className="flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        }
       />
-      {/* Header */}
-      <div className="flex items-center justify-between bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
-        <div>
-          <h2 className="text-xl font-bold text-[#171A17]">Sales Pipeline (Kanban)</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Track deal momentum across 8 sales qualification stages.</p>
-        </div>
-        <button
-          onClick={loadPipeline}
-          className="flex items-center space-x-2 px-4 py-2 bg-gray-50 hover:bg-gray-100 rounded-xl text-xs font-bold text-gray-700 transition-colors border border-gray-200"
-        >
-          <RefreshCw size={14} />
-          <span>Refresh Board</span>
-        </button>
-      </div>
 
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">

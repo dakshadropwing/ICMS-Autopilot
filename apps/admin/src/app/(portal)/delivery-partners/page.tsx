@@ -1,7 +1,7 @@
 'use client';
 
-import DeliveryPartnersSection from '../components/DeliveryPartnersSection';
+import VendorPricingMasterSection from '../components/VendorPricingMasterSection';
 
 export default function Page() {
-  return <DeliveryPartnersSection />;
+  return <VendorPricingMasterSection />;
 }

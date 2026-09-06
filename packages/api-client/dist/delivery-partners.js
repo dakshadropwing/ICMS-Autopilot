@@ -21,12 +21,28 @@ export const deliveryPartnersApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    delete: (code) => request(`/api/partners/${code}`, {
+        method: 'DELETE',
+    }),
+    seedFromDoc: () => request('/api/partners/seed-from-doc', {
+        method: 'POST',
+    }),
     listZones: (code, params = {}) => request(`/api/partners/${code}/zones?${toQueryString(params)}`),
     createZone: (code, data) => request(`/api/partners/${code}/zones`, {
         method: 'POST',
         body: JSON.stringify(data),
     }),
     deleteZone: (zoneId) => request(`/api/partners/zones/${zoneId}`, { method: 'DELETE' }),
+    listZoneRules: (code) => request(`/api/partners/${code}/zone-rules`),
+    createZoneRule: (code, data) => request(`/api/partners/${code}/zone-rules`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateZoneRule: (ruleId, data) => request(`/api/partners/zone-rules/${ruleId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteZoneRule: (ruleId) => request(`/api/partners/zone-rules/${ruleId}`, { method: 'DELETE' }),
     listSlabs: (code, params = {}) => request(`/api/partners/${code}/slabs?${toQueryString(params)}`),
     createSlab: (code, data) => request(`/api/partners/${code}/slabs`, {
         method: 'POST',
@@ -46,5 +62,35 @@ export const deliveryPartnersApi = {
         method: 'POST',
         body: JSON.stringify(payload),
     }),
+    // ── Legacy Lane Rate Management ──────────────────────────────────────────
+    listLanes: (params) => {
+        const qs = params ? toQueryString(params) : '';
+        return request(`/api/partners/lanes${qs ? `?${qs}` : ''}`);
+    },
+    createLane: (data) => request('/api/partners/lanes', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateLane: (laneId, data) => request(`/api/partners/lanes/${laneId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteLane: (laneId) => request(`/api/partners/lanes/${laneId}`, { method: 'DELETE' }),
+    listLaneCountries: (laneCode) => request(`/api/partners/lanes/${laneCode}/countries`),
+    createLaneCountry: (laneCode, country_name) => request(`/api/partners/lanes/${laneCode}/countries`, {
+        method: 'POST',
+        body: JSON.stringify({ country_name, lane_code: laneCode }),
+    }),
+    deleteLaneCountry: (countryId) => request(`/api/partners/lanes/countries/${countryId}`, { method: 'DELETE' }),
+    listLaneSlabs: (laneCode) => request(`/api/partners/lanes/${laneCode}/slabs`),
+    createLaneSlab: (laneCode, data) => request(`/api/partners/lanes/${laneCode}/slabs`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateLaneSlab: (slabId, data) => request(`/api/partners/lanes/slabs/${slabId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteLaneSlab: (slabId) => request(`/api/partners/lanes/slabs/${slabId}`, { method: 'DELETE' }),
 };
 //# sourceMappingURL=delivery-partners.js.map

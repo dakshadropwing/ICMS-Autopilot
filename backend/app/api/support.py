@@ -198,7 +198,7 @@ def add_reply(
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
     # Only ticket owner or staff can reply
-    is_staff = current_user.role in ("superadmin", "admin", "pickup_executive")
+    is_staff = (current_user.role in ("superadmin", "admin", "pickup_executive", "hub_manager", "operations") and current_user.id != ticket.user_id)
     if ticket.user_id != current_user.id and not is_staff:
         raise HTTPException(status_code=403, detail="Not authorised")
 

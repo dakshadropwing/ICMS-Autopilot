@@ -158,6 +158,8 @@ class CarrierRegistry:
                         "Direct carrier '%s' create_shipment failed (%s)",
                         carrier_code, exc,
                     )
+                    if not fallback_to_shiprocket:
+                        raise
 
         if sr_adapter:
             try:

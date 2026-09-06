@@ -1,5 +1,7 @@
 'use client';
 
-import { PricingAdminSection } from '../page';
+import VendorPricingMasterSection from '../components/VendorPricingMasterSection';
 
-export default function Page() { return <PricingAdminSection />; }
+export default function Page() {
+  return <VendorPricingMasterSection />;
+}

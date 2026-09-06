@@ -50,7 +50,7 @@ AWB_TRACKING_ROLES = tuple(r for r in ADMIN_OPS_ROLES if r != "pickup_executive"
 # purpose — marking a shipment picked up — everything else (delivered,
 # on_hold, cancelled, stage-skipping, etc.) is admin/ops-only. See the
 # in-function check in update_shipment_status below.
-FIELD_ALLOWED_STATUS_TARGETS = {"picked_up"}
+FIELD_ALLOWED_STATUS_TARGETS = {"picked_up", "received_hub"}
 
 STATUS_INFO = {
     "booked": ("Booking Confirmed", "Shipment booked successfully. Awaiting pickup."),
@@ -426,3 +426,101 @@ def update_awb(
     db.commit()
     db.refresh(shipment)
     return ShipmentOut.model_validate(shipment)
+
+
+@router.post("/{shipment_id}/generate-aero-bill")
+def generate_aero_bill(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Generate (or retrieve) the Aero Bill for a shipment.
+
+    Auto-allocates an AWB number if one hasn't been assigned yet.
+    Returns a structured payload that the frontend renders as a
+    printable Air Waybill document.
+    """
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+
+    # Auto-allocate AWB if not yet assigned
+    if not shipment.awb_number:
+        shipment.awb_number = allocate_awb(db)
+        shipment.updated_at = datetime.datetime.utcnow()
+        db.commit()
+        db.refresh(shipment)
+
+    # Build chargeable weight
+    chargeable_weight = shipment.chargeable_weight or shipment.actual_weight or 0
+    volumetric_weight = None
+    if shipment.length and shipment.width and shipment.height:
+        volumetric_weight = round((shipment.length * shipment.width * shipment.height) / 5000.0, 3)
+
+    return {
+        "awb_number": shipment.awb_number,
+        "booking_number": shipment.booking_number,
+        "status": shipment.status,
+        "created_at": shipment.created_at.isoformat() if shipment.created_at else None,
+        "estimated_days": shipment.estimated_days,
+        "estimated_delivery_date": shipment.estimated_delivery_date.isoformat() if shipment.estimated_delivery_date else None,
+
+        # Carrier info
+        "carrier_name": shipment.courier_name,
+        "service_name": shipment.service_name,
+        "carrier_awb": shipment.carrier_awb,
+
+        # Sender
+        "sender": {
+            "name": shipment.sender_name,
+            "phone": shipment.sender_phone,
+            "email": shipment.sender_email,
+            "address": shipment.sender_address,
+            "city": shipment.sender_city,
+            "state": shipment.sender_state,
+            "pincode": shipment.sender_pincode,
+            "country": "India",
+        },
+
+        # Receiver
+        "receiver": {
+            "name": shipment.receiver_name,
+            "phone": shipment.receiver_phone,
+            "email": shipment.receiver_email,
+            "address": shipment.receiver_address,
+            "city": shipment.receiver_city,
+            "state": shipment.receiver_state,
+            "pincode": shipment.receiver_pincode,
+            "country": shipment.receiver_country,
+        },
+
+        # Package
+        "package": {
+            "actual_weight_kg": shipment.actual_weight,
+            "volumetric_weight_kg": volumetric_weight,
+            "chargeable_weight_kg": chargeable_weight,
+            "length_cm": shipment.length,
+            "width_cm": shipment.width,
+            "height_cm": shipment.height,
+            "category": shipment.category,
+            "description": shipment.description,
+            "declared_value_inr": shipment.declared_value,
+            "insurance": shipment.insurance,
+            "insurance_value_inr": shipment.insurance_value,
+        },
+
+        # Pricing
+        "pricing": {
+            "base_price": shipment.base_price,
+            "fuel_surcharge": shipment.fuel_surcharge,
+            "remote_area_surcharge": shipment.remote_area_surcharge,
+            "medicine_surcharge": shipment.medicine_surcharge,
+            "electronics_surcharge": shipment.electronics_surcharge,
+            "gst": shipment.gst,
+            "total_price": shipment.total_price,
+            "currency": shipment.currency or "INR",
+            "payment_mode": shipment.payment_mode,
+            "payment_status": shipment.payment_status,
+            "invoice_number": shipment.invoice_number,
+        },
+    }
+

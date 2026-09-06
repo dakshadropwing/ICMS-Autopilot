@@ -6,6 +6,7 @@ import {
   DeliveryPartner,
   PartnerZone,
   PartnerRateSlab,
+  PartnerZoneRule,
   ImportResult,
 } from '@/lib/api';
 import {
@@ -58,16 +59,28 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
     service: '', category: 'PARCEL', effective_from: '', effective_to: '',
   });
   const [slabError, setSlabError] = useState('');
+  
+  const [zoneRules, setZoneRules] = useState<PartnerZoneRule[]>([]);
+  const [newZoneRule, setNewZoneRule] = useState({
+    zone: '',
+    percentage_surcharge: '',
+    per_kg_surcharge: '',
+    min_cost: '',
+    margin_percentage: '',
+  });
+  const [zoneRuleError, setZoneRuleError] = useState('');
 
   useEffect(() => setDraft(partner), [partner]);
 
   const loadTables = useCallback(async () => {
-    const [z, s] = await Promise.all([
+    const [z, s, zr] = await Promise.all([
       deliveryPartnersApi.listZones(partner.code, { q: zoneQuery || undefined, limit: 50 }),
       deliveryPartnersApi.listSlabs(partner.code, { limit: 50 }),
+      deliveryPartnersApi.listZoneRules(partner.code),
     ]);
     setZones(z.rows);
     setSlabs(s.rows);
+    setZoneRules(zr);
   }, [partner.code, zoneQuery]);
 
   useEffect(() => {
@@ -83,9 +96,13 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
         gst_percentage: draft.gst_percentage,
         awb_fee: draft.awb_fee,
         covid_surcharge: draft.covid_surcharge,
+        percentage_surcharge: draft.percentage_surcharge,
+        per_kg_surcharge: draft.per_kg_surcharge,
         margin_percentage: draft.margin_percentage,
         margin_flat_inr: draft.margin_flat_inr,
         margin_per_kg_inr: draft.margin_per_kg_inr,
+        min_chargeable_weight_kg: draft.min_chargeable_weight_kg,
+        min_cost: draft.min_cost,
         derived_multiplier: draft.derived_multiplier,
         estimated_days: draft.estimated_days,
       });
@@ -146,6 +163,10 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
               <NumberField label="GST % (blank = global)" value={draft.gst_percentage} onChange={(v) => setDraft({ ...draft, gst_percentage: v })} />
               <NumberField label="AWB Fee (INR)" value={draft.awb_fee} onChange={(v) => setDraft({ ...draft, awb_fee: v })} />
               <NumberField label="COVID/Emergency (INR)" value={draft.covid_surcharge} onChange={(v) => setDraft({ ...draft, covid_surcharge: v })} />
+              <NumberField label="Percentage Surcharge %" value={draft.percentage_surcharge} onChange={(v) => setDraft({ ...draft, percentage_surcharge: v })} />
+              <NumberField label="Per-KG Surcharge (INR)" value={draft.per_kg_surcharge} onChange={(v) => setDraft({ ...draft, per_kg_surcharge: v })} />
+              <NumberField label="Min Weight Gate (KG)" value={draft.min_chargeable_weight_kg} onChange={(v) => setDraft({ ...draft, min_chargeable_weight_kg: v })} />
+              <NumberField label="Min Cost Gate (INR)" value={draft.min_cost} onChange={(v) => setDraft({ ...draft, min_cost: v })} />
               <NumberField label="Margin % (blank = global)" value={draft.margin_percentage} onChange={(v) => setDraft({ ...draft, margin_percentage: v })} />
               <NumberField label="Margin flat (INR)" value={draft.margin_flat_inr} onChange={(v) => setDraft({ ...draft, margin_flat_inr: v })} />
               <NumberField label="Margin per kg (INR)" value={draft.margin_per_kg_inr} onChange={(v) => setDraft({ ...draft, margin_per_kg_inr: v })} />
@@ -340,6 +361,60 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
             </div>
             {slabError && <p className="text-xs text-red-600 font-semibold mt-2">{slabError}</p>}
           </div>
+
+          {/* Zone Rules */}
+          <div className="border-t border-gray-100 pt-5">
+            <h4 className="text-xs font-bold uppercase tracking-wide text-[#565C56] mb-3">Zone-Specific Surcharges & Margins</h4>
+            <div className="max-h-52 overflow-y-auto border border-gray-100 rounded-lg divide-y divide-gray-50">
+              {zoneRules.map((zr) => (
+                <div key={zr.id} className="flex items-center justify-between px-3 py-2 text-xs gap-4">
+                  <span className="font-bold text-[#171A17] w-16">Zone {zr.zone}</span>
+                  <div className="flex-1 flex flex-wrap gap-x-4 gap-y-1">
+                    {zr.percentage_surcharge !== null && <span><span className="text-gray-500">Pct Surcharge:</span> {zr.percentage_surcharge}%</span>}
+                    {zr.per_kg_surcharge !== null && <span><span className="text-gray-500">Per-KG Surcharge:</span> ₹{zr.per_kg_surcharge}</span>}
+                    {zr.min_cost !== null && <span><span className="text-gray-500">Min Cost:</span> ₹{zr.min_cost}</span>}
+                    {zr.margin_percentage !== null && <span><span className="text-gray-500">Margin:</span> {zr.margin_percentage}%</span>}
+                  </div>
+                  <button onClick={() => deliveryPartnersApi.deleteZoneRule(zr.id).then(loadTables)} className="text-red-500 hover:text-red-700 ml-auto shrink-0">
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+              {zoneRules.length === 0 && <div className="p-3 text-xs text-gray-400">No zone-specific rules yet.</div>}
+            </div>
+            
+            <div className="flex items-center gap-2 mt-2 flex-wrap">
+              <input placeholder="Zone" value={newZoneRule.zone} onChange={(e) => setNewZoneRule({ ...newZoneRule, zone: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-16" />
+              <input placeholder="Pct Surcharge %" type="number" value={newZoneRule.percentage_surcharge} onChange={(e) => setNewZoneRule({ ...newZoneRule, percentage_surcharge: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-28" />
+              <input placeholder="Per-KG Surcharge ₹" type="number" value={newZoneRule.per_kg_surcharge} onChange={(e) => setNewZoneRule({ ...newZoneRule, per_kg_surcharge: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-32" />
+              <input placeholder="Min Cost Gate ₹" type="number" value={newZoneRule.min_cost} onChange={(e) => setNewZoneRule({ ...newZoneRule, min_cost: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-28" />
+              <input placeholder="Margin %" type="number" value={newZoneRule.margin_percentage} onChange={(e) => setNewZoneRule({ ...newZoneRule, margin_percentage: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-24" />
+              
+              <button
+                onClick={async () => {
+                  setZoneRuleError('');
+                  if (!newZoneRule.zone) return;
+                  try {
+                    await deliveryPartnersApi.createZoneRule(partner.code, {
+                      zone: newZoneRule.zone,
+                      percentage_surcharge: newZoneRule.percentage_surcharge ? parseFloat(newZoneRule.percentage_surcharge) : null,
+                      per_kg_surcharge: newZoneRule.per_kg_surcharge ? parseFloat(newZoneRule.per_kg_surcharge) : null,
+                      min_cost: newZoneRule.min_cost ? parseFloat(newZoneRule.min_cost) : null,
+                      margin_percentage: newZoneRule.margin_percentage ? parseFloat(newZoneRule.margin_percentage) : null,
+                    } as any);
+                    setNewZoneRule({ zone: '', percentage_surcharge: '', per_kg_surcharge: '', min_cost: '', margin_percentage: '' });
+                    loadTables();
+                  } catch (e: any) {
+                    setZoneRuleError(e?.message || 'Failed to add zone rule.');
+                  }
+                }}
+                className="px-3 py-1.5 bg-[#171A17] text-white rounded-lg text-xs font-bold flex items-center gap-1 ml-auto"
+              >
+                <Plus size={13} /> Add Rule
+              </button>
+            </div>
+            {zoneRuleError && <p className="text-xs text-red-600 font-semibold mt-2">{zoneRuleError}</p>}
+          </div>
         </div>
       )}
     </div>
@@ -349,19 +424,41 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
 export default function DeliveryPartnersSection() {
   const [partners, setPartners] = useState<DeliveryPartner[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
   const [newMode, setNewMode] = useState<'RATE_CARD' | 'DERIVED'>('RATE_CARD');
 
+  const [seedingDoc, setSeedingDoc] = useState(false);
+  const [seedMsg, setSeedMsg] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       setPartners(await deliveryPartnersApi.list());
+    } catch (err: any) {
+      setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
+      setPartners([]);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const handleSeedFromDoc = async () => {
+    setSeedingDoc(true);
+    setSeedMsg(null);
+    try {
+      const res = await deliveryPartnersApi.seedFromDoc();
+      setSeedMsg(res.message || 'Successfully seeded rate sheets from /doc');
+      load();
+    } catch (err: any) {
+      setSeedMsg(`Seeding failed: ${err?.message || 'Error parsing files'}`);
+    } finally {
+      setSeedingDoc(false);
+    }
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -372,20 +469,28 @@ export default function DeliveryPartnersSection() {
         title="Delivery Partners"
         description="Manage each courier's rate cards, zones, and rate-sheet imports so quotes reflect that partner's own pricing rules."
         stat={`${partners.length} partners`}
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleSeedFromDoc}
+              disabled={seedingDoc}
+              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {seedingDoc ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+              <span>Seed Rate Cards from /doc</span>
+            </button>
+            <button onClick={load} className="btn-outline">
+              <RefreshCw size={14} /> Refresh
+            </button>
+          </div>
+        }
       />
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-extrabold text-[#171A17] tracking-tight flex items-center gap-2">
-            <Truck size={22} /> Delivery Partners
-          </h2>
-          <p className="text-sm font-medium text-[#565C56] mt-1">
-            Rate cards, zones, and rule-based rate-sheet import — every vendor's own pricing criteria (weight, country, zone).
-          </p>
+
+      {seedMsg && (
+        <div className={`p-4 rounded-xl text-xs font-bold animate-in ${seedMsg.includes('failed') ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}`}>
+          {seedMsg}
         </div>
-        <button onClick={load} className="p-2.5 bg-white border border-gray-200 rounded-xl shadow-sm text-gray-500 hover:text-gray-700">
-          <RefreshCw size={16} />
-        </button>
-      </div>
+      )}
 
       <div className="bg-white rounded-2xl shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] border border-gray-100 p-5">
         <h4 className="text-xs font-bold uppercase tracking-wide text-[#565C56] mb-3">Add Partner</h4>

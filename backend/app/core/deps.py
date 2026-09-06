@@ -73,6 +73,18 @@ def get_current_user(
     return user
 
 
+def get_current_user_optional(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    token: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """Optional user dependency: returns User if valid Bearer token provided, else None."""
+    try:
+        return get_current_user(credentials=credentials, token=token, db=db)
+    except HTTPException:
+        return None
+
+
 def require_role(*roles: str):
     def checker(current_user: User = Depends(get_current_user)) -> User:
         if current_user.role not in roles:

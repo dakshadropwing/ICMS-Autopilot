@@ -601,7 +601,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
         old_price = shipment.total_price
         try:
             reprice_req = PricingRequest(
-                destination_country=shipment.destination_country or "India",
+                destination_country=shipment.receiver_country or "India",
                 destination_postal_code=shipment.destination_pincode,
                 actual_weight=shipment.actual_weight,
                 length=shipment.length,
@@ -626,7 +626,8 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
                 "Repricing failed for %s after weight mismatch: %s", shipment.booking_number, _exc
             )
 
-    shipment.status = "weight_verified"
+    if shipment.status != "picked_up":
+        shipment.status = "weight_verified"
     shipment.updated_at = now
 
     desc = f"Verified at pickup — actual {shipment.actual_weight:.2f} kg, volumetric {shipment.volumetric_weight or 0:.2f} kg, chargeable {shipment.chargeable_weight:.2f} kg (booked {booked_weight:.2f} kg)."

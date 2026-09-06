@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { kycApi, KYCDoc } from '@/lib/api';
 import { RefreshCw, ShieldCheck, AlertCircle, CheckCircle, XCircle, ExternalLink, FileText, X, Check } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import PortalModal from '../components/PortalModal';
 
 const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
   pending:  { pill: 'bg-amber-100 text-amber-800 border-amber-200',  label: 'Pending' },
@@ -102,43 +103,27 @@ export default function KYCPage() {
       <PageIntro
         icon={ShieldCheck}
         title="KYC Document Verification"
-        description="Review government IDs and business documents submitted by customers, then approve or reject them for export clearance."
+        description="Review government IDs and business documents submitted by customers for export clearance."
         stat={`${counts.pending} pending review`}
-      />
-
-      {/* Page header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-            <ShieldCheck size={20} className="text-blue-600" /> KYC Document Verification
-          </h1>
-          <p className="text-xs text-gray-500 mt-1">
-            Review government IDs and business documents submitted by customers for export clearance.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {FILTERS.map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
-                filter === f
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              {f}
+        actions={
+          <>
+            <div className="seg-control">
+              {FILTERS.map(f => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  className={`seg-control__item ${filter === f ? 'seg-control__item--active' : ''}`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+            <button onClick={fetchDocs} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
-          ))}
-          <button
-            onClick={fetchDocs}
-            className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors"
-            title="Refresh"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Summary stat cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -240,7 +225,7 @@ export default function KYCPage() {
 
       {/* Review modal */}
       {selectedDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <PortalModal onClose={() => setSelectedDoc(null)}>
           <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-lg max-h-[90vh] overflow-y-auto">
 
             {/* Modal header */}
@@ -373,7 +358,7 @@ export default function KYCPage() {
               )}
             </div>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

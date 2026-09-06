@@ -334,12 +334,15 @@ def issue_delivery_otp(
     except Exception as exc:
         logger.warning("Delivery OTP notification failed for %s: %s", shipment.booking_number, exc)
 
-    return {
+    res = {
         "booking_number": shipment.booking_number,
         "status": "otp_sent",
         "message": "Delivery OTP sent to the customer's registered phone. Ask the customer to share it.",
         "expires_at": shipment.delivery_otp_expires_at,
     }
+    if getattr(settings, "OTP_DEBUG_LOG", False):
+        res["otp"] = code
+    return res
 
 
 @router.post("/{shipment_id}/pod", response_model=PodOut, status_code=201)

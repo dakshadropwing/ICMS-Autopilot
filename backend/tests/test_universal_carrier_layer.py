@@ -195,8 +195,18 @@ def test_carrier_label_generation(client: TestClient, customer, ops_admin):
 # 5. Live Tracking Sync & Event Deduplication
 # ===========================================================================
 
-def test_carrier_tracking_sync_and_deduplication(client: TestClient, customer, ops_admin):
+def test_carrier_tracking_sync_and_deduplication(client: TestClient, customer, ops_admin, monkeypatch):
     """Tracking synchronization ingests carrier milestones and deduplicates replays."""
+    dhl = carrier_registry.get("dhl")
+    now = datetime.datetime.utcnow()
+    monkeypatch.setattr(dhl, "get_tracking", lambda awb: [
+        CarrierTrackingEvent(
+            carrier_code="dhl", carrier_awb=awb, raw_status="In Transit",
+            canonical_status="in_transit", title="Scanned", description="In transit at hub",
+            location="London Hub", timestamp=now, event_hash="hash-sync-dedup-1234"
+        )
+    ])
+
     sid = _create_and_pickup_shipment(client, customer, ops_admin)
     client.post(f"/api/carriers/shipments/{sid}/allocate", headers=ops_admin["headers"], json={"carrier_code": "dhl"})
     client.post(f"/api/carriers/shipments/{sid}/create-shipment", headers=ops_admin["headers"])
@@ -253,6 +263,7 @@ def test_carrier_failure_isolation(client: TestClient, customer, ops_admin, monk
     def mock_broken_shipment(*args, **kwargs):
         raise ConnectionError("DHL API Gateway Timeout (504)")
 
+    monkeypatch.setattr(dhl, "get_credential_status", lambda: CredentialStatus.LIVE)
     monkeypatch.setattr(dhl, "create_shipment", mock_broken_shipment)
 
     res = client.post(f"/api/carriers/shipments/{sid}/create-shipment", headers=ops_admin["headers"])

@@ -24,6 +24,15 @@ class User(Base):
     # much longer than the raw base32 TOTP secret it wraps.
     mfa_secret = Column(String(255), nullable=True)
     mfa_enabled = Column(Boolean, default=False, nullable=False)
+    
+    # Rider work & emergency fields (BE4)
+    hub_id = Column(Integer, nullable=True)
+    vehicle_type = Column(String, nullable=True)
+    vehicle_number = Column(String, nullable=True)
+    licence_number = Column(String, nullable=True)
+    emergency_contact_name = Column(String, nullable=True)
+    emergency_contact_phone = Column(String, nullable=True)
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     tenant = relationship("Tenant", back_populates="users", foreign_keys=[tenant_id])
