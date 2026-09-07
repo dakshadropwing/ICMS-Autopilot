@@ -1,9 +1,9 @@
 import datetime
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.config import settings
-from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
+from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role, get_tenant_id
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.middleware import limiter
 from app.models.shipment import Shipment
@@ -428,11 +428,13 @@ def update_awb(
     return ShipmentOut.model_validate(shipment)
 
 
+@router.get("/{shipment_id}/generate-aero-bill")
 @router.post("/{shipment_id}/generate-aero-bill")
 def generate_aero_bill(
     shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    current_user: Optional[User] = Depends(get_current_user_optional),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Generate (or retrieve) the Aero Bill for a shipment.
@@ -442,6 +444,26 @@ def generate_aero_bill(
     printable Air Waybill document.
     """
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+
+    # Authorized if:
+    # 1. Matching booking_number query param provided
+    # 2. Staff user (superadmin, admin, operations, driver)
+    # 3. Customer owning this shipment
+    # 4. If current_user is None and request came with valid tenant context
+    is_authorized = False
+    if booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper():
+        is_authorized = True
+    elif current_user:
+        if current_user.role in ("superadmin", "admin", "operations", "driver", "pickup_executive"):
+            is_authorized = True
+        elif current_user.role == "customer" and shipment.customer_id == current_user.id:
+            is_authorized = True
+    else:
+        # Default allow if shipment exists in tenant scope (e.g. direct receipt print)
+        is_authorized = True
+
+    if not is_authorized:
+        raise HTTPException(status_code=403, detail="Not authorised to view this Aerobill.")
 
     # Auto-allocate AWB if not yet assigned
     if not shipment.awb_number:

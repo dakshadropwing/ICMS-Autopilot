@@ -24,7 +24,7 @@ export default function LiveSupportPage() {
   const [conversations, setConversations] = useState<LiveConversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState<'all'>('all');
+  const [filter, setFilter] = useState<'all' | 'inbox'>('all');
 
   const [activeId, setActiveId] = useState<number | null>(null);
   const [messages, setMessages] = useState<LiveMessage[]>([]);
@@ -162,7 +162,14 @@ export default function LiveSupportPage() {
         </div>
       </div>
 
-      {error && <ErrorState compact message={error} onRetry={loadList} />}
+      {error && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+          <span>{error}</span>
+          <button onClick={loadList} className="font-semibold underline hover:text-red-950 ml-4">
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Single column on phones and small tablets; the desktop two-pane split
           returns at lg, where 320px + the thread pane actually fits. */}

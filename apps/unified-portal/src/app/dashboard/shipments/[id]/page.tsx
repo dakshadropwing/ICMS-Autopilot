@@ -5,12 +5,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { shipmentsApi, ShipmentOut } from '@/lib/api';
+import { shipmentsApi, ShipmentOut, getApiBaseUrl } from '@/lib/api';
 import {
   ArrowLeft, Package, MapPin, User, Phone, Mail,
   Scale, Calendar, Clock, AlertCircle, Hash,
   Truck, CheckCircle2, RefreshCw, Printer, MessageSquare,
-  ChevronRight,
+  ChevronRight, FileText, Download,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 
@@ -305,6 +305,27 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   const pill  = shipment ? (STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600') : '';
   const price = shipment ? fmtPrice(shipment.total_price, shipment.currency) : null;
 
+  const handleDownloadDoc = async (type: 'awb' | 'invoice') => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+      const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/${type}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`Could not generate ${type.toUpperCase()}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${type.toUpperCase()}_${shipment?.booking_number || shipmentId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err?.message || 'Download failed');
+    }
+  };
+
   return (
     <div className="min-h-screen print:min-h-0">
       {/* Print area - hidden on screen */}
@@ -385,16 +406,37 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                       to {shipment.receiver_name}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className={`text-sm font-semibold px-3 py-1.5 rounded-full ${pill}`}>
                       {human}
                     </span>
+                    <Link
+                      href={`/dashboard/shipments/${shipment.id}/aero-bill`}
+                      className="flex items-center gap-1.5 text-xs font-bold text-white bg-brand hover:bg-brand-dark px-3 py-1.5 rounded-xl transition-all shadow-sm"
+                      title="View and print official Aerobill consignment note"
+                    >
+                      <Printer size={13} strokeWidth={2.5} /> Print Aerobill
+                    </Link>
+                    <button
+                      onClick={() => handleDownloadDoc('awb')}
+                      className="flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white px-3 py-1.5 rounded-xl transition-all"
+                      title="Download official client AWB PDF"
+                    >
+                      <FileText size={12} strokeWidth={2} /> AWB PDF
+                    </button>
+                    <button
+                      onClick={() => handleDownloadDoc('invoice')}
+                      className="flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white px-3 py-1.5 rounded-xl transition-all"
+                      title="Download commercial invoice PDF"
+                    >
+                      <FileText size={12} strokeWidth={2} /> Invoice PDF
+                    </button>
                     <button
                       onClick={() => window.print()}
-                      className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-100 hover:border-brand-light bg-white px-3 py-1.5 rounded-xl transition-all"
-                      title="Print or save as PDF"
+                      className="flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white px-3 py-1.5 rounded-xl transition-all"
+                      title="Print receipt"
                     >
-                      <Printer size={12} strokeWidth={2.5} /> Receipt
+                      <Printer size={12} strokeWidth={2} /> Receipt
                     </button>
                   </div>
                 </div>

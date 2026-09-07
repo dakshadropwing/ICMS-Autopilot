@@ -47,18 +47,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (data: LoginPayload) => {
     const res: TokenResponse = await authApi.login(data);
-    await applyToken(res.access_token);
+    if (res.access_token) {
+      await applyToken(res.access_token);
+    }
   };
 
   const loginWithPhoneOtp = async (phone: string, otp: string) => {
     const res: TokenResponse = await authApi.phoneOtpVerify(phone, otp);
-    await applyToken(res.access_token);
+    if (res.access_token) {
+      await applyToken(res.access_token);
+    }
     return res;
   };
 
   const register = async (data: RegisterPayload) => {
     const res: TokenResponse = await authApi.register(data);
-    await applyToken(res.access_token);
+    if (res.access_token) {
+      await applyToken(res.access_token);
+    }
   };
 
   const refreshUser = useCallback(async () => {

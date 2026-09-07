@@ -173,19 +173,19 @@ export default function VendorPricingMasterSection() {
     
     // Frontend Validation
     if (
-      draft.fuel_percentage < 0 || draft.fuel_percentage > 100 ||
-      draft.gst_percentage < 0 || draft.gst_percentage > 100 ||
-      draft.margin_percentage < 0 || draft.margin_percentage > 100 ||
-      draft.percentage_surcharge < 0 || draft.percentage_surcharge > 100
+      (draft.fuel_percentage ?? 0) < 0 || (draft.fuel_percentage ?? 0) > 100 ||
+      (draft.gst_percentage ?? 0) < 0 || (draft.gst_percentage ?? 0) > 100 ||
+      (draft.margin_percentage ?? 0) < 0 || (draft.margin_percentage ?? 0) > 100 ||
+      (draft.percentage_surcharge ?? 0) < 0 || (draft.percentage_surcharge ?? 0) > 100
     ) {
       setRubricMsg({ type: 'error', text: 'Percentages must be between 0 and 100.' });
       return;
     }
     
     if (
-      draft.awb_fee < 0 || draft.covid_surcharge < 0 || draft.per_kg_surcharge < 0 ||
-      draft.margin_flat_inr < 0 || draft.margin_per_kg_inr < 0 || 
-      draft.min_chargeable_weight_kg < 0 || draft.min_cost < 0 || draft.derived_multiplier < 0
+      (draft.awb_fee ?? 0) < 0 || (draft.covid_surcharge ?? 0) < 0 || (draft.per_kg_surcharge ?? 0) < 0 ||
+      (draft.margin_flat_inr ?? 0) < 0 || (draft.margin_per_kg_inr ?? 0) < 0 || 
+      (draft.min_chargeable_weight_kg ?? 0) < 0 || (draft.min_cost ?? 0) < 0 || (draft.derived_multiplier ?? 0) < 0
     ) {
       setRubricMsg({ type: 'error', text: 'Fees, multipliers, and minimums cannot be negative.' });
       return;

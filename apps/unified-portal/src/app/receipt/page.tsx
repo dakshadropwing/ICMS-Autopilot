@@ -120,13 +120,19 @@ function ReceiptContent() {
       <div className="max-w-2xl mx-auto mb-4 flex items-center justify-between print:hidden">
         <Link href="/dashboard" className="text-sm text-ink-soft hover:text-ink">← Back to Dashboard</Link>
         <div className="flex items-center space-x-3">
-          <button onClick={handlePrint} className="btn-outline">
+          {shipment?.id ? (
+            <Link
+              href={`/dashboard/shipments/${shipment.id}/aero-bill`}
+              className="btn-primary flex items-center gap-1.5 text-xs font-bold"
+              title="Print official Aerobill consignment note"
+            >
+              <Printer size={15} />
+              <span>Print Aerobill</span>
+            </Link>
+          ) : null}
+          <button onClick={handlePrint} className="btn-outline text-xs">
             <Printer size={15} />
-            <span>Print</span>
-          </button>
-          <button onClick={handlePrint} className="btn-primary">
-            <Download size={15} />
-            <span>Download PDF</span>
+            <span>Print Receipt</span>
           </button>
         </div>
       </div>

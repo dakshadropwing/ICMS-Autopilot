@@ -130,12 +130,12 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
           <div className="grid grid-cols-2 gap-3 p-3.5 bg-gray-50 rounded-2xl border border-gray-100 text-xs">
             <div>
               <span className="text-gray-400 uppercase font-bold text-[10px]">Sender / Origin</span>
-              <p className="font-bold text-gray-800 mt-0.5 truncate">{job.sender_name || 'Customer'}</p>
-              <p className="text-gray-500 text-[11px] truncate">{job.sender_city || 'Origin Hub'}</p>
+              <p className="font-bold text-gray-800 mt-0.5 truncate">{job.contact_name || 'Customer'}</p>
+              <p className="text-gray-500 text-[11px] truncate">{job.city || 'Origin Hub'}</p>
             </div>
             <div>
               <span className="text-gray-400 uppercase font-bold text-[10px]">Destination Country</span>
-              <p className="font-bold text-gray-800 mt-0.5">{job.receiver_country || 'International'}</p>
+              <p className="font-bold text-gray-800 mt-0.5">{job.country || 'International'}</p>
               <p className="text-gray-500 text-[11px]">Booked Wt: <strong className="text-gray-700">{bookedWeight.toFixed(2)} kg</strong></p>
             </div>
           </div>

@@ -125,6 +125,7 @@ function JobCard({
   onPod,
   onNdr,
   onCash,
+  onHubInward,
 }: {
   job: RunSheetJob;
   busy: boolean;

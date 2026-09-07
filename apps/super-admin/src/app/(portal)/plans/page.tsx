@@ -187,7 +187,7 @@ export default function PlansPage() {
                 <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Layers size={18} style={{ color: 'var(--text-3)' }} />
                 </div>
-                <button onClick={() => handleOpenEdit(p)} className="btn btn-ghost btn-sm p-1.5" title="Edit plan"><Edit2 size={13} /></button>
+                <button onClick={() => handleEditPlan(p)} className="btn btn-ghost btn-sm p-1.5" title="Edit plan"><Edit2 size={13} /></button>
               </div>
               <div>
                 <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{p.name}</h3>

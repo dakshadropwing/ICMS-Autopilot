@@ -137,6 +137,27 @@ export default function AeroBillPage() {
     (pricing.electronics_surcharge || 0);
   const fmtInr = (v: number | null | undefined) => v != null ? `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—';
 
+  const handleDownloadPdf = async () => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+      const res = await fetch(`${shipmentsApi ? '' : ''}/api/shipments/${shipmentId}/awb`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Could not download official AWB PDF');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AWB_${bill.booking_number}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err?.message || 'Download failed');
+    }
+  };
+
   return (
     <>
       {/* Screen-only toolbar (hidden in print) */}
@@ -154,10 +175,16 @@ export default function AeroBillPage() {
           <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-[var(--brand-dark,#1A4A22)]">{bill.awb_number}</span></p>
         </div>
         <button
-          onClick={handlePrint}
-          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] cursor-pointer shadow-md shadow-indigo-200 transition-all"
+          onClick={handleDownloadPdf}
+          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 cursor-pointer transition-all shadow-sm"
         >
-          <Printer size={15} /> Print / Save PDF
+          <FileText size={15} /> Official PDF
+        </button>
+        <button
+          onClick={handlePrint}
+          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-primary,#2C6E35)] cursor-pointer shadow-md shadow-emerald-200 transition-all"
+        >
+          <Printer size={15} /> Print Aerobill
         </button>
       </div>
 
@@ -337,10 +364,27 @@ export default function AeroBillPage() {
       {/* Print styles — inlined for reliability */}
       <style>{`
         @media print {
-          body > * { display: none !important; }
-          #aero-bill-doc { display: block !important; }
-          .print\\:hidden { display: none !important; }
-          @page { margin: 1cm; size: A4; }
+          nav, header, aside, footer, .print\\:hidden {
+            display: none !important;
+          }
+          body {
+            background: white !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          #aero-bill-doc {
+            box-shadow: none !important;
+            border: none !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            display: block !important;
+          }
+          @page {
+            margin: 8mm;
+            size: A4 portrait;
+          }
         }
       `}</style>
     </>

@@ -117,7 +117,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
         const bd = await crmApi.getQuoteBreakdown(verifyQuote.id);
         setBreakdown(bd);
         setVerifyDiscount(bd.discount_amount || 0);
-        setVerifyNotes(bd.notes || '');
+        setVerifyNotes((bd as any).notes || verifyQuote.notes || '');
       } catch (err: any) {
         setVerifyError(err.message || 'Failed to fetch cost and margin breakdown.');
       } finally {
@@ -186,7 +186,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       const updated = await crmApi.updateQuoteStatus(verifyQuote.id, {
         status,
         discount_amount: verifyDiscount,
-        staff_notes: verifyNotes,
+        notes: verifyNotes,
       });
       setSuccessMsg(`Quotation #${updated.quote_number} status updated to ${status.toUpperCase()}.`);
       setVerifyQuote(null);
@@ -264,7 +264,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
     const matchesSearch =
       q.quote_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
       q.destination_country.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      q.courier_name.toLowerCase().includes(searchQuery.toLowerCase());
+      (q.courier_name || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchesFilter && matchesSearch;
   });
 

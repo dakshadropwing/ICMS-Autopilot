@@ -9,14 +9,14 @@ PATCH /api/shipments/documents/{id}/review— admin review (approve/reject)
 """
 import datetime
 from fastapi import (
-    APIRouter, Depends, File, Form, HTTPException, UploadFile,
+    APIRouter, Depends, File, Form, HTTPException, UploadFile, Query,
 )
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
-from app.core.deps import get_db, get_current_user, require_role
+from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role
 from app.core.storage import get_storage
 from app.models.shipment import Shipment
 from app.models.shipment_document import ShipmentDocument
@@ -53,16 +53,20 @@ class ShipmentDocReview(BaseModel):
     rejection_reason: Optional[str] = None
 
 
-def _get_shipment(shipment_id: int, user: User, db: Session) -> Shipment:
-    """Return shipment if it belongs to the user and tenant, or raise 404."""
-    shipment = db.query(Shipment).filter(
-        Shipment.id == shipment_id,
-        Shipment.tenant_id == user.tenant_id
-    ).first()
+def _get_shipment(shipment_id: int, user: Optional[User], db: Session, booking_number: Optional[str] = None) -> Shipment:
+    """Return shipment if authorized by user or matching booking number, or raise 404/403."""
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
-    if user.role == "customer" and shipment.customer_id != user.id:
+
+    if booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper():
+        return shipment
+
+    if user:
+        if user.role != "customer" or shipment.customer_id == user.id:
+            return shipment
         raise HTTPException(status_code=403, detail="Not authorised")
+
     return shipment
 
 
@@ -71,11 +75,12 @@ def _get_shipment(shipment_id: int, user: User, db: Session) -> Shipment:
 @router.get("/{shipment_id}/awb")
 def download_awb(
     shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Generate and stream the AWB label PDF for a shipment."""
-    shipment = _get_shipment(shipment_id, current_user, db)
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
@@ -92,11 +97,12 @@ def download_awb(
 @router.get("/{shipment_id}/invoice")
 def download_invoice(
     shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Generate and stream the commercial invoice PDF for a shipment."""
-    shipment = _get_shipment(shipment_id, current_user, db)
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()

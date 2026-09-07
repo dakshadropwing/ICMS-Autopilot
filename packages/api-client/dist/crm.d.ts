@@ -53,6 +53,7 @@ export declare const crmApi: {
         customer_phone: string;
         customer_email?: string;
         origin_country?: string;
+        origin_pincode?: string;
         destination_country: string;
         actual_weight: number;
         length?: number;

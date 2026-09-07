@@ -3149,7 +3149,7 @@ export function CouponsAdminSection() {
                     min="0.01"
                     placeholder={discountType === 'percentage' ? '10' : '250'}
                     value={discountValue}
-                    onChange={e => setDiscountValue(e.target.value)}
+                    onChange={e => setDiscountValue(Number(e.target.value))}
                     className="w-full border-2 border-gray-200 rounded-xl px-4 py-2 text-sm font-mono font-bold"
                     required
                   />

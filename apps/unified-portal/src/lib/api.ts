@@ -120,3 +120,5 @@ export {
   NDR_REASONS,
   NDR_ACTIONS,
 } from '@uniex/api-client';
+
+export type { AeroBillData } from '@uniex/api-client';
