@@ -133,6 +133,7 @@ function JobCard({
   onPod: (job: RunSheetJob) => void;
   onNdr: (job: RunSheetJob) => void;
   onCash: (job: RunSheetJob) => void;
+  onHubInward?: (job: RunSheetJob) => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -234,12 +235,12 @@ function JobCard({
 
           {job.leg === 'handover' && (
             <button
-              onClick={() => onStatus(job, 'received_hub', 'Inward scanned at hub')}
+              onClick={() => (onHubInward ? onHubInward(job) : onStatus(job, 'received_hub', 'Inward scanned at hub'))}
               disabled={busy}
               className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 shadow-[0_3px_10px_rgba(37,99,235,0.25)] transition-colors"
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <Warehouse size={14} />}
-              Hub inward scan
+              Hub Inward (Photo & Weight)
             </button>
           )}
 
@@ -351,6 +352,7 @@ export default function RunSheetSection({
   onPod,
   onNdr,
   onCash,
+  onHubInward,
 }: {
   leg: RunSheetLeg;
   jobs: RunSheetJob[];
@@ -360,6 +362,7 @@ export default function RunSheetSection({
   onPod: (job: RunSheetJob) => void;
   onNdr: (job: RunSheetJob) => void;
   onCash: (job: RunSheetJob) => void;
+  onHubInward?: (job: RunSheetJob) => void;
 }) {
   const [query, setQuery] = useState('');
 
@@ -422,6 +425,7 @@ export default function RunSheetSection({
               onPod={onPod}
               onNdr={onNdr}
               onCash={onCash}
+              onHubInward={onHubInward}
             />
           ))}
           <div className="flex items-center justify-center gap-1.5 py-4 text-[11px] font-semibold text-gray-400">

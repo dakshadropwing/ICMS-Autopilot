@@ -118,10 +118,10 @@ def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
     if os.path.exists(logo_path):
         logo_img = RLImage(logo_path, width=175, height=52)
     else:
-        company_name = branding.white_label_portal_name if branding and branding.white_label_portal_name else "Uniex Courier"
+        company_name = getattr(branding, "white_label_portal_name", None) or "Uniex Courier"
         logo_img = Paragraph(f"<b>{company_name}</b><br/><font size=6>USA UK AUSTRALIA CANADA EUROPE<br/>Shop & Ship for U WORLDWIDE</font>", s_val_b)
 
-    branch_phone = (branding.support_phone if branding and branding.support_phone else "9380839266 / 9600879666")
+    branch_phone = getattr(branding, "support_phone", None) or "9380839266 / 9600879666"
     branch_text = Paragraph(
         "<b>BRANCH OFFICE / AGENT / BOOKING OFFICE</b><br/><br/>"
         f"<b>Mob.: {branch_phone}</b>",
@@ -496,10 +496,12 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
 
     # --- Invoice meta ---
     now = datetime.datetime.utcnow()
+    inv_num = getattr(shipment, "invoice_number", None) or f"INV-{shipment.booking_number}"
+    awb_display = getattr(shipment, "awb_number", None) or getattr(shipment, "carrier_awb", None) or "Pending"
     meta_data = [
-        [_label_para("Invoice Number"), _value_para(shipment.invoice_number or f"INV-{shipment.booking_number}")],
+        [_label_para("Invoice Number"), _value_para(inv_num)],
         [_label_para("Booking Number"), _value_para(shipment.booking_number)],
-        [_label_para("AWB Number"), _value_para(shipment.awb_number or shipment.carrier_awb or "Pending")],
+        [_label_para("AWB Number"), _value_para(awb_display)],
         [_label_para("Invoice Date"), _value_para(now.strftime("%d %b %Y"))],
         [_label_para("Payment Status"), _value_para((shipment.payment_status or "pending").upper(), bold=True)],
     ]
@@ -512,6 +514,8 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(Spacer(1, 6 * mm))
 
     # --- Sender / Receiver ---
+    sender_email = getattr(shipment, "sender_email", None) or ""
+    receiver_country_str = (shipment.receiver_country or "INTERNATIONAL").upper()
     party_data = [[
         [
             _label_para("Shipper (Bill To)"),
@@ -520,14 +524,14 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
             _value_para(f"{shipment.sender_city or ''}, {shipment.sender_state or ''}"),
             _value_para(f"India — {shipment.sender_pincode or ''}"),
             _value_para(f"Phone: {shipment.sender_phone or ''}"),
-            _value_para(f"Email: {shipment.sender_email or ''}"),
+            _value_para(f"Email: {sender_email}"),
         ],
         [
             _label_para("Consignee"),
             _value_para(shipment.receiver_name, bold=True),
             _value_para(shipment.receiver_address or ""),
             _value_para(shipment.receiver_city or ""),
-            _value_para(shipment.receiver_country.upper(), bold=True),
+            _value_para(receiver_country_str, bold=True),
             _value_para(f"Phone: {shipment.receiver_phone or ''}"),
         ],
     ]]
@@ -548,14 +552,21 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(_header_para("Shipment Details", 11, BRAND_DARK, bold=True))
     story.append(Spacer(1, 3 * mm))
 
+    desc_str = getattr(shipment, "description", None) or getattr(shipment, "category", None) or "General Cargo"
+    act_wt = getattr(shipment, "actual_weight", 0.0) or 0.0
+    vol_wt = getattr(shipment, "volumetric_weight", 0.0) or 0.0
+    chg_wt = getattr(shipment, "chargeable_weight", None) or act_wt
+    courier_str = getattr(shipment, "courier_name", None) or "UniEx Express"
+    service_str = getattr(shipment, "service_name", None) or "Standard"
+
     detail_headers = ["Description", "Weight (kg)", "Vol. Weight", "Chargeable", "Courier", "Service"]
     detail_row = [
-        shipment.description or shipment.category or "General Cargo",
-        f"{shipment.actual_weight:.2f}" if shipment.actual_weight else "—",
-        f"{shipment.volumetric_weight:.2f}" if shipment.volumetric_weight else "—",
-        f"{shipment.chargeable_weight or shipment.actual_weight:.2f}",
-        shipment.courier_name or "—",
-        shipment.service_name or "—",
+        desc_str,
+        f"{act_wt:.2f}" if act_wt else "—",
+        f"{vol_wt:.2f}" if vol_wt else "—",
+        f"{chg_wt:.2f}" if chg_wt else "—",
+        courier_str,
+        service_str,
     ]
     detail_data = [detail_headers, detail_row]
     detail_table = Table(detail_data, colWidths=[45 * mm, 22 * mm, 22 * mm, 22 * mm, 30 * mm, 39 * mm])
@@ -577,42 +588,43 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(_header_para("Pricing Breakdown", 11, BRAND_DARK, bold=True))
     story.append(Spacer(1, 3 * mm))
 
-    base = float(shipment.base_price or 0.0)
-    fuel = float(shipment.fuel_surcharge or 0.0)
+    base = float(getattr(shipment, "base_price", 0.0) or 0.0)
+    fuel = float(getattr(shipment, "fuel_surcharge", 0.0) or 0.0)
     remote = float(getattr(shipment, "remote_area_surcharge", 0.0) or 0.0)
     med = float(getattr(shipment, "medicine_surcharge", 0.0) or 0.0)
     elec = float(getattr(shipment, "electronics_surcharge", 0.0) or 0.0)
     disc = float(getattr(shipment, "discount_amount", 0.0) or 0.0)
     wallet = float(getattr(shipment, "wallet_amount_used", 0.0) or 0.0)
-    gst = float(shipment.gst or 0.0)
-    total = float(shipment.total_price or (base + fuel + remote + med + elec + gst - disc - wallet))
+    gst = float(getattr(shipment, "gst", 0.0) or 0.0)
+    total = float(getattr(shipment, "total_price", 0.0) or (base + fuel + remote + med + elec + gst - disc - wallet))
 
     pricing_data = [
-        ["Base Freight", f"₹ {base:,.2f}"],
-        ["Fuel Surcharge", f"₹ {fuel:,.2f}"],
+        ["Base Freight", f"Rs. {base:,.2f}"],
+        ["Fuel Surcharge", f"Rs. {fuel:,.2f}"],
     ]
     if remote > 0:
-        pricing_data.append(["Remote Area Surcharge", f"₹ {remote:,.2f}"])
+        pricing_data.append(["Remote Area Surcharge", f"Rs. {remote:,.2f}"])
     if med > 0:
-        pricing_data.append(["Medicine Regulatory Handling", f"₹ {med:,.2f}"])
+        pricing_data.append(["Medicine Regulatory Handling", f"Rs. {med:,.2f}"])
     if elec > 0:
-        pricing_data.append(["Electronics / Battery Handling", f"₹ {elec:,.2f}"])
+        pricing_data.append(["Electronics / Battery Handling", f"Rs. {elec:,.2f}"])
 
     subtotal_gross = base + fuel + remote + med + elec
-    pricing_data.append(["Gross Subtotal", f"₹ {subtotal_gross:,.2f}"])
+    pricing_data.append(["Gross Subtotal", f"Rs. {subtotal_gross:,.2f}"])
 
+    coupon_code = getattr(shipment, "coupon_code", None)
     if disc > 0:
-        coupon_label = f"Promo Discount ({shipment.coupon_code})" if shipment.coupon_code else "Promo Discount"
-        pricing_data.append([coupon_label, f"- ₹ {disc:,.2f}"])
+        coupon_label = f"Promo Discount ({coupon_code})" if coupon_code else "Promo Discount"
+        pricing_data.append([coupon_label, f"- Rs. {disc:,.2f}"])
 
     taxable = max(0.0, subtotal_gross - disc)
-    pricing_data.append(["Taxable Value", f"₹ {taxable:,.2f}"])
-    pricing_data.append(["GST (18%)", f"₹ {gst:,.2f}"])
+    pricing_data.append(["Taxable Value", f"Rs. {taxable:,.2f}"])
+    pricing_data.append(["GST (18%)", f"Rs. {gst:,.2f}"])
 
     if wallet > 0:
-        pricing_data.append(["Wallet Deduction", f"- ₹ {wallet:,.2f}"])
+        pricing_data.append(["Wallet Deduction", f"- Rs. {wallet:,.2f}"])
 
-    pricing_data.append(["Total Payable (INR)", f"₹ {total:,.2f}"])
+    pricing_data.append(["Total Payable (INR)", f"Rs. {total:,.2f}"])
 
     pricing_table = Table(pricing_data, colWidths=[130 * mm, 50 * mm])
     pricing_table.setStyle(TableStyle([

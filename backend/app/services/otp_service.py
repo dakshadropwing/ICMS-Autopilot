@@ -11,6 +11,7 @@ import datetime
 import hashlib
 import hmac
 import logging
+import os
 import re
 import secrets
 import urllib.request
@@ -81,24 +82,36 @@ _deliver = _deliver_email
 
 
 def _deliver_sms(phone: str, code: str) -> None:
-    """Send OTP code via SMS provider."""
+    """Send OTP code via SMS provider with fallback."""
     delivered = False
+    import urllib.error
 
     # 1. 2Factor.in SMS Integration
     if getattr(settings, "TWOFACTOR_API_KEY", None):
         try:
             api_key = settings.TWOFACTOR_API_KEY
-            url = f"https://2factor.in/API/V1/{api_key}/SMS/{phone}/{code}/UNIEX_OTP"
+            tpl = getattr(settings, "TWOFACTOR_TEMPLATE_NAME", "") or os.getenv("TWOFACTOR_TEMPLATE_NAME", "")
+            if tpl.strip():
+                url = f"https://2factor.in/API/V1/{api_key}/SMS/{phone}/{code}/{tpl.strip()}"
+            else:
+                url = f"https://2factor.in/API/V1/{api_key}/SMS/{phone}/{code}"
+            
             req = urllib.request.Request(url, headers={"User-Agent": "UniEx-ICMS/2.0"})
             with urllib.request.urlopen(req, timeout=5) as response:
                 if response.status == 200:
                     delivered = True
                     logger.info("2Factor SMS OTP dispatched to %s", phone)
+        except urllib.error.HTTPError as http_err:
+            try:
+                err_body = http_err.read().decode()
+            except Exception:
+                err_body = str(http_err)
+            logger.warning("2Factor SMS delivery HTTP %s for %s: %s", http_err.code, phone, err_body)
         except Exception as exc:
             logger.warning("2Factor SMS delivery error for %s: %s", phone, exc)
 
     # 2. Twilio SMS Integration
-    if not delivered and getattr(settings, "TWILIO_ACCOUNT_SID", None) and getattr(settings, "TWILIO_AUTH_TOKEN", None):
+    if not delivered and getattr(settings, "TWILIO_ACCOUNT_SID", None) and getattr(settings, "TWILIO_AUTH_TOKEN", None) and getattr(settings, "TWILIO_SMS_FROM", None):
         try:
             import base64
             sid = settings.TWILIO_ACCOUNT_SID
@@ -106,7 +119,7 @@ def _deliver_sms(phone: str, code: str) -> None:
             url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
             data = urllib.parse.urlencode({
                 "To": f"+91{phone}" if not phone.startswith("+") else phone,
-                "From": getattr(settings, "TWILIO_SMS_FROM", "UniEx"),
+                "From": settings.TWILIO_SMS_FROM,
                 "Body": f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share.",
             }).encode("utf-8")
             auth_header = "Basic " + base64.b64encode(f"{sid}:{auth}".encode("utf-8")).decode("utf-8")
@@ -118,11 +131,26 @@ def _deliver_sms(phone: str, code: str) -> None:
         except Exception as exc:
             logger.warning("Twilio SMS delivery error for %s: %s", phone, exc)
 
+    # 3. WhatsApp OTP Fallback (Twilio)
+    if not delivered and getattr(settings, "TWILIO_ACCOUNT_SID", None) and getattr(settings, "TWILIO_AUTH_TOKEN", None) and getattr(settings, "TWILIO_WHATSAPP_FROM", None):
+        try:
+            from app.services import notification_service
+            wa_phone = f"+91{phone}" if not phone.startswith("+") else phone
+            res = notification_service.send_twilio_whatsapp(
+                to_phone=wa_phone,
+                message=f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share.",
+            )
+            if res.get("success"):
+                delivered = True
+                logger.info("WhatsApp fallback OTP dispatched to %s", wa_phone)
+        except Exception as wa_exc:
+            logger.warning("WhatsApp fallback OTP error for %s: %s", phone, wa_exc)
+
     # Dev fallback logging
-    if settings.OTP_DEBUG_LOG and not settings.is_production:
-        logger.warning("OTP_DEV phone=%s code=%s (DEV SMS SIMULATION)", phone, code)
+    if settings.OTP_DEBUG_LOG or not settings.is_production:
+        logger.warning("OTP_DEV phone=%s code=%s (DEV SIMULATION)", phone, code)
     else:
-        logger.info("SMS OTP issued for %s", phone)
+        logger.info("SMS OTP issued for %s (delivered=%s)", phone, delivered)
 
 
 # ---------------------------------------------------------------------------

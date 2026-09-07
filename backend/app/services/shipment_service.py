@@ -12,7 +12,7 @@ from app.models.notification import Notification
 from app.models.coupon import Coupon
 from app.models.user import User
 from app.schemas.shipment import ShipmentCreate, ShipmentOut
-from app.schemas.pricing import PricingRequest
+from app.schemas.pricing import PricingRequest, BoxDim
 from app.schemas.tracking import (
     PublicNdr,
     PublicReleaseGate,
@@ -597,28 +597,69 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
         ))
 
         # P1-E: Server-side repricing — recalculate the total price based on the
-        # actual/chargeable weight so the customer is billed correctly.
+        # actual/chargeable weight while strictly preserving customer add-ons and carrier choice.
         old_price = shipment.total_price
         try:
+            boxes = None
+            if shipment.boxes_detail:
+                try:
+                    raw_b = json.loads(shipment.boxes_detail)
+                    boxes = [
+                        BoxDim(
+                            length=b.get("length"),
+                            width=b.get("width"),
+                            height=b.get("height"),
+                            actual_weight=b.get("actual_weight") or 0.0,
+                        )
+                        for b in raw_b
+                    ]
+                except Exception:
+                    pass
+
+            is_food = (shipment.category or "").lower() == "food" or "food" in (shipment.description or "").lower()
+            is_med = (shipment.medicine_surcharge or 0) > 0 or (shipment.category or "").lower() == "medicine"
+            is_elec = (shipment.electronics_surcharge or 0) > 0 or (shipment.category or "").lower() == "electronics"
+
             reprice_req = PricingRequest(
+                origin_pincode=shipment.sender_pincode or "600001",
                 destination_country=shipment.receiver_country or "India",
-                destination_postal_code=shipment.destination_pincode,
+                destination_postal_code=shipment.receiver_pincode or shipment.destination_pincode,
+                boxes=boxes,
                 actual_weight=shipment.actual_weight,
                 length=shipment.length,
                 width=shipment.width,
                 height=shipment.height,
                 declared_value=float(shipment.declared_value or 0),
-                category=shipment.shipment_type,
+                category=shipment.category or shipment.shipment_type,
+                is_food_herbal=is_food,
+                is_medicine=is_med,
+                is_electronics=is_elec,
             )
             reprice_resp = calculate_pricing(reprice_req, db)
             if reprice_resp.carriers:
-                # Use the first (cheapest) option in the repricing response
-                new_total = reprice_resp.carriers[0].total_price
+                # Strictly preserve the customer's booked courier service choice
+                matched = next(
+                    (c for c in reprice_resp.carriers if (shipment.courier_name or "").lower() in c.courier_name.lower() or c.courier_name.lower() in (shipment.courier_name or "").lower()),
+                    None
+                )
+                chosen = matched or reprice_resp.carriers[0]
+                new_total = chosen.total_price
                 shipment.total_price = new_total
+                shipment.base_price = chosen.base_price
+                shipment.fuel_surcharge = chosen.fuel_surcharge
+                if chosen.remote_area_surcharge:
+                    shipment.remote_area_surcharge = chosen.remote_area_surcharge
+                if chosen.medicine_surcharge:
+                    shipment.medicine_surcharge = chosen.medicine_surcharge
+                if chosen.electronics_surcharge:
+                    shipment.electronics_surcharge = chosen.electronics_surcharge
+                if chosen.gst:
+                    shipment.gst = chosen.gst
+
                 import logging as _log
                 _log.getLogger("icms.shipment").info(
-                    "REPRICE %s: %.2f → %.2f (chargeable %.2f kg, was booked %.2f kg)",
-                    shipment.booking_number, old_price or 0, new_total, chargeable, booked_weight,
+                    "REPRICE %s: %.2f → %.2f (carrier: %s, chargeable %.2f kg, was booked %.2f kg)",
+                    shipment.booking_number, old_price or 0, new_total, chosen.courier_name, chargeable, booked_weight,
                 )
         except Exception as _exc:
             import logging as _log

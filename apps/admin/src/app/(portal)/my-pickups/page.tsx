@@ -474,6 +474,7 @@ function JobDetail({
   const [photoBusy, setPhotoBusy] = useState(false);
   const [notifyBusy, setNotifyBusy] = useState(false);
   const [docsBusy, setDocsBusy] = useState(false);
+  const [inwardBusy, setInwardBusy] = useState(false);
 
   const isPickupLeg = job.leg === 'pickup';
   const isHandoverLeg = job.leg === 'handover';
@@ -580,6 +581,26 @@ function JobDetail({
     try { await openPdf(`/api/shipments/${job.id}/awb`, token); }
     catch (e) { setErr(e instanceof Error ? e.message : 'Could not open AWB label.'); }
     finally { setDocsBusy(false); }
+  };
+
+  const markHubInward = async () => {
+    setInwardBusy(true); setErr(''); setMsg('');
+    try {
+      await apiFetch('/api/field/hub-inward', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          booking_number: job.booking_number,
+          actual_weight: actualWeight.trim() ? parseFloat(actualWeight) : job.actual_weight,
+          hub_notes: 'Verified and inward-scanned in Admin Operations Hub console.',
+        }),
+      });
+      setMsg('Shipment verified and received at Hub successfully.');
+      onCompleted();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not inward scan shipment.');
+    } finally {
+      setInwardBusy(false);
+    }
   };
 
   return (
@@ -728,6 +749,14 @@ function JobDetail({
               {notifyBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Resend WhatsApp Confirmation
             </button>
           )}
+          <button
+            onClick={markHubInward}
+            disabled={inwardBusy}
+            className="w-full mt-2 flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-xs text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-sm"
+          >
+            {inwardBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
+            Confirm Hub Inward & Verified Weight
+          </button>
         </div>
       )}
 

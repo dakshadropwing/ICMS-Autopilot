@@ -184,6 +184,9 @@ export default function FollowupsSection() {
                   </div>
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-md text-[10px] font-extrabold uppercase tracking-wider">
+                        Purpose:
+                      </span>
                       <h4 className="font-bold text-sm text-[#171A17]">{item.title}</h4>
                       <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md text-[10px] font-bold uppercase tracking-wider">
                         {item.type}
@@ -324,15 +327,16 @@ export default function FollowupsSection() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Purpose / Subject *</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Purpose / Subject of Follow-up *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Call for rate card discount review & commercial customs requirements"
+                  placeholder="e.g. Rate negotiation / KYC verification / Commercial customs enquiry"
                   value={newForm.title}
                   onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                 />
+                <p className="text-[11px] text-gray-500 mt-1">Clearly mention the objective and topic of discussion for this follow-up.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

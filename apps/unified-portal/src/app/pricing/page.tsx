@@ -8,7 +8,7 @@ import {
   ArrowRight, Check, Calculator, Clock, ShieldCheck, Truck, Package, Globe, 
   ChevronDown, ChevronUp, Loader2, AlertCircle, Sparkles, BadgeCheck, Zap, 
   Link2, History, Info, X, Send, CheckCircle2, MapPin, Navigation, Plane, 
-  Share2, ArrowUpDown
+  Share2, ArrowUpDown, ExternalLink, SlidersHorizontal, Scale, Layers
 } from 'lucide-react';
 import Footer from '@/components/Footer';
 import CourierLogo from '@/components/CourierLogo';
@@ -96,6 +96,9 @@ export default function PricingPage() {
   // Comparison & Filter State
   const [results, setResults] = useState<CourierOption[] | null>(null);
   const [sortFilter, setSortFilter] = useState<'cheapest' | 'fastest' | 'all'>('cheapest');
+  const [carrierFilter, setCarrierFilter] = useState<string>('all');
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [showGoogleMap, setShowGoogleMap] = useState(false);
   const [expandedDetailsIdx, setExpandedDetailsIdx] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -317,17 +320,27 @@ export default function PricingPage() {
     });
   };
 
+  // Available Carriers for Filtering
+  const availableCarriers = useMemo(() => {
+    if (!results || results.length === 0) return ['all'];
+    const names = Array.from(new Set(results.map(r => r.courier_name)));
+    return ['all', ...names];
+  }, [results]);
+
   // Processed & Sorted Results (MakeMyTrip Flight Comparison Style)
   const processedResults = useMemo(() => {
     if (!results) return [];
-    const list = [...results];
+    let list = [...results];
+    if (carrierFilter !== 'all') {
+      list = list.filter(r => r.courier_name.toLowerCase() === carrierFilter.toLowerCase());
+    }
     if (sortFilter === 'cheapest') {
       list.sort((a, b) => a.total - b.total);
     } else if (sortFilter === 'fastest') {
       list.sort((a, b) => parseMinDays(a.estimated_days) - parseMinDays(b.estimated_days));
     }
     return list;
-  }, [results, sortFilter]);
+  }, [results, sortFilter, carrierFilter]);
 
   const cheapestRate = useMemo(() => {
     if (!results || results.length === 0) return null;
@@ -749,18 +762,72 @@ export default function PricingPage() {
                             {form.destination_country}
                           </span>
                         </div>
-                        <div className="text-[11px] font-bold text-ink-soft">
-                          Chargeable: <strong className="text-ink">{results[0]?.chargeable_weight} kg</strong>
-                          {results[0]?.volumetric_weight > results[0]?.actual_weight && (
-                            <span className="ml-1.5 rounded bg-brand-light px-2 py-0.5 text-[9px] uppercase tracking-wider text-brand font-bold">Volumetric</span>
-                          )}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowGoogleMap(!showGoogleMap)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                              showGoogleMap ? 'bg-brand text-white border-brand' : 'bg-white text-ink-soft border-gray-200 hover:border-brand/50'
+                            }`}
+                          >
+                            <MapPin size={11} /> {showGoogleMap ? 'Hide Route Map' : 'Route & GPS Map'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCompareModalOpen(true)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white text-brand border border-brand/30 hover:bg-brand-light transition-colors shadow-sm"
+                          >
+                            <Scale size={11} /> Compare Carriers
+                          </button>
+                          <div className="text-[11px] font-bold text-ink-soft">
+                            Chargeable: <strong className="text-ink">{results[0]?.chargeable_weight} kg</strong>
+                            {results[0]?.volumetric_weight > results[0]?.actual_weight && (
+                              <span className="ml-1.5 rounded bg-brand-light px-2 py-0.5 text-[9px] uppercase tracking-wider text-brand font-bold">Volumetric</span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      {/* Sort Tabs (MakeMyTrip Style) */}
-                      <div className="mt-3 flex items-center justify-between">
+                      {/* Google Maps Route Marking & Route Card */}
+                      {showGoogleMap && (
+                        <div className="mt-3 p-3.5 rounded-xl border border-gray-200 bg-white space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                              <MapPin size={14} className="text-brand" />
+                              <span>Live Route: <strong>{originCity || (originPincode ? `PIN ${originPincode}` : 'India Hub')}</strong> ➔ <strong>{form.destination_country}</strong></span>
+                            </div>
+                            <a
+                              href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originCity || originPincode || 'India')}&destination=${encodeURIComponent(form.destination_country)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-brand hover:underline"
+                            >
+                              Open in Google Maps <ExternalLink size={11} />
+                            </a>
+                          </div>
+                          <div className="relative w-full h-52 rounded-xl overflow-hidden border border-gray-200 shadow-inner">
+                            <iframe
+                              title="Google Maps Route"
+                              width="100%"
+                              height="100%"
+                              style={{ border: 0 }}
+                              loading="lazy"
+                              src={`https://maps.google.com/maps?q=${encodeURIComponent(
+                                (originCity || originPincode || 'India') + ' to ' + form.destination_country
+                              )}&t=&z=3&ie=UTF8&iwloc=&output=embed`}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] font-medium text-ink-muted">
+                            <span>Origin: {originCity ? originCity : originPincode ? `PIN ${originPincode}` : 'India (Airport Hub)'}</span>
+                            <span>Destination: {form.destination_country} {destPostal ? `(${destPostal})` : ''}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Sort Tabs & Carrier Filter (MakeMyTrip Style) */}
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                          {results.length} Available Option{results.length > 1 ? 's' : ''}
+                          {processedResults.length} of {results.length} Available Option{results.length > 1 ? 's' : ''}
                         </span>
                         <div className="flex rounded-xl bg-white p-1 border border-gray-200 shadow-sm text-xs font-bold">
                           <button
@@ -792,6 +859,27 @@ export default function PricingPage() {
                           </button>
                         </div>
                       </div>
+
+                      {/* Carrier Filter Pills */}
+                      {availableCarriers.length > 1 && (
+                        <div className="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mr-1">Carrier:</span>
+                          {availableCarriers.map(carrier => (
+                            <button
+                              key={carrier}
+                              type="button"
+                              onClick={() => setCarrierFilter(carrier)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                                carrierFilter.toLowerCase() === carrier.toLowerCase()
+                                  ? 'bg-brand text-white shadow-sm'
+                                  : 'bg-white border border-gray-200 text-ink-soft hover:border-brand/40'
+                              }`}
+                            >
+                              {carrier === 'all' ? 'All Carriers' : carrier}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Flight-Card Options List */}
@@ -1297,6 +1385,117 @@ export default function PricingPage() {
               </form>
             )}
 
+          </div>
+        </div>
+      )}
+
+      {/* ── SIDE-BY-SIDE CARRIER COMPARISON MODAL ───────────── */}
+      {compareModalOpen && results && results.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="relative max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl border border-gray-100 sm:p-8">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-6">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Scale size={20} className="text-brand" />
+                  <h3 className="text-xl font-black text-ink">Compare Express Carriers</h3>
+                </div>
+                <p className="text-xs font-semibold text-ink-muted mt-1">
+                  Side-by-side rates and transit times from {originCity || (originPincode ? `PIN ${originPincode}` : 'India')} to {form.destination_country} ({results[0]?.chargeable_weight} kg)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareModalOpen(false)}
+                className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {results.map((opt, i) => {
+                const isCheapest = opt.total === cheapestRate;
+                const isFastest = parseMinDays(opt.estimated_days) === fastestTransitDays && !isCheapest;
+
+                return (
+                  <div
+                    key={`${opt.courier_name}-${i}`}
+                    className={`rounded-2xl border-2 p-5 flex flex-col justify-between transition-all ${
+                      isCheapest ? 'border-brand bg-brand-light/20 shadow-md ring-1 ring-brand/20' : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <CourierLogo name={opt.courier_name} size={36} />
+                        {isCheapest && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider bg-brand text-white px-2 py-0.5 rounded-md">
+                            Lowest Fare
+                          </span>
+                        )}
+                        {isFastest && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-white px-2 py-0.5 rounded-md">
+                            Fastest
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="text-base font-black text-ink">{opt.courier_name}</h4>
+                      <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">{opt.service_name}</p>
+
+                      <div className="mt-4 p-3 bg-white rounded-xl border border-gray-100 shadow-sm space-y-1 text-xs">
+                        <div className="flex justify-between font-medium text-ink-soft">
+                          <span>Transit SLA:</span>
+                          <span className="font-bold text-ink">{opt.estimated_days}</span>
+                        </div>
+                        <div className="flex justify-between font-medium text-ink-soft">
+                          <span>Base Freight:</span>
+                          <span className="font-semibold text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span>
+                        </div>
+                        <div className="flex justify-between font-medium text-ink-soft">
+                          <span>Fuel Surcharge:</span>
+                          <span className="font-semibold text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
+                        </div>
+                        <div className="flex justify-between font-medium text-ink-soft">
+                          <span>18% GST:</span>
+                          <span className="font-semibold text-ink">₹{opt.gst.toLocaleString('en-IN')}</span>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 space-y-1.5 text-xs text-ink-soft">
+                        <div className="flex items-center gap-1.5">
+                          <Check size={13} className="text-brand shrink-0" /> Free Doorstep Pickup
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Check size={13} className="text-brand shrink-0" /> Real-time GPS Tracking
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Check size={13} className="text-brand shrink-0" /> Full Export Paperwork
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Check size={13} className="text-brand shrink-0" /> GST Tax Invoice
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-gray-100">
+                      <div className="flex items-baseline justify-between mb-3">
+                        <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">All-in Fare</span>
+                        <span className="text-2xl font-black text-ink">₹{opt.total.toLocaleString('en-IN')}</span>
+                      </div>
+
+                      <Link
+                        href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}${originPincode ? `&pincode=${encodeURIComponent(originPincode)}` : ''}${destPostal ? `&postal=${encodeURIComponent(destPostal)}` : ''}`}
+                        className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm ${
+                          isCheapest ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-gray-900 text-white hover:bg-black'
+                        }`}
+                      >
+                        Book {opt.courier_name} <ArrowRight size={13} />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

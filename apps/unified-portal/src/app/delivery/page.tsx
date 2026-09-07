@@ -31,6 +31,7 @@ import RunSheetSection from './components/RunSheetSection';
 import PodSheet from './components/PodSheet';
 import ExceptionSheet from './components/ExceptionSheet';
 import PickupModal from './components/PickupModal';
+import HubInwardModal from './components/HubInwardModal';
 
 // Ops and superadmin are included so a supervisor can see exactly what the
 // riders see without needing a second account.
@@ -47,7 +48,8 @@ type Sheet =
   | { kind: 'pickup'; job: RunSheetJob }
   | { kind: 'pod'; job: RunSheetJob }
   | { kind: 'ndr'; job: RunSheetJob }
-  | { kind: 'cash'; job: RunSheetJob };
+  | { kind: 'cash'; job: RunSheetJob }
+  | { kind: 'hub_inward'; job: RunSheetJob };
 
 function Toast({
   message,
@@ -277,6 +279,7 @@ export default function DeliveryPortalPage() {
             onPod={(job) => setSheet({ kind: 'pod', job })}
             onNdr={(job) => setSheet({ kind: 'ndr', job })}
             onCash={(job) => setSheet({ kind: 'cash', job })}
+            onHubInward={(job) => setSheet({ kind: 'hub_inward', job })}
           />
         )}
       </motion.main>
@@ -315,6 +318,13 @@ export default function DeliveryPortalPage() {
       {/* Sheets */}
       {sheet.kind === 'pickup' && (
         <PickupModal
+          job={sheet.job}
+          onClose={() => setSheet({ kind: 'none' })}
+          onDone={done}
+        />
+      )}
+      {sheet.kind === 'hub_inward' && (
+        <HubInwardModal
           job={sheet.job}
           onClose={() => setSheet({ kind: 'none' })}
           onDone={done}
