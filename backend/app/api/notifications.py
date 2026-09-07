@@ -112,13 +112,40 @@ def dispatch_ai_reminder(
     payload: AIReminderPayload,
     db: Session = Depends(get_db),
 ):
-    """Open AI Reminder Endpoint for AI agents and automated notification cron jobs."""
-    from app.services import superadmin_service
-    from app.schemas.superadmin import AIReminderRequest
-    req = AIReminderRequest(
-        tenant_id=payload.tenant_id,
-        channel=payload.channel,
-        custom_message=payload.custom_message,
-        offer_discount_pct=payload.offer_discount_pct,
+    """Open AI Reminder Endpoint for AI agents and automated notification cron jobs.
+
+    Tenant subscription data now lives in the separate superadmin-backend
+    service; this only reads the synced local mirror (kept fresh by
+    POST /internal/tenant-sync) for the tenant's name/email/expiry and stamps
+    `reminder_sent_at` on it. That field is informational only (not used for
+    any gating decision), so writing it to the mirror rather than round-
+    tripping to superadmin-backend is an acceptable trade-off here.
+    """
+    from app.models.tenant import Tenant
+    from app.models.audit_log import AuditLog
+    import json as _json
+
+    tenant = db.query(Tenant).filter(Tenant.id == payload.tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    now = datetime.datetime.utcnow()
+    days_rem = (tenant.subscription_ends_at - now).days if tenant.subscription_ends_at else 0
+    message = payload.custom_message or (
+        f"Dear {tenant.company_name} Team,\n"
+        f"Your UniEx platform subscription is scheduled to expire in {days_rem} days"
+        f"{' on ' + tenant.subscription_ends_at.strftime('%d %b %Y') if tenant.subscription_ends_at else ''}. "
+        f"To ensure uninterrupted international courier operations and live tracking, please renew your subscription."
     )
-    return superadmin_service.send_ai_tenant_reminder(req=req, admin_user=None, db=db)
+    tenant.reminder_sent_at = now
+    db.add(AuditLog(
+        actor_email="ai.assistant@uniex.in", actor_role="ai_agent",
+        tenant_id=tenant.id, action="SUBSCRIPTION_RENEWAL_REMINDER_SENT",
+        entity_type="tenant", entity_id=str(tenant.id),
+        new_value=_json.dumps({"channel": payload.channel, "message": message}),
+    ))
+    db.commit()
+    return {
+        "success": True, "tenant_id": tenant.id, "tenant_name": tenant.company_name,
+        "channel": payload.channel, "message": message, "sent_at": now,
+    }

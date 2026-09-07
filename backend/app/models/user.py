@@ -1,11 +1,14 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Index
 from sqlalchemy.orm import relationship
 from app.base_class import Base
 
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        Index("ix_users_tenant_role_active", "tenant_id", "role", "is_active"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
@@ -17,6 +20,19 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
     tracking_alerts = Column(Boolean, default=True)
+    # Fernet-encrypted (app/core/crypto.py), not plaintext -- ciphertext is
+    # much longer than the raw base32 TOTP secret it wraps.
+    mfa_secret = Column(String(255), nullable=True)
+    mfa_enabled = Column(Boolean, default=False, nullable=False)
+    
+    # Rider work & emergency fields (BE4)
+    hub_id = Column(Integer, nullable=True)
+    vehicle_type = Column(String, nullable=True)
+    vehicle_number = Column(String, nullable=True)
+    licence_number = Column(String, nullable=True)
+    emergency_contact_name = Column(String, nullable=True)
+    emergency_contact_phone = Column(String, nullable=True)
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     tenant = relationship("Tenant", back_populates="users", foreign_keys=[tenant_id])

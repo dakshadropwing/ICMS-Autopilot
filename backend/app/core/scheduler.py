@@ -1,7 +1,15 @@
-"""Background scheduler for Super Admin maintenance tasks.
+"""Background scheduler for monolith maintenance tasks.
 
 Runs inside the FastAPI process — no separate worker needed for the current
 deployment scale. Replace with Celery + Redis when horizontal scaling is needed.
+
+The tenant-subscription-expiration scan used to run here, but `Tenant` is now
+owned by the separate superadmin-backend service and its own database — that
+scan belongs there now (it's the one that can actually write the
+authoritative row; this process only holds a synced mirror). This monolith
+still enforces expiration lazily per-request in `app/core/tenant.py`'s
+`get_current_tenant`, so a request against an expired tenant is still
+rejected even between superadmin-backend's scan runs.
 """
 import logging
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -9,20 +17,6 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 logger = logging.getLogger(__name__)
 _scheduler: BackgroundScheduler | None = None
-
-
-def _run_expiration_check():
-    from app.database import SessionLocal
-    from app.services import superadmin_service
-    db = SessionLocal()
-    try:
-        result = superadmin_service.check_and_lock_expired_tenants(db)
-        if result["locked_count"] > 0:
-            logger.info("Expiration scan: locked %d tenants", result["locked_count"])
-    except Exception as exc:
-        logger.error("Expiration scan failed: %s", exc)
-    finally:
-        db.close()
 
 
 def _run_impersonation_purge():
@@ -42,13 +36,6 @@ def start_scheduler():
     if _scheduler is not None:
         return
     _scheduler = BackgroundScheduler(daemon=True)
-    # Check for expired tenants every 4 hours
-    _scheduler.add_job(
-        _run_expiration_check,
-        IntervalTrigger(hours=4),
-        id="expiration_scan",
-        replace_existing=True,
-    )
     # Purge expired impersonation codes every 30 minutes
     _scheduler.add_job(
         _run_impersonation_purge,
@@ -58,7 +45,7 @@ def start_scheduler():
     )
     _scheduler.start()
     logger.info(
-        "Background scheduler started (expiration_scan every 4h, impersonation_purge every 30m)"
+        "Background scheduler started (impersonation_purge every 30m)"
     )
 
 

@@ -3,7 +3,8 @@ import json
 import random
 import re
 import string
-from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, selectinload, joinedload
 from fastapi import HTTPException, status
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
@@ -219,6 +220,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
 
     invoice_num = _unique(db, Shipment, Shipment.invoice_number,
                           generate_invoice_number)
+    awb_num = allocate_awb(db)
 
     boxes_json = req.boxes_detail
     if not boxes_json and req.boxes:
@@ -229,6 +231,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     shipment = Shipment(
         tenant_id=tenant_id,
         booking_number=booking_number,
+        awb_number=awb_num,
         customer_id=customer_id,
         sender_name=req.sender_name,
         sender_phone=req.sender_phone,
@@ -328,8 +331,59 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     return ShipmentOut.model_validate(shipment)
 
 
-def get_user_shipments(db: Session, customer_id: int) -> List[ShipmentOut]:
-    shipments = db.query(Shipment).filter(Shipment.customer_id == customer_id).order_by(Shipment.created_at.desc()).all()
+def get_user_shipments(
+    db: Session,
+    customer_id: int,
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: Optional[int] = None,
+    skip: Optional[int] = None,
+    date_from: Optional[datetime.date] = None,
+    date_to: Optional[datetime.date] = None,
+) -> List[ShipmentOut]:
+    q = db.query(Shipment).filter(Shipment.customer_id == customer_id)
+    if status and status.lower() != "all" and status.lower() != "":
+        st = status.lower().strip()
+        if st == "active":
+            active_statuses = [
+                "pending", "booked", "confirmed", "pickup_assigned", "assigned",
+                "driver_assigned", "picked_up", "received_hub", "weight_verified",
+                "manifested", "dispatched", "in_transit", "customs_delay",
+                "customs_issue", "customs_hold", "on_hold", "customs_cleared",
+                "out_for_delivery", "ndr",
+            ]
+            q = q.filter(Shipment.status.in_(active_statuses))
+        else:
+            q = q.filter(Shipment.status == st)
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        q = q.filter(
+            or_(
+                Shipment.booking_number.ilike(s),
+                Shipment.awb_number.ilike(s),
+                Shipment.receiver_name.ilike(s),
+                Shipment.receiver_country.ilike(s),
+                Shipment.receiver_city.ilike(s),
+                Shipment.courier_name.ilike(s),
+            )
+        )
+
+    if date_from:
+        q = q.filter(Shipment.created_at >= date_from)
+    if date_to:
+        q = q.filter(Shipment.created_at <= date_to + datetime.timedelta(days=1))
+
+    q = q.options(
+        selectinload(Shipment.tracking_events),
+        joinedload(Shipment.customer),
+    ).order_by(Shipment.created_at.desc())
+    if skip is not None and skip > 0:
+        q = q.offset(skip)
+    if limit is not None and limit > 0:
+        q = q.limit(limit)
+
+    shipments = q.all()
     return [ShipmentOut.model_validate(s) for s in shipments]
 
 
@@ -402,6 +456,15 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
             status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found"
         )
 
+    # Ensure AWB is allocated if shipment was created without one
+    if not shipment.awb_number:
+        try:
+            shipment.awb_number = allocate_awb(db)
+            db.commit()
+            db.refresh(shipment)
+        except Exception:
+            pass
+
     events = sorted(
         shipment.tracking_events or [],
         key=lambda e: (e.timestamp or datetime.datetime.min, e.id),
@@ -443,14 +506,18 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
         booking_number=shipment.booking_number,
         status=shipment.status or "booked",
         origin_city=shipment.sender_city,
+        origin_country="India",
         destination_city=shipment.receiver_city,
         destination_country=shipment.receiver_country,
+        receiver_country=shipment.receiver_country,
         receiver_name_masked=_mask_name(shipment.receiver_name),
-        chargeable_weight=shipment.chargeable_weight,
+        chargeable_weight=shipment.chargeable_weight or shipment.actual_weight,
+        actual_weight=shipment.actual_weight or shipment.chargeable_weight,
         courier_name=shipment.courier_name,
         estimated_days=shipment.estimated_days,
         awb_number=shipment.awb_number,
         events=[PublicTrackingEvent.model_validate(e) for e in events],
+        tracking_events=[PublicTrackingEvent.model_validate(e) for e in events],
     )
 
 
@@ -458,6 +525,13 @@ def get_shipment_by_booking_number(db: Session, booking_number: str) -> Shipment
     shipment = db.query(Shipment).filter(Shipment.booking_number == booking_number).first()
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
+    if not shipment.awb_number:
+        try:
+            shipment.awb_number = allocate_awb(db)
+            db.commit()
+            db.refresh(shipment)
+        except Exception:
+            pass
     return ShipmentOut.model_validate(shipment)
 
 
@@ -527,7 +601,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
         old_price = shipment.total_price
         try:
             reprice_req = PricingRequest(
-                destination_country=shipment.destination_country or "India",
+                destination_country=shipment.receiver_country or "India",
                 destination_postal_code=shipment.destination_pincode,
                 actual_weight=shipment.actual_weight,
                 length=shipment.length,
@@ -552,7 +626,8 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
                 "Repricing failed for %s after weight mismatch: %s", shipment.booking_number, _exc
             )
 
-    shipment.status = "weight_verified"
+    if shipment.status != "picked_up":
+        shipment.status = "weight_verified"
     shipment.updated_at = now
 
     desc = f"Verified at pickup — actual {shipment.actual_weight:.2f} kg, volumetric {shipment.volumetric_weight or 0:.2f} kg, chargeable {shipment.chargeable_weight:.2f} kg (booked {booked_weight:.2f} kg)."
@@ -586,10 +661,9 @@ VALID_TRANSITIONS = {
     "awb_generated": {"vendor_allocated", "dispatched", "on_hold", "cancelled"},
     "vendor_allocated": {"dispatched", "in_transit", "on_hold", "cancelled"},
     "manifested": {"dispatched", "in_transit", "on_hold", "cancelled"},
-    "dispatched": {"in_transit", "customs_delay", "customs_cleared", "on_hold", "cancelled"},
-    "in_transit": {"customs_delay", "customs_cleared", "out_for_delivery", "on_hold", "cancelled"},
-    "arrived_destination": {"customs_delay", "customs_cleared", "out_for_delivery", "on_hold"},
-    "customs_delay": {"customs_cleared", "out_for_delivery", "delivered", "on_hold", "ndr", "cancelled"},
+    "dispatched": {"in_transit", "customs_cleared", "on_hold", "cancelled"},
+    "in_transit": {"customs_cleared", "out_for_delivery", "on_hold", "cancelled"},
+    "arrived_destination": {"customs_cleared", "out_for_delivery", "on_hold"},
     "customs_cleared": {"out_for_delivery", "delivered", "ndr", "on_hold", "cancelled"},
     "out_for_delivery": {"delivered", "ndr", "return_to_origin", "on_hold"},
     "ndr": {"pickup_assigned", "picked_up", "out_for_delivery", "return_to_origin", "on_hold", "cancelled"},

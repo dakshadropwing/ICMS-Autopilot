@@ -17,13 +17,27 @@ import smtplib
 import traceback
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from concurrent.futures import ThreadPoolExecutor
+import logging
 from app.core.config import settings
+
+logger = logging.getLogger("icms.email")
+_executor = ThreadPoolExecutor(max_workers=5, thread_name_prefix="uniex_email_worker")
+
+
+def _run_in_background(fn, *args, **kwargs):
+    """Dispatch email task asynchronously so API requests return instantly."""
+    _executor.submit(fn, *args, **kwargs)
 
 
 # ── Low-level SMTP send ──────────────────────────────────────────────────────
 
 def _send(to: str, subject: str, html: str, text: str) -> None:
     """Raises on failure — callers must catch."""
+    if not getattr(settings, "EMAIL_ENABLED", False):
+        logger.info(f"[EMAIL DISABLED] Would send email to {to}: {subject}")
+        return
+
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
     msg["From"]    = settings.EMAIL_FROM
@@ -31,12 +45,16 @@ def _send(to: str, subject: str, html: str, text: str) -> None:
     msg.attach(MIMEText(text, "plain"))
     msg.attach(MIMEText(html, "html"))
 
-    with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=15) as smtp:
-        smtp.ehlo()
-        smtp.starttls()
-        smtp.ehlo()
-        smtp.login(settings.EMAIL_USER, settings.EMAIL_PASS)
-        smtp.sendmail(settings.EMAIL_FROM, [to], msg.as_string())
+    try:
+        with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=4) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.ehlo()
+            smtp.login(settings.EMAIL_USER, settings.EMAIL_PASS)
+            smtp.sendmail(settings.EMAIL_FROM, [to], msg.as_string())
+            logger.info(f"Email sent successfully to {to}: {subject}")
+    except Exception as e:
+        logger.warning(f"Failed to send email to {to}: {e}")
 
 
 # ── Shared design system ─────────────────────────────────────────────────────
@@ -85,7 +103,6 @@ STATUS_HUMAN = {
     "picked_up":         "Picked Up",
     "dispatched":        "Dispatched",
     "in_transit":        "In Transit",
-    "customs_delay":     "Customs Delay",
     "out_for_delivery":  "Out for Delivery",
     "delivered":         "Delivered",
     "cancelled":         "Cancelled",
@@ -169,7 +186,7 @@ def send_status_update(
         return
 
     human = STATUS_HUMAN.get(new_status, new_status.replace("_", " ").title())
-    badge_cls = "green" if new_status == "delivered" else "amber" if new_status in ("picked_up", "in_transit", "customs_delay", "out_for_delivery") else ""
+    badge_cls = "green" if new_status == "delivered" else "amber" if new_status in ("picked_up", "in_transit", "out_for_delivery") else ""
     subject = f"Shipment Update: {human} — {booking_number}"
 
     html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>

@@ -43,15 +43,46 @@ def get_current_user(
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if payload.get("mfa_pending"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="MFA verification required. Complete /auth/mfa/complete-login first.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     user_id: int = payload.get("sub")
     if user_id is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
-    user = db.query(User).filter(User.id == int(user_id)).first()
+
+    from app.core.cache import user_cache
+    cache_key = f"user:{user_id}"
+    cached_user = user_cache.get(cache_key)
+    if cached_user is not None:
+        # Re-attach to the active db session
+        user = db.merge(cached_user, load=False)
+    else:
+        user = db.query(User).filter(User.id == int(user_id)).first()
+        if user is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        if user.is_active:
+            user_cache.set(cache_key, user, ttl_seconds=120)
+
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")
     return user
+
+
+def get_current_user_optional(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    token: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """Optional user dependency: returns User if valid Bearer token provided, else None."""
+    try:
+        return get_current_user(credentials=credentials, token=token, db=db)
+    except HTTPException:
+        return None
 
 
 def require_role(*roles: str):
@@ -114,9 +145,24 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
     This prevents accidental cross-tenant data leaks if an unmapped domain
     receives a request.
     """
-    from app.models.tenant import TenantDomain
+    from app.models.tenant import Tenant, TenantDomain
     import urllib.parse
 
+    # 1. Check explicit tenant headers if passed by frontend portal or API clients
+    x_tid = request.headers.get("x-tenant-id")
+    if x_tid:
+        try:
+            return int(x_tid)
+        except ValueError:
+            pass
+
+    x_slug = request.headers.get("x-tenant-slug")
+    if x_slug:
+        t = db.query(Tenant).filter(Tenant.slug == x_slug).first()
+        if t:
+            return t.id
+
+    # 2. Check Origin or Host header
     origin = request.headers.get("origin")
     host_header = request.headers.get("host")
 
@@ -129,19 +175,20 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
 
     if domain:
         # Strip port if present
-        domain = domain.split(":")[0]
+        domain = domain.split(":")[0].strip().lower()
 
-        tenant_domain = db.query(TenantDomain).filter(TenantDomain.domain == domain).first()
-        if tenant_domain:
-            return tenant_domain.tenant_id
+        if domain not in ("localhost", "127.0.0.1", "testclient", "testserver"):
+            from app.core.cache import tenant_cache
+            cache_key = f"domain:{domain}"
+            cached_id = tenant_cache.get(cache_key)
+            if cached_id is not None:
+                return cached_id
 
-    # In development mode, fall back to DEFAULT_TENANT_ID so localhost
-    # requests can resolve tenant branding without DB domain entries.
-    if settings.ENV in ("development", "dev"):
-        default_id = getattr(settings, "DEFAULT_TENANT_ID", None)
-        if default_id:
-            return int(default_id)
+            tenant_domain = db.query(TenantDomain).filter(TenantDomain.domain == domain).first()
+            if tenant_domain:
+                tenant_cache.set(cache_key, tenant_domain.tenant_id, ttl_seconds=300)
+                return tenant_domain.tenant_id
 
-    # Do NOT silently default to tenant 1 in production. Return None so caller can decide behavior.
+    # Do not force tenant 1 on unmapped localhost/direct logins so multi-tenant accounts can authenticate.
     return None
 

@@ -16,14 +16,16 @@ from app.schemas.crm import (
     FollowUpCreate, FollowUpUpdate,
     TaskCreate, TaskUpdate,
     ActivityCreate,
-    QuotationCreate, QuotationAcceptRequest,
+    QuotationCreate, QuotationRequestCreate, QuotationStatusUpdate, QuotationAcceptRequest,
     CrmDashboardStats, Customer360Response
 )
 from app.schemas.pricing import PricingRequest
-from app.services.pricing_service import calculate_pricing
+from app.services.pricing_service import calculate_pricing, build_admin_breakdown
+from app.services import partner_rate_service
 from app.services.shipment_service import create_shipment
 from app.schemas.shipment import ShipmentCreate
 from app.core.security import get_password_hash
+from app.services.external_rate_api import fetch_reference_rates
 
 
 # --- Dashboard ---
@@ -107,17 +109,38 @@ def get_crm_dashboard(tenant_id: int, db: Session) -> CrmDashboardStats:
     )
 
 
+def _clean_str(val: Any) -> Optional[str]:
+    if val is None or not isinstance(val, str) or hasattr(val, 'default'):
+        return None
+    val = val.strip()
+    return val if val else None
+
+
+def _clean_int(val: Any) -> Optional[int]:
+    if val is None or hasattr(val, 'default'):
+        return None
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return None
+
+
 # --- Leads ---
 def list_leads(tenant_id: int, db: Session, query: Optional[str] = None, stage: Optional[str] = None, source: Optional[str] = None, assigned_id: Optional[int] = None) -> List[CRMLead]:
     q = db.query(CRMLead).filter(CRMLead.tenant_id == tenant_id)
-    if stage:
-        q = q.filter(CRMLead.pipeline_stage == stage)
-    if source:
-        q = q.filter(CRMLead.source == source)
-    if assigned_id:
-        q = q.filter(CRMLead.assigned_user_id == assigned_id)
-    if query:
-        term = f"%{query}%"
+    c_stage = _clean_str(stage)
+    c_source = _clean_str(source)
+    c_assigned_id = _clean_int(assigned_id)
+    c_query = _clean_str(query)
+
+    if c_stage:
+        q = q.filter(CRMLead.pipeline_stage == c_stage)
+    if c_source:
+        q = q.filter(CRMLead.source == c_source)
+    if c_assigned_id:
+        q = q.filter(CRMLead.assigned_user_id == c_assigned_id)
+    if c_query:
+        term = f"%{c_query}%"
         q = q.filter(or_(
             CRMLead.full_name.ilike(term),
             CRMLead.phone.ilike(term),
@@ -312,8 +335,9 @@ def get_pipeline_kanban(tenant_id: int, db: Session) -> Dict[str, Any]:
 # --- Follow-ups ---
 def list_followups(tenant_id: int, db: Session, status_filter: Optional[str] = None) -> List[CRMFollowUp]:
     q = db.query(CRMFollowUp).filter(CRMFollowUp.tenant_id == tenant_id)
-    if status_filter:
-        q = q.filter(CRMFollowUp.status == status_filter)
+    c_status = _clean_str(status_filter)
+    if c_status:
+        q = q.filter(CRMFollowUp.status == c_status)
     return q.order_by(CRMFollowUp.due_date.asc()).all()
 
 
@@ -366,8 +390,9 @@ def update_followup(tenant_id: int, followup_id: int, f_in: FollowUpUpdate, user
 # --- Tasks ---
 def list_tasks(tenant_id: int, db: Session, status_filter: Optional[str] = None) -> List[CRMTask]:
     q = db.query(CRMTask).filter(CRMTask.tenant_id == tenant_id)
-    if status_filter:
-        q = q.filter(CRMTask.status == status_filter)
+    c_status = _clean_str(status_filter)
+    if c_status:
+        q = q.filter(CRMTask.status == c_status)
     return q.order_by(desc(CRMTask.created_at)).all()
 
 
@@ -403,10 +428,12 @@ def update_task(tenant_id: int, task_id: int, t_in: TaskUpdate, user_id: int, db
 # --- Activities ---
 def list_activities(tenant_id: int, db: Session, lead_id: Optional[int] = None, customer_id: Optional[int] = None) -> List[CRMActivity]:
     q = db.query(CRMActivity).filter(CRMActivity.tenant_id == tenant_id)
-    if lead_id:
-        q = q.filter(CRMActivity.lead_id == lead_id)
-    if customer_id:
-        q = q.filter(CRMActivity.customer_id == customer_id)
+    c_lead_id = _clean_int(lead_id)
+    c_customer_id = _clean_int(customer_id)
+    if c_lead_id:
+        q = q.filter(CRMActivity.lead_id == c_lead_id)
+    if c_customer_id:
+        q = q.filter(CRMActivity.customer_id == c_customer_id)
     return q.order_by(desc(CRMActivity.created_at)).limit(100).all()
 
 
@@ -427,6 +454,20 @@ def create_activity(tenant_id: int, act_in: ActivityCreate, user_id: int, db: Se
 
 
 # --- Quotations (Using Existing Rate Engine) ---
+def list_quotations(
+    tenant_id: int,
+    db: Session,
+    lead_id: Optional[int] = None,
+    customer_id: Optional[int] = None,
+) -> List[CRMQuotation]:
+    query = db.query(CRMQuotation).filter(CRMQuotation.tenant_id == tenant_id)
+    if lead_id:
+        query = query.filter(CRMQuotation.lead_id == lead_id)
+    if customer_id:
+        query = query.filter(CRMQuotation.customer_id == customer_id)
+    return query.order_by(desc(CRMQuotation.created_at)).all()
+
+
 def create_crm_quotation(tenant_id: int, q_in: QuotationCreate, user_id: int, db: Session) -> CRMQuotation:
     # 1. Call existing pricing engine!
     p_req = PricingRequest(
@@ -494,6 +535,217 @@ def create_crm_quotation(tenant_id: int, q_in: QuotationCreate, user_id: int, db
         user_id=user_id,
         activity_type="Quote Sent",
         notes=f"Generated and sent Quote #{quote.quote_number} for {quote.destination_country} ({quote.actual_weight} kg) - Total: Rs. {quote.final_total}",
+    )
+    db.add(activity)
+    db.commit()
+    return quote
+
+
+def create_customer_quote_request(tenant_id: int, req_in: QuotationRequestCreate, db: Session) -> CRMQuotation:
+    """Public customer quotation request endpoint.
+    
+    1. Finds or creates a CRMLead for the customer contact info.
+    2. Runs live pricing calculation.
+    3. Saves quote with status='requested' for Admin/Finance review.
+    """
+    clean_phone = (req_in.customer_phone or "").strip()
+    clean_email = (req_in.customer_email or "").strip()
+    
+    # Resolve existing lead or customer
+    lead = None
+    if clean_phone:
+        lead = db.query(CRMLead).filter(CRMLead.tenant_id == tenant_id, CRMLead.phone == clean_phone).first()
+    if not lead and clean_email:
+        lead = db.query(CRMLead).filter(CRMLead.tenant_id == tenant_id, CRMLead.email == clean_email).first()
+        
+    if not lead:
+        lead = create_lead(
+            tenant_id=tenant_id,
+            lead_in=LeadCreate(
+                full_name=req_in.customer_name,
+                phone=clean_phone,
+                email=clean_email or None,
+                country=req_in.origin_country,
+                shipment_category=req_in.category or "Document & Parcels",
+                source="Website Quote Request",
+                preferred_destination_countries=req_in.destination_country,
+            ),
+            user_id=1,
+            db=db,
+        )
+
+    # Run pricing engine
+    p_req = PricingRequest(
+        destination_country=req_in.destination_country,
+        actual_weight=req_in.actual_weight,
+        length=req_in.length or 10.0,
+        width=req_in.width or 10.0,
+        height=req_in.height or 10.0,
+        category=req_in.category or "Document & Parcels",
+    )
+    pricing_res = calculate_pricing(p_req, db)
+
+    plan_quote = None
+    if req_in.courier_name:
+        for plan in [pricing_res.basic, pricing_res.standard, pricing_res.premium]:
+            if plan and (req_in.courier_name.lower() in plan.carrier.lower() or req_in.courier_name.lower() in plan.name.lower()):
+                plan_quote = plan
+                break
+    if not plan_quote:
+        plan_quote = pricing_res.standard or pricing_res.basic or pricing_res.premium
+
+    quote_num = f"QUO-{datetime.datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+    quote = CRMQuotation(
+        tenant_id=tenant_id,
+        quote_number=quote_num,
+        lead_id=lead.id,
+        customer_id=lead.converted_customer_id,
+        origin_country=req_in.origin_country,
+        destination_country=req_in.destination_country,
+        actual_weight=req_in.actual_weight,
+        length=req_in.length or 10.0,
+        width=req_in.width or 10.0,
+        height=req_in.height or 10.0,
+        chargeable_weight=pricing_res.chargeable_weight,
+        category=req_in.category or "Document & Parcels",
+        courier_name=plan_quote.carrier if plan_quote else "Standard Courier",
+        service_name=plan_quote.name if plan_quote else "Express",
+        estimated_days=plan_quote.estimated_days if plan_quote else "3-5 Business Days",
+        base_rate=plan_quote.base_price if plan_quote else 0.0,
+        fuel_surcharge=plan_quote.fuel_surcharge if plan_quote else 0.0,
+        gst_amount=plan_quote.gst if plan_quote else 0.0,
+        insurance_amount=0.0,
+        discount_amount=0.0,
+        final_total=plan_quote.total_price if plan_quote else 0.0,
+        currency="INR",
+        status="requested",
+        valid_until=datetime.datetime.utcnow() + datetime.timedelta(days=7),
+        notes=req_in.notes or "Web customer quote request — pending admin vendor cost & margin verification",
+    )
+    db.add(quote)
+    db.commit()
+    db.refresh(quote)
+
+    activity = CRMActivity(
+        tenant_id=tenant_id,
+        lead_id=lead.id,
+        user_id=1,
+        activity_type="Quote Requested",
+        notes=f"Customer requested Quote #{quote.quote_number} for {quote.destination_country} ({quote.actual_weight} kg). Status: Requested",
+    )
+    db.add(activity)
+    db.commit()
+    return quote
+
+
+def get_quotation_breakdown(tenant_id: int, quote_id: int, db: Session) -> dict:
+    """Retrieve full vendor cost, fuel, tax, GST, margin, and floor compliance breakdown for a quotation."""
+    quote = db.query(CRMQuotation).filter(CRMQuotation.tenant_id == tenant_id, CRMQuotation.id == quote_id).first()
+    if not quote:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    p_req = PricingRequest(
+        destination_country=quote.destination_country,
+        actual_weight=quote.actual_weight,
+        length=quote.length,
+        width=quote.width,
+        height=quote.height,
+        category=quote.category,
+    )
+    pricing_res = calculate_pricing(p_req, db)
+    breakdown_list = build_admin_breakdown(pricing_res, db)
+
+    matched = None
+    if quote.courier_name:
+        for b in breakdown_list:
+            if quote.courier_name.lower() in b.get("courier_name", "").lower():
+                matched = b
+                break
+    if not matched and breakdown_list:
+        matched = breakdown_list[0]
+
+    volumetric = (quote.length * quote.width * quote.height) / 5000.0 if quote.length and quote.width and quote.height else 0.0
+
+    if matched:
+        vendor_base = float(matched.get("vendor_base_cost", quote.base_rate))
+        fuel_val = float(matched.get("fuel_surcharge", quote.fuel_surcharge))
+        gst_val = float(matched.get("gst", quote.gst_amount))
+        surcharges_val = float(matched.get("special_surcharges", 0.0))
+        total_vendor = float(matched.get("total_vendor_cost", vendor_base + fuel_val + gst_val + surcharges_val))
+        margin_pct = float(matched.get("gross_margin_percentage", 22.0))
+        margin_amt = float(matched.get("gross_margin_amount", max(0.0, quote.final_total - total_vendor)))
+        ceo_appr = bool(matched.get("requires_ceo_approval", margin_pct < 3.0))
+        payout = float(matched.get("pickup_executive_payout", 50.0))
+    else:
+        vendor_base = quote.base_rate
+        fuel_val = quote.fuel_surcharge
+        gst_val = quote.gst_amount
+        surcharges_val = 0.0
+        total_vendor = vendor_base + fuel_val + gst_val
+        margin_amt = max(0.0, quote.final_total - total_vendor)
+        margin_pct = (margin_amt / quote.final_total * 100.0) if quote.final_total > 0 else 22.0
+        ceo_appr = margin_pct < 3.0
+        payout = 50.0
+
+    subtotal = quote.final_total + (quote.discount_amount or 0.0)
+
+    return {
+        "quote_id": quote.id,
+        "quote_number": quote.quote_number,
+        "status": quote.status,
+        "destination_country": quote.destination_country,
+        "actual_weight": quote.actual_weight,
+        "volumetric_weight": round(volumetric, 2),
+        "chargeable_weight": quote.chargeable_weight,
+        "courier_name": quote.courier_name or "Standard Courier",
+        "service_name": quote.service_name or "Express",
+        "estimated_days": quote.estimated_days or "3-5 Business Days",
+        "vendor_base_cost": round(vendor_base, 2),
+        "fuel_surcharge": round(fuel_val, 2),
+        "gst_amount": round(gst_val, 2),
+        "special_surcharges": round(surcharges_val, 2),
+        "total_vendor_cost": round(total_vendor, 2),
+        "gross_margin_percentage": round(margin_pct, 2),
+        "gross_margin_amount": round(margin_amt, 2),
+        "requires_ceo_approval": ceo_appr,
+        "margin_floor_status": "MANAGER_APPROVAL_REQUIRED" if ceo_appr else "SAFE",
+        "pickup_executive_payout": round(payout, 2),
+        "subtotal_before_discount": round(subtotal, 2),
+        "discount_amount": round(quote.discount_amount or 0.0, 2),
+        "final_customer_price": round(quote.final_total, 2),
+        "currency": "INR",
+        "reference_rates": fetch_reference_rates(quote.destination_country, quote.chargeable_weight),
+    }
+
+
+def update_quotation_status(tenant_id: int, quote_id: int, status_in: QuotationStatusUpdate, user_id: int, db: Session) -> CRMQuotation:
+    quote = db.query(CRMQuotation).filter(CRMQuotation.tenant_id == tenant_id, CRMQuotation.id == quote_id).first()
+    if not quote:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    old_status = quote.status
+    quote.status = status_in.status
+
+    if status_in.discount_amount is not None:
+        disc = max(0.0, float(status_in.discount_amount))
+        subtotal = quote.final_total + (quote.discount_amount or 0.0)
+        quote.discount_amount = disc
+        quote.final_total = max(0.0, subtotal - disc)
+
+    if status_in.notes:
+        quote.notes = status_in.notes
+
+    quote.updated_at = datetime.datetime.utcnow()
+    db.commit()
+    db.refresh(quote)
+
+    activity = CRMActivity(
+        tenant_id=tenant_id,
+        lead_id=quote.lead_id,
+        customer_id=quote.customer_id,
+        user_id=user_id,
+        activity_type=f"Quote {status_in.status.capitalize()}",
+        notes=f"Quote #{quote.quote_number} updated from '{old_status}' to '{status_in.status}'. Discount: Rs. {quote.discount_amount}, Final Total: Rs. {quote.final_total}",
     )
     db.add(activity)
     db.commit()

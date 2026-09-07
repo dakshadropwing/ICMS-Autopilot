@@ -49,11 +49,13 @@ def test_cash_my_transactions_and_handover(client, make_user, db):
     assert txns[0]["awb_number"] == "AWB-1001"
     assert txns[0]["collector_id"] == driver["user_id"]
 
+    hub_mgr = make_user(role="hub_manager")
     # 2. Driver performs POST /api/cash/handover
     handover_resp = client.post(
         "/api/cash/handover",
         json={
             "transaction_ids": [txn.id],
+            "hub_manager_id": hub_mgr["user_id"],
             "hub_manager_name": "Hub Admin Rajesh",
             "note": "Shift end handover",
         },

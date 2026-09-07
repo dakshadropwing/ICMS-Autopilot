@@ -7,14 +7,17 @@ import json
 # Values that ship in version control and must never reach production.
 _INSECURE_DEFAULTS = {
     "JWT_SECRET": "icms-secret-key-change-in-production-2024",
+    "INTERNAL_SERVICE_SECRET": "change-me-internal-secret-shared-with-superadmin-backend",
 }
 
 
 _DEFAULT_TRUSTED_ORIGINS: List[str] = [
     "http://localhost:3000",
     "http://localhost:3001",
+    "http://localhost:3002",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
+    "http://127.0.0.1:3002",
     "https://uniex.santhoshv.xyz",
     "http://uniex.santhoshv.xyz",
     "https://admin.santhoshv.xyz",
@@ -56,6 +59,10 @@ class Settings(BaseSettings):
     DEFAULT_TENANT_ID: int = 1
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
+    # Key for encrypting MFA TOTP secrets at rest (app/core/crypto.py). If unset,
+    # a key is derived from JWT_SECRET -- set this explicitly in production so
+    # rotating JWT_SECRET doesn't also silently re-key (and lock out) MFA secrets.
+    MFA_ENCRYPTION_KEY: Optional[str] = None
     # Reduced from 30 days → 8 hours for tighter session security.
     # Staff / ops sessions should not persist for a month.
     JWT_EXPIRE_MINUTES: int = 480
@@ -64,6 +71,15 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_DAYS: int = 30
 
     FRONTEND_URL: str = "http://localhost:3000"
+
+    # --- Internal service-to-service auth (superadmin-backend <-> this monolith) ---
+    # Shared secret checked on every /internal/* route. Must match the same-named
+    # var in superadmin-backend/.env exactly, or every internal call gets a 403.
+    # These routes are never mounted behind CORS/public docs — they exist purely
+    # for the separate superadmin-backend service to reach User/KYCDocument data
+    # that still lives in this database after the tenant/plan/billing tables moved
+    # out to their own service and database.
+    INTERNAL_SERVICE_SECRET: str = "change-me-internal-secret-shared-with-superadmin-backend"
 
     # --- CORS ---
     # Tightened: explicit trusted-origin allowlist. Add your production domain via .env:
@@ -110,6 +126,8 @@ class Settings(BaseSettings):
             "http://127.0.0.1:3000",
             "http://localhost:3001",
             "http://127.0.0.1:3001",
+            "http://localhost:3002",
+            "http://127.0.0.1:3002",
         ]
         if not self.is_production:
             raw_origins.extend(dev_origins)
@@ -224,10 +242,11 @@ class Settings(BaseSettings):
 
     # Expose /docs and /redoc. Off in production by default.
     ENABLE_DOCS: bool = True
+    ALLOW_DEV_OTP: bool = False
 
     # --- Account lockout after repeated failed logins ---
-    MAX_LOGIN_ATTEMPTS: int = 5
-    LOCKOUT_MINUTES: int = 15
+    MAX_LOGIN_ATTEMPTS: int = 8
+    LOCKOUT_MINUTES: int = 5
 
     # --- Password policy ---
     MIN_PASSWORD_LENGTH: int = 8
@@ -269,7 +288,7 @@ class Settings(BaseSettings):
         return self
 
     class Config:
-        env_file = ".env"
+        env_file = (".env", "backend/.env")
         extra = "ignore"
 
 

@@ -13,6 +13,7 @@ class BoxDim(BaseModel):
 class PricingRequest(BaseModel):
     destination_country: str
     destination_postal_code: Optional[str] = None
+    customer_id: Optional[int] = None
 
     # Multi-box. `boxes` is preferred; the flat single-box fields below are
     # kept so existing callers keep working and are folded into a single box

@@ -70,10 +70,8 @@ POSTAL_FORMAT_RULES: Dict[str, dict] = {
         "example": "018956",
     },
     "united arab emirates": {
-        # UAE has no conventional postal code; PO Box is the normal addressing unit.
-        # Accept the 00000 placeholder, a 5-digit code, a "PO BOX <n>" entry, or N/A.
-        "pattern": r"^(00000|\d{5}|PO\s*BOX\s*\d+|N\/A|NA)$",
-        "example": "00000 or PO BOX 12345",
+        "pattern": r"^(00000|\d{5}|N\/A|NA)?$",
+        "example": "00000 or Emirate PO Box",
     },
     "saudi arabia": {
         "pattern": r"^\d{5}(-\d{4})?$",

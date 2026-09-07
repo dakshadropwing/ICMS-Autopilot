@@ -38,10 +38,12 @@ from slowapi.errors import RateLimitExceeded
 
 from app.database import engine, Base
 from app.api.router import api_router
+from app.api import internal as internal_router_module
 from app.core.config import settings
 from app.middleware import (
     SecurityHeadersMiddleware,
     AuditLogMiddleware,
+    MaintenanceMiddleware,
     limiter,
     rate_limit_handler,
 )
@@ -115,14 +117,31 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
         headers=headers,
     )
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    origin = request.headers.get("origin")
+    headers: dict = {}
+    if origin:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+    logging.getLogger("icms").error("Unhandled exception: %s", exc, exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+        headers=headers,
+    )
+
 # ---------------------------------------------------------------------------
 # Middleware  (applied bottom-to-top; outermost = last added)
 # ---------------------------------------------------------------------------
 
-# 1. Structured audit logging — wraps everything, adds X-Request-ID
+# 1. Maintenance Mode — intercepts incoming traffic with 503 during scheduled maintenance
+app.add_middleware(MaintenanceMiddleware)
+
+# 2. Structured audit logging — wraps everything, adds X-Request-ID
 app.add_middleware(AuditLogMiddleware)
 
-# 2. Security response headers
+# 3. Security response headers
 app.add_middleware(SecurityHeadersMiddleware)
 
 # 3. CORS — outermost so all responses (including errors) receive CORS headers
@@ -140,6 +159,11 @@ app.add_middleware(
 # Routes
 # ---------------------------------------------------------------------------
 app.include_router(api_router, prefix="/api")
+
+# Service-to-service only (superadmin-backend calling back for User/KYC data
+# it doesn't own) — deliberately mounted OUTSIDE /api and gated by a shared
+# secret header, not user auth. See app/api/internal.py.
+app.include_router(internal_router_module.router)
 
 # Serve uploaded KYC / compliance documents. Previously there was no upload
 # storage at all and therefore nothing to serve.

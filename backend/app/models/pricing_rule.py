@@ -64,6 +64,12 @@ class PricingConfig(Base):
     # Also unspecified in the requirement docs; 1.5% mirrors the customer app.
     insurance_percentage = Column(Float, default=1.5)
 
+    # --- Pickup executive payout (admin cost line, never shown to customer) --
+    # Payout = max(min_flat, per_kg * chargeable_kg, pct% of customer price).
+    pickup_payout_min_inr = Column(Float, default=50.0)
+    pickup_payout_per_kg_inr = Column(Float, default=10.0)
+    pickup_payout_pct = Column(Float, default=2.0)
+
     # --- Legacy carrier multipliers (retained; see pricing_service) --------
     dhl_multiplier = Column(Float, default=1.0)
     fedex_multiplier = Column(Float, default=1.05)
@@ -84,3 +90,23 @@ class CountryRateOverride(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+
+class CustomerPricingRule(Base):
+    """Customer-specific pricing exceptions (discounts, margin overrides)."""
+    __tablename__ = "customer_pricing_rules"
+
+    id = Column(Integer, primary_key=True, index=True)
+    customer_id = Column(Integer, index=True, nullable=False)
+    
+    # Optional boundaries for the rule
+    partner_code = Column(String(50), nullable=True, index=True)
+    zone = Column(String(30), nullable=True)
+
+    # Overrides
+    margin_override_percentage = Column(Float, nullable=True)
+    discount_percentage = Column(Float, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow,
+                        onupdate=datetime.datetime.utcnow)

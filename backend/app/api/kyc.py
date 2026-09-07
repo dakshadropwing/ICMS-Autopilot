@@ -73,19 +73,22 @@ ALLOWED_KYC_TYPES = {
 }
 
 
+ROLE_REQUIRED_DOCS = {
+    "pickup_executive": {"aadhaar", "pan", "driving_license"},
+    "driver": {"aadhaar", "pan", "driving_license"},
+    "customer": {"aadhaar", "pan"},
+}
+
+
 @router.post("/upload", response_model=KYCOut, status_code=201)
 def upload_kyc(
     doc_type: str = Form(...),
     file: UploadFile = File(...),
+    expires_at: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Upload a KYC document (multipart/form-data).
-
-    This used to take a `file_url` string -- a URL or a base64 blob -- straight
-    into a text column, with no size or type checking and nowhere to serve the
-    file back from. It now streams to the configured storage backend.
-    """
+    """Upload a KYC document (multipart/form-data)."""
     kind = (doc_type or "").strip().lower()
     if kind not in ALLOWED_KYC_TYPES:
         raise HTTPException(
@@ -94,7 +97,25 @@ def upload_kyc(
                 doc_type, ", ".join(sorted(ALLOWED_KYC_TYPES))),
         )
 
+    # Mark prior documents of the same type as superseded (BE6)
+    existing_docs = db.query(KYCDocument).filter(
+        KYCDocument.user_id == current_user.id,
+        KYCDocument.doc_type == kind,
+        KYCDocument.is_superseded.is_(False)
+    ).all()
+    for prev in existing_docs:
+        prev.is_superseded = True
+        if prev.status == "pending":
+            prev.status = "superseded"
+
     stored = get_storage().save(file, "kyc/{0}".format(current_user.id))
+
+    parsed_expires = None
+    if expires_at:
+        try:
+            parsed_expires = datetime.datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+        except Exception:
+            pass
 
     doc = KYCDocument(
         user_id=current_user.id,
@@ -105,6 +126,8 @@ def upload_kyc(
         mime_type=stored.content_type,
         size_bytes=stored.size_bytes,
         checksum=stored.checksum,
+        expires_at=parsed_expires,
+        is_superseded=False,
         status="pending",
     )
     db.add(doc)
@@ -128,9 +151,24 @@ def kyc_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Quick check: whether all submitted docs are approved."""
-    docs = db.query(KYCDocument).filter(KYCDocument.user_id == current_user.id).all()
-    all_approved = bool(docs) and all(d.status == "approved" for d in docs)
+    """Check whether all role-required KYC docs are present, approved, and unexpired (BE5, BE6)."""
+    docs = db.query(KYCDocument).filter(
+        KYCDocument.user_id == current_user.id,
+        KYCDocument.is_superseded.is_(False)
+    ).all()
+
+    required_types = ROLE_REQUIRED_DOCS.get(current_user.role, {"aadhaar"})
+    now = datetime.datetime.utcnow()
+
+    approved_doc_types = set()
+    for d in docs:
+        if d.status == "approved":
+            # Expiry check (BE6)
+            if d.expires_at and d.expires_at < now:
+                continue
+            approved_doc_types.add(d.doc_type.lower())
+
+    all_approved = required_types.issubset(approved_doc_types)
     return KYCStatusOut(all_approved=all_approved, documents=[_format_kyc(d) for d in docs])
 
 
@@ -156,7 +194,7 @@ def list_pending_kyc(
 
 @router.get("/admin/all", response_model=List[KYCOut])
 def list_all_kyc(
-    status: Optional[str] = Query(None),
+    status: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "operations")),
     tenant_id: int = Depends(get_tenant_id),
@@ -167,7 +205,7 @@ def list_all_kyc(
         .join(User, KYCDocument.user_id == User.id)
         .filter(User.tenant_id == tenant_id)
     )
-    if status:
+    if status and isinstance(status, str) and not hasattr(status, 'default'):
         query = query.filter(KYCDocument.status == status)
     docs = query.order_by(KYCDocument.created_at.desc()).all()
     return [_format_kyc(d) for d in docs]

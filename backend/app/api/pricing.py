@@ -3,9 +3,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, require_role
+from app.core.deps import get_db, require_role, get_current_user, get_current_user_optional
 from app.schemas.pricing import PricingRequest, PricingResponse
-from app.services.pricing_service import calculate_pricing
+from app.services.pricing_service import (
+    calculate_pricing,
+    calculate_pricing_for_customer,
+    build_admin_breakdown,
+)
 from app.models.pricing_rule import PricingConfig, CountryRateOverride
 from app.models.user import User
 from app.services import audit_service
@@ -35,11 +39,10 @@ class PricingConfigUpdate(BaseModel):
     food_herbal_flat_inr: Optional[float] = None
     insurance_percentage: Optional[float] = None
 
-    # Legacy carrier multipliers
-    dhl_multiplier: Optional[float] = None
-    fedex_multiplier: Optional[float] = None
-    ups_multiplier: Optional[float] = None
-    aramex_multiplier: Optional[float] = None
+    # Pickup executive payout: max(min flat, per-kg rate, pct of customer price)
+    pickup_payout_min_inr: Optional[float] = None
+    pickup_payout_per_kg_inr: Optional[float] = None
+    pickup_payout_pct: Optional[float] = None
 
 
 class CountryRateCreate(BaseModel):
@@ -51,9 +54,28 @@ class CountryRateCreate(BaseModel):
 
 
 @router.post("/calculate", response_model=PricingResponse)
-def calculate_rate(req: PricingRequest, db: Session = Depends(get_db)):
-    """Protected Price quote. Rates and margin rules come from the database."""
-    return calculate_pricing(req, db)
+def calculate_rate(
+    req: PricingRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Customer-facing quote: final price only — no margin/cost breakdown."""
+    return calculate_pricing_for_customer(req, db)
+
+
+@router.post("/calculate/breakdown")
+def calculate_rate_with_breakdown(
+    req: PricingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
+    """Staff-only quote: full per-courier cost split — vendor cost, fuel, GST,
+    margin, and the pickup-executive payout rule."""
+    response = calculate_pricing(req, db)
+    return {
+        "quote": response,
+        "breakdown": build_admin_breakdown(response, db),
+    }
 
 
 @router.get("/config")
@@ -69,7 +91,7 @@ def get_pricing_config(
         db.commit()
         db.refresh(cfg)
 
-    rates = db.query(CountryRateOverride).filter(CountryRateOverride.is_active == True, CountryRateOverride.tenant_id == current_user.tenant_id).all()
+    rates = db.query(CountryRateOverride).filter(CountryRateOverride.is_active == True).all()
     fields = [
         "gst_percentage", "gst_mode", "fuel_surcharge_percentage",
         "volumetric_divisor", "min_chargeable_weight_kg",
@@ -78,8 +100,7 @@ def get_pricing_config(
         "min_margin_floor_pct",
         "commercial_per_kg_inr", "commercial_cap_inr",
         "food_herbal_flat_inr", "insurance_percentage",
-        "dhl_multiplier", "fedex_multiplier", "ups_multiplier",
-        "aramex_multiplier",
+        "pickup_payout_min_inr", "pickup_payout_per_kg_inr", "pickup_payout_pct",
     ]
     payload = {name: getattr(cfg, name) for name in fields}
     payload["country_overrides"] = rates
@@ -124,9 +145,9 @@ def create_or_update_rate_override(
 ):
     """Admin: add or update custom per-country rate override."""
     c_name = req.country_name.strip()
-    override = db.query(CountryRateOverride).filter(CountryRateOverride.country_name.ilike(c_name), CountryRateOverride.tenant_id == current_user.tenant_id).first()
+    override = db.query(CountryRateOverride).filter(CountryRateOverride.country_name.ilike(c_name)).first()
     if not override:
-        override = CountryRateOverride(country_name=c_name, tenant_id=current_user.tenant_id)
+        override = CountryRateOverride(country_name=c_name)
         db.add(override)
 
     override.per_kg_rate = req.per_kg_rate
@@ -137,3 +158,19 @@ def create_or_update_rate_override(
     db.commit()
     db.refresh(override)
     return override
+
+
+@router.delete("/rate-override/{override_id}")
+def delete_rate_override(
+    override_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
+    override = db.query(CountryRateOverride).filter(CountryRateOverride.id == override_id).first()
+    if not override:
+        raise HTTPException(status_code=404, detail="Rate override not found")
+    db.delete(override)
+    db.commit()
+    return {"message": "Rate override deleted successfully"}
+
+

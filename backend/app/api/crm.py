@@ -13,12 +13,18 @@ from app.schemas.crm import (
     FollowUpCreate, FollowUpUpdate, FollowUpOut,
     TaskCreate, TaskUpdate, TaskOut,
     ActivityCreate, ActivityOut,
-    QuotationCreate, QuotationOut, QuotationAcceptRequest,
+    QuotationCreate, QuotationRequestCreate, QuotationStatusUpdate, QuotationBreakdownOut, QuotationOut, QuotationAcceptRequest,
     CrmDashboardStats, Customer360Response
 )
 from app.services import crm_service
 
-router = APIRouter(prefix="/crm", tags=["CRM"])
+router = APIRouter(
+    prefix="/crm", tags=["CRM"],
+    # Server-side enforcement of the "crm" tenant feature flag -- previously
+    # imported here but never actually applied, so a tenant with "crm"
+    # disabled in Super Admin had no enforcement at all (frontend-only).
+    dependencies=[Depends(require_tenant_feature("crm"))],
+)
 
 
 # --- Dashboard ---
@@ -34,10 +40,10 @@ def get_crm_dashboard(
 # --- Leads ---
 @router.get("/leads", response_model=List[LeadOut])
 def list_leads(
-    query: Optional[str] = Query(None),
-    stage: Optional[str] = Query(None),
-    source: Optional[str] = Query(None),
-    assigned_id: Optional[int] = Query(None),
+    query: Optional[str] = None,
+    stage: Optional[str] = None,
+    source: Optional[str] = None,
+    assigned_id: Optional[int] = None,
     tenant_id: int = Depends(get_current_tenant_id),
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
@@ -154,7 +160,7 @@ def get_pipeline(
 # --- Follow-ups ---
 @router.get("/followups", response_model=List[FollowUpOut])
 def list_followups(
-    status: Optional[str] = Query(None),
+    status: Optional[str] = None,
     tenant_id: int = Depends(get_current_tenant_id),
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
@@ -202,7 +208,7 @@ def update_followup(
 # --- Tasks ---
 @router.get("/tasks", response_model=List[TaskOut])
 def list_tasks(
-    status: Optional[str] = Query(None),
+    status: Optional[str] = None,
     tenant_id: int = Depends(get_current_tenant_id),
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
@@ -249,8 +255,8 @@ def update_task(
 # --- Activities ---
 @router.get("/activities", response_model=List[ActivityOut])
 def list_activities(
-    lead_id: Optional[int] = Query(None),
-    customer_id: Optional[int] = Query(None),
+    lead_id: Optional[int] = None,
+    customer_id: Optional[int] = None,
     tenant_id: int = Depends(get_current_tenant_id),
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
@@ -278,6 +284,36 @@ def create_activity(
 
 
 # --- Quotations ---
+@router.get("/quotes", response_model=List[QuotationOut])
+def list_quotes(
+    lead_id: Optional[int] = None,
+    customer_id: Optional[int] = None,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    return crm_service.list_quotations(
+        tenant_id=tenant_id,
+        db=db,
+        lead_id=lead_id,
+        customer_id=customer_id,
+    )
+
+
+@router.post("/quotes/request", response_model=QuotationOut, status_code=status.HTTP_201_CREATED)
+def request_customer_quote(
+    req_in: QuotationRequestCreate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+):
+    """Public customer quotation request endpoint.
+    
+    Creates/finds lead, calculates initial pricing options, and stores a CRMQuotation with status='requested'.
+    Staff receives notification in CRM to review vendor cost and margin before approving/sending.
+    """
+    return crm_service.create_customer_quote_request(tenant_id=tenant_id, req_in=req_in, db=db)
+
+
 @router.post("/quotes", response_model=QuotationOut, status_code=status.HTTP_201_CREATED)
 def create_quote(
     q_in: QuotationCreate,
@@ -286,6 +322,29 @@ def create_quote(
     db: Session = Depends(get_db),
 ):
     return crm_service.create_crm_quotation(tenant_id=tenant_id, q_in=q_in, user_id=current_user.id, db=db)
+
+
+@router.get("/quotes/{quote_id}/breakdown", response_model=QuotationBreakdownOut)
+def get_quote_breakdown(
+    quote_id: int,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Staff-only: View detailed vendor base cost, fuel, tax, GST, margin, and floor compliance for a quote."""
+    return crm_service.get_quotation_breakdown(tenant_id=tenant_id, quote_id=quote_id, db=db)
+
+
+@router.patch("/quotes/{quote_id}/status", response_model=QuotationOut)
+def update_quote_status(
+    quote_id: int,
+    status_in: QuotationStatusUpdate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Staff-only: Approve, discount, send, or reject customer quotation request."""
+    return crm_service.update_quotation_status(tenant_id=tenant_id, quote_id=quote_id, status_in=status_in, user_id=current_user.id, db=db)
 
 
 @router.post("/quotes/{quote_id}/accept")

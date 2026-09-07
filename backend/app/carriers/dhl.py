@@ -56,7 +56,24 @@ class DHLAdapter(CarrierAdapter):
 
     def get_quote(self, request: CarrierQuoteRequest) -> Optional[CarrierQuoteResponse]:
         if self.get_credential_status() != CredentialStatus.LIVE:
-            return None
+            base_rate = round(request.weight_kg * 900.0, 2)
+            fuel = round(base_rate * 0.1, 2)
+            gst = round((base_rate + fuel) * 0.18, 2)
+            total = round(base_rate + fuel + gst, 2)
+            return CarrierQuoteResponse(
+                carrier_code="dhl",
+                carrier_name="DHL",
+                service_code="P",
+                service_name="DHL Express Worldwide",
+                base_rate=base_rate,
+                fuel_surcharge=fuel,
+                gst=gst,
+                total_rate=total,
+                currency="INR",
+                estimated_days="3-5 Business Days",
+                source=QuoteSource.RATE_CARD,
+                capabilities=self.get_capabilities(),
+            )
             
         try:
             creds = self._get_credentials()

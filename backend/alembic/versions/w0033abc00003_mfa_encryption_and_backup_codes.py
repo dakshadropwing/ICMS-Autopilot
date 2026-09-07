@@ -1,0 +1,45 @@
+"""widen users.mfa_secret for encrypted storage, add mfa_backup_codes
+
+Revision ID: w0033abc00003
+Revises: v0032abc00002
+Create Date: 2026-09-06 00:00:00.000000
+
+"""
+from alembic import op
+import sqlalchemy as sa
+
+
+revision = 'w0033abc00003'
+down_revision = 'v0032abc00002'
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.execute(
+        """
+        -- Fernet-encrypted TOTP secrets are much longer than the raw base32
+        -- secret the column was sized for; existing plaintext secrets (if
+        -- any) are re-encrypted by a one-off admin action, not this migration.
+        ALTER TABLE users ALTER COLUMN mfa_secret TYPE VARCHAR(255);
+
+        CREATE TABLE IF NOT EXISTS mfa_backup_codes (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            code_hash VARCHAR(64) NOT NULL,
+            used_at TIMESTAMP,
+            created_at TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS ix_mfa_backup_codes_user_id ON mfa_backup_codes(user_id);
+        CREATE INDEX IF NOT EXISTS ix_mfa_backup_codes_code_hash ON mfa_backup_codes(code_hash);
+        """
+    )
+
+
+def downgrade() -> None:
+    op.execute(
+        """
+        DROP TABLE IF EXISTS mfa_backup_codes;
+        ALTER TABLE users ALTER COLUMN mfa_secret TYPE VARCHAR(64);
+        """
+    )

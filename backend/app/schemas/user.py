@@ -12,6 +12,12 @@ class UserOut(BaseModel):
     is_active: bool
     is_verified: bool
     tracking_alerts: Optional[bool] = True
+    hub_id: Optional[int] = None
+    vehicle_type: Optional[str] = None
+    vehicle_number: Optional[str] = None
+    licence_number: Optional[str] = None
+    emergency_contact_name: Optional[str] = None
+    emergency_contact_phone: Optional[str] = None
     created_at: datetime.datetime
 
     model_config = {"from_attributes": True}

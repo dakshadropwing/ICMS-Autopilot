@@ -2,7 +2,7 @@ import datetime
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload, joinedload
 from sqlalchemy import func
 from typing import List, Optional
 
@@ -22,7 +22,19 @@ from app.models.user import User
 from app.models.incentive import StaffIncentive
 from app.models.delivery import NonDeliveryReport
 from app.schemas.shipment import ShipmentAdminOut, ShipmentOut
+from app.models.pricing_rule import CustomerPricingRule
 from app.schemas.user import UserOut, StaffCreate, StaffUpdate, AddressOut
+
+class CustomerPricingRuleCreate(BaseModel):
+    partner_code: Optional[str] = None
+    zone: Optional[str] = None
+    margin_override_percentage: Optional[float] = None
+    discount_percentage: Optional[float] = None
+
+class CustomerPricingRuleUpdate(BaseModel):
+    margin_override_percentage: Optional[float] = None
+    discount_percentage: Optional[float] = None
+
 from app.services import audit_service
 from app.services.shipment_service import validate_status_transition
 
@@ -74,7 +86,12 @@ def list_all_shipments(
             q = q.filter(Shipment.status.in_(expanded))
 
     shipments = (
-        q.order_by(Shipment.created_at.desc())
+        q.options(
+            selectinload(Shipment.tracking_events),
+            joinedload(Shipment.customer),
+            joinedload(Shipment.assigned_rider),
+        )
+        .order_by(Shipment.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
@@ -99,6 +116,11 @@ def list_pending_pickups(
     """Return tenant's shipments with status booked, pending, or confirmed that need pickup assignment."""
     shipments = (
         db.query(Shipment)
+        .options(
+            selectinload(Shipment.tracking_events),
+            joinedload(Shipment.customer),
+            joinedload(Shipment.assigned_rider),
+        )
         .filter(Shipment.tenant_id == tenant_id)
         .filter(Shipment.status.in_(["booked", "pending", "confirmed"]))
         .order_by(Shipment.created_at.desc())
@@ -124,11 +146,14 @@ class AssignPickupBody(object):
 from pydantic import BaseModel as _BaseModel
 
 
+from typing import List, Optional, Union
+
+
 class AssignPickupIn(BaseModel):
     rider_id: Optional[int] = None
     executive_name: Optional[str] = None
     notes: Optional[str] = None
-    pickup_date: Optional[datetime.date] = None
+    pickup_date: Optional[Union[datetime.date, str]] = None
     slot: Optional[str] = None
 
 
@@ -148,6 +173,55 @@ def list_pickup_partners(
             (User.tenant_id == current_user.tenant_id) | (User.tenant_id.is_(None))
         )
     return q.order_by(User.full_name.asc(), User.id.asc()).all()
+
+
+@router.get("/pickup-partners/suggest")
+def suggest_pickup_partner(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*OPS_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Rank active pickup executives by current open-pickup load, lightest
+    first — the same "who's least busy right now" judgment call an ops
+    coordinator makes manually, done automatically. An executive currently
+    assigned zero pending pickups is suggested over one already carrying five,
+    even if both are otherwise identical in the roster."""
+    execs = db.query(User).filter(
+        User.role == "pickup_executive",
+        User.is_active.is_(True),
+    )
+    if tenant_id is not None:
+        execs = execs.filter((User.tenant_id == tenant_id) | (User.tenant_id.is_(None)))
+    execs = execs.order_by(User.full_name.asc(), User.id.asc()).all()
+
+    if not execs:
+        return {"suggested": None, "ranked": []}
+
+    open_statuses = ["pickup_assigned", "assigned", "driver_assigned"]
+    load_counts = dict(
+        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+        .filter(
+            Shipment.tenant_id == tenant_id,
+            Shipment.assigned_rider_id.in_([e.id for e in execs]),
+            Shipment.status.in_(open_statuses),
+        )
+        .group_by(Shipment.assigned_rider_id)
+        .all()
+    )
+
+    ranked = sorted(
+        (
+            {
+                "id": e.id,
+                "full_name": e.full_name,
+                "email": e.email,
+                "open_pickups": load_counts.get(e.id, 0),
+            }
+            for e in execs
+        ),
+        key=lambda r: (r["open_pickups"], r["full_name"] or ""),
+    )
+    return {"suggested": ranked[0], "ranked": ranked}
 
 
 @router.patch("/shipments/{shipment_id}/assign-pickup", response_model=ShipmentAdminOut)
@@ -182,7 +256,10 @@ def assign_pickup(
 
     shipment.status = "pickup_assigned"
     if body.pickup_date:
-        shipment.pickup_date = body.pickup_date.strftime("%Y-%m-%d")
+        if isinstance(body.pickup_date, datetime.date):
+            shipment.pickup_date = body.pickup_date.strftime("%Y-%m-%d")
+        elif isinstance(body.pickup_date, str) and body.pickup_date.strip():
+            shipment.pickup_date = body.pickup_date.strip()
     if body.slot:
         shipment.pickup_slot = body.slot
 
@@ -455,6 +532,98 @@ def update_user(
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.get("/users/{user_id}/pricing-rules")
+def list_customer_pricing_rules(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    # Verify the user exists and belongs to the tenant
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    rules = db.query(CustomerPricingRule).filter(CustomerPricingRule.customer_id == user_id).all()
+    return rules
+
+
+@router.post("/users/{user_id}/pricing-rules")
+def create_customer_pricing_rule(
+    user_id: int,
+    req: CustomerPricingRuleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    rule = CustomerPricingRule(
+        customer_id=user_id,
+        partner_code=req.partner_code.upper() if req.partner_code else None,
+        zone=req.zone,
+        margin_override_percentage=req.margin_override_percentage,
+        discount_percentage=req.discount_percentage,
+    )
+    db.add(rule)
+    db.commit()
+    db.refresh(rule)
+    return rule
+
+
+@router.patch("/users/{user_id}/pricing-rules/{rule_id}")
+def update_customer_pricing_rule(
+    user_id: int,
+    rule_id: int,
+    req: CustomerPricingRuleUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    rule = db.query(CustomerPricingRule).filter(
+        CustomerPricingRule.id == rule_id,
+        CustomerPricingRule.customer_id == user_id
+    ).first()
+    if not rule:
+        raise HTTPException(404, "Rule not found")
+        
+    changes = req.model_dump(exclude_unset=True)
+    for field, val in changes.items():
+        setattr(rule, field, val)
+    db.commit()
+    db.refresh(rule)
+    return rule
+
+
+@router.delete("/users/{user_id}/pricing-rules/{rule_id}")
+def delete_customer_pricing_rule(
+    user_id: int,
+    rule_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    rule = db.query(CustomerPricingRule).filter(
+        CustomerPricingRule.id == rule_id,
+        CustomerPricingRule.customer_id == user_id
+    ).first()
+    if not rule:
+        raise HTTPException(404, "Rule not found")
+    db.delete(rule)
+    db.commit()
+    return {"deleted": True}
 
 
 @router.get("/addresses", response_model=List[AddressOut])

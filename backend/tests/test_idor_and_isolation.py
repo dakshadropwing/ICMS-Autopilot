@@ -35,6 +35,17 @@ def setup_idor_data(db: Session):
         tenant_b = Tenant(company_name='ABC Global', slug='abc-global')
         db.add(tenant_b)
 
+    db.flush()
+
+    from app.models.tenant import TenantDomain
+    td_a = db.query(TenantDomain).filter(TenantDomain.domain == 'uniex.santhoshv.xyz').first()
+    if not td_a:
+        db.add(TenantDomain(tenant_id=tenant_a.id, domain='uniex.santhoshv.xyz', is_primary=True))
+
+    td_b = db.query(TenantDomain).filter(TenantDomain.domain == 'abc.com').first()
+    if not td_b:
+        db.add(TenantDomain(tenant_id=tenant_b.id, domain='abc.com', is_primary=True))
+
     user_a = db.query(User).filter(User.email == 'admin@uniex.com').first()
     if not user_a:
         user_a = User(email='admin@uniex.com', hashed_password=get_password_hash('password123'), tenant_id=tenant_a.id, full_name='Admin A', role='admin', is_active=True)
@@ -137,7 +148,7 @@ def test_tenant_resolution_mismatched_jwt(setup_idor_data, auth_headers_b):
     # User B (from abc.com) tries to hit uniex.santhoshv.xyz
     headers = auth_headers_b.copy()
     headers["Host"] = "uniex.santhoshv.xyz"
-    r = client.get("/api/auth/me", headers=headers)
+    r = client.get("/api/users/me", headers=headers)
     # The user should either be rejected due to tenant mismatch, or the server derives tenant exclusively from the JWT.
     # If the server trusts the JWT, it resolves to Tenant B, which is safe, but we must verify it doesn't give them Tenant A context.
     assert r.status_code in [200, 403]
