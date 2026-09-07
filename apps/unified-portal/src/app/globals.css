@@ -501,11 +501,20 @@ button.card:hover,
 }
 
 /* Accent gradient text — used on hero headline emphasis words */
+/* Headline emphasis word, used on track / countries / contact / pricing /
+   faq / login / service. Was a mint gradient (#6EE7B7 -> #34D399) clipped to
+   the text, which read as turquoise rather than brand green and left these
+   pages inconsistent with the home hero.
+
+   Now the same solid gold as the home hero, so every page emphasises with one
+   colour. Solid rather than clipped for the reason already recorded on the
+   home headline: background-clip:text plus a transparent text fill makes the
+   words vanish entirely under forced-colours and high-contrast modes, because
+   the painted background is dropped and there is no fill left behind it.
+   Colour alone survives both.
+   The class name is kept so the seven call sites need no churn. */
 .gradient-text-accent {
-  background: linear-gradient(90deg, #6EE7B7, #34D399);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--accent-gold);
 }
 
 /* Eyebrow label — small uppercase category label above section headings */
