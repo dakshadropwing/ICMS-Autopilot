@@ -440,6 +440,38 @@ def mark_hub_inward(
         timestamp=datetime.datetime.utcnow(),
     ))
     db.commit()
+
+    # Audit log
+    try:
+        from app.services import audit_service
+        audit_service.record(
+            db,
+            action="HUB_INWARD_RECEIVED",
+            actor=current_user,
+            entity_type="shipment",
+            entity_id=shipment.id,
+            new_value={"status": "received_hub", "hub_notes": req.hub_notes},
+            commit=True,
+        )
+    except Exception:
+        pass
+
+    # Customer notification
+    try:
+        from app.models.notification import Notification
+        if shipment.customer_id:
+            db.add(Notification(
+                user_id=shipment.customer_id,
+                tenant_id=shipment.tenant_id,
+                title="Shipment Received at Operations Hub",
+                message=f"Your shipment {shipment.booking_number} has arrived safely at the operations hub for processing.",
+                type="shipment_update",
+                reference_id=shipment.booking_number,
+            ))
+            db.commit()
+    except Exception:
+        pass
+
     return {"success": True, "shipment_id": shipment.id, "status": "received_hub"}
 
 

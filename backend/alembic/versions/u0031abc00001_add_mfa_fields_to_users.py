@@ -18,9 +18,12 @@ depends_on = None
 def upgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "sqlite":
-        with op.batch_alter_table("users") as batch_op:
-            batch_op.add_column(sa.Column("mfa_secret", sa.String(length=64), nullable=True))
-            batch_op.add_column(sa.Column("mfa_enabled", sa.Boolean(), nullable=False, server_default=sa.false()))
+        inspector = sa.inspect(bind)
+        cols = [c["name"] for c in inspector.get_columns("users")]
+        if "mfa_secret" not in cols:
+            op.execute("ALTER TABLE users ADD COLUMN mfa_secret VARCHAR(64)")
+        if "mfa_enabled" not in cols:
+            op.execute("ALTER TABLE users ADD COLUMN mfa_enabled BOOLEAN NOT NULL DEFAULT 0")
     else:
         op.execute(
             """

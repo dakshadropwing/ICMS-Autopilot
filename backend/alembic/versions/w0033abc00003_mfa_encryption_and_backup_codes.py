@@ -18,18 +18,21 @@ depends_on = None
 def upgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "sqlite":
-        with op.batch_alter_table("users") as batch_op:
-            batch_op.alter_column("mfa_secret", type_=sa.String(length=255))
-        op.create_table(
-            "mfa_backup_codes",
-            sa.Column("id", sa.Integer(), primary_key=True),
-            sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
-            sa.Column("code_hash", sa.String(length=64), nullable=False),
-            sa.Column("used_at", sa.DateTime(), nullable=True),
-            sa.Column("created_at", sa.DateTime(), nullable=True),
-        )
-        op.create_index("ix_mfa_backup_codes_user_id", "mfa_backup_codes", ["user_id"])
-        op.create_index("ix_mfa_backup_codes_code_hash", "mfa_backup_codes", ["code_hash"])
+        # SQLite has dynamic typing; VARCHAR(64) and VARCHAR(255) are identical TEXT.
+        # Avoid batch_alter_table on users to prevent SQLite circular dependency error.
+        inspector = sa.inspect(bind)
+        tables = inspector.get_table_names()
+        if "mfa_backup_codes" not in tables:
+            op.create_table(
+                "mfa_backup_codes",
+                sa.Column("id", sa.Integer(), primary_key=True),
+                sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
+                sa.Column("code_hash", sa.String(length=64), nullable=False),
+                sa.Column("used_at", sa.DateTime(), nullable=True),
+                sa.Column("created_at", sa.DateTime(), nullable=True),
+            )
+            op.create_index("ix_mfa_backup_codes_user_id", "mfa_backup_codes", ["user_id"])
+            op.create_index("ix_mfa_backup_codes_code_hash", "mfa_backup_codes", ["code_hash"])
     else:
         op.execute(
             """

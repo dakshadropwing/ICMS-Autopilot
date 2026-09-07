@@ -202,6 +202,13 @@ def pay_with_wallet(
     db.commit()
     db.refresh(shipment)
 
+    if shipment.payment_status == "paid":
+        try:
+            from app.services.release_service import evaluate_release_gate
+            evaluate_release_gate(db, shipment)
+        except Exception as gate_err:
+            pass
+
     audit_service.record(
         db,
         action="WALLET_CHECKOUT_PAYMENT",

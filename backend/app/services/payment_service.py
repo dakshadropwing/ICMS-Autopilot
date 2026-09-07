@@ -304,6 +304,11 @@ def verify_and_capture(
         shipment.payment_id = razorpay_payment_id or "mock_payment"
         db.commit()
         db.refresh(shipment)
+        try:
+            from app.services.release_service import evaluate_release_gate
+            evaluate_release_gate(db, shipment)
+        except Exception as _rg_err:
+            logger.warning("Release gate evaluation failed after mock payment: %s", _rg_err)
         return shipment
 
     # Verify signature: HMAC-SHA256(order_id|payment_id, secret)
@@ -333,4 +338,9 @@ def verify_and_capture(
     shipment.payment_id = razorpay_payment_id
     db.commit()
     db.refresh(shipment)
+    try:
+        from app.services.release_service import evaluate_release_gate
+        evaluate_release_gate(db, shipment)
+    except Exception as _rg_err:
+        logger.warning("Release gate evaluation failed after live payment: %s", _rg_err)
     return shipment
