@@ -656,3 +656,135 @@ button.card:hover,
 
   body::after { opacity: 0.08; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Section background effects
+   ───────────────────────────────────────────────────────────────────────────
+   Decorative depth for section grounds, applied through pseudo-elements so a
+   call site needs one class rather than a pair of absolutely-positioned
+   wrapper divs.
+
+   Three rules hold throughout:
+
+   1. Radial gradients, not blurred elements. The heroes here used
+      `blur-[100px]` on large divs; a blur that size forces the compositor to
+      render the element offscreen and convolve it on every paint, which is
+      the most expensive way to buy a soft wash. A radial-gradient is painted
+      directly and costs effectively nothing.
+   2. Alpha stays low (0.03–0.08). These sit behind body copy, so anything
+      stronger starts eating text contrast — the point is depth, not tint.
+   3. Decorative and inert: pointer-events:none so they never swallow a click,
+      and pseudo-elements are invisible to assistive tech by construction.
+
+   `isolation: isolate` on the container keeps the z-index:-1 layer from
+   escaping behind the page background (where it would simply disappear).
+   ═════════════════════════════════════════════════════════════════════════ */
+
+.fx {
+  position: relative;
+  isolation: isolate;
+}
+.fx::before,
+.fx::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Soft brand mesh — two off-centre washes. The default for light sections. */
+.fx-mesh::before {
+  background:
+    radial-gradient(62% 55% at 10% 6%,  rgb(44 110 53 / 0.075), transparent 62%),
+    radial-gradient(52% 50% at 90% 94%, rgb(26 74 34 / 0.06),  transparent 60%);
+}
+
+/* Same idea, mirrored, so consecutive sections do not repeat the same shape. */
+.fx-mesh-alt::before {
+  background:
+    radial-gradient(58% 52% at 88% 10%, rgb(44 110 53 / 0.07),  transparent 60%),
+    radial-gradient(50% 48% at 8%  90%, rgb(26 74 34 / 0.055), transparent 58%);
+}
+
+/* Faint dot grid — reads as engineered/technical. Masked so it fades out
+   toward the edges instead of stopping on a hard line. */
+.fx-dots::before {
+  background-image: radial-gradient(rgb(44 110 53 / 0.13) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(75% 65% at 50% 40%, #000 35%, transparent 78%);
+          mask-image: radial-gradient(75% 65% at 50% 40%, #000 35%, transparent 78%);
+}
+
+/* Diagonal hairline weave, for a band that needs texture without dots. */
+.fx-weave::before {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(44 110 53 / 0.045) 0 1px,
+    transparent 1px 11px
+  );
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
+          mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
+}
+
+/* Grain. Inline data URI on purpose: the heroes were pulling this texture
+   from grainy-gradients.vercel.app, so every page load made a third-party
+   request for decoration and inherited that host's uptime and privacy
+   surface. Same look, no network. */
+.fx-grain::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.035;
+  mix-blend-mode: multiply;
+}
+
+/* Glow anchored to an edge, to carry the eye between stacked sections. */
+.fx-glow-top::after {
+  background: radial-gradient(70% 40% at 50% 0%, rgb(44 110 53 / 0.09), transparent 70%);
+}
+.fx-glow-bottom::after {
+  background: radial-gradient(70% 40% at 50% 100%, rgb(44 110 53 / 0.09), transparent 70%);
+}
+
+/* Gold wash — reserved for the hero, matching --accent-gold on the headline.
+   Kept fainter than the green washes because warm tones advance visually and
+   read stronger at equal alpha. */
+.fx-gold::after {
+  background: radial-gradient(55% 45% at 78% 12%, rgb(240 199 94 / 0.10), transparent 66%);
+}
+
+/* Dark-section variants. On --ink-deep grounds a dark wash is invisible, so
+   these lift with white instead of tinting with green. */
+.fx-dark-mesh::before {
+  background:
+    radial-gradient(60% 55% at 12% 8%,  rgb(110 231 183 / 0.10), transparent 62%),
+    radial-gradient(55% 50% at 88% 90%, rgb(255 255 255 / 0.045), transparent 60%);
+}
+.fx-dark-dots::before {
+  background-image: radial-gradient(rgb(255 255 255 / 0.10) 1px, transparent 1px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 35%, #000 30%, transparent 76%);
+          mask-image: radial-gradient(70% 60% at 50% 35%, #000 30%, transparent 76%);
+}
+
+/* Soft section boundary. Replaces a hard 1px border with a hairline that
+   fades at both ends, so stacked bands separate without ruling lines. */
+.fx-edge-top { border-top: 0 !important; }
+.fx-edge-top::after {
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brand-tint-border), transparent);
+}
+
+/* Drifting mesh, for the hero only — one animated element per page at most.
+   Transform-only so it stays on the compositor, and disabled outright for
+   anyone who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .fx-drift::before {
+    animation: fx-drift 26s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+}
+@keyframes fx-drift {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1.04); }
+  to   { transform: translate3d(1.5%,  1%, 0) scale(1.10); }
+}

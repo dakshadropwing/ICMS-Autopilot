@@ -106,7 +106,7 @@ export default function ServicesPage() {
     <div className="min-h-screen font-sans selection:bg-brand selection:text-white">
 
       {/* ── HERO ─────────────────────────────────────────────────────── */}
-      <section className="relative bg-[#0A1D0D] text-white overflow-hidden py-14 lg:py-20">
+      <section className="relative bg-[#0A1D0D] text-white overflow-hidden py-14 lg:py-20 fx fx-dark-mesh fx-grain fx-drift">
         <div className="absolute inset-0 z-0">
           <Image
             src="/images/express_air_cargo.jpg"
@@ -194,7 +194,7 @@ export default function ServicesPage() {
       </div>
 
       {/* ── SERVICE SECTIONS ─────────────────────────────────────────── */}
-      <div className="bg-[#F4F9F5]">
+      <div className="bg-[var(--bg-alt)]">
         {SERVICES.map((srv, idx) => (
           <section
             key={srv.id}
@@ -283,7 +283,7 @@ export default function ServicesPage() {
       </div>
 
       {/* ── HOW IT WORKS ─────────────────────────────────────────────── */}
-      <section className="py-12 lg:py-16 bg-white border-b border-gray-100">
+      <section className="py-12 lg:py-16 bg-white border-b border-gray-100 fx fx-dots">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -313,7 +313,7 @@ export default function ServicesPage() {
               <motion.div
                 key={st.step}
                 variants={staggerItem}
-                className="relative bg-[#F4F9F5] rounded-2xl p-7 border border-gray-100 hover:border-brand/30 hover:shadow-lg transition-all group"
+                className="relative bg-[var(--bg-alt)] rounded-2xl p-7 border border-gray-100 hover:border-brand/30 hover:shadow-lg transition-all group"
               >
                 {/* connector line */}
                 {i < STEPS.length - 1 && (
@@ -333,7 +333,7 @@ export default function ServicesPage() {
       </section>
 
       {/* ── CTA BANNER ───────────────────────────────────────────────── */}
-      <section className="bg-[#0A1D0D] py-14">
+      <section className="bg-[#0A1D0D] py-14 fx fx-dark-dots">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
             <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3 tracking-tight">

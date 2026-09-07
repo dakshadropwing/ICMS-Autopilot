@@ -47,7 +47,7 @@ export default function AboutPage() {
     <div className="min-h-screen font-sans selection:bg-brand selection:text-white">
 
       {/* ── HERO ──────────────────────────────────────────────────── */}
-      <section className="relative bg-[#0A1D0D] text-white overflow-hidden py-14 lg:py-20">
+      <section className="relative bg-[#0A1D0D] text-white overflow-hidden py-14 lg:py-20 fx fx-dark-mesh fx-grain fx-drift">
         <div className="absolute inset-0 z-0">
           <Image
             src="/images/about_logistics_hub.jpg"
@@ -128,7 +128,7 @@ export default function AboutPage() {
       </section>
 
       {/* ── STATS ──────────────────────────────────────────────────── */}
-      <section className="bg-white border-b border-gray-100 py-12">
+      <section className="bg-white border-b border-gray-100 py-12 fx fx-dots">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <motion.div
             className="grid grid-cols-2 md:grid-cols-4 gap-4"
@@ -153,7 +153,7 @@ export default function AboutPage() {
       </section>
 
       {/* ── CORE VALUES ────────────────────────────────────────────── */}
-      <section className="bg-[#F4F9F5] border-b border-gray-100 py-14">
+      <section className="bg-[var(--bg-alt)] border-b border-gray-100 py-14 fx fx-mesh fx-edge-top">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -199,7 +199,7 @@ export default function AboutPage() {
       </section>
 
       {/* ── MILESTONES ─────────────────────────────────────────────── */}
-      <section className="bg-white border-b border-gray-100 py-14">
+      <section className="bg-white border-b border-gray-100 py-14 fx fx-weave">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
 
           <motion.div
@@ -256,7 +256,7 @@ export default function AboutPage() {
       </section>
 
       {/* ── TEAM ───────────────────────────────────────────────────── */}
-      <section className="bg-[#F4F9F5] border-b border-gray-100 py-14">
+      <section className="bg-[var(--bg-alt)] border-b border-gray-100 py-14 fx fx-mesh-alt fx-edge-top">
         <div className="max-w-5xl mx-auto px-4 sm:px-6">
 
           <motion.div
@@ -300,7 +300,7 @@ export default function AboutPage() {
       </section>
 
       {/* ── CTA ────────────────────────────────────────────────────── */}
-      <section className="bg-[#0A1D0D] py-14">
+      <section className="bg-[#0A1D0D] py-14 fx fx-dark-dots">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE}>
             <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3 tracking-tight">

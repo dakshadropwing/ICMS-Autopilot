@@ -55,7 +55,7 @@ export default function ServicesPage() {
   return (
     <div className="min-h-screen bg-white font-sans">
       {/* Hero */}
-      <section className="bg-gradient-to-b from-[var(--ink-deep)] via-[#163D1C] to-[#1D4F24] text-white section-hero px-4">
+      <section className="bg-gradient-to-b from-[var(--ink-deep)] via-[#163D1C] to-[#1D4F24] text-white section-hero px-4 fx fx-dark-mesh fx-grain">
         <motion.div
           className="max-w-4xl mx-auto text-center"
           variants={staggerContainer}
@@ -85,7 +85,7 @@ export default function ServicesPage() {
       </section>
 
       {/* Services Grid */}
-      <section className="max-w-6xl mx-auto px-4 section">
+      <section className="max-w-6xl mx-auto px-4 section fx fx-mesh">
         <motion.div
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
           variants={staggerContainer}

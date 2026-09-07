@@ -468,6 +468,22 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/85 to-[#061408]/95" />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0A1D0D]/60 to-[#0A1D0D]" />
+          {/* Warm wash behind the calculator panel, tying the hero to the gold
+              headline. Sits above the photo and its scrims but below content,
+              so it cannot be applied through .fx (whose layer is z-index:-1,
+              i.e. behind the photo). Decorative and inert. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(50% 42% at 76% 16%, rgb(240 199 94 / 0.13), transparent 68%),' +
+                'radial-gradient(55% 50% at 14% 88%, rgb(44 110 53 / 0.16), transparent 66%)',
+            }}
+          />
+          {/* Grain, from the inline data URI in globals.css — no third-party
+              request for a texture. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 fx fx-grain" />
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
@@ -1050,7 +1066,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       )}
 
       {/* ── INTERACTIVE LOGISTICS OPERATIONS CAROUSEL SECTION ──────────── */}
-      <section className="section section-alt border-y">
+      <section className="section section-alt fx fx-mesh fx-edge-top">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -1159,7 +1175,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── LOGISTICS SERVICES GRID WITH REAL UN SPLASH IMAGERY ──────────── */}
-      <section className="section">
+      <section className="section fx fx-dots">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -1245,7 +1261,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── COUNTRY HUBS & CUSTOMS GUIDE SECTION ───────────────────── */}
-      <section className="section section-alt border-y">
+      <section className="section section-alt fx fx-mesh-alt fx-edge-top">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
           <motion.div
@@ -1354,7 +1370,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── CUSTOMER REVIEWS ────────────────────────────────────────── */}
-      <section className="section">
+      <section className="section fx fx-weave">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
 
           <div className="text-center mb-8">
@@ -1391,7 +1407,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── FAQ ACCORDION ───────────────────────────────────────────── */}
-      <section className="section section-alt border-t">
+      <section className="section section-alt fx fx-mesh fx-glow-top fx-edge-top">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
 
           <div className="text-center mb-8">
