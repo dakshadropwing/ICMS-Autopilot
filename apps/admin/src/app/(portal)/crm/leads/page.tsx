@@ -7,8 +7,8 @@ export default function Page() {
   const router = useRouter();
   return (
     <LeadsSection
-      onOpenCreateQuote={() => router.push('/crm/quotes?action=new')}
-      onOpenCreateFollowup={() => router.push('/crm/followups?action=new')}
+      onOpenCreateQuote={(lead) => router.push(lead ? `/crm/quotes?action=new&leadId=${lead.id}` : '/crm/quotes?action=new')}
+      onOpenCreateFollowup={(lead) => router.push(lead ? `/crm/followups?action=new&leadId=${lead.id}` : '/crm/followups?action=new')}
     />
   );
 }

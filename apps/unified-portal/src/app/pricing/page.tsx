@@ -1,19 +1,31 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Check, Calculator, Clock, ShieldCheck, Truck, Package, Globe, ChevronDown, Loader2, AlertCircle, Sparkles, BadgeCheck, Zap, Link2, History, Info, X, Send, CheckCircle2 } from 'lucide-react';
+import { 
+  ArrowRight, Check, Calculator, Clock, ShieldCheck, Truck, Package, Globe, 
+  ChevronDown, ChevronUp, Loader2, AlertCircle, Sparkles, BadgeCheck, Zap, 
+  Link2, History, Info, X, Send, CheckCircle2, MapPin, Navigation, Plane, 
+  Share2, ArrowUpDown
+} from 'lucide-react';
 import Footer from '@/components/Footer';
 import CourierLogo from '@/components/CourierLogo';
 import { pricingApi, crmApi, CourierOption } from '@/lib/api';
 import { fadeUp, fastStagger, staggerItem, staggerContainer, VIEW_ONCE } from '@/lib/motion';
 import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
+import { lookupIndianPincode, validatePostalCode } from '@/lib/pincode';
 
 const RECENT_SEARCHES_KEY = 'uniex_recent_rate_searches_v1';
 
-interface RecentSearch { destination_country: string; actual_weight: string; category: string }
+interface RecentSearch {
+  destination_country: string;
+  actual_weight: string;
+  category: string;
+  origin_pincode?: string;
+  origin_city?: string;
+}
 
 function loadRecentSearches(): RecentSearch[] {
   if (typeof window === 'undefined') return [];
@@ -31,30 +43,26 @@ function saveRecentSearch(entry: RecentSearch) {
   return next;
 }
 
-// Couriers quote "3-6 Business Days" style strings — pull out the first
-// number so options can be ranked by speed, not just by price.
 function parseMinDays(estimate: string): number {
-  const match = estimate.match(/\d+/);
-  return match ? parseInt(match[0], 10) : Infinity;
+  const match = (estimate || '').match(/\d+/);
+  return match ? parseInt(match[0], 10) : 999;
 }
 
-// Alphabetical — a shipper scanning for their category shouldn't have to
-// guess where in the row it landed.
-const CATEGORIES = ['clothing', 'documents', 'electronics', 'other', 'parcel'];
+const CATEGORIES = [
+  { id: 'documents', label: 'Documents', desc: 'Passports, legal papers, certificates' },
+  { id: 'clothing', label: 'Apparel & Garments', desc: 'Textiles, fashion items, fabrics' },
+  { id: 'parcel', label: 'General Parcel', desc: 'Books, personal items, household gifts' },
+  { id: 'electronics', label: 'Electronics & Spares', desc: 'Gadgets, circuit boards, components' },
+  { id: 'other', label: 'Commercial Cargo', desc: 'B2B export samples, trade consignments' },
+];
 
-const COURIERS: Record<string, { badge: string }> = {
-  DHL:      { badge: 'bg-red-50 text-red-700 border-red-200' },
-  FedEx:    { badge: 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]' },
-  UPS:      { badge: 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]' },
-  Aramex:   { badge: 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]' },
-  Atlantic: { badge: 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]' },
-};
+const WEIGHT_PRESETS = ['0.5', '1.0', '2.0', '5.0', '10.0', '20.0'];
 
 const WHAT_IS_INCLUDED = [
   { Icon: Truck,   label: 'Free Doorstep Pickup', desc: 'Our executive comes directly to your location at zero extra cost, saving you a trip.' },
   { Icon: Package, label: 'Customs Clearance', desc: 'We expertly manage and guide you through export documentation and paperwork.' },
   { Icon: Globe,   label: 'Live AWB Tracking', desc: "Track your shipment globally at every milestone via the carrier's official network." },
-  { Icon: ShieldCheck,  label: 'GST Invoice Included', desc: 'No hidden taxes. Our quotes have 18% GST and fuel surcharges already factored in.' },
+  { Icon: ShieldCheck, label: 'GST Invoice Included', desc: 'No hidden taxes. Our quotes have 18% GST and fuel surcharges already factored in.' },
 ];
 
 const FAQ = [
@@ -67,15 +75,31 @@ const FAQ = [
 export default function PricingPage() {
   const [form, setForm] = useState({
     destination_country: '',
-    actual_weight: '',
+    actual_weight: '1.0',
     length: '',
     width: '',
     height: '',
     category: 'documents',
   });
+
+  // Origin State with GPS and Pincode Fallback
+  const [originPincode, setOriginPincode] = useState('');
+  const [originCity, setOriginCity] = useState('');
+  const [originMsg, setOriginMsg] = useState('');
+  const [originError, setOriginError] = useState<string | null>(null);
+  const [isDetectingGps, setIsDetectingGps] = useState(false);
+
+  // Destination Postal Code
+  const [destPostal, setDestPostal] = useState('');
+  const [destPostalError, setDestPostalError] = useState<string | null>(null);
+
+  // Comparison & Filter State
   const [results, setResults] = useState<CourierOption[] | null>(null);
+  const [sortFilter, setSortFilter] = useState<'cheapest' | 'fastest' | 'all'>('cheapest');
+  const [expandedDetailsIdx, setExpandedDetailsIdx] = useState<number | null>(null);
+
   const [loading, setLoading] = useState(false);
-  const [error, setError]   = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ destination_country?: string; actual_weight?: string }>({});
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
@@ -100,10 +124,226 @@ export default function PricingPage() {
     notes: '',
   });
 
+  // Load recent searches
+  useEffect(() => {
+    setRecentSearches(loadRecentSearches());
+  }, []);
+
+  // Indian Pincode Auto-Resolution (Manual Entry with verified feedback)
+  useEffect(() => {
+    const clean = originPincode.replace(/\D/g, '');
+    if (clean.length === 6) {
+      lookupIndianPincode(clean).then((res) => {
+        if (res.valid) {
+          setOriginCity(`${res.city}, ${res.state}`);
+          setOriginError(null);
+          setOriginMsg(`Verified: ${res.city}, ${res.state}`);
+        } else {
+          setOriginCity('');
+          setOriginError(res.message || 'Invalid Indian PIN code');
+          setOriginMsg('');
+        }
+      });
+    } else if (clean.length === 0) {
+      setOriginCity('');
+      setOriginMsg('');
+      setOriginError(null);
+    } else if (clean.length > 0 && clean.length < 6) {
+      setOriginCity('');
+      setOriginMsg('');
+      setOriginError(null);
+    }
+  }, [originPincode]);
+
+  // Destination Postal Code Validation
+  useEffect(() => {
+    if (!destPostal.trim() || !form.destination_country.trim()) {
+      setDestPostalError(null);
+      return;
+    }
+    const val = validatePostalCode(destPostal, form.destination_country);
+    if (!val.valid) {
+      setDestPostalError(val.message || 'Check postal code format');
+    } else {
+      setDestPostalError(null);
+    }
+  }, [destPostal, form.destination_country]);
+
+  // GPS Auto-Detection (Optional convenience with 100% manual fallback)
+  const handleDetectGps = () => {
+    if (typeof window === 'undefined' || !navigator.geolocation) {
+      setOriginError('Geolocation not supported by browser. Enter your 6-digit Indian PIN code manually.');
+      return;
+    }
+    setIsDetectingGps(true);
+    setOriginError(null);
+    setOriginMsg('');
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const pcode = (data.postcode || '').replace(/\D/g, '');
+            const city = data.city || data.locality || data.principalSubdivision;
+            if (pcode && /^[1-8]\d{5}$/.test(pcode)) {
+              setOriginPincode(pcode);
+              setOriginCity(city || '');
+              setOriginMsg(`📍 GPS Located: ${city ? city + ' (' + pcode + ')' : pcode}`);
+              setIsDetectingGps(false);
+              return;
+            }
+            if (city) {
+              setOriginCity(city);
+              setOriginMsg(`📍 GPS Located: ${city}. Enter your 6-digit PIN code.`);
+              setIsDetectingGps(false);
+              return;
+            }
+          }
+          setOriginMsg(`📍 GPS Captured (${latitude.toFixed(2)}, ${longitude.toFixed(2)}). Enter your 6-digit PIN code.`);
+        } catch {
+          setOriginMsg('📍 GPS location acquired. Please enter your 6-digit PIN code.');
+        } finally {
+          setIsDetectingGps(false);
+        }
+      },
+      (err) => {
+        setIsDetectingGps(false);
+        if (err.code === 1) {
+          setOriginError('Location access was denied. Enter your 6-digit PIN code manually.');
+        } else {
+          setOriginError('Unable to acquire GPS signal. Enter your PIN code manually.');
+        }
+      },
+      { timeout: 8000, enableHighAccuracy: false }
+    );
+  };
+
+  const set = (k: string, v: string) => {
+    setForm(f => ({ ...f, [k]: v }));
+    if (k === 'destination_country' || k === 'actual_weight') {
+      setFieldErrors(fe => ({ ...fe, [k]: undefined }));
+    }
+  };
+
+  // Volumetric Weight Calculation
+  const volumetricWeight = (() => {
+    const l = parseFloat(form.length), w = parseFloat(form.width), h = parseFloat(form.height);
+    if (!l || !w || !h) return null;
+    return Math.round((l * w * h / 5000) * 100) / 100;
+  })();
+  const actualWeightNum = parseFloat(form.actual_weight) || 0;
+  const previewChargeable = volumetricWeight !== null ? Math.max(volumetricWeight, actualWeightNum) : null;
+
+  // Search execution
+  const runSearch = async (overrides?: Partial<typeof form>) => {
+    const activeForm = overrides ? { ...form, ...overrides } : form;
+    const destCountry = (activeForm.destination_country || '').trim();
+    const weightVal = parseFloat(activeForm.actual_weight);
+    const nextFieldErrors: typeof fieldErrors = {};
+    if (!destCountry) nextFieldErrors.destination_country = 'Please select or type a destination country.';
+    if (isNaN(weightVal) || weightVal <= 0) nextFieldErrors.actual_weight = 'Enter a valid positive weight in kg.';
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      return;
+    }
+    setFieldErrors({});
+    setLoading(true);
+    setError(null);
+    setResults(null);
+
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setTimeout(() => window.scrollBy({ top: 320, behavior: 'smooth' }), 300);
+    }
+
+    try {
+      const payload = {
+        destination_country: destCountry,
+        actual_weight: weightVal,
+        ...(activeForm.length && { length: parseFloat(activeForm.length) }),
+        ...(activeForm.width && { width: parseFloat(activeForm.width) }),
+        ...(activeForm.height && { height: parseFloat(activeForm.height) }),
+        ...(destPostal.trim() && { destination_postal_code: destPostal.trim() }),
+        category: activeForm.category,
+      };
+      const data = await pricingApi.calculate(payload);
+      setResults(data.options);
+      setRecentSearches(saveRecentSearch({
+        destination_country: destCountry,
+        actual_weight: activeForm.actual_weight,
+        category: activeForm.category,
+        origin_pincode: originPincode,
+        origin_city: originCity,
+      }) || []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not fetch courier rates. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const calculate = (e: React.FormEvent) => {
+    e.preventDefault();
+    runSearch();
+  };
+
+  const rerunRecent = (entry: RecentSearch) => {
+    setForm(f => ({
+      ...f,
+      destination_country: entry.destination_country,
+      actual_weight: entry.actual_weight,
+      category: entry.category,
+    }));
+    if (entry.origin_pincode) setOriginPincode(entry.origin_pincode);
+    if (entry.origin_city) setOriginCity(entry.origin_city);
+    runSearch({
+      destination_country: entry.destination_country,
+      actual_weight: entry.actual_weight,
+      category: entry.category,
+    });
+  };
+
+  const copyQuoteLink = (opt: CourierOption, idx: number) => {
+    const pcodeParam = originPincode ? `&pincode=${encodeURIComponent(originPincode)}` : '';
+    const postalParam = destPostal ? `&postal=${encodeURIComponent(destPostal)}` : '';
+    const url = `${window.location.origin}/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}${pcodeParam}${postalParam}`;
+    navigator.clipboard?.writeText(url).then(() => {
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx(null), 2500);
+    });
+  };
+
+  // Processed & Sorted Results (MakeMyTrip Flight Comparison Style)
+  const processedResults = useMemo(() => {
+    if (!results) return [];
+    const list = [...results];
+    if (sortFilter === 'cheapest') {
+      list.sort((a, b) => a.total - b.total);
+    } else if (sortFilter === 'fastest') {
+      list.sort((a, b) => parseMinDays(a.estimated_days) - parseMinDays(b.estimated_days));
+    }
+    return list;
+  }, [results, sortFilter]);
+
+  const cheapestRate = useMemo(() => {
+    if (!results || results.length === 0) return null;
+    return Math.min(...results.map(o => o.total));
+  }, [results]);
+
+  const fastestTransitDays = useMemo(() => {
+    if (!results || results.length === 0) return null;
+    return Math.min(...results.map(o => parseMinDays(o.estimated_days)));
+  }, [results]);
+
   const openCustomQuoteModal = () => {
     setQuoteForm(qf => ({
       ...qf,
       destination_country: form.destination_country || qf.destination_country,
+      origin_pincode: originPincode || qf.origin_pincode,
       actual_weight: form.actual_weight || qf.actual_weight,
       length: form.length || qf.length,
       width: form.width || qf.width,
@@ -146,87 +386,8 @@ export default function PricingPage() {
     }
   };
 
-  useEffect(() => { setRecentSearches(loadRecentSearches()); }, []);
-
-  const set = (k: string, v: string) => {
-    setForm(f => ({ ...f, [k]: v }));
-    if (k === 'destination_country' || k === 'actual_weight') {
-      setFieldErrors(fe => ({ ...fe, [k]: undefined }));
-    }
-  };
-
-  // Live volumetric-weight preview: pure client-side math, no request needed,
-  // so a shipper sees the chargeable-weight impact of dimensions as they type
-  // instead of only finding out after hitting calculate.
-  const volumetricWeight = (() => {
-    const l = parseFloat(form.length), w = parseFloat(form.width), h = parseFloat(form.height);
-    if (!l || !w || !h) return null;
-    return Math.round((l * w * h / 5000) * 100) / 100;
-  })();
-  const actualWeightNum = parseFloat(form.actual_weight) || 0;
-  const previewChargeable = volumetricWeight !== null ? Math.max(volumetricWeight, actualWeightNum) : null;
-
-  const runSearch = async (overrides?: Partial<typeof form>) => {
-    const activeForm = overrides ? { ...form, ...overrides } : form;
-    const destCountry = (activeForm.destination_country || '').trim();
-    const weightVal = parseFloat(activeForm.actual_weight);
-    const nextFieldErrors: typeof fieldErrors = {};
-    if (!destCountry) nextFieldErrors.destination_country = 'Enter a destination country.';
-    if (isNaN(weightVal) || weightVal <= 0) nextFieldErrors.actual_weight = 'Enter a valid positive weight.';
-    if (Object.keys(nextFieldErrors).length > 0) {
-      setFieldErrors(nextFieldErrors);
-      return;
-    }
-    setFieldErrors({});
-    setLoading(true);
-    setError(null);
-    setResults(null);
-
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-       setTimeout(() => window.scrollBy({ top: 300, behavior: 'smooth' }), 300);
-    }
-
-    try {
-      const payload = {
-        destination_country: destCountry,
-        actual_weight: weightVal,
-        ...(activeForm.length  && { length:  parseFloat(activeForm.length)  }),
-        ...(activeForm.width   && { width:   parseFloat(activeForm.width)   }),
-        ...(activeForm.height  && { height:  parseFloat(activeForm.height)  }),
-        category: activeForm.category,
-      };
-      const data = await pricingApi.calculate(payload);
-      setResults(data.options);
-      setRecentSearches(saveRecentSearch({
-        destination_country: destCountry, actual_weight: activeForm.actual_weight, category: activeForm.category,
-      }) || []);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not fetch rates. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const calculate = (e: React.FormEvent) => {
-    e.preventDefault();
-    runSearch();
-  };
-
-  const rerunRecent = (entry: RecentSearch) => {
-    setForm(f => ({ ...f, ...entry }));
-    runSearch(entry);
-  };
-
-  const copyQuoteLink = (opt: CourierOption, idx: number) => {
-    const url = `${window.location.origin}/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}`;
-    navigator.clipboard?.writeText(url).then(() => {
-      setCopiedIdx(idx);
-      setTimeout(() => setCopiedIdx(null), 2000);
-    });
-  };
-
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[#F7F9F7]">
 
       {/* ── HERO ─────────────────────────────────────────────────── */}
       <section className="relative overflow-hidden pt-14 pb-24 sm:pt-20 sm:pb-32">
@@ -241,58 +402,117 @@ export default function PricingPage() {
             priority
           />
         </div>
-        {/* Ambient glow orbs — pure decoration, static (no motion cost) */}
         <div aria-hidden className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden className="absolute top-10 right-0 h-72 w-72 rounded-full bg-[var(--accent-primary)]/20 blur-3xl" />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-white" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#F7F9F7]" />
 
         <div className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6">
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
-            <motion.div variants={staggerItem} className="glass-dark-strong mb-7 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
+            <motion.div variants={staggerItem} className="glass-dark-strong mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5 shadow-sm">
               <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)] animate-pulse" aria-hidden="true" />
-              <span className="text-[11px] font-bold uppercase tracking-widest text-white">Live courier rate engine</span>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-white">Live Courier Fare Engine</span>
             </motion.div>
-            <motion.h1 variants={staggerItem} className="h1-hero mb-6 text-white">
-              Compare &amp; book in <br className="hidden sm:block" />
-              <span className="gradient-text-accent">under 3 minutes.</span>
+            <motion.h1 variants={staggerItem} className="h1-hero mb-4 text-white">
+              Compare &amp; Book Express Air Cargo <br className="hidden sm:block" />
+              <span className="gradient-text-accent">with Full Route Transparency</span>
             </motion.h1>
-            <motion.p variants={staggerItem} className="mx-auto max-w-2xl text-lg font-medium leading-relaxed text-white/85 md:text-xl">
-              Real-time rates from DHL, FedEx, UPS, Aramex and Atlantic — all-inclusive, with free doorstep pickup on every booking.
+            <motion.p variants={staggerItem} className="mx-auto max-w-2xl text-base font-medium leading-relaxed text-white/90 md:text-lg">
+              Live carrier fares from DHL, FedEx, UPS, Aramex and Atlantic. All quotes include free doorstep pickup, export paperwork guidance, and 18% GST.
             </motion.p>
           </motion.div>
         </div>
       </section>
 
-      {/* ── RATE CALCULATOR ──────────────────────────────────────── */}
-      <section id="pricing-calculator" className="relative z-20 -mt-28 px-4 pb-24 sm:-mt-36">
-        <div className="mx-auto max-w-5xl">
+      {/* ── RATE CALCULATOR CONTAINER ────────────────────────────── */}
+      <section id="pricing-calculator" className="relative z-20 -mt-24 px-4 pb-24 sm:-mt-28">
+        <div className="mx-auto max-w-6xl">
           <motion.div
             variants={fadeUp} initial="hidden" animate="show"
-            className="rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.25)] sm:p-10"
+            className="rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.20)] sm:p-8 md:p-10"
           >
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
 
-              {/* Form Side */}
-              <div className="flex flex-col justify-center lg:col-span-5">
-                <div className="mb-8 flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-light">
-                    <Calculator size={24} className="text-brand" strokeWidth={2.5} />
+              {/* ── LEFT FORM: ROUTE & PARCEL DETAILS ─────────────── */}
+              <div className="flex flex-col lg:col-span-5">
+                <div className="mb-6 flex items-center justify-between border-b border-gray-100 pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-light">
+                      <Plane size={22} className="text-brand rotate-45" strokeWidth={2.5} />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-black text-ink">Trip &amp; Parcel Specs</h2>
+                      <p className="text-xs font-semibold text-ink-muted">MakeMyTrip-style air express search</p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-xl font-bold text-ink">Rate Calculator</h2>
-                    <p className="mt-0.5 text-xs font-semibold text-ink-muted">Instant quotes to 220+ countries</p>
-                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-brand uppercase tracking-wider">
+                    <CheckCircle2 size={12} /> 220+ Countries
+                  </span>
                 </div>
 
                 <form onSubmit={calculate} className="space-y-5">
-                  <div>
-                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Destination Country *</label>
+
+                  {/* 1. Origin (From) Card */}
+                  <div className="rounded-2xl border border-gray-100 bg-[#F9FBF9] p-4 transition-all hover:border-brand/30">
+                    <div className="mb-2 flex items-center justify-between">
+                      <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                        <span className="text-sm">🇮🇳</span> FROM (Pickup in India)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleDetectGps}
+                        disabled={isDetectingGps}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-brand hover:text-brand-dark transition-colors disabled:opacity-50"
+                        title="Optional GPS auto-detection (manual entry always supported)"
+                      >
+                        {isDetectingGps ? (
+                          <><Loader2 size={11} className="animate-spin" /> Locating…</>
+                        ) : (
+                          <><Navigation size={11} /> Use My Location</>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="relative">
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={originPincode}
+                        onChange={e => setOriginPincode(e.target.value.replace(/\D/g, ''))}
+                        placeholder="Enter 6-digit Indian PIN Code (e.g. 600032)"
+                        className="w-full rounded-xl border border-hairline bg-white px-3.5 py-2.5 text-sm font-bold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand-light"
+                      />
+                      <MapPin size={16} className="absolute right-3 top-3 text-gray-400" />
+                    </div>
+
+                    {originCity && (
+                      <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                        <Check size={14} className="text-brand shrink-0" />
+                        <span>Pickup Hub: <strong>{originCity}</strong></span>
+                      </div>
+                    )}
+
+                    {originError && (
+                      <p className="mt-1.5 text-xs font-semibold text-amber-700">{originError}</p>
+                    )}
+                    {originMsg && !originError && (
+                      <p className="mt-1.5 text-[11px] font-medium text-ink-muted">{originMsg}</p>
+                    )}
+                    <p className="mt-1 text-[10px] text-ink-muted">
+                      Doorstep pickup is available across all Indian postal circles at ₹0 extra fee.
+                    </p>
+                  </div>
+
+                  {/* 2. Destination (To) Card */}
+                  <div className="rounded-2xl border border-gray-100 bg-[#F9FBF9] p-4 transition-all hover:border-brand/30">
+                    <label className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                      <Globe size={14} className="text-brand" /> TO (Destination Country) *
+                    </label>
                     <input
                       required
                       value={form.destination_country}
                       onChange={e => set('destination_country', e.target.value)}
-                      placeholder="e.g. United States, Germany"
-                      className={`w-full rounded-xl border bg-[#F9FBF9] px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 ${
+                      placeholder="e.g. United States, United Kingdom, Canada..."
+                      className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm font-bold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:outline-none focus:ring-4 ${
                         fieldErrors.destination_country
                           ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
                           : 'border-hairline focus:border-brand focus:ring-brand-light'
@@ -301,13 +521,15 @@ export default function PricingPage() {
                     {fieldErrors.destination_country && (
                       <p className="mt-1.5 text-xs font-semibold text-red-600">{fieldErrors.destination_country}</p>
                     )}
-                    <div className="mt-3 flex flex-wrap gap-2">
+
+                    {/* Quick Country Pills */}
+                    <div className="mt-3 flex flex-wrap gap-1.5">
                       {RECOMMENDED_COUNTRIES.map(country => (
                         <button
                           key={country}
                           type="button"
                           onClick={() => set('destination_country', country)}
-                          className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider shadow-sm transition-all ${
+                          className={`rounded-lg border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-sm transition-all ${
                             form.destination_country === country
                               ? 'border-brand bg-brand text-white'
                               : 'border-gray-200 bg-white text-ink-soft hover:border-brand/50 hover:text-brand'
@@ -317,101 +539,154 @@ export default function PricingPage() {
                         </button>
                       ))}
                     </div>
+
+                    {/* Optional Destination Postal / ZIP Code */}
+                    <div className="mt-3">
+                      <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                        Destination Postal / ZIP Code <span className="font-normal normal-case">(optional for remote surcharge verification)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={destPostal}
+                        onChange={e => setDestPostal(e.target.value)}
+                        placeholder="e.g. 90210, SW1A 1AA, M5V 2T6"
+                        className="w-full rounded-xl border border-hairline bg-white px-3 py-2 text-xs font-semibold text-ink placeholder:text-gray-400 focus:border-brand focus:outline-none"
+                      />
+                      {destPostalError && (
+                        <p className="mt-1 text-[11px] font-medium text-amber-700">{destPostalError}</p>
+                      )}
+                    </div>
                   </div>
 
+                  {/* 3. Weight & Category */}
                   <div>
-                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Weight (kg) *</label>
-                    <input
-                      required
-                      type="number" step="0.1" min="0.1"
-                      value={form.actual_weight}
-                      onChange={e => set('actual_weight', e.target.value)}
-                      placeholder="e.g. 0.5"
-                      className={`w-full rounded-xl border bg-[#F9FBF9] px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 ${
-                        fieldErrors.actual_weight
-                          ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
-                          : 'border-hairline focus:border-brand focus:ring-brand-light'
-                      }`}
-                    />
+                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                      Actual Weight (kg) *
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        required
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        value={form.actual_weight}
+                        onChange={e => set('actual_weight', e.target.value)}
+                        placeholder="e.g. 1.0"
+                        className={`w-full rounded-xl border bg-[#F9FBF9] px-4 py-2.5 text-sm font-bold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:bg-white focus:outline-none focus:ring-4 ${
+                          fieldErrors.actual_weight
+                            ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                            : 'border-hairline focus:border-brand focus:ring-brand-light'
+                        }`}
+                      />
+                    </div>
                     {fieldErrors.actual_weight && (
-                      <p className="mt-1.5 text-xs font-semibold text-red-600">{fieldErrors.actual_weight}</p>
+                      <p className="mt-1 text-xs font-semibold text-red-600">{fieldErrors.actual_weight}</p>
                     )}
-                  </div>
 
-                  <div>
-                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Shipment Category</label>
-                    <div className="flex flex-wrap gap-2">
-                      {CATEGORIES.map(c => (
+                    {/* Quick Weight Presets */}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {WEIGHT_PRESETS.map(w => (
                         <button
-                          key={c}
+                          key={w}
                           type="button"
-                          onClick={() => set('category', c)}
-                          className={`rounded-xl border px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider shadow-sm transition-all ${
-                            form.category === c
-                              ? 'border-brand bg-brand text-white'
-                              : 'border-gray-200 bg-white text-ink-soft hover:border-brand hover:text-brand'
+                          onClick={() => set('actual_weight', w)}
+                          className={`rounded-lg border px-2.5 py-1 text-[10px] font-bold shadow-sm transition-all ${
+                            form.actual_weight === w
+                              ? 'border-brand bg-brand-light text-brand font-black'
+                              : 'border-gray-200 bg-white text-ink-muted hover:border-gray-300'
                           }`}
                         >
-                          {c}
+                          {w} kg
                         </button>
                       ))}
                     </div>
                   </div>
 
+                  {/* 4. Shipment Category */}
                   <div>
-                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">
-                      Dimensions (cm) <span className="ml-1 font-medium normal-case tracking-normal text-ink-muted">— optional for volumetric weight</span>
+                    <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Shipment Category</label>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {CATEGORIES.map(c => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => set('category', c.id)}
+                          className={`rounded-xl border p-2 text-left shadow-sm transition-all ${
+                            form.category === c.id
+                              ? 'border-brand bg-brand-light/60 text-brand ring-1 ring-brand'
+                              : 'border-gray-200 bg-white text-ink-soft hover:border-brand/40'
+                          }`}
+                        >
+                          <div className="text-xs font-bold">{c.label}</div>
+                          <div className="text-[10px] text-ink-muted line-clamp-1">{c.desc}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 5. Package Dimensions (Volumetric preview) */}
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                      Dimensions (cm) <span className="ml-1 font-medium normal-case tracking-normal text-ink-muted">— optional for volumetric check</span>
                     </label>
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-3 gap-2">
                       {(['length', 'width', 'height'] as const).map(dim => (
                         <input
                           key={dim}
-                          type="number" min="1" step="1"
+                          type="number"
+                          min="1"
+                          step="1"
                           value={form[dim]}
                           onChange={e => set(dim, e.target.value)}
                           placeholder={dim.charAt(0).toUpperCase() + dim.slice(1)}
-                          className="w-full rounded-xl border border-hairline bg-[#F9FBF9] px-3 py-3 text-sm font-semibold text-ink shadow-sm transition-all placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-light"
+                          className="w-full rounded-xl border border-hairline bg-[#F9FBF9] px-3 py-2 text-xs font-semibold text-ink placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-light"
                         />
                       ))}
                     </div>
                     {volumetricWeight !== null && (
-                      <div className="mt-2.5 flex items-start gap-2 rounded-lg bg-brand-light/60 px-3 py-2 text-xs font-semibold text-ink-soft">
+                      <div className="mt-2 flex items-start gap-2 rounded-lg bg-brand-light/60 px-3 py-2 text-xs font-semibold text-ink-soft">
                         <Info size={13} className="mt-0.5 shrink-0 text-brand" />
                         <span>
                           Volumetric weight: <strong className="text-ink">{volumetricWeight} kg</strong>.
-                          {' '}Chargeable weight will be <strong className="text-brand">{previewChargeable} kg</strong>
+                          {' '}Chargeable: <strong className="text-brand">{previewChargeable} kg</strong>
                           {volumetricWeight > actualWeightNum ? ' (volumetric rule applies).' : '.'}
                         </span>
                       </div>
                     )}
                   </div>
 
+                  {/* Submit Button */}
                   <motion.button
                     type="submit"
-                    whileHover={{ scale: 1.015 }}
+                    whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
                     disabled={loading}
-                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-4 text-sm font-bold text-white shadow-[var(--shadow-glow-brand)] transition-all hover:bg-brand-dark disabled:opacity-60"
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-bold text-white shadow-[var(--shadow-glow-brand)] transition-all hover:bg-brand-dark disabled:opacity-60"
                   >
-                    {loading ? <><Loader2 size={18} className="animate-spin" /> Calculating rates…</> : <><Calculator size={18} /> Reveal lowest rates</>}
+                    {loading ? (
+                      <><Loader2 size={18} className="animate-spin" /> Calculating Live Tariffs…</>
+                    ) : (
+                      <><Calculator size={18} /> Search &amp; Compare Rates</>
+                    )}
                   </motion.button>
                 </form>
               </div>
 
               {/* Vertical Divider */}
-              <div className="mx-auto hidden h-full border-l-2 border-dashed border-gray-100 lg:col-span-1 lg:block" />
+              <div className="mx-auto hidden h-full border-l border-dashed border-gray-200 lg:col-span-1 lg:block" />
 
-              {/* Results Side */}
+              {/* ── RIGHT PANEL: RESULTS COMPARISON (MakeMyTrip Style) ── */}
               <div className="flex flex-col lg:col-span-6">
 
+                {/* State: Awaiting details */}
                 {!results && !error && !loading && (
                   <div className="flex flex-1 flex-col items-center justify-center py-12 text-center lg:py-0">
                     <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-gray-100 bg-[#F9FBF9] shadow-sm">
-                      <Globe size={32} className="text-gray-300" strokeWidth={2} />
+                      <Plane size={32} className="text-gray-300 rotate-45" strokeWidth={2} />
                     </div>
-                    <h3 className="mb-2 text-xl font-bold text-ink">Awaiting details</h3>
+                    <h3 className="mb-2 text-xl font-bold text-ink">Ready to Compare Fares</h3>
                     <p className="max-w-sm text-sm font-medium text-ink-soft">
-                      Fill out your shipment details on the left and hit calculate to instantly compare rates across our global carrier network.
+                      Enter your destination country and weight on the left to instantly query real-time rate cards from DHL, FedEx, UPS, Aramex, and Atlantic.
                     </p>
 
                     {recentSearches.length > 0 && (
@@ -436,13 +711,18 @@ export default function PricingPage() {
                   </div>
                 )}
 
+                {/* State: Loading */}
                 {loading && (
                   <div className="flex flex-1 flex-col items-center justify-center gap-6 py-12 text-center lg:py-0">
-                     <div className="h-16 w-16 animate-spin rounded-full border-4 border-brand border-t-transparent shadow-lg" />
-                     <div className="animate-pulse text-lg font-bold uppercase tracking-wider text-ink">Querying live rate cards…</div>
+                    <div className="h-16 w-16 animate-spin rounded-full border-4 border-brand border-t-transparent shadow-lg" />
+                    <div>
+                      <div className="animate-pulse text-base font-black text-ink">Querying Live Carrier Rate Cards…</div>
+                      <div className="mt-1 text-xs text-ink-muted">Filtering surcharges, remote areas &amp; 18% GST</div>
+                    </div>
                   </div>
                 )}
 
+                {/* State: Error */}
                 {error && (
                   <motion.div variants={fadeUp} initial="hidden" animate="show" className="mt-5 flex items-start gap-4 rounded-2xl border-2 border-red-200 bg-red-50 p-6 text-sm text-red-800">
                     <AlertCircle size={24} className="mt-0.5 shrink-0 text-red-600" />
@@ -453,100 +733,233 @@ export default function PricingPage() {
                   </motion.div>
                 )}
 
+                {/* State: Results Display (Flight Card MakeMyTrip UX) */}
                 {results && results.length > 0 && (
                   <motion.div className="space-y-4" variants={fastStagger} initial="hidden" animate="show">
-                    <div className="mb-6 flex items-center justify-between rounded-xl border border-gray-100 bg-[#F9FBF9] p-4">
-                      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-brand">
-                        <Sparkles size={13} />
-                        {results.length} carrier option{results.length > 1 ? 's' : ''} found
-                      </div>
-                      {results[0] && (
+                    
+                    {/* MakeMyTrip Summary Route Header */}
+                    <div className="rounded-2xl border border-gray-100 bg-[#F9FBF9] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-black text-ink uppercase tracking-wide">
+                            {originCity ? originCity : originPincode ? `PIN ${originPincode}, IN` : 'India'}
+                          </span>
+                          <span className="text-xs text-brand font-bold">➔</span>
+                          <span className="text-xs font-black text-ink uppercase tracking-wide">
+                            {form.destination_country}
+                          </span>
+                        </div>
                         <div className="text-[11px] font-bold text-ink-soft">
-                          Chargeable: <strong className="ml-1 text-sm text-ink">{results[0].chargeable_weight} kg</strong>
-                          {results[0].volumetric_weight > results[0].actual_weight && (
-                            <span className="ml-1.5 rounded border border-[var(--brand-tint-border)] bg-[var(--brand-light)] px-2 py-0.5 text-[9px] uppercase tracking-wider text-[var(--brand-dark)]">Volumetric</span>
+                          Chargeable: <strong className="text-ink">{results[0]?.chargeable_weight} kg</strong>
+                          {results[0]?.volumetric_weight > results[0]?.actual_weight && (
+                            <span className="ml-1.5 rounded bg-brand-light px-2 py-0.5 text-[9px] uppercase tracking-wider text-brand font-bold">Volumetric</span>
                           )}
                         </div>
-                      )}
+                      </div>
+
+                      {/* Sort Tabs (MakeMyTrip Style) */}
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                          {results.length} Available Option{results.length > 1 ? 's' : ''}
+                        </span>
+                        <div className="flex rounded-xl bg-white p-1 border border-gray-200 shadow-sm text-xs font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setSortFilter('cheapest')}
+                            className={`rounded-lg px-3 py-1 transition-all ${
+                              sortFilter === 'cheapest' ? 'bg-brand text-white shadow-sm' : 'text-ink-soft hover:text-brand'
+                            }`}
+                          >
+                            Cheapest
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSortFilter('fastest')}
+                            className={`rounded-lg px-3 py-1 transition-all ${
+                              sortFilter === 'fastest' ? 'bg-brand text-white shadow-sm' : 'text-ink-soft hover:text-brand'
+                            }`}
+                          >
+                            Fastest
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSortFilter('all')}
+                            className={`rounded-lg px-3 py-1 transition-all ${
+                              sortFilter === 'all' ? 'bg-brand text-white shadow-sm' : 'text-ink-soft hover:text-brand'
+                            }`}
+                          >
+                            All
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="max-h-[600px] space-y-4 overflow-y-auto pr-2">
-                      {(() => {
-                        const fastestDays = Math.min(...results.map(o => parseMinDays(o.estimated_days)));
-                        const fastestIdx = results.findIndex(o => parseMinDays(o.estimated_days) === fastestDays);
-                        return results.map((opt, i) => {
-                        const style = COURIERS[opt.courier_name] || { badge: 'bg-gray-100 text-gray-800 border-gray-200' };
-                        const isBest = i === 0;
-                        const isFastest = i === fastestIdx && !isBest;
+                    {/* Flight-Card Options List */}
+                    <div className="max-h-[640px] space-y-4 overflow-y-auto pr-1">
+                      {processedResults.map((opt, i) => {
+                        const isCheapest = opt.total === cheapestRate;
+                        const isFastest = parseMinDays(opt.estimated_days) === fastestTransitDays && !isCheapest;
+                        const isExpanded = expandedDetailsIdx === i;
+
                         return (
                           <motion.div
-                            key={i}
+                            key={`${opt.courier_name}-${opt.service_name}-${i}`}
                             variants={staggerItem}
-                            whileHover={{ scale: 1.015 }}
-                            className={`relative overflow-hidden rounded-2xl border-2 p-5 shadow-sm transition-all sm:p-6 ${isBest ? 'border-brand bg-white shadow-lg' : 'border-gray-100 bg-white hover:border-brand/40 hover:shadow-md'}`}
+                            whileHover={{ y: -2 }}
+                            className={`relative overflow-hidden rounded-2xl border-2 bg-white p-5 shadow-sm transition-all ${
+                              isCheapest ? 'border-brand shadow-md ring-1 ring-brand/20' : 'border-gray-200 hover:border-brand/40'
+                            }`}
                           >
-                            {isBest && (
-                              <div className="badge-deal absolute right-0 top-0 flex items-center gap-1 rounded-bl-2xl px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider">
-                                <BadgeCheck size={12} /> Best value
+                            {/* MakeMyTrip Deal Badges */}
+                            {isCheapest && (
+                              <div className="badge-deal absolute right-0 top-0 flex items-center gap-1 rounded-bl-xl px-3 py-1 text-[10px] font-bold uppercase tracking-wider">
+                                <BadgeCheck size={12} /> Best Value · Lowest Fare
                               </div>
                             )}
                             {isFastest && (
-                              <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-2xl bg-[var(--brand-primary)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                                <Zap size={12} /> Fastest
+                              <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-xl bg-amber-500 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                                <Zap size={12} /> Fastest Express Transit
                               </div>
                             )}
-                            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                              <div className="flex flex-1 gap-3">
-                                <CourierLogo name={opt.courier_name} size={40} />
+
+                            {/* Top Carrier & Service Row */}
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="flex items-center gap-3">
+                                <CourierLogo name={opt.courier_name} size={42} />
                                 <div>
-                                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                                    <span className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider ${style.badge}`}>
-                                      {opt.courier_name}
+                                  <div className="flex items-center gap-2">
+                                    <h4 className="text-base font-black text-ink">{opt.courier_name}</h4>
+                                    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-700 uppercase tracking-wider">
+                                      {opt.service_name}
                                     </span>
-                                    <span className="text-[11px] font-bold uppercase tracking-widest text-ink-soft">{opt.service_name}</span>
                                   </div>
-                                  <div className="mt-3 flex items-center gap-2 text-xs font-bold text-ink-soft">
-                                    <Clock size={14} className="text-brand" />
-                                    Estimated delivery: <span className="text-ink">{opt.estimated_days}</span>
+                                  <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                                    <Clock size={13} className="text-brand" />
+                                    <span>Transit: <strong className="text-ink">{opt.estimated_days}</strong></span>
                                   </div>
                                 </div>
                               </div>
-                              <div className="mt-2 shrink-0 rounded-xl border border-gray-100 bg-[#F9FBF9] p-3 text-left sm:mt-0 sm:border-none sm:bg-transparent sm:p-0 sm:text-right">
-                                <div className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-muted">Total payable</div>
-                                <div className="text-3xl font-extrabold tracking-tight text-ink">₹{opt.total.toLocaleString('en-IN')}</div>
-                                <div className="mt-1 inline-block rounded bg-brand-light px-2 py-0.5 text-[10px] font-bold text-brand">All-inclusive, no hidden fees</div>
+
+                              {/* Price Display */}
+                              <div className="text-right">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">All-inclusive Fare</div>
+                                <div className="text-2xl font-black text-ink">
+                                  ₹{opt.total.toLocaleString('en-IN')}
+                                </div>
+                                <div className="text-[10px] font-medium text-emerald-700">
+                                  Includes 18% GST &amp; FSC
+                                </div>
                               </div>
                             </div>
 
-                            <div className="mt-5 flex gap-2">
-                              <Link
-                                href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}`}
-                                className={`block flex-1 rounded-xl py-3.5 text-center text-sm font-bold shadow-md transition-all ${isBest ? 'bg-brand text-white hover:bg-brand-dark hover:shadow-lg' : 'bg-[var(--ink-deep)] text-white hover:bg-gray-800'}`}
+                            {/* Center Route Diagram (Flight style) */}
+                            <div className="my-4 rounded-xl bg-[#F9FBF9] p-3 border border-gray-100">
+                              <div className="flex items-center justify-between text-xs font-bold text-ink">
+                                <div className="flex items-center gap-1.5">
+                                  <span>🇮🇳</span>
+                                  <span className="truncate max-w-[130px] sm:max-w-none">
+                                    {originCity ? originCity : originPincode ? `PIN ${originPincode}` : 'India (Origin)'}
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-1 items-center justify-center px-3">
+                                  <div className="h-[2px] flex-1 bg-gray-300 relative">
+                                    <Plane size={13} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-brand rotate-90" />
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  <Globe size={13} className="text-brand" />
+                                  <span className="truncate max-w-[130px] sm:max-w-none">{form.destination_country}</span>
+                                </div>
+                              </div>
+
+                              <div className="mt-2.5 grid grid-cols-2 gap-1 text-[11px] font-medium text-ink-soft sm:grid-cols-4">
+                                <div className="flex items-center gap-1">
+                                  <Check size={12} className="text-brand" /> Free Pickup
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <Check size={12} className="text-brand" /> Live GPS Tracking
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <Check size={12} className="text-brand" /> Customs Paperwork
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <Check size={12} className="text-brand" /> Basic Insurance
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Price Breakdown Accordion */}
+                            {isExpanded && (
+                              <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50/70 p-3.5 text-xs space-y-1.5">
+                                <div className="flex justify-between font-medium text-ink-soft">
+                                  <span>Base Freight ({opt.chargeable_weight} kg):</span>
+                                  <span className="font-bold text-ink">₹{opt.base_rate.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="flex justify-between font-medium text-ink-soft">
+                                  <span>Fuel Surcharge (FSC):</span>
+                                  <span className="font-bold text-ink">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="flex justify-between font-medium text-ink-soft">
+                                  <span>Goods &amp; Services Tax (18% GST):</span>
+                                  <span className="font-bold text-ink">₹{opt.gst.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="border-t border-gray-200 pt-1.5 flex justify-between font-black text-ink text-sm">
+                                  <span>Net Total Payable:</span>
+                                  <span className="text-brand">₹{opt.total.toLocaleString('en-IN')}</span>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Action Buttons */}
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedDetailsIdx(isExpanded ? null : i)}
+                                className="inline-flex items-center gap-1 rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-bold text-ink-soft hover:bg-gray-50 transition-colors"
                               >
-                                Book with {opt.courier_name} <ArrowRight size={16} strokeWidth={3} className="inline ml-1" />
+                                {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                <span>{isExpanded ? 'Hide Breakdown' : 'Fare Breakdown'}</span>
+                              </button>
+
+                              <Link
+                                href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}${originPincode ? `&pincode=${encodeURIComponent(originPincode)}` : ''}${destPostal ? `&postal=${encodeURIComponent(destPostal)}` : ''}`}
+                                className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold shadow-md transition-all ${
+                                  isCheapest
+                                    ? 'bg-brand text-white hover:bg-brand-dark'
+                                    : 'bg-[#171A17] text-white hover:bg-black'
+                                }`}
+                              >
+                                <span>Book with {opt.courier_name}</span>
+                                <ArrowRight size={15} strokeWidth={2.5} />
                               </Link>
+
                               <button
                                 type="button"
                                 onClick={() => copyQuoteLink(opt, i)}
-                                title="Copy a shareable link to this quote"
-                                className="flex shrink-0 items-center justify-center rounded-xl border-2 border-gray-100 px-4 text-ink-soft transition-all hover:border-brand/40 hover:text-brand"
+                                title="Copy direct quote link"
+                                className="flex shrink-0 items-center justify-center rounded-xl border border-gray-200 p-2.5 text-ink-soft hover:border-brand hover:text-brand transition-colors"
                               >
-                                {copiedIdx === i ? <Check size={18} className="text-brand" /> : <Link2 size={18} />}
+                                {copiedIdx === i ? <Check size={16} className="text-brand" /> : <Share2 size={16} />}
                               </button>
                             </div>
+
                           </motion.div>
                         );
-                      });
-                      })()}
+                      })}
                     </div>
                   </motion.div>
                 )}
 
+                {/* State: No Results Found */}
                 {results && results.length === 0 && (
                   <div className="mt-5 rounded-2xl border border-gray-100 bg-[#F9FBF9] py-12 text-center">
                     <Globe size={32} className="mx-auto mb-4 text-gray-300" />
-                    <div className="mb-2 text-lg font-bold text-ink">No routes found</div>
-                    <div className="mx-auto mb-4 max-w-xs text-sm font-medium text-ink-soft">No live rates available for this specific route and weight configuration.</div>
+                    <div className="mb-2 text-lg font-bold text-ink">No automated tariff match</div>
+                    <div className="mx-auto mb-4 max-w-xs text-sm font-medium text-ink-soft">
+                      No automated standard lane was found for this specific route and parcel configuration.
+                    </div>
                     <button
                       onClick={openCustomQuoteModal}
                       className="btn-primary text-xs uppercase tracking-wider shadow-sm inline-flex items-center gap-1.5"
@@ -569,7 +982,7 @@ export default function PricingPage() {
         <div className="relative z-10 mx-auto max-w-6xl">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mb-12 text-center">
             <p className="eyebrow justify-center text-emerald-300">No hidden extras</p>
-            <h2 className="mt-3 text-3xl font-bold text-white md:text-4xl">Included in every shipment.</h2>
+            <h2 className="mt-3 text-3xl font-bold text-white md:text-4xl">Included in every booking.</h2>
             <p className="mx-auto mt-4 max-w-xl text-lg font-medium text-ink-muted">Every courier option comes with our premium service guarantee by default.</p>
           </motion.div>
           <motion.div

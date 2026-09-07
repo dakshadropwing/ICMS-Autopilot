@@ -23,6 +23,10 @@ export default function FollowupsSection() {
   useEffect(() => {
     if (searchParams?.get('action') === 'new') {
       setShowAddModal(true);
+      const qLeadId = searchParams?.get('leadId');
+      if (qLeadId && !isNaN(Number(qLeadId))) {
+        setNewForm(prev => ({ ...prev, lead_id: Number(qLeadId) }));
+      }
     }
   }, [searchParams]);
   const [newForm, setNewForm] = useState({
@@ -156,55 +160,129 @@ export default function FollowupsSection() {
             <RefreshCw className="animate-spin mx-auto text-[#1A4A22]" size={24} />
           </div>
         ) : filtered.length > 0 ? (
-          filtered.map((item) => (
-            <div key={item.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50/60 transition-colors">
-              <div className="flex items-start space-x-4">
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 ${
-                  item.type === 'WhatsApp' ? 'bg-emerald-600' :
-                  item.type === 'Email' ? 'bg-[var(--brand-primary,#2C6E35)]' :
-                  'bg-[#1A4A22]'
-                }`}>
-                  {item.type === 'WhatsApp' ? <MessageSquare size={18} /> :
-                   item.type === 'Email' ? <Mail size={18} /> :
-                   <PhoneCall size={18} />}
-                </div>
-                <div>
-                  <div className="flex items-center space-x-2">
-                    <h4 className="font-bold text-sm text-[#171A17]">{item.title}</h4>
-                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded-md text-[10px] font-bold">
-                      {item.type}
-                    </span>
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                      item.priority === 'urgent' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
-                    }`}>
-                      {item.priority}
-                    </span>
-                  </div>
-                  <div className="text-xs text-gray-500 mt-1 flex items-center space-x-3">
-                    {item.lead_name && <span className="font-semibold text-gray-700">{item.lead_name} ({item.lead_phone})</span>}
-                    <span>Due: {new Date(item.due_date).toLocaleDateString()} {item.due_time}</span>
-                  </div>
-                  {item.notes && <p className="text-xs text-gray-600 mt-1.5 italic bg-gray-50 p-2 rounded-lg">{item.notes}</p>}
-                </div>
-              </div>
+          filtered.map((item) => {
+            const fDate = item.due_date ? item.due_date.split('T')[0] : '';
+            const isOverdue = item.status !== 'completed' && fDate && fDate < todayStr;
+            const isToday = fDate === todayStr;
+            const cleanPhone = (item.lead_phone || '').replace(/\D/g, '');
 
-              <div className="flex items-center space-x-2 self-end sm:self-center">
-                {item.status !== 'completed' ? (
-                  <button
-                    onClick={() => handleMarkComplete(item.id)}
-                    className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 rounded-xl text-xs font-bold transition-colors flex items-center space-x-1.5"
-                  >
-                    <CheckCircle2 size={14} />
-                    <span>Complete</span>
-                  </button>
-                ) : (
-                  <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold">
-                    Completed
-                  </span>
-                )}
+            return (
+              <div key={item.id} className={`p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                isOverdue ? 'bg-red-50/20 hover:bg-red-50/40' : 'hover:bg-gray-50/60'
+              }`}>
+                <div className="flex items-start space-x-4">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-xs ${
+                    item.type === 'WhatsApp' ? 'bg-emerald-600' :
+                    item.type === 'Email' ? 'bg-[var(--brand-primary,#2C6E35)]' :
+                    item.type === 'Meeting' ? 'bg-indigo-600' :
+                    'bg-[#1A4A22]'
+                  }`}>
+                    {item.type === 'WhatsApp' ? <MessageSquare size={18} /> :
+                     item.type === 'Email' ? <Mail size={18} /> :
+                     item.type === 'Meeting' ? <Calendar size={18} /> :
+                     <PhoneCall size={18} />}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="font-bold text-sm text-[#171A17]">{item.title}</h4>
+                      <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md text-[10px] font-bold uppercase tracking-wider">
+                        {item.type}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                        item.priority === 'urgent' ? 'bg-red-100 text-red-700 border border-red-200' :
+                        item.priority === 'high' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
+                        item.priority === 'low' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
+                        'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#d2ebd4)]'
+                      }`}>
+                        {item.priority}
+                      </span>
+                      {isOverdue && (
+                        <span className="px-2 py-0.5 bg-red-600 text-white rounded-md text-[10px] font-extrabold tracking-wider flex items-center gap-1">
+                          <AlertCircle size={10} /> Overdue
+                        </span>
+                      )}
+                      {isToday && item.status !== 'completed' && (
+                        <span className="px-2 py-0.5 bg-amber-500 text-white rounded-md text-[10px] font-bold">
+                          Due Today
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Lead info & quick communication actions */}
+                    <div className="text-xs text-gray-600 flex flex-wrap items-center gap-2.5">
+                      {item.lead_name && (
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-gray-800 bg-gray-100/80 px-2 py-0.5 rounded">
+                          <User size={12} className="text-gray-500" />
+                          <span>{item.lead_name}</span>
+                          {item.lead_phone && (
+                            <span className="text-gray-500 font-normal">({item.lead_phone})</span>
+                          )}
+                        </span>
+                      )}
+
+                      {cleanPhone && (
+                        <div className="inline-flex items-center gap-1">
+                          <a
+                            href={`tel:${item.lead_phone}`}
+                            title="Call Lead"
+                            className="p-1 text-emerald-700 hover:bg-emerald-100 rounded transition-colors"
+                          >
+                            <PhoneCall size={12} />
+                          </a>
+                          <a
+                            href={`https://wa.me/${cleanPhone}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="WhatsApp Lead"
+                            className="p-1 text-emerald-700 hover:bg-emerald-100 rounded transition-colors"
+                          >
+                            <MessageSquare size={12} />
+                          </a>
+                        </div>
+                      )}
+
+                      <span className="text-gray-400">·</span>
+                      <span className="text-gray-500 flex items-center gap-1">
+                        <Calendar size={12} />
+                        Due: {new Date(item.due_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} {item.due_time}
+                      </span>
+
+                      {item.assigned_user_name && (
+                        <>
+                          <span className="text-gray-400">·</span>
+                          <span className="text-gray-500 text-[11px]">
+                            Assigned: <strong className="text-gray-700">{item.assigned_user_name}</strong>
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {item.notes && (
+                      <p className="text-xs text-gray-600 mt-1 italic bg-gray-50/90 p-2 rounded-lg border border-gray-100">
+                        {item.notes}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center space-x-2 self-end sm:self-center">
+                  {item.status !== 'completed' ? (
+                    <button
+                      onClick={() => handleMarkComplete(item.id)}
+                      className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 rounded-xl text-xs font-bold transition-colors flex items-center space-x-1.5 shadow-xs"
+                    >
+                      <CheckCircle2 size={14} />
+                      <span>Complete</span>
+                    </button>
+                  ) : (
+                    <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1">
+                      <CheckCircle2 size={12} /> Completed
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         ) : (
           <div className="p-12 text-center text-gray-400">
             <Clock size={32} className="mx-auto text-gray-300 mb-2" />
@@ -219,7 +297,10 @@ export default function FollowupsSection() {
         <PortalModal onClose={() => setShowAddModal(false)}>
           <div className="bg-white rounded-xl max-w-md w-full p-8 shadow-2xl space-y-6">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
-              <h3 className="text-xl font-bold text-[#171A17]">Schedule Follow-up</h3>
+              <div>
+                <h3 className="text-xl font-bold text-[#171A17]">Schedule Follow-up</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Set reminders to engage leads and drive pipeline velocity</p>
+              </div>
               <button onClick={() => setShowAddModal(false)} className="text-gray-400 hover:text-gray-600">
                 <X size={20} />
               </button>
@@ -233,19 +314,21 @@ export default function FollowupsSection() {
                   onChange={(e) => setNewForm({ ...newForm, lead_id: e.target.value ? Number(e.target.value) : undefined })}
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                 >
-                  <option value="">Select a lead...</option>
+                  <option value="">Select a lead (or leave unassigned)...</option>
                   {leads.map((l) => (
-                    <option key={l.id} value={l.id}>{l.full_name} ({l.phone})</option>
+                    <option key={l.id} value={l.id}>
+                      {l.full_name} {l.company_name ? `(${l.company_name})` : ''} · {l.phone}
+                    </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Title *</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Purpose / Subject *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Call for rate card discount review"
+                  placeholder="e.g. Call for rate card discount review & commercial customs requirements"
                   value={newForm.title}
                   onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
@@ -254,7 +337,7 @@ export default function FollowupsSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Type</label>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Follow-up Type</label>
                   <select
                     value={newForm.type}
                     onChange={(e) => setNewForm({ ...newForm, type: e.target.value })}
@@ -305,13 +388,13 @@ export default function FollowupsSection() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Notes</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Discussion Agenda / Notes</label>
                 <textarea
-                  rows={2}
-                  placeholder="Key discussion points..."
+                  rows={3}
+                  placeholder="Key talking points, previous objections, agreed action items..."
                   value={newForm.notes}
                   onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                 />
               </div>
 
@@ -328,7 +411,7 @@ export default function FollowupsSection() {
                   disabled={submitting}
                   className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
-                  {submitting ? 'Scheduling...' : 'Schedule'}
+                  {submitting ? 'Scheduling...' : 'Schedule Follow-up'}
                 </button>
               </div>
             </form>

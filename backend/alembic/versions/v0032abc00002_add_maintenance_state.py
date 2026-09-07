@@ -25,6 +25,10 @@ def upgrade() -> None:
             updated_at TIMESTAMP,
             updated_by VARCHAR
         );
+        """
+    )
+    op.execute(
+        """
         INSERT INTO maintenance_state (id, enabled, message)
         VALUES (1, FALSE, 'System is currently undergoing scheduled maintenance. Please check back shortly.')
         ON CONFLICT (id) DO NOTHING;
