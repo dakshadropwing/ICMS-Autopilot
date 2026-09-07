@@ -4,85 +4,45 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { shipmentsApi, AeroBillData, getApiBaseUrl } from '@/lib/api';
 import {
-  Printer, ArrowLeft, Loader2, AlertTriangle, Package,
-  MapPin, User, Phone, Mail, Globe, Weight, FileText,
-  CheckCircle2, Shield, Clock, Download,
+  Printer, ArrowLeft, Loader2, AlertTriangle, Download,
 } from 'lucide-react';
 
-// Barcode / QR renderer
-function QRPlaceholder({ value }: { value: string }) {
-  const cells = 10;
-  const hash = (value || 'UNIEX').split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  const grid: boolean[][] = Array.from({ length: cells }, (_, r) =>
-    Array.from({ length: cells }, (_, c) =>
-      ((hash * (r + 1) * (c + 1)) % 7 < 3)
-    )
-  );
-  for (let i = 0; i < cells; i++) {
-    grid[0][i] = grid[cells - 1][i] = grid[i][0] = grid[i][cells - 1] = true;
+/* ═══════════════════════════════════════════════════════════════════
+   SVG Barcode — Code-128 aesthetic, pure vector for print
+   ═══════════════════════════════════════════════════════════════════ */
+function SVGBarcode({ value, height = 28 }: { value: string; height?: number }) {
+  const code = (value || 'UNIEX').replace(/[^A-Za-z0-9-]/g, '').toUpperCase();
+  const bars: number[] = [2, 1, 1, 2];
+  for (let i = 0; i < code.length; i++) {
+    const ch = code.charCodeAt(i);
+    bars.push((ch % 3) + 1, 1, ((ch >> 1) % 2) + 1, 1);
   }
+  bars.push(2, 1, 2);
+  const totalWidth = bars.reduce((a, b) => a + b, 0);
+  let currentX = 0;
   return (
-    <div
-      className="inline-grid bg-white p-1 rounded border border-slate-200 shrink-0"
-      style={{ gridTemplateColumns: `repeat(${cells}, 1fr)`, gap: 1, width: 72, height: 72 }}
-      aria-label={`QR code for ${value}`}
+    <svg
+      width={Math.min(totalWidth * 1.6, 220)}
+      height={height}
+      viewBox={`0 0 ${totalWidth} ${height}`}
+      className="mx-auto"
     >
-      {grid.map((row, r) => row.map((filled, c) => (
-        <div
-          key={`${r}-${c}`}
-          style={{ width: 5, height: 5, background: filled ? '#1e293b' : 'white' }}
-        />
-      )))}
-    </div>
+      <rect width={totalWidth} height={height} fill="#ffffff" />
+      {bars.map((w, idx) => {
+        const x = currentX;
+        currentX += w;
+        if (idx % 2 === 0) return <rect key={idx} x={x} y={0} width={w} height={height} fill="#000" />;
+        return null;
+      })}
+    </svg>
   );
 }
 
-function BarcodeStrip({ value }: { value: string }) {
-  return (
-    <div className="flex flex-col items-center">
-      <div className="flex items-center gap-[2px] h-9 px-2 bg-white">
-        {(value || 'UNIEX').split('').map((ch, idx) => {
-          const w = (ch.charCodeAt(0) % 3) + 1.5;
-          return <div key={idx} style={{ width: `${w}px` }} className="h-full bg-slate-900" />;
-        })}
-      </div>
-      <span className="font-mono text-xs font-black tracking-widest text-slate-800 mt-0.5">{value}</span>
-    </div>
-  );
-}
-
-function Row({ label, value, mono = false }: { label: string; value?: string | number | null; mono?: boolean }) {
-  if (value == null) return null;
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0 print:py-0.5">
-      <span className="text-xs text-slate-500 shrink-0">{label}</span>
-      <span className={`text-xs font-semibold text-slate-900 text-right ${mono ? 'font-mono' : ''}`}>{value}</span>
-    </div>
-  );
-}
-
-function AddressBlock({ label, data }: { label: string; data: AeroBillData['sender'] | AeroBillData['receiver'] }) {
-  return (
-    <div>
-      <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2 print:text-[9px] print:mb-1">{label}</div>
-      <div className="text-sm font-bold text-slate-900 leading-tight">{data.name}</div>
-      {data.address && <div className="text-xs text-slate-600 mt-0.5 leading-snug">{data.address}</div>}
-      <div className="text-xs text-slate-600 leading-snug">
-        {[data.city, data.state, data.pincode].filter(Boolean).join(', ')}
-      </div>
-      <div className="text-xs font-semibold text-slate-800 mt-0.5">{data.country}</div>
-      {data.phone && (
-        <div className="flex items-center gap-1 mt-1 text-xs text-slate-500">
-          <Phone size={10} /> {data.phone}
-        </div>
-      )}
-      {data.email && (
-        <div className="flex items-center gap-1 text-xs text-slate-500">
-          <Mail size={10} /> {data.email}
-        </div>
-      )}
-    </div>
-  );
+/* ═══════════════════════════════════════════════════════════════════
+   Checkbox helper — [X] or [ ]
+   ═══════════════════════════════════════════════════════════════════ */
+function Chk({ checked }: { checked: boolean }) {
+  return <span className="font-mono font-bold">[{checked ? 'X' : <span>&nbsp;</span>}]</span>;
 }
 
 export default function AeroBillPage() {
@@ -136,6 +96,7 @@ export default function AeroBillPage() {
     }
   };
 
+  /* ── Loading / Error states ────────────────────────────────────── */
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
@@ -170,14 +131,70 @@ export default function AeroBillPage() {
     );
   }
 
+  /* ── Derived data ─────────────────────────────────────────────── */
   const pricing = bill.pricing;
   const pkg = bill.package;
-  const fmtInr = (v: number | null | undefined) => v != null ? `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—';
+  const fmtRs = (v: number | null | undefined) => v != null ? `Rs. ${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'Rs. 0.00';
+
+  const awb = bill.awb_number || bill.booking_number || 'PENDING';
+
+  // Service checkbox logic
+  const svcRaw = (bill.service_name || '').toLowerCase();
+  const isExpress = svcRaw.includes('express') || (!svcRaw.includes('econom') && !svcRaw.includes('freight'));
+  const isEconomic = svcRaw.includes('econom') || svcRaw.includes('standard');
+  const isFreight = svcRaw.includes('freight') || svcRaw.includes('cargo');
+
+  // Payment checkbox logic
+  const pmRaw = (pricing.payment_mode || '').toLowerCase();
+  const isCash = pmRaw.includes('cash') || pmRaw.includes('cod');
+  const isBank = pmRaw.includes('bank') || pmRaw.includes('transfer');
+  const isOnline = !isCash && !isBank;
+
+  // Financial
+  const baseF = pricing.base_price || 0;
+  const fuelF = pricing.fuel_surcharge || 0;
+  const courierCharges = baseF + fuelF;
+  const remoteF = pricing.remote_area_surcharge || 0;
+  const medF = pricing.medicine_surcharge || 0;
+  const elecF = pricing.electronics_surcharge || 0;
+  const otherCharge = remoteF + medF + elecF;
+  const gstVal = pricing.gst || 0;
+  const totalVal = pricing.total_price || (courierCharges + otherCharge + gstVal);
+
+  // Weights
+  const actWt = pkg.actual_weight_kg ?? 0;
+  const chgWt = pkg.chargeable_weight_kg ?? actWt;
+  const volWt = pkg.volumetric_weight_kg ?? 0;
+  const dimStr = (pkg.length_cm && pkg.width_cm && pkg.height_cm)
+    ? `${pkg.length_cm} x ${pkg.width_cm} x ${pkg.height_cm} cm = ${volWt} kg`
+    : '';
+
+  // Origin / Destination
+  const origin = (bill.sender.city || 'CHENNAI').toUpperCase() + ', INDIA';
+  const destination = (bill.receiver.country || 'INTERNATIONAL').toUpperCase();
+
+  // Pickup
+  const pickupDate = (bill as any).pickup_date || bill.created_at?.split('T')[0] || new Date().toISOString().split('T')[0];
+  const pickupSlot = (bill as any).pickup_slot || '10:00 AM - 01:00 PM';
+
+  // Invoice row
+  const goodsDesc = pkg.description || pkg.category || 'Commercial Goods / Parcels';
+  const declaredVal = pkg.declared_value_inr ?? totalVal;
+  const rsPart = Math.floor(declaredVal).toLocaleString('en-IN');
+  const psPart = String(Math.round((declaredVal - Math.floor(declaredVal)) * 100)).padStart(2, '0');
+
+  /* ── Table cell styles ─────────────────────────────────────────── */
+  const cellBorder = 'border border-black';
+  const headerCell = `${cellBorder} bg-black text-white text-[10px] font-bold text-center px-1 py-0.5 uppercase`;
+  const dataCell = `${cellBorder} text-[11px] px-2 py-1`;
+  const dataCellCenter = `${dataCell} text-center`;
+  const dataCellRight = `${dataCell} text-right`;
+  const labelCell = 'text-[10px] font-bold';
 
   return (
     <div className="min-h-screen bg-slate-100/60 py-8 px-4 print:p-0 print:bg-white">
       {/* ── Screen Toolbar ──────────────────────────────────────── */}
-      <div className="print:hidden max-w-4xl mx-auto mb-6 flex items-center justify-between gap-4 flex-wrap bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="print:hidden max-w-[210mm] mx-auto mb-6 flex items-center justify-between gap-4 flex-wrap bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.back()}
@@ -190,11 +207,10 @@ export default function AeroBillPage() {
               Aero Bill — {bill.booking_number}
             </h1>
             <p className="text-xs text-slate-500">
-              AWB: <span className="font-mono font-bold text-brand">{bill.awb_number}</span>
+              AWB: <span className="font-mono font-bold text-brand">{awb}</span>
             </p>
           </div>
         </div>
-
         <div className="flex items-center gap-2">
           <button
             onClick={handleDownloadPdf}
@@ -214,164 +230,222 @@ export default function AeroBillPage() {
       </div>
 
       {/* ══════════════════════════════════════════════════════════════
-          AERO BILL CONSIGNMENT NOTE (Official Client Format)
+          AERO BILL — EXACT REPLICA OF OFFICIAL UNIEX FORMAT
+          Matches sample_aerobill.pdf layout precisely
       ══════════════════════════════════════════════════════════════ */}
       <div
         id="aero-bill-doc"
-        className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden max-w-4xl mx-auto print:shadow-none print:border-0 print:rounded-none print:max-w-none"
+        className="bg-white max-w-[210mm] mx-auto border-2 border-black font-sans print:shadow-none print:border-2 print:border-black print:max-w-none print:mx-0"
+        style={{ fontFamily: 'Helvetica, Arial, sans-serif' }}
       >
-        {/* ── Top Header Band ────────────────────────────────────── */}
-        <div className="bg-[#0f172a] text-white px-8 py-5 print:px-6 print:py-3 border-b-4 border-brand">
-          <div className="flex items-start justify-between gap-6">
-            <div>
-              <div className="flex items-center gap-2 mb-1.5">
-                <div className="w-8 h-8 rounded-lg bg-brand flex items-center justify-center font-black text-white text-sm shadow">
-                  UX
-                </div>
-                <div>
-                  <span className="text-[11px] font-black uppercase tracking-widest text-emerald-300 block leading-tight">UNIEX COURIER</span>
-                  <span className="text-[9px] text-slate-300 font-medium">USA • UK • AUSTRALIA • CANADA • EUROPE</span>
-                </div>
-              </div>
-              <h1 className="text-xl font-black text-white tracking-tight print:text-lg">INTERNATIONAL CONSIGNMENT NOTE / AEROBILL</h1>
-              <p className="text-[11px] text-slate-400 mt-0.5">Shop & Ship for U Worldwide — Official Air Waybill</p>
-            </div>
 
-            <div className="text-right flex flex-col items-end gap-1.5">
-              <div className="bg-white p-1.5 rounded-lg border border-slate-200 shadow-sm">
-                <BarcodeStrip value={bill.awb_number} />
-              </div>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                bill.status === 'delivered' ? 'bg-emerald-500/20 text-emerald-300' :
-                bill.status === 'in_transit' ? 'bg-brand/20 text-emerald-300' :
-                'bg-slate-700 text-slate-300'
-              }`}>
-                {bill.status?.replace(/_/g, ' ')}
-              </span>
+        {/* ═══ ROW 1: HEADER — Logo | Branch Office | AWB No. ═══ */}
+        <div className="grid grid-cols-[1fr_1fr_1.1fr] border-b-2 border-black">
+          {/* Logo */}
+          <div className={`${cellBorder} p-2 flex items-center justify-center`}>
+            <div className="text-center">
+              <div className="text-lg font-black tracking-tight text-brand leading-none">Uniex Courier</div>
+              <div className="text-[8px] text-slate-600 tracking-wider uppercase mt-0.5">USA · UK · AUSTRALIA · CANADA · EUROPE</div>
+              <div className="text-[9px] font-bold text-brand mt-0.5">Shop & Ship for U <span className="text-[8px]">WORLDWIDE</span></div>
+            </div>
+          </div>
+          {/* Branch */}
+          <div className={`${cellBorder} p-2`}>
+            <div className="text-[10px] font-bold">BRANCH OFFICE / AGENT / BOOKING OFFICE</div>
+            <div className="text-[10px] font-bold mt-2">Mob.: 9380839266 / 9600879666</div>
+          </div>
+          {/* AWB */}
+          <div className={`${cellBorder} p-2 text-center`}>
+            <div className="text-[11px]">
+              <span className="font-bold">AWB NO.</span>&nbsp;&nbsp;
+              <span className="text-sm font-black">{awb}</span>
+            </div>
+            <div className="mt-1">
+              <SVGBarcode value={awb} height={26} />
             </div>
           </div>
         </div>
 
-        {/* ── Quick Meta Strip ──────────────────────────────────── */}
-        <div className="grid grid-cols-4 bg-slate-50 border-b border-slate-200 divide-x divide-slate-200 text-center print:text-left print:divide-x-0">
-          {[
-            { label: 'Booking No.', value: bill.booking_number },
-            { label: 'Carrier Network', value: bill.carrier_name || 'Direct Express' },
-            { label: 'Service Level', value: bill.service_name || 'Air Express Priority' },
-            { label: 'Carrier AWB', value: bill.carrier_awb || bill.awb_number },
-          ].map(item => (
-            <div key={item.label} className="px-4 py-2.5 print:py-1.5">
-              <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">{item.label}</div>
-              <div className="text-xs font-bold text-slate-900 mt-0.5 truncate">{item.value}</div>
+        {/* ═══ ROW 2: SHIPPER | CONSIGNEE | ROUTING PANEL ═══ */}
+        <div className="grid grid-cols-[1fr_1fr_auto]">
+          {/* Shipper */}
+          <div className={cellBorder}>
+            <div className={headerCell}>SHIPPER</div>
+            <div className="p-2 space-y-0.5 text-[11px] min-h-[100px]">
+              <div><strong>Name :</strong> {bill.sender.name}</div>
+              <div><strong>Add :</strong> {bill.sender.address}, {bill.sender.city}, {bill.sender.state}</div>
+              <div><strong>Pincode :</strong> {bill.sender.pincode}</div>
+              <div><strong>Mobile :</strong> {bill.sender.phone}</div>
             </div>
-          ))}
+          </div>
+          {/* Consignee */}
+          <div className={cellBorder}>
+            <div className={headerCell}>CONSIGNEE</div>
+            <div className="p-2 space-y-0.5 text-[11px] min-h-[100px]">
+              <div><strong>Name :</strong> {bill.receiver.name}</div>
+              <div><strong>Add :</strong> {bill.receiver.address}, {bill.receiver.city}, {bill.receiver.state}</div>
+              <div><strong>Pincode :</strong> {bill.receiver.pincode}</div>
+              <div><strong>Mobile :</strong> {bill.receiver.phone}</div>
+            </div>
+          </div>
+          {/* Right routing column */}
+          <div className={`${cellBorder} w-[170px]`}>
+            <div className={headerCell}>ORIGIN</div>
+            <div className="text-center text-[10px] font-bold py-0.5 border-b border-black">{origin}</div>
+            <div className={headerCell}>DESTINATION</div>
+            <div className="text-center text-[10px] font-bold py-0.5 border-b border-black">{destination}</div>
+            <div className={headerCell}>SERVICE</div>
+            <div className="px-2 py-0.5 text-[10px] border-b border-black space-y-0">
+              <div>Express &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <Chk checked={isExpress} /></div>
+              <div>Economic &nbsp;&nbsp; <Chk checked={isEconomic} /></div>
+              <div>Freight &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <Chk checked={isFreight} /></div>
+            </div>
+            <div className={headerCell}>PAYMENT</div>
+            <div className="px-2 py-0.5 text-[10px] border-b border-black space-y-0">
+              <div>Cash &nbsp;&nbsp; <Chk checked={isCash} /></div>
+              <div>Bank &nbsp;&nbsp; <Chk checked={isBank} /></div>
+              <div>Online <Chk checked={isOnline} /></div>
+            </div>
+            <div className="px-2 py-0.5 text-[10px] font-bold">KYC : Verified</div>
+          </div>
         </div>
 
-        <div className="p-7 print:p-4 space-y-5">
-          {/* ── Dual Shipper & Consignee Columns ────────────────── */}
-          <div className="grid grid-cols-2 gap-5">
-            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 print:p-3">
-              <AddressBlock label="1. Shipper / Origin (Sender Details)" data={bill.sender} />
-            </div>
-            <div className="bg-emerald-50/50 rounded-xl p-4 border border-emerald-200 print:p-3">
-              <AddressBlock label="2. Consignee / Destination (Receiver Details)" data={bill.receiver} />
-            </div>
-          </div>
-
-          {/* ── Package Metrics ─────────────────────────────────── */}
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Package size={13} className="text-brand" />
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">3. Shipment Specifications & Metrics</h2>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
-                <div className="text-[10px] text-slate-400 uppercase tracking-wider">Actual Weight</div>
-                <div className="text-base font-black text-slate-900">{pkg.actual_weight_kg ?? '—'} <span className="text-xs font-normal text-slate-500">kg</span></div>
+        {/* ═══ ROW 3: OPERATIONAL + FINANCIAL ═══ */}
+        <div className="grid grid-cols-[1fr_auto]">
+          {/* Left: Operational */}
+          <div className={cellBorder}>
+            {/* Pickup Date / Time / KYC */}
+            <div className="grid grid-cols-[80px_110px_1fr]">
+              <div className={headerCell}>PICK-UP DATE</div>
+              <div className={headerCell}>PICK-UP TIME</div>
+              <div className={`${cellBorder} text-[9px] px-2 py-0.5`} style={{ gridRow: 'span 2' }}>
+                <strong>KYC:</strong><br />
+                In (C) : &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Out (C) :<br />
+                In (O) : &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Out (O) :
               </div>
-              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
-                <div className="text-[10px] text-slate-400 uppercase tracking-wider">Volumetric Weight</div>
-                <div className="text-base font-black text-slate-900">{pkg.volumetric_weight_kg ?? '—'} <span className="text-xs font-normal text-slate-500">kg</span></div>
-              </div>
-              <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-200">
-                <div className="text-[10px] text-emerald-800 uppercase tracking-wider font-semibold">Chargeable Weight</div>
-                <div className="text-base font-black text-emerald-950">{pkg.chargeable_weight_kg ?? '—'} <span className="text-xs font-normal text-emerald-800">kg</span></div>
-              </div>
+            </div>
+            <div className="grid grid-cols-[80px_110px_1fr] border-b border-black">
+              <div className={`${dataCellCenter} font-bold`}>{pickupDate}</div>
+              <div className={`${dataCellCenter} font-bold text-[10px]`}>{pickupSlot}</div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 bg-slate-50/70 p-3 rounded-xl border border-slate-200 text-xs">
-              {pkg.length_cm && pkg.width_cm && pkg.height_cm && (
-                <Row label="Dimensions (L×W×H)" value={`${pkg.length_cm} × ${pkg.width_cm} × ${pkg.height_cm} cm`} />
-              )}
-              <Row label="Contents Category" value={pkg.category?.toUpperCase() || 'GENERAL MERCHANDISE'} />
-              <Row label="Item Description" value={pkg.description || 'Commercial Sample / Gift'} />
-              <Row label="Declared Customs Value" value={pkg.declared_value_inr != null ? fmtInr(pkg.declared_value_inr) : '—'} mono />
-              {pkg.insurance && (
-                <Row label="Transit Insurance" value={pkg.insurance_value_inr != null ? `${fmtInr(pkg.insurance_value_inr)} (Covered)` : 'Yes'} />
-              )}
-            </div>
-          </div>
-
-          {/* ── Financial Breakdown & Payment ───────────────────── */}
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <FileText size={13} className="text-brand" />
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">4. Freight Charges & Payment Mode</h2>
-            </div>
-            <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
-              <div className="divide-y divide-slate-100">
-                {[
-                  { label: 'Freight Base Rate', value: pricing.base_price },
-                  { label: 'Fuel Surcharge', value: pricing.fuel_surcharge },
-                  { label: 'Remote / ODA Surcharge', value: pricing.remote_area_surcharge },
-                  { label: 'Medicine / Specialized Surcharge', value: pricing.medicine_surcharge },
-                  { label: 'Electronics / Battery Surcharge', value: pricing.electronics_surcharge },
-                ].filter(r => r.value != null && r.value > 0).map(r => (
-                  <div key={r.label} className="flex items-center justify-between px-4 py-2 text-xs">
-                    <span className="text-slate-600">{r.label}</span>
-                    <span className="font-mono font-semibold text-slate-800">{fmtInr(r.value)}</span>
-                  </div>
-                ))}
-                {pricing.gst != null && pricing.gst > 0 && (
-                  <div className="flex items-center justify-between px-4 py-2 text-xs">
-                    <span className="text-slate-600">GST (18% Statutory)</span>
-                    <span className="font-mono font-semibold text-slate-800">{fmtInr(pricing.gst)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center justify-between px-5 py-2.5 bg-brand text-white">
-                <span className="text-xs font-bold uppercase tracking-wider">Net Total Payable</span>
-                <span className="font-mono text-base font-black">{fmtInr(pricing.total_price)} {pricing.currency}</span>
+            {/* PCS / Weight / Chargeable */}
+            <div className="grid grid-cols-[80px_110px_130px_1fr]">
+              <div className={headerCell}>PCS</div>
+              <div className={headerCell}>ACTUAL WEIGHT</div>
+              <div className={headerCell}>CHARGEABLE WT.</div>
+              <div className={`${cellBorder} flex items-center justify-center font-bold text-[13px]`} style={{ gridRow: 'span 2' }}>
+                Track on www.uniex.in
               </div>
             </div>
-
-            <div className="mt-2.5 flex items-center justify-between text-xs px-1">
-              <div>Payment Mode: <strong className="text-slate-800 uppercase">{pricing.payment_mode || 'ONLINE'}</strong></div>
-              <div>Payment Status: <strong className="text-emerald-700 uppercase">{pricing.payment_status || 'PAID'}</strong></div>
-              {pricing.invoice_number && <div>Invoice Ref: <strong className="font-mono">{pricing.invoice_number}</strong></div>}
+            <div className="grid grid-cols-[80px_110px_130px_1fr] border-b border-black">
+              <div className={`${dataCellCenter} font-bold text-base`}>1</div>
+              <div className={`${dataCellCenter} font-bold`}>{actWt.toFixed(2)} kg</div>
+              <div className={`${dataCellCenter} font-bold`}>{chgWt.toFixed(2)} kg</div>
             </div>
-          </div>
 
-          {/* ── Statutory Shipper Agreement & Signatures ────────── */}
-          <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 print:p-3 space-y-3">
-            <div className="text-[10px] text-slate-500 leading-relaxed print:text-[8.5px]">
-              <strong className="text-slate-700">SHIPPER DECLARATION:</strong> I/We hereby declare that the contents of this consignment are fully and accurately described above, do not contain any cash, jewellery, hazardous cargo or articles prohibited under national or international postal and aviation regulations. I accept the standard terms & conditions of carriage.
-            </div>
-            <div className="grid grid-cols-2 gap-6 pt-3 border-t border-slate-200 text-xs">
-              <div>
-                <div className="h-10 border-b border-dashed border-slate-400"></div>
-                <div className="text-[10px] font-semibold text-slate-500 uppercase mt-1">Shipper / Agent Signature</div>
+            {/* Volumetric / Signatures */}
+            <div className="grid grid-cols-[190px_1fr_1fr]">
+              <div className={`${cellBorder} p-1 text-[9px]`}>
+                <strong>VOLUMETRIC WEIGHT</strong><br />
+                <span className="text-[8px]">CMS/INCH : L X B X H</span><br />
+                {dimStr || '—'}
               </div>
-              <div>
-                <div className="h-10 border-b border-dashed border-slate-400"></div>
-                <div className="text-[10px] font-semibold text-slate-500 uppercase mt-1">UniEx Courier Authorized Officer</div>
+              <div className={`${cellBorder} p-1 text-[9px] text-center`}>
+                CONSIGNEE&apos;S SIGN. WITH SEAL
+                <div className="h-6" />
+              </div>
+              <div className={`${cellBorder} p-1 text-[9px] text-center`}>
+                AUTHORISED SIGN
+                <div className="h-6" />
               </div>
             </div>
           </div>
 
-          {/* ── Document Footer ─────────────────────────────────── */}
-          <div className="text-center text-[10px] text-slate-400 pt-2 print:text-[8px]">
-            Document Ref: AWB-{bill.awb_number} • Track live at <span className="text-brand font-semibold">https://uniex.in/track/{bill.booking_number}</span> • Support: +91 93808 39266
+          {/* Right: Financial summary */}
+          <div className={`${cellBorder} w-[170px]`}>
+            <table className="w-full text-[10px] border-collapse">
+              <tbody>
+                <tr className="border-b border-black">
+                  <td className="border-r border-black px-1 py-1 font-bold leading-tight">COURIER<br />CHARGES</td>
+                  <td className="px-1 py-1 text-right font-bold">{fmtRs(courierCharges)}</td>
+                </tr>
+                <tr className="border-b border-black">
+                  <td className="border-r border-black px-1 py-1 font-bold leading-tight">OTHER<br />CHARGE</td>
+                  <td className="px-1 py-1 text-right font-bold">{fmtRs(otherCharge)}</td>
+                </tr>
+                <tr className="border-b border-black">
+                  <td className="border-r border-black px-1 py-1 font-bold">GST</td>
+                  <td className="px-1 py-1 text-right font-bold">{fmtRs(gstVal)}</td>
+                </tr>
+                <tr className="border-b border-black">
+                  <td className="border-r border-black px-1 py-1 font-bold text-[11px]">TOTAL</td>
+                  <td className="px-1 py-1 text-right font-bold text-[11px]">{fmtRs(totalVal)}</td>
+                </tr>
+              </tbody>
+            </table>
+            <div className="px-1 py-0.5 text-[7px] text-slate-600 leading-tight">
+              Charge do not include taxes & duties which may paid at destination
+            </div>
+          </div>
+        </div>
+
+        {/* ═══ ROW 4: INVOICE BANNER ═══ */}
+        <div className="bg-black text-white text-center text-[11px] font-bold py-1 border border-black uppercase">
+          INVOICE
+        </div>
+
+        {/* ═══ ROW 5: INVOICE TABLE (12 rows) ═══ */}
+        <table className="w-full border-collapse text-[10px]">
+          <thead>
+            <tr className="bg-black text-white">
+              <th className="border border-black px-1 py-1 w-[40px]">SL NO.</th>
+              <th className="border border-black px-1 py-1">DESCRIPTION OF GOODS</th>
+              <th className="border border-black px-1 py-1 w-[70px]">QTY PKT</th>
+              <th className="border border-black px-1 py-1 w-[80px]">Amount Rs.</th>
+              <th className="border border-black px-1 py-1 w-[35px]">Ps.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {/* Row 1 — actual goods */}
+            <tr>
+              <td className="border border-black px-1 py-1.5 text-center">1.</td>
+              <td className="border border-black px-2 py-1.5">{goodsDesc}</td>
+              <td className="border border-black px-1 py-1.5 text-center">1 PKT</td>
+              <td className="border border-black px-1 py-1.5 text-right">{rsPart}</td>
+              <td className="border border-black px-1 py-1.5 text-center">{psPart}</td>
+            </tr>
+            {/* Rows 2-12 — empty */}
+            {Array.from({ length: 11 }, (_, i) => (
+              <tr key={i + 2}>
+                <td className="border border-black px-1 py-1.5 text-center">{i + 2}.</td>
+                <td className="border border-black px-2 py-1.5">&nbsp;</td>
+                <td className="border border-black px-1 py-1.5">&nbsp;</td>
+                <td className="border border-black px-1 py-1.5">&nbsp;</td>
+                <td className="border border-black px-1 py-1.5">&nbsp;</td>
+              </tr>
+            ))}
+            {/* Total Value row */}
+            <tr>
+              <td colSpan={2} className="border border-black px-2 py-1.5 text-[8px] leading-tight">
+                <strong>Declaration :</strong> I/We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
+              </td>
+              <td className="border border-black px-1 py-1.5 text-center font-bold text-[10px]">TOTAL VALUE</td>
+              <td className="border border-black px-1 py-1.5 text-right font-bold">{rsPart}</td>
+              <td className="border border-black px-1 py-1.5 text-center font-bold">{psPart}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        {/* ═══ ROW 6: SHIPPER AGREEMENT + SIGNATURE ═══ */}
+        <div className="grid grid-cols-[1fr_200px] border-t-2 border-black">
+          <div className={`${cellBorder} p-2 text-[8px] leading-tight`}>
+            <strong>SHIPPER AGREEMENT</strong><br />
+            I/We agree that the Conditions of Carriage apply to this shipment. Maximum compensation is limited to Rs. 5,000 or as per vendor&apos;s discretion final. I confirm that shipment contains no Cash, Jewellery, or Banned items. I/We consent to inspection by authorities and agree to pay Duties/Taxes/Return or any charges if the receiver refuses to pay. Original documents and this agreement may be retained until delivery. All disputes subject to Chennai Jurisdiction.
+          </div>
+          <div className={`${cellBorder} p-2 text-[9px] text-center font-bold`}>
+            SHIPPER / SENDER SIGNATURE & DATE
+            <div className="h-12" />
           </div>
         </div>
       </div>
@@ -379,26 +453,30 @@ export default function AeroBillPage() {
       {/* ── Print Styles ────────────────────────────────────────── */}
       <style>{`
         @media print {
+          @page {
+            size: A4 portrait;
+            margin: 8mm;
+          }
+          *, *:before, *:after {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          html, body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
           nav, header, aside, footer, .print\\:hidden {
             display: none !important;
           }
-          body {
-            background: white !important;
-            padding: 0 !important;
-            margin: 0 !important;
-          }
           #aero-bill-doc {
             box-shadow: none !important;
-            border: none !important;
             max-width: 100% !important;
             margin: 0 !important;
-            padding: 0 !important;
             width: 100% !important;
-            display: block !important;
-          }
-          @page {
-            margin: 8mm;
-            size: A4 portrait;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
           }
         }
       `}</style>
