@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { authApi } from '@/lib/api';
+import { authApi, getApiBaseUrl } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -48,9 +48,14 @@ const PROOF = [
 const INPUT_CLASS =
   'w-full rounded-md border border-hairline bg-[#F9FBF9] py-3 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/35 focus:border-brand';
 
+type View = 'login' | 'forgot' | 'reset';
+
 export default function LoginPage() {
   const { login, loginWithPhoneOtp, user } = useAuth();
   const router = useRouter();
+
+  // ── View
+  const [view, setView] = useState<View>('login');
 
   const [loginMethod, setLoginMethod] = useState<'password' | 'phone_otp'>('password');
 
@@ -66,6 +71,16 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // ── Forgot / reset state
+  const [fpEmail, setFpEmail] = useState('');
+  const [fpCode, setFpCode] = useState('');
+  const [fpPw, setFpPw] = useState('');
+  const [fpPwConfirm, setFpPwConfirm] = useState('');
+  const [fpShowPw, setFpShowPw] = useState(false);
+  const [fpLoading, setFpLoading] = useState(false);
+  const [fpError, setFpError] = useState('');
+  const [fpMsg, setFpMsg] = useState('');
 
   useEffect(() => {
     if (resendCountdown <= 0) return;
@@ -159,6 +174,59 @@ export default function LoginPage() {
     if (!user) return;
     routeByRole(user.role);
   }, [user, routeByRole]);
+
+  // ── Forgot password: step 1 — send reset code
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    setFpMsg('');
+    setFpLoading(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: fpEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setFpMsg(data.message || `A reset code has been sent to ${fpEmail}. Check your inbox.`);
+        setView('reset');
+      } else {
+        setFpError(data.detail || 'Something went wrong. Please try again.');
+      }
+    } catch {
+      setFpError('Network error. Please try again.');
+    }
+    setFpLoading(false);
+  };
+
+  // ── Forgot password: step 2 — set new password
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    if (fpPw !== fpPwConfirm) { setFpError('Passwords do not match.'); return; }
+    if (fpPw.length < 8) { setFpError('Password must be at least 8 characters.'); return; }
+    setFpLoading(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: fpEmail, token: fpCode, new_password: fpPw }),
+      });
+      if (res.ok || res.status === 204) {
+        setView('login');
+        setForm(f => ({ ...f, email: fpEmail }));
+        setFpEmail(''); setFpCode(''); setFpPw(''); setFpPwConfirm(''); setFpMsg('');
+        setSuccessMsg('Password reset successfully. Please sign in with your new password.');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setFpError(data.detail || 'Invalid or expired code. Please request a new one.');
+      }
+    } catch {
+      setFpError('Network error. Please try again.');
+    }
+    setFpLoading(false);
+  };
 
   const isLocked =
     error.toLowerCase().includes('locked') || error.toLowerCase().includes('429');
@@ -261,6 +329,191 @@ export default function LoginPage() {
       {/* Form panel */}
       <main className="flex flex-1 items-center justify-center bg-white px-5 py-12 sm:px-8">
         <motion.div variants={fadeUp} initial="hidden" animate="show" className="w-full max-w-sm">
+
+          {/* ── FORGOT PASSWORD ─────────────────────────────────── */}
+          {view === 'forgot' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setView('login')}
+                className="mb-5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-ink"
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                Back to sign in
+              </button>
+              <div className="mb-7">
+                <p className="eyebrow mb-2">Account recovery</p>
+                <h1 className="text-3xl font-bold tracking-tight text-ink">Reset password</h1>
+                <p className="mt-1.5 text-sm font-medium text-ink-soft">
+                  Enter your account email. We&apos;ll send a 12-character reset code.
+                </p>
+              </div>
+
+              {fpError && (
+                <div role="alert" className="mb-4 flex items-start gap-2 rounded-md bg-red-50 p-3.5 text-xs font-medium text-red-800">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{fpError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleForgotSubmit} className="space-y-4">
+                <div>
+                  <label htmlFor="fp-email" className={labelClass}>Email address</label>
+                  <div className="relative">
+                    <Mail size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="fp-email"
+                      type="email"
+                      required
+                      autoFocus
+                      autoComplete="email"
+                      value={fpEmail}
+                      onChange={(e) => setFpEmail(e.target.value)}
+                      className={`${INPUT_CLASS} pl-12 pr-4`}
+                      placeholder="you@example.com"
+                    />
+                  </div>
+                </div>
+                <button type="submit" disabled={fpLoading} className={primaryButtonClass}>
+                  {fpLoading ? (
+                    <><Loader2 size={18} className="animate-spin" aria-hidden="true" /> Sending…</>
+                  ) : (
+                    <>Send reset code <ArrowRight size={16} aria-hidden="true" /></>
+                  )}
+                </button>
+              </form>
+
+              <p className="mt-5 text-center text-xs text-ink-soft">
+                Already have a code?{' '}
+                <button
+                  type="button"
+                  onClick={() => setView('reset')}
+                  className="font-semibold text-brand hover:underline"
+                >
+                  Enter it here
+                </button>
+              </p>
+            </>
+          )}
+
+          {/* ── RESET PASSWORD ──────────────────────────────────── */}
+          {view === 'reset' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setView('forgot')}
+                className="mb-5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-ink"
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                Back
+              </button>
+              <div className="mb-7">
+                <p className="eyebrow mb-2">Account recovery</p>
+                <h1 className="text-3xl font-bold tracking-tight text-ink">Set new password</h1>
+              </div>
+
+              {fpMsg && (
+                <div role="status" className="mb-4 flex items-start gap-2 rounded-md bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900">
+                  <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{fpMsg}</span>
+                </div>
+              )}
+              {fpError && (
+                <div role="alert" className="mb-4 flex items-start gap-2 rounded-md bg-red-50 p-3.5 text-xs font-medium text-red-800">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{fpError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleResetSubmit} className="space-y-4">
+                <div>
+                  <label htmlFor="rp-email" className={labelClass}>Email address</label>
+                  <div className="relative">
+                    <Mail size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="rp-email"
+                      type="email"
+                      required
+                      value={fpEmail}
+                      onChange={(e) => setFpEmail(e.target.value)}
+                      className={`${INPUT_CLASS} pl-12 pr-4`}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="rp-code" className={labelClass}>Reset code</label>
+                  <div className="relative">
+                    <KeyRound size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="rp-code"
+                      type="text"
+                      required
+                      autoFocus
+                      maxLength={12}
+                      value={fpCode}
+                      onChange={(e) => setFpCode(e.target.value.toUpperCase())}
+                      className={`${INPUT_CLASS} pl-12 pr-4 font-mono tracking-widest`}
+                      placeholder="E.g. A3F9C1E08B2D"
+                    />
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-ink-soft">Check your email for the 12-character code.</p>
+                </div>
+
+                <div>
+                  <label htmlFor="rp-pw" className={labelClass}>New password</label>
+                  <div className="relative">
+                    <Lock size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="rp-pw"
+                      type={fpShowPw ? 'text' : 'password'}
+                      required
+                      value={fpPw}
+                      onChange={(e) => setFpPw(e.target.value)}
+                      className={`${INPUT_CLASS} pl-12 pr-14`}
+                      placeholder="Min. 8 characters"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFpShowPw((s) => !s)}
+                      aria-label={fpShowPw ? 'Hide password' : 'Show password'}
+                      className={toggleClass}
+                    >
+                      {fpShowPw ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="rp-pw2" className={labelClass}>Confirm new password</label>
+                  <div className="relative">
+                    <Lock size={18} className={iconClass} aria-hidden="true" />
+                    <input
+                      id="rp-pw2"
+                      type={fpShowPw ? 'text' : 'password'}
+                      required
+                      value={fpPwConfirm}
+                      onChange={(e) => setFpPwConfirm(e.target.value)}
+                      className={`${INPUT_CLASS} pl-12 pr-4`}
+                      placeholder="Repeat password"
+                    />
+                  </div>
+                </div>
+
+                <button type="submit" disabled={fpLoading} className={`${primaryButtonClass} mt-2`}>
+                  {fpLoading ? (
+                    <><Loader2 size={18} className="animate-spin" aria-hidden="true" /> Updating…</>
+                  ) : (
+                    <>Set new password <ArrowRight size={16} aria-hidden="true" /></>
+                  )}
+                </button>
+              </form>
+            </>
+          )}
+
+          {/* ── LOGIN ───────────────────────────────────────────── */}
+          {view === 'login' && (
+          <>
           <div className="mb-7">
             <p className="eyebrow mb-2">Welcome back</p>
             <h1 className="text-3xl font-bold tracking-tight text-ink">Sign in</h1>
@@ -375,6 +628,24 @@ export default function LoginPage() {
                     )}
                   </button>
                 </div>
+              </div>
+
+              {/* Forgot password link */}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('forgot');
+                    setFpEmail(form.email);
+                    setFpError('');
+                    setFpMsg('');
+                    setError('');
+                    setSuccessMsg('');
+                  }}
+                  className="text-xs font-semibold text-brand hover:underline"
+                >
+                  Forgot password?
+                </button>
               </div>
 
               <button type="submit" disabled={loading} className={`${primaryButtonClass} mt-2`}>
@@ -503,23 +774,25 @@ export default function LoginPage() {
             </div>
           )}
 
-          <p className="mt-7 border-t border-hairline pt-5 text-center text-xs text-ink-soft">
-            Don&apos;t have an account?{' '}
-            <Link href="/register" className="font-semibold text-brand hover:underline">
-              Create an account
-            </Link>
-          </p>
+              <p className="mt-7 border-t border-hairline pt-5 text-center text-xs text-ink-soft">
+                Don&apos;t have an account?{' '}
+                <Link href="/register" className="font-semibold text-brand hover:underline">
+                  Create an account
+                </Link>
+              </p>
 
-          <div className="mt-6 flex items-center justify-center gap-5 text-[11px] text-ink-muted">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck size={13} aria-hidden="true" />
-              Secure sign in
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Globe2 size={13} aria-hidden="true" />
-              220+ countries
-            </span>
-          </div>
+              <div className="mt-6 flex items-center justify-center gap-5 text-[11px] text-ink-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck size={13} aria-hidden="true" />
+                  Secure sign in
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe2 size={13} aria-hidden="true" />
+                  220+ countries
+                </span>
+              </div>
+          </>
+          )}
         </motion.div>
       </main>
     </div>

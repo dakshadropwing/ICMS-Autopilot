@@ -69,6 +69,18 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ mfa_token, totp_code }),
     }),
+
+  forgotPassword: (email: string) =>
+    request<{ message: string }>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (data: { email: string; token: string; new_password: string }) =>
+    request<void>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };
 
 export const usersApi = {

@@ -24,6 +24,14 @@ export declare const authApi: {
     mfaEnable: (totp_code: string) => Promise<void>;
     mfaDisable: (totp_code: string) => Promise<void>;
     mfaCompleteLogin: (mfa_token: string, totp_code: string) => Promise<TokenResponse>;
+    forgotPassword: (email: string) => Promise<{
+        message: string;
+    }>;
+    resetPassword: (data: {
+        email: string;
+        token: string;
+        new_password: string;
+    }) => Promise<void>;
 };
 export declare const usersApi: {
     me: () => Promise<UserOut>;

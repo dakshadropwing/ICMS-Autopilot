@@ -65,11 +65,12 @@ export default function AdminLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: fpEmail }),
       });
-      if (res.ok || res.status === 202) {
-        setFpMessage(`If ${fpEmail} is registered, a 12-character reset code has been sent. Check your inbox.`);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setFpMessage(data.message || `A reset code has been sent to ${fpEmail}. Check your inbox.`);
         setStep('reset');
       } else {
-        setFpError('Something went wrong. Try again.');
+        setFpError(data.detail || 'Something went wrong. Try again.');
       }
     } catch {
       setFpError('Network error. Try again.');

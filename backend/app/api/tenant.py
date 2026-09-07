@@ -46,6 +46,8 @@ def get_public_config(
 ):
     """Fetch public configuration and branding for the tenant based on request domain."""
     tenant_id = resolve_tenant_from_request(request, db)
+    if not tenant_id and not settings.is_production:
+        tenant_id = settings.DEFAULT_TENANT_ID
 
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:

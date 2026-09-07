@@ -86,4 +86,76 @@ export const VIEW_ONCE = {
     once: true,
     margin: '-60px 0px',
 };
+// ── Field-level validation message ───────────────────────────────────────
+// Deliberately quick (0.18s): an error under an input must read as immediate
+// feedback on what was just typed, not as a section animating in.
+export const fieldError = {
+    hidden: { opacity: 0, y: -4, height: 0 },
+    show: {
+        opacity: 1,
+        y: 0,
+        height: 'auto',
+        transition: { duration: 0.18, ease },
+    },
+};
+// ── Attention shake — for a rejected submit ──────────────────────────────
+export const shake = {
+    hidden: { x: 0 },
+    show: {
+        x: [0, -6, 6, -4, 4, 0],
+        transition: { duration: 0.4, ease },
+    },
+};
+// ── Pop in — badges, chips, counters ─────────────────────────────────────
+export const popIn = {
+    hidden: { opacity: 0, scale: 0.9 },
+    show: {
+        opacity: 1,
+        scale: 1,
+        transition: { duration: 0.34, ease },
+    },
+};
+// ── Blur reveal — headline text ──────────────────────────────────────────
+export const blurUp = {
+    hidden: { opacity: 0, y: 20, filter: 'blur(6px)' },
+    show: {
+        opacity: 1,
+        y: 0,
+        filter: 'blur(0px)',
+        transition: { duration: 0.6, ease },
+    },
+};
+// ── Draw a line/underline from the left ──────────────────────────────────
+export const drawLine = {
+    hidden: { scaleX: 0, opacity: 0 },
+    show: {
+        scaleX: 1,
+        opacity: 1,
+        transition: { duration: 0.55, ease },
+    },
+};
+// ── Slow ambient float — decorative hero elements ────────────────────────
+export const float = {
+    show: {
+        y: [0, -10, 0],
+        transition: { duration: 6, repeat: Infinity, ease: 'easeInOut' },
+    },
+};
+// ── Card lift on hover — pair with whileHover ────────────────────────────
+export const cardHover = {
+    rest: { y: 0, transition: { duration: 0.25, ease } },
+    hover: { y: -6, transition: { duration: 0.25, ease } },
+};
+/**
+ * Respect the OS "reduce motion" setting.
+ *
+ * Framer's `useReducedMotion` disables transforms per-component, but these
+ * variants are plain objects shared across pages, so the cheapest correct fix
+ * is to let callers swap in a no-op container. Anything decorative (float,
+ * shake, blurUp) should be wrapped in this at the call site.
+ */
+export const noMotion = {
+    hidden: { opacity: 1 },
+    show: { opacity: 1, transition: { duration: 0 } },
+};
 //# sourceMappingURL=motion.js.map
