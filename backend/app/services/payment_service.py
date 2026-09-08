@@ -38,7 +38,7 @@ RAZORPAY_KEY_SECRET = settings.RAZORPAY_KEY_SECRET
 # .env.example — so the shipped configuration silently accepted forged
 # payments. It is now opt-in, and refused outright in production.
 _keys_present = bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
-MOCK_MODE = settings.PAYMENT_MOCK_MODE and not _keys_present
+MOCK_MODE = bool(settings.PAYMENT_MOCK_MODE and not settings.is_production)
 
 if settings.is_production and not _keys_present:
     raise RuntimeError(
@@ -140,8 +140,14 @@ def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int
     except Exception as e:
         # Do NOT silently fall back to mock mode — surface the error so ops
         # can investigate. A silent fallback would create unverifiable orders.
-        logger.error("Razorpay order create failed for shipment %s: %s", shipment_id, e)
-        raise HTTPException(status_code=502, detail="Could not reach the payment gateway. Please try again.")
+        err_msg = str(e)
+        logger.error("Razorpay order create failed for shipment %s: %s", shipment_id, err_msg)
+        if "Authentication failed" in err_msg or "BAD_REQUEST_ERROR" in err_msg:
+            raise HTTPException(
+                status_code=503,
+                detail="Payment gateway authentication failed. Please verify Razorpay API keys in settings.",
+            )
+        raise HTTPException(status_code=503, detail="Could not reach the payment gateway. Please try again.")
 
 
 # ---------------------------------------------------------------------------
@@ -194,8 +200,14 @@ def create_wallet_topup_order(amount: float, db: Session, customer_id: int) -> d
     except HTTPException:
         raise
     except Exception as e:  # pragma: no cover - network/SDK failure path
-        logger.warning("Razorpay wallet-topup order create failed (%s).", e)
-        raise HTTPException(status_code=502, detail="Could not reach the payment gateway.")
+        err_msg = str(e)
+        logger.warning("Razorpay wallet-topup order create failed: %s", err_msg)
+        if "Authentication failed" in err_msg or "BAD_REQUEST_ERROR" in err_msg:
+            raise HTTPException(
+                status_code=503,
+                detail="Payment gateway authentication failed. Please verify Razorpay API keys in settings.",
+            )
+        raise HTTPException(status_code=503, detail="Could not reach the payment gateway. Please try again.")
 
 
 def verify_wallet_topup(
