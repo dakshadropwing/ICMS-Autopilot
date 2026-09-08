@@ -96,9 +96,80 @@ def is_whatsapp_configured() -> bool:
 
 
 def is_sms_configured() -> bool:
+    sid, token, _, _ = get_twilio_credentials()
+    from_sms = (getattr(settings, "TWILIO_SMS_FROM", "") or os.getenv("TWILIO_SMS_FROM", "")).strip()
     key_2fa = (getattr(settings, "TWOFACTOR_API_KEY", "") or os.getenv("TWOFACTOR_API_KEY", "")).strip()
     key_msg91 = os.getenv("MSG91_API_KEY", "").strip()
-    return bool(key_2fa or key_msg91)
+    return bool((sid and token and from_sms) or key_2fa or key_msg91)
+
+
+def send_twilio_sms(to_phone: str, message: str) -> Dict[str, Any]:
+    """Send a plain SMS via Twilio (distinct from send_twilio_whatsapp — SMS
+    and WhatsApp are sent from different Twilio sender identities).
+
+    Returns the same structured delivery dict shape as the other SMS senders:
+      {"success": bool, "status": "SENT" | "FAILED" | "NOT_CONFIGURED", "channel": "sms", "message_id": str | None, "error": str | None}
+    """
+    sid, token, _, main_acc_sid = get_twilio_credentials()
+    from_sms = (getattr(settings, "TWILIO_SMS_FROM", "") or os.getenv("TWILIO_SMS_FROM", "")).strip()
+    if not (sid and token and from_sms):
+        logger.info(f"[TWILIO SMS NOT CONFIGURED] Would send to {to_phone}:\n{message}")
+        return {
+            "success": False,
+            "status": "NOT_CONFIGURED",
+            "channel": "sms",
+            "message_id": None,
+            "error": "Twilio SMS not configured (missing TWILIO_SMS_FROM)",
+        }
+
+    norm_phone = normalize_phone_e164(to_phone)
+    if not norm_phone:
+        return {
+            "success": False,
+            "status": "FAILED",
+            "channel": "sms",
+            "message_id": None,
+            "error": f"Invalid recipient phone: {to_phone}",
+        }
+
+    masked_phone = _mask_phone(to_phone)
+    url_acc = main_acc_sid if main_acc_sid else sid
+    try:
+        with httpx.Client(timeout=4.0) as client:
+            resp = client.post(
+                f"https://api.twilio.com/2010-04-01/Accounts/{url_acc}/Messages.json",
+                auth=(sid, token),
+                data={"From": from_sms, "To": norm_phone, "Body": message},
+            )
+            if resp.is_success:
+                data = resp.json()
+                msg_sid = data.get("sid")
+                logger.info("TWILIO_SMS_SENT to=%s message_id=%s", masked_phone, msg_sid)
+                return {
+                    "success": True,
+                    "status": "SENT",
+                    "channel": "sms",
+                    "message_id": msg_sid,
+                    "error": None,
+                }
+            err_text = f"Twilio HTTP {resp.status_code}: {resp.text}"
+            logger.warning("TWILIO_SMS_FAILED to=%s error=%s", masked_phone, err_text)
+            return {
+                "success": False,
+                "status": "FAILED",
+                "channel": "sms",
+                "message_id": None,
+                "error": err_text,
+            }
+    except Exception as exc:
+        logger.error("TWILIO_SMS_EXCEPTION to=%s error=%s", masked_phone, exc)
+        return {
+            "success": False,
+            "status": "FAILED",
+            "channel": "sms",
+            "message_id": None,
+            "error": str(exc),
+        }
 
 
 def send_twilio_whatsapp(to_phone: str, message: str) -> Dict[str, Any]:
@@ -320,22 +391,31 @@ def send_msg91_sms(to_phone: str, message: str) -> Dict[str, Any]:
 
 
 def send_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dict[str, Any]:
-    """Send SMS using 2Factor if configured, falling back to MSG91, or stub log."""
+    """Send SMS via Twilio if configured, falling back to 2Factor, then MSG91, or stub log.
+
+    Twilio is tried first — it's the actively-maintained account on this
+    deployment; 2Factor/MSG91 remain as fallbacks for resilience rather than
+    being removed outright.
+    """
+    res_twilio = send_twilio_sms(to_phone, message)
+    if res_twilio.get("success"):
+        return res_twilio
+    last_result = res_twilio if res_twilio.get("status") != "NOT_CONFIGURED" else None
+
     res_2fa = send_twofactor_sms(to_phone, message, otp_code=otp_code)
     if res_2fa.get("success"):
         return res_2fa
     if res_2fa.get("status") != "NOT_CONFIGURED":
-        # Attempt fallback to MSG91 if 2fa failed
-        res_msg91 = send_msg91_sms(to_phone, message)
-        if res_msg91.get("success"):
-            return res_msg91
-        return res_2fa
+        last_result = res_2fa
 
     res_msg91 = send_msg91_sms(to_phone, message)
     if res_msg91.get("success"):
         return res_msg91
     if res_msg91.get("status") != "NOT_CONFIGURED":
-        return res_msg91
+        last_result = res_msg91
+
+    if last_result:
+        return last_result
 
     logger.info(f"[SMS NOT CONFIGURED] Would send to {to_phone}:\n{message}")
     return {

@@ -13,9 +13,6 @@ import hmac
 import logging
 import re
 import secrets
-import urllib.request
-import urllib.parse
-import json
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -81,42 +78,27 @@ _deliver = _deliver_email
 
 
 def _deliver_sms(phone: str, code: str) -> None:
-    """Send OTP code via SMS provider."""
-    delivered = False
+    """Send OTP code via SMS provider.
 
-    # 1. 2Factor.in SMS Integration
-    if getattr(settings, "TWOFACTOR_API_KEY", None):
-        try:
-            api_key = settings.TWOFACTOR_API_KEY
-            url = f"https://2factor.in/API/V1/{api_key}/SMS/{phone}/{code}/UNIEX_OTP"
-            req = urllib.request.Request(url, headers={"User-Agent": "UniEx-ICMS/2.0"})
-            with urllib.request.urlopen(req, timeout=5) as response:
-                if response.status == 200:
-                    delivered = True
-                    logger.info("2Factor SMS OTP dispatched to %s", phone)
-        except Exception as exc:
-            logger.warning("2Factor SMS delivery error for %s: %s", phone, exc)
+    Delegates to notification_service.send_sms (Twilio -> 2Factor -> MSG91)
+    instead of the raw urllib calls this used to make directly. That was a
+    second, independent implementation of the same Twilio/2Factor logic
+    already in notification_service.py, and it read a TWILIO_SMS_FROM value
+    that was never declared on Settings — `getattr(settings, "TWILIO_SMS_FROM",
+    "UniEx")` always silently fell through to the literal "UniEx" (not a
+    valid Twilio From value), so Twilio SMS delivery here never actually
+    worked. One shared, tested implementation now backs both login OTP and
+    the pickup/cash/delivery OTP flows.
+    """
+    from app.services.notification_service import send_sms
 
-    # 2. Twilio SMS Integration
-    if not delivered and getattr(settings, "TWILIO_ACCOUNT_SID", None) and getattr(settings, "TWILIO_AUTH_TOKEN", None):
-        try:
-            import base64
-            sid = settings.TWILIO_ACCOUNT_SID
-            auth = settings.TWILIO_AUTH_TOKEN
-            url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
-            data = urllib.parse.urlencode({
-                "To": f"+91{phone}" if not phone.startswith("+") else phone,
-                "From": getattr(settings, "TWILIO_SMS_FROM", "UniEx"),
-                "Body": f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share.",
-            }).encode("utf-8")
-            auth_header = "Basic " + base64.b64encode(f"{sid}:{auth}".encode("utf-8")).decode("utf-8")
-            req = urllib.request.Request(url, data=data, headers={"Authorization": auth_header})
-            with urllib.request.urlopen(req, timeout=5) as response:
-                if response.status in (200, 201):
-                    delivered = True
-                    logger.info("Twilio SMS OTP dispatched to %s", phone)
-        except Exception as exc:
-            logger.warning("Twilio SMS delivery error for %s: %s", phone, exc)
+    message = f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share."
+    result = send_sms(phone, message, otp_code=code)
+    delivered = bool(result.get("success"))
+    if delivered:
+        logger.info("SMS OTP dispatched to %s via %s", phone, result.get("channel", "sms"))
+    else:
+        logger.warning("SMS OTP delivery failed for %s: %s", phone, result.get("error"))
 
     # Dev fallback logging
     if settings.OTP_DEBUG_LOG and not settings.is_production:

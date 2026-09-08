@@ -185,6 +185,14 @@ class Settings(BaseSettings):
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_WHATSAPP_FROM: str = "whatsapp:+14155238886"
+    # Plain-SMS sender: a Twilio-purchased phone number (E.164, e.g. +1415...)
+    # or an approved alphanumeric sender ID. Distinct from TWILIO_WHATSAPP_FROM
+    # — WhatsApp and SMS are sent from different Twilio identities. Previously
+    # this was read via getattr(settings, "TWILIO_SMS_FROM", "UniEx") in
+    # otp_service.py without being declared here, so `extra = "ignore"" below
+    # silently dropped it from .env and the fallback literal "UniEx" (not a
+    # valid Twilio From value) was sent every time.
+    TWILIO_SMS_FROM: str = ""
     TWOFACTOR_API_KEY: str = ""
     TWOFACTOR_SENDER_ID: str = "UNIEX"
 
