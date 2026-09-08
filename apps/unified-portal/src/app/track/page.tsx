@@ -139,12 +139,14 @@ function TrackContent() {
       <WhatsAppButton message={result ? `Hi${companyName ? ` ${companyName}` : ''}, I want updates for booking: ${result.booking_number}` : undefined} />
 
       {/* ── HERO TRACKING SEARCH SECTION ───────────────────────────────────── */}
-      <section className="relative py-12 text-white overflow-hidden bg-[#0A1F0D]">
+      <section className="relative py-12 text-white overflow-hidden bg-[#0A1F0D] fx fx-dark-mesh fx-grain fx-drift">
         {/* Animated Mesh & Grain */}
         <div className="absolute inset-0 z-0 opacity-40">
           <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-brand rounded-full blur-[100px] opacity-70" aria-hidden="true" />
           <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-brand-dark rounded-full blur-[120px] opacity-70" aria-hidden="true" />
-          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay"></div>
+          {/* Grain now comes from .fx-grain (inline data URI in globals.css).
+              This element used to fetch noise.svg from grainy-gradients.vercel.app,
+              so every page load made a third-party request for decoration. */}
         </div>
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center relative z-10">
@@ -197,7 +199,7 @@ function TrackContent() {
 
       {/* ── EMPTY STATE ───────────────────────────────────────────────────── */}
       {!result && !loading && (
-        <section className="py-14 bg-[#F9FBF9]">
+        <section className="py-14 bg-[#F9FBF9] fx fx-mesh">
           <div className="max-w-4xl mx-auto px-4 sm:px-6">
 
             {/* What you'll see */}
@@ -266,7 +268,7 @@ function TrackContent() {
 
       {/* ── SHIPMENT RESULT CARD ───────────────────────────────────────────── */}
       {result && (
-        <section className="py-16 bg-[#F9FBF9] border-b border-[#E1E6E1] flex-1 relative">
+        <section className="py-16 bg-[#F9FBF9] border-b border-[#E1E6E1] flex-1 relative fx fx-mesh-alt fx-edge-top">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
 
             {/* Summary card */}

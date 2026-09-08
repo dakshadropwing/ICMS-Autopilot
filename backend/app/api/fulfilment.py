@@ -330,6 +330,7 @@ def issue_delivery_otp(
             otp_code=code,
             booking_number=shipment.booking_number,
             amount=shipment.total_price or 0.0,
+            fallback_email=shipment.receiver_email or shipment.sender_email,
         )
     except Exception as exc:
         logger.warning("Delivery OTP notification failed for %s: %s", shipment.booking_number, exc)

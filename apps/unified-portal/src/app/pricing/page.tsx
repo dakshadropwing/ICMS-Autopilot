@@ -403,7 +403,7 @@ export default function PricingPage() {
     <div className="min-h-screen bg-[#F7F9F7]">
 
       {/* ── HERO ─────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden pt-14 pb-24 sm:pt-20 sm:pb-32">
+      <section className="relative overflow-hidden pt-14 pb-24 sm:pt-20 sm:pb-32 fx fx-dark-mesh fx-grain fx-drift">
         <div className="absolute inset-0 gradient-brand" />
         <div className="absolute inset-0 opacity-40">
           <Image
@@ -1064,7 +1064,7 @@ export default function PricingPage() {
       </section>
 
       {/* ── WHAT'S INCLUDED ──────────────────────────────────────── */}
-      <section className="relative overflow-hidden bg-[var(--ink-deep)] px-4 py-16">
+      <section className="relative overflow-hidden bg-[var(--ink-deep)] px-4 py-16 fx fx-dark-dots">
         <div aria-hidden className="pointer-events-none absolute right-0 top-0 h-full w-1/2 rounded-full bg-brand/10 blur-[100px]" />
 
         <div className="relative z-10 mx-auto max-w-6xl">
@@ -1096,7 +1096,7 @@ export default function PricingPage() {
       </section>
 
       {/* ── HOW PRICING WORKS ────────────────────────────────────── */}
-      <section className="bg-white px-4 py-16">
+      <section className="bg-white px-4 py-16 fx fx-dots">
         <div className="mx-auto max-w-6xl">
           <div className="grid grid-cols-1 items-center gap-16 lg:grid-cols-12">
             <div className="lg:col-span-5">
@@ -1138,7 +1138,7 @@ export default function PricingPage() {
       </section>
 
       {/* ── FAQ ──────────────────────────────────────────────────── */}
-      <section className="border-t border-gray-100 bg-[#F9FBF9] px-4 py-16">
+      <section className="border-t border-gray-100 bg-[#F9FBF9] px-4 py-16 fx fx-mesh fx-edge-top">
         <div className="mx-auto max-w-3xl">
           <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mb-12 text-center">
             <h2 className="mb-4 text-3xl font-bold text-ink">Pricing FAQ</h2>
@@ -1175,7 +1175,7 @@ export default function PricingPage() {
       </section>
 
       {/* ── CTA ──────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden px-4 py-16 text-center text-white">
+      <section className="relative overflow-hidden px-4 py-16 text-center text-white fx fx-dark-mesh fx-grain">
         <div className="absolute inset-0 gradient-brand" />
         <div className="absolute inset-0 z-0">
            <Image

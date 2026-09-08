@@ -14,9 +14,7 @@ import logging
 import os
 import re
 import secrets
-import urllib.request
-import urllib.parse
-import json
+from typing import Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -81,70 +79,35 @@ def _deliver_email(email: str, code: str) -> None:
 _deliver = _deliver_email
 
 
-def _deliver_sms(phone: str, code: str) -> None:
-    """Send OTP code via SMS provider with fallback."""
-    delivered = False
-    import urllib.error
+def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None) -> None:
+    """Send OTP code via SMS provider, falling back to email if SMS fails.
 
-    # 1. 2Factor.in SMS Integration
-    if getattr(settings, "TWOFACTOR_API_KEY", None):
-        try:
-            api_key = settings.TWOFACTOR_API_KEY
-            tpl = getattr(settings, "TWOFACTOR_TEMPLATE_NAME", "") or os.getenv("TWOFACTOR_TEMPLATE_NAME", "")
-            if tpl.strip():
-                url = f"https://2factor.in/API/V1/{api_key}/SMS/{phone}/{code}/{tpl.strip()}"
-            else:
-                url = f"https://2factor.in/API/V1/{api_key}/SMS/{phone}/{code}"
-            
-            req = urllib.request.Request(url, headers={"User-Agent": "UniEx-ICMS/2.0"})
-            with urllib.request.urlopen(req, timeout=5) as response:
-                if response.status == 200:
-                    delivered = True
-                    logger.info("2Factor SMS OTP dispatched to %s", phone)
-        except urllib.error.HTTPError as http_err:
-            try:
-                err_body = http_err.read().decode()
-            except Exception:
-                err_body = str(http_err)
-            logger.warning("2Factor SMS delivery HTTP %s for %s: %s", http_err.code, phone, err_body)
-        except Exception as exc:
-            logger.warning("2Factor SMS delivery error for %s: %s", phone, exc)
+    Delegates to notification_service.send_sms (Twilio -> 2Factor -> MSG91)
+    instead of the raw urllib calls this used to make directly. That was a
+    second, independent implementation of the same Twilio/2Factor logic
+    already in notification_service.py, and it read a TWILIO_SMS_FROM value
+    that was never declared on Settings — `getattr(settings, "TWILIO_SMS_FROM",
+    "UniEx")` always silently fell through to the literal "UniEx" (not a
+    valid Twilio From value), so Twilio SMS delivery here never actually
+    worked. One shared, tested implementation now backs both login OTP and
+    the pickup/cash/delivery OTP flows.
 
-    # 2. Twilio SMS Integration
-    if not delivered and getattr(settings, "TWILIO_ACCOUNT_SID", None) and getattr(settings, "TWILIO_AUTH_TOKEN", None) and getattr(settings, "TWILIO_SMS_FROM", None):
-        try:
-            import base64
-            sid = settings.TWILIO_ACCOUNT_SID
-            auth = settings.TWILIO_AUTH_TOKEN
-            url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
-            data = urllib.parse.urlencode({
-                "To": f"+91{phone}" if not phone.startswith("+") else phone,
-                "From": settings.TWILIO_SMS_FROM,
-                "Body": f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share.",
-            }).encode("utf-8")
-            auth_header = "Basic " + base64.b64encode(f"{sid}:{auth}".encode("utf-8")).decode("utf-8")
-            req = urllib.request.Request(url, data=data, headers={"Authorization": auth_header})
-            with urllib.request.urlopen(req, timeout=5) as response:
-                if response.status in (200, 201):
-                    delivered = True
-                    logger.info("Twilio SMS OTP dispatched to %s", phone)
-        except Exception as exc:
-            logger.warning("Twilio SMS delivery error for %s: %s", phone, exc)
+    If every SMS provider fails (or none are configured) and a
+    `fallback_email` is available, the same code is emailed instead so the
+    user isn't locked out just because SMS delivery is down.
+    """
+    from app.services.notification_service import send_sms
 
-    # 3. WhatsApp OTP Fallback (Twilio)
-    if not delivered and getattr(settings, "TWILIO_ACCOUNT_SID", None) and getattr(settings, "TWILIO_AUTH_TOKEN", None) and getattr(settings, "TWILIO_WHATSAPP_FROM", None):
-        try:
-            from app.services import notification_service
-            wa_phone = f"+91{phone}" if not phone.startswith("+") else phone
-            res = notification_service.send_twilio_whatsapp(
-                to_phone=wa_phone,
-                message=f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share.",
-            )
-            if res.get("success"):
-                delivered = True
-                logger.info("WhatsApp fallback OTP dispatched to %s", wa_phone)
-        except Exception as wa_exc:
-            logger.warning("WhatsApp fallback OTP error for %s: %s", phone, wa_exc)
+    message = f"Your UniEx verification code is {code}. Valid for 5 minutes. Do not share."
+    result = send_sms(phone, message, otp_code=code)
+    delivered = bool(result.get("success"))
+    if delivered:
+        logger.info("SMS OTP dispatched to %s via %s", phone, result.get("channel", "sms"))
+    else:
+        logger.warning("SMS OTP delivery failed for %s: %s", phone, result.get("error"))
+        if fallback_email:
+            logger.info("Falling back to email OTP delivery for %s (SMS unavailable)", phone)
+            _deliver_email(fallback_email, code)
 
     # Dev fallback logging
     if settings.OTP_DEBUG_LOG or not settings.is_production:
@@ -263,7 +226,8 @@ def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
                 return u
         return None
 
-    if _find_user_by_phone(db, clean_p) is None:
+    user = _find_user_by_phone(db, clean_p)
+    if user is None:
         raise HTTPException(status_code=404, detail=ACCOUNT_NOT_FOUND_DETAIL)
 
     key = f"phone:{clean_p}"
@@ -284,7 +248,7 @@ def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
     ))
     db.commit()
 
-    _deliver_sms(clean_p, code)
+    _deliver_sms(clean_p, code, fallback_email=user.email)
     return clean_p, code
 
 

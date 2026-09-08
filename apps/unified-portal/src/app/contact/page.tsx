@@ -70,7 +70,7 @@ export default function ContactPage() {
       <WhatsAppButton />
 
       {/* ── HERO SECTION ─────────────────────────────────────────── */}
-      <section className="relative overflow-hidden border-b border-[#E1E6E1] py-12 text-white lg:py-16">
+      <section className="relative overflow-hidden border-b border-[#E1E6E1] py-12 text-white lg:py-16 fx fx-dark-mesh fx-grain fx-drift">
         <div className="absolute inset-0 gradient-brand" />
         <div aria-hidden className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden className="absolute top-10 right-0 h-72 w-72 rounded-full bg-[var(--accent-primary)]/20 blur-3xl" />
@@ -132,7 +132,7 @@ export default function ContactPage() {
       </section>
 
       {/* ── CONTACT INFO + FORM ──────────────────────────────────── */}
-      <section className="relative z-20 -mt-10 border-b border-[#E1E6E1] bg-[#F9FBF9] px-4 pb-20 pt-4 sm:-mt-14">
+      <section className="relative z-20 -mt-10 border-b border-[#E1E6E1] bg-[#F9FBF9] px-4 pb-20 pt-4 sm:-mt-14 fx fx-mesh fx-glow-top">
         <div className="mx-auto max-w-6xl">
           <div className="grid grid-cols-1 gap-8 rounded-[2rem] border border-black/5 bg-white p-6 shadow-[0_30px_80px_-20px_rgb(15,26,17,0.15)] sm:p-10 lg:grid-cols-2 lg:gap-12">
 

@@ -35,7 +35,7 @@ export default function CountriesPage() {
     <main className="min-h-screen bg-[var(--ink-deep)] text-white font-sans">
 
       {/* ── HERO ─────────────────────────────────────────────────────────── */}
-      <section className="relative py-16 px-4 overflow-hidden">
+      <section className="relative py-16 px-4 overflow-hidden fx fx-dark-mesh fx-grain fx-drift">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_#1a4d2230_0%,_transparent_70%)]" />
         <div className="absolute top-20 left-1/4 w-72 h-72 bg-brand/10 rounded-full blur-3xl" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#1a4d22]/10 rounded-full blur-3xl" />
@@ -73,7 +73,7 @@ export default function CountriesPage() {
       </section>
 
       {/* ── POPULAR DESTINATIONS ─────────────────────────────────────────── */}
-      <section className="max-w-6xl mx-auto px-4 pb-12">
+      <section className="max-w-6xl mx-auto px-4 pb-12 fx fx-dark-dots">
         <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }}>
           <div className="flex items-center gap-3 mb-6">
             <p className="eyebrow text-emerald-300"><Plane size={14} /> Popular destinations</p>
@@ -137,7 +137,7 @@ export default function CountriesPage() {
       </section>
 
       {/* ── COUNTRIES GRID ───────────────────────────────────────────────── */}
-      <section className="max-w-6xl mx-auto px-4 pb-24">
+      <section className="max-w-6xl mx-auto px-4 pb-24 fx fx-dark-mesh">
         {filtered.length === 0 ? (
           <div className="text-center py-12 text-white/40">
             <Globe2 size={48} className="mx-auto mb-4 opacity-30" />
@@ -182,7 +182,7 @@ export default function CountriesPage() {
       </section>
 
       {/* ── CTA BANNER ───────────────────────────────────────────────────── */}
-      <section className="max-w-6xl mx-auto px-4 pb-20">
+      <section className="max-w-6xl mx-auto px-4 pb-20 fx fx-dark-dots">
         <div className="glass-dark-strong bg-gradient-to-r from-brand/30 to-[#1a4d22]/20 rounded-3xl p-10 text-center">
           <h2 className="h2-section text-white mb-3">
             Don&apos;t see your country?

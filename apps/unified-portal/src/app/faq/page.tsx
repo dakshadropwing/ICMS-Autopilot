@@ -133,7 +133,7 @@ export default function FAQPage() {
   return (
     <div className="min-h-screen bg-white">
       {/* Hero */}
-      <section className="relative overflow-hidden border-b border-[#E1E6E1] pb-24 pt-14 text-white lg:pt-16">
+      <section className="relative overflow-hidden border-b border-[#E1E6E1] pb-24 pt-14 text-white lg:pt-16 fx fx-dark-mesh fx-grain fx-drift">
         <div className="absolute inset-0 gradient-brand" />
         <div className="absolute inset-0 opacity-30">
           <Image
