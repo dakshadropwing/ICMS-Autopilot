@@ -18,12 +18,15 @@ export declare const shipmentsApi: {
     generateAeroBill: (shipmentId: number) => Promise<AeroBillData>;
 };
 export interface AeroBillData {
+    id?: number;
     awb_number: string;
     booking_number: string;
     status: string;
     created_at: string | null;
     estimated_days: string | null;
     estimated_delivery_date: string | null;
+    pickup_date?: string | null;
+    pickup_slot?: string | null;
     carrier_name: string | null;
     service_name: string | null;
     carrier_awb: string | null;

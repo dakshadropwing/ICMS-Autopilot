@@ -25,7 +25,10 @@ export function getApiBaseUrl(): string {
     const parts = host.split('.');
     if (parts.length >= 2) {
       const rootDomain = parts.slice(-2).join('.');
-      const apiSub = process.env['NEXT_PUBLIC_API_SUBDOMAIN'] || 'api';
+      if (rootDomain === 'santhoshv.xyz') {
+        return `${protocol}//apiuniex.${rootDomain}`;
+      }
+      const apiSub = process.env['NEXT_PUBLIC_API_SUBDOMAIN'] || 'apiuniex';
       return `${protocol}//${apiSub}.${rootDomain}`;
     }
   }

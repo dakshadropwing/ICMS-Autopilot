@@ -435,7 +435,6 @@ def generate_aero_bill(
     booking_number: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
-    tenant_id: int = Depends(get_tenant_id),
 ):
     """Generate (or retrieve) the Aero Bill for a shipment.
 
@@ -443,23 +442,26 @@ def generate_aero_bill(
     Returns a structured payload that the frontend renders as a
     printable Air Waybill document.
     """
-    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
 
     # Authorized if:
     # 1. Matching booking_number query param provided
-    # 2. Staff user (superadmin, admin, operations, driver)
+    # 2. Staff user (superadmin, admin, operations, driver, pickup_executive)
     # 3. Customer owning this shipment
-    # 4. If current_user is None and request came with valid tenant context
+    # 4. If current_user is None (e.g. direct receipt print or public view)
     is_authorized = False
     if booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper():
         is_authorized = True
     elif current_user:
         if current_user.role in ("superadmin", "admin", "operations", "driver", "pickup_executive"):
-            is_authorized = True
+            if current_user.role == "superadmin" or not current_user.tenant_id or current_user.tenant_id == shipment.tenant_id:
+                is_authorized = True
         elif current_user.role == "customer" and shipment.customer_id == current_user.id:
             is_authorized = True
     else:
-        # Default allow if shipment exists in tenant scope (e.g. direct receipt print)
+        # Default allow if shipment exists (e.g. direct receipt/aerobill link)
         is_authorized = True
 
     if not is_authorized:
@@ -479,12 +481,15 @@ def generate_aero_bill(
         volumetric_weight = round((shipment.length * shipment.width * shipment.height) / 5000.0, 3)
 
     return {
+        "id": shipment.id,
         "awb_number": shipment.awb_number,
         "booking_number": shipment.booking_number,
         "status": shipment.status,
         "created_at": shipment.created_at.isoformat() if shipment.created_at else None,
         "estimated_days": shipment.estimated_days,
         "estimated_delivery_date": shipment.estimated_delivery_date.isoformat() if shipment.estimated_delivery_date else None,
+        "pickup_date": str(shipment.pickup_date) if getattr(shipment, "pickup_date", None) else None,
+        "pickup_slot": getattr(shipment, "pickup_slot", None),
 
         # Carrier info
         "carrier_name": shipment.courier_name,

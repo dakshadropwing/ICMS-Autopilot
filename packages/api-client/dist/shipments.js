@@ -29,9 +29,86 @@ export const shipmentsApi = {
     get: (id) => request(`/api/shipments/${id}`),
     getByBooking: (bookingNumber) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
     /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
-    generateAeroBill: (shipmentId) => request(`/api/shipments/${shipmentId}/generate-aero-bill`, {
-        method: 'POST',
-    }),
+    generateAeroBill: async (shipmentId) => {
+        try {
+            return await request(`/api/shipments/${shipmentId}/generate-aero-bill`, {
+                method: 'POST',
+            });
+        }
+        catch (primaryErr) {
+            try {
+                const s = await request(`/api/shipments/${shipmentId}`);
+                const chargeableWeight = s.chargeable_weight || s.actual_weight || 0;
+                let volumetricWeight = s.volumetric_weight;
+                if (!volumetricWeight && s.length && s.width && s.height) {
+                    volumetricWeight = Math.round(((s.length * s.width * s.height) / 5000) * 1000) / 1000;
+                }
+                return {
+                    id: s.id,
+                    awb_number: s.awb_number || s.booking_number,
+                    booking_number: s.booking_number,
+                    status: s.status,
+                    created_at: s.created_at || null,
+                    estimated_days: s.estimated_days || null,
+                    estimated_delivery_date: s.estimated_delivery_date || null,
+                    pickup_date: s.pickup_date || null,
+                    pickup_slot: s.pickup_slot || null,
+                    carrier_name: s.courier_name || null,
+                    service_name: s.service_name || null,
+                    carrier_awb: s.carrier_awb || null,
+                    sender: {
+                        name: s.sender_name,
+                        phone: s.sender_phone || null,
+                        email: s.sender_email || null,
+                        address: s.sender_address || null,
+                        city: s.sender_city || null,
+                        state: s.sender_state || null,
+                        pincode: s.sender_pincode || null,
+                        country: 'India',
+                    },
+                    receiver: {
+                        name: s.receiver_name,
+                        phone: s.receiver_phone || null,
+                        email: s.receiver_email || null,
+                        address: s.receiver_address || null,
+                        city: s.receiver_city || null,
+                        state: s.receiver_state || null,
+                        pincode: s.receiver_pincode || null,
+                        country: s.receiver_country,
+                    },
+                    package: {
+                        actual_weight_kg: s.actual_weight,
+                        volumetric_weight_kg: volumetricWeight || null,
+                        chargeable_weight_kg: chargeableWeight,
+                        length_cm: s.length || null,
+                        width_cm: s.width || null,
+                        height_cm: s.height || null,
+                        category: s.category || null,
+                        description: s.description || s.item_description || null,
+                        declared_value_inr: s.declared_value || null,
+                        insurance: Boolean(s.insurance),
+                        insurance_value_inr: s.insurance_value || null,
+                    },
+                    pricing: {
+                        base_price: s.base_price || null,
+                        fuel_surcharge: s.fuel_surcharge || null,
+                        remote_area_surcharge: s.remote_area_surcharge || null,
+                        medicine_surcharge: s.medicine_surcharge || null,
+                        electronics_surcharge: s.electronics_surcharge || null,
+                        gst: s.gst || null,
+                        total_price: s.total_price || null,
+                        currency: s.currency || 'INR',
+                        payment_mode: s.payment_mode || null,
+                        payment_status: s.payment_status || null,
+                        invoice_number: s.invoice_number || null,
+                    },
+                };
+            }
+            catch {
+                throw primaryErr;
+            }
+        }
+    },
 };
 export const trackingApi = {
     get: (bookingNumber) => request(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
