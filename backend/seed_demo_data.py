@@ -170,14 +170,41 @@ def seed_database():
             if not kyc:
                 doc_type = "aadhaar" if i % 2 == 0 else "passport"
                 status = "approved" if i < 10 else "pending"
+                kyc_filename = f"kyc_{user.id}.pdf"
                 kyc = KYCDocument(
                     user_id=user.id,
                     doc_type=doc_type,
-                    file_url=f"/uploads/kyc_{user.id}.pdf",
-                    file_name=f"kyc_{user.id}.pdf",
+                    file_url=f"/uploads/{kyc_filename}",
+                    file_name=kyc_filename,
                     status=status,
                 )
                 db.add(kyc)
+
+                # Ensure physical mock file exists on disk
+                upload_target = os.path.join(settings.UPLOAD_DIR, kyc_filename)
+                if not os.path.exists(upload_target):
+                    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+                    try:
+                        from reportlab.lib.pagesizes import letter
+                        from reportlab.pdfgen import canvas
+                        c = canvas.Canvas(upload_target, pagesize=letter)
+                        c.setFillColorRGB(0.17, 0.43, 0.21)
+                        c.rect(0, letter[1] - 80, letter[0], 80, stroke=0, fill=1)
+                        c.setFillColorRGB(1, 1, 1)
+                        c.setFont("Helvetica-Bold", 18)
+                        c.drawString(40, letter[1] - 50, "UNIEX LOGISTICS — KYC VERIFICATION DOCUMENT")
+                        c.setFillColorRGB(0.1, 0.1, 0.1)
+                        c.setFont("Helvetica-Bold", 14)
+                        c.drawString(40, letter[1] - 120, f"Customer #{user.id} — {doc_type.upper()} Document")
+                        c.setFont("Helvetica", 11)
+                        c.drawString(40, letter[1] - 150, f"Account Holder: {user.full_name}")
+                        c.drawString(40, letter[1] - 170, f"Email: {user.email}")
+                        c.drawString(40, letter[1] - 190, f"Status: {status.capitalize()}")
+                        c.drawString(40, letter[1] - 210, f"Verification Reference: KYC-2026-VAL-{user.id:04d}")
+                        c.save()
+                    except Exception:
+                        with open(upload_target, "wb") as f:
+                            f.write(b"%PDF-1.4\n%mock kyc document\n")
         db.commit()
 
         # 3. Create Shipments across complete 14-stage lifecycle

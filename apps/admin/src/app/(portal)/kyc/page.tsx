@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { kycApi, KYCDoc } from '@/lib/api';
+import { kycApi, KYCDoc, getApiBaseUrl } from '@/lib/api';
 import { RefreshCw, ShieldCheck, AlertCircle, CheckCircle, XCircle, ExternalLink, FileText, X, Check } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
@@ -21,11 +21,22 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function resolveDocUrl(fileUrl: string): string {
+  if (!fileUrl) return '';
+  if (fileUrl.startsWith('data:') || fileUrl.startsWith('http://') || fileUrl.startsWith('https://')) {
+    return fileUrl;
+  }
+  const base = getApiBaseUrl().replace(/\/+$/, '');
+  const path = fileUrl.startsWith('/') ? fileUrl : `/${fileUrl}`;
+  return `${base}${path}`;
+}
+
 function openDocInNewTab(fileUrl: string, fileName: string) {
   if (!fileUrl) return;
-  if (fileUrl.startsWith('data:')) {
+  const resolved = resolveDocUrl(fileUrl);
+  if (resolved.startsWith('data:')) {
     try {
-      const parts = fileUrl.split(';base64,');
+      const parts = resolved.split(';base64,');
       const contentType = parts[0].split(':')[1];
       const raw = window.atob(parts[1]);
       const uInt8Array = new Uint8Array(raw.length);
@@ -34,10 +45,10 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
       window.open(URL.createObjectURL(blob), '_blank');
     } catch {
       const win = window.open();
-      if (win) win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);
+      if (win) win.document.write(`<img src="${resolved}" style="max-width:100%;" alt="${fileName}"/>`);
     }
   } else {
-    window.open(fileUrl, '_blank');
+    window.open(resolved, '_blank');
   }
 }
 
@@ -268,13 +279,13 @@ export default function KYCPage() {
                   <div className="bg-gray-50 rounded-2xl border border-gray-200 p-3 flex flex-col items-center justify-center min-h-[200px]">
                     {selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp)$/i) || selectedDoc.file_url.startsWith('data:image') || selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp)$/i) ? (
                       <img
-                        src={selectedDoc.file_url}
+                        src={resolveDocUrl(selectedDoc.file_url)}
                         alt={selectedDoc.file_name || 'KYC Document'}
                         className="max-h-72 w-auto object-contain rounded-xl"
                       />
                     ) : selectedDoc.file_url.startsWith('data:application/pdf') || selectedDoc.file_name?.endsWith('.pdf') ? (
                       <iframe
-                        src={selectedDoc.file_url}
+                        src={resolveDocUrl(selectedDoc.file_url)}
                         title={selectedDoc.file_name || 'PDF'}
                         className="w-full h-64 rounded-xl border border-gray-200"
                       />

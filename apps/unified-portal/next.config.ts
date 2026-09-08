@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: ["100.123.246.46"],
 
+  async rewrites() {
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+    return [
+      {
+        source: "/uploads/:path*",
+        destination: `${backendUrl}/uploads/:path*`,
+      },
+    ];
+  },
+
   /**
    * HTML documents must revalidate; hashed assets must not.
    *

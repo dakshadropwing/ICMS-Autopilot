@@ -9,6 +9,7 @@ import {
   shipmentsApi, ShipmentOut,
   kycApi, KYCDoc,
   addressesApi, SavedAddress, SavedAddressCreate,
+  getApiBaseUrl,
 } from '@/lib/api';
 import {
   Package, ArrowRight, Search, ChevronRight, ChevronLeft,
@@ -542,11 +543,22 @@ function TrackForm() {
   );
 }
 
+function resolveDocUrl(fileUrl: string): string {
+  if (!fileUrl) return '';
+  if (fileUrl.startsWith('data:') || fileUrl.startsWith('http://') || fileUrl.startsWith('https://')) {
+    return fileUrl;
+  }
+  const base = getApiBaseUrl().replace(/\/+$/, '');
+  const path = fileUrl.startsWith('/') ? fileUrl : `/${fileUrl}`;
+  return `${base}${path}`;
+}
+
 function openDocInNewTab(fileUrl: string, fileName: string) {
   if (!fileUrl) return;
-  if (fileUrl.startsWith('data:')) {
+  const resolved = resolveDocUrl(fileUrl);
+  if (resolved.startsWith('data:')) {
     try {
-      const parts = fileUrl.split(';base64,');
+      const parts = resolved.split(';base64,');
       const contentType = parts[0].split(':')[1];
       const raw = window.atob(parts[1]);
       const rawLength = raw.length;
@@ -562,11 +574,11 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
       console.warn('Failed to parse base64 data URL', e);
       const win = window.open();
       if (win) {
-        win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);
+        win.document.write(`<img src="${resolved}" style="max-width:100%;" alt="${fileName}"/>`);
       }
     }
   } else {
-    window.open(fileUrl, '_blank');
+    window.open(resolved, '_blank');
   }
 }
 
