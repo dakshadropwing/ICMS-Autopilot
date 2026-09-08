@@ -497,6 +497,7 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
     pod = shipment.pod
 
     return PublicTrackingOut(
+        id=shipment.id,
         release_gate=gate_out,
         ndr=ndr_out,
         is_delivered=bool(pod),

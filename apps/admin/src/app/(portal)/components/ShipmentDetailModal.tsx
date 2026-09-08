@@ -46,7 +46,7 @@ interface ShipmentDetailModalProps {
 const ADMIN_TRACKING_STEPS = [
   { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
   { label: 'Pickup Scheduled',  statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
-  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
+  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'awb_generated', 'vendor_allocated', 'manifested'] },
   { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
   { label: 'Customs Delay',     statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
   { label: 'Out for Delivery',  statuses: ['out_for_delivery'] },
@@ -61,13 +61,21 @@ function getAdminStepIndex(status: string): number {
   return -1;
 }
 
-export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: ShipmentDetailModalProps) {
+export default function ShipmentDetailModal({ shipment: initialShipment, onClose, onRefresh }: ShipmentDetailModalProps) {
   const [mounted, setMounted] = useState(false);
+  const [currentShipment, setCurrentShipment] = useState<any>(initialShipment);
+  const shipment = currentShipment;
   const [activeTab, setActiveTab] = useState<'overview' | 'package' | 'financials' | 'tracking'>('overview');
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    setCurrentShipment(initialShipment);
+    setStatusVal(initialShipment.status);
+    setEventLocation(initialShipment.receiver_city || '');
+  }, [initialShipment]);
   
   // Tracking milestone creation state
   const [showAddEvent, setShowAddEvent] = useState(false);
@@ -90,14 +98,35 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
     setAddingEvent(true);
     setEventMsg(null);
     try {
-      await adminApi.addTracking(shipment.id, {
+      const newEv = await adminApi.addTracking(shipment.id, {
         status: eventStatus,
         location: eventLocation.trim() || undefined,
         description: eventDesc.trim() || undefined,
       });
-      setEventMsg({ type: 'success', text: 'Tracking milestone added successfully!' });
+      setEventMsg({ type: 'success', text: 'Tracking milestone recorded successfully!' });
       setShowAddEvent(false);
       setEventDesc('');
+      setStatusVal(eventStatus);
+      setCurrentShipment((prev: any) => {
+        const events = [...(prev.tracking_events || prev.events || [])];
+        if (newEv) {
+          events.push(newEv);
+        } else {
+          events.push({
+            id: Date.now(),
+            status: eventStatus,
+            location: eventLocation.trim() || null,
+            description: eventDesc.trim() || null,
+            timestamp: new Date().toISOString(),
+          });
+        }
+        return {
+          ...prev,
+          status: eventStatus,
+          tracking_events: events,
+          events: events,
+        };
+      });
       onRefresh();
     } catch (err: any) {
       setEventMsg({ type: 'error', text: err.message || 'Failed to add tracking event.' });
@@ -111,8 +140,22 @@ export default function ShipmentDetailModal({ shipment, onClose, onRefresh }: Sh
     setUpdatingStatus(true);
     setStatusMsg('');
     try {
-      await adminApi.updateStatus(shipment.id, { status: statusVal });
+      const updated = await adminApi.updateStatus(shipment.id, { status: statusVal });
       setStatusMsg('Status updated successfully!');
+      setCurrentShipment((prev: any) => ({
+        ...prev,
+        status: statusVal,
+        tracking_events: updated?.tracking_events || [
+          ...(prev?.tracking_events || prev?.events || []),
+          {
+            id: Date.now(),
+            status: statusVal,
+            location: prev?.sender_city || prev?.receiver_city || 'Chennai Hub',
+            description: `Status updated to ${statusVal.replace(/_/g, ' ')}.`,
+            timestamp: new Date().toISOString(),
+          }
+        ],
+      }));
       onRefresh();
     } catch (err: any) {
       setStatusMsg(err.message || 'Failed to update status.');

@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { trackingApi, ShipmentOut } from '@/lib/api';
-import { Search, Loader2, MapPin, Package, CheckCircle, AlertTriangle, Radar } from 'lucide-react';
+import { trackingApi, adminApi, ShipmentOut } from '@/lib/api';
+import { Search, Loader2, MapPin, Package, CheckCircle, AlertTriangle, Radar, Plus, CheckCircle2, RefreshCw, X } from 'lucide-react';
 import PageIntro from './PageIntro';
 
 const TRACK_STEPS_ADMIN = [
   { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
   { label: 'Pickup Scheduled',  statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
-  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
+  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'awb_generated', 'vendor_allocated', 'manifested'] },
   { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
   { label: 'Customs Delay',     statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
   { label: 'Out for Delivery',  statuses: ['out_for_delivery'] },
@@ -25,17 +25,29 @@ function getAdminTrackStepIdx(status: string): number {
 
 export default function TrackingSection({ initialQuery = '' }: { initialQuery?: string }) {
   const [awb, setAwb] = useState(initialQuery);
-  const [shipment, setShipment] = useState<ShipmentOut | null>(null);
+  const [shipment, setShipment] = useState<ShipmentOut | any | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Manual Milestone Form State
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [eventStatus, setEventStatus] = useState('in_transit');
+  const [eventLocation, setEventLocation] = useState('');
+  const [eventDesc, setEventDesc] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const runSearch = useCallback(async (query: string) => {
     if (!query.trim()) return;
     setLoading(true);
     setError('');
-    setShipment(null);
+    setMsg(null);
     try {
-      setShipment(await trackingApi.get(query.trim()));
+      const data = await trackingApi.get(query.trim());
+      setShipment(data);
+      if (data) {
+        setEventLocation((data as any).receiver_city || (data as any).destination_city || (data as any).receiver_country || '');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Tracking information not found.');
     } finally {
@@ -43,8 +55,6 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
     }
   }, []);
 
-  // The admin header has a search box that routes here; run its query on
-  // arrival so the user does not have to retype what they just entered.
   useEffect(() => {
     if (!initialQuery) return;
     setAwb(initialQuery);
@@ -56,12 +66,36 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
     runSearch(awb);
   };
 
+  const handleAddMilestone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shipment?.id && !shipment?.booking_number) return;
+    setSubmitting(true);
+    setMsg(null);
+    try {
+      const shipmentId = shipment.id || shipment.booking_number;
+      await adminApi.addTracking(shipmentId, {
+        status: eventStatus,
+        location: eventLocation.trim() || undefined,
+        description: eventDesc.trim() || undefined,
+      });
+      setMsg({ type: 'success', text: 'Tracking milestone added successfully!' });
+      setShowAddModal(false);
+      setEventDesc('');
+      // Reload fresh tracking data
+      runSearch(shipment.booking_number || awb);
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err?.message || 'Failed to record tracking milestone.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="max-w-4xl mx-auto space-y-5">
       <PageIntro
         icon={Radar}
         title="Track Shipment"
-        description="Look up a shipment by AWB or booking number"
+        description="Look up a shipment by AWB or booking number and update checkpoints"
       />
 
       {/* ── Search bar ────────────────────────────────────────── */}
@@ -71,13 +105,13 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           type="text"
           value={awb}
           onChange={e => setAwb(e.target.value)}
-          placeholder="e.g. ICMS-2026..."
+          placeholder="e.g. ICMS-2026... or AWB"
           className="w-full pl-12 pr-28 py-3.5 text-base border border-gray-200 rounded-2xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-4 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all bg-white"
         />
         <button 
           type="submit"
           disabled={loading || !awb.trim()}
-          className="absolute right-2 top-1/2 -translate-y-1/2 btn-primary px-5 py-2 rounded-xl"
+          className="absolute right-2 top-1/2 -translate-y-1/2 btn-primary px-5 py-2 rounded-xl cursor-pointer"
         >
           {loading ? <Loader2 size={16} className="animate-spin" /> : 'Track'}
         </button>
@@ -85,6 +119,14 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
       {error && (
         <div className="alert alert-error text-center animate-in">{error}</div>
+      )}
+
+      {msg && (
+        <div className={`p-4 rounded-xl text-xs font-bold ${
+          msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+        }`}>
+          {msg.text}
+        </div>
       )}
 
       {shipment && (
@@ -95,12 +137,20 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
               <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Booking</div>
               <div className="text-lg font-bold cell-mono" style={{ color: 'var(--brand-primary)' }}>{shipment.booking_number}</div>
             </div>
-            {shipment.awb_number && (
-              <div className="text-right">
-                <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">AWB</div>
-                <div className="text-base font-bold text-gray-900">{shipment.awb_number}</div>
-              </div>
-            )}
+            <div className="flex items-center gap-3">
+              {shipment.awb_number && (
+                <div className="text-right">
+                  <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">AWB</div>
+                  <div className="text-base font-bold text-gray-900">{shipment.awb_number}</div>
+                </div>
+              )}
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+              >
+                <Plus size={14} /> Add Milestone
+              </button>
+            </div>
           </div>
 
           <div className="p-6">
@@ -195,6 +245,84 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           </div>
         </div>
       )}
+
+      {/* ── Modal for Adding Milestone ────────────────────────── */}
+      {showAddModal && shipment && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">Record Tracking Milestone</h3>
+                <p className="text-xs text-gray-500 font-mono mt-0.5">{shipment.booking_number}</p>
+              </div>
+              <button onClick={() => setShowAddModal(false)} className="text-gray-400 hover:text-gray-600 p-1">
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddMilestone} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Status Checkpoint *</label>
+                <select
+                  value={eventStatus}
+                  onChange={e => setEventStatus(e.target.value)}
+                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold bg-white focus:ring-2 focus:ring-[#2C6E35] outline-none"
+                >
+                  {[
+                    'booked', 'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified',
+                    'awb_generated', 'vendor_allocated', 'manifested', 'dispatched', 'in_transit',
+                    'arrived_destination', 'customs_cleared', 'out_for_delivery', 'delivered',
+                    'ndr', 'on_hold', 'return_to_origin', 'cancelled'
+                  ].map(st => (
+                    <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Checkpoint Location</label>
+                <input
+                  type="text"
+                  value={eventLocation}
+                  onChange={e => setEventLocation(e.target.value)}
+                  placeholder="e.g. London Heathrow Gateway / Mumbai Hub"
+                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-[#2C6E35] outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Description / Remarks</label>
+                <textarea
+                  rows={3}
+                  value={eventDesc}
+                  onChange={e => setEventDesc(e.target.value)}
+                  placeholder="e.g. Package arrived at distribution facility. Dispatched to local delivery vehicle."
+                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-[#2C6E35] outline-none resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-xs font-bold hover:bg-gray-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                >
+                  {submitting ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
+                  <span>{submitting ? 'Recording…' : 'Record Checkpoint'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

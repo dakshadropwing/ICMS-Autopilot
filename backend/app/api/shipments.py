@@ -37,13 +37,16 @@ from app.services import notification_service
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
 
-ADMIN_OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
+ADMIN_OPS_ROLES = (
+    "superadmin", "admin", "pickup_executive", "operations", "driver",
+    "staff", "crm", "finance", "manager", "branch_admin", "tenant_admin",
+)
 
 # AWB assignment and manual tracking-event injection are admin/ops-grade
 # actions — a pickup executive's job is scoped to completing a pickup via
 # the OTP-gated /shipments/{id}/complete-pickup endpoint (fulfilment.py),
 # not to allocating carrier AWB numbers or writing arbitrary tracking
-# history. `driver` is left in place; only `pickup_executive` is narrowed.
+# history.
 AWB_TRACKING_ROLES = tuple(r for r in ADMIN_OPS_ROLES if r != "pickup_executive")
 
 # A pickup executive may use the generic status endpoint for exactly one
@@ -342,44 +345,88 @@ def add_tracking_event(
 
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
 
-    # Sync shipment status with event status
-    status_str = body.status
-    if status_str == "assigned":
+    # Clean and normalize status string
+    raw_status = (body.status or "").strip().lower().replace(" ", "_").replace("-", "_")
+    if raw_status == "assigned":
         status_str = "pickup_assigned"
-    elif status_str == "returned":
+    elif raw_status in ("returned", "rto"):
         status_str = "return_to_origin"
+    elif raw_status:
+        status_str = raw_status
+    else:
+        status_str = shipment.status or "in_transit"
+
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
     default_title, default_desc = STATUS_INFO.get(
-        status_str, (status_str.replace("_", " ").title(), body.description or f"Status: {status_str}")
+        status_str, (status_str.replace("_", " ").title(), body.description or f"Status updated to {status_str.replace('_', ' ')}.")
     )
     title = body.title or default_title
     description = body.description or default_desc
+
+    source = body.source or "Operations"
+    if source == "System" and getattr(current_user, "role", None):
+        source = f"Manual ({current_user.role.replace('_', ' ').title()})"
+
+    location = body.location or (
+        shipment.sender_city if status_str in ("booked", "pending", "confirmed", "pickup_assigned", "picked_up", "received_hub")
+        else (shipment.receiver_city or shipment.receiver_country)
+    )
 
     event = TrackingEvent(
         shipment_id=shipment_id,
         status=status_str,
         title=title,
-        source=body.source or "Operations",
-        location=body.location,
+        source=source,
+        location=location,
         description=description,
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
 
     # Add in-app notification
-    notif = Notification(
-        user_id=shipment.customer_id,
-        title=f"Shipment Update: {title}",
-        message=f"{shipment.booking_number}: {description}",
-        type="shipment",
-        reference_id=shipment.booking_number,
-    )
-    db.add(notif)
+    if shipment.customer_id:
+        notif = Notification(
+            user_id=shipment.customer_id,
+            title=f"Shipment Update: {title}",
+            message=f"{shipment.booking_number}: {description}",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        )
+        db.add(notif)
 
     db.commit()
     db.refresh(event)
+    db.refresh(shipment)
+
+    # Customer notifications (Email & SMS/WhatsApp)
+    if shipment.customer_id:
+        customer = db.query(User).filter(User.id == shipment.customer_id).first()
+        if customer:
+            if customer.email and getattr(customer, "tracking_alerts", True):
+                try:
+                    send_status_update(
+                        to_email=customer.email,
+                        customer_name=customer.full_name or customer.email,
+                        booking_number=shipment.booking_number,
+                        new_status=status_str,
+                        receiver_name=shipment.receiver_name,
+                        receiver_country=shipment.receiver_country,
+                    )
+                except Exception:
+                    pass
+            phone = shipment.sender_phone or getattr(customer, "phone", None)
+            if phone:
+                try:
+                    notification_service.send_status_update(
+                        phone=phone,
+                        booking_number=shipment.booking_number,
+                        new_status=status_str,
+                    )
+                except Exception:
+                    pass
+
     out_data = TrackingEventOut.model_validate(event)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
     return out_data

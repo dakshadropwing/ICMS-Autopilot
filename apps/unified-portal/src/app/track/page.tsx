@@ -43,7 +43,7 @@ interface ShipmentOut {
 const STEPS = [
   { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
   { label: 'Pickup Scheduled',  statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
-  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
+  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'awb_generated', 'vendor_allocated', 'manifested'] },
   { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
   { label: 'Customs Delay',     statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
   { label: 'Out for Delivery',  statuses: ['out_for_delivery'] },
@@ -77,6 +77,8 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   picked_up:           { label: 'Picked Up', cls: 'bg-[var(--status-picked-bg)] text-[var(--status-picked)] border border-[var(--status-picked)]/20' },
   received_hub:        { label: 'Picked Up (Hub Ingestion)', cls: 'bg-[var(--status-picked-bg)] text-[var(--status-picked)] border border-[var(--status-picked)]/20' },
   weight_verified:     { label: 'Picked Up (Weight Verified)', cls: 'bg-[var(--status-picked-bg)] text-[var(--status-picked)] border border-[var(--status-picked)]/20' },
+  awb_generated:       { label: 'AWB Generated', cls: 'bg-[var(--status-picked-bg)] text-[var(--status-picked)] border border-[var(--status-picked)]/20' },
+  vendor_allocated:    { label: 'Carrier Allocated', cls: 'bg-[var(--status-transit-bg)] text-[var(--status-transit)] border border-[var(--status-transit)]/20' },
   manifested:          { label: 'Picked Up (Manifested)', cls: 'bg-[var(--status-picked-bg)] text-[var(--status-picked)] border border-[var(--status-picked)]/20' },
   dispatched:          { label: 'In Transit (Dispatched)', cls: 'bg-[var(--status-transit-bg)] text-[var(--status-transit)] border border-[var(--status-transit)]/20' },
   in_transit:          { label: 'In Transit', cls: 'bg-[var(--status-transit-bg)] text-[var(--status-transit)] border border-[var(--status-transit)]/20' },
@@ -90,6 +92,8 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   delivered:           { label: 'Delivered', cls: 'bg-[var(--status-delivered-bg)] text-[var(--status-delivered)] border border-[var(--status-delivered)]/20' },
   cancelled:           { label: 'Cancelled', cls: 'bg-[var(--status-cancelled-bg)] text-[var(--status-cancelled)] border border-[var(--status-cancelled)]/20' },
   ndr:                 { label: 'Non-Delivery Report (NDR)', cls: 'bg-[var(--status-cancelled-bg)] text-[var(--status-cancelled)] border border-[var(--status-cancelled)]/20' },
+  return_to_origin:    { label: 'Return to Origin (RTO)', cls: 'bg-[var(--status-cancelled-bg)] text-[var(--status-cancelled)] border border-[var(--status-cancelled)]/20' },
+  returned:            { label: 'Returned', cls: 'bg-[var(--status-cancelled-bg)] text-[var(--status-cancelled)] border border-[var(--status-cancelled)]/20' },
 };
 
 function TrackContent() {

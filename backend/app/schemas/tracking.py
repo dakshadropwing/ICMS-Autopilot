@@ -55,6 +55,7 @@ class PublicNdr(BaseModel):
 
 
 class PublicTrackingOut(BaseModel):
+    id: Optional[int] = None
     booking_number: str
     status: str
 
