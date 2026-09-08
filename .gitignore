@@ -57,6 +57,8 @@ Thumbs.db
 # Uploads / generated artefacts
 backend/uploads/
 backend/app/services/tariffs.json
+backend/scripts/generate_daily_report*.py
+daily_report*.py
 
 # Local secrets & tooling
 rzp-key*.csv
@@ -66,5 +68,8 @@ cloudflared.exe
 scratch/
 backend/scratch/
 
+# Next.js environment declarations (auto-modified by dev server)
+next-env.d.ts
+apps/**/next-env.d.ts
 
 archive.tar.gz
