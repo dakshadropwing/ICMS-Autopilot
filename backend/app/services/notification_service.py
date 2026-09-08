@@ -467,9 +467,30 @@ def send_multichannel_notification(
 # Specific Business Flow Notification Templates
 # ---------------------------------------------------------------------------
 
-def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_number: str) -> Dict[str, Any]:
-    """Sends distinct Pickup Authorization OTP to the customer via WhatsApp (with SMS fallback)."""
+def _send_otp_email_fallback(email: Optional[str], otp_code: str) -> Dict[str, Any]:
+    """Last-resort OTP delivery when WhatsApp and every SMS provider failed.
+
+    Reuses the generic OTP email template rather than a bespoke one per OTP
+    type — this path is meant to be rare (all other channels already
+    failed), so a plain "here is your code" email is an acceptable fallback.
+    """
+    if not email:
+        return {"success": False, "status": "FAILED", "channel": "email", "message_id": None, "error": "No email address available for fallback"}
+    try:
+        from app.services import email_service
+        email_service.send_otp(email, otp_code)
+        logger.info(f"OTP emailed to {email} as WhatsApp/SMS fallback")
+        return {"success": True, "status": "SENT", "channel": "email", "message_id": None, "error": None}
+    except Exception as exc:
+        logger.warning(f"OTP email fallback failed for {email}: {exc}")
+        return {"success": False, "status": "FAILED", "channel": "email", "message_id": None, "error": str(exc)}
+
+
+def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, fallback_email: Optional[str] = None) -> Dict[str, Any]:
+    """Sends distinct Pickup Authorization OTP to the customer via WhatsApp (with SMS, then email, fallback)."""
     if not phone:
+        if fallback_email:
+            return _send_otp_email_fallback(fallback_email, otp_code)
         logger.info(f"[NOTIFICATION SKIP] No phone for pickup OTP on booking {booking_number}")
         return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
 
@@ -478,12 +499,17 @@ def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_nu
         f"Please share this OTP with the UniEx pickup executive to authorize parcel handover for booking *{booking_number}*."
     )
     sms_text = f"UniEx Pickup OTP: {otp_code}. Share this code with your pickup executive for booking {booking_number}."
-    return send_multichannel_notification(phone, message, sms_text, otp_code=otp_code)
+    result = send_multichannel_notification(phone, message, sms_text, otp_code=otp_code)
+    if not result.get("success") and fallback_email:
+        return _send_otp_email_fallback(fallback_email, otp_code)
+    return result
 
 
-def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, amount: float) -> Dict[str, Any]:
-    """Sends distinct Cash Collection Confirmation OTP to the customer via WhatsApp (with SMS fallback)."""
+def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, amount: float, fallback_email: Optional[str] = None) -> Dict[str, Any]:
+    """Sends distinct Cash Collection Confirmation OTP to the customer via WhatsApp (with SMS, then email, fallback)."""
     if not phone:
+        if fallback_email:
+            return _send_otp_email_fallback(fallback_email, otp_code)
         logger.info(f"[NOTIFICATION SKIP] No phone for cash OTP on booking {booking_number}")
         return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
 
@@ -492,7 +518,10 @@ def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_numb
         f"Share this OTP only to confirm the cash collection of ₹{amount:,.2f} for booking *{booking_number}*."
     )
     sms_text = f"UniEx Cash OTP: {otp_code}. Share only to confirm cash payment of Rs.{amount:.0f} for booking {booking_number}."
-    return send_multichannel_notification(phone, message, sms_text, otp_code=otp_code)
+    result = send_multichannel_notification(phone, message, sms_text, otp_code=otp_code)
+    if not result.get("success") and fallback_email:
+        return _send_otp_email_fallback(fallback_email, otp_code)
+    return result
 
 
 def send_pickup_confirmed_notification(phone: Optional[str], booking_number: str, pickup_time_str: Optional[str] = None) -> Dict[str, Any]:

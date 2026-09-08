@@ -13,6 +13,7 @@ import hmac
 import logging
 import re
 import secrets
+from typing import Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -77,8 +78,8 @@ def _deliver_email(email: str, code: str) -> None:
 _deliver = _deliver_email
 
 
-def _deliver_sms(phone: str, code: str) -> None:
-    """Send OTP code via SMS provider.
+def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None) -> None:
+    """Send OTP code via SMS provider, falling back to email if SMS fails.
 
     Delegates to notification_service.send_sms (Twilio -> 2Factor -> MSG91)
     instead of the raw urllib calls this used to make directly. That was a
@@ -89,6 +90,10 @@ def _deliver_sms(phone: str, code: str) -> None:
     valid Twilio From value), so Twilio SMS delivery here never actually
     worked. One shared, tested implementation now backs both login OTP and
     the pickup/cash/delivery OTP flows.
+
+    If every SMS provider fails (or none are configured) and a
+    `fallback_email` is available, the same code is emailed instead so the
+    user isn't locked out just because SMS delivery is down.
     """
     from app.services.notification_service import send_sms
 
@@ -99,6 +104,9 @@ def _deliver_sms(phone: str, code: str) -> None:
         logger.info("SMS OTP dispatched to %s via %s", phone, result.get("channel", "sms"))
     else:
         logger.warning("SMS OTP delivery failed for %s: %s", phone, result.get("error"))
+        if fallback_email:
+            logger.info("Falling back to email OTP delivery for %s (SMS unavailable)", phone)
+            _deliver_email(fallback_email, code)
 
     # Dev fallback logging
     if settings.OTP_DEBUG_LOG and not settings.is_production:
@@ -217,7 +225,8 @@ def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
                 return u
         return None
 
-    if _find_user_by_phone(db, clean_p) is None:
+    user = _find_user_by_phone(db, clean_p)
+    if user is None:
         raise HTTPException(status_code=404, detail=ACCOUNT_NOT_FOUND_DETAIL)
 
     key = f"phone:{clean_p}"
@@ -238,7 +247,7 @@ def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
     ))
     db.commit()
 
-    _deliver_sms(clean_p, code)
+    _deliver_sms(clean_p, code, fallback_email=user.email)
     return clean_p, code
 
 
