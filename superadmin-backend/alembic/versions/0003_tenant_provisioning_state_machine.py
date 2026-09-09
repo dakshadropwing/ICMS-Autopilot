@@ -20,15 +20,24 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute(
-        """
-        ALTER TABLE tenants ADD COLUMN IF NOT EXISTS provisioning_status VARCHAR NOT NULL DEFAULT 'ready';
-        ALTER TABLE tenants ADD COLUMN IF NOT EXISTS provisioning_error TEXT;
-        ALTER TABLE tenants ADD COLUMN IF NOT EXISTS pending_admin_name VARCHAR;
-        ALTER TABLE tenants ADD COLUMN IF NOT EXISTS pending_admin_email VARCHAR;
-        ALTER TABLE tenants ADD COLUMN IF NOT EXISTS pending_admin_phone VARCHAR;
-        """
-    )
+    bind = op.get_bind()
+    if bind.dialect.name == "sqlite":
+        with op.batch_alter_table("tenants") as batch_op:
+            batch_op.add_column(sa.Column("provisioning_status", sa.String(), nullable=False, server_default="ready"))
+            batch_op.add_column(sa.Column("provisioning_error", sa.Text(), nullable=True))
+            batch_op.add_column(sa.Column("pending_admin_name", sa.String(), nullable=True))
+            batch_op.add_column(sa.Column("pending_admin_email", sa.String(), nullable=True))
+            batch_op.add_column(sa.Column("pending_admin_phone", sa.String(), nullable=True))
+    else:
+        op.execute(
+            """
+            ALTER TABLE tenants ADD COLUMN IF NOT EXISTS provisioning_status VARCHAR NOT NULL DEFAULT 'ready';
+            ALTER TABLE tenants ADD COLUMN IF NOT EXISTS provisioning_error TEXT;
+            ALTER TABLE tenants ADD COLUMN IF NOT EXISTS pending_admin_name VARCHAR;
+            ALTER TABLE tenants ADD COLUMN IF NOT EXISTS pending_admin_email VARCHAR;
+            ALTER TABLE tenants ADD COLUMN IF NOT EXISTS pending_admin_phone VARCHAR;
+            """
+        )
     op.create_index(
         op.f("ix_tenants_provisioning_status"), "tenants", ["provisioning_status"], unique=False,
     )

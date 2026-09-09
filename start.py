@@ -23,7 +23,19 @@ SUPERADMIN_BACKEND_DIR = os.path.join(ROOT_DIR, "superadmin-backend")
 
 VENV_PYTHON_LINUX = os.path.join(ROOT_DIR, "venv", "bin", "python")
 VENV_PYTHON_WIN = os.path.join(ROOT_DIR, "venv", "Scripts", "python.exe")
-PYTHON_EXE = VENV_PYTHON_WIN if os.path.exists(VENV_PYTHON_WIN) else (VENV_PYTHON_LINUX if os.path.exists(VENV_PYTHON_LINUX) else sys.executable)
+BACKEND_VENV_WIN = os.path.join(BACKEND_DIR, ".venv", "Scripts", "python.exe")
+BACKEND_VENV_LINUX = os.path.join(BACKEND_DIR, ".venv", "bin", "python")
+
+if os.path.exists(VENV_PYTHON_WIN):
+    PYTHON_EXE = VENV_PYTHON_WIN
+elif os.path.exists(BACKEND_VENV_WIN):
+    PYTHON_EXE = BACKEND_VENV_WIN
+elif os.path.exists(VENV_PYTHON_LINUX):
+    PYTHON_EXE = VENV_PYTHON_LINUX
+elif os.path.exists(BACKEND_VENV_LINUX):
+    PYTHON_EXE = BACKEND_VENV_LINUX
+else:
+    PYTHON_EXE = sys.executable
 
 def print_banner():
     print("=" * 75)

@@ -1,24 +1,84 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { adminApi, DayEndReport } from '@/lib/api';
-import { Calendar, RefreshCw, Printer, Package, Truck, TrendingUp, CheckCircle2, Clock, XCircle, AlertCircle, AlertTriangle, Banknote } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { adminApi, DayEndReport, DayPickupItem } from '@/lib/api';
+import {
+  Calendar,
+  RefreshCw,
+  Printer,
+  Package,
+  TrendingUp,
+  Banknote,
+  Building2,
+  UserCheck,
+  Plus,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
+} from 'lucide-react';
 import PageIntro from './PageIntro';
 
+interface ExpenseItem {
+  id: string;
+  date: string;
+  category: string;
+  vendor: string;
+  description: string;
+  amount: number;
+  paid_by: string;
+  remarks: string;
+}
+
 export default function DayEndReportSection() {
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]); // YYYY-MM-DD
+  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]); // YYYY-MM-DD
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [report, setReport] = useState<DayEndReport | null>(null);
 
-  // The date picker used to re-fetch the ALL-TIME overview endpoint, so every
-  // date rendered identical figures under a "Total Revenue for <date>" label,
-  // and `picked_up` was hardcoded to 0. This asks for the selected day.
+  // Editable header fields for printing
+  const [staffName, setStaffName] = useState('');
+  const [staffArea, setStaffArea] = useState('Chennai Central');
+
+  // Custom expenses state (up to 10 rows)
+  const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
+  const [showExpenseEditor, setShowExpenseEditor] = useState(false);
+  const [showAnalyticsCards, setShowAnalyticsCards] = useState(false);
+
   const fetchReport = async () => {
     setLoading(true);
     setError('');
     try {
-      setReport(await adminApi.getDayEndReport(date));
+      const data = await adminApi.getDayEndReport(date);
+      setReport(data);
+
+      // Auto-prepopulate expenses from daily carrier cost and staff incentives if empty
+      const initialExp: ExpenseItem[] = [];
+      if (data.carrier_costs && data.carrier_costs > 0) {
+        initialExp.push({
+          id: 'exp-carrier',
+          date: date,
+          category: 'Linehaul Carrier',
+          vendor: 'Air / Surface Cargo',
+          description: 'Carrier linehaul costs',
+          amount: data.carrier_costs,
+          paid_by: 'Bank',
+          remarks: 'Auto-reconciled',
+        });
+      }
+      if (data.staff_incentives && data.staff_incentives > 0) {
+        initialExp.push({
+          id: 'exp-incentives',
+          date: date,
+          category: 'Staff Commission',
+          vendor: 'Fleet Operations',
+          description: 'Pickup & delivery incentives',
+          amount: data.staff_incentives,
+          paid_by: 'Company Ledger',
+          remarks: 'Accrued',
+        });
+      }
+      setExpenses(initialExp);
     } catch (err) {
       setReport(null);
       setError(err instanceof Error ? err.message : 'Failed to load the report.');
@@ -35,235 +95,849 @@ export default function DayEndReportSection() {
     window.print();
   };
 
-  // Format date for display
-  const displayDate = new Date(date).toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
-  
-  const formattedTime = new Date().toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  }).toLowerCase();
+  // Format date for display (e.g., "09/09/2026" or "09 Sep 2026")
+  const displayDateStr = useMemo(() => {
+    if (!date) return '';
+    const parts = date.split('-');
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return date;
+  }, [date]);
+
+  // Generate exact 15 pickup rows (matching the 15 pre-printed rows in the sheet)
+  const pickupRows = useMemo(() => {
+    const list: DayPickupItem[] = report?.pickups || [];
+    return Array.from({ length: 15 }, (_, i) => {
+      const item = list[i];
+      if (item) {
+        return {
+          s_no: i + 1,
+          customer_name: item.customer_name || '',
+          phone_number: item.phone_number || '',
+          pickup_area: item.pickup_area || '',
+          pickup_time: item.pickup_time || '',
+          staff_name: item.staff_name || '',
+          staff_area: item.staff_area || '',
+          payment_cash: item.payment_cash || 0,
+          payment_bank: item.payment_bank || 0,
+          total_cash: item.total_cash || 0,
+          total_bank: item.total_bank || 0,
+          pending: item.pending || 0,
+          is_empty: false,
+        };
+      }
+      return {
+        s_no: i + 1,
+        customer_name: '',
+        phone_number: '',
+        pickup_area: '',
+        pickup_time: '',
+        staff_name: '',
+        staff_area: '',
+        payment_cash: 0,
+        payment_bank: 0,
+        total_cash: 0,
+        total_bank: 0,
+        pending: 0,
+        is_empty: true,
+      };
+    });
+  }, [report]);
+
+  // Calculate Pickup Totals
+  const pickupTotals = useMemo(() => {
+    const list = report?.pickups || [];
+    if (list.length === 0) {
+      return {
+        payment_cash: report?.cash_collected || 0,
+        payment_bank: report?.bank_collected || 0,
+        total_cash: report?.cash_collected || 0,
+        total_bank: report?.bank_collected || 0,
+        pending: report?.pending_amount || 0,
+      };
+    }
+    return list.reduce(
+      (acc, item) => ({
+        payment_cash: acc.payment_cash + (item.payment_cash || 0),
+        payment_bank: acc.payment_bank + (item.payment_bank || 0),
+        total_cash: acc.total_cash + (item.total_cash || 0),
+        total_bank: acc.total_bank + (item.total_bank || 0),
+        pending: acc.pending + (item.pending || 0),
+      }),
+      { payment_cash: 0, payment_bank: 0, total_cash: 0, total_bank: 0, pending: 0 }
+    );
+  }, [report]);
+
+  // Generate exact 10 expense rows (matching the 10 pre-printed rows in the sheet)
+  const expenseRows = useMemo(() => {
+    return Array.from({ length: 10 }, (_, i) => {
+      const item = expenses[i];
+      if (item) {
+        return {
+          s_no: i + 1,
+          date: item.date || date,
+          category: item.category,
+          vendor: item.vendor,
+          description: item.description,
+          amount: item.amount || 0,
+          paid_by: item.paid_by,
+          remarks: item.remarks,
+          is_empty: false,
+        };
+      }
+      return {
+        s_no: i + 1,
+        date: '',
+        category: '',
+        vendor: '',
+        description: '',
+        amount: 0,
+        paid_by: '',
+        remarks: '',
+        is_empty: true,
+      };
+    });
+  }, [expenses, date]);
+
+  const totalExpenses = useMemo(() => {
+    return expenses.reduce((sum, exp) => sum + (exp.amount || 0), 0);
+  }, [expenses]);
+
+  // Summary Totals
+  const summaryCash = pickupTotals.total_cash || report?.cash_collected || 0;
+  const summaryBank = pickupTotals.total_bank || report?.bank_collected || 0;
+  const summaryPending = pickupTotals.pending || report?.pending_amount || 0;
+  const summaryCollected = summaryCash + summaryBank;
+  const totalBusinessAmount =
+    report?.total_revenue && report.total_revenue > 0
+      ? report.total_revenue
+      : summaryCollected + summaryPending;
+
+  // Add a new expense
+  const handleAddExpense = () => {
+    if (expenses.length >= 10) return;
+    setExpenses([
+      ...expenses,
+      {
+        id: `exp-${Date.now()}`,
+        date: date,
+        category: 'Office / Logistics',
+        vendor: '',
+        description: '',
+        amount: 0,
+        paid_by: 'Cash',
+        remarks: '',
+      },
+    ]);
+  };
+
+  const handleUpdateExpense = (index: number, field: keyof ExpenseItem, value: any) => {
+    const updated = [...expenses];
+    if (updated[index]) {
+      updated[index] = { ...updated[index], [field]: value };
+      setExpenses(updated);
+    }
+  };
+
+  const handleDeleteExpense = (index: number) => {
+    setExpenses(expenses.filter((_, i) => i !== index));
+  };
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-6 print:m-0 print:p-0">
-      <div className="print:hidden">
+    <div className="max-w-[1440px] mx-auto space-y-6 print:m-0 print:p-0 print:max-w-none">
+      {/* ── SCREEN ONLY: Toolbar & Configuration Controls ── */}
+      <div className="print:hidden space-y-4">
         <PageIntro
           icon={Calendar}
-          title="Day-End Report"
-          description="Pull a printable operational summary for any single day — shipments booked, picked up, and revenue collected."
+          title="Daily Operations & Print Report"
+          description="View and print the official UNIEX courier daily ledger sheet (Pickup, Expenses & Daily Summary)."
           actions={
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-xl shadow-xs">
+                <Calendar size={14} className="text-gray-400" />
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="text-xs font-bold text-gray-700 outline-none"
+                  className="text-xs font-bold text-gray-700 outline-none cursor-pointer"
                 />
               </div>
-              <button onClick={fetchReport} className="btn-outline">
+
+              <button
+                onClick={fetchReport}
+                disabled={loading}
+                className="btn-outline flex items-center gap-1.5"
+                title="Refresh Report Data"
+              >
                 <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
               </button>
-              <button onClick={handlePrint} className="btn-primary">
-                <Printer size={14} /> Print Report
+
+              <button
+                onClick={() => setShowExpenseEditor(!showExpenseEditor)}
+                className="btn-outline flex items-center gap-1.5 text-xs font-semibold"
+              >
+                <SlidersHorizontal size={14} />
+                {showExpenseEditor ? 'Hide Expense Editor' : 'Edit Expenses (10)'}
               </button>
-            </>
+
+              <button
+                onClick={() => setShowAnalyticsCards(!showAnalyticsCards)}
+                className="btn-outline flex items-center gap-1.5 text-xs font-semibold"
+              >
+                {showAnalyticsCards ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                {showAnalyticsCards ? 'Hide Financial P&L' : 'Show Financial P&L'}
+              </button>
+
+              <button
+                onClick={handlePrint}
+                className="btn-primary flex items-center gap-2 px-4 py-2 text-sm font-bold shadow-md shadow-emerald-700/20"
+              >
+                <Printer size={16} /> Print Report
+              </button>
+            </div>
           }
         />
+
+        {/* Header fields editor bar */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center gap-6">
+          <span className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+            <UserCheck size={15} className="text-blue-600" /> Print Header Settings:
+          </span>
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-gray-700">Staff Name:</label>
+            <input
+              type="text"
+              placeholder="e.g. John Doe / Admin"
+              value={staffName}
+              onChange={(e) => setStaffName(e.target.value)}
+              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 w-44 focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-semibold text-gray-700">Area / Branch:</label>
+            <input
+              type="text"
+              placeholder="e.g. Chennai Central / Airport"
+              value={staffArea}
+              onChange={(e) => setStaffArea(e.target.value)}
+              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 w-44 focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+          <div className="text-xs text-gray-400 italic">
+            * These entries will be printed in the top right box of the Daily Report.
+          </div>
+        </div>
+
+        {/* Expense Quick Editor (when toggled) */}
+        {showExpenseEditor && (
+          <div className="bg-white border border-green-200 rounded-2xl p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <Banknote size={16} className="text-green-600" />
+                  Expenses Editor (Max 10 Rows)
+                </h4>
+                <p className="text-xs text-gray-500">
+                  Custom entries will populate Table 2 on the printed sheet.
+                </p>
+              </div>
+              <button
+                onClick={handleAddExpense}
+                disabled={expenses.length >= 10}
+                className="btn-outline text-xs text-green-700 border-green-200 hover:bg-green-50 flex items-center gap-1.5"
+              >
+                <Plus size={14} /> Add Row ({expenses.length}/10)
+              </button>
+            </div>
+
+            {expenses.length === 0 ? (
+              <div className="text-center py-6 text-xs text-gray-400 border border-dashed border-gray-200 rounded-xl">
+                No expenses logged for this day. Click &ldquo;Add Row&rdquo; to add custom expenses.
+              </div>
+            ) : (
+              <div className="space-y-2 overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="bg-gray-50 text-gray-600 border-b border-gray-200">
+                      <th className="p-2 w-10 text-center">#</th>
+                      <th className="p-2 w-32">Category</th>
+                      <th className="p-2 w-40">Vendor / Payee</th>
+                      <th className="p-2">Description</th>
+                      <th className="p-2 w-24">Amount (₹)</th>
+                      <th className="p-2 w-28">Paid By</th>
+                      <th className="p-2 w-32">Remarks</th>
+                      <th className="p-2 w-10 text-center"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {expenses.map((exp, idx) => (
+                      <tr key={exp.id || idx} className="border-b border-gray-100">
+                        <td className="p-2 text-center font-bold text-gray-500">{idx + 1}</td>
+                        <td className="p-1">
+                          <input
+                            type="text"
+                            value={exp.category}
+                            onChange={(e) => handleUpdateExpense(idx, 'category', e.target.value)}
+                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                          />
+                        </td>
+                        <td className="p-1">
+                          <input
+                            type="text"
+                            value={exp.vendor}
+                            onChange={(e) => handleUpdateExpense(idx, 'vendor', e.target.value)}
+                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                          />
+                        </td>
+                        <td className="p-1">
+                          <input
+                            type="text"
+                            value={exp.description}
+                            onChange={(e) => handleUpdateExpense(idx, 'description', e.target.value)}
+                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                          />
+                        </td>
+                        <td className="p-1">
+                          <input
+                            type="number"
+                            value={exp.amount}
+                            onChange={(e) =>
+                              handleUpdateExpense(idx, 'amount', parseFloat(e.target.value) || 0)
+                            }
+                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs font-semibold text-right"
+                          />
+                        </td>
+                        <td className="p-1">
+                          <input
+                            type="text"
+                            value={exp.paid_by}
+                            onChange={(e) => handleUpdateExpense(idx, 'paid_by', e.target.value)}
+                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                          />
+                        </td>
+                        <td className="p-1">
+                          <input
+                            type="text"
+                            value={exp.remarks}
+                            onChange={(e) => handleUpdateExpense(idx, 'remarks', e.target.value)}
+                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs"
+                          />
+                        </td>
+                        <td className="p-1 text-center">
+                          <button
+                            onClick={() => handleDeleteExpense(idx)}
+                            className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Analytics & P&L Cards (Collapsible) */}
+        {showAnalyticsCards && report && (
+          <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-6 space-y-4">
+            <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+              <TrendingUp size={16} className="text-indigo-600" />
+              Executive Financial P&L & Volume Audit
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span className="text-gray-500 block font-medium">Total Bookings</span>
+                <span className="text-lg font-black text-gray-900">{report.total_bookings}</span>
+              </div>
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span className="text-gray-500 block font-medium">Gross Booked Revenue</span>
+                <span className="text-lg font-black text-emerald-700">
+                  ₹{report.total_revenue.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span className="text-gray-500 block font-medium">Net Revenue (-18% GST)</span>
+                <span className="text-lg font-black text-gray-900">
+                  ₹{(report.net_revenue ?? 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span className="text-gray-500 block font-medium">Linehaul Carrier Cost</span>
+                <span className="text-lg font-black text-gray-900">
+                  ₹{(report.carrier_costs ?? 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span className="text-gray-500 block font-medium">Gross Profit</span>
+                <span className="text-lg font-black text-emerald-700">
+                  ₹{(report.gross_profit ?? 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span className="text-gray-500 block font-medium">Cash Unreconciled</span>
+                <span
+                  className={`text-lg font-black ${
+                    report.cash_unreconciled > 0 ? 'text-rose-700' : 'text-gray-900'
+                  }`}
+                >
+                  ₹{report.cash_unreconciled.toLocaleString('en-IN')}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {error && (
-        <div className="print:hidden bg-red-50 border border-red-200 rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-red-600 font-bold">
-            <AlertCircle size={20} /> {error}
-          </div>
-          <button
-            onClick={fetchReport}
-            className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 rounded-xl text-sm font-bold hover:bg-red-100 transition-colors"
-          >
-            <RefreshCw size={14} /> Retry
-          </button>
+        <div className="print:hidden bg-red-50 border border-red-200 rounded-2xl p-4 text-red-700 text-xs font-bold">
+          {error}
         </div>
       )}
 
-      {/* Main Report Card */}
-      {report && (
-      <div className="bg-white rounded-2xl shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] border border-gray-100 overflow-hidden print:shadow-none print:border-none">
-        {/* Card Header */}
-        <div className="p-8 pb-6 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-[var(--brand-primary,#2C6E35)] rounded-xl flex items-center justify-center text-white shadow-md">
-              <Package size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-extrabold text-[#171A17]">UniEx Courier</h3>
-              <p className="text-sm font-semibold text-gray-500">Day-End Operations Report</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="text-base font-bold text-[#171A17]">{displayDate}</div>
-            <div className="text-sm font-semibold text-gray-500 mt-0.5">Generated: {formattedTime}</div>
-          </div>
-        </div>
-
-        {/* Separator */}
-        <div className="h-0.5 w-full bg-[var(--brand-primary,#2C6E35)]"></div>
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-6 bg-gray-50/50">
-          <div className="stat-card stat-card--indigo flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
-              <Package size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#171A17]">{report.total_bookings}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Total Bookings</div>
-            </div>
-          </div>
-
-          <div className="stat-card stat-card--sky flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
-              <Truck size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#171A17]">{report.picked_up}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Picked Up</div>
-            </div>
-          </div>
-
-          <div className="stat-card stat-card--sky flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
-              <TrendingUp size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#171A17]">{report.in_transit}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">In Transit</div>
-            </div>
-          </div>
-
-          <div className="stat-card stat-card--emerald flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
-              <CheckCircle2 size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#171A17]">{report.delivered}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Delivered</div>
-            </div>
-          </div>
-
-          <div className="stat-card stat-card--amber flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
-              <Clock size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#171A17]">{report.pending}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Pending</div>
-            </div>
-          </div>
-
-          <div className="stat-card stat-card--rose flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-rose-100/80 text-rose-700 flex items-center justify-center shrink-0">
-              <XCircle size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#171A17]">{report.cancelled}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Cancelled</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Cash reconciliation (spec 7.3: cash must be reconciled daily) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-6 pt-0 bg-gray-50/50 border-b border-gray-100">
-          <div className="stat-card stat-card--amber flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shrink-0">
-              <AlertTriangle size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#171A17]">{report.ndr}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Failed Attempts</div>
-            </div>
-          </div>
-          <div className="stat-card stat-card--emerald flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
-              <Banknote size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#171A17]">
-                ₹{report.cash_collected.toLocaleString('en-IN')}
-              </div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Cash Collected</div>
-            </div>
-          </div>
-          <div className="stat-card stat-card--rose flex items-center gap-4">
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-              report.cash_unreconciled > 0 ? 'bg-rose-100/80 text-rose-700' : 'bg-gray-100 text-gray-400'
-            }`}>
-              <Clock size={22} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className={`text-3xl font-extrabold ${
-                report.cash_unreconciled > 0 ? 'text-rose-700' : 'text-[#171A17]'
-              }`}>
-                ₹{report.cash_unreconciled.toLocaleString('en-IN')}
-              </div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Unreconciled</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Financial P&L & Revenue Banner */}
-        <div className="bg-gradient-to-r from-[var(--brand-primary,#2C6E35)] via-[var(--brand-primary,#2C6E35)] to-emerald-50 px-8 py-6 border-b border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <span className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] uppercase tracking-widest block">Executive Financial P&L</span>
-              <span className="text-lg font-black text-gray-900">Day-End Financial Audit for {displayDate}</span>
-            </div>
-            <div className="text-right">
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">Gross Booked Revenue</span>
-              <span className="text-2xl font-black text-[#2C6E35]">
-                ₹{report.total_revenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+      {/* ══════════════════════════════════════════════════════════════
+          OFFICIAL UNIEX DAILY REPORT SHEET (EXACT MATCH TO REFERENCE PHOTO)
+      ══════════════════════════════════════════════════════════════ */}
+      <div
+        id="uniex-daily-report-sheet"
+        className="bg-white border-2 border-slate-300 rounded-xl p-4 shadow-md max-w-[1360px] mx-auto text-slate-900 font-sans print:shadow-none print:border-none print:p-0 print:max-w-none print:m-0"
+        style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+      >
+        {/* ── 1. HEADER SECTION (Logo | Daily Report Banner | Meta Box) ── */}
+        <div className="grid grid-cols-[280px_1fr_240px] items-center gap-3 pb-2.5">
+          {/* Logo */}
+          <div className="flex flex-col justify-center">
+            <div className="flex items-center">
+              <span className="text-4xl font-black italic tracking-tighter text-[#00479e] select-none font-sans">
+                UNI
               </span>
+              <div className="relative inline-block">
+                <span className="text-4xl font-black italic tracking-tighter text-[#00479e] select-none font-sans">
+                  EX
+                </span>
+                {/* Red upward curved diagonal arrow */}
+                <svg
+                  className="absolute -top-3 -right-3.5 w-8 h-7 text-[#e31b23] pointer-events-none"
+                  viewBox="0 0 28 28"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 22 C 8 18, 14 10, 24 5" />
+                  <path d="M14 4 L 24 5 L 23 15" />
+                </svg>
+              </div>
+            </div>
+            <div className="text-xl font-black tracking-wider text-[#e31b23] -mt-1.5 leading-none uppercase select-none">
+              COURIER
+            </div>
+            <div className="text-[10px] font-bold text-[#00479e] tracking-tight mt-1 select-none flex items-center gap-1.5">
+              <span>Fast</span>
+              <span>•</span>
+              <span>Safe</span>
+              <span>•</span>
+              <span>Worldwide</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-[var(--brand-tint-border,#C6E6C9)]/80 text-xs">
-            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
-              <span className="text-gray-500 block font-medium">Net Revenue (excl. GST)</span>
-              <span className="text-sm font-extrabold text-gray-900">₹{(report.net_revenue ?? (report.total_revenue / 1.18)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+          {/* Central Blue Banner */}
+          <div className="bg-[#004c99] text-white rounded-2xl py-2 px-6 text-center shadow-xs flex flex-col justify-center items-center">
+            <h1 className="text-2xl font-black tracking-wider uppercase leading-tight">
+              DAILY REPORT
+            </h1>
+            <div className="text-[11px] font-extrabold tracking-widest uppercase mt-0.5 opacity-95">
+              PICKUP &nbsp;&nbsp;|&nbsp;&nbsp; EXPENSES &nbsp;&nbsp;|&nbsp;&nbsp; SUMMARY
             </div>
-            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
-              <span className="text-gray-500 block font-medium">GST Collected (18%)</span>
-              <span className="text-sm font-extrabold text-gray-900">₹{(report.gst_collected ?? (report.total_revenue - report.total_revenue / 1.18)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+          </div>
+
+          {/* Right Meta Info Card */}
+          <div className="border-2 border-[#004c99] rounded-xl p-2 px-3 text-[11px] font-bold text-[#004c99] flex flex-col justify-between h-[82px] bg-white">
+            <div className="flex items-center gap-1">
+              <span className="w-20 shrink-0">Date</span>
+              <span className="font-black">:</span>
+              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-slate-900 font-semibold truncate">
+                {displayDateStr}
+              </div>
             </div>
-            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
-              <span className="text-gray-500 block font-medium">Linehaul Carrier Cost</span>
-              <span className="text-sm font-extrabold text-gray-900">₹{(report.carrier_costs ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            <div className="flex items-center gap-1">
+              <span className="w-20 shrink-0">Staff Name</span>
+              <span className="font-black">:</span>
+              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-slate-900 font-semibold truncate">
+                {staffName || '\u00A0'}
+              </div>
             </div>
-            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
-              <span className="text-gray-500 block font-medium">Gross Profit & Margin</span>
-              <span className="text-sm font-black text-emerald-700">
-                ₹{(report.gross_profit ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} ({report.gross_margin_percentage ?? 0}%)
-              </span>
-            </div>
-            <div className="bg-white/80 p-3 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)]">
-              <span className="text-gray-500 block font-medium">Staff Incentives Accrued</span>
-              <span className="text-sm font-black text-[var(--brand-dark,#1A4A22)]">₹{(report.staff_incentives ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            <div className="flex items-center gap-1">
+              <span className="w-20 shrink-0">Area</span>
+              <span className="font-black">:</span>
+              <div className="border-b border-[#004c99] flex-1 pb-0.5 pl-1.5 text-slate-900 font-semibold truncate">
+                {staffArea || '\u00A0'}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="p-6 flex items-center justify-between text-xs font-bold text-gray-400 uppercase tracking-wider">
-          <div>UniEx Courier Management System · Immutable Audit Ledger</div>
-          <div>Confidential — Internal Use Only</div>
+        {/* ── 2. SECTION 1: PICKUP / INCOMING (UP TO 15) ── */}
+        <div className="mt-1.5">
+          {/* Header Bar */}
+          <div className="bg-[#004c99] text-white font-extrabold text-xs tracking-wide px-3 py-1 rounded-t-md uppercase flex items-center justify-between">
+            <span>1. PICKUP / INCOMING (UP TO 15)</span>
+          </div>
+
+          {/* Table */}
+          <table className="w-full border-collapse border border-[#7eb0dc] text-[10px] leading-tight">
+            <thead>
+              <tr className="bg-[#d9e9f9] text-[#003366] font-bold">
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[35px]"
+                >
+                  S.No
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1.5 py-1 text-center min-w-[150px]"
+                >
+                  Customer Name
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[95px]"
+                >
+                  Phone Number
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[95px]"
+                >
+                  Pickup Area
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[90px]"
+                >
+                  Pickup Time
+                  <br />
+                  <span className="text-[9px] font-semibold">(M / A / E)</span>
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[95px]"
+                >
+                  Staff Name
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[90px]"
+                >
+                  Staff Area
+                </th>
+                <th
+                  colSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-0.5 text-center"
+                >
+                  Payment
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[65px]"
+                >
+                  Total Cash
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[65px]"
+                >
+                  Total Bank
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[65px]"
+                >
+                  Pending
+                </th>
+              </tr>
+              <tr className="bg-[#d9e9f9] text-[#003366] font-bold">
+                <th className="border border-[#7eb0dc] px-1 py-0.5 text-center w-[55px]">
+                  Cash
+                </th>
+                <th className="border border-[#7eb0dc] px-1 py-0.5 text-center w-[55px]">
+                  Bank
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pickupRows.map((row) => (
+                <tr
+                  key={`pickup-${row.s_no}`}
+                  className="h-[18px] hover:bg-blue-50/40 transition-colors"
+                >
+                  <td className="border border-[#7eb0dc] text-center font-bold text-slate-700 px-0.5 py-0.5">
+                    {row.s_no}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1.5 py-0.5 font-medium truncate max-w-[160px]">
+                    {row.customer_name}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-center truncate">
+                    {row.phone_number}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-center truncate">
+                    {row.pickup_area}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-center font-bold">
+                    {row.pickup_time}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-center truncate">
+                    {row.staff_name}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-center truncate">
+                    {row.staff_area}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-right font-medium">
+                    {row.payment_cash > 0 ? row.payment_cash.toFixed(0) : ''}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-right font-medium">
+                    {row.payment_bank > 0 ? row.payment_bank.toFixed(0) : ''}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-right font-bold">
+                    {row.total_cash > 0 ? row.total_cash.toFixed(0) : ''}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-right font-bold">
+                    {row.total_bank > 0 ? row.total_bank.toFixed(0) : ''}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 text-right font-medium text-rose-600">
+                    {row.pending > 0 ? row.pending.toFixed(0) : ''}
+                  </td>
+                </tr>
+              ))}
+              {/* Total Footer Row */}
+              <tr className="bg-[#d9e9f9] text-[#003366] font-black h-[20px]">
+                <td
+                  colSpan={7}
+                  className="border border-[#7eb0dc] px-2 py-0.5 text-center tracking-wider"
+                >
+                  TOTAL
+                </td>
+                <td className="border border-[#7eb0dc] px-1 py-0.5 text-right">
+                  {pickupTotals.payment_cash > 0 ? pickupTotals.payment_cash.toFixed(0) : ''}
+                </td>
+                <td className="border border-[#7eb0dc] px-1 py-0.5 text-right">
+                  {pickupTotals.payment_bank > 0 ? pickupTotals.payment_bank.toFixed(0) : ''}
+                </td>
+                <td className="border border-[#7eb0dc] px-1 py-0.5 text-right">
+                  {pickupTotals.total_cash > 0 ? pickupTotals.total_cash.toFixed(0) : ''}
+                </td>
+                <td className="border border-[#7eb0dc] px-1 py-0.5 text-right">
+                  {pickupTotals.total_bank > 0 ? pickupTotals.total_bank.toFixed(0) : ''}
+                </td>
+                <td className="border border-[#7eb0dc] px-1 py-0.5 text-right">
+                  {pickupTotals.pending > 0 ? pickupTotals.pending.toFixed(0) : ''}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* ── 3. SECTION 2: EXPENSES (10) ── */}
+        <div className="mt-2.5">
+          {/* Header Bar */}
+          <div className="bg-[#0f7b3a] text-white font-extrabold text-xs tracking-wide px-3 py-1 rounded-t-md uppercase flex items-center justify-between">
+            <span>2. EXPENSES (10)</span>
+          </div>
+
+          {/* Table */}
+          <table className="w-full border-collapse border border-[#7ec794] text-[10px] leading-tight">
+            <thead>
+              <tr className="bg-[#d4edda] text-[#0f5132] font-bold">
+                <th className="border border-[#7ec794] px-1 py-1 text-center w-[35px]">
+                  S.No
+                </th>
+                <th className="border border-[#7ec794] px-1.5 py-1 text-center w-[95px]">
+                  Date
+                </th>
+                <th className="border border-[#7ec794] px-2 py-1 text-center min-w-[150px]">
+                  Expense Category
+                </th>
+                <th className="border border-[#7ec794] px-2 py-1 text-center min-w-[150px]">
+                  Vendor / Payee
+                </th>
+                <th className="border border-[#7ec794] px-2 py-1 text-center min-w-[190px]">
+                  Description
+                </th>
+                <th className="border border-[#7ec794] px-2 py-1 text-center w-[95px]">
+                  Amount
+                </th>
+                <th className="border border-[#7ec794] px-2 py-1 text-center w-[95px]">
+                  Paid By
+                </th>
+                <th className="border border-[#7ec794] px-2 py-1 text-center min-w-[110px]">
+                  Remarks
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {expenseRows.map((row) => (
+                <tr
+                  key={`exp-${row.s_no}`}
+                  className="h-[18px] hover:bg-green-50/40 transition-colors"
+                >
+                  <td className="border border-[#7ec794] text-center font-bold text-slate-700 px-0.5 py-0.5">
+                    {row.s_no}
+                  </td>
+                  <td className="border border-[#7ec794] px-1 py-0.5 text-center">
+                    {row.date}
+                  </td>
+                  <td className="border border-[#7ec794] px-2 py-0.5 font-medium truncate">
+                    {row.category}
+                  </td>
+                  <td className="border border-[#7ec794] px-2 py-0.5 font-medium truncate">
+                    {row.vendor}
+                  </td>
+                  <td className="border border-[#7ec794] px-2 py-0.5 truncate">
+                    {row.description}
+                  </td>
+                  <td className="border border-[#7ec794] px-2 py-0.5 text-right font-bold">
+                    {row.amount > 0 ? row.amount.toFixed(0) : ''}
+                  </td>
+                  <td className="border border-[#7ec794] px-2 py-0.5 text-center">
+                    {row.paid_by}
+                  </td>
+                  <td className="border border-[#7ec794] px-2 py-0.5 truncate">
+                    {row.remarks}
+                  </td>
+                </tr>
+              ))}
+              {/* Total Footer Row */}
+              <tr className="bg-[#d4edda] text-[#0f5132] font-black h-[20px]">
+                <td
+                  colSpan={5}
+                  className="border border-[#7ec794] px-2 py-0.5 text-center tracking-wider"
+                >
+                  TOTAL
+                </td>
+                <td className="border border-[#7ec794] px-2 py-0.5 text-right">
+                  {totalExpenses > 0 ? totalExpenses.toFixed(0) : ''}
+                </td>
+                <td className="border border-[#7ec794] px-2 py-0.5"></td>
+                <td className="border border-[#7ec794] px-2 py-0.5"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* ── 4. SECTION 3: DAILY SUMMARY ── */}
+        <div className="mt-2.5">
+          {/* Header Bar */}
+          <div className="bg-[#5240bc] text-white font-extrabold text-xs tracking-wide px-3 py-1 rounded-t-md uppercase flex items-center justify-between">
+            <span>3. DAILY SUMMARY</span>
+          </div>
+
+          {/* Table */}
+          <table className="w-full border-collapse border border-[#b8aaf0] text-[10px] leading-tight">
+            <thead>
+              <tr className="bg-[#ede9fe] text-[#3730a3] font-bold">
+                <th className="border border-[#b8aaf0] px-1 py-1 text-center w-[35px]">
+                  S.No
+                </th>
+                <th className="border border-[#b8aaf0] px-2 py-1 text-center w-[120px]">
+                  Date
+                </th>
+                <th className="border border-[#b8aaf0] px-2 py-1 text-center">
+                  Cash
+                </th>
+                <th className="border border-[#b8aaf0] px-2 py-1 text-center">
+                  Bank
+                </th>
+                <th className="border border-[#b8aaf0] px-2 py-1 text-center">
+                  Pending
+                </th>
+                <th className="border border-[#b8aaf0] px-2 py-1 text-center font-black">
+                  Total Collected
+                  <br />
+                  <span className="text-[9px] font-semibold">(Cash + Bank)</span>
+                </th>
+                <th className="border border-[#b8aaf0] px-2 py-1 text-center font-black">
+                  Total Business Amount
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="h-[22px] font-bold text-center">
+                <td className="border border-[#b8aaf0] text-slate-700 px-1 py-1">1</td>
+                <td className="border border-[#b8aaf0] px-2 py-1 font-semibold">
+                  {displayDateStr}
+                </td>
+                <td className="border border-[#b8aaf0] px-2 py-1 text-right">
+                  {summaryCash > 0 ? summaryCash.toFixed(0) : '0'}
+                </td>
+                <td className="border border-[#b8aaf0] px-2 py-1 text-right">
+                  {summaryBank > 0 ? summaryBank.toFixed(0) : '0'}
+                </td>
+                <td className="border border-[#b8aaf0] px-2 py-1 text-right text-rose-600">
+                  {summaryPending > 0 ? summaryPending.toFixed(0) : '0'}
+                </td>
+                <td className="border border-[#b8aaf0] px-2 py-1 text-right text-[#0f5132] font-black bg-green-50/50">
+                  {summaryCollected > 0 ? summaryCollected.toFixed(0) : '0'}
+                </td>
+                <td className="border border-[#b8aaf0] px-2 py-1 text-right text-[#00479e] font-black bg-blue-50/50">
+                  {totalBusinessAmount > 0 ? totalBusinessAmount.toFixed(0) : '0'}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
-      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          PRINT SPECIFIC STYLES (A4 Landscape, pixel-perfect printout)
+      ══════════════════════════════════════════════════════════════ */}
+      <style>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 4mm 6mm;
+          }
+          *, *:before, *:after {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          html, body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            font-size: 10px !important;
+          }
+          nav, header, aside, footer, .print\\:hidden {
+            display: none !important;
+          }
+          main {
+            padding: 0 !important;
+            margin: 0 !important;
+            max-width: 100% !important;
+            width: 100% !important;
+          }
+          #uniex-daily-report-sheet {
+            box-shadow: none !important;
+            border: none !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+          table {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }
+

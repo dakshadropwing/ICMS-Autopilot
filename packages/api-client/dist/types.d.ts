@@ -243,6 +243,20 @@ export interface ReportsOverview {
         revenue: number;
     }[];
 }
+export interface DayPickupItem {
+    s_no: number;
+    customer_name: string;
+    phone_number: string;
+    pickup_area: string;
+    pickup_time: string;
+    staff_name: string;
+    staff_area: string;
+    payment_cash: number;
+    payment_bank: number;
+    total_cash: number;
+    total_bank: number;
+    pending: number;
+}
 export interface DayEndReport {
     date: string;
     total_bookings: number;
@@ -261,6 +275,9 @@ export interface DayEndReport {
     ndr: number;
     cash_collected: number;
     cash_unreconciled: number;
+    bank_collected?: number;
+    pending_amount?: number;
+    pickups?: DayPickupItem[];
 }
 export interface SavedAddress {
     id: number;

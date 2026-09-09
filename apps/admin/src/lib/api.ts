@@ -34,6 +34,7 @@ export type {
   AdminStats,
   ReportsOverview,
   DayEndReport,
+  DayPickupItem,
   CreateOrderResponse,
   VerifyPaymentPayload,
   KYCDoc,

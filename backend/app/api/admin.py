@@ -849,10 +849,80 @@ def reports_day_end(
         .scalar() or 0.0
     )
 
+    # Bank collected (non-cash payments that are paid)
+    bank_collected = (
+        booked_q.filter(
+            Shipment.payment_mode.in_(["prepaid_online", "online", "card", "bank", "netbanking", "upi", "wallet"]),
+            Shipment.payment_status == "paid",
+        )
+        .with_entities(func.sum(Shipment.total_price))
+        .scalar() or 0.0
+    )
+
+    # Pending amount
+    pending_amount = (
+        booked_q.filter(
+            Shipment.payment_status != "paid",
+        )
+        .with_entities(func.sum(Shipment.total_price))
+        .scalar() or 0.0
+    )
+
     pending = booked_q.filter(
         Shipment.status.in_(
             ["pending", "booked", "confirmed", "pickup_assigned"])
     ).count()
+
+    day_shipments = (
+        booked_q.order_by(Shipment.created_at.asc())
+        .limit(15)
+        .all()
+    )
+
+    rider_ids = [s.assigned_rider_id for s in day_shipments if s.assigned_rider_id]
+    riders_map = {}
+    if rider_ids:
+        riders = db.query(User).filter(User.id.in_(rider_ids)).all()
+        riders_map = {r.id: (r.full_name or r.email) for r in riders}
+
+    pickups_list = []
+    for idx, s in enumerate(day_shipments, start=1):
+        is_cash = (s.payment_mode == "cash_on_pickup")
+        is_paid = (s.payment_status == "paid")
+        amt = float(s.total_price or 0.0)
+
+        slot_code = "M"
+        if s.pickup_slot:
+            lower_slot = s.pickup_slot.lower()
+            if any(x in lower_slot for x in ["afternoon", "12", "13", "14", "15"]):
+                slot_code = "A"
+            elif any(x in lower_slot for x in ["evening", "16", "17", "18", "19"]):
+                slot_code = "E"
+        elif s.created_at:
+            h = s.created_at.hour
+            if 12 <= h < 16:
+                slot_code = "A"
+            elif h >= 16:
+                slot_code = "E"
+
+        cash_val = amt if (is_cash and is_paid) else 0.0
+        bank_val = amt if (not is_cash and is_paid) else 0.0
+        pending_val = amt if not is_paid else 0.0
+
+        pickups_list.append({
+            "s_no": idx,
+            "customer_name": s.sender_name or f"Customer #{s.id}",
+            "phone_number": s.sender_phone or "-",
+            "pickup_area": s.sender_city or (s.sender_address[:20] if s.sender_address else "Chennai"),
+            "pickup_time": slot_code,
+            "staff_name": riders_map.get(s.assigned_rider_id) or "Staff",
+            "staff_area": s.sender_city or "Chennai Central",
+            "payment_cash": round(cash_val, 2),
+            "payment_bank": round(bank_val, 2),
+            "total_cash": round(cash_val, 2),
+            "total_bank": round(bank_val, 2),
+            "pending": round(pending_val, 2),
+        })
 
     return {
         "date": date.isoformat(),
@@ -872,6 +942,9 @@ def reports_day_end(
         "ndr": _moved("ndr"),
         "cash_collected": round(float(cash_collected), 2),
         "cash_unreconciled": round(float(cash_unreconciled), 2),
+        "bank_collected": round(float(bank_collected), 2),
+        "pending_amount": round(float(pending_amount), 2),
+        "pickups": pickups_list,
     }
 
 

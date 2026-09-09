@@ -82,6 +82,7 @@ export type {
   AdminStats,
   ReportsOverview,
   DayEndReport,
+  DayPickupItem,
 
   // Payments
   CreateOrderResponse,

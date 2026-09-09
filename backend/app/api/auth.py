@@ -391,7 +391,10 @@ class ImpersonateRedeemResponse(BaseModel):
 # TOTP MFA — superadmin operators only
 # ---------------------------------------------------------------------------
 
-import pyotp
+try:
+    import pyotp
+except ImportError:
+    pyotp = None
 
 from app.core.crypto import encrypt_secret, decrypt_secret
 from app.models.mfa_backup_code import MFABackupCode

@@ -134,6 +134,13 @@ def plan_features(plan) -> list:
 
 
 def wipe(db: Session) -> None:
+    if db.bind.dialect.name == "sqlite":
+        from app.database import Base
+        for table in reversed(Base.metadata.sorted_tables):
+            db.execute(table.delete())
+        db.commit()
+        print("  wiped sqlite tables")
+        return
     rows = db.execute(text("""
         SELECT tablename FROM pg_tables
         WHERE schemaname = 'public' AND tablename <> 'alembic_version'
