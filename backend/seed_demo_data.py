@@ -11,10 +11,12 @@ Populates relational, realistic demo data across all system entities:
 - Chronological, realistic tracking events for each shipment
 - Cash transactions & delivery milestone records
 """
+import os
 import datetime
 import random
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.database import engine, SessionLocal, Base
 from app.core.security import get_password_hash
 import app.models  # Load all SQLAlchemy models

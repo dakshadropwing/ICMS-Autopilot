@@ -3,7 +3,8 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, getApiBaseUrl } from '@/lib/api';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
@@ -50,9 +51,11 @@ const INPUT_CLASS =
 
 type View = 'login' | 'forgot' | 'reset';
 
-export default function LoginPage() {
+function LoginContent() {
   const { login, loginWithPhoneOtp, user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectUrl = searchParams.get('redirect');
 
   // ── View
   const [view, setView] = useState<View>('login');
@@ -90,6 +93,10 @@ export default function LoginPage() {
 
   const routeByRole = useCallback(
     (role: string) => {
+      if (redirectUrl && redirectUrl.startsWith('/')) {
+        router.push(redirectUrl);
+        return;
+      }
       if (role === 'superadmin') {
         router.push('/super-admin');
       } else if (role === 'admin' || role === 'operations' || role === 'finance') {
@@ -100,7 +107,7 @@ export default function LoginPage() {
         router.push('/customer');
       }
     },
-    [router]
+    [router, redirectUrl]
   );
 
   const handlePasswordSubmit = useCallback(
@@ -776,7 +783,10 @@ export default function LoginPage() {
 
               <p className="mt-7 border-t border-hairline pt-5 text-center text-xs text-ink-soft">
                 Don&apos;t have an account?{' '}
-                <Link href="/register" className="font-semibold text-brand hover:underline">
+                <Link
+                  href={redirectUrl ? `/register?redirect=${encodeURIComponent(redirectUrl)}` : "/register"}
+                  className="font-semibold text-brand hover:underline"
+                >
                   Create an account
                 </Link>
               </p>
@@ -796,5 +806,19 @@ export default function LoginPage() {
         </motion.div>
       </main>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#F9FBF9]">
+          <Loader2 className="animate-spin text-brand" size={28} />
+        </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   );
 }

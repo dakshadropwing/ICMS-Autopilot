@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, Suspense } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
@@ -72,9 +72,11 @@ function PasswordStrengthBar({ password }: { password: string }) {
 const INPUT_CLASS =
   'w-full rounded-md border bg-[#F9FBF9] py-3.5 text-sm text-ink transition-colors placeholder:text-ink-muted hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/40';
 
-export default function RegisterPage() {
+function RegisterContent() {
   const { register } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectUrl = searchParams.get('redirect');
 
   const [form, setForm] = useState({
     email: '',
@@ -112,14 +114,18 @@ export default function RegisterPage() {
       try {
         const { confirm_password: _confirm, ...payload } = form;
         await register(payload);
-        router.push('/dashboard');
+        if (redirectUrl && redirectUrl.startsWith('/')) {
+          router.push(redirectUrl);
+        } else {
+          router.push('/dashboard');
+        }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'We could not create that account.');
       } finally {
         setLoading(false);
       }
     },
-    [form, passwordScore, register, router]
+    [form, passwordScore, register, router, redirectUrl]
   );
 
   const labelClass = 'mb-2 block text-xs font-semibold uppercase tracking-wider text-ink-soft';
@@ -366,7 +372,7 @@ export default function RegisterPage() {
             <p className="mt-6 text-center text-xs text-ink-soft">
               Already have an account?{' '}
               <Link
-                href="/login"
+                href={redirectUrl ? `/login?redirect=${encodeURIComponent(redirectUrl)}` : "/login"}
                 className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
               >
                 Sign in
@@ -377,5 +383,19 @@ export default function RegisterPage() {
         </motion.div>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <Loader2 className="animate-spin text-brand" size={28} />
+        </div>
+      }
+    >
+      <RegisterContent />
+    </Suspense>
   );
 }

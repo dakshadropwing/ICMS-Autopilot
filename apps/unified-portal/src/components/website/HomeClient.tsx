@@ -555,7 +555,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   />
                   <button
                     type="submit"
-                    disabled={trackLoading || !trackQuery.trim()}
+                    disabled={trackLoading}
                     className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-6 min-h-11 rounded-xl font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center gap-2 shrink-0"
                   >
                     {trackLoading ? (
