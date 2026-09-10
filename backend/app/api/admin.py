@@ -101,6 +101,8 @@ def list_all_shipments(
         data = ShipmentAdminOut.model_validate(s)
         if s.customer:
             data.user_email = s.customer.email
+        if s.assigned_rider:
+            data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
         results.append(data)
     return results
 

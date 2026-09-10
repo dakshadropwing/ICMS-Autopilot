@@ -217,9 +217,17 @@ export default function PickupOpsPage() {
     }
   };
 
+function isShipmentAssigned(s: ShipmentItem): boolean {
+  return (
+    ['pickup_assigned', 'assigned', 'driver_assigned'].includes(s.status) ||
+    Boolean(s.assigned_rider_id) ||
+    Boolean(s.assigned_rider_name)
+  );
+}
+
   const allPendingPickups = shipments.filter(s => PICKUP_STATUSES.includes(s.status));
-  const unassignedPickups = allPendingPickups.filter(s => ['booked', 'pending'].includes(s.status) && !s.assigned_rider_id);
-  const assignedPickups = allPendingPickups.filter(s => ['pickup_assigned', 'assigned', 'driver_assigned'].includes(s.status) || !!s.assigned_rider_id);
+  const unassignedPickups = allPendingPickups.filter(s => !isShipmentAssigned(s));
+  const assignedPickups = allPendingPickups.filter(s => isShipmentAssigned(s));
   const completedToday = shipments.filter(s => ['picked_up', 'received_hub', 'weight_verified'].includes(s.status));
 
   const baseShipments = activeTab === 'unassigned'
@@ -370,37 +378,58 @@ export default function PickupOpsPage() {
                 </div>
               </div>
               <div className="mt-4 pt-2 border-t border-gray-100 flex items-center gap-2">
-                {!s.assigned_rider_name && (
+                {!isShipmentAssigned(s) ? (
+                  <>
+                    <button
+                      onClick={() => handleAutoAssign(s.id)}
+                      disabled={autoAssigningId === s.id}
+                      title="Assign the least-busy active pickup executive automatically"
+                      className="shrink-0 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer disabled:opacity-60"
+                    >
+                      {autoAssigningId === s.id
+                        ? <RefreshCw size={13} className="animate-spin" />
+                        : <Zap size={13} />}
+                      Auto-assign
+                    </button>
+                    <button
+                      onClick={() => setAssigningShipment({
+                        id: s.id,
+                        booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                        sender_name: s.sender_name,
+                        sender_phone: s.sender_phone,
+                        sender_address: s.sender_address,
+                        sender_city: getOriginText(s),
+                        receiver_country: getDestinationText(s),
+                        status: s.status,
+                        pickup_date: s.pickup_date,
+                        pickup_slot: s.pickup_slot,
+                      })}
+                      className="flex-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer"
+                    >
+                      <UserCheck size={13} />
+                      Assign Executive
+                    </button>
+                  </>
+                ) : (
                   <button
-                    onClick={() => handleAutoAssign(s.id)}
-                    disabled={autoAssigningId === s.id}
-                    title="Assign the least-busy active pickup executive automatically"
-                    className="shrink-0 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer disabled:opacity-60"
+                    onClick={() => setAssigningShipment({
+                      id: s.id,
+                      booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                      sender_name: s.sender_name,
+                      sender_phone: s.sender_phone,
+                      sender_address: s.sender_address,
+                      sender_city: getOriginText(s),
+                      receiver_country: getDestinationText(s),
+                      status: s.status,
+                      pickup_date: s.pickup_date,
+                      pickup_slot: s.pickup_slot,
+                    })}
+                    className="flex-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-emerald-200 shadow-xs cursor-pointer"
                   >
-                    {autoAssigningId === s.id
-                      ? <RefreshCw size={13} className="animate-spin" />
-                      : <Zap size={13} />}
-                    Auto-assign
+                    <RefreshCw size={13} />
+                    Reassign Executive
                   </button>
                 )}
-                <button
-                  onClick={() => setAssigningShipment({
-                    id: s.id,
-                    booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
-                    sender_name: s.sender_name,
-                    sender_phone: s.sender_phone,
-                    sender_address: s.sender_address,
-                    sender_city: getOriginText(s),
-                    receiver_country: getDestinationText(s),
-                    status: s.status,
-                    pickup_date: s.pickup_date,
-                    pickup_slot: s.pickup_slot,
-                  })}
-                  className="flex-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer"
-                >
-                  <UserCheck size={13} />
-                  {s.assigned_rider_name ? 'Reassign Rider' : 'Assign Executive'}
-                </button>
                 {s.status !== 'picked_up' && (
                   <button onClick={() => handleUpdateStatus(s.id, 'picked_up')}
                     disabled={updatingId === s.id}
@@ -465,84 +494,133 @@ export default function PickupOpsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredShipments.map(s => (
-                  <tr key={s.id} className={`hover:bg-gray-50/80 transition-colors ${selectedIds.has(s.id) ? 'bg-[var(--brand-light)]' : ''}`}>
-                    <td className="px-4 py-3">
-                      <input type="checkbox" checked={selectedIds.has(s.id)} onChange={() => toggleSelected(s.id)} aria-label={`Select ${getIdentifier(s)}`} />
-                    </td>
-                    <td className="px-4 py-3 font-mono font-bold text-emerald-800">{getIdentifier(s)}</td>
-                    <td className="px-4 py-3 font-semibold text-gray-900">
-                      <div>{s.sender_name}</div>
-                      {s.sender_phone && <div className="text-[11px] text-gray-400 font-normal">{s.sender_phone}</div>}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-gray-700">{getOriginText(s)} → {getDestinationText(s)}</td>
-                    <td className="px-4 py-3 font-medium text-emerald-900">
-                      {s.assigned_rider_name ? (
-                        <span className="bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-md font-bold border border-emerald-200 inline-flex items-center gap-1">
-                          <UserCheck size={12} /> {s.assigned_rider_name}
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => setAssigningShipment({
-                            id: s.id,
-                            booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
-                            sender_name: s.sender_name,
-                            sender_phone: s.sender_phone,
-                            sender_city: getOriginText(s),
-                            receiver_country: getDestinationText(s),
-                            status: s.status,
-                          })}
-                          className="text-[#2C6E35] font-bold hover:underline inline-flex items-center gap-1"
-                        >
-                          + Assign Rider
-                        </button>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
-                        s.status === 'booked' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[#C6E6C9]' :
-                        'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                      }`}>
-                        {s.status === 'booked' ? 'Booked (Unassigned)' : 'Pickup Scheduled'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {!s.assigned_rider_name && (
+                {filteredShipments.map(s => {
+                  const isAssigned = isShipmentAssigned(s);
+                  return (
+                    <tr key={s.id} className={`hover:bg-gray-50/80 transition-colors ${selectedIds.has(s.id) ? 'bg-[var(--brand-light)]' : ''}`}>
+                      <td className="px-4 py-3">
+                        <input type="checkbox" checked={selectedIds.has(s.id)} onChange={() => toggleSelected(s.id)} aria-label={`Select ${getIdentifier(s)}`} />
+                      </td>
+                      <td className="px-4 py-3 font-mono font-bold text-emerald-800">{getIdentifier(s)}</td>
+                      <td className="px-4 py-3 font-semibold text-gray-900">
+                        <div>{s.sender_name}</div>
+                        {s.sender_phone && <div className="text-[11px] text-gray-400 font-normal">{s.sender_phone}</div>}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-gray-700">{getOriginText(s)} → {getDestinationText(s)}</td>
+                      <td className="px-4 py-3 font-medium text-emerald-900">
+                        {s.assigned_rider_name ? (
                           <button
-                            onClick={() => handleAutoAssign(s.id)}
-                            disabled={autoAssigningId === s.id}
-                            title="Auto-assign rider"
-                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-[11px] font-bold border border-amber-200 inline-flex items-center gap-1"
+                            onClick={() => setAssigningShipment({
+                              id: s.id,
+                              booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                              sender_name: s.sender_name,
+                              sender_phone: s.sender_phone,
+                              sender_city: getOriginText(s),
+                              receiver_country: getDestinationText(s),
+                              status: s.status,
+                            })}
+                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md font-bold border border-emerald-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            title="Click to reassign rider"
                           >
-                            <Zap size={11} /> Auto
+                            <UserCheck size={12} /> {s.assigned_rider_name}
+                          </button>
+                        ) : isAssigned ? (
+                          <button
+                            onClick={() => setAssigningShipment({
+                              id: s.id,
+                              booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                              sender_name: s.sender_name,
+                              sender_phone: s.sender_phone,
+                              sender_city: getOriginText(s),
+                              receiver_country: getDestinationText(s),
+                              status: s.status,
+                            })}
+                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md font-bold border border-emerald-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            title="Click to reassign rider"
+                          >
+                            <UserCheck size={12} /> Rider Assigned
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setAssigningShipment({
+                              id: s.id,
+                              booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                              sender_name: s.sender_name,
+                              sender_phone: s.sender_phone,
+                              sender_city: getOriginText(s),
+                              receiver_country: getDestinationText(s),
+                              status: s.status,
+                            })}
+                            className="text-[#2C6E35] font-bold hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            + Assign Rider
                           </button>
                         )}
-                        <button
-                          onClick={() => setAssigningShipment({
-                            id: s.id,
-                            booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
-                            sender_name: s.sender_name,
-                            sender_phone: s.sender_phone,
-                            sender_city: getOriginText(s),
-                            receiver_country: getDestinationText(s),
-                            status: s.status,
-                          })}
-                          className="px-2 py-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-emerald-100 text-[var(--brand-dark,#1A4A22)] rounded-lg text-[11px] font-bold border border-[var(--brand-tint-border,#C6E6C9)]"
-                        >
-                          {s.assigned_rider_name ? 'Reassign' : 'Assign'}
-                        </button>
-                        <select value={s.status} onChange={e => handleUpdateStatus(s.id, e.target.value)}
-                          className="px-2 py-1 border border-gray-300 rounded-lg text-[11px] font-medium bg-white focus:ring-1 focus:ring-emerald-500">
-                          <option value="booked">Booking Confirmed</option>
-                          <option value="pickup_assigned">Pickup Scheduled</option>
-                          <option value="picked_up">Mark Picked Up</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
+                          s.status === 'booked' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[#C6E6C9]' :
+                          'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                        }`}>
+                          {s.status === 'booked' ? 'Booked (Unassigned)' : 'Pickup Scheduled'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {!isAssigned ? (
+                            <>
+                              <button
+                                onClick={() => handleAutoAssign(s.id)}
+                                disabled={autoAssigningId === s.id}
+                                title="Auto-assign rider"
+                                className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-[11px] font-bold border border-amber-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <Zap size={11} /> Auto
+                              </button>
+                              <button
+                                onClick={() => setAssigningShipment({
+                                  id: s.id,
+                                  booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                                  sender_name: s.sender_name,
+                                  sender_phone: s.sender_phone,
+                                  sender_city: getOriginText(s),
+                                  receiver_country: getDestinationText(s),
+                                  status: s.status,
+                                })}
+                                className="px-2 py-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-emerald-100 text-[var(--brand-dark,#1A4A22)] rounded-lg text-[11px] font-bold border border-[var(--brand-tint-border,#C6E6C9)] cursor-pointer"
+                              >
+                                Assign
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => setAssigningShipment({
+                                id: s.id,
+                                booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                                sender_name: s.sender_name,
+                                sender_phone: s.sender_phone,
+                                sender_city: getOriginText(s),
+                                receiver_country: getDestinationText(s),
+                                status: s.status,
+                              })}
+                              className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-bold border border-emerald-200 inline-flex items-center gap-1 cursor-pointer"
+                              title="Reassign pickup executive"
+                            >
+                              <RefreshCw size={11} /> Reassign
+                            </button>
+                          )}
+                          <select value={s.status} onChange={e => handleUpdateStatus(s.id, e.target.value)}
+                            className="px-2 py-1 border border-gray-300 rounded-lg text-[11px] font-medium bg-white focus:ring-1 focus:ring-emerald-500">
+                            <option value="booked">Booking Confirmed</option>
+                            <option value="pickup_assigned">Pickup Scheduled</option>
+                            <option value="picked_up">Mark Picked Up</option>
+                            <option value="cancelled">Cancelled</option>
+                          </select>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
