@@ -264,7 +264,6 @@ def list_all_tickets_admin(
         query = query.filter(SupportTicket.category == category)
     if priority and isinstance(priority, str) and not hasattr(priority, 'default'):
         query = query.filter(SupportTicket.priority == priority)
-        query = query.filter(SupportTicket.priority == priority)
 
     tickets = query.order_by(SupportTicket.updated_at.desc()).all()
     return [_format_ticket(t) for t in tickets]
