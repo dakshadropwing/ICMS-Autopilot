@@ -16,6 +16,8 @@ import {
   UserCheck,
   Zap,
   Navigation2,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { AssignPickupModal } from '../page';
@@ -71,9 +73,12 @@ function getIdentifier(s: ShipmentItem): string {
 // Roles that may view this page (enforced by AdminLayout — this is defence in depth)
 const ALLOWED_ROLES = ['admin', 'superadmin', 'operations'];
 
+const PICKUP_STATUSES = ['booked', 'pending', 'pickup_assigned', 'assigned', 'driver_assigned'];
+
 export default function PickupOpsPage() {
   const { user, token } = useAuth();
-  const [activeTab, setActiveTab] = useState<'pickups' | 'all_shipments'>('pickups');
+  const [activeTab, setActiveTab] = useState<'all' | 'unassigned' | 'assigned'>('all');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [shipments, setShipments] = useState<ShipmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -212,9 +217,18 @@ export default function PickupOpsPage() {
     }
   };
 
-  const pendingPickups = shipments.filter(s => ['booked', 'pending', 'pickup_assigned'].includes(s.status));
+  const allPendingPickups = shipments.filter(s => PICKUP_STATUSES.includes(s.status));
+  const unassignedPickups = allPendingPickups.filter(s => ['booked', 'pending'].includes(s.status) && !s.assigned_rider_id);
+  const assignedPickups = allPendingPickups.filter(s => ['pickup_assigned', 'assigned', 'driver_assigned'].includes(s.status) || !!s.assigned_rider_id);
+  const completedToday = shipments.filter(s => ['picked_up', 'received_hub', 'weight_verified'].includes(s.status));
 
-  const filteredShipments = shipments.filter(s => {
+  const baseShipments = activeTab === 'unassigned'
+    ? unassignedPickups
+    : activeTab === 'assigned'
+    ? assignedPickups
+    : allPendingPickups;
+
+  const filteredShipments = baseShipments.filter(s => {
     const origin = getOriginText(s).toLowerCase();
     const destination = getDestinationText(s).toLowerCase();
     const query = searchQuery.toLowerCase();
@@ -232,17 +246,17 @@ export default function PickupOpsPage() {
       <PageIntro
         icon={Navigation2}
         title="Pickup Console"
-        description="Assign pickups to executives, auto-assign to whoever's least busy, and move shipments through their status lifecycle — the daily control room for pickup operations."
-        stat={`${pendingPickups.length} pending pickups`}
+        description="Assign pickups to executives, auto-assign to least-busy riders, and dispatch pickup runsheets — strictly for pending bookings requiring pickup."
+        stat={`${allPendingPickups.length} pending pickups`}
       />
 
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Pending Pickups', value: pendingPickups.length, icon: <Clock size={20} />, bg: 'bg-[var(--brand-light,#EAF5EB)]', fg: 'text-[var(--brand-dark,#1A4A22)]' },
-          { label: 'Total Active AWBs', value: shipments.length, icon: <Package size={20} />, bg: 'bg-emerald-50', fg: 'text-emerald-600' },
-          { label: 'In Hub / Transit', value: shipments.filter(s => ['picked_up', 'in_transit', 'received_hub'].includes(s.status)).length, icon: <Truck size={20} />, bg: 'bg-[var(--brand-light,#EAF5EB)]', fg: 'text-[var(--brand-dark,#1A4A22)]' },
-          { label: 'Delivered', value: shipments.filter(s => s.status === 'delivered').length, icon: <CheckCircle2 size={20} />, bg: 'bg-green-50', fg: 'text-green-600' },
+          { label: 'Pending Pickups', value: allPendingPickups.length, icon: <Clock size={20} />, bg: 'bg-[var(--brand-light,#EAF5EB)]', fg: 'text-[var(--brand-dark,#1A4A22)]' },
+          { label: 'Unassigned (Action Needed)', value: unassignedPickups.length, icon: <Zap size={20} />, bg: 'bg-amber-50', fg: 'text-amber-600' },
+          { label: 'Scheduled / In Route', value: assignedPickups.length, icon: <UserCheck size={20} />, bg: 'bg-emerald-50', fg: 'text-emerald-600' },
+          { label: 'Picked Up (Completed)', value: completedToday.length, icon: <CheckCircle2 size={20} />, bg: 'bg-green-50', fg: 'text-green-600' },
         ].map(kpi => (
           <motion.div key={kpi.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
             className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-center justify-between">
@@ -255,12 +269,13 @@ export default function PickupOpsPage() {
         ))}
       </div>
 
-      {/* Tab + Filters */}
+      {/* Tab + Filters + View Mode */}
       <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex bg-gray-100 p-1 rounded-xl w-full md:w-auto">
           {[
-            { id: 'pickups' as const, label: `Pickup Run Sheet (${pendingPickups.length})`, icon: <ClipboardList size={15} /> },
-            { id: 'all_shipments' as const, label: 'All Shipments', icon: <Package size={15} /> },
+            { id: 'all' as const, label: `All Pickups (${allPendingPickups.length})`, icon: <ClipboardList size={15} /> },
+            { id: 'unassigned' as const, label: `Unassigned (${unassignedPickups.length})`, icon: <Zap size={15} /> },
+            { id: 'assigned' as const, label: `Assigned (${assignedPickups.length})`, icon: <UserCheck size={15} /> },
           ].map(tab => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)}
               className={`flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
@@ -271,131 +286,145 @@ export default function PickupOpsPage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <div className="relative flex-1 md:w-64">
+        <div className="flex items-center gap-2.5 w-full md:w-auto">
+          <div className="relative flex-1 md:w-56">
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input type="text" placeholder="Search AWB, Sender, Country…" value={searchQuery}
+            <input type="text" placeholder="Search AWB, Sender, City…" value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white" />
           </div>
+
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
             className="px-3 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            <option value="all">All Statuses</option>
-            <option value="booked">Booked</option>
-            <option value="pickup_assigned">Pickup Assigned</option>
-            <option value="picked_up">Picked Up</option>
-            <option value="in_transit">In Transit</option>
-            <option value="delivered">Delivered</option>
+            <option value="all">All Pickup Statuses</option>
+            <option value="booked">Booked (Unassigned)</option>
+            <option value="pickup_assigned">Pickup Scheduled</option>
           </select>
+
+          {/* View Toggle */}
+          <div className="flex bg-gray-100 p-1 rounded-xl">
+            <button
+              onClick={() => setViewMode('table')}
+              title="Table View"
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'table' ? 'bg-white text-[#2C6E35] shadow-xs' : 'text-gray-500 hover:text-gray-900'}`}
+            >
+              <List size={16} />
+            </button>
+            <button
+              onClick={() => setViewMode('cards')}
+              title="Run Sheet Cards"
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'cards' ? 'bg-white text-[#2C6E35] shadow-xs' : 'text-gray-500 hover:text-gray-900'}`}
+            >
+              <LayoutGrid size={16} />
+            </button>
+          </div>
+
           <button onClick={fetchShipments} disabled={loading}
+            title="Refresh"
             className="p-2 border border-gray-300 rounded-xl text-gray-500 hover:text-gray-900 disabled:opacity-50">
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           </button>
         </div>
       </div>
 
-      {/* Pickup Run Sheet */}
-      {activeTab === 'pickups' && (
-        <>
-          {pendingPickups.length === 0 ? (
-            <div className="bg-white rounded-2xl p-12 text-center border border-gray-200">
-              <CheckCircle2 size={36} className="mx-auto text-emerald-500 mb-3" />
-              <h3 className="text-base font-bold text-gray-900">All pickups completed</h3>
-              <p className="text-xs text-gray-500 mt-1">No pending pickup requests at this time.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {pendingPickups.map(s => (
-                <motion.div key={s.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                  className="bg-white border border-gray-200/90 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between border-b border-gray-100 pb-3 mb-3">
-                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 font-mono">
-                        {getIdentifier(s)}
-                      </span>
-                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                        s.status === 'booked' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
-                      }`}>{s.status.replace('_', ' ')}</span>
-                    </div>
-                    <div className="space-y-2 text-xs">
-                      <div className="flex items-start gap-2">
-                        <User size={13} className="text-gray-400 mt-0.5 shrink-0" />
-                        <div>
-                          <span className="font-bold text-gray-900">{s.sender_name}</span>
-                          {s.sender_phone && <p className="text-gray-500 font-mono text-[11px]">{s.sender_phone}</p>}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <MapPin size={13} className="text-gray-400 shrink-0" />
-                        <span className="font-semibold text-gray-700">{getOriginText(s)}</span>
-                        <span className="text-gray-400">→</span>
-                        <span className="font-semibold text-emerald-800">{getDestinationText(s)}</span>
-                      </div>
-                      <div className="flex justify-between text-gray-500 pt-2 border-t border-dashed border-gray-200 text-[11px]">
-                        <span>Weight: <strong className="text-gray-800">{getWeightText(s)} kg</strong></span>
-                        <span>Rider: <strong className="text-emerald-800 font-bold">{s.assigned_rider_name || 'Unassigned'}</strong></span>
-                      </div>
+      {/* Main Content Area */}
+      {filteredShipments.length === 0 ? (
+        <div className="bg-white rounded-2xl p-12 text-center border border-gray-200">
+          <CheckCircle2 size={36} className="mx-auto text-emerald-500 mb-3" />
+          <h3 className="text-base font-bold text-gray-900">No pending pickups matching filter</h3>
+          <p className="text-xs text-gray-500 mt-1">All pickup requests in this view have been completed or assigned.</p>
+        </div>
+      ) : viewMode === 'cards' ? (
+        /* Card Run Sheet View */
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filteredShipments.map(s => (
+            <motion.div key={s.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+              className="bg-white border border-gray-200/90 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between border-b border-gray-100 pb-3 mb-3">
+                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 font-mono">
+                    {getIdentifier(s)}
+                  </span>
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    s.status === 'booked' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' : 'bg-emerald-100 text-emerald-800'
+                  }`}>{s.status === 'booked' ? 'Booked (Needs Rider)' : 'Pickup Scheduled'}</span>
+                </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-start gap-2">
+                    <User size={13} className="text-gray-400 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-bold text-gray-900">{s.sender_name}</span>
+                      {s.sender_phone && <p className="text-gray-500 font-mono text-[11px]">{s.sender_phone}</p>}
                     </div>
                   </div>
-                  <div className="mt-4 pt-2 border-t border-gray-100 flex items-center gap-2">
-                    {!s.assigned_rider_name && (
-                      <button
-                        onClick={() => handleAutoAssign(s.id)}
-                        disabled={autoAssigningId === s.id}
-                        title="Assign the least-busy active pickup executive automatically"
-                        className="shrink-0 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer disabled:opacity-60"
-                      >
-                        {autoAssigningId === s.id
-                          ? <RefreshCw size={13} className="animate-spin" />
-                          : <Zap size={13} />}
-                        Auto-assign
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setAssigningShipment({
-                        id: s.id,
-                        booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
-                        sender_name: s.sender_name,
-                        sender_phone: s.sender_phone,
-                        sender_address: s.sender_address,
-                        sender_city: getOriginText(s),
-                        receiver_country: getDestinationText(s),
-                        status: s.status,
-                        pickup_date: s.pickup_date,
-                        pickup_slot: s.pickup_slot,
-                      })}
-                      className="flex-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer"
-                    >
-                      <UserCheck size={13} />
-                      {s.assigned_rider_name ? 'Reassign Rider' : 'Assign Executive'}
-                    </button>
-                    {s.status !== 'picked_up' && (
-                      <button onClick={() => handleUpdateStatus(s.id, 'picked_up')}
-                        disabled={updatingId === s.id}
-                        className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer">
-                        {updatingId === s.id
-                          ? <RefreshCw size={13} className="animate-spin" />
-                          : <CheckCircle2 size={13} />}
-                        Mark Picked Up
-                      </button>
-                    )}
+                  <div className="flex items-center gap-2">
+                    <MapPin size={13} className="text-gray-400 shrink-0" />
+                    <span className="font-semibold text-gray-700">{getOriginText(s)}</span>
+                    <span className="text-gray-400">→</span>
+                    <span className="font-semibold text-emerald-800">{getDestinationText(s)}</span>
                   </div>
-                </motion.div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      {/* All Shipments */}
-      {activeTab === 'all_shipments' && (
+                  <div className="flex justify-between text-gray-500 pt-2 border-t border-dashed border-gray-200 text-[11px]">
+                    <span>Weight: <strong className="text-gray-800">{getWeightText(s)} kg</strong></span>
+                    <span>Rider: <strong className="text-emerald-800 font-bold">{s.assigned_rider_name || 'Unassigned'}</strong></span>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-4 pt-2 border-t border-gray-100 flex items-center gap-2">
+                {!s.assigned_rider_name && (
+                  <button
+                    onClick={() => handleAutoAssign(s.id)}
+                    disabled={autoAssigningId === s.id}
+                    title="Assign the least-busy active pickup executive automatically"
+                    className="shrink-0 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer disabled:opacity-60"
+                  >
+                    {autoAssigningId === s.id
+                      ? <RefreshCw size={13} className="animate-spin" />
+                      : <Zap size={13} />}
+                    Auto-assign
+                  </button>
+                )}
+                <button
+                  onClick={() => setAssigningShipment({
+                    id: s.id,
+                    booking_number: s.booking_number || s.awb_number || `SHP-${s.id}`,
+                    sender_name: s.sender_name,
+                    sender_phone: s.sender_phone,
+                    sender_address: s.sender_address,
+                    sender_city: getOriginText(s),
+                    receiver_country: getDestinationText(s),
+                    status: s.status,
+                    pickup_date: s.pickup_date,
+                    pickup_slot: s.pickup_slot,
+                  })}
+                  className="flex-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer"
+                >
+                  <UserCheck size={13} />
+                  {s.assigned_rider_name ? 'Reassign Rider' : 'Assign Executive'}
+                </button>
+                {s.status !== 'picked_up' && (
+                  <button onClick={() => handleUpdateStatus(s.id, 'picked_up')}
+                    disabled={updatingId === s.id}
+                    className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer">
+                    {updatingId === s.id
+                      ? <RefreshCw size={13} className="animate-spin" />
+                      : <CheckCircle2 size={13} />}
+                    Mark Picked Up
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      ) : (
+        /* Table View */
         <div className="bg-white rounded-2xl border border-gray-200/90 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <Package size={15} className="text-[#2C6E35]" /> Master Shipment Table
+              <ClipboardList size={15} className="text-[#2C6E35]" /> Pickup Queue Table
             </h2>
-            <span className="text-xs text-gray-500">{filteredShipments.length} shipments</span>
+            <span className="text-xs text-gray-500 font-semibold">{filteredShipments.length} pending pickups</span>
           </div>
+
           {selectedIds.size > 0 && (
             <div className="bulk-bar mx-4 mt-4">
               <span className="text-xs font-bold">{selectedIds.size} selected</span>
@@ -414,6 +443,7 @@ export default function PickupOpsPage() {
               </div>
             </div>
           )}
+
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-gray-600">
               <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 font-bold uppercase tracking-wider">
@@ -423,14 +453,14 @@ export default function PickupOpsPage() {
                       type="checkbox"
                       checked={filteredShipments.length > 0 && selectedIds.size === filteredShipments.length}
                       onChange={() => toggleSelectAllVisible(filteredShipments.map(s => s.id))}
-                      aria-label="Select all shipments"
+                      aria-label="Select all pickups"
                     />
                   </th>
                   <th className="px-4 py-3">AWB / Booking</th>
-                  <th className="px-4 py-3">Sender</th>
+                  <th className="px-4 py-3">Sender Details</th>
                   <th className="px-4 py-3">Route</th>
-                  <th className="px-4 py-3">Rider</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Assigned Rider</th>
+                  <th className="px-4 py-3">Pickup Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -441,11 +471,16 @@ export default function PickupOpsPage() {
                       <input type="checkbox" checked={selectedIds.has(s.id)} onChange={() => toggleSelected(s.id)} aria-label={`Select ${getIdentifier(s)}`} />
                     </td>
                     <td className="px-4 py-3 font-mono font-bold text-emerald-800">{getIdentifier(s)}</td>
-                    <td className="px-4 py-3 font-semibold text-gray-900">{s.sender_name}</td>
+                    <td className="px-4 py-3 font-semibold text-gray-900">
+                      <div>{s.sender_name}</div>
+                      {s.sender_phone && <div className="text-[11px] text-gray-400 font-normal">{s.sender_phone}</div>}
+                    </td>
                     <td className="px-4 py-3 font-medium text-gray-700">{getOriginText(s)} → {getDestinationText(s)}</td>
                     <td className="px-4 py-3 font-medium text-emerald-900">
                       {s.assigned_rider_name ? (
-                        <span className="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold">{s.assigned_rider_name}</span>
+                        <span className="bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-md font-bold border border-emerald-200 inline-flex items-center gap-1">
+                          <UserCheck size={12} /> {s.assigned_rider_name}
+                        </span>
                       ) : (
                         <button
                           onClick={() => setAssigningShipment({
@@ -457,7 +492,7 @@ export default function PickupOpsPage() {
                             receiver_country: getDestinationText(s),
                             status: s.status,
                           })}
-                          className="text-[var(--brand-dark,#1A4A22)] font-bold hover:underline"
+                          className="text-[#2C6E35] font-bold hover:underline inline-flex items-center gap-1"
                         >
                           + Assign Rider
                         </button>
@@ -465,16 +500,24 @@ export default function PickupOpsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
-                        s.status === 'delivered' ? 'bg-green-100 text-green-800' :
-                        s.status === 'picked_up' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
-                        s.status === 'in_transit' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
-                        s.status === 'out_for_delivery' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
-                        s.status === 'customs_delay' ? 'bg-rose-100 text-rose-800' :
-                        'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
-                      }`}>{s.status.replace('_', ' ')}</span>
+                        s.status === 'booked' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[#C6E6C9]' :
+                        'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                      }`}>
+                        {s.status === 'booked' ? 'Booked (Unassigned)' : 'Pickup Scheduled'}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        {!s.assigned_rider_name && (
+                          <button
+                            onClick={() => handleAutoAssign(s.id)}
+                            disabled={autoAssigningId === s.id}
+                            title="Auto-assign rider"
+                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-[11px] font-bold border border-amber-200 inline-flex items-center gap-1"
+                          >
+                            <Zap size={11} /> Auto
+                          </button>
+                        )}
                         <button
                           onClick={() => setAssigningShipment({
                             id: s.id,
@@ -485,19 +528,16 @@ export default function PickupOpsPage() {
                             receiver_country: getDestinationText(s),
                             status: s.status,
                           })}
-                          className="px-2 py-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-lg text-[11px] font-bold border border-[var(--brand-tint-border,#C6E6C9)]"
+                          className="px-2 py-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-emerald-100 text-[var(--brand-dark,#1A4A22)] rounded-lg text-[11px] font-bold border border-[var(--brand-tint-border,#C6E6C9)]"
                         >
-                          Assign
+                          {s.assigned_rider_name ? 'Reassign' : 'Assign'}
                         </button>
                         <select value={s.status} onChange={e => handleUpdateStatus(s.id, e.target.value)}
                           className="px-2 py-1 border border-gray-300 rounded-lg text-[11px] font-medium bg-white focus:ring-1 focus:ring-emerald-500">
                           <option value="booked">Booking Confirmed</option>
                           <option value="pickup_assigned">Pickup Scheduled</option>
-                          <option value="picked_up">Picked Up</option>
-                          <option value="in_transit">In Transit</option>
-                          <option value="customs_delay">Customs Delay</option>
-                          <option value="out_for_delivery">Out for Delivery</option>
-                          <option value="delivered">Delivered</option>
+                          <option value="picked_up">Mark Picked Up</option>
+                          <option value="cancelled">Cancelled</option>
                         </select>
                       </div>
                     </td>
