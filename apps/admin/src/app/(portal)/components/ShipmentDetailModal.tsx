@@ -53,6 +53,49 @@ const ADMIN_TRACKING_STEPS = [
   { label: 'Delivered',         statuses: ['delivered'] },
 ];
 
+const VALID_TRANSITION_MAP: Record<string, string[]> = {
+  booked: ['pickup_assigned', 'picked_up', 'cancelled'],
+  pending: ['pickup_assigned', 'picked_up', 'booked', 'cancelled'],
+  confirmed: ['pickup_assigned', 'picked_up', 'cancelled'],
+  pickup_assigned: ['picked_up', 'received_hub', 'weight_verified', 'ndr', 'on_hold', 'cancelled'],
+  assigned: ['picked_up', 'received_hub', 'weight_verified', 'ndr', 'on_hold', 'cancelled'],
+  picked_up: ['received_hub', 'weight_verified', 'on_hold', 'ndr', 'cancelled'],
+  received_hub: ['weight_verified', 'awb_generated', 'manifested', 'dispatched', 'in_transit', 'on_hold', 'cancelled'],
+  weight_verified: ['awb_generated', 'manifested', 'dispatched', 'in_transit', 'received_hub', 'on_hold', 'cancelled'],
+  awb_generated: ['manifested', 'dispatched', 'in_transit', 'on_hold', 'cancelled'],
+  manifested: ['dispatched', 'in_transit', 'on_hold', 'cancelled'],
+  dispatched: ['in_transit', 'arrived_destination', 'customs_cleared', 'on_hold', 'cancelled'],
+  in_transit: ['arrived_destination', 'customs_cleared', 'out_for_delivery', 'on_hold', 'cancelled'],
+  arrived_destination: ['customs_cleared', 'out_for_delivery', 'on_hold', 'cancelled'],
+  customs_cleared: ['out_for_delivery', 'delivered', 'ndr', 'on_hold', 'cancelled'],
+  out_for_delivery: ['delivered', 'ndr', 'return_to_origin', 'on_hold'],
+  ndr: ['out_for_delivery', 'return_to_origin', 'on_hold', 'cancelled'],
+  on_hold: ['pickup_assigned', 'picked_up', 'received_hub', 'weight_verified', 'awb_generated', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 'customs_cleared', 'out_for_delivery', 'delivered', 'cancelled'],
+  delivered: [],
+  return_to_origin: [],
+  cancelled: [],
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  booked: '1. Booked',
+  pickup_assigned: '2. Pickup Assigned',
+  picked_up: '3. Picked Up',
+  received_hub: '4. Received at Hub',
+  weight_verified: '5. Weight Verified',
+  awb_generated: '6. AWB Generated',
+  manifested: '7. Manifested',
+  dispatched: '8. Dispatched',
+  in_transit: '9. In Transit (Linehaul)',
+  arrived_destination: '10. Arrived Destination',
+  customs_cleared: '11. Customs Cleared',
+  out_for_delivery: '12. Out For Delivery',
+  delivered: '13. Delivered (Terminal)',
+  on_hold: '⚠️ On Hold (Intervention)',
+  ndr: '⚠️ Non-Delivery Report (NDR)',
+  return_to_origin: '⛔ Return to Origin (RTO)',
+  cancelled: '❌ Cancelled',
+};
+
 function getAdminStepIndex(status: string): number {
   const s = status?.toLowerCase() ?? '';
   for (let i = ADMIN_TRACKING_STEPS.length - 1; i >= 0; i--) {
@@ -445,33 +488,80 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               </div>
 
               {/* Status Action Bar */}
-              <div className="bg-[#F9FBF9] border border-gray-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Update Shipment Status:</span>
-                  <select
-                    value={statusVal}
-                    onChange={e => setStatusVal(e.target.value)}
-                    className="border border-gray-300 rounded-xl px-4 py-2 text-xs font-bold bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
-                  >
-                    {[
-                      'booked', 'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified', 
-                      'awb_generated', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 
-                      'customs_cleared', 'out_for_delivery', 'delivered', 'ndr', 'return_to_origin', 'cancelled'
-                    ].map(st => (
-                      <option key={st} value={st}>{st.replace(/_/g, ' ').toUpperCase()}</option>
-                    ))}
-                  </select>
-                  {statusVal !== shipment.status && (
-                    <button
-                      onClick={handleUpdateStatus}
-                      disabled={updatingStatus}
-                      className="px-4 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer"
-                    >
-                      {updatingStatus ? 'Updating…' : 'Save Status'}
-                    </button>
+              <div className="bg-[#F9FBF9] border border-gray-200 rounded-2xl p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Current Status:</span>
+                    <span className={`px-3 py-1 rounded-full text-xs font-black uppercase border ${getStatusBadgeColor(currentShipment?.status || shipment.status)}`}>
+                      {(currentShipment?.status || shipment.status).replace(/_/g, ' ')}
+                    </span>
+                  </div>
+
+                  {/* If terminal state */}
+                  {['delivered', 'return_to_origin', 'cancelled'].includes(currentShipment?.status || shipment.status) ? (
+                    <span className="text-xs font-bold text-gray-400 italic">
+                      Completed terminal lifecycle state — no further transitions available.
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Next Step:</span>
+                      <select
+                        value={statusVal}
+                        onChange={e => setStatusVal(e.target.value)}
+                        className="border border-gray-300 rounded-xl px-4 py-2 text-xs font-bold bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                      >
+                        <option value={currentShipment?.status || shipment.status}>
+                          -- Select Next Transition --
+                        </option>
+                        <optgroup label="── Sequential Forward Lifecycle ──">
+                          {[
+                            'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified', 
+                            'awb_generated', 'manifested', 'dispatched', 'in_transit', 'arrived_destination', 
+                            'customs_cleared', 'out_for_delivery', 'delivered'
+                          ]
+                            .filter(st => {
+                              const cur = currentShipment?.status || shipment.status;
+                              const allowed = (VALID_TRANSITION_MAP[cur] || []);
+                              return allowed.includes(st);
+                            })
+                            .map(st => (
+                              <option key={st} value={st}>
+                                ➔ {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
+                              </option>
+                            ))}
+                        </optgroup>
+                        <optgroup label="── Exceptions & Holds ──">
+                          {['on_hold', 'ndr', 'return_to_origin', 'cancelled']
+                            .filter(st => {
+                              const cur = currentShipment?.status || shipment.status;
+                              const allowed = (VALID_TRANSITION_MAP[cur] || []);
+                              return allowed.includes(st) && st !== cur;
+                            })
+                            .map(st => (
+                              <option key={st} value={st}>
+                                {STATUS_LABELS[st] || st.replace(/_/g, ' ').toUpperCase()}
+                              </option>
+                            ))}
+                        </optgroup>
+                      </select>
+                      {statusVal !== (currentShipment?.status || shipment.status) && (
+                        <button
+                          onClick={handleUpdateStatus}
+                          disabled={updatingStatus}
+                          className="px-4 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shadow-sm"
+                        >
+                          {updatingStatus ? 'Updating…' : `Confirm Transition ➔ ${(STATUS_LABELS[statusVal] || statusVal).replace(/^\d+\.\s*/, '')}`}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
-                {statusMsg && <p className="text-xs font-bold text-emerald-700">{statusMsg}</p>}
+
+                {statusMsg && (
+                  <p className={`text-xs font-bold ${statusMsg.includes('Failed') || statusMsg.includes('Invalid') ? 'text-red-600' : 'text-emerald-700'}`}>
+                    {statusMsg}
+                  </p>
+                )}
               </div>
 
             </div>

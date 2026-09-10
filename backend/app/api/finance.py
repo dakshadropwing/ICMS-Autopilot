@@ -55,17 +55,17 @@ def get_finance_dashboard(
 ):
     """Aggregated stats and widgets for the Finance Dashboard."""
     
-    # 1. Total Revenue (Delivered & In Transit)
+    # 1. Total Revenue (Delivered, In Transit, Dispatched, etc.)
     revenue_agg = db.query(
         func.sum(Shipment.total_price),
-        func.sum(Shipment.vendor_base_cost + Shipment.vendor_surcharge_amount)
+        func.sum(func.coalesce(Shipment.base_price, 0.0) + func.coalesce(Shipment.fuel_surcharge, 0.0))
     ).filter(
         Shipment.tenant_id == tenant_id,
-        Shipment.status.in_(["delivered", "in_transit"])
+        Shipment.status.in_(["delivered", "in_transit", "dispatched", "received_hub", "picked_up", "booked"])
     ).first()
     
-    total_revenue = revenue_agg[0] or 0.0
-    carrier_cost = revenue_agg[1] or 0.0
+    total_revenue = float(revenue_agg[0] or 0.0)
+    carrier_cost = float(revenue_agg[1] or 0.0)
     
     # 2. Pending Receivables
     pending_agg = db.query(func.sum(Shipment.total_price)).filter(
@@ -73,13 +73,13 @@ def get_finance_dashboard(
         Shipment.payment_status.in_(["pending", "failed"]),
         Shipment.status != "cancelled"
     ).first()
-    pending_receivables = pending_agg[0] or 0.0
+    pending_receivables = float(pending_agg[0] or 0.0)
 
     # Margin calculation
     gross_margin_percentage = 0.0
     if total_revenue > 0:
         margin_val = total_revenue - carrier_cost
-        gross_margin_percentage = (margin_val / total_revenue) * 100
+        gross_margin_percentage = round((margin_val / total_revenue) * 100, 2)
 
     # 3. Recent Invoices
     recent_shipments = db.query(Shipment).filter(
@@ -122,12 +122,12 @@ def get_finance_dashboard(
         ))
 
     # 5. Alerts
-    partners = db.query(DeliveryPartner).filter(DeliveryPartner.tenant_id == tenant_id).all()
+    partners = db.query(DeliveryPartner).all()
     alerts = []
     for p in partners:
         if not p.is_active:
             alerts.append(PartnerAlertOut(code=p.code, name=p.name, issue="Inactive partner configuration"))
-        elif p.margin_percentage < 5.0 and p.margin_flat_inr == 0:
+        elif (p.margin_percentage or 0.0) < 5.0 and (p.margin_flat_inr or 0.0) == 0:
             alerts.append(PartnerAlertOut(code=p.code, name=p.name, issue="Margin < 5% configured"))
 
     return FinanceDashboardOut(

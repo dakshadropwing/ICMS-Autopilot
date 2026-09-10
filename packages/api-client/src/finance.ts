@@ -36,5 +36,5 @@ export interface FinanceDashboard {
 }
 
 export const financeApi = {
-  getDashboard: () => request<FinanceDashboard>('/finance/dashboard'),
+  getDashboard: () => request<FinanceDashboard>('/api/finance/dashboard'),
 };
