@@ -21,7 +21,7 @@ from app.schemas.tracking import (
 )
 from app.services import notification_service
 from app.services.pricing_service import calculate_pricing
-from typing import List, Optional
+from typing import List, Optional, Any
 
 
 def generate_booking_number() -> str:
@@ -448,12 +448,22 @@ def resolve_shipment(db: Session, query: str, tenant_id: Optional[int] = None) -
     return None
 
 
-def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None) -> PublicTrackingOut:
+def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None, current_user: Optional[Any] = None) -> PublicTrackingOut:
     """Public tracking view — deliberately excludes PII, pricing and payment ids."""
     shipment = resolve_shipment(db, query, tenant_id=tenant_id)
     if not shipment:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found"
+        )
+
+    # Determine ownership
+    is_owner = None
+    if current_user:
+        is_staff = getattr(current_user, "role", "") in ("admin", "superadmin", "operations", "field_executive", "hub_manager")
+        is_owner = bool(
+            is_staff
+            or (shipment.customer_id is not None and shipment.customer_id == getattr(current_user, "id", None))
+            or (shipment.sender_email and (shipment.sender_email.lower() == (getattr(current_user, "email", "") or "").lower()))
         )
 
     # Ensure AWB is allocated if shipment was created without one
@@ -511,6 +521,8 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
 
     return PublicTrackingOut(
         id=shipment.id,
+        customer_id=shipment.customer_id,
+        is_owner=is_owner,
         release_gate=gate_out,
         ndr=ndr_out,
         is_delivered=bool(pod),
