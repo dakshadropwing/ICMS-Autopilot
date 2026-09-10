@@ -469,6 +469,19 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
         shipment.tracking_events or [],
         key=lambda e: (e.timestamp or datetime.datetime.min, e.id),
     )
+    if not events:
+        events = [
+            TrackingEvent(
+                id=1,
+                shipment_id=shipment.id,
+                status=shipment.status or "booked",
+                title=(shipment.status or "booked").replace("_", " ").title(),
+                source="System",
+                location=shipment.sender_city or "Origin Hub",
+                description="Shipment registered and confirmed in network.",
+                timestamp=shipment.created_at or datetime.datetime.utcnow(),
+            )
+        ]
 
     # Six-point release gate (spec 7.1), booleans only.
     from app.services.release_service import evaluate_release_gate

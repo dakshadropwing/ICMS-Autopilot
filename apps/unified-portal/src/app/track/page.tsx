@@ -105,7 +105,7 @@ function TrackContent() {
   const params  = useSearchParams();
   const initial = params.get('q') ?? params.get('id') ?? params.get('awb') ?? '';
   const { config } = useTenantConfig();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user } = useAuth();
   const companyName = config?.branding?.white_label_portal_name || config?.company_name || '';
 
   const [trackingId, setTrackingId] = useState(initial);
@@ -118,7 +118,12 @@ function TrackContent() {
     if (!q) { setError('Please enter your booking number or AWB code.'); return; }
     setLoading(true); setError(''); setResult(null);
     try {
-      const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`, { headers });
       if (res.status === 404) {
         throw new Error(`Shipment "${q}" not found. Please check your booking reference.`);
       }
@@ -319,154 +324,152 @@ function TrackContent() {
               </div>
             </div>
 
-            {/* 2. Authenticated Detailed Tracking vs Gated Login Prompt */}
-            {isLoggedIn ? (
-              <>
-                {/* Progress Milestones (Full) */}
-                <div className="card rounded-2xl p-6 sm:p-8 mb-8 shadow-sm">
-                  <div className="flex items-center justify-between mb-6">
-                    <p className="text-xs font-semibold text-[#171A17] uppercase tracking-wider">Delivery Milestone Timeline</p>
-                    <span className="text-[11px] font-bold text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full flex items-center gap-1.5">
-                      <ShieldCheck size={13} /> Full Access Unlocked
-                    </span>
+            {/* 2. Logged-in Customer Quick Actions Banner */}
+            {isLoggedIn && (
+              <div className="bg-[#EAF5EB] border border-[#2C6E35]/30 rounded-2xl p-4 sm:p-5 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+                <div className="flex items-center gap-3 text-left w-full sm:w-auto">
+                  <div className="w-10 h-10 rounded-xl bg-[#2C6E35] text-white flex items-center justify-center shrink-0">
+                    <UserCheck size={20} />
                   </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-                    {STEPS.map((st, i) => {
-                      const isDone   = i < currentStep;
-                      const isCurrent= i === currentStep;
-                      return (
-                        <div
-                          key={st.label}
-                          className={`p-3 rounded-xl border text-center transition-all ${
-                            isCurrent
-                              ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-semibold shadow-xs ring-1 ring-[#2C6E35]'
-                              : isDone
-                              ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-semibold'
-                              : 'border-gray-200 text-gray-400 font-normal opacity-60'
-                          }`}
-                        >
-                          <div className="flex justify-center mb-1.5">
-                            {isDone ? (
-                              <CheckCircle2 size={16} className="text-[#2C6E35]" />
-                            ) : (
-                              <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
-                            )}
-                          </div>
-                          <p className="text-[11px] leading-tight font-medium">{st.label}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Additional verified specs */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-gray-100 text-xs">
-                    <div>
-                      <p className="text-gray-400 font-medium mb-0.5">Billed Chargeable Weight</p>
-                      <p className="font-bold text-[#171A17]">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-bold text-[#171A17]">
+                        Verified Customer Account
+                      </p>
+                      <span className="text-[10px] font-bold text-[#2C6E35] bg-white px-2 py-0.5 rounded-full border border-[#2C6E35]/20">
+                        {user?.email || user?.name || 'Logged In'}
+                      </span>
                     </div>
-                    <div>
-                      <p className="text-gray-400 font-medium mb-0.5">Actual Scale Weight</p>
-                      <p className="font-bold text-[#171A17]">{result.actual_weight ?? result.chargeable_weight ?? 1} kg</p>
-                    </div>
-                    <div>
-                      <p className="text-gray-400 font-medium mb-0.5">Destination City / State</p>
-                      <p className="font-bold text-[#171A17]">{result.destination_city || result.receiver_city || result.destination_country || 'Destination Hub'}</p>
-                    </div>
+                    <p className="text-[11px] text-[#565C56]">
+                      You have full access to manage this booking, invoices, and documents.
+                    </p>
                   </div>
                 </div>
-
-                {/* Detailed Tracking Events History Logs */}
-                {((result.events && result.events.length > 0) || (result.tracking_events && result.tracking_events.length > 0)) && (
-                  <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 shadow-sm">
-                    <h3 className="text-base font-bold text-[#171A17] mb-6 tracking-wide flex items-center gap-2">
-                      <Clock size={18} className="text-[#2C6E35]" /> Tracking Events History
-                    </h3>
-                    <div className="space-y-4">
-                      {(result.events || result.tracking_events || []).map((evt, idx, arr) => (
-                        <div key={evt.id ?? idx} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
-                          <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-bold text-xs">
-                            {arr.length - idx}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-                              <p className="text-xs font-bold text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
-                              {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
-                            </div>
-                            {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5 break-words">📍 Location: {evt.location}</p>}
-                            {evt.description && <p className="text-xs text-[#565C56] font-normal break-words">{evt.description}</p>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              /* Gated Tracking Lock Card */
-              <div className="relative rounded-3xl overflow-hidden border border-[#CBD2CB] bg-white p-6 sm:p-10 shadow-sm">
-                {/* Blurred teaser background */}
-                <div className="filter blur-sm select-none pointer-events-none opacity-35" aria-hidden="true">
-                  <p className="text-xs font-semibold text-[#171A17] uppercase tracking-wider mb-6">Delivery Milestone Timeline</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 mb-8">
-                    {STEPS.map((st) => (
-                      <div key={st.label} className="p-3 rounded-xl border border-gray-200 text-center bg-gray-50">
-                        <div className="w-4 h-4 rounded-full bg-emerald-300 mx-auto mb-1.5" />
-                        <p className="text-[11px] leading-tight font-medium text-gray-500">{st.label}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="space-y-3">
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
-                        <div className="w-8 h-8 rounded-xl bg-emerald-100" />
-                        <div className="flex-1 space-y-2">
-                          <div className="h-3.5 bg-gray-300 rounded w-1/4" />
-                          <div className="h-3 bg-gray-200 rounded w-1/2" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                  {result.id ? (
+                    <Link
+                      href={`/dashboard/shipments/${result.id}`}
+                      className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                    >
+                      Manage in Dashboard <ArrowRight size={14} />
+                    </Link>
+                  ) : (
+                    <Link
+                      href="/dashboard/shipments"
+                      className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                    >
+                      View All Shipments <ArrowRight size={14} />
+                    </Link>
+                  )}
                 </div>
+              </div>
+            )}
 
-                {/* Lock Overlay Modal Container */}
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-white/80 backdrop-blur-[2px]">
-                  <div className="w-14 h-14 rounded-2xl bg-[#EAF5EB] text-[#2C6E35] border border-emerald-200 flex items-center justify-center mb-4 shadow-sm">
-                    <Lock size={26} strokeWidth={2.2} />
-                  </div>
-                  
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#2C6E35] bg-[#EAF5EB] border border-emerald-300/40 px-3.5 py-1 rounded-full uppercase tracking-wider mb-3">
-                    <ShieldCheck size={14} /> Full Tracking Requires Sign In
-                  </div>
+            {/* 3. Delivery Milestone Timeline (Full) */}
+            <div className="card rounded-2xl p-6 sm:p-8 mb-8 shadow-sm">
+              <div className="flex items-center justify-between mb-6">
+                <p className="text-xs font-semibold text-[#171A17] uppercase tracking-wider">Delivery Milestone Timeline</p>
+                <span className="text-[11px] font-bold text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full flex items-center gap-1.5">
+                  <ShieldCheck size={13} /> Live Status
+                </span>
+              </div>
 
-                  <h3 className="text-xl sm:text-2xl font-bold text-[#171A17] mb-2 tracking-tight">
-                    Sign in to view complete tracking logs
-                  </h3>
-                  <p className="text-sm text-[#565C56] max-w-md mb-6 leading-relaxed">
-                    Detailed checkpoint timestamps, transit airport hub logs, verified weights, and delivery milestones are restricted to authenticated accounts.
-                  </p>
-
-                  <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-sm">
-                    <Link
-                      href={`/login?redirect=${redirectUrl}`}
-                      className="w-full bg-[#2C6E35] hover:bg-[#23582a] text-white px-6 py-3 rounded-xl font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                {STEPS.map((st, i) => {
+                  const isDone   = i < currentStep;
+                  const isCurrent= i === currentStep;
+                  return (
+                    <div
+                      key={st.label}
+                      className={`p-3 rounded-xl border text-center transition-all ${
+                        isCurrent
+                          ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-semibold shadow-xs ring-1 ring-[#2C6E35]'
+                          : isDone
+                          ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-semibold'
+                          : 'border-gray-200 text-gray-400 font-normal opacity-60'
+                      }`}
                     >
-                      Sign In to View Full Tracking <ArrowRight size={16} />
-                    </Link>
-                    <Link
-                      href={`/register?redirect=${redirectUrl}`}
-                      className="w-full bg-white hover:bg-gray-50 text-[#171A17] border border-gray-300 px-6 py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center"
-                    >
-                      Create Account
-                    </Link>
-                  </div>
+                      <div className="flex justify-center mb-1.5">
+                        {isDone ? (
+                          <CheckCircle2 size={16} className="text-[#2C6E35]" />
+                        ) : (
+                          <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
+                        )}
+                      </div>
+                      <p className="text-[11px] leading-tight font-medium">{st.label}</p>
+                    </div>
+                  );
+                })}
+              </div>
 
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-[#565C56]">
-                    <span className="flex items-center gap-1.5 font-medium text-emerald-800">✓ Detailed Checkpoint Timestamps</span>
-                    <span className="flex items-center gap-1.5 font-medium text-emerald-800">✓ Real-time Hub Logs</span>
-                    <span className="flex items-center gap-1.5 font-medium text-emerald-800">✓ Digital Weight Receipts</span>
-                  </div>
+              {/* Additional verified specs */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-gray-100 text-xs">
+                <div>
+                  <p className="text-gray-400 font-medium mb-0.5">Billed Chargeable Weight</p>
+                  <p className="font-bold text-[#171A17]">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-medium mb-0.5">Actual Scale Weight</p>
+                  <p className="font-bold text-[#171A17]">{result.actual_weight ?? result.chargeable_weight ?? 1} kg</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-medium mb-0.5">Destination City / State</p>
+                  <p className="font-bold text-[#171A17]">{result.destination_city || result.receiver_city || result.destination_country || 'Destination Hub'}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Detailed Tracking Events History Logs */}
+            {((result.events && result.events.length > 0) || (result.tracking_events && result.tracking_events.length > 0)) && (
+              <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 shadow-sm mb-8">
+                <h3 className="text-base font-bold text-[#171A17] mb-6 tracking-wide flex items-center gap-2">
+                  <Clock size={18} className="text-[#2C6E35]" /> Tracking Events History
+                </h3>
+                <div className="space-y-4">
+                  {(result.events || result.tracking_events || []).map((evt, idx, arr) => (
+                    <div key={evt.id ?? idx} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
+                      <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-bold text-xs">
+                        {arr.length - idx}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+                          <p className="text-xs font-bold text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
+                          {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
+                        </div>
+                        {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5 break-words">📍 Location: {evt.location}</p>}
+                        {evt.description && <p className="text-xs text-[#565C56] font-normal break-words">{evt.description}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 5. Non-Intrusive Sign-In / Registration Banner for Unauthenticated Visitors */}
+            {!isLoggedIn && (
+              <div className="rounded-3xl border border-[#CBD2CB] bg-white p-6 sm:p-8 shadow-sm text-center">
+                <div className="w-12 h-12 rounded-2xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center mx-auto mb-3">
+                  <KeyRound size={22} />
+                </div>
+                <h3 className="text-lg font-bold text-[#171A17] mb-1 tracking-tight">
+                  Need official invoices or Aero-bill documents?
+                </h3>
+                <p className="text-xs text-[#565C56] max-w-md mx-auto mb-5 leading-relaxed">
+                  Sign in with your UniEx customer account to view complete booking receipts, download GST invoices, or schedule international pickups.
+                </p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-xs mx-auto">
+                  <Link
+                    href={`/login?redirect=${redirectUrl}`}
+                    className="w-full bg-[#2C6E35] hover:bg-[#23582a] text-white px-5 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5"
+                  >
+                    Sign In to Portal <ArrowRight size={14} />
+                  </Link>
+                  <Link
+                    href={`/register?redirect=${redirectUrl}`}
+                    className="w-full bg-white hover:bg-gray-50 text-[#171A17] border border-gray-300 px-5 py-2.5 rounded-xl font-semibold text-xs transition-all flex items-center justify-center"
+                  >
+                    Create Account
+                  </Link>
                 </div>
               </div>
             )}
