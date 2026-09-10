@@ -24,9 +24,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # Control how much referrer info is sent
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
-        # Disable browser features we don't use
+        # Disable browser features we don't use, but allow payment for checkout
         response.headers["Permissions-Policy"] = (
-            "geolocation=(), microphone=(), camera=(), payment=()"
+            'geolocation=(), microphone=(), camera=(), payment=*'
         )
 
         # API responses should never be cached by default
