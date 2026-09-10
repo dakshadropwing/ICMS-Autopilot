@@ -87,6 +87,11 @@ def run_migrations():
     except Exception as e:
         print(f"   [WARN] Could not run superadmin alembic: {e}")
 
+    try:
+        subprocess.run([PYTHON_EXE, "seed_delivery_partners.py"], cwd=BACKEND_DIR, capture_output=True)
+    except Exception:
+        pass
+
 def kill_port_holders():
     if os.name != "nt":
         for port in [8000, 8100, 3000, 3001, 3002]:

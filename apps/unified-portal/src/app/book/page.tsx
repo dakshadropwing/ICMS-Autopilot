@@ -1257,7 +1257,11 @@ function BookContent() {
 
                         {carrierOptions.length === 0 && !loadingRates ? (
                           <div className="p-6 text-center bg-gray-50 border border-dashed border-gray-200 rounded-2xl text-xs text-ink-soft font-medium">
-                            {destinationCountry ? 'Enter destination postal code to view available carrier quotes.' : 'Select destination country to view rates.'}
+                            {!destinationCountry
+                              ? 'Select destination country to view rates.'
+                              : !destinationPostal
+                              ? 'Enter destination postal code to view available carrier quotes.'
+                              : 'No carrier quotes currently available for this destination. Please adjust parcel weight or contact support.'}
                           </div>
                         ) : (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
