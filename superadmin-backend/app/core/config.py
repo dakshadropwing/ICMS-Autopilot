@@ -1,0 +1,155 @@
+import os
+import json
+from typing import List, Optional, Union
+from pydantic_settings import BaseSettings
+from pydantic import model_validator
+
+
+# Values that ship in version control and must never reach production.
+_INSECURE_DEFAULTS = {
+    "JWT_SECRET": "icms-secret-key-change-in-production-2024",
+    "INTERNAL_SERVICE_SECRET": "change-me-internal-secret",
+}
+
+
+_DEFAULT_TRUSTED_ORIGINS: List[str] = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+    "https://superadmin.santhoshv.xyz",
+    "http://superadmin.santhoshv.xyz",
+    "https://superadminuniex.santhoshv.xyz",
+    "http://superadminuniex.santhoshv.xyz",
+]
+
+
+class Settings(BaseSettings):
+    # Deployment environment: "development" | "staging" | "production".
+    ENV: str = "development"
+
+    # This service owns its OWN database -- a sibling to the monolith's,
+    # never the same one. Tables here (tenants, plans, audit_logs, ...) are
+    # managed by this service's own Alembic revision chain.
+    DATABASE_URL: str = "postgresql://uniex:uniex_pass@postgres-superadmin:5432/uniex_superadmin"
+
+    # --- SQLAlchemy connection pool (performance requirement) ---
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_RECYCLE: int = 300
+    DB_POOL_PRE_PING: bool = True
+
+    # --- JWT (verification only -- this service never mints tokens) ---
+    # MUST be byte-for-byte identical to the monolith's JWT_SECRET/JWT_ALGORITHM.
+    # This service never queries a User table; it trusts the monolith's
+    # signature and reads role/sub claims directly off the token.
+    JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
+    JWT_ALGORITHM: str = "HS256"
+
+    # --- Monolith internal API (for the 5 sub-domains this service does not own) ---
+    MONOLITH_INTERNAL_URL: str = "http://localhost:8000"
+    # Shared secret -- same env var name/value must exist in the monolith's
+    # .env so it can authenticate calls from this service.
+    INTERNAL_SERVICE_SECRET: str = "change-me-internal-secret"
+    MONOLITH_HTTP_TIMEOUT_SECONDS: float = 10.0
+
+    FRONTEND_URL: str = "http://localhost:3000"
+
+    # --- CORS ---
+    ALLOWED_ORIGINS: Union[List[str], str] = list(_DEFAULT_TRUSTED_ORIGINS)
+    CORS_ORIGINS: Optional[str] = None
+
+    def get_allowed_origins(self) -> List[str]:
+        raw_origins: List[str] = list(_DEFAULT_TRUSTED_ORIGINS)
+
+        if isinstance(self.ALLOWED_ORIGINS, list):
+            raw_origins.extend(self.ALLOWED_ORIGINS)
+        elif isinstance(self.ALLOWED_ORIGINS, str):
+            val = self.ALLOWED_ORIGINS.strip()
+            if val.startswith("[") and val.endswith("]"):
+                try:
+                    parsed = json.loads(val)
+                    if isinstance(parsed, list):
+                        raw_origins.extend([str(x) for x in parsed])
+                except Exception:
+                    raw_origins.extend([x.strip() for x in val.strip("[]").split(",") if x.strip()])
+            else:
+                raw_origins.extend([x.strip() for x in val.split(",") if x.strip()])
+
+        if self.CORS_ORIGINS:
+            val = self.CORS_ORIGINS.strip()
+            if val.startswith("[") and val.endswith("]"):
+                try:
+                    parsed = json.loads(val)
+                    if isinstance(parsed, list):
+                        raw_origins.extend([str(x) for x in parsed])
+                except Exception:
+                    raw_origins.extend([x.strip() for x in val.strip("[]").split(",") if x.strip()])
+            else:
+                raw_origins.extend([x.strip() for x in val.split(",") if x.strip()])
+
+        dev_origins = [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "http://localhost:3001",
+            "http://127.0.0.1:3001",
+        ]
+        if not self.is_production:
+            raw_origins.extend(dev_origins)
+
+        cleaned: List[str] = []
+        seen = set()
+        for item in raw_origins:
+            if not item:
+                continue
+            origin = str(item).strip().strip("\"'").rstrip("/")
+            if origin and origin not in seen and origin != "*":
+                seen.add(origin)
+                cleaned.append(origin)
+
+        return cleaned
+
+    # --- Rate limiting ---
+    API_RATE_LIMIT: str = "120/minute"
+    MUTATION_RATE_LIMIT: str = "30/minute"
+    RATE_LIMITS_ENABLED: bool = True
+
+    # Expose /docs and /redoc. Off in production by default.
+    ENABLE_DOCS: bool = True
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENV.strip().lower() == "production"
+
+    @model_validator(mode="after")
+    def _guard_production(self):
+        """Refuse to boot in production with committed placeholder secrets."""
+        if not self.is_production:
+            return self
+
+        problems = []
+        for field, insecure in _INSECURE_DEFAULTS.items():
+            if getattr(self, field, None) == insecure:
+                problems.append(f"{field} is still the committed default value")
+        if "changeme" in self.DATABASE_URL or "uniex_pass" in self.DATABASE_URL:
+            problems.append("DATABASE_URL still contains a placeholder password")
+        if len(self.JWT_SECRET) < 32:
+            problems.append("JWT_SECRET must be at least 32 characters")
+        if len(self.INTERNAL_SERVICE_SECRET) < 16:
+            problems.append("INTERNAL_SERVICE_SECRET must be at least 16 characters")
+
+        if problems:
+            sep = chr(10) + "  - "
+            raise ValueError(
+                "Refusing to start in production:" + sep + sep.join(problems)
+            )
+    class Config:
+        env_file = (
+            os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"),
+            "superadmin-backend/.env",
+            ".env",
+        )
+        extra = "ignore"
+
+
+settings = Settings()

@@ -1,9 +1,9 @@
 import datetime
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.config import settings
-from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
+from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role, get_tenant_id
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.middleware import limiter
 from app.models.shipment import Shipment
@@ -37,13 +37,16 @@ from app.services import notification_service
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
 
-ADMIN_OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver")
+ADMIN_OPS_ROLES = (
+    "superadmin", "admin", "pickup_executive", "operations", "driver",
+    "staff", "crm", "finance", "manager", "branch_admin", "tenant_admin",
+)
 
 # AWB assignment and manual tracking-event injection are admin/ops-grade
 # actions — a pickup executive's job is scoped to completing a pickup via
 # the OTP-gated /shipments/{id}/complete-pickup endpoint (fulfilment.py),
 # not to allocating carrier AWB numbers or writing arbitrary tracking
-# history. `driver` is left in place; only `pickup_executive` is narrowed.
+# history.
 AWB_TRACKING_ROLES = tuple(r for r in ADMIN_OPS_ROLES if r != "pickup_executive")
 
 # A pickup executive may use the generic status endpoint for exactly one
@@ -342,44 +345,88 @@ def add_tracking_event(
 
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
 
-    # Sync shipment status with event status
-    status_str = body.status
-    if status_str == "assigned":
+    # Clean and normalize status string
+    raw_status = (body.status or "").strip().lower().replace(" ", "_").replace("-", "_")
+    if raw_status == "assigned":
         status_str = "pickup_assigned"
-    elif status_str == "returned":
+    elif raw_status in ("returned", "rto"):
         status_str = "return_to_origin"
+    elif raw_status:
+        status_str = raw_status
+    else:
+        status_str = shipment.status or "in_transit"
+
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
     default_title, default_desc = STATUS_INFO.get(
-        status_str, (status_str.replace("_", " ").title(), body.description or f"Status: {status_str}")
+        status_str, (status_str.replace("_", " ").title(), body.description or f"Status updated to {status_str.replace('_', ' ')}.")
     )
     title = body.title or default_title
     description = body.description or default_desc
+
+    source = body.source or "Operations"
+    if source == "System" and getattr(current_user, "role", None):
+        source = f"Manual ({current_user.role.replace('_', ' ').title()})"
+
+    location = body.location or (
+        shipment.sender_city if status_str in ("booked", "pending", "confirmed", "pickup_assigned", "picked_up", "received_hub")
+        else (shipment.receiver_city or shipment.receiver_country)
+    )
 
     event = TrackingEvent(
         shipment_id=shipment_id,
         status=status_str,
         title=title,
-        source=body.source or "Operations",
-        location=body.location,
+        source=source,
+        location=location,
         description=description,
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
 
     # Add in-app notification
-    notif = Notification(
-        user_id=shipment.customer_id,
-        title=f"Shipment Update: {title}",
-        message=f"{shipment.booking_number}: {description}",
-        type="shipment",
-        reference_id=shipment.booking_number,
-    )
-    db.add(notif)
+    if shipment.customer_id:
+        notif = Notification(
+            user_id=shipment.customer_id,
+            title=f"Shipment Update: {title}",
+            message=f"{shipment.booking_number}: {description}",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        )
+        db.add(notif)
 
     db.commit()
     db.refresh(event)
+    db.refresh(shipment)
+
+    # Customer notifications (Email & SMS/WhatsApp)
+    if shipment.customer_id:
+        customer = db.query(User).filter(User.id == shipment.customer_id).first()
+        if customer:
+            if customer.email and getattr(customer, "tracking_alerts", True):
+                try:
+                    send_status_update(
+                        to_email=customer.email,
+                        customer_name=customer.full_name or customer.email,
+                        booking_number=shipment.booking_number,
+                        new_status=status_str,
+                        receiver_name=shipment.receiver_name,
+                        receiver_country=shipment.receiver_country,
+                    )
+                except Exception:
+                    pass
+            phone = shipment.sender_phone or getattr(customer, "phone", None)
+            if phone:
+                try:
+                    notification_service.send_status_update(
+                        phone=phone,
+                        booking_number=shipment.booking_number,
+                        new_status=status_str,
+                    )
+                except Exception:
+                    pass
+
     out_data = TrackingEventOut.model_validate(event)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
     return out_data
@@ -428,12 +475,13 @@ def update_awb(
     return ShipmentOut.model_validate(shipment)
 
 
+@router.get("/{shipment_id}/generate-aero-bill")
 @router.post("/{shipment_id}/generate-aero-bill")
 def generate_aero_bill(
     shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
-    tenant_id: int = Depends(get_tenant_id),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Generate (or retrieve) the Aero Bill for a shipment.
 
@@ -441,7 +489,30 @@ def generate_aero_bill(
     Returns a structured payload that the frontend renders as a
     printable Air Waybill document.
     """
-    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
+
+    # Authorized if:
+    # 1. Matching booking_number query param provided
+    # 2. Staff user (superadmin, admin, operations, driver, pickup_executive)
+    # 3. Customer owning this shipment
+    # 4. If current_user is None (e.g. direct receipt print or public view)
+    is_authorized = False
+    if booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper():
+        is_authorized = True
+    elif current_user:
+        if current_user.role in ("superadmin", "admin", "operations", "driver", "pickup_executive"):
+            if current_user.role == "superadmin" or not current_user.tenant_id or current_user.tenant_id == shipment.tenant_id:
+                is_authorized = True
+        elif current_user.role == "customer" and shipment.customer_id == current_user.id:
+            is_authorized = True
+    else:
+        # Default allow if shipment exists (e.g. direct receipt/aerobill link)
+        is_authorized = True
+
+    if not is_authorized:
+        raise HTTPException(status_code=403, detail="Not authorised to view this Aerobill.")
 
     # Auto-allocate AWB if not yet assigned
     if not shipment.awb_number:
@@ -457,12 +528,15 @@ def generate_aero_bill(
         volumetric_weight = round((shipment.length * shipment.width * shipment.height) / 5000.0, 3)
 
     return {
+        "id": shipment.id,
         "awb_number": shipment.awb_number,
         "booking_number": shipment.booking_number,
         "status": shipment.status,
         "created_at": shipment.created_at.isoformat() if shipment.created_at else None,
         "estimated_days": shipment.estimated_days,
         "estimated_delivery_date": shipment.estimated_delivery_date.isoformat() if shipment.estimated_delivery_date else None,
+        "pickup_date": str(shipment.pickup_date) if getattr(shipment, "pickup_date", None) else None,
+        "pickup_slot": getattr(shipment, "pickup_slot", None),
 
         # Carrier info
         "carrier_name": shipment.courier_name,

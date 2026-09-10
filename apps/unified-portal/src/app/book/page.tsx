@@ -7,7 +7,7 @@ import {
   Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, 
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe, 
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
-  FileText, Upload, Navigation
+  FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -15,10 +15,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   getApiBaseUrl, addressesApi, SavedAddress, AddressOut, 
   couponsApi, CouponValidateResponse, shipmentsApi, pricingApi, 
-  CourierOption, walletApi, WalletSummary 
+  CourierOption, walletApi, WalletSummary, kycApi, KYCDoc 
 } from '@/lib/api';
+import {
+  lookupIndianPincode, INDIAN_STATES, validateIndianCity,
+  validateIndianState, validateIndianPhone, validateEmail, validatePostalCode, INVALID_CITY_WORDS
+} from '@/lib/pincode';
+import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
 
 const API_URL = getApiBaseUrl();
+const DRAFT_STORAGE_KEY = 'uniex_booking_draft_v1';
 
 const TIME_SLOTS = [
   { label: '9 AM – 12 PM', tag: 'Morning' },
@@ -26,29 +32,47 @@ const TIME_SLOTS = [
   { label: '3 PM – 6 PM',  tag: 'Evening' },
 ];
 
-const POPULAR_COUNTRIES = [
-  'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates',
-  'Germany', 'Singapore', 'Saudi Arabia', 'France', 'Japan', 'Malaysia', 'New Zealand',
-  'Netherlands', 'Italy', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Spain', 'Switzerland',
-  'South Africa', 'Ireland', 'Sweden', 'Belgium', 'Austria', 'Denmark', 'Norway',
-  'Finland', 'Poland', 'Portugal', 'Philippines', 'Thailand', 'Indonesia', 'Vietnam',
-  'Hong Kong', 'South Korea', 'Sri Lanka', 'Bangladesh', 'Nepal', 'Maldives', 'Mauritius'
-];
+// The full set of destinations this booking form accepts — broader than the
+// portal-wide "recommended" shortlist, so it's kept as its own alphabetical
+// list rather than narrowed to the shared one (that would silently drop
+// valid booking destinations like Vietnam or Ireland).
+const BOOKING_COUNTRIES = [
+  'Australia', 'Austria', 'Bahrain', 'Bangladesh', 'Belgium', 'Canada', 'Denmark',
+  'Finland', 'France', 'Germany', 'Hong Kong', 'Indonesia', 'Ireland', 'Italy',
+  'Japan', 'Kuwait', 'Malaysia', 'Maldives', 'Mauritius', 'Nepal', 'Netherlands',
+  'New Zealand', 'Norway', 'Oman', 'Philippines', 'Poland', 'Portugal', 'Qatar',
+  'Saudi Arabia', 'Singapore', 'South Africa', 'South Korea', 'Spain', 'Sri Lanka',
+  'Sweden', 'Switzerland', 'Thailand', 'United Arab Emirates', 'United Kingdom',
+  'United States', 'Vietnam',
+].sort((a, b) => a.localeCompare(b));
 
+// Alphabetical by label, so a shipper scanning the dropdown for their item
+// type finds it by name rather than by scrolling every option.
 const CATEGORIES = [
-  { id: 'Document & Parcels', label: 'Documents & Letters', desc: 'Passports, legal contracts, certificates, visa papers', isMed: false, isElec: false },
-  { id: 'Commercial Goods', label: 'Commercial Cargo & Samples', desc: 'B2B export samples, trade goods, corporate shipments', isMed: false, isElec: false },
   { id: 'Apparel & Textiles', label: 'Apparel & Garments', desc: 'Fabrics, clothing, fashion wear, designer textiles', isMed: false, isElec: false },
-  { id: 'Handicrafts & Gifts', label: 'Handicrafts & Gifts', desc: 'Artisanal crafts, gift hampers, personal presents', isMed: false, isElec: false },
-  { id: 'Electronics & Spares', label: 'Electronics & Spare Parts', desc: 'Hardware components, circuit boards, battery devices (+₹350 handling)', isMed: false, isElec: true },
+  { id: 'Commercial Goods', label: 'Commercial Cargo & Samples', desc: 'B2B export samples, trade goods, corporate shipments', isMed: false, isElec: false },
+  { id: 'Document & Parcels', label: 'Documents & Letters', desc: 'Passports, legal contracts, certificates, visa papers', isMed: false, isElec: false },
   { id: 'Spices & Foodstuffs', label: 'Dry Foodstuffs & Spices', desc: 'Packaged dry spices, tea, snacks (customs compliant)', isMed: false, isElec: false },
+  { id: 'Electronics & Spares', label: 'Electronics & Spare Parts', desc: 'Hardware components, circuit boards, battery devices (+₹350 handling)', isMed: false, isElec: true },
+  { id: 'Handicrafts & Gifts', label: 'Handicrafts & Gifts', desc: 'Artisanal crafts, gift hampers, personal presents', isMed: false, isElec: false },
+  { id: 'Pharmaceuticals', label: 'Medicines & Health Samples', desc: 'Prescription medicines, certified health supplies (+₹450 regulatory)', isMed: true, isElec: false },
   { id: 'Personal Effects', label: 'Personal & Household Goods', desc: 'Relocation items, books, personal belongings', isMed: false, isElec: false },
-  { id: 'Pharmaceuticals', label: 'Medicines & Health Samples', desc: 'Prescription medicines, certified health supplies (+₹450 regulatory)', isMed: true, isElec: false }
-];
+].sort((a, b) => a.label.localeCompare(b.label));
+
+const KYC_DOC_TYPES = [
+  { id: 'aadhaar', label: 'Aadhaar Card (Front & Back)' },
+  { id: 'driving_license', label: 'Driving License' },
+  { id: 'gst_certificate', label: 'GST Certificate (B2B Consignments)' },
+  { id: 'pan', label: 'PAN Card' },
+  { id: 'passport', label: 'Passport (First & Last Page)' },
+  { id: 'voter_id', label: 'Voter ID Card' },
+].sort((a, b) => a.label.localeCompare(b.label));
 
 // ─── Shared Styles ────────────────────────────────────────────────────────────
-const INPUT = "w-full border-2 border-[#CBD2CB] rounded-2xl px-5 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all shadow-sm";
-const LABEL = "block text-xs font-semibold text-[#565C56] uppercase tracking-wider mb-2";
+const INPUT_BASE = "w-full border-2 rounded-2xl px-5 py-3.5 text-sm font-bold text-ink bg-[#F9FBF9] hover:bg-white focus:bg-white focus:outline-none transition-all shadow-sm";
+const INPUT_VALID = `${INPUT_BASE} border-hairline focus:ring-4 focus:ring-brand-light focus:border-brand placeholder-gray-400`;
+const INPUT_ERROR = `${INPUT_BASE} border-red-400 bg-red-50/20 focus:ring-4 focus:ring-red-100 focus:border-red-500 placeholder-red-300 text-red-950`;
+const LABEL = "block text-xs font-semibold text-ink-soft uppercase tracking-wider mb-2";
 
 // ─── Order Summary Sidebar ─────────────────────────────────────────────────────
 
@@ -81,21 +105,21 @@ function OrderSummary({
 
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-7 shadow-[var(--shadow-elevated)] border border-gray-100 sticky top-24">
-      <h3 className="text-[11px] font-bold text-[#9CA39C] uppercase tracking-widest mb-4 flex items-center justify-between">
+      <h3 className="text-[11px] font-bold text-ink-muted uppercase tracking-widest mb-4 flex items-center justify-between">
         <span>Booking Summary</span>
-        <span className="bg-[#EAF5EB] text-[#2C6E35] text-[10px] font-black px-2 py-0.5 rounded-full">Live Quote</span>
+        <span className="bg-brand-light text-brand text-[10px] font-black px-2 py-0.5 rounded-full">Live Quote</span>
       </h3>
 
       <div className="flex items-center gap-2 mb-2">
-        <span className="text-base font-extrabold text-[#171A17]">India</span>
-        <ChevronRight size={16} className="text-[#2C6E35]" strokeWidth={3} />
-        <span className="text-base font-extrabold text-[#2C6E35]">{country || 'Select Country'}</span>
+        <span className="text-base font-extrabold text-ink">India</span>
+        <ChevronRight size={16} className="text-brand" strokeWidth={3} />
+        <span className="text-base font-extrabold text-brand">{country || 'Select Country'}</span>
       </div>
       
-      <div className="text-xs text-[#565C56] space-y-1 mb-4 pb-4 border-b border-gray-100">
+      <div className="text-xs text-ink-soft space-y-1 mb-4 pb-4 border-b border-gray-100">
         <p className="font-semibold text-gray-700">{itemType || 'General Cargo'}</p>
         <div className="flex items-center justify-between pt-1">
-          <span className="font-bold text-gray-900">{courier || 'Carrier pending selection'}</span>
+          <span className="font-bold text-ink">{courier || 'Carrier pending selection'}</span>
           <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
             {chargeableWeight ? `${chargeableWeight} kg billed` : `${weight} kg`}
           </span>
@@ -104,16 +128,16 @@ function OrderSummary({
 
       {/* Remote Zone Alert in Summary */}
       {isRemote && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 mb-4 text-xs text-amber-900 font-medium flex items-center gap-2">
-          <AlertTriangle size={15} className="text-amber-600 shrink-0" />
+        <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-xl p-2.5 mb-4 text-xs text-[var(--brand-dark)] font-medium flex items-center gap-2">
+          <AlertTriangle size={15} className="text-[var(--brand-dark)] shrink-0" />
           <span>Remote Delivery Zone (+₹{remoteSurcharge.toLocaleString('en-IN')})</span>
         </div>
       )}
 
       {days && (
-        <div className="flex items-center gap-2 bg-[#EAF5EB] rounded-xl px-4 py-2.5 mb-4 border border-emerald-200">
-          <Clock size={16} className="text-[#2C6E35]" strokeWidth={2.5} />
-          <span className="text-xs font-bold text-[#2C6E35]">Estimated Transit: {days}</span>
+        <div className="flex items-center gap-2 bg-brand-light rounded-xl px-4 py-2.5 mb-4 border border-emerald-200">
+          <Clock size={16} className="text-brand" strokeWidth={2.5} />
+          <span className="text-xs font-bold text-brand">Estimated Transit: {days}</span>
         </div>
       )}
 
@@ -127,56 +151,53 @@ function OrderSummary({
               placeholder="PROMO CODE (e.g. FIRST50)"
               value={code}
               onChange={e => setCode(e.target.value.toUpperCase())}
-              className="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold uppercase focus:border-[#2C6E35] focus:outline-none"
+              className="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold uppercase focus:border-brand focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={validatingPromo || !code.trim()}
-            className="px-3.5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
+            className="btn-primary disabled:opacity-50 cursor-pointer"
           >
             {validatingPromo ? <Loader2 size={14} className="animate-spin" /> : 'Apply'}
           </button>
         </form>
         {promoError && <p className="text-xs text-red-600 font-semibold mt-2">{promoError}</p>}
         {promoDiscount?.valid && (
-          <p className="text-xs text-[#2C6E35] font-semibold mt-2 flex items-center gap-1">
+          <p className="text-xs text-brand font-semibold mt-2 flex items-center gap-1">
             <Check size={12} strokeWidth={3} /> {promoDiscount.message} (-₹{promoDiscount.discount_amount.toLocaleString('en-IN')})
           </p>
         )}
       </div>
 
-      {/* Transparent Price Breakdown */}
+      {/* Adjustments only — no base/fuel/GST split.
+          The freight-and-fuel and GST lines that used to open this block are
+          gone, matching the rate calculator: customers see one all-inclusive
+          price. What stays is anything that CHANGES what they pay — remote-area
+          surcharge, coupon, wallet credit — because a customer must be able to
+          see why the total moved. */}
       <div className="space-y-2 pt-2 border-t border-gray-100 text-xs">
-        <div className="flex justify-between">
-          <span className="text-[#565C56]">Freight & Fuel Surcharge</span>
-          <span className="font-bold text-[#171A17]">₹{((total - (isRemote ? remoteSurcharge : 0)) / 1.18).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-        </div>
         {isRemote && (
-          <div className="flex justify-between text-amber-800 font-semibold">
+          <div className="flex justify-between text-[var(--brand-dark)] font-semibold">
             <span>Remote Area Surcharge</span>
             <span>+₹{remoteSurcharge.toLocaleString('en-IN')}</span>
           </div>
         )}
-        <div className="flex justify-between">
-          <span className="text-[#565C56]">GST (18% Mandatory)</span>
-          <span className="font-bold text-[#171A17]">₹{(total - total / 1.18).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-        </div>
         {promoDiscount?.valid && (
-          <div className="flex justify-between text-[#2C6E35] font-bold">
+          <div className="flex justify-between text-brand font-bold">
             <span>Coupon Discount ({promoDiscount.code})</span>
             <span>-₹{promoDiscount.discount_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
           </div>
         )}
         {useWallet && walletDeduction > 0 && (
-          <div className="flex justify-between text-indigo-700 font-bold bg-indigo-50 px-2 py-1 rounded-lg">
+          <div className="flex justify-between text-[var(--brand-dark)] font-bold bg-[var(--brand-light)] px-2 py-1 rounded-lg">
             <span>UniEx Wallet Credits</span>
             <span>-₹{walletDeduction.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
           </div>
         )}
-        <div className="flex justify-between text-base font-black border-t-2 border-gray-100 pt-3 text-gray-900">
+        <div className="flex justify-between text-base font-black border-t-2 border-gray-100 pt-3 text-ink">
           <span>NET PAYABLE</span>
-          <span className="text-[#2C6E35]">₹{finalPayable.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+          <span className="text-brand">₹{finalPayable.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
         </div>
       </div>
 
@@ -186,8 +207,8 @@ function OrderSummary({
           'Real-time Milestone Tracking', 
           'Free Door-to-Door Pickup'
         ].map(t => (
-          <div key={t} className="flex items-center gap-2 text-[10px] font-bold text-[#565C56] uppercase tracking-wider">
-            <ShieldCheck size={13} className="text-[#2C6E35] shrink-0" strokeWidth={2.5} />
+          <div key={t} className="flex items-center gap-2 text-[10px] font-bold text-ink-soft uppercase tracking-wider">
+            <ShieldCheck size={13} className="text-brand shrink-0" strokeWidth={2.5} />
             {t}
           </div>
         ))}
@@ -200,9 +221,9 @@ function OrderSummary({
 
 const STEPS = [
   { label: 'Package & Carrier', Icon: Package },
-  { label: 'Sender', Icon: User },
-  { label: 'Receiver', Icon: MapPin },
-  { label: 'Payment', Icon: CreditCard },
+  { label: 'Sender (Origin)', Icon: User },
+  { label: 'Receiver (Dest.)', Icon: MapPin },
+  { label: 'Payment & KYC', Icon: CreditCard },
 ];
 
 function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectStep?: (s: number) => void }) {
@@ -237,18 +258,18 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
                   </motion.div>
                   <div className="hidden md:block">
                     <span className={`text-xs font-extrabold tracking-wide uppercase block ${
-                      active ? 'text-[#171A17]' : done ? 'text-[#2C6E35]' : 'text-gray-400'
+                      active ? 'text-ink' : done ? 'text-brand' : 'text-gray-400'
                     }`}>
                       {step.label}
                     </span>
                     <span className="text-[10px] text-gray-400 block font-medium">
-                      {num === 1 ? 'Destination & Rates' : num === 2 ? 'Pickup Details' : num === 3 ? 'Consignee Address' : 'Checkout & AWB'}
+                      {num === 1 ? 'Destination & Rates' : num === 2 ? 'India Pickup Details' : num === 3 ? 'Consignee Address' : 'Customs KYC & Checkout'}
                     </span>
                   </div>
                 </button>
                 {i < STEPS.length - 1 && (
                   <div className={`flex-1 h-0.5 mx-3 sm:mx-5 rounded-full transition-colors ${
-                    i + 1 < currentStep ? 'bg-[#2C6E35]' : 'bg-gray-200'
+                    i + 1 < currentStep ? 'bg-brand' : 'bg-gray-200'
                   }`} />
                 )}
               </React.Fragment>
@@ -268,11 +289,11 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-[var(--shadow-card)] mb-6">
       <div className="flex items-center gap-3.5 mb-6 pb-4 border-b border-gray-100">
-        <div className="w-10 h-10 rounded-xl bg-[#EAF5EB] flex items-center justify-center text-[#2C6E35] shrink-0">
+        <div className="w-10 h-10 rounded-xl bg-brand-light flex items-center justify-center text-brand shrink-0">
           <Icon size={20} strokeWidth={2.5} />
         </div>
         <div>
-          <h2 className="text-xl font-black text-[#171A17]">{title}</h2>
+          <h2 className="text-xl font-black text-ink">{title}</h2>
           <p className="text-xs text-[#6B716B] mt-0.5">{subtitle}</p>
         </div>
       </div>
@@ -288,7 +309,6 @@ function BookContent() {
   const router = useRouter();
   const { isLoggedIn, user } = useAuth();
 
-  // Query Params with smart fallbacks
   // Query Params with clean fallbacks
   const urlCountry = params.get('country') || '';
   const urlCourier = params.get('courier') || '';
@@ -301,6 +321,9 @@ function BookContent() {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [draftRestored, setDraftRestored] = useState(false);
 
   // Step 1: Package & Carrier State
   const [destinationCountry, setDestinationCountry] = useState(urlCountry || 'United States');
@@ -313,7 +336,56 @@ function BookContent() {
   const [widthCm, setWidthCm] = useState<number | ''>('');
   const [heightCm, setHeightCm] = useState<number | ''>('');
 
-  // Volumetric weight = (L * W * H) / 5000
+  // Step 2: Sender State (Origin India)
+  const [sender, setSender] = useState({
+    full_name: user?.full_name || '',
+    phone: user?.phone || '',
+    email: user?.email || '',
+    pincode: '',
+    address1: '',
+    address2: '',
+    city: '',
+    state: '',
+    lat: undefined as number | undefined,
+    lng: undefined as number | undefined,
+    pickup_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+    pickup_slot: TIME_SLOTS[0].label,
+  });
+  const [pincodeLoading, setPincodeLoading] = useState(false);
+  const [pincodeResolvedMsg, setPincodeResolvedMsg] = useState('');
+
+  // Step 3: Receiver State (International Destination)
+  const [receiver, setReceiver] = useState({
+    full_name: '',
+    phone: '',
+    email: '',
+    address: '',
+    city: '',
+    state: '',
+    postal_code: '',
+    lat: undefined as number | undefined,
+    lng: undefined as number | undefined,
+  });
+
+  // Step 4: Promo Code, Payment & KYC State
+  const [promoDiscount, setPromoDiscount] = useState<CouponValidateResponse | null>(null);
+  const [validatingPromo, setValidatingPromo] = useState(false);
+  const [promoError, setPromoError] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // ONLINE, UPI, CASH
+  const [upiId, setUpiId] = useState('');
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [useWallet, setUseWallet] = useState<boolean>(false);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+
+  // KYC Verification State
+  const [kycStatus, setKycStatus] = useState<{ all_approved: boolean; documents: KYCDoc[] } | null>(null);
+  const [loadingKyc, setLoadingKyc] = useState(false);
+  const [kycDocType, setKycDocType] = useState('aadhaar');
+  const [kycFile, setKycFile] = useState<File | null>(null);
+  const [kycUploading, setKycUploading] = useState(false);
+  const [kycMessage, setKycMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Volumetric calculation
   const volumetricWeight = useMemo(() => {
     const l = typeof lengthCm === 'number' ? lengthCm : 0;
     const w = typeof widthCm === 'number' ? widthCm : 0;
@@ -338,8 +410,130 @@ function BookContent() {
   const [remoteSurcharge, setRemoteSurcharge] = useState(0);
   const [postalStatusMsg, setPostalStatusMsg] = useState('');
   const latestReqIdRef = useRef<number>(0);
+  const initialHydrationDone = useRef(false);
 
-  // Fetch live rates whenever Country, Postal Code, Dimensions, Weight, or Category changes
+  // ─── LocalStorage Persistence ───────────────────────────────────────────────
+  // Hydrate from localStorage on initial mount
+  useEffect(() => {
+    try {
+      const draftJson = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (draftJson) {
+        const d = JSON.parse(draftJson);
+        if (d && typeof d === 'object') {
+          if (d.step) setStep(d.step);
+          if (d.destinationCountry && !urlCountry) setDestinationCountry(d.destinationCountry);
+          if (d.destinationPostal) setDestinationPostal(d.destinationPostal);
+          if (d.category) setCategory(d.category);
+          if (d.itemDescription) setItemDescription(d.itemDescription);
+          if (d.declaredValue !== undefined) setDeclaredValue(d.declaredValue);
+          if (d.actualWeight && !params.get('weight')) setActualWeight(d.actualWeight);
+          if (d.lengthCm !== undefined) setLengthCm(d.lengthCm);
+          if (d.widthCm !== undefined) setWidthCm(d.widthCm);
+          if (d.heightCm !== undefined) setHeightCm(d.heightCm);
+          if (d.selectedCourier && !urlCourier) setSelectedCourier(d.selectedCourier);
+          if (d.selectedService && !urlService) setSelectedService(d.selectedService);
+          if (d.totalPrice && !urlTotal) setTotalPrice(d.totalPrice);
+          if (d.days && !urlDays) setDays(d.days);
+          if (d.sender) setSender(prev => ({ ...prev, ...d.sender }));
+          if (d.receiver) setReceiver(prev => ({ ...prev, ...d.receiver }));
+          if (d.paymentMethod) setPaymentMethod(d.paymentMethod);
+          if (d.upiId) setUpiId(d.upiId);
+          if (d.useWallet !== undefined) setUseWallet(d.useWallet);
+          setDraftRestored(true);
+        }
+      }
+    } catch {
+      // ignore parse errors
+    } finally {
+      initialHydrationDone.current = true;
+    }
+  }, []);
+
+  // Save to localStorage whenever form state changes
+  useEffect(() => {
+    if (!initialHydrationDone.current) return;
+    try {
+      const draftData = {
+        step,
+        destinationCountry,
+        destinationPostal,
+        category,
+        itemDescription,
+        declaredValue,
+        actualWeight,
+        lengthCm,
+        widthCm,
+        heightCm,
+        selectedCourier,
+        selectedService,
+        totalPrice,
+        days,
+        sender,
+        receiver,
+        paymentMethod,
+        upiId,
+        useWallet,
+        savedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draftData));
+    } catch {
+      // storage quota or private mode
+    }
+  }, [
+    step, destinationCountry, destinationPostal, category, itemDescription, declaredValue,
+    actualWeight, lengthCm, widthCm, heightCm, selectedCourier, selectedService,
+    totalPrice, days, sender, receiver, paymentMethod, upiId, useWallet
+  ]);
+
+  const handleResetDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {}
+    setStep(1);
+    setDestinationCountry('United States');
+    setDestinationPostal('');
+    setCategory('Document & Parcels');
+    setItemDescription('');
+    setDeclaredValue('');
+    setActualWeight(1.0);
+    setLengthCm('');
+    setWidthCm('');
+    setHeightCm('');
+    setSelectedCourier('');
+    setSelectedService('');
+    setTotalPrice(0);
+    setDays('');
+    setSender({
+      full_name: user?.full_name || '',
+      phone: user?.phone || '',
+      email: user?.email || '',
+      pincode: '',
+      address1: '',
+      address2: '',
+      city: '',
+      state: '',
+      lat: undefined,
+      lng: undefined,
+      pickup_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+      pickup_slot: TIME_SLOTS[0].label,
+    });
+    setReceiver({
+      full_name: '',
+      phone: '',
+      email: '',
+      address: '',
+      city: '',
+      state: '',
+      postal_code: '',
+      lat: undefined,
+      lng: undefined,
+    });
+    setFieldErrors({});
+    setTouched({});
+    setDraftRestored(false);
+  };
+
+  // ─── Fetch Rates ───────────────────────────────────────────────────────────
   const fetchRates = async () => {
     if (!destinationCountry) return;
     const reqId = ++latestReqIdRef.current;
@@ -383,7 +577,7 @@ function BookContent() {
         setTotalPrice(0);
         setDays('');
       }
-    } catch (err: any) {
+    } catch {
       if (reqId !== latestReqIdRef.current) return;
       setCarrierOptions([]);
       setSelectedCourier('');
@@ -401,59 +595,102 @@ function BookContent() {
     fetchRates();
   }, [destinationCountry, destinationPostal, actualWeight, lengthCm, widthCm, heightCm, category]);
 
-  // Step 2: Sender State
-  const [sender, setSender] = useState({
-    full_name: user?.full_name || '',
-    phone: user?.phone || '',
-    email: user?.email || '',
-    pincode: '',
-    address1: '',
-    address2: '',
-    city: '',
-    state: '',
-    lat: undefined as number | undefined,
-    lng: undefined as number | undefined,
-    pickup_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-    pickup_slot: TIME_SLOTS[0].label,
-  });
-
-  // Step 3: Receiver State
-  const [receiver, setReceiver] = useState({
-    full_name: '',
-    phone: '',
-    email: '',
-    address: '',
-    city: '',
-    state: '',
-    postal_code: '',
-    lat: undefined as number | undefined,
-    lng: undefined as number | undefined,
-  });
-
-  // Step 4: Promo Code & Payment State
-  const [promoDiscount, setPromoDiscount] = useState<CouponValidateResponse | null>(null);
-  const [validatingPromo, setValidatingPromo] = useState(false);
-  const [promoError, setPromoError] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('ONLINE'); // ONLINE, WALLET, CASH
-  const [upiId, setUpiId] = useState('');
-  
-  // Wallet State
-  const [walletBalance, setWalletBalance] = useState<number>(0);
-  const [useWallet, setUseWallet] = useState<boolean>(false);
-
-  // Saved Addresses
-  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  // Fetch KYC status, saved addresses, wallet balance on user login
+  const fetchKyc = async () => {
+    if (!isLoggedIn) return;
+    setLoadingKyc(true);
+    try {
+      const res = await kycApi.status();
+      setKycStatus(res);
+    } catch (err) {
+      console.warn("Could not fetch KYC status:", err);
+    } finally {
+      setLoadingKyc(false);
+    }
+  };
 
   useEffect(() => {
     if (isLoggedIn) {
       addressesApi.list().then(res => setSavedAddresses(res)).catch(() => {});
       walletApi.getBalance().then(res => setWalletBalance(res.balance)).catch(() => {});
+      fetchKyc();
     }
   }, [isLoggedIn]);
 
-  const setS = (k: string, v: any) => setSender(f => ({ ...f, [k]: v }));
-  const setR = (k: string, v: any) => setReceiver(f => ({ ...f, [k]: v }));
+  const setS = (k: string, v: any) => {
+    setSender(f => ({ ...f, [k]: v }));
+    setTouched(t => ({ ...t, [`sender_${k}`]: true }));
+    // live clear field error
+    setFieldErrors(fe => {
+      const copy = { ...fe };
+      delete copy[`sender_${k}`];
+      return copy;
+    });
+  };
 
+  const setR = (k: string, v: any) => {
+    setReceiver(f => ({ ...f, [k]: v }));
+    setTouched(t => ({ ...t, [`receiver_${k}`]: true }));
+    setFieldErrors(fe => {
+      const copy = { ...fe };
+      delete copy[`receiver_${k}`];
+      return copy;
+    });
+  };
+
+  // ─── Sender Indian Pincode Auto-Resolution ─────────────────────────────────
+  const handleSenderPincodeChange = async (rawVal: string) => {
+    const digits = rawVal.replace(/\D/g, '').slice(0, 6);
+    setSender(s => ({ ...s, pincode: digits }));
+    setTouched(t => ({ ...t, sender_pincode: true }));
+
+    if (digits.length === 6) {
+      setPincodeLoading(true);
+      setPincodeResolvedMsg('');
+      try {
+        const res = await lookupIndianPincode(digits);
+        if (res.valid) {
+          setSender(prev => ({
+            ...prev,
+            pincode: digits,
+            city: res.city,
+            state: res.state,
+          }));
+          setPincodeResolvedMsg(`✓ Verified: ${res.city}, ${res.state}`);
+          setFieldErrors(fe => {
+            const copy = { ...fe };
+            delete copy.sender_pincode;
+            delete copy.sender_city;
+            delete copy.sender_state;
+            return copy;
+          });
+        } else {
+          setSender(prev => ({
+            ...prev,
+            pincode: digits,
+            city: '',
+            state: '',
+          }));
+          setPincodeResolvedMsg('');
+          setFieldErrors(fe => ({
+            ...fe,
+            sender_pincode: res.message || 'Invalid or unserviceable Indian PIN code.'
+          }));
+        }
+      } catch {
+        setPincodeResolvedMsg('');
+      } finally {
+        setPincodeLoading(false);
+      }
+    } else {
+      setPincodeResolvedMsg('');
+      if (digits.length > 0 && digits.length < 6) {
+        setFieldErrors(fe => ({ ...fe, sender_pincode: 'Pickup PIN code must be exactly 6 digits.' }));
+      }
+    }
+  };
+
+  // ─── Promo Code ────────────────────────────────────────────────────────────
   const handleApplyPromo = async (promoCode: string) => {
     if (!promoCode.trim()) return;
     setValidatingPromo(true);
@@ -476,22 +713,66 @@ function BookContent() {
     }
   };
 
-  // Step Navigation
+  // ─── Inline KYC Document Upload ────────────────────────────────────────────
+  const handleInlineKycUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!kycFile) {
+      setKycMessage({ type: 'error', text: 'Please select a KYC document file (PDF, JPG, PNG).' });
+      return;
+    }
+    setKycUploading(true);
+    setKycMessage(null);
+    try {
+      const formData = new FormData();
+      formData.append('doc_type', kycDocType);
+      formData.append('file', kycFile);
+      await kycApi.upload(formData);
+      setKycMessage({ 
+        type: 'success', 
+        text: 'Document uploaded successfully! Our compliance desk has received your document.' 
+      });
+      setKycFile(null);
+      await fetchKyc();
+    } catch (err: any) {
+      setKycMessage({ type: 'error', text: err.message || 'Document upload failed. Please try again.' });
+    } finally {
+      setKycUploading(false);
+    }
+  };
+
+  // ─── Step Navigation & Strict Validations ──────────────────────────────────
   const handleStep1Next = (e: React.FormEvent) => {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+
     if (!destinationCountry) {
-      setError('Please select a destination country.');
-      return;
+      errors.destinationCountry = 'Please select a destination country.';
     }
-    if (!destinationPostal || !destinationPostal.trim()) {
-      setError('Destination Postal / ZIP Code is mandatory for customs routing.');
-      return;
+    const postalCheck = validatePostalCode(destinationPostal, destinationCountry);
+    if (!postalCheck.valid) {
+      errors.destinationPostal = postalCheck.message || 'Please enter a valid destination postal / ZIP code format.';
+    }
+    if (!itemDescription || itemDescription.trim().length < 3) {
+      errors.itemDescription = 'Item description must be at least 3 characters (e.g. Cotton shirts, Books).';
+    }
+    if (declaredValue === '' || typeof declaredValue !== 'number' || declaredValue <= 0) {
+      errors.declaredValue = 'Declared customs value must be greater than ₹0.';
+    }
+    if (!actualWeight || actualWeight < 0.1 || actualWeight > 100) {
+      errors.actualWeight = 'Weight must be between 0.1 kg and 100 kg.';
     }
     if (!selectedCourier) {
-      setError('Please select a courier partner for your shipment.');
+      errors.selectedCourier = 'Please select a courier partner from the available carrier options.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please resolve all highlighted fields before proceeding.');
       return;
     }
+
     setError('');
+    setFieldErrors({});
     setReceiver(r => ({ ...r, postal_code: destinationPostal }));
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -503,38 +784,154 @@ function BookContent() {
       router.push('/login?redirect=/book');
       return;
     }
+
+    const errors: Record<string, string> = {};
+
+    // 1. Sender Name Validation
+    if (!sender.full_name || sender.full_name.trim().length < 2) {
+      errors.sender_full_name = 'Sender full name is mandatory (min 2 characters).';
+    } else if (!/^[a-zA-Z\s.]{2,60}$/.test(sender.full_name.trim())) {
+      errors.sender_full_name = 'Sender name can only contain letters, spaces, and periods.';
+    }
+
+    // 2. Sender Mobile (Indian 10-digit starting with 6-9)
+    const phoneCheck = validateIndianPhone(sender.phone);
+    if (!phoneCheck.valid) {
+      errors.sender_phone = phoneCheck.message!;
+    }
+
+    // 3. Sender Email (Strict format check)
+    const emailCheck = validateEmail(sender.email, false);
+    if (!emailCheck.valid) {
+      errors.sender_email = emailCheck.message!;
+    }
+
+    // 4. Sender Pincode (6-digit Indian PIN)
+    if (!sender.pincode || !/^[1-9]\d{5}$/.test(sender.pincode.trim())) {
+      errors.sender_pincode = 'Valid 6-digit Indian pickup PIN code is required.';
+    }
+
+    // 5. Sender Address Line 1
+    if (!sender.address1 || sender.address1.trim().length < 5) {
+      errors.sender_address1 = 'Pickup Address Line 1 is required (min 5 characters).';
+    }
+
+    // 6. Sender City Validation (blocks bogus words like "Cage")
+    const cityCheck = validateIndianCity(sender.city);
+    if (!cityCheck.valid) {
+      errors.sender_city = cityCheck.message!;
+    }
+
+    // 7. Sender State Validation (blocks bogus words like "Lion")
+    const stateCheck = validateIndianState(sender.state);
+    if (!stateCheck.valid) {
+      errors.sender_state = stateCheck.message!;
+    }
+
+    // 8. Pickup Date
+    if (!sender.pickup_date) {
+      errors.sender_pickup_date = 'Please select a doorstep pickup date.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please correct the highlighted errors in pickup details.');
+      return;
+    }
+
+    setError('');
+    setFieldErrors({});
     setStep(3);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleStep3Next = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!receiver.postal_code || !receiver.postal_code.trim()) {
-      setError('Receiver Postal / ZIP Code is mandatory.');
+    const errors: Record<string, string> = {};
+
+    // Receiver (Foreign Destination) Validations
+    if (!receiver.full_name || receiver.full_name.trim().length < 2) {
+      errors.receiver_full_name = 'Receiver / Consignee full name is required (min 2 characters).';
+    } else if (!/^[a-zA-Z\s.-]{2,60}$/.test(receiver.full_name.trim())) {
+      errors.receiver_full_name = 'Receiver name can only contain letters, spaces, hyphens, and periods.';
+    }
+
+    if (!receiver.phone || receiver.phone.trim().length < 7) {
+      errors.receiver_phone = 'Valid international receiver contact number is required (min 7 digits).';
+    } else if (!/^\+?[0-9\s-]{7,16}$/.test(receiver.phone.trim())) {
+      errors.receiver_phone = 'Please enter a valid international phone number format.';
+    }
+
+    if (receiver.email && receiver.email.trim()) {
+      const emailCheck = validateEmail(receiver.email, false);
+      if (!emailCheck.valid) {
+        errors.receiver_email = emailCheck.message!;
+      }
+    }
+
+    if (!receiver.address || receiver.address.trim().length < 5) {
+      errors.receiver_address = 'Full international delivery street address is required (min 5 characters).';
+    }
+
+    if (!receiver.city || receiver.city.trim().length < 2) {
+      errors.receiver_city = 'Destination City is required.';
+    }
+
+    if (!receiver.state || receiver.state.trim().length < 2) {
+      errors.receiver_state = 'Destination State / Province is required.';
+    }
+
+    const receiverPostalCheck = validatePostalCode(receiver.postal_code, destinationCountry);
+    if (!receiverPostalCheck.valid) {
+      errors.receiver_postal_code = receiverPostalCheck.message || 'Valid destination Postal / ZIP Code format is required.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please provide valid international recipient details.');
       return;
     }
+
     setError('');
+    setFieldErrors({});
     setStep(4);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handlePayAndBook = async () => {
-    setSubmitting(true);
     setError('');
+
+    // Strict KYC Enforcement Check
+    const hasApprovedKyc = kycStatus?.all_approved || kycStatus?.documents?.some(d => d.status === 'approved');
+    if (!hasApprovedKyc) {
+      setError('Customs KYC document approval is mandatory before booking an international shipment. Please upload your KYC documents above.');
+      return;
+    }
+
+    // UPI ID check if UPI selected
+    if (paymentMethod === 'UPI') {
+      if (!upiId || !/^[\w.-]+@[\w.-]+$/.test(upiId.trim())) {
+        setError('Please enter a valid UPI Virtual Payment Address (e.g. mobile@okhdfcbank).');
+        return;
+      }
+    }
+
+    setSubmitting(true);
     try {
       const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
       const data = await shipmentsApi.create({
         sender_name: sender.full_name,
         sender_phone: sender.phone,
-        sender_email: sender.email,
+        sender_email: sender.email || undefined,
         sender_address: `${sender.address1}${sender.address2 ? ', ' + sender.address2 : ''}`,
         sender_pincode: sender.pincode,
-        sender_city: sender.city || 'Chennai',
-        sender_state: sender.state || 'Tamil Nadu',
+        sender_city: sender.city,
+        sender_state: sender.state,
         sender_lat: sender.lat,
         sender_lng: sender.lng,
         receiver_name: receiver.full_name,
         receiver_phone: receiver.phone,
+        receiver_email: receiver.email || undefined,
         receiver_address: receiver.address,
         receiver_city: receiver.city,
         receiver_state: receiver.state,
@@ -558,7 +955,7 @@ function BookContent() {
         payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : (useWallet ? 'wallet' : 'prepaid_online'),
       });
 
-      // If wallet is applied, debit wallet immediately
+      // Debit wallet credits if applicable
       if (useWallet && walletBalance > 0) {
         const debitAmt = Math.min(walletBalance, finalAmount);
         await walletApi.payWithWallet(data.id, debitAmt).catch(err => {
@@ -566,14 +963,21 @@ function BookContent() {
         });
       }
 
+      // Clear local storage draft upon successful booking
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {}
+
       // Forward to secure payment gateway / receipt confirmation
       router.push(`/pay/${data.id}`);
     } catch (e: any) {
-      setError(e.message || 'Booking creation failed. Please check form fields.');
+      setError(e.message || 'Booking creation failed. Please check form fields or compliance status.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const isKycVerified = Boolean(kycStatus?.all_approved || kycStatus?.documents?.some(d => d.status === 'approved'));
 
   return (
     <div className="min-h-screen bg-[#F7F9F7] pb-16">
@@ -582,22 +986,39 @@ function BookContent() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
 
+        {/* Draft Restored Notification Banner */}
+        {draftRestored && (
+          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="mb-6 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-4 flex items-center justify-between shadow-sm">
+            <div className="flex items-center gap-2.5 text-xs font-bold">
+              <CheckCircle2 size={16} className="text-brand shrink-0" />
+              <span>Draft booking automatically restored from your session.</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleResetDraft}
+              className="text-xs font-bold text-gray-600 hover:text-red-700 underline flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw size={13} /> Reset Form
+            </button>
+          </motion.div>
+        )}
+
         {!isLoggedIn && (
-          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 bg-amber-50 border-2 border-amber-200 text-amber-900 rounded-2xl p-5 flex items-start gap-3 shadow-sm">
-            <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-600" strokeWidth={2.5} />
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 bg-[var(--brand-light)] border-2 border-[var(--brand-tint-border)] text-[var(--brand-dark)] rounded-2xl p-5 flex items-start gap-3 shadow-sm">
+            <AlertTriangle size={20} className="mt-0.5 shrink-0 text-[var(--brand-dark)]" strokeWidth={2.5} />
             <div>
               <p className="font-black text-sm">Action Required: Sign In to Book</p>
-              <p className="text-xs font-semibold mt-0.5 text-amber-800">
-                You can configure package details, but you will need to <Link href="/login" className="font-extrabold underline decoration-2 underline-offset-2 text-black">sign in</Link> or <Link href="/register" className="font-extrabold underline decoration-2 underline-offset-2 text-black">create an account</Link> to complete pickup confirmation.
+              <p className="text-xs font-semibold mt-0.5 text-[var(--brand-dark)]">
+                You can configure package details, but you will need to <Link href="/login?redirect=/book" className="font-extrabold underline decoration-2 underline-offset-2 text-black">sign in</Link> or <Link href="/register?redirect=/book" className="font-extrabold underline decoration-2 underline-offset-2 text-black">create an account</Link> to complete pickup confirmation.
               </p>
             </div>
           </motion.div>
         )}
 
         {error && (
-          <div className="mb-8 bg-red-50 border-2 border-red-200 text-red-800 rounded-2xl p-5 text-sm font-bold flex items-start gap-3 shadow-sm">
-            <ShieldCheck size={20} className="text-red-600 shrink-0 mt-0.5" />
-            {error}
+          <div className="mb-8 bg-red-50 border-2 border-red-200 text-red-800 rounded-2xl p-5 text-sm font-bold flex items-start gap-3 shadow-sm animate-shake">
+            <AlertCircle size={20} className="text-red-600 shrink-0 mt-0.5" />
+            <div>{error}</div>
           </div>
         )}
 
@@ -615,7 +1036,7 @@ function BookContent() {
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-[#F9FBF9] p-5 rounded-2xl border border-gray-100">
                         <div>
                           <label className={LABEL}>Origin Country</label>
-                          <div className="flex items-center gap-2 px-3.5 py-3 bg-white border-2 border-gray-200 rounded-2xl text-sm font-bold text-gray-800">
+                          <div className="flex items-center gap-2 px-3.5 py-3.5 bg-white border-2 border-gray-200 rounded-2xl text-sm font-bold text-gray-800">
                             <span className="text-base">🇮🇳</span> India (Doorstep Pickup)
                           </div>
                         </div>
@@ -624,13 +1045,21 @@ function BookContent() {
                           <select 
                             value={destinationCountry} 
                             onChange={e => setDestinationCountry(e.target.value)}
-                            className={INPUT}
+                            className={fieldErrors.destinationCountry ? INPUT_ERROR : INPUT_VALID}
                             required
                           >
-                            {POPULAR_COUNTRIES.map(c => (
-                              <option key={c} value={c}>{c}</option>
-                            ))}
+                            <optgroup label="Recommended">
+                              {RECOMMENDED_COUNTRIES.filter(c => BOOKING_COUNTRIES.includes(c)).map(c => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="All countries">
+                              {BOOKING_COUNTRIES.filter(c => !RECOMMENDED_COUNTRIES.includes(c)).map(c => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                            </optgroup>
                           </select>
+                          {fieldErrors.destinationCountry && <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.destinationCountry}</p>}
                         </div>
                         <div>
                           <label className={LABEL}>Destination ZIP / Postal *</label>
@@ -638,10 +1067,18 @@ function BookContent() {
                             type="text"
                             required
                             value={destinationPostal}
-                            onChange={e => setDestinationPostal(e.target.value.toUpperCase())}
+                            onChange={e => {
+                              setDestinationPostal(e.target.value.toUpperCase());
+                              setFieldErrors(fe => {
+                                const c = { ...fe };
+                                delete c.destinationPostal;
+                                return c;
+                              });
+                            }}
                             placeholder="e.g. 90210, SW1A 1AA"
-                            className={INPUT}
+                            className={fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}
                           />
+                          {fieldErrors.destinationPostal && <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.destinationPostal}</p>}
                         </div>
                       </div>
 
@@ -649,15 +1086,15 @@ function BookContent() {
                       {destinationPostal && (
                         <div className={`p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between border ${
                           isRemote 
-                            ? 'bg-amber-50 border-amber-300 text-amber-900' 
+                            ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]' 
                             : 'bg-emerald-50 border-emerald-300 text-emerald-900'
                         }`}>
                           <div className="flex items-center gap-2">
-                            {isRemote ? <AlertTriangle size={16} className="text-amber-600" /> : <CheckCircle2 size={16} className="text-emerald-600" />}
+                            {isRemote ? <AlertTriangle size={16} className="text-[var(--brand-dark)]" /> : <CheckCircle2 size={16} className="text-emerald-600" />}
                             <span>{postalStatusMsg || (isRemote ? `Remote Area Detected (+₹${remoteSurcharge.toLocaleString('en-IN')} Surcharge)` : 'Standard Serviceable Destination')}</span>
                           </div>
                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase font-black ${
-                            isRemote ? 'bg-amber-200 text-amber-900' : 'bg-emerald-200 text-emerald-900'
+                            isRemote ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-emerald-200 text-emerald-900'
                           }`}>
                             {isRemote ? 'REMOTE ZONE' : 'VERIFIED ZIP'}
                           </span>
@@ -674,18 +1111,18 @@ function BookContent() {
                               onClick={() => setCategory(cat.id)}
                               className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
                                 category === cat.id
-                                  ? 'border-[#2C6E35] bg-[#EAF5EB] shadow-sm'
+                                  ? 'border-brand bg-brand-light shadow-sm'
                                   : 'border-gray-200 bg-white hover:border-gray-300'
                               }`}
                             >
                               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center mt-0.5 shrink-0 ${
-                                category === cat.id ? 'border-[#2C6E35] bg-[#2C6E35] text-white' : 'border-gray-300'
+                                category === cat.id ? 'border-brand bg-brand text-white' : 'border-gray-300'
                               }`}>
                                 {category === cat.id && <Check size={12} strokeWidth={3} />}
                               </div>
                               <div>
-                                <p className="text-xs font-black text-[#171A17]">{cat.label}</p>
-                                <p className="text-[10px] text-gray-500 font-medium leading-tight mt-0.5">{cat.desc}</p>
+                                <p className="text-xs font-black text-ink">{cat.label}</p>
+                                <p className="text-[10px] text-ink-soft font-medium leading-tight mt-0.5">{cat.desc}</p>
                               </div>
                             </div>
                           ))}
@@ -695,7 +1132,7 @@ function BookContent() {
                       {/* Weight and Dimensions */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
                         <div className="flex flex-col">
-                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                          <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-2 truncate">
                             Actual Weight *
                           </label>
                           <div className="relative">
@@ -705,16 +1142,20 @@ function BookContent() {
                               min="0.1"
                               max="100"
                               value={actualWeight}
-                              onChange={e => setActualWeight(parseFloat(e.target.value) || 0.5)}
-                              className={INPUT}
+                              onChange={e => {
+                                setActualWeight(parseFloat(e.target.value) || 0.5);
+                                setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                              }}
+                              className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
                               required
                             />
                             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">KG</span>
                           </div>
+                          {fieldErrors.actualWeight && <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.actualWeight}</p>}
                         </div>
 
                         <div className="flex flex-col">
-                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                          <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-2 truncate">
                             Length (CM)
                           </label>
                           <input
@@ -722,12 +1163,12 @@ function BookContent() {
                             min="1"
                             value={lengthCm}
                             onChange={e => setLengthCm(parseInt(e.target.value) || 10)}
-                            className={INPUT}
+                            className={INPUT_VALID}
                           />
                         </div>
 
                         <div className="flex flex-col">
-                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                          <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-2 truncate">
                             Width (CM)
                           </label>
                           <input
@@ -735,12 +1176,12 @@ function BookContent() {
                             min="1"
                             value={widthCm}
                             onChange={e => setWidthCm(parseInt(e.target.value) || 10)}
-                            className={INPUT}
+                            className={INPUT_VALID}
                           />
                         </div>
 
                         <div className="flex flex-col">
-                          <label className="block text-xs font-bold text-[#565C56] uppercase tracking-wider mb-2 truncate">
+                          <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-2 truncate">
                             Height (CM)
                           </label>
                           <input
@@ -748,7 +1189,7 @@ function BookContent() {
                             min="1"
                             value={heightCm}
                             onChange={e => setHeightCm(parseInt(e.target.value) || 10)}
-                            className={INPUT}
+                            className={INPUT_VALID}
                           />
                         </div>
                       </div>
@@ -759,7 +1200,7 @@ function BookContent() {
                           <Scale size={16} className="text-emerald-700 shrink-0" />
                           <span>Actual: <b>{actualWeight} kg</b> · Volumetric ((L×W×H)/5000): <b>{volumetricWeight} kg</b></span>
                         </div>
-                        <div className="bg-[#2C6E35] text-white font-black text-xs px-3.5 py-1.5 rounded-xl shadow-sm">
+                        <div className="bg-brand text-white font-black text-xs px-3.5 py-1.5 rounded-xl shadow-sm">
                           Chargeable: {chargeableWeight} KG
                         </div>
                       </div>
@@ -771,25 +1212,31 @@ function BookContent() {
                           <input
                             required
                             value={itemDescription}
-                            onChange={e => setItemDescription(e.target.value)}
+                            onChange={e => {
+                              setItemDescription(e.target.value);
+                              setFieldErrors(fe => { const c = { ...fe }; delete c.itemDescription; return c; });
+                            }}
                             placeholder="e.g. Cotton shirts, electronic board samples, books"
-                            className={INPUT}
+                            className={fieldErrors.itemDescription ? INPUT_ERROR : INPUT_VALID}
                           />
+                          {fieldErrors.itemDescription && <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.itemDescription}</p>}
                         </div>
                         <div>
                           <label className={LABEL}>Declared Customs Value (₹ INR) *</label>
                           <input
                             type="number"
                             required
-                            min="0"
+                            min="1"
                             placeholder="e.g. 5000"
                             value={declaredValue !== '' ? declaredValue : ''}
                             onChange={e => {
                               const val = e.target.value;
                               setDeclaredValue(val === '' ? '' : parseInt(val) || 0);
+                              setFieldErrors(fe => { const c = { ...fe }; delete c.declaredValue; return c; });
                             }}
-                            className={INPUT}
+                            className={fieldErrors.declaredValue ? INPUT_ERROR : INPUT_VALID}
                           />
+                          {fieldErrors.declaredValue && <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.declaredValue}</p>}
                         </div>
                       </div>
 
@@ -804,9 +1251,17 @@ function BookContent() {
                           )}
                         </div>
 
+                        {fieldErrors.selectedCourier && (
+                          <p className="text-xs text-red-600 font-bold mb-3">{fieldErrors.selectedCourier}</p>
+                        )}
+
                         {carrierOptions.length === 0 && !loadingRates ? (
-                          <div className="p-6 text-center bg-gray-50 border border-dashed border-gray-200 rounded-2xl text-xs text-gray-500 font-medium">
-                            {destinationCountry ? 'Enter destination postal code to view available carrier quotes.' : 'Select destination country to view rates.'}
+                          <div className="p-6 text-center bg-gray-50 border border-dashed border-gray-200 rounded-2xl text-xs text-ink-soft font-medium">
+                            {!destinationCountry
+                              ? 'Select destination country to view rates.'
+                              : !destinationPostal
+                              ? 'Enter destination postal code to view available carrier quotes.'
+                              : 'No carrier quotes currently available for this destination. Please adjust parcel weight or contact support.'}
                           </div>
                         ) : (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -823,21 +1278,22 @@ function BookContent() {
                                     setSelectedService(serviceName);
                                     setTotalPrice(opt.total || 0);
                                     setDays(opt.estimated_days || '');
+                                    setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
                                   }}
                                   className={`p-5 rounded-2xl border-2 cursor-pointer transition-all relative ${
                                     isSelected 
-                                      ? 'border-[#2C6E35] bg-[#EAF5EB] shadow-md ring-2 ring-emerald-500/20' 
+                                      ? 'border-brand bg-brand-light shadow-md ring-2 ring-emerald-500/20' 
                                       : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm'
                                   }`}
                                 >
                                   {isSelected && (
-                                    <div className="absolute top-3.5 right-3.5 bg-[#2C6E35] text-white p-1 rounded-full">
+                                    <div className="absolute top-3.5 right-3.5 bg-brand text-white p-1 rounded-full">
                                       <Check size={14} strokeWidth={3} />
                                     </div>
                                   )}
                                   
                                   <div className="flex items-center gap-2 mb-1">
-                                    <span className="font-black text-base text-gray-900">{courierName}</span>
+                                    <span className="font-black text-base text-ink">{courierName}</span>
                                   </div>
                                   <p className="text-xs text-gray-600 font-medium mb-3">{serviceName}</p>
                                   
@@ -848,7 +1304,7 @@ function BookContent() {
                                     </div>
                                     <div className="text-right">
                                       <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Total Rate</span>
-                                      <span className="text-lg font-black text-[#2C6E35]">₹{(opt.total || 0).toLocaleString('en-IN')}</span>
+                                      <span className="text-lg font-black text-brand">₹{(opt.total || 0).toLocaleString('en-IN')}</span>
                                     </div>
                                   </div>
                                 </div>
@@ -862,26 +1318,26 @@ function BookContent() {
                   </SectionCard>
 
                   <div className="flex justify-between items-center">
-                    <Link href="/pricing" className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors">
+                    <Link href="/pricing" className="flex items-center gap-1.5 text-sm font-bold text-ink-soft hover:text-ink transition-colors">
                       <ArrowLeft size={16} strokeWidth={2.5} /> View Full Rate Cards
                     </Link>
-                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl cursor-pointer">
+                    <button type="submit" className="btn-primary shadow-lg hover:shadow-xl cursor-pointer">
                       Next: Sender Details <ChevronRight size={18} strokeWidth={3} />
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* ── STEP 2: SENDER DETAILS ─────────────────────────────────────── */}
+              {/* ── STEP 2: SENDER DETAILS (ORIGIN INDIA) ─────────────────────── */}
               {step === 2 && (
                 <form key="step2" onSubmit={handleStep2Next}>
-                  <SectionCard title="2. Sender & Pickup Details" subtitle="Where should our field executive pick up the shipment?" icon={User}>
+                  <SectionCard title="2. Sender & Pickup Details (India Origin)" subtitle="Where should our pickup executive collect the parcel? PIN code auto-resolves your city and state." icon={User}>
                     <div className="space-y-6">
 
                       {/* Saved Addresses quick-selector */}
                       {savedAddresses.length > 0 && (
-                        <div className="bg-[#EAF5EB]/50 border border-[#2C6E35]/20 rounded-2xl p-4">
-                          <label className="block text-[11px] font-bold text-[#2C6E35] uppercase tracking-wider mb-2">
+                        <div className="bg-brand-light/50 border border-brand/20 rounded-2xl p-4">
+                          <label className="block text-[11px] font-bold text-brand uppercase tracking-wider mb-2">
                             Quick-Fill from Saved Addresses
                           </label>
                           <div className="flex flex-wrap gap-2">
@@ -890,19 +1346,23 @@ function BookContent() {
                                 key={addr.id}
                                 type="button"
                                 onClick={() => {
+                                  const pincodeClean = (addr.pincode || '').replace(/\D/g, '').slice(0, 6);
                                   setSender(s => ({
                                     ...s,
                                     full_name: addr.full_name,
                                     phone: addr.phone || s.phone,
                                     address1: addr.address_line1,
-                                    city: addr.city,
+                                    city: addr.city || s.city,
                                     state: addr.state || s.state,
-                                    pincode: addr.pincode || s.pincode,
+                                    pincode: pincodeClean || s.pincode,
                                   }));
+                                  if (pincodeClean.length === 6) {
+                                    handleSenderPincodeChange(pincodeClean);
+                                  }
                                 }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-[#171A17] hover:bg-[#2C6E35] hover:text-white border border-gray-200 transition-all shadow-sm cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-ink hover:bg-brand hover:text-white border border-gray-200 transition-all shadow-sm cursor-pointer"
                               >
-                                <MapPin size={13} className="text-[#2C6E35]" />
+                                <MapPin size={13} className="text-brand" />
                                 {addr.label || addr.city} ({addr.full_name})
                               </button>
                             ))}
@@ -910,31 +1370,97 @@ function BookContent() {
                         </div>
                       )}
 
+                      {/* Sender Full Name & Indian Mobile */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                           <label className={LABEL}>Sender Full Name *</label>
-                          <input required value={sender.full_name} onChange={e => setS('full_name', e.target.value)} className={INPUT} placeholder="Your name or Company name" />
+                          <input 
+                            required 
+                            value={sender.full_name} 
+                            onChange={e => setS('full_name', e.target.value)} 
+                            className={fieldErrors.sender_full_name ? INPUT_ERROR : INPUT_VALID} 
+                            placeholder="Your name or Company name" 
+                          />
+                          {fieldErrors.sender_full_name && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={13} /> {fieldErrors.sender_full_name}
+                            </p>
+                          )}
                         </div>
                         <div>
-                          <label className={LABEL}>Mobile Number *</label>
-                          <div className="flex shadow-sm rounded-xl">
-                            <span className="border-2 border-r-0 border-[#CBD2CB] bg-[#EAF5EB] px-4 py-3.5 text-sm rounded-l-xl text-[#2C6E35] font-bold">+91</span>
-                            <input required value={sender.phone} onChange={e => setS('phone', e.target.value)} className="flex-1 border-2 border-[#CBD2CB] rounded-r-xl px-4 py-3.5 text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35]" placeholder="10-digit mobile" />
+                          <label className={LABEL}>Mobile Number (10-Digit Indian Mobile) *</label>
+                          <div className="flex shadow-sm rounded-2xl overflow-hidden">
+                            <span className="border-2 border-r-0 border-hairline bg-brand-light px-4 py-3.5 text-sm rounded-l-2xl text-brand font-black">+91</span>
+                            <input 
+                              required 
+                              maxLength={10} 
+                              value={sender.phone} 
+                              onChange={e => setS('phone', e.target.value.replace(/\D/g, '').slice(0, 10))} 
+                              className={`flex-1 border-2 rounded-r-2xl px-4 py-3.5 text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none ${
+                                fieldErrors.sender_phone ? 'border-red-400 bg-red-50/20 text-red-950 focus:border-red-500' : 'border-hairline focus:ring-4 focus:ring-brand-light focus:border-brand'
+                              }`} 
+                              placeholder="10-digit mobile (e.g. 9840123456)" 
+                            />
                           </div>
+                          {fieldErrors.sender_phone && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={13} /> {fieldErrors.sender_phone}
+                            </p>
+                          )}
                         </div>
                       </div>
 
+                      {/* Sender Email & Auto-resolving Indian PIN Code */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                          <label className={LABEL}>Email Address</label>
-                          <input type="email" value={sender.email} onChange={e => setS('email', e.target.value)} className={INPUT} placeholder="sender@example.com" />
+                          <label className={LABEL}>Email Address (for tracking & pickup receipts)</label>
+                          <input 
+                            type="email" 
+                            value={sender.email} 
+                            onChange={e => setS('email', e.target.value)} 
+                            className={fieldErrors.sender_email ? INPUT_ERROR : INPUT_VALID} 
+                            placeholder="sender@example.com" 
+                          />
+                          {fieldErrors.sender_email && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={13} /> {fieldErrors.sender_email}
+                            </p>
+                          )}
                         </div>
+
                         <div>
-                          <label className={LABEL}>Pickup Pincode *</label>
-                          <input required value={sender.pincode} onChange={e => setS('pincode', e.target.value)} className={INPUT} placeholder="e.g. 600032" maxLength={6} />
+                          <div className="flex items-center justify-between mb-2">
+                            <label className="block text-xs font-semibold text-ink-soft uppercase tracking-wider">
+                              Pickup PIN Code (6 digits) *
+                            </label>
+                            {pincodeLoading && (
+                              <span className="text-[11px] font-bold text-brand flex items-center gap-1 animate-pulse">
+                                <Loader2 size={12} className="animate-spin" /> Resolving city/state…
+                              </span>
+                            )}
+                          </div>
+                          <input 
+                            required 
+                            maxLength={6} 
+                            value={sender.pincode} 
+                            onChange={e => handleSenderPincodeChange(e.target.value)} 
+                            className={`font-mono ${fieldErrors.sender_pincode ? INPUT_ERROR : INPUT_VALID}`} 
+                            placeholder="e.g. 600294" 
+                          />
+                          {fieldErrors.sender_pincode && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={13} /> {fieldErrors.sender_pincode}
+                            </p>
+                          )}
+                          {pincodeResolvedMsg && !pincodeLoading && (
+                            <p className="text-xs text-brand font-bold mt-1.5 flex items-center gap-1 bg-brand-light px-2.5 py-1 rounded-lg border border-brand/20 w-fit">
+                              <CheckCircle2 size={13} /> {pincodeResolvedMsg}
+                            </p>
+                          )}
                         </div>
                       </div>
 
+                      {/* Pickup Address Line 1 */}
                       <div>
                         <div className="flex items-center justify-between mb-2">
                           <label className={LABEL}>Pickup Address Line 1 *</label>
@@ -951,27 +1477,71 @@ function BookContent() {
                                 );
                               }
                             }}
-                            className="text-[11px] text-[#2C6E35] font-bold flex items-center gap-1 hover:underline cursor-pointer"
+                            className="text-[11px] text-brand font-bold flex items-center gap-1 hover:underline cursor-pointer"
                           >
                             <Navigation size={12} /> Pin Location (GPS)
                           </button>
                         </div>
-                        <input required value={sender.address1} onChange={e => setS('address1', e.target.value)} className={INPUT} placeholder="Door / Building No, Street Name" />
+                        <input 
+                          required 
+                          value={sender.address1} 
+                          onChange={e => setS('address1', e.target.value)} 
+                          className={fieldErrors.sender_address1 ? INPUT_ERROR : INPUT_VALID} 
+                          placeholder="Door / Building No, Street Name, Floor" 
+                        />
+                        {fieldErrors.sender_address1 && (
+                          <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                            <AlertCircle size={13} /> {fieldErrors.sender_address1}
+                          </p>
+                        )}
                       </div>
 
+                      {/* Address Line 2 */}
                       <div>
                         <label className={LABEL}>Address Line 2 (optional)</label>
-                        <input value={sender.address2} onChange={e => setS('address2', e.target.value)} className={INPUT} placeholder="Area, Landmark" />
+                        <input 
+                          value={sender.address2} 
+                          onChange={e => setS('address2', e.target.value)} 
+                          className={INPUT_VALID} 
+                          placeholder="Area, Landmark, Nearby Location" 
+                        />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-6">
+                      {/* City & State (Auto-Populated & Strictly Validated) */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                          <label className={LABEL}>City *</label>
-                          <input required value={sender.city} onChange={e => setS('city', e.target.value)} className={INPUT} placeholder="Chennai" />
+                          <label className={LABEL}>City / District (Auto-Fetched) *</label>
+                          <input 
+                            required 
+                            value={sender.city} 
+                            onChange={e => setS('city', e.target.value)} 
+                            className={fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID} 
+                            placeholder="e.g. Chennai" 
+                          />
+                          {fieldErrors.sender_city && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={13} /> {fieldErrors.sender_city}
+                            </p>
+                          )}
                         </div>
                         <div>
-                          <label className={LABEL}>State *</label>
-                          <input required value={sender.state} onChange={e => setS('state', e.target.value)} className={INPUT} placeholder="Tamil Nadu" />
+                          <label className={LABEL}>State / Union Territory *</label>
+                          <select 
+                            value={sender.state} 
+                            onChange={e => setS('state', e.target.value)} 
+                            className={fieldErrors.sender_state ? INPUT_ERROR : INPUT_VALID}
+                            required
+                          >
+                            <option value="">Select State / Union Territory</option>
+                            {INDIAN_STATES.map(s => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </select>
+                          {fieldErrors.sender_state && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={13} /> {fieldErrors.sender_state}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -984,8 +1554,11 @@ function BookContent() {
                             value={sender.pickup_date}
                             min={new Date().toISOString().split('T')[0]}
                             onChange={e => setS('pickup_date', e.target.value)}
-                            className={INPUT}
+                            className={fieldErrors.sender_pickup_date ? INPUT_ERROR : INPUT_VALID}
                           />
+                          {fieldErrors.sender_pickup_date && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.sender_pickup_date}</p>
+                          )}
                         </div>
                         <div>
                           <label className={LABEL}>Preferred Pickup Window *</label>
@@ -996,8 +1569,8 @@ function BookContent() {
                                 onClick={() => setS('pickup_slot', slot.label)}
                                 className={`flex-1 py-3 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
                                   sender.pickup_slot === slot.label
-                                    ? 'border-[#2C6E35] bg-[#2C6E35] text-white shadow-md'
-                                    : 'border-[#CBD2CB] text-[#565C56] hover:border-[#2C6E35] bg-[#F9FBF9]'
+                                    ? 'border-brand bg-brand text-white shadow-md'
+                                    : 'border-hairline text-ink-soft hover:border-brand bg-[#F9FBF9]'
                                 }`}
                               >
                                 {slot.tag}
@@ -1012,20 +1585,20 @@ function BookContent() {
                   </SectionCard>
 
                   <div className="flex justify-between items-center">
-                    <button type="button" onClick={() => setStep(1)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors cursor-pointer">
+                    <button type="button" onClick={() => setStep(1)} className="flex items-center gap-1.5 text-sm font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer">
                       <ArrowLeft size={16} strokeWidth={2.5} /> Back to Package
                     </button>
-                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl cursor-pointer">
+                    <button type="submit" className="btn-primary shadow-lg hover:shadow-xl cursor-pointer">
                       Next: Receiver Details <ChevronRight size={18} strokeWidth={3} />
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* ── STEP 3: RECEIVER DETAILS ───────────────────────────────────── */}
+              {/* ── STEP 3: RECEIVER DETAILS (INTERNATIONAL DESTINATION) ──────── */}
               {step === 3 && (
                 <form key="step3" onSubmit={handleStep3Next}>
-                  <SectionCard title="3. Receiver & Delivery Destination" subtitle="Provide international consignee details for customs clearance and final delivery." icon={MapPin}>
+                  <SectionCard title="3. Receiver & Delivery Destination" subtitle="Provide international consignee details for overseas customs clearance and doorstep delivery." icon={MapPin}>
                     <div className="space-y-6">
 
                       <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-4 text-xs font-bold">
@@ -1036,25 +1609,58 @@ function BookContent() {
                         <button 
                           type="button" 
                           onClick={() => setStep(1)} 
-                          className="text-[#2C6E35] underline hover:text-black cursor-pointer"
+                          className="text-brand underline hover:text-black cursor-pointer"
                         >
-                          Change
+                          Change Country
                         </button>
                       </div>
 
                       <div>
                         <label className={LABEL}>Receiver / Consignee Full Name *</label>
-                        <input required value={receiver.full_name} onChange={e => setR('full_name', e.target.value)} className={INPUT} placeholder="Recipient's legal full name" />
+                        <input 
+                          required 
+                          value={receiver.full_name} 
+                          onChange={e => setR('full_name', e.target.value)} 
+                          className={fieldErrors.receiver_full_name ? INPUT_ERROR : INPUT_VALID} 
+                          placeholder="Recipient's legal full name (as on identity doc)" 
+                        />
+                        {fieldErrors.receiver_full_name && (
+                          <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                            <AlertCircle size={13} /> {fieldErrors.receiver_full_name}
+                          </p>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                          <label className={LABEL}>Receiver Contact Number *</label>
-                          <input required value={receiver.phone} onChange={e => setR('phone', e.target.value)} className={INPUT} placeholder="e.g. +1 415 555 0199" />
+                          <label className={LABEL}>Receiver International Contact Number *</label>
+                          <input 
+                            required 
+                            value={receiver.phone} 
+                            onChange={e => setR('phone', e.target.value)} 
+                            className={fieldErrors.receiver_phone ? INPUT_ERROR : INPUT_VALID} 
+                            placeholder="e.g. +1 415 555 0199 or +44 20 7946 0912" 
+                          />
+                          {fieldErrors.receiver_phone && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={13} /> {fieldErrors.receiver_phone}
+                            </p>
+                          )}
                         </div>
                         <div>
-                          <label className={LABEL}>Receiver Email (for customs alerts)</label>
-                          <input type="email" value={receiver.email} onChange={e => setR('email', e.target.value)} className={INPUT} placeholder="recipient@example.com" />
+                          <label className={LABEL}>Receiver Email (for customs clearance notifications)</label>
+                          <input 
+                            type="email" 
+                            value={receiver.email} 
+                            onChange={e => setR('email', e.target.value)} 
+                            className={fieldErrors.receiver_email ? INPUT_ERROR : INPUT_VALID} 
+                            placeholder="recipient@example.com" 
+                          />
+                          {fieldErrors.receiver_email && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                              <AlertCircle size={13} /> {fieldErrors.receiver_email}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -1074,47 +1680,82 @@ function BookContent() {
                                 );
                               }
                             }}
-                            className="text-[11px] text-[#2C6E35] font-bold flex items-center gap-1 hover:underline cursor-pointer"
+                            className="text-[11px] text-brand font-bold flex items-center gap-1 hover:underline cursor-pointer"
                           >
                             <MapPin size={12} /> Pin Consignee Coordinates
                           </button>
                         </div>
                         <textarea
-                          required value={receiver.address}
+                          required 
+                          value={receiver.address}
                           onChange={e => setR('address', e.target.value)}
                           rows={3}
-                          className="w-full border-2 border-[#CBD2CB] rounded-2xl px-5 py-3.5 text-sm font-bold text-[#171A17] bg-[#F9FBF9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5EB] focus:border-[#2C6E35] placeholder-gray-400 transition-all resize-none shadow-sm"
+                          className={`w-full border-2 rounded-2xl px-5 py-3.5 text-sm font-bold text-ink focus:bg-white focus:outline-none transition-all resize-none shadow-sm ${
+                            fieldErrors.receiver_address ? 'border-red-400 bg-red-50/20 focus:border-red-500' : 'border-hairline bg-[#F9FBF9] focus:ring-4 focus:ring-brand-light focus:border-brand placeholder-gray-400'
+                          }`}
                           placeholder="Apartment, Suite, Unit, Building, Street address"
                         />
+                        {fieldErrors.receiver_address && (
+                          <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
+                            <AlertCircle size={13} /> {fieldErrors.receiver_address}
+                          </p>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
                           <label className={LABEL}>City *</label>
-                          <input required value={receiver.city} onChange={e => setR('city', e.target.value)} className={INPUT} placeholder="Destination City" />
+                          <input 
+                            required 
+                            value={receiver.city} 
+                            onChange={e => setR('city', e.target.value)} 
+                            className={fieldErrors.receiver_city ? INPUT_ERROR : INPUT_VALID} 
+                            placeholder="Destination City" 
+                          />
+                          {fieldErrors.receiver_city && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.receiver_city}</p>
+                          )}
                         </div>
                         <div>
                           <label className={LABEL}>State / Province *</label>
-                          <input required value={receiver.state} onChange={e => setR('state', e.target.value)} className={INPUT} placeholder="State / Province" />
+                          <input 
+                            required 
+                            value={receiver.state} 
+                            onChange={e => setR('state', e.target.value)} 
+                            className={fieldErrors.receiver_state ? INPUT_ERROR : INPUT_VALID} 
+                            placeholder="State / Province" 
+                          />
+                          {fieldErrors.receiver_state && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.receiver_state}</p>
+                          )}
                         </div>
                         <div>
                           <label className={LABEL}>Postal / ZIP Code *</label>
-                          <input required value={receiver.postal_code} onChange={e => setR('postal_code', e.target.value.toUpperCase())} className={INPUT} placeholder="ZIP / Post Code" />
+                          <input 
+                            required 
+                            value={receiver.postal_code} 
+                            onChange={e => setR('postal_code', e.target.value.toUpperCase())} 
+                            className={fieldErrors.receiver_postal_code ? INPUT_ERROR : INPUT_VALID} 
+                            placeholder="ZIP / Post Code" 
+                          />
+                          {fieldErrors.receiver_postal_code && (
+                            <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.receiver_postal_code}</p>
+                          )}
                         </div>
                       </div>
 
-                      {/* KYC & Commercial Invoice Prompt with Clear OCR Badge */}
+                      {/* KYC & Commercial Invoice Notice */}
                       <div className="bg-[#F9FBF9] border border-gray-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-gray-700">
-                        <FileText size={18} className="text-[#2C6E35] shrink-0 mt-0.5" />
+                        <FileText size={18} className="text-brand shrink-0 mt-0.5" />
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-gray-900">Customs KYC & Commercial Invoice</span>
-                            <span className="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-2 py-0.5 rounded-md">
-                              OCR: CREDENTIAL REQUIRED
+                            <span className="font-extrabold text-ink">Customs Clearance Manifest</span>
+                            <span className="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2 py-0.5 rounded-md">
+                              DGFT COMPLIANT
                             </span>
                           </div>
-                          <p className="text-[11px] text-gray-500 mt-0.5">
-                            Standard consignee documentation is automatically bundled into your digital shipment manifest upon booking.
+                          <p className="text-[11px] text-ink-soft mt-0.5">
+                            Commercial invoice and customs airway declarations are automatically generated upon booking confirmation.
                           </p>
                         </div>
                       </div>
@@ -1123,31 +1764,33 @@ function BookContent() {
                   </SectionCard>
 
                   <div className="flex justify-between items-center">
-                    <button type="button" onClick={() => setStep(2)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors cursor-pointer">
+                    <button type="button" onClick={() => setStep(2)} className="flex items-center gap-1.5 text-sm font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer">
                       <ArrowLeft size={16} strokeWidth={2.5} /> Back to Sender
                     </button>
-                    <button type="submit" className="inline-flex items-center gap-2 bg-[#171A17] hover:bg-[#2C6E35] text-white px-8 py-3.5 rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-xl cursor-pointer">
-                      Proceed to Review & Pay <ChevronRight size={18} strokeWidth={3} />
+                    <button type="submit" className="btn-primary shadow-lg hover:shadow-xl cursor-pointer">
+                      Proceed to Review & KYC <ChevronRight size={18} strokeWidth={3} />
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* ── STEP 4: REVIEW & PAYMENT ───────────────────────────────────── */}
+              {/* ── STEP 4: REVIEW, KYC GATE & PAYMENT ────────────────────────── */}
               {step === 4 && (
                 <div key="step4">
-                  <SectionCard title="4. Order Review & Payment Checkout" subtitle="Confirm your booking details, apply wallet credits, and choose your payment method." icon={CreditCard}>
+                  <SectionCard title="4. Order Review, KYC Compliance & Payment" subtitle="Verify customs KYC compliance, review shipping summary, and finalize booking." icon={CreditCard}>
                     <div className="space-y-6">
 
                       {/* Route Review Pill */}
                       <div className="bg-[#F9FBF9] border border-gray-200 rounded-2xl p-5 space-y-3">
-                        <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                          <div>
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gray-100 pb-3">
+                          <div className="min-w-0">
                             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Shipment Lane</span>
-                            <span className="text-sm font-extrabold text-gray-900">India ➔ {destinationCountry} ({receiver.postal_code || destinationPostal})</span>
+                            <span className="text-sm font-extrabold text-ink break-words">
+                              {sender.city}, India ➔ {receiver.city}, {destinationCountry} ({receiver.postal_code || destinationPostal})
+                            </span>
                           </div>
-                          <div className="text-right">
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Carrier</span>
+                          <div className="shrink-0 text-right">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">Carrier Tier</span>
                             <span className="text-sm font-extrabold text-emerald-700">{selectedCourier}</span>
                           </div>
                         </div>
@@ -1158,7 +1801,7 @@ function BookContent() {
                             <span className="font-bold text-gray-800">{category}</span>
                           </div>
                           <div>
-                            <span className="text-gray-400 font-medium block">Weight</span>
+                            <span className="text-gray-400 font-medium block">Billed Weight</span>
                             <span className="font-bold text-gray-800">{chargeableWeight} KG</span>
                           </div>
                           <div>
@@ -1172,24 +1815,141 @@ function BookContent() {
                         </div>
                       </div>
 
+                      {/* ── MANDATORY KYC COMPLIANCE GATE ─────────────────────── */}
+                      <div className={`p-6 rounded-3xl border-2 transition-all ${
+                        isKycVerified 
+                          ? 'bg-emerald-50/60 border-emerald-300' 
+                          : 'bg-[var(--brand-light)]/60 border-[var(--brand-tint-border)] ring-2 ring-[var(--brand-tint-border)]/20'
+                      }`}>
+                        <div className="flex items-start justify-between gap-4 mb-4">
+                          <div className="flex items-start gap-3">
+                            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                              isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white'
+                            }`}>
+                              {isKycVerified ? <ShieldCheck size={22} /> : <AlertTriangle size={22} />}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h3 className="text-base font-black text-ink">
+                                  {isKycVerified ? 'Customs KYC Compliance: Verified' : 'Mandatory Customs KYC Verification Required'}
+                                </h3>
+                                <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                                  isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white animate-pulse'
+                                }`}>
+                                  {isKycVerified ? 'APPROVED' : 'ACTION REQUIRED'}
+                                </span>
+                              </div>
+                              <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+                                {isKycVerified 
+                                  ? 'Your government identity KYC documentation is approved for international courier customs clearance.' 
+                                  : 'As per DGFT & Indian Customs regulations, customer identity verification is mandatory before booking export shipments.'
+                                }
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={fetchKyc}
+                            disabled={loadingKyc}
+                            className="text-xs font-bold text-gray-600 hover:text-brand flex h-10 w-10 items-center justify-center shrink-0 rounded-lg border border-gray-200 bg-white"
+                            title="Refresh KYC Status"
+                            aria-label="Refresh KYC status"
+                          >
+                            <RefreshCw size={13} className={loadingKyc ? 'animate-spin' : ''} />
+                          </button>
+                        </div>
+
+                        {/* If NOT Verified: Show Quick Inline Document Uploader */}
+                        {!isKycVerified && (
+                          <div className="mt-4 pt-4 border-t border-[var(--brand-tint-border)]/80">
+                            <form onSubmit={handleInlineKycUpload} className="space-y-4 bg-white p-5 rounded-2xl border border-[var(--brand-tint-border)] shadow-sm">
+                              <p className="text-xs font-black text-ink uppercase tracking-wide">
+                                Upload KYC Document (Instant Compliance Submission)
+                              </p>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                                    Document Type *
+                                  </label>
+                                  <select
+                                    value={kycDocType}
+                                    onChange={e => setKycDocType(e.target.value)}
+                                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-xs font-bold bg-[#F9FBF9] focus:border-brand focus:outline-none"
+                                  >
+                                    {KYC_DOC_TYPES.map(d => (
+                                      <option key={d.id} value={d.id}>{d.label}</option>
+                                    ))}
+                                  </select>
+                                </div>
+
+                                <div>
+                                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                                    Select File (PDF, JPG, PNG max 10MB) *
+                                  </label>
+                                  <input
+                                    type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    onChange={e => setKycFile(e.target.files?.[0] || null)}
+                                    className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-xs font-bold file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-brand-light file:text-brand"
+                                    required
+                                  />
+                                </div>
+                              </div>
+
+                              {kycMessage && (
+                                <div className={`p-3 rounded-xl text-xs font-bold flex items-center gap-2 ${
+                                  kycMessage.type === 'success' ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-900 border border-red-200'
+                                }`}>
+                                  {kycMessage.type === 'success' ? <Check size={14} className="text-emerald-600" /> : <AlertCircle size={14} className="text-red-600" />}
+                                  <span>{kycMessage.text}</span>
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1">
+                                <span className="min-w-0 text-[11px] text-gray-500 font-medium">
+                                  Need help? <Link href="/kyc" target="_blank" className="font-bold underline text-brand">Visit KYC Dashboard</Link>
+                                </span>
+                                <button
+                                  type="submit"
+                                  disabled={kycUploading || !kycFile}
+                                  className="btn-primary py-2 px-5 text-xs disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                                >
+                                  {kycUploading ? (
+                                    <>
+                                      <Loader2 size={13} className="animate-spin" /> Uploading…
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Upload size={13} /> Submit KYC Document
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </form>
+                          </div>
+                        )}
+                      </div>
+
                       {/* Customer Wallet Deduction Toggle */}
                       {walletBalance > 0 && (
-                        <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
+                        <div className="bg-gradient-to-r from-emerald-50 to-[var(--brand-dark)] border-2 border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-[#2C6E35] text-white flex items-center justify-center">
+                            <div className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center">
                               <Wallet size={20} />
                             </div>
                             <div>
-                              <p className="text-xs font-black text-gray-900">UniEx Customer Wallet</p>
+                              <p className="text-xs font-black text-ink">UniEx Customer Wallet</p>
                               <p className="text-[11px] text-gray-600 font-semibold">Available Balance: ₹{walletBalance.toLocaleString('en-IN')}</p>
                             </div>
                           </div>
-                          <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-[#2C6E35]">
+                          <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-brand">
                             <input
                               type="checkbox"
                               checked={useWallet}
                               onChange={e => setUseWallet(e.target.checked)}
-                              className="w-5 h-5 rounded text-[#2C6E35] focus:ring-[#2C6E35] border-gray-300"
+                              className="w-5 h-5 rounded text-brand focus:ring-brand border-gray-300"
                             />
                             <span>Use Wallet Credits</span>
                           </label>
@@ -1210,19 +1970,19 @@ function BookContent() {
                               onClick={() => setPaymentMethod(m.id)}
                               className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                                 paymentMethod === m.id
-                                  ? 'border-[#2C6E35] bg-[#EAF5EB] shadow-sm'
+                                  ? 'border-brand bg-brand-light shadow-sm'
                                   : 'border-gray-200 bg-white hover:border-gray-300'
                               }`}
                             >
                               <div className="flex items-center gap-2 mb-1">
                                 <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                                  paymentMethod === m.id ? 'border-[#2C6E35] bg-[#2C6E35]' : 'border-gray-300'
+                                  paymentMethod === m.id ? 'border-brand bg-brand' : 'border-gray-300'
                                 }`}>
                                   {paymentMethod === m.id && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
                                 </div>
-                                <span className="text-xs font-black text-gray-900">{m.label}</span>
+                                <span className="text-xs font-black text-ink">{m.label}</span>
                               </div>
-                              <p className="text-[10px] text-gray-500 font-medium leading-tight">{m.desc}</p>
+                              <p className="text-[10px] text-ink-soft font-medium leading-tight">{m.desc}</p>
                             </div>
                           ))}
                         </div>
@@ -1235,37 +1995,53 @@ function BookContent() {
                             value={upiId}
                             onChange={e => setUpiId(e.target.value)}
                             placeholder="yourname@upi or mobile@okhdfcbank"
-                            className={INPUT}
+                            className={INPUT_VALID}
                           />
                         </div>
                       )}
 
                       {/* Final Confirm Button */}
-                      <button
-                        onClick={handlePayAndBook}
-                        disabled={submitting}
-                        className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white py-4 rounded-2xl font-black text-base flex items-center justify-center gap-2.5 transition-all shadow-xl hover:shadow-2xl mt-4 cursor-pointer"
-                      >
-                        {submitting ? (
-                          <>
-                            <Loader2 size={20} className="animate-spin" />
-                            <span>Generating AWB & Booking Shipment…</span>
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 size={20} />
-                            <span>
-                              Confirm Booking & Pay ₹{Math.max(0, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) - (useWallet ? Math.min(walletBalance, totalPrice) : 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                            </span>
-                          </>
+                      <div>
+                        <button
+                          onClick={handlePayAndBook}
+                          disabled={submitting || !isKycVerified}
+                          className={`w-full py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all shadow-xl ${
+                            !isKycVerified 
+                              ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none' 
+                              : 'btn-primary hover:shadow-2xl cursor-pointer'
+                          }`}
+                        >
+                          {submitting ? (
+                            <>
+                              <Loader2 size={20} className="animate-spin" />
+                              <span>Generating AWB & Booking Shipment…</span>
+                            </>
+                          ) : !isKycVerified ? (
+                            <>
+                              <ShieldCheck size={20} />
+                              <span>KYC Verification Required Before Booking</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 size={20} />
+                              <span>
+                                Confirm Booking & Pay ₹{Math.max(0, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) - (useWallet ? Math.min(walletBalance, totalPrice) : 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                              </span>
+                            </>
+                          )}
+                        </button>
+                        {!isKycVerified && (
+                          <p className="text-center text-xs text-[var(--brand-dark)] font-bold mt-2">
+                            ⚠️ Please submit and verify your KYC document above to enable shipment checkout.
+                          </p>
                         )}
-                      </button>
+                      </div>
 
                     </div>
                   </SectionCard>
 
                   <div className="flex justify-between items-center">
-                    <button type="button" onClick={() => setStep(3)} className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#171A17] transition-colors cursor-pointer">
+                    <button type="button" onClick={() => setStep(3)} className="flex items-center gap-1.5 text-sm font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer">
                       <ArrowLeft size={16} strokeWidth={2.5} /> Back to Receiver
                     </button>
                   </div>
@@ -1306,7 +2082,7 @@ export default function BookPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-white">
-        <Loader2 size={32} className="animate-spin text-[#2C6E35]" />
+        <Loader2 size={32} className="animate-spin text-brand" />
       </div>
     }>
       <BookContent />

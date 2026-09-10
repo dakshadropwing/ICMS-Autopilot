@@ -15,7 +15,7 @@ from reportlab.lib.pagesizes import A4, A6
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm, cm
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable, Image as RLImage
 )
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 
@@ -68,104 +68,394 @@ def _value_para(text: str, bold: bool = False, size: int = 9) -> Paragraph:
 # AWB Label
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Aerobill Consignment Note (A4 Portrait — Matching Exact Client Format)
+# ---------------------------------------------------------------------------
+
 def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
-    """Return raw PDF bytes for an AWB label (A6 landscape)."""
+    """Return raw PDF bytes for an authoritative UniEx Aerobill (A4 portrait).
+    
+    Faithfully reproduces the official client layout with header branding,
+    branch contacts, AWB barcode, Shipper/Consignee dual columns, service & payment
+    checkboxes, weight & dimension metrics, financial summary, 12-row invoice table,
+    and statutory shipper agreement.
+    """
+    import os
+    from reportlab.graphics.barcode import code128
+
     buf = io.BytesIO()
+    PAGE_W, PAGE_H = A4
+    MARGIN = 15.0  # 15 pt margin
+    USABLE_W = PAGE_W - (2 * MARGIN)  # 565.27 pt
+
     doc = SimpleDocTemplate(
         buf,
-        pagesize=(148 * mm, 105 * mm),  # A6 landscape
-        rightMargin=8 * mm,
-        leftMargin=8 * mm,
-        topMargin=6 * mm,
-        bottomMargin=6 * mm,
+        pagesize=A4,
+        leftMargin=MARGIN,
+        rightMargin=MARGIN,
+        topMargin=MARGIN,
+        bottomMargin=MARGIN,
     )
+
+    # Styles
+    s_black_hdr = ParagraphStyle("AB_BH", fontName="Helvetica-Bold", fontSize=8, textColor=colors.white, alignment=1, leading=10)
+    s_black_hdr_sm = ParagraphStyle("AB_BHS", fontName="Helvetica-Bold", fontSize=7, textColor=colors.white, alignment=1, leading=9)
+    s_val = ParagraphStyle("AB_VAL", fontName="Helvetica", fontSize=7.5, textColor=colors.black, leading=9.5)
+    s_val_b = ParagraphStyle("AB_VALB", fontName="Helvetica-Bold", fontSize=8, textColor=colors.black, leading=10)
+    s_small = ParagraphStyle("AB_SM", fontName="Helvetica", fontSize=6, textColor=colors.black, leading=7.5)
+    s_terms = ParagraphStyle("AB_TRM", fontName="Helvetica", fontSize=6, textColor=colors.black, leading=7.5)
+    s_track = ParagraphStyle("AB_TRK", fontName="Helvetica-Bold", fontSize=10, textColor=colors.black, alignment=1, leading=12)
 
     story = []
 
-    # Get branding values
-    company_name = branding.white_label_portal_name if branding and branding.white_label_portal_name else "UniEx Express"
-    primary_color_hex = branding.primary_color if branding and branding.primary_color else "#1a56db"
+    # 1. Header: Logo | Branch Office | AWB No.
+    # Locate uniex logo
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    logo_path = os.path.join(repo_root, "..", "apps", "unified-portal", "public", "images", "uniex-courier-logo.png")
+    if not os.path.exists(logo_path):
+        logo_path = os.path.join(repo_root, "apps", "unified-portal", "public", "images", "uniex-courier-logo.png")
     
+    if os.path.exists(logo_path):
+        logo_img = RLImage(logo_path, width=175, height=52)
+    else:
+        company_name = getattr(branding, "white_label_portal_name", None) or "Uniex Courier"
+        logo_img = Paragraph(f"<b>{company_name}</b><br/><font size=6>USA UK AUSTRALIA CANADA EUROPE<br/>Shop & Ship for U WORLDWIDE</font>", s_val_b)
+
+    branch_phone = getattr(branding, "support_phone", None) or "9380839266 / 9600879666"
+    branch_text = Paragraph(
+        "<b>BRANCH OFFICE / AGENT / BOOKING OFFICE</b><br/><br/>"
+        f"<b>Mob.: {branch_phone}</b>",
+        ParagraphStyle("AB_BR", fontName="Helvetica", fontSize=7.5, leading=10, alignment=0)
+    )
+
+    awb_display = shipment.awb_number or shipment.booking_number or "UNX-PENDING"
     try:
-        primary_color = colors.HexColor(primary_color_hex)
-    except:
-        primary_color = BRAND_BLUE
+        clean_code = "".join(c for c in awb_display if c.isalnum())
+        bc = code128.Code128(clean_code, barWidth=1.05, barHeight=22)
+    except Exception:
+        bc = Spacer(1, 15)
 
-    # --- Header bar ---
-    header_data = [
-        [
-            _header_para(company_name, 14, primary_color, bold=True),
-            _header_para("INTERNATIONAL COURIER", 8, MID_GREY),
-            _header_para(
-                f"AWB: {shipment.awb_number or shipment.booking_number}",
-                12, BRAND_DARK, bold=True
-            ),
-        ]
+    awb_cell = [
+        Paragraph(f"<b>AWB NO. &nbsp; <font size=9.5>{awb_display}</font></b>", ParagraphStyle("AB_AWBH", fontName="Helvetica-Bold", fontSize=8.5, leading=11)),
+        Spacer(1, 2),
+        bc
     ]
-    header_table = Table(header_data, colWidths=[50 * mm, 50 * mm, 42 * mm])
-    header_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), primary_color),
-        ("TEXTCOLOR", (0, 0), (1, 0), colors.white),
-        ("TEXTCOLOR", (2, 0), (2, 0), colors.white),
+
+    hdr_table = Table([[logo_img, branch_text, awb_cell]], colWidths=[185, 185, 195.27])
+    hdr_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("LINEBEFORE", (1, 0), (1, -1), 1, colors.black),
+        ("LINEBEFORE", (2, 0), (2, -1), 1, colors.black),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("LEFTPADDING", (0, 0), (-1, -1), 5),
-    ]))
-    story.append(header_table)
-    story.append(Spacer(1, 4 * mm))
-
-    # --- Booking number large ---
-    story.append(_header_para(f"Booking #: {shipment.booking_number}", 11, BRAND_DARK, bold=True))
-    story.append(Spacer(1, 2 * mm))
-
-    # --- Sender / Receiver ---
-    addr_data = [
-        [
-            [_label_para("FROM"), _value_para(shipment.sender_name, bold=True),
-             _value_para(shipment.sender_address or ""),
-             _value_para(f"{shipment.sender_city or ''}, {shipment.sender_state or ''} {shipment.sender_pincode or ''}"),
-             _value_para("INDIA")],
-            [_label_para("TO"), _value_para(shipment.receiver_name, bold=True),
-             _value_para(shipment.receiver_address or ""),
-             _value_para(f"{shipment.receiver_city or ''}"),
-             _value_para(shipment.receiver_country.upper(), bold=True, size=10)],
-        ]
-    ]
-    addr_table = Table(addr_data, colWidths=[71 * mm, 71 * mm])
-    addr_table.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LINEAFTER", (0, 0), (0, -1), 0.5, colors.lightgrey),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.append(addr_table)
-    story.append(Spacer(1, 3 * mm))
-
-    # --- Weight + Courier row ---
-    info_data = [[
-        [_label_para("Courier"), _value_para(shipment.courier_name or "TBD")],
-        [_label_para("Service"), _value_para(shipment.service_name or "")],
-        [_label_para("Weight"), _value_para(f"{shipment.chargeable_weight or shipment.actual_weight} kg")],
-        [_label_para("Pickup"), _value_para(shipment.pickup_date or "TBD")],
-    ]]
-    info_table = Table(info_data, colWidths=[35 * mm, 45 * mm, 30 * mm, 32 * mm])
-    info_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), LIGHT_GREY),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("TOPPADDING", (0, 0), (-1, -1), 3),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
         ("LEFTPADDING", (0, 0), (-1, -1), 4),
-        ("ROUNDEDCORNERS", [2]),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
     ]))
-    story.append(info_table)
+    story.append(hdr_table)
+
+    # 2. Shipper | Consignee | Routing / Service / Payment
+    shipper_content = [
+        Paragraph(f"<b>Name :</b> {shipment.sender_name or '—'}", s_val),
+        Spacer(1, 3),
+        Paragraph(f"<b>Add :</b> {shipment.sender_address or ''}, {shipment.sender_city or ''}, {shipment.sender_state or ''}", s_val),
+        Spacer(1, 3),
+        Paragraph(f"<b>Pincode :</b> {shipment.sender_pincode or '—'}", s_val),
+        Spacer(1, 3),
+        Paragraph(f"<b>Mobile :</b> {shipment.sender_phone or '—'}", s_val),
+    ]
+
+    consignee_content = [
+        Paragraph(f"<b>Name :</b> {shipment.receiver_name or '—'}", s_val),
+        Spacer(1, 3),
+        Paragraph(f"<b>Add :</b> {shipment.receiver_address or ''}, {shipment.receiver_city or ''}, {shipment.receiver_state or ''}", s_val),
+        Spacer(1, 3),
+        Paragraph(f"<b>Pincode :</b> {shipment.receiver_pincode or '—'}", s_val),
+        Spacer(1, 3),
+        Paragraph(f"<b>Mobile :</b> {shipment.receiver_phone or '—'}", s_val),
+    ]
+
+    svc_raw = (shipment.service_name or "").lower()
+    is_express = ("express" in svc_raw or not svc_raw)
+    is_economic = ("economic" in svc_raw or "economy" in svc_raw or "standard" in svc_raw)
+    is_freight = ("freight" in svc_raw or "cargo" in svc_raw)
+    if not (is_economic or is_freight):
+        is_express = True
+
+    svc_box = (
+        f"Express &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [{'<b>X</b>' if is_express else '&nbsp;'}]<br/>"
+        f"Economic &nbsp;&nbsp;&nbsp; [{'<b>X</b>' if is_economic else '&nbsp;'}]<br/>"
+        f"Freight &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [{'<b>X</b>' if is_freight else '&nbsp;'}]"
+    )
+
+    pm_raw = (shipment.payment_mode or "").lower()
+    is_cash = ("cash" in pm_raw)
+    is_bank = ("bank" in pm_raw or "transfer" in pm_raw)
+    is_online = not (is_cash or is_bank)
+
+    pay_box = (
+        f"Cash &nbsp;&nbsp;&nbsp; [{'<b>X</b>' if is_cash else '&nbsp;'}]<br/>"
+        f"Bank &nbsp;&nbsp;&nbsp; [{'<b>X</b>' if is_bank else '&nbsp;'}]<br/>"
+        f"Online &nbsp; [{'<b>X</b>' if is_online else '&nbsp;'}]"
+    )
+
+    origin_str = (shipment.sender_city or "CHENNAI").upper() + ", INDIA"
+    dest_str = (shipment.receiver_country or "INTERNATIONAL").upper()
+
+    right_col_content = [
+        Table([[Paragraph("ORIGIN", s_black_hdr_sm)]], colWidths=[133.27], style=[("BACKGROUND", (0, 0), (-1, -1), colors.black), ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]),
+        Table([[Paragraph(f"<b>{origin_str}</b>", ParagraphStyle("AB_ORGV", fontName="Helvetica-Bold", fontSize=7, alignment=1, leading=9))]], colWidths=[133.27], style=[("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]),
+        Table([[Paragraph("DESTINATION", s_black_hdr_sm)]], colWidths=[133.27], style=[("BACKGROUND", (0, 0), (-1, -1), colors.black), ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]),
+        Table([[Paragraph(f"<b>{dest_str}</b>", ParagraphStyle("AB_DSTV", fontName="Helvetica-Bold", fontSize=7, alignment=1, leading=9))]], colWidths=[133.27], style=[("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]),
+        Table([[Paragraph("SERVICE", s_black_hdr_sm)]], colWidths=[133.27], style=[("BACKGROUND", (0, 0), (-1, -1), colors.black), ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]),
+        Table([[Paragraph(svc_box, ParagraphStyle("AB_SVCV", fontName="Helvetica", fontSize=6.5, leading=8.5))]], colWidths=[133.27], style=[("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("LEFTPADDING", (0, 0), (-1, -1), 6)]),
+        Table([[Paragraph("PAYMENT", s_black_hdr_sm)]], colWidths=[133.27], style=[("BACKGROUND", (0, 0), (-1, -1), colors.black), ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]),
+        Table([[Paragraph(pay_box, ParagraphStyle("AB_PAYV", fontName="Helvetica", fontSize=6.5, leading=8.5))]], colWidths=[133.27], style=[("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("LEFTPADDING", (0, 0), (-1, -1), 6)]),
+        Table([[Paragraph("<b>KYC :</b> Verified", ParagraphStyle("AB_KYCL", fontName="Helvetica-Bold", fontSize=7, leading=8.5))]], colWidths=[133.27], style=[("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5), ("LEFTPADDING", (0, 0), (-1, -1), 4)]),
+    ]
+
+    party_data = [
+        [Paragraph("SHIPPER", s_black_hdr), Paragraph("CONSIGNEE", s_black_hdr), right_col_content],
+        [shipper_content, consignee_content, ""],
+    ]
+
+    party_table = Table(party_data, colWidths=[215, 215, 135.27])
+    party_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("BACKGROUND", (0, 0), (1, 0), colors.black),
+        ("LINEAFTER", (0, 0), (0, -1), 1, colors.black),
+        ("LINEAFTER", (1, 0), (1, -1), 1, colors.black),
+        ("LINEBELOW", (0, 0), (1, 0), 1, colors.black),
+        ("SPAN", (2, 0), (2, 1)),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 1), (1, 1), 3),
+        ("BOTTOMPADDING", (0, 1), (1, 1), 3),
+        ("LEFTPADDING", (0, 1), (1, 1), 4),
+        ("RIGHTPADDING", (0, 1), (1, 1), 4),
+    ]))
+    story.append(party_table)
+
+    # 3. Operational & Financial Table
+    base_f = float(shipment.base_price or 0.0)
+    fuel_f = float(shipment.fuel_surcharge or 0.0)
+    courier_charges = base_f + fuel_f
+
+    remote_f = float(getattr(shipment, "remote_area_surcharge", 0.0) or 0.0)
+    med_f = float(getattr(shipment, "medicine_surcharge", 0.0) or 0.0)
+    elec_f = float(getattr(shipment, "electronics_surcharge", 0.0) or 0.0)
+    disc_f = float(getattr(shipment, "discount_amount", 0.0) or 0.0)
+    other_charge = max(0.0, (remote_f + med_f + elec_f) - disc_f)
+    gst_val = float(shipment.gst or 0.0)
+    total_val = float(shipment.total_price or (courier_charges + other_charge + gst_val))
+
+    fin_data = [
+        [Paragraph("<b>COURIER<br/>CHARGES</b>", s_small), Paragraph(f"Rs. {courier_charges:,.2f}", s_val_b)],
+        [Paragraph("<b>OTHER<br/>CHARGE</b>", s_small), Paragraph(f"Rs. {other_charge:,.2f}", s_val_b)],
+        [Paragraph("<b>GST</b>", s_small), Paragraph(f"Rs. {gst_val:,.2f}", s_val_b)],
+        [Paragraph("<b>TOTAL</b>", ParagraphStyle("AB_TTH", fontName="Helvetica-Bold", fontSize=8, leading=10)), Paragraph(f"Rs. {total_val:,.2f}", ParagraphStyle("AB_TTV", fontName="Helvetica-Bold", fontSize=8, leading=10))],
+        [Paragraph("<font size=4.5>Charge do not include taxes & duties which may paid at destination</font>", s_small), ""],
+    ]
+    fin_table = Table(fin_data, colWidths=[55, 80.27])
+    fin_table.setStyle(TableStyle([
+        ("GRID", (0, 0), (1, 3), 0.75, colors.black),
+        ("SPAN", (0, 4), (1, 4)),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (1, 0), (1, 3), "RIGHT"),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+    ]))
+
+    pickup_date_str = shipment.pickup_date or datetime.datetime.utcnow().strftime("%Y-%m-%d")
+    pickup_time_str = shipment.pickup_slot or "11:00 AM"
+
+    act_wt = float(shipment.actual_weight or 1.0)
+    chg_wt = float(shipment.chargeable_weight or shipment.actual_weight or 1.0)
+    vol_wt = float(shipment.volumetric_weight or 0.0)
+
+    dim_str = ""
+    if shipment.length and shipment.width and shipment.height:
+        dim_str = f"{shipment.length:.0f} x {shipment.width:.0f} x {shipment.height:.0f} cm"
+        if vol_wt > 0:
+            dim_str += f" = {vol_wt:.1f} kg"
+
+    op_data = [
+        [
+            Paragraph("PICK-UP DATE", s_black_hdr_sm),
+            Paragraph("PICK-UP TIME", s_black_hdr_sm),
+            Paragraph("<b>KYC:</b><br/>In (C) : &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Out (C) :<br/>In (O) : &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Out (O) :", s_small),
+            "",
+        ],
+        [
+            Paragraph(pickup_date_str, ParagraphStyle("AB_PUD", fontName="Helvetica-Bold", fontSize=8, alignment=1)),
+            Paragraph(pickup_time_str, ParagraphStyle("AB_PUT", fontName="Helvetica-Bold", fontSize=8, alignment=1)),
+            "",
+            "",
+        ],
+        [
+            Paragraph("PCS", s_black_hdr_sm),
+            Paragraph("ACTUAL WEIGHT", s_black_hdr_sm),
+            Paragraph("CHARGEABLE WT.", s_black_hdr_sm),
+            Paragraph("Track on www.uniex.in", s_track),
+        ],
+        [
+            Paragraph("1", ParagraphStyle("AB_PCSV", fontName="Helvetica-Bold", fontSize=8.5, alignment=1)),
+            Paragraph(f"{act_wt:.2f} kg", ParagraphStyle("AB_AWTV", fontName="Helvetica-Bold", fontSize=8.5, alignment=1)),
+            Paragraph(f"{chg_wt:.2f} kg", ParagraphStyle("AB_CWTV", fontName="Helvetica-Bold", fontSize=8.5, alignment=1)),
+            "",
+        ],
+        [
+            Paragraph(f"<b>VOLUMETRIC WEIGHT</b><br/><font size=6>CMS/INCH : L X B X H</font><br/>{dim_str or '—'}", s_small),
+            "",
+            Paragraph("CONSIGNEE'S SIGN. WITH SEAL<br/><br/><br/>", ParagraphStyle("AB_CSS", fontName="Helvetica", fontSize=6.5, alignment=1, leading=8)),
+            Paragraph("AUTHORISED SIGN<br/><br/><br/>", ParagraphStyle("AB_ASS", fontName="Helvetica", fontSize=6.5, alignment=1, leading=8)),
+        ],
+    ]
+
+    op_table = Table(op_data, colWidths=[65, 75, 140, 150])
+    op_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (1, 0), colors.black),
+        ("SPAN", (2, 0), (3, 1)),
+        ("LINEAFTER", (0, 0), (0, 1), 0.75, colors.black),
+        ("LINEAFTER", (1, 0), (1, 1), 0.75, colors.black),
+        ("LINEBELOW", (0, 0), (1, 0), 0.75, colors.black),
+        ("LINEBELOW", (0, 1), (3, 1), 0.75, colors.black),
+        ("BACKGROUND", (0, 2), (2, 2), colors.black),
+        ("SPAN", (3, 2), (3, 3)),
+        ("LINEAFTER", (0, 2), (0, 3), 0.75, colors.black),
+        ("LINEAFTER", (1, 2), (1, 3), 0.75, colors.black),
+        ("LINEAFTER", (2, 2), (2, 3), 0.75, colors.black),
+        ("LINEBELOW", (0, 2), (2, 2), 0.75, colors.black),
+        ("LINEBELOW", (0, 3), (3, 3), 0.75, colors.black),
+        ("SPAN", (0, 4), (1, 4)),
+        ("LINEAFTER", (1, 4), (1, 4), 0.75, colors.black),
+        ("LINEAFTER", (2, 4), (2, 4), 0.75, colors.black),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("VALIGN", (0, 4), (-1, 4), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+    ]))
+
+    combined_mid = Table([[op_table, fin_table]], colWidths=[430, 135.27])
+    combined_mid.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("LINEAFTER", (0, 0), (0, -1), 1, colors.black),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    story.append(combined_mid)
+
+    # 4. INVOICE Table (12 rows)
+    inv_banner = Table([[Paragraph("INVOICE", s_black_hdr)]], colWidths=[USABLE_W])
+    inv_banner.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.black),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+    ]))
+    story.append(inv_banner)
+
+    inv_rows = [
+        [
+            Paragraph("<b>SL NO.</b>", s_black_hdr_sm),
+            Paragraph("<b>DESCRIPTION OF GOODS</b>", s_black_hdr_sm),
+            Paragraph("<b>QTY PKT</b>", s_black_hdr_sm),
+            Paragraph("<b>Amount Rs.</b>", s_black_hdr_sm),
+            Paragraph("<b>Ps.</b>", s_black_hdr_sm),
+        ]
+    ]
+
+    goods_desc = shipment.item_description or shipment.description or shipment.category or "Commercial Goods / Parcels"
+    declared_val = float(shipment.declared_value or total_val)
+    rs_part = f"{int(declared_val):,}"
+    ps_part = f"{int(round((declared_val - int(declared_val)) * 100)):02d}"
+
+    inv_rows.append([
+        Paragraph("1.", ParagraphStyle("AB_SL1", fontName="Helvetica", fontSize=7, alignment=1)),
+        Paragraph(goods_desc, s_val),
+        Paragraph("1 PKT", ParagraphStyle("AB_Q1", fontName="Helvetica", fontSize=7, alignment=1)),
+        Paragraph(rs_part, ParagraphStyle("AB_R1", fontName="Helvetica", fontSize=7, alignment=2)),
+        Paragraph(ps_part, ParagraphStyle("AB_P1", fontName="Helvetica", fontSize=7, alignment=1)),
+    ])
+
+    for i in range(2, 13):
+        inv_rows.append([
+            Paragraph(f"{i}.", ParagraphStyle(f"AB_SL{i}", fontName="Helvetica", fontSize=7, alignment=1)),
+            Paragraph("", s_val),
+            Paragraph("", s_val),
+            Paragraph("", s_val),
+            Paragraph("", s_val),
+        ])
+
+    inv_rows.append([
+        "",
+        Paragraph("<b>Declaration :</b> I/We declare that this invoice shows the actual price, of the goods described and that all particulars are, true and correct.", s_small),
+        Paragraph("<b>TOTAL VALUE</b>", ParagraphStyle("AB_TVL", fontName="Helvetica-Bold", fontSize=7.5, alignment=1)),
+        Paragraph(rs_part, ParagraphStyle("AB_TVR", fontName="Helvetica-Bold", fontSize=7.5, alignment=2)),
+        Paragraph(ps_part, ParagraphStyle("AB_TVP", fontName="Helvetica-Bold", fontSize=7.5, alignment=1)),
+    ])
+
+    inv_table = Table(inv_rows, colWidths=[30, 350, 65, 80.27, 40])
+    inv_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.black),
+        ("GRID", (0, 0), (-1, -2), 0.5, colors.black),
+        ("LINEBELOW", (0, -1), (-1, -1), 1, colors.black),
+        ("LINEBEFORE", (1, -1), (1, -1), 0.5, colors.black),
+        ("LINEBEFORE", (2, -1), (2, -1), 0.5, colors.black),
+        ("LINEBEFORE", (3, -1), (3, -1), 0.5, colors.black),
+        ("LINEBEFORE", (4, -1), (4, -1), 0.5, colors.black),
+        ("SPAN", (0, -1), (1, -1)),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 3.2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3.2),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(inv_table)
+
+    # 5. Footer: Shipper Agreement | Signature
+    agreement_text = (
+        "<b>SHIPPER AGREEMENT</b><br/>"
+        "I/We agree that the Conditions of Carriage apply to this shipment. Maximum compensation is limited to Rs. 5,000 or as per vendor's discretion final. "
+        "I confirm that shipment contains no Cash, Jewellery, or Banned items. I/We consent to inspection by authorities and agree to pay Duties/Taxes/Return or any charges if the receiver refuses to pay. "
+        "Original documents and this agreement may be retained until delivery. All disputes subject to Chennai Jurisdiction."
+    )
+
+    footer_data = [
+        [
+            Paragraph(agreement_text, s_terms),
+            Paragraph("<b>SHIPPER / SENDER SIGNATURE & DATE</b><br/><br/><br/><br/><br/>", ParagraphStyle("AB_SSIG", fontName="Helvetica", fontSize=6.5, alignment=1, leading=8)),
+        ]
+    ]
+    footer_table = Table(footer_data, colWidths=[410, 155.27])
+    footer_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("LINEAFTER", (0, 0), (0, -1), 1, colors.black),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.append(footer_table)
 
     doc.build(story)
     return buf.getvalue()
 
 
 # ---------------------------------------------------------------------------
-# Commercial Invoice
+# Commercial Invoice (A4 Portrait — Authoritative Financial Breakdown)
 # ---------------------------------------------------------------------------
 
 def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
@@ -180,7 +470,6 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
         bottomMargin=15 * mm,
     )
 
-    styles = getSampleStyleSheet()
     story = []
 
     # Get branding values
@@ -189,7 +478,7 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     
     try:
         primary_color = colors.HexColor(primary_color_hex)
-    except:
+    except Exception:
         primary_color = BRAND_BLUE
 
     # --- Letterhead ---
@@ -207,9 +496,12 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
 
     # --- Invoice meta ---
     now = datetime.datetime.utcnow()
+    inv_num = getattr(shipment, "invoice_number", None) or f"INV-{shipment.booking_number}"
+    awb_display = getattr(shipment, "awb_number", None) or getattr(shipment, "carrier_awb", None) or "Pending"
     meta_data = [
-        [_label_para("Invoice Number"), _value_para(shipment.invoice_number or f"INV-{shipment.booking_number}")],
+        [_label_para("Invoice Number"), _value_para(inv_num)],
         [_label_para("Booking Number"), _value_para(shipment.booking_number)],
+        [_label_para("AWB Number"), _value_para(awb_display)],
         [_label_para("Invoice Date"), _value_para(now.strftime("%d %b %Y"))],
         [_label_para("Payment Status"), _value_para((shipment.payment_status or "pending").upper(), bold=True)],
     ]
@@ -222,6 +514,8 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(Spacer(1, 6 * mm))
 
     # --- Sender / Receiver ---
+    sender_email = getattr(shipment, "sender_email", None) or ""
+    receiver_country_str = (shipment.receiver_country or "INTERNATIONAL").upper()
     party_data = [[
         [
             _label_para("Shipper (Bill To)"),
@@ -230,14 +524,14 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
             _value_para(f"{shipment.sender_city or ''}, {shipment.sender_state or ''}"),
             _value_para(f"India — {shipment.sender_pincode or ''}"),
             _value_para(f"Phone: {shipment.sender_phone or ''}"),
-            _value_para(f"Email: {shipment.sender_email or ''}"),
+            _value_para(f"Email: {sender_email}"),
         ],
         [
             _label_para("Consignee"),
             _value_para(shipment.receiver_name, bold=True),
             _value_para(shipment.receiver_address or ""),
             _value_para(shipment.receiver_city or ""),
-            _value_para(shipment.receiver_country.upper(), bold=True),
+            _value_para(receiver_country_str, bold=True),
             _value_para(f"Phone: {shipment.receiver_phone or ''}"),
         ],
     ]]
@@ -258,14 +552,21 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(_header_para("Shipment Details", 11, BRAND_DARK, bold=True))
     story.append(Spacer(1, 3 * mm))
 
+    desc_str = getattr(shipment, "description", None) or getattr(shipment, "category", None) or "General Cargo"
+    act_wt = getattr(shipment, "actual_weight", 0.0) or 0.0
+    vol_wt = getattr(shipment, "volumetric_weight", 0.0) or 0.0
+    chg_wt = getattr(shipment, "chargeable_weight", None) or act_wt
+    courier_str = getattr(shipment, "courier_name", None) or "UniEx Express"
+    service_str = getattr(shipment, "service_name", None) or "Standard"
+
     detail_headers = ["Description", "Weight (kg)", "Vol. Weight", "Chargeable", "Courier", "Service"]
     detail_row = [
-        shipment.description or shipment.category or "General Cargo",
-        str(shipment.actual_weight),
-        str(shipment.volumetric_weight or "—"),
-        str(shipment.chargeable_weight or shipment.actual_weight),
-        shipment.courier_name or "—",
-        shipment.service_name or "—",
+        desc_str,
+        f"{act_wt:.2f}" if act_wt else "—",
+        f"{vol_wt:.2f}" if vol_wt else "—",
+        f"{chg_wt:.2f}" if chg_wt else "—",
+        courier_str,
+        service_str,
     ]
     detail_data = [detail_headers, detail_row]
     detail_table = Table(detail_data, colWidths=[45 * mm, 22 * mm, 22 * mm, 22 * mm, 30 * mm, 39 * mm])
@@ -283,34 +584,60 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(detail_table)
     story.append(Spacer(1, 6 * mm))
 
-    # --- Pricing breakdown ---
+    # --- Hardened Pricing Breakdown with all Surcharges, Discounts & Wallet ---
     story.append(_header_para("Pricing Breakdown", 11, BRAND_DARK, bold=True))
     story.append(Spacer(1, 3 * mm))
 
-    base = shipment.base_price or 0
-    fuel = shipment.fuel_surcharge or 0
-    gst = shipment.gst or 0
-    total = shipment.total_price or 0
+    base = float(getattr(shipment, "base_price", 0.0) or 0.0)
+    fuel = float(getattr(shipment, "fuel_surcharge", 0.0) or 0.0)
+    remote = float(getattr(shipment, "remote_area_surcharge", 0.0) or 0.0)
+    med = float(getattr(shipment, "medicine_surcharge", 0.0) or 0.0)
+    elec = float(getattr(shipment, "electronics_surcharge", 0.0) or 0.0)
+    disc = float(getattr(shipment, "discount_amount", 0.0) or 0.0)
+    wallet = float(getattr(shipment, "wallet_amount_used", 0.0) or 0.0)
+    gst = float(getattr(shipment, "gst", 0.0) or 0.0)
+    total = float(getattr(shipment, "total_price", 0.0) or (base + fuel + remote + med + elec + gst - disc - wallet))
 
     pricing_data = [
-        ["Base Freight", f"₹ {base:,.2f}"],
-        ["Fuel Surcharge", f"₹ {fuel:,.2f}"],
-        ["Subtotal", f"₹ {(base + fuel):,.2f}"],
-        ["GST (18%)", f"₹ {gst:,.2f}"],
-        ["Total (INR)", f"₹ {total:,.2f}"],
+        ["Base Freight", f"Rs. {base:,.2f}"],
+        ["Fuel Surcharge", f"Rs. {fuel:,.2f}"],
     ]
+    if remote > 0:
+        pricing_data.append(["Remote Area Surcharge", f"Rs. {remote:,.2f}"])
+    if med > 0:
+        pricing_data.append(["Medicine Regulatory Handling", f"Rs. {med:,.2f}"])
+    if elec > 0:
+        pricing_data.append(["Electronics / Battery Handling", f"Rs. {elec:,.2f}"])
+
+    subtotal_gross = base + fuel + remote + med + elec
+    pricing_data.append(["Gross Subtotal", f"Rs. {subtotal_gross:,.2f}"])
+
+    coupon_code = getattr(shipment, "coupon_code", None)
+    if disc > 0:
+        coupon_label = f"Promo Discount ({coupon_code})" if coupon_code else "Promo Discount"
+        pricing_data.append([coupon_label, f"- Rs. {disc:,.2f}"])
+
+    taxable = max(0.0, subtotal_gross - disc)
+    pricing_data.append(["Taxable Value", f"Rs. {taxable:,.2f}"])
+    pricing_data.append(["GST (18%)", f"Rs. {gst:,.2f}"])
+
+    if wallet > 0:
+        pricing_data.append(["Wallet Deduction", f"- Rs. {wallet:,.2f}"])
+
+    pricing_data.append(["Total Payable (INR)", f"Rs. {total:,.2f}"])
+
     pricing_table = Table(pricing_data, colWidths=[130 * mm, 50 * mm])
     pricing_table.setStyle(TableStyle([
         ("FONTSIZE", (0, 0), (-1, -1), 9),
         ("ALIGN", (1, 0), (1, -1), "RIGHT"),
         ("LINEABOVE", (0, -1), (-1, -1), 1.5, primary_color),
         ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-        ("FONTSIZE", (0, -1), (-1, -1), 11),
-        ("TOPPADDING", (0, 0), (-1, -1), 3),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ("FONTSIZE", (0, -1), (-1, -1), 10.5),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
     ]))
     story.append(pricing_table)
-    story.append(Spacer(1, 10 * mm))
+    story.append(Spacer(1, 8 * mm))
 
     # --- Footer ---
     story.append(HRFlowable(width="100%", thickness=0.5, color=MID_GREY))
@@ -329,3 +656,4 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
 
     doc.build(story)
     return buf.getvalue()
+

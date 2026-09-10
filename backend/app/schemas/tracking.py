@@ -55,8 +55,11 @@ class PublicNdr(BaseModel):
 
 
 class PublicTrackingOut(BaseModel):
+    id: Optional[int] = None
     booking_number: str
     status: str
+    customer_id: Optional[int] = None
+    is_owner: Optional[bool] = None
 
     # Coarse route only — city and country, never street address or GPS.
     origin_city: Optional[str] = None

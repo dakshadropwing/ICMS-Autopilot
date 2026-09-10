@@ -1,7 +1,42 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import { request } from './core';
+import { getSuperadminApiBaseUrl } from './core';
+/**
+ * Thin wrapper around core request() that always targets the
+ * superadmin-backend URL (NEXT_PUBLIC_SUPERADMIN_API_URL → NEXT_PUBLIC_API_URL → localhost:8100).
+ */
+async function request(path, options = {}) {
+    const baseUrl = getSuperadminApiBaseUrl();
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const headers = {
+        ...options.headers,
+    };
+    if (!(options.body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+    }
+    if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+    if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+            const err = await res.json();
+            if (typeof err.detail === 'string')
+                detail = err.detail;
+            else if (Array.isArray(err.detail))
+                detail = err.detail.map((e) => e.msg || JSON.stringify(e)).join(', ');
+            else if (err.message)
+                detail = err.message;
+        }
+        catch { }
+        throw new Error(detail);
+    }
+    if (res.status === 204)
+        return undefined;
+    return res.json();
+}
 export const superadminApi = {
     getDashboard: () => request('/api/superadmin/dashboard'),
     listTenants: (status) => request(`/api/superadmin/tenants${status ? `?status=${status}` : ''}`),
@@ -17,6 +52,9 @@ export const superadminApi = {
     updateTenantStatus: (id, status) => request(`/api/superadmin/tenants/${id}/status`, {
         method: 'POST',
         body: JSON.stringify({ status }),
+    }),
+    deleteTenant: (id) => request(`/api/superadmin/tenants/${id}`, {
+        method: 'DELETE',
     }),
     listFeatures: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/features`),
     updateFeature: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/features`, {
@@ -36,6 +74,7 @@ export const superadminApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    deletePlan: (id) => request(`/api/superadmin/plans/${id}`, { method: 'DELETE' }),
     listIntegrations: () => request('/api/superadmin/integrations'),
     updateIntegration: (providerCode, data) => request(`/api/superadmin/integrations/${providerCode}`, {
         method: 'PATCH',
@@ -56,8 +95,23 @@ export const superadminApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    updateMasterData: (id, data) => request(`/api/superadmin/master-data/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteMasterData: (id) => request(`/api/superadmin/master-data/${id}`, {
+        method: 'DELETE',
+    }),
+    deactivateMasterData: (id) => request(`/api/superadmin/master-data/${id}`, {
+        method: 'DELETE',
+    }),
     listAuditLogs: (tenantId) => request(`/api/superadmin/audit-logs${tenantId ? `?tenant_id=${tenantId}` : ''}`),
     getSystemHealth: () => request('/api/superadmin/system-health'),
+    getMaintenanceStatus: () => request('/api/superadmin/maintenance'),
+    toggleMaintenanceMode: (enabled, message) => request('/api/superadmin/maintenance/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ enabled, message }),
+    }),
     impersonateTenant: (tenantId) => request(`/api/superadmin/impersonate/${tenantId}`, {
         method: 'POST',
     }),
@@ -111,14 +165,9 @@ export const superadminApi = {
     listOperators: () => request('/api/superadmin/operators'),
     inviteOperator: (data) => request('/api/superadmin/operators/invite', { method: 'POST', body: JSON.stringify(data) }),
     updateOperator: (operatorId, data) => request(`/api/superadmin/operators/${operatorId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deleteOperator: (operatorId) => request(`/api/superadmin/operators/${operatorId}`, { method: 'DELETE' }),
     // ── Billing ───────────────────────────────────────────────────────────────
     getBillingSummary: () => request('/api/superadmin/billing/summary'),
-    // ── Master Data CRUD ──────────────────────────────────────────────────────
-    updateMasterData: (itemId, data) => request(`/api/superadmin/master-data/${itemId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-    }),
-    deactivateMasterData: (itemId) => request(`/api/superadmin/master-data/${itemId}`, { method: 'DELETE' }),
     // ── Tenant Integration Overrides ──────────────────────────────────────────
     listTenantIntegrations: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/integrations`),
     updateTenantIntegration: (tenantId, providerCode, data) => request(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`, { method: 'PATCH', body: JSON.stringify(data) }),
@@ -135,4 +184,50 @@ export const notificationsApi = {
         body: JSON.stringify(data),
     }),
 };
+export const rbacApi = {
+    listPermissions: () => request('/api/superadmin/rbac/permissions'),
+    listRoles: () => request('/api/superadmin/rbac/roles'),
+    createRole: (data) => request('/api/superadmin/rbac/roles', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateRole: (id, data) => request(`/api/superadmin/rbac/roles/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteRole: (id) => request(`/api/superadmin/rbac/roles/${id}`, { method: 'DELETE' }),
+};
+// ---------------------------------------------------------------------------
+// Live support — platform chat (superadmin-backend /api/superadmin/support)
+// ---------------------------------------------------------------------------
+export const liveSupportApi = {
+    listConversations: (status) => request(`/api/superadmin/support/conversations${status ? `?status=${status}` : ''}`),
+    inbox: () => request('/api/superadmin/support/inbox'),
+    getConversation: (id) => request(`/api/superadmin/support/conversations/${id}`),
+    sendMessage: (id, body, attachment_url) => request(`/api/superadmin/support/conversations/${id}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ body, attachment_url }),
+    }),
+    setStatus: (id, status) => request(`/api/superadmin/support/conversations/${id}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+    }),
+    createConversation: (data) => request('/api/superadmin/support/conversations', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+};
+/**
+ * Build the WebSocket URL for a live-support conversation room, carrying the
+ * caller's JWT as a query param (WebSockets can't send Authorization headers).
+ */
+export function supportWsUrl(conversationId) {
+    const httpBase = getSuperadminApiBaseUrl();
+    const wsBase = httpBase.replace(/^http/i, 'ws');
+    let token = '';
+    if (typeof window !== 'undefined') {
+        token = localStorage.getItem('icms_token') || '';
+    }
+    return `${wsBase}/api/superadmin/support/ws/${conversationId}?token=${encodeURIComponent(token)}`;
+}
 //# sourceMappingURL=superadmin.js.map

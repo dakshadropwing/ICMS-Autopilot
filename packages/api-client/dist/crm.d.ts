@@ -1,7 +1,7 @@
 /**
  * Customer Relationship Management APIs
  */
-import type { CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation, CRMDashboardStats, Customer360Data } from './types';
+import type { CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation, QuotationBreakdown, CRMDashboardStats, Customer360Data } from './types';
 export declare const crmApi: {
     getDashboard: () => Promise<CRMDashboardStats>;
     listLeads: (params?: {
@@ -48,7 +48,28 @@ export declare const crmApi: {
     }) => Promise<CRMActivity[]>;
     createActivity: (data: Partial<CRMActivity>) => Promise<CRMActivity>;
     listQuotes: (leadId?: number) => Promise<CRMQuotation[]>;
+    requestCustomerQuote: (data: {
+        customer_name: string;
+        customer_phone: string;
+        customer_email?: string;
+        origin_country?: string;
+        origin_pincode?: string;
+        destination_country: string;
+        actual_weight: number;
+        length?: number;
+        width?: number;
+        height?: number;
+        category?: string;
+        courier_name?: string;
+        notes?: string;
+    }) => Promise<CRMQuotation>;
     createQuote: (data: any) => Promise<CRMQuotation>;
+    getQuoteBreakdown: (quoteId: number) => Promise<QuotationBreakdown>;
+    updateQuoteStatus: (quoteId: number, data: {
+        status: string;
+        discount_amount?: number;
+        notes?: string;
+    }) => Promise<CRMQuotation>;
     acceptQuote: (id: number, data: any) => Promise<{
         success: boolean;
         booking_number: string;

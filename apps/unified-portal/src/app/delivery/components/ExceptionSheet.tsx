@@ -95,9 +95,9 @@ function NdrForm({
 
   return (
     <>
-      <div className="px-5 py-5 space-y-4 overflow-y-auto">
+      <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
         {job.ndr_attempts > 0 && (
-          <div className="px-3.5 py-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs font-semibold text-amber-800 flex items-start gap-2">
+          <div className="px-3.5 py-3 bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl text-xs font-semibold text-[var(--brand-dark)] flex items-start gap-2">
             <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
             <span>
               {job.ndr_attempts} previous attempt{job.ndr_attempts > 1 ? 's' : ''} on this
@@ -138,7 +138,7 @@ function NdrForm({
           <select
             value={action}
             onChange={(e) => setAction(e.target.value as NdrAction)}
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
           >
             {NDR_ACTIONS.map((a) => (
               <option key={a} value={a}>
@@ -153,8 +153,8 @@ function NdrForm({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="min-w-0">
             <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
               Location
             </label>
@@ -162,11 +162,11 @@ function NdrForm({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Where you attempted"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
             />
           </div>
           {needsDate && (
-            <div>
+            <div className="min-w-0">
               <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
                 Next attempt
               </label>
@@ -174,7 +174,7 @@ function NdrForm({
                 type="date"
                 value={rescheduledDate}
                 onChange={(e) => setRescheduledDate(e.target.value)}
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
               />
             </div>
           )}
@@ -189,7 +189,7 @@ function NdrForm({
             onChange={(e) => setRemarks(e.target.value)}
             rows={2}
             placeholder="What you saw on the ground"
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 resize-none transition-colors"
+            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
           />
         </div>
 
@@ -211,7 +211,7 @@ function NdrForm({
         <button
           onClick={submit}
           disabled={saving}
-          className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-60 shadow-[0_4px_14px_rgba(234,88,12,0.3)] transition-colors"
+          className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 shadow-[0_4px_14px_rgba(234,88,12,0.3)] transition-colors"
         >
           {saving ? <Loader2 size={16} className="animate-spin" /> : <AlertTriangle size={16} />}
           {saving ? 'Logging…' : 'Log exception'}
@@ -272,7 +272,7 @@ function CashForm({
 
   return (
     <>
-      <div className="px-5 py-5 space-y-4 overflow-y-auto">
+      <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
         <div className="px-4 py-4 bg-[#171A17] rounded-2xl text-white">
           <div className="text-[10px] uppercase tracking-widest font-bold text-gray-400">
             Amount to collect
@@ -285,7 +285,7 @@ function CashForm({
           </div>
         </div>
 
-        <div className="px-3.5 py-3 bg-blue-50 border border-blue-200 rounded-2xl text-xs font-semibold text-blue-800 flex items-start gap-2">
+        <div className="px-3.5 py-3 bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl text-xs font-semibold text-[var(--brand-dark)] flex items-start gap-2">
           <ShieldCheck size={15} className="mt-0.5 flex-shrink-0" />
           <span>
             The customer received this code by SMS/WhatsApp. Ask them to read it out —
@@ -303,11 +303,11 @@ function CashForm({
             inputMode="numeric"
             autoComplete="off"
             placeholder="••••"
-            className="mt-1.5 w-full px-4 py-4 bg-white border border-gray-200 rounded-2xl text-center text-2xl font-bold tracking-[0.4em] outline-none focus:border-blue-500 transition-colors"
+            className="mt-1.5 w-full px-4 py-4 bg-white border border-gray-200 rounded-2xl text-center text-2xl font-bold tracking-[0.4em] outline-none focus:border-[var(--brand-tint-border)] transition-colors"
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <div>
             <label className="text-[11px] uppercase tracking-widest font-bold text-gray-500">
               Amount collected
@@ -316,7 +316,7 @@ function CashForm({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               inputMode="decimal"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
             />
           </div>
           <div>
@@ -327,7 +327,7 @@ function CashForm({
               value={receipt}
               onChange={(e) => setReceipt(e.target.value)}
               placeholder="Optional"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
             />
           </div>
         </div>
@@ -340,7 +340,7 @@ function CashForm({
             value={branch}
             onChange={(e) => setBranch(e.target.value)}
             placeholder="Depositing branch"
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
           />
         </div>
 
@@ -352,7 +352,7 @@ function CashForm({
             value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
             rows={2}
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 resize-none transition-colors"
+            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] resize-none transition-colors"
           />
         </div>
 
@@ -403,7 +403,7 @@ export default function ExceptionSheet({
             {mode === 'cash' ? (
               <BadgeIndianRupee size={18} className="text-[#2C6E35] flex-shrink-0" />
             ) : (
-              <AlertTriangle size={18} className="text-orange-600 flex-shrink-0" />
+              <AlertTriangle size={18} className="text-[var(--brand-dark)] flex-shrink-0" />
             )}
             <div className="min-w-0">
               <div className="font-bold text-[#171A17] leading-tight">

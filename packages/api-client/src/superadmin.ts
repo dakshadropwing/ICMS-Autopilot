@@ -2,7 +2,40 @@
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
 
-import { request } from './core';
+import { request as coreRequest, getSuperadminApiBaseUrl } from './core';
+
+/**
+ * Thin wrapper around core request() that always targets the
+ * superadmin-backend URL (NEXT_PUBLIC_SUPERADMIN_API_URL → NEXT_PUBLIC_API_URL → localhost:8100).
+ */
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const baseUrl = getSuperadminApiBaseUrl();
+  const token =
+    typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string>),
+  };
+  if (!(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const err = await res.json();
+      if (typeof err.detail === 'string') detail = err.detail;
+      else if (Array.isArray(err.detail))
+        detail = err.detail.map((e: any) => e.msg || JSON.stringify(e)).join(', ');
+      else if (err.message) detail = err.message;
+    } catch {}
+    throw new Error(detail);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
 import type {
   TenantInfo,
   SaaSPlan,
@@ -18,6 +51,9 @@ import type {
   AuditLogPage,
   KYCDocOut,
   SuperAdminSessionOut,
+  LiveConversation,
+  LiveMessage,
+  LiveConversationDetail,
   OperatorOut,
   BillingSummaryOut,
   TenantIntegrationOverride,
@@ -56,6 +92,11 @@ export const superadminApi = {
     request<{ success: boolean }>(`/api/superadmin/tenants/${id}/status`, {
       method: 'POST',
       body: JSON.stringify({ status }),
+    }),
+
+  deleteTenant: (id: number) =>
+    request<{ ok: boolean; message?: string }>(`/api/superadmin/tenants/${id}`, {
+      method: 'DELETE',
     }),
 
   listFeatures: (tenantId: number) =>
@@ -104,6 +145,12 @@ export const superadminApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+
+  deletePlan: (id: number) =>
+    request<{ success: boolean; message: string; id: number }>(
+      `/api/superadmin/plans/${id}`,
+      { method: 'DELETE' }
+    ),
 
   listIntegrations: () =>
     request<GlobalIntegrationItem[]>('/api/superadmin/integrations'),
@@ -166,6 +213,22 @@ export const superadminApi = {
       body: JSON.stringify(data),
     }),
 
+  updateMasterData: (id: number, data: Partial<MasterDataItem>) =>
+    request<MasterDataItem>(`/api/superadmin/master-data/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteMasterData: (id: number) =>
+    request<{ success: boolean; id: number; message?: string }>(`/api/superadmin/master-data/${id}`, {
+      method: 'DELETE',
+    }),
+
+  deactivateMasterData: (id: number) =>
+    request<{ success: boolean; id: number; message?: string }>(`/api/superadmin/master-data/${id}`, {
+      method: 'DELETE',
+    }),
+
   listAuditLogs: (tenantId?: number) =>
     request<PlatformAuditLog[]>(
       `/api/superadmin/audit-logs${tenantId ? `?tenant_id=${tenantId}` : ''}`
@@ -173,6 +236,25 @@ export const superadminApi = {
 
   getSystemHealth: () =>
     request<SystemHealthData>('/api/superadmin/system-health'),
+
+  getMaintenanceStatus: () =>
+    request<{
+      enabled: boolean;
+      message: string;
+      updated_at?: string | null;
+      updated_by?: string | null;
+    }>('/api/superadmin/maintenance'),
+
+  toggleMaintenanceMode: (enabled: boolean, message?: string) =>
+    request<{
+      enabled: boolean;
+      message: string;
+      updated_at?: string | null;
+      updated_by?: string | null;
+    }>('/api/superadmin/maintenance/toggle', {
+      method: 'POST',
+      body: JSON.stringify({ enabled, message }),
+    }),
 
   impersonateTenant: (tenantId: number) =>
     request<{
@@ -315,24 +397,18 @@ export const superadminApi = {
       { method: 'PATCH', body: JSON.stringify(data) }
     ),
 
+  deleteOperator: (operatorId: number) =>
+    request<{ success: boolean; operator_id: number }>(
+      `/api/superadmin/operators/${operatorId}`,
+      { method: 'DELETE' }
+    ),
+
   // ── Billing ───────────────────────────────────────────────────────────────
 
   getBillingSummary: () =>
     request<BillingSummaryOut>('/api/superadmin/billing/summary'),
 
-  // ── Master Data CRUD ──────────────────────────────────────────────────────
 
-  updateMasterData: (itemId: number, data: { name?: string; is_active?: boolean; metadata_json?: string }) =>
-    request<MasterDataItem>(`/api/superadmin/master-data/${itemId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    }),
-
-  deactivateMasterData: (itemId: number) =>
-    request<{ success: boolean; item_id: number; message: string }>(
-      `/api/superadmin/master-data/${itemId}`,
-      { method: 'DELETE' }
-    ),
 
   // ── Tenant Integration Overrides ──────────────────────────────────────────
 
@@ -392,3 +468,96 @@ export const notificationsApi = {
       body: JSON.stringify(data),
     }),
 };
+
+
+// ---------------------------------------------------------------------------
+// RBAC — platform roles & permissions (superadmin-backend /api/superadmin/rbac)
+// ---------------------------------------------------------------------------
+export interface RbacPermission {
+  id: number;
+  code: string;
+  description?: string | null;
+  category?: string | null;
+}
+
+export interface RbacRole {
+  id: number;
+  name: string;
+  description?: string | null;
+  is_system: boolean;
+  permissions: string[];
+}
+
+export const rbacApi = {
+  listPermissions: () =>
+    request<RbacPermission[]>('/api/superadmin/rbac/permissions'),
+
+  listRoles: () =>
+    request<RbacRole[]>('/api/superadmin/rbac/roles'),
+
+  createRole: (data: { name: string; description?: string; permissions: string[] }) =>
+    request<RbacRole>('/api/superadmin/rbac/roles', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateRole: (id: number, data: { description?: string; permissions?: string[] }) =>
+    request<RbacRole>(`/api/superadmin/rbac/roles/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteRole: (id: number) =>
+    request<void>(`/api/superadmin/rbac/roles/${id}`, { method: 'DELETE' }),
+};
+
+
+// ---------------------------------------------------------------------------
+// Live support — platform chat (superadmin-backend /api/superadmin/support)
+// ---------------------------------------------------------------------------
+
+
+export const liveSupportApi = {
+  listConversations: (status?: string) =>
+    request<LiveConversation[]>(
+      `/api/superadmin/support/conversations${status ? `?status=${status}` : ''}`
+    ),
+
+  inbox: () =>
+    request<LiveConversation[]>('/api/superadmin/support/inbox'),
+
+  getConversation: (id: number) =>
+    request<LiveConversationDetail>(`/api/superadmin/support/conversations/${id}`),
+
+  sendMessage: (id: number, body: string, attachment_url?: string) =>
+    request<LiveMessage>(`/api/superadmin/support/conversations/${id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body, attachment_url }),
+    }),
+
+  setStatus: (id: number, status: 'open' | 'pending' | 'resolved' | 'closed') =>
+    request<LiveConversation>(`/api/superadmin/support/conversations/${id}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }),
+
+  createConversation: (data: { subject?: string; message: string; priority?: string; tenant_id?: number }) =>
+    request<LiveConversationDetail>('/api/superadmin/support/conversations', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+};
+
+/**
+ * Build the WebSocket URL for a live-support conversation room, carrying the
+ * caller's JWT as a query param (WebSockets can't send Authorization headers).
+ */
+export function supportWsUrl(conversationId: number): string {
+  const httpBase = getSuperadminApiBaseUrl();
+  const wsBase = httpBase.replace(/^http/i, 'ws');
+  let token = '';
+  if (typeof window !== 'undefined') {
+    token = localStorage.getItem('icms_token') || '';
+  }
+  return `${wsBase}/api/superadmin/support/ws/${conversationId}?token=${encodeURIComponent(token)}`;
+}

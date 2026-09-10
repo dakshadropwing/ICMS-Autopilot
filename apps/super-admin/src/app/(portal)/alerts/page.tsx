@@ -36,14 +36,17 @@ export default function AlertsPage() {
     const now = new Date().toISOString();
 
     if (health) {
-      if (health.overall_status !== 'healthy' && health.overall_status !== 'ok') {
+      const overall = (health.overall_status || '').toLowerCase();
+      const dbStatus = (health.database.status || '').toLowerCase();
+      if (!['healthy', 'ok', 'connected'].includes(overall)) {
         result.push({ id: 'health-degraded', severity: 'critical', title: 'Platform Health Degraded', description: `Overall status: "${health.overall_status}". Check System Health.`, source: 'System Monitor', action_href: '/system-health', action_label: 'View Health', timestamp: health.timestamp || now });
       }
-      if (health.database.status !== 'healthy' && health.database.status !== 'ok') {
+      if (!['healthy', 'ok', 'connected'].includes(dbStatus)) {
         result.push({ id: 'db-degraded', severity: 'critical', title: 'Database Status Degraded', description: `Database: ${health.database.status}`, source: 'System Monitor', action_href: '/system-health', action_label: 'View Health', timestamp: health.timestamp || now });
       }
       health.integrations.forEach(intg => {
-        if (intg.status !== 'healthy' && intg.status !== 'ok' && intg.status !== 'configured') {
+        const intgStatus = (intg.status || '').toLowerCase();
+        if (!['healthy', 'ok', 'configured', 'active'].includes(intgStatus)) {
           result.push({ id: `integration-${intg.provider}`, severity: 'warning', title: `Integration Issue: ${intg.provider}`, description: `${intg.provider} (${intg.category}) status: ${intg.status}`, source: 'Integration Monitor', action_href: '/integrations', action_label: 'View Integrations', timestamp: now });
         }
       });
@@ -98,7 +101,7 @@ export default function AlertsPage() {
       />
 
       {/* Summary */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
         {[
           { label: 'Critical', count: critical.length, style: { background: 'var(--error-bg)', borderColor: 'var(--error-border)', color: 'var(--error-text)' } },
           { label: 'Warning',  count: warning.length,  style: { background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', color: 'var(--warning-text)' } },

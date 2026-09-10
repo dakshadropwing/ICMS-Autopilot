@@ -5,7 +5,7 @@
  * Use as a drop-in wrapper: <AnimatedSection className="py-16">…</AnimatedSection>
  */
 
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { fadeUp, VIEW_ONCE } from '@/lib/motion';
 
 interface Props {
@@ -41,6 +41,14 @@ export default function AnimatedSection({
   variant = 'fadeUp',
 }: Props) {
   const v = VARIANTS[variant];
+  const reduce = useReducedMotion();
+
+  // Under reduced motion the content still appears, it just arrives without
+  // the translate and without waiting on the viewport.
+  if (reduce) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <motion.div
       className={className}

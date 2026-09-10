@@ -285,6 +285,7 @@ class QuotationRequestCreate(BaseModel):
     customer_phone: str
     customer_email: Optional[str] = None
     origin_country: str = "India"
+    origin_pincode: Optional[str] = None
     destination_country: str
     actual_weight: float
     length: Optional[float] = 10.0

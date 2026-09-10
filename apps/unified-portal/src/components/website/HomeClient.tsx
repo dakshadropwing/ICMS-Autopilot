@@ -6,37 +6,66 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ChevronDown, Loader2, Check, ArrowRight, Zap, Shield, Clock, 
-  Package, Award, MapPin, CheckCircle2, Star, Calculator, AlertCircle, RefreshCw,
+  Package, MapPin, CheckCircle2, Star, Calculator, AlertCircle, RefreshCw,
   ChevronLeft, ChevronRight, Plane, Truck, Globe, FileText,
   GraduationCap, Smartphone, ShieldCheck, Search
 } from 'lucide-react';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
-import { fadeUp, fadeIn, staggerContainer, staggerItem, VIEW_ONCE, fastStagger } from '@/lib/motion';
+import {
+  fadeUp, fadeIn, staggerContainer, staggerItem, VIEW_ONCE, fastStagger,
+  fieldError, popIn, blurUp, drawLine,
+} from '@/lib/motion';
 import { getApiBaseUrl } from '@/lib/api';
+import { COUNTRY_NAMES, RECOMMENDED_COUNTRIES } from '@/lib/countries';
+import {
+  validateTrackingNumber, validateRateForm, hasErrors,
+  WEIGHT_MIN_KG, WEIGHT_MAX_KG, DIMENSION_MIN_CM, DIMENSION_MAX_CM,
+  type RateFormErrors,
+} from '@/lib/validation';
 
 const API_URL = getApiBaseUrl();
 
-const COUNTRIES = [
-  'United States', 'United Kingdom', 'United Arab Emirates', 'Canada', 'Australia',
-  'Singapore', 'Germany', 'France', 'Japan', 'China', 'Malaysia', 'Netherlands',
-  'New Zealand', 'Switzerland', 'Sweden', 'Italy', 'Spain', 'South Korea',
-  'Hong Kong', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Bahrain', 'Oman',
-];
+// Country names and the recommended set both come from '@/lib/countries'
+// (see COUNTRY_NAMES / RECOMMENDED_COUNTRIES above) rather than a second
+// hand-maintained copy that would silently drift out of step with it.
 
-const POPULAR_CHIPS = ['United States', 'United Kingdom', 'United Arab Emirates', 'Canada', 'Australia', 'Singapore'];
+/** Splits a country list into a recommended group and an alphabetical
+ *  remainder. The recommended set comes from `@/lib/countries`, the portal's
+ *  single source of truth, so this dropdown stays in step with the booking
+ *  form and the /countries directory instead of drifting from its own copy.
+ *
+ *  Both groups are sorted with localeCompare, so accented names land where a
+ *  reader expects rather than where their code point falls. Country names can
+ *  also arrive from the CMS, which is why this takes a list rather than
+ *  reading the module directly. */
+export function groupCountries(all: string[]): { recommended: string[]; others: string[] } {
+  const seen = new Set<string>();
+  const unique = all.filter(c => (seen.has(c) ? false : (seen.add(c), true)));
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  const recommended = unique.filter(c => RECOMMENDED_COUNTRIES.includes(c)).sort(byName);
+  const others = unique.filter(c => !RECOMMENDED_COUNTRIES.includes(c)).sort(byName);
+  return { recommended, others };
+}
 
 const ITEM_TYPES = [
   'Document & Parcels', 'University Express', 'Clothing & Household', 'Food Products Express',
   'Medicines & Prescriptions', 'Electronics & Gadgets', 'Excess Baggage', 'Commercial Samples',
 ];
 
+/* Carrier chips previously borrowed each carrier's own brand hue (FedEx
+   purple, DHL red, UPS amber). On a single-hue palette that reintroduced
+   five foreign colours into the busiest part of the page, and the DHL red
+   collided with the cancelled-shipment red. They now share one green chip
+   and are told apart by name, which is what customers actually read. */
+const COURIER_BADGE = {
+  bg: 'bg-[var(--brand-light)]',
+  text: 'text-[var(--brand-dark)]',
+  border: 'border-[var(--brand-tint-border)]',
+};
 const COURIER_BADGES: Record<string, { bg: string; text: string; border: string }> = {
-  FedEx:    { bg: 'bg-purple-50', text: 'text-purple-800', border: 'border-purple-200' },
-  DHL:      { bg: 'bg-red-50',    text: 'text-red-800',    border: 'border-red-200' },
-  UPS:      { bg: 'bg-amber-50',  text: 'text-amber-900',  border: 'border-amber-200' },
-  Aramex:   { bg: 'bg-orange-50', text: 'text-orange-800', border: 'border-orange-200' },
-  Atlantic: { bg: 'bg-blue-50',   text: 'text-blue-800',   border: 'border-blue-200' },
+  FedEx: COURIER_BADGE, DHL: COURIER_BADGE, UPS: COURIER_BADGE,
+  Aramex: COURIER_BADGE, Atlantic: COURIER_BADGE,
 };
 
 const TICKER_ITEMS = [
@@ -52,8 +81,8 @@ const LOGISTICS_SERVICES = [
     title: 'University & Student Express',
     tag: '50%+ Student Discount',
     desc: 'Express dispatch for University Transcripts, I-20 Forms, and Admissions Packets with 2–4 day guaranteed delivery.',
-    image: '/images/student_baggage_sticker.png',
-    bg: 'bg-emerald-50/70 border-emerald-200',
+    image: '/images/travel_baggage_packing.jpg',
+    bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#student',
     highlights: ['Free WES / University Envelope', 'Live AWB WhatsApp Alerts', '100% On-Time Guarantee'],
   },
@@ -61,8 +90,8 @@ const LOGISTICS_SERVICES = [
     title: 'Customs & Documentation Shield',
     tag: '100% Duty Transparency',
     desc: 'Hassle-free customs clearance, commercial invoice generation, and FSSAI food / CSB-V export filing.',
-    image: '/images/customs_clearance_badge.png',
-    bg: 'bg-blue-50/70 border-blue-200',
+    image: '/images/customs_documentation.jpg',
+    bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#customs',
     highlights: ['CSB-V E-Commerce Export Filing', 'Free Commercial Invoice Template', 'Duty-Prepaid (DDP) Option'],
   },
@@ -70,8 +99,8 @@ const LOGISTICS_SERVICES = [
     title: 'Worldwide Express Air Cargo',
     tag: 'Direct Courier Hubs',
     desc: 'Fastest door-to-door courier via DHL Express, FedEx Priority, and UPS Saver at discounted wholesale rates.',
-    image: '/images/express_courier_plane_sticker.png',
-    bg: 'bg-purple-50/70 border-purple-200',
+    image: '/images/express_air_cargo.jpg',
+    bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#express',
     highlights: ['22% Wholesale Tariff Savings', 'Daily Flights from MAA/BOM/DEL', 'Full Transit Insurance'],
   },
@@ -79,8 +108,8 @@ const LOGISTICS_SERVICES = [
     title: 'Doorstep Pickup & Vacuum Box',
     tag: 'Zero Pickup Charges',
     desc: 'Free doorstep pickup across Chennai, Bangalore, Mumbai, Delhi and 150+ Indian cities with complimentary packing.',
-    image: '/images/express_delivery_box_sticker.png',
-    bg: 'bg-amber-50/70 border-amber-200',
+    image: '/images/doorstep_delivery.jpg',
+    bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
     link: '/services#pickup',
     highlights: ['Free Double-Wall Corrugated Boxes', 'Vacuum Compression for Clothes', 'Digital Weight Verification'],
   },
@@ -91,28 +120,28 @@ const CAROUSEL_SLIDES = [
     stage: '01 / Doorstep Pickup',
     title: 'Executive Doorstep Pickup with Portable Scales',
     desc: 'Our certified executive arrives at your address, weighs the package in front of you, and issues an immediate digital receipt.',
-    image: '/images/express_delivery_box_sticker.png',
+    image: '/images/doorstep_delivery.jpg',
     tag: 'Free Nationwide Pickup',
   },
   {
     stage: '02 / Vacuum Packaging',
     title: 'Professional Vacuum Compression & Multi-Layer Sealing',
     desc: 'Heavy apparel and homemade foodstuffs are vacuum sealed to reduce volumetric weight by up to 40% before boxing.',
-    image: '/images/student_baggage_sticker.png',
+    image: '/images/travel_baggage_packing.jpg',
     tag: 'Zero Cost Packaging',
   },
   {
     stage: '03 / Customs Clearance',
     title: 'Automated CSB-V & Commercial Customs Filing',
     desc: 'Our automated documentation portal generates official invoices and files airport customs documentation for 100% compliance.',
-    image: '/images/customs_clearance_badge.png',
+    image: '/images/customs_documentation.jpg',
     tag: 'IATA Compliant Clearance',
   },
   {
     stage: '04 / Express Air Cargo',
     title: 'Direct Flight Loading via DHL, FedEx & UPS Airlines',
     desc: 'Parcels board priority night flights departing from Chennai, Mumbai, and New Delhi international hubs.',
-    image: '/images/express_courier_plane_sticker.png',
+    image: '/images/express_air_cargo.jpg',
     tag: 'Daily Air Flight Departures',
   },
   {
@@ -168,25 +197,69 @@ interface ShipmentOut {
   id: number;
 }
 
-const TRACK_STATUSES: Record<string,string> = {
-  pending:'Waiting for pickup', booked:'Booking confirmed', confirmed:'Pickup scheduled',
-  assigned:'Pickup assigned', picked_up:'Package picked up', dispatched:'Heading to airport',
-  in_transit:'On the way', out_for_delivery:'Out for delivery — arriving soon',
-  delivered:'Delivered ✓', cancelled:'Shipment cancelled',
+const TRACK_STATUSES: Record<string, string> = {
+  pending: 'Booking Confirmed (Pending)',
+  booked: 'Booking Confirmed',
+  confirmed: 'Booking Confirmed',
+  pickup_assigned: 'Pickup Scheduled',
+  assigned: 'Pickup Scheduled',
+  driver_assigned: 'Pickup Scheduled',
+  picked_up: 'Picked Up',
+  received_hub: 'Picked Up (Hub Ingestion)',
+  weight_verified: 'Picked Up (Weight Verified)',
+  manifested: 'Picked Up (Manifested)',
+  dispatched: 'In Transit (Dispatched)',
+  in_transit: 'In Transit',
+  arrived_destination: 'In Transit (Destination Arrival)',
+  customs_delay: 'Customs Delay',
+  customs_issue: 'Customs Delay',
+  customs_hold: 'Customs Delay',
+  on_hold: 'Customs Delay (On Hold)',
+  customs_cleared: 'Customs Cleared',
+  out_for_delivery: 'Out for Delivery',
+  delivered: 'Delivered ✓',
+  cancelled: 'Shipment Cancelled',
+  ndr: 'Non-Delivery Report (NDR)',
 };
-const TRACK_PILL: Record<string,string> = {
-  pending:'bg-amber-100 text-amber-800', booked:'bg-blue-100 text-blue-800',
-  confirmed:'bg-blue-100 text-blue-800', assigned:'bg-blue-100 text-blue-800',
-  picked_up:'bg-violet-100 text-violet-800', dispatched:'bg-orange-100 text-orange-800',
-  in_transit:'bg-orange-100 text-orange-800', out_for_delivery:'bg-sky-100 text-sky-800',
-  delivered:'bg-emerald-100 text-emerald-800', cancelled:'bg-red-100 text-red-800',
+
+/* Single-hue lifecycle ramp: the green deepens as the shipment advances, so
+   progress is readable as colour value rather than as a legend of hues.
+   Only genuine failure states (cancelled, NDR) break the ramp into red —
+   those must not be mistakable for an early-stage green at a glance. */
+const TRACK_PILL: Record<string, string> = {
+  pending:             'bg-[var(--status-pending-bg)] text-[var(--status-pending)]',
+  booked:              'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  confirmed:           'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  pickup_assigned:     'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  assigned:            'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  driver_assigned:     'bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed)]',
+  picked_up:           'bg-[var(--status-picked-bg)] text-[var(--status-picked)]',
+  received_hub:        'bg-[var(--status-picked-bg)] text-[var(--status-picked)]',
+  weight_verified:     'bg-[var(--status-picked-bg)] text-[var(--status-picked)]',
+  manifested:          'bg-[var(--status-picked-bg)] text-[var(--status-picked)]',
+  dispatched:          'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  in_transit:          'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  arrived_destination: 'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  customs_delay:       'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  customs_issue:       'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  customs_hold:        'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  on_hold:             'bg-[var(--status-pending-bg)] text-[var(--status-pending)]',
+  customs_cleared:     'bg-[var(--status-transit-bg)] text-[var(--status-transit)]',
+  out_for_delivery:    'bg-[var(--status-delivered-bg)] text-[var(--status-transit)]',
+  delivered:           'bg-[var(--status-delivered-bg)] text-[var(--status-delivered)]',
+  // Failure states — deliberately the only non-green pills in the system.
+  cancelled:           'bg-[var(--status-cancelled-bg)] text-[var(--status-cancelled)]',
+  ndr:                 'bg-[var(--status-cancelled-bg)] text-[var(--status-cancelled)]',
 };
+
 const TRACK_STEPS = [
-  { label:'Booked',     statuses:['pending','booked'] },
-  { label:'Pickup',     statuses:['confirmed','assigned'] },
-  { label:'Picked up',  statuses:['picked_up'] },
-  { label:'On the way', statuses:['in_transit','dispatched','out_for_delivery'] },
-  { label:'Delivered',  statuses:['delivered'] },
+  { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
+  { label: 'Pickup Scheduled',  statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
+  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
+  { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
+  { label: 'Customs Delay',     statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
+  { label: 'Out for Delivery',  statuses: ['out_for_delivery'] },
+  { label: 'Delivered',         statuses: ['delivered'] },
 ];
 function trackStepIdx(status: string) {
   for (let i = TRACK_STEPS.length - 1; i >= 0; i--)
@@ -204,13 +277,27 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   
   const heroData = getSection('hero');
   const dynamicServices = getSection('services')?.items || LOGISTICS_SERVICES;
-  const dynamicCountries = getSection('countries')?.items || COUNTRIES;
+  const dynamicCountries = getSection('countries')?.items || COUNTRY_NAMES;
   const dynamicFaq = getSection('faq')?.items || FAQ;
   const dynamicTestimonials = getSection('testimonials')?.items || REVIEWS;
   const dynamicTicker = getSection('ticker')?.items || TICKER_ITEMS;
 
+  // Country list can come from the CMS, where entries are objects; normalise
+  // to plain names once, then split into recommended + alphabetical.
+  const allCountryNames: string[] = React.useMemo(
+    () => (dynamicCountries as Array<string | { name?: string }>).map(c =>
+      typeof c === 'string' ? c : (c?.name ?? '')).filter(Boolean),
+    [dynamicCountries],
+  );
+  const { recommended: recommendedCountries, others: otherCountries } = React.useMemo(
+    () => groupCountries(allCountryNames),
+    [allCountryNames],
+  );
+
   const [country, setCountry] = useState('United States');
-  const [weight, setWeight] = useState(2.5);
+  // Held as a string so the field can be cleared and partially typed ("0.",
+  // "1.2") without a clamp fighting the keystrokes. Parsed at submit time.
+  const [weight, setWeight] = useState('2.5');
   const [itemType, setItemType] = useState('Document & Parcels');
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
@@ -218,6 +305,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PricingResult | null>(null);
   const [error, setError] = useState('');
+  // Field-level messages for the rate calculator. Populated on blur and on
+  // submit; `touched` keeps them from appearing while the customer is still
+  // typing their first value into a field.
+  const [fieldErrors, setFieldErrors] = useState<RateFormErrors>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [activeHubIndex, setActiveHubIndex] = useState(0);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -231,7 +323,14 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   const handleTrack = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = trackQuery.trim();
-    if (!q) return;
+    // Catch typos and pasted URLs before spending a request on them.
+    const invalid = validateTrackingNumber(trackQuery);
+    if (invalid) {
+      setTrackError(invalid);
+      setTrackResult(null);
+      document.getElementById('hero-track')?.focus();
+      return;
+    }
     setTrackLoading(true); setTrackError(''); setTrackResult(null);
     try {
       const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`);
@@ -252,17 +351,51 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
     return () => clearInterval(timer);
   }, []);
 
+  /** Re-runs validation for one field once it has been touched, so a message
+   *  clears the moment the customer fixes it rather than on next submit. */
+  const revalidate = (next: Partial<{ country: string; weight: string; length: string; width: string; height: string }>) => {
+    const values = { country, weight, length, width, height, ...next };
+    setFieldErrors(prev => {
+      const fresh = validateRateForm(values, allCountryNames);
+      // Only surface messages for fields the customer has already visited.
+      const visible: RateFormErrors = {};
+      (Object.keys(fresh) as (keyof RateFormErrors)[]).forEach(k => {
+        if (touched[k] || prev[k]) visible[k] = fresh[k];
+      });
+      return visible;
+    });
+  };
+
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!country) { setError('Please select a destination country.'); return; }
+
+    // Validate everything up front — a bad weight or half-filled dimension
+    // set would otherwise come back as an opaque 422 from the pricing API.
+    const errors = validateRateForm({ country, weight, length, width, height }, allCountryNames);
+    if (hasErrors(errors)) {
+      setFieldErrors(errors);
+      setTouched({ country: true, weight: true, length: true, width: true, height: true });
+      setError('');
+      setResult(null);
+      // Move focus to the first bad field so keyboard and screen-reader users
+      // are taken to the problem instead of hunting for it.
+      const firstBad = (['country', 'weight', 'length', 'width', 'height', 'dimensions'] as const)
+        .find(k => errors[k]);
+      if (firstBad) {
+        document.getElementById(firstBad === 'dimensions' ? 'rate-length' : `rate-${firstBad}`)?.focus();
+      }
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true); setError(''); setResult(null);
     try {
       const res = await fetch(`${API_URL}/api/pricing/calculate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          destination_country: country, 
-          actual_weight: weight, 
+        body: JSON.stringify({
+          destination_country: country,
+          actual_weight: parseFloat(weight),
           category: itemType || 'Document & Parcels',
           ...(length && { length: parseFloat(length) }),
           ...(width && { width: parseFloat(width) }),
@@ -279,16 +412,41 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col font-sans selection:bg-[#2C6E35] selection:text-white">
+    <div className="min-h-dvh flex flex-col font-sans selection:bg-brand selection:text-white">
       <WhatsAppButton />
 
       {/* ── CONTINUOUS MARQUEE TICKER TAPE BANNER ──────────────────────── */}
-      <div className="bg-[#0B230F] text-emerald-300 text-xs font-semibold py-2.5 overflow-hidden border-b border-emerald-900/80 shadow-md">
-        <div className="animate-marquee whitespace-nowrap flex items-center gap-12">
+      <div className="w-full bg-[#0B230F] text-emerald-300 text-xs font-semibold py-2.5 border-b border-emerald-900/80 shadow-md" style={{ overflow: 'hidden' }}>
+        <style>{`
+          @keyframes ticker {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+          }
+          .ticker-tape {
+            display: flex;
+            width: 200%;
+            gap: 3rem;
+            white-space: nowrap;
+            animation: ticker 60s linear infinite;
+            will-change: transform;
+          }
+          .ticker-tape:hover {
+            animation-play-state: paused;
+          }
+        `}</style>
+        <div className="ticker-tape">
+          {/* The second copy is purely for the seamless loop, so it is hidden
+              from assistive tech rather than read out twice. */}
           {TICKER_ITEMS.concat(TICKER_ITEMS).map((item, idx) => (
-            <span key={idx} className="flex items-center gap-2.5 shrink-0 text-emerald-100 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1" />
-              <item.Icon size={16} className="text-amber-400" strokeWidth={2.5} />
+            <span
+              key={idx}
+              aria-hidden={idx >= TICKER_ITEMS.length ? 'true' : undefined}
+              className="flex items-center gap-2.5 text-emerald-100 font-medium"
+              style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            >
+              {/* The icon already marks each item; the extra amber dot that sat
+                  here was pure decoration. */}
+              <item.Icon size={16} className="text-emerald-300" strokeWidth={2} aria-hidden="true" />
               <span>{item.text}</span>
             </span>
           ))}
@@ -296,7 +454,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </div>
 
       {/* ── REDESIGNED HERO SECTION WITH REAL-WORLD IMAGE & FUNCTIONAL CALCULATOR ── */}
-      <section className="relative min-h-[620px] bg-[#0A1D0D] text-white flex items-center justify-center overflow-hidden py-14">
+      <section className="relative min-h-[640px] bg-[#0A1D0D] text-white flex items-center justify-center overflow-hidden py-16 sm:py-20">
         
         {/* Background Real-World Unsplash Logistics Imagery */}
         <div className="absolute inset-0 z-0">
@@ -304,11 +462,28 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             src={heroData?.image_url || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&q=85&auto=format&fit=crop"}
             alt="Global Air Cargo Logistics Hub"
             fill
+            sizes="100vw"
             className="object-cover object-center opacity-30 scale-105"
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/85 to-[#061408]/95" />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0A1D0D]/60 to-[#0A1D0D]" />
+          {/* Warm wash behind the calculator panel, tying the hero to the gold
+              headline. Sits above the photo and its scrims but below content,
+              so it cannot be applied through .fx (whose layer is z-index:-1,
+              i.e. behind the photo). Decorative and inert. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(50% 42% at 76% 16%, rgb(240 199 94 / 0.13), transparent 68%),' +
+                'radial-gradient(55% 50% at 14% 88%, rgb(44 110 53 / 0.16), transparent 66%)',
+            }}
+          />
+          {/* Grain, from the inline data URI in globals.css — no third-party
+              request for a texture. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 fx fx-grain" />
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
@@ -322,20 +497,26 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              <motion.div variants={staggerItem}>
-                <div className="inline-flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded-full mb-5 shadow-inner">
-                  <Award size={14} className="text-amber-300" />
-                  Official Master Rate Cards · July 2026 Tariffs
-                </div>
-              </motion.div>
-
-              <motion.h1 
-                variants={staggerItem}
-                className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.05] tracking-wide mb-5 text-white"
+              <motion.h1
+                variants={blurUp}
+                className="h1-hero mb-5 text-white"
               >
                 {heroData?.title?.split("\n")[0] || "Ship Internationally."}<br />
-                <span className="bg-gradient-to-r from-emerald-300 via-amber-200 to-emerald-100 bg-clip-text text-transparent">
+                {/* The second line was a three-stop gradient clipped to the
+                    text. Emphasis now comes from colour alone, which survives
+                    high-contrast mode and forced-colours. */}
+                <span className="text-[var(--accent-gold)] relative inline-block">
                   {heroData?.title?.split("\n")[1] || "Direct Verified Rates."}
+                  {/* Underline draws itself in after the headline resolves.
+                      Purely decorative, so it is hidden from assistive tech.
+                      Follows the headline to gold so the mark and the words it
+                      underlines read as one element. */}
+                  <motion.span
+                    aria-hidden="true"
+                    variants={drawLine}
+                    style={{ transformOrigin: 'left center' }}
+                    className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-[var(--accent-gold-soft)]/70"
+                  />
                 </span>
               </motion.h1>
 
@@ -346,27 +527,40 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 {heroData?.subtitle || "Compare live rates from DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy. Free doorstep pickup & vacuum packaging included."}
               </motion.p>
 
-              {/* Quick Track Input — inline result, no page navigation */}
+              {/* Quick track input. Result renders inline, no page navigation. */}
               <motion.div variants={staggerItem} className="mb-10">
+                <label htmlFor="hero-track" className="sr-only">
+                  Tracking or AWB number
+                </label>
                 <form
                   onSubmit={handleTrack}
-                  className="flex items-center bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-2 max-w-lg shadow-[var(--shadow-card)] focus-within:bg-white/15 focus-within:border-emerald-400/50 transition-all"
+                  className="flex items-center rounded-2xl p-2 max-w-lg transition-all border-2 border-emerald-400/40 bg-white/10 backdrop-blur-xl focus-within:border-emerald-400/70 focus-within:bg-white/14"
+                  style={{ boxShadow: '0 4px 24px -4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.15)' }}
                 >
-                  <Search className="text-emerald-200 ml-3 mr-2 shrink-0" size={20} />
+                  <Search className="text-emerald-300 ml-3 mr-2 shrink-0" size={22} aria-hidden="true" />
                   <input
+                    id="hero-track"
                     type="text"
                     value={trackQuery}
                     onChange={e => { setTrackQuery(e.target.value); setTrackResult(null); setTrackError(''); }}
-                    placeholder="Enter Tracking or AWB Number..."
-                    className="bg-transparent text-white placeholder-emerald-100/60 font-medium text-base w-full focus:outline-none px-2 py-1"
+                    onBlur={() => { if (trackQuery.trim()) setTrackError(validateTrackingNumber(trackQuery) ?? ''); }}
+                    placeholder="Enter tracking or AWB number"
+                    aria-invalid={!!trackError}
+                    aria-describedby={trackError ? 'hero-track-error' : undefined}
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={40}
+                    className="bg-transparent text-white placeholder-emerald-100/60 font-semibold text-base w-full focus:outline-none px-2 py-1.5"
                     required
                   />
                   <button
                     type="submit"
-                    disabled={trackLoading || !trackQuery.trim()}
-                    className="bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-50 text-white px-6 py-3.5 rounded-xl font-bold transition-all shadow-md flex items-center gap-2 shrink-0"
+                    disabled={trackLoading}
+                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white px-6 min-h-11 rounded-xl font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] flex items-center gap-2 shrink-0"
                   >
-                    {trackLoading ? <Loader2 size={16} className="animate-spin" /> : null}
+                    {trackLoading ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    ) : null}
                     Track
                   </button>
                 </form>
@@ -382,9 +576,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       className="mt-3 max-w-lg"
                     >
                       {trackError ? (
-                        <div className="bg-red-900/60 backdrop-blur-md border border-red-500/40 rounded-2xl px-4 py-3.5 flex items-start gap-3">
-                          <AlertCircle size={16} className="text-red-300 shrink-0 mt-0.5" />
-                          <p className="text-red-200 text-sm font-medium">{trackError}</p>
+                        <div
+                          id="hero-track-error"
+                          role="alert"
+                          className="bg-red-950/70 backdrop-blur-xl border border-red-400/40 rounded-2xl px-4 py-3.5 flex items-start gap-3"
+                        >
+                          <AlertCircle size={16} className="text-red-300 shrink-0 mt-0.5" aria-hidden="true" />
+                          <p className="text-red-100 text-sm font-medium">{trackError}</p>
                         </div>
                       ) : trackResult ? (() => {
                         const s = trackResult;
@@ -395,7 +593,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           (a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
                         )[0];
                         return (
-                          <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl overflow-hidden">
+                          <div className="glass-dark-strong rounded-2xl overflow-hidden">
                             {/* Status header */}
                             <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-3">
                               <div>
@@ -458,7 +656,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                                 <span className="text-xs text-white/60">{s.courier_name}</span>
                               )}
                               {s.estimated_days && (
-                                <span className="text-xs text-amber-300 font-semibold">ETA: {s.estimated_days}</span>
+                                <span className="text-xs text-emerald-300 font-semibold">ETA: {s.estimated_days}</span>
                               )}
                             </div>
 
@@ -501,19 +699,25 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               </motion.div>
 
               {/* Floating Glassmorphism Badges */}
-              <motion.div variants={staggerItem} className="grid grid-cols-3 gap-3 border-t border-emerald-800/60 pt-6">
-                <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
-                  <p className="text-xl font-bold text-amber-300">18+ Yrs</p>
-                  <p className="text-[11px] text-emerald-200/80">Chennai Hub since 2006</p>
-                </div>
-                <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
-                  <p className="text-xl font-bold text-emerald-300">50,000+</p>
-                  <p className="text-[11px] text-emerald-200/80">Delivered Globally</p>
-                </div>
-                <div className="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-xl">
-                  <p className="text-xl font-bold text-white">220+</p>
-                  <p className="text-[11px] text-emerald-200/80">Active Air Routes</p>
-                </div>
+              <motion.div
+                variants={fastStagger}
+                className="grid grid-cols-3 gap-3 border-t border-emerald-800/60 pt-6"
+              >
+                {[
+                  { value: '18+ Yrs',  label: 'Chennai Hub since 2006', tone: 'text-emerald-300' },
+                  { value: '50,000+',  label: 'Delivered Globally',     tone: 'text-emerald-300' },
+                  { value: '220+',     label: 'Active Air Routes',      tone: 'text-white' },
+                ].map(stat => (
+                  <motion.div
+                    key={stat.value}
+                    variants={popIn}
+                    whileHover={{ y: -4, transition: { duration: 0.2 } }}
+                    className="glass-dark p-3 rounded-xl cursor-default"
+                  >
+                    <p className={`text-xl font-bold ${stat.tone}`}>{stat.value}</p>
+                    <p className="text-[11px] text-emerald-200/80">{stat.label}</p>
+                  </motion.div>
+                ))}
               </motion.div>
             </motion.div>
 
@@ -524,19 +728,19 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              <div className="bg-white rounded-3xl p-6 sm:p-8 text-[#171A17] shadow-2xl border border-emerald-100 relative">
+              <div id="rate-calculator" className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
                 
-                <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#EAF5EB] flex items-center justify-center text-[#2C6E35]">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-6 pb-3 border-b border-hairline">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="w-9 h-9 shrink-0 rounded-xl bg-brand-light flex items-center justify-center text-brand">
                       <Calculator size={19} />
                     </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-[#171A17] tracking-wide">Live Rate Calculator</h2>
-                      <p className="text-[11px] text-[#565C56] font-medium">Instant quotes derived from official tariffs</p>
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-bold text-ink tracking-wide">Live Rate Calculator</h2>
+                      <p className="text-[11px] text-ink-soft font-medium">Instant quotes derived from official tariffs</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-semibold uppercase tracking-widest text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full border border-[#C6E6C9]">
+                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-tightst text-brand bg-brand-light px-3 py-1 rounded-full border border-brand/20">
                     July 2026 Tariffs
                   </span>
                 </div>
@@ -545,32 +749,60 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   
                   {/* Destination Country */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                    <label className="block text-[11px] font-semibold text-ink-soft uppercase tracking-[0.14em] mb-1.5">
                       Destination Country *
                     </label>
                     <div className="relative">
                       <select
+                        id="rate-country"
                         required
                         value={country}
-                        onChange={e => setCountry(e.target.value)}
-                        className="w-full border border-[#CBD2CB] rounded-xl px-4 py-3 bg-white text-sm text-[#171A17] font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-[#2C6E35] focus:border-transparent transition-all"
+                        aria-invalid={!!fieldErrors.country}
+                        aria-describedby={fieldErrors.country ? 'rate-country-error' : undefined}
+                        onChange={e => { setCountry(e.target.value); revalidate({ country: e.target.value }); }}
+                        onBlur={() => { setTouched(t => ({ ...t, country: true })); revalidate({}); }}
+                        className={`w-full border rounded-xl px-4 py-3 bg-white text-sm text-ink font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:border-transparent transition-all ${
+                          fieldErrors.country
+                            ? 'border-red-400 focus:ring-red-400'
+                            : 'border-hairline focus:ring-brand'
+                        }`}
                       >
-                        {(dynamicCountries.map((c: any) => c.name || c)).map(c => <option key={c} value={c}>{c}</option>)}
+                        {/* Highest-volume lanes first, then everything else A→Z. */}
+                        {recommendedCountries.length > 0 && (
+                          <optgroup label="★ Recommended destinations">
+                            {recommendedCountries.map((c: string) => <option key={`rec-${c}`} value={c}>{c}</option>)}
+                          </optgroup>
+                        )}
+                        <optgroup label="All destinations (A–Z)">
+                          {otherCountries.map((c: string) => <option key={c} value={c}>{c}</option>)}
+                        </optgroup>
                       </select>
                       <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />
                     </div>
+                    <AnimatePresence>
+                      {fieldErrors.country && (
+                        <motion.p
+                          id="rate-country-error" role="alert"
+                          variants={fieldError} initial="hidden" animate="show" exit="hidden"
+                          className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center gap-1"
+                        >
+                          <AlertCircle size={12} className="shrink-0" aria-hidden="true" />
+                          {fieldErrors.country}
+                        </motion.p>
+                      )}
+                    </AnimatePresence>
 
                     {/* Quick Popular Country Chips */}
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {(dynamicCountries.slice(0, 6).map((c: any) => c.name || c)).map(c => (
+                      {recommendedCountries.map((c: string) => (
                         <button
                           key={c}
                           type="button"
-                          onClick={() => setCountry(c)}
+                          onClick={() => { setCountry(c); revalidate({ country: c }); }}
                           className={`text-[11px] px-2.5 py-0.5 rounded-md border font-semibold transition-all ${
                             country === c
-                              ? 'bg-[#2C6E35] text-white border-[#2C6E35]'
-                              : 'bg-gray-50 text-[#565C56] border-gray-200 hover:border-[#2C6E35]'
+                              ? 'bg-brand text-white border-brand'
+                              : 'bg-gray-50 text-ink-soft border-hairline hover:border-brand'
                           }`}
                         >
                           {c}
@@ -584,39 +816,68 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     
                     {/* Actual Weight */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                      <label className="block text-[11px] font-semibold text-ink-soft uppercase tracking-[0.14em] mb-1.5">
                         Weight (kg) *
                       </label>
-                      <div className="flex items-center border border-[#CBD2CB] rounded-xl overflow-hidden bg-white">
-                        <button 
+                      <div className={`flex items-center border rounded-xl overflow-hidden bg-white transition-colors ${
+                        fieldErrors.weight ? 'border-red-400' : 'border-hairline'
+                      }`}>
+                        <button
                           type="button"
-                          onClick={() => setWeight(w => Math.max(0.5, parseFloat((w - 0.5).toFixed(1))))} 
-                          className="px-3 py-2.5 text-[#565C56] hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
+                          aria-label="Decrease weight by 0.5 kg"
+                          onClick={() => {
+                            const next = Math.max(WEIGHT_MIN_KG, parseFloat(((parseFloat(weight) || 0) - 0.5).toFixed(1)));
+                            const v = String(next);
+                            setWeight(v); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: v });
+                          }}
+                          className="px-3 py-2.5 text-ink-soft hover:bg-[var(--bg-alt)] text-lg font-bold transition-colors"
                         >−</button>
                         <input
-                          type="number" step="0.1" min="0.1" required
+                          id="rate-weight"
+                          type="number" step="0.1" min={WEIGHT_MIN_KG} max={WEIGHT_MAX_KG} required
+                          inputMode="decimal"
                           value={weight}
-                          onChange={e => setWeight(Math.max(0.1, parseFloat(e.target.value) || 0.5))}
-                          className="w-full text-center text-sm font-bold text-[#171A17] focus:outline-none"
+                          aria-invalid={!!fieldErrors.weight}
+                          aria-describedby={fieldErrors.weight ? 'rate-weight-error' : undefined}
+                          onChange={e => { setWeight(e.target.value); revalidate({ weight: e.target.value }); }}
+                          onBlur={() => { setTouched(t => ({ ...t, weight: true })); revalidate({}); }}
+                          className="w-full text-center text-sm font-bold text-ink focus:outline-none"
                         />
-                        <button 
+                        <button
                           type="button"
-                          onClick={() => setWeight(w => parseFloat((w + 0.5).toFixed(1)))} 
-                          className="px-3 py-2.5 text-[#565C56] hover:bg-[#F4F9F5] text-lg font-bold transition-colors"
+                          aria-label="Increase weight by 0.5 kg"
+                          onClick={() => {
+                            const next = Math.min(WEIGHT_MAX_KG, parseFloat(((parseFloat(weight) || 0) + 0.5).toFixed(1)));
+                            const v = String(next);
+                            setWeight(v); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: v });
+                          }}
+                          className="px-3 py-2.5 text-ink-soft hover:bg-[var(--bg-alt)] text-lg font-bold transition-colors"
                         >+</button>
                       </div>
+                      <AnimatePresence>
+                        {fieldErrors.weight && (
+                          <motion.p
+                            id="rate-weight-error" role="alert"
+                            variants={fieldError} initial="hidden" animate="show" exit="hidden"
+                            className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center gap-1"
+                          >
+                            <AlertCircle size={12} className="shrink-0" aria-hidden="true" />
+                            {fieldErrors.weight}
+                          </motion.p>
+                        )}
+                      </AnimatePresence>
                     </div>
 
                     {/* Category */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#424742] uppercase tracking-[0.14em] mb-1.5">
+                      <label className="block text-[11px] font-semibold text-ink-soft uppercase tracking-[0.14em] mb-1.5">
                         Shipment Type
                       </label>
                       <div className="relative">
                         <select
                           value={itemType}
                           onChange={e => setItemType(e.target.value)}
-                          className="w-full border border-[#CBD2CB] rounded-xl px-4 py-2.5 bg-white text-sm text-[#171A17] font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                          className="w-full border border-hairline rounded-xl px-4 py-2.5 bg-white text-sm text-ink font-bold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-brand"
                         >
                           {ITEM_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
@@ -627,27 +888,46 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   </div>
 
                   {/* Optional Dimensions */}
-                  <div className="border-t border-gray-100 pt-3">
-                    <p className="text-[11px] font-semibold text-[#565C56] mb-2 uppercase tracking-wider">
-                      Dimensions (cm) <span className="font-normal text-gray-500 normal-case">— optional, for volumetric check</span>
+                  <div className="border-t border-hairline pt-3">
+                    <p className="text-[11px] font-semibold text-ink-soft mb-2 uppercase tracking-tightr">
+                      Dimensions (cm) <span className="font-normal text-ink-muted normal-case">(optional, for volumetric check)</span>
                     </p>
                     <div className="grid grid-cols-3 gap-2">
-                      <input
-                        type="number" min="1" placeholder="L cm"
-                        value={length} onChange={e => setLength(e.target.value)}
-                        className="border border-[#CBD2CB] rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
-                      />
-                      <input
-                        type="number" min="1" placeholder="W cm"
-                        value={width} onChange={e => setWidth(e.target.value)}
-                        className="border border-[#CBD2CB] rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
-                      />
-                      <input
-                        type="number" min="1" placeholder="H cm"
-                        value={height} onChange={e => setHeight(e.target.value)}
-                        className="border border-[#CBD2CB] rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
-                      />
+                      {([
+                        { id: 'rate-length', key: 'length' as const, ph: 'L cm', val: length, set: setLength },
+                        { id: 'rate-width',  key: 'width'  as const, ph: 'W cm', val: width,  set: setWidth  },
+                        { id: 'rate-height', key: 'height' as const, ph: 'H cm', val: height, set: setHeight },
+                      ]).map(f => (
+                        <input
+                          key={f.id}
+                          id={f.id}
+                          type="number" min={DIMENSION_MIN_CM} max={DIMENSION_MAX_CM} placeholder={f.ph}
+                          inputMode="decimal"
+                          aria-label={`${f.ph.replace(' cm', '')} in centimetres`}
+                          aria-invalid={!!fieldErrors[f.key]}
+                          value={f.val}
+                          onChange={e => { f.set(e.target.value); revalidate({ [f.key]: e.target.value }); }}
+                          onBlur={() => { setTouched(t => ({ ...t, [f.key]: true })); revalidate({}); }}
+                          className={`border rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 transition-colors ${
+                            fieldErrors[f.key] || fieldErrors.dimensions
+                              ? 'border-red-400 focus:ring-red-400'
+                              : 'border-hairline focus:ring-brand'
+                          }`}
+                        />
+                      ))}
                     </div>
+                    <AnimatePresence>
+                      {(fieldErrors.length || fieldErrors.width || fieldErrors.height || fieldErrors.dimensions) && (
+                        <motion.p
+                          role="alert"
+                          variants={fieldError} initial="hidden" animate="show" exit="hidden"
+                          className="mt-1.5 text-[11px] font-semibold text-red-600 flex items-center gap-1"
+                        >
+                          <AlertCircle size={12} className="shrink-0" aria-hidden="true" />
+                          {fieldErrors.length || fieldErrors.width || fieldErrors.height || fieldErrors.dimensions}
+                        </motion.p>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   {/* Submit Button */}
@@ -656,7 +936,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     disabled={loading}
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
-                    className="w-full bg-[#2C6E35] hover:bg-[#1A4A22] disabled:opacity-60 text-white py-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
+                    className="w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-white py-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg mt-2 tracking-wide"
                   >
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Fetching Live Rates…</> : <><Calculator size={16} /> Calculate Live Rates</>}
                   </motion.button>
@@ -680,25 +960,30 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
       {/* ── LIVE RATE CALCULATOR RESULTS ─────────────────────────────── */}
       {result && (
-        <section id="rate-calculator-results" className="py-14 bg-[#F4F9F5] border-b border-[#E1E6E1]">
+        <section id="rate-calculator-results" className="py-16 sm:py-20 bg-brand-light/40">
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             
-            <div className="flex items-center justify-between flex-wrap gap-3 bg-white p-5 rounded-2xl border border-[#CBD2CB] mb-8 shadow-xs">
+            <div className="card flex items-center justify-between flex-wrap gap-3 p-5 rounded-xl mb-8">
               <div className="flex items-center gap-3 text-sm flex-wrap">
-                <span className="font-bold text-[#171A17]">Route: India → {result.destination_country}</span>
+                <span className="font-bold text-ink">Route: India → {result.destination_country}</span>
                 <span className="text-[#6B716B]">|</span>
-                <span className="text-[#565C56]">Actual: <strong>{result.actual_weight} kg</strong></span>
+                <span className="text-ink-soft">Actual: <strong>{result.actual_weight} kg</strong></span>
                 <span className="text-[#6B716B]">|</span>
-                <span className="text-[#2C6E35] font-bold">Chargeable Billed Weight: {result.chargeable_weight} kg</span>
+                <span className="text-brand font-bold">Chargeable Billed Weight: {result.chargeable_weight} kg</span>
                 {result.volumetric_weight > result.actual_weight && (
-                  <span className="text-amber-800 text-xs font-bold bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200">
+                  <span className="text-[var(--brand-dark)] text-xs font-bold bg-[var(--brand-light)] px-2.5 py-0.5 rounded border border-[var(--brand-tint-border)]">
                     Volumetric Rule Applied ({result.volumetric_weight} kg)
                   </span>
                 )}
               </div>
-              <button 
-                onClick={() => setResult(null)} 
-                className="text-xs font-semibold text-[#2C6E35] hover:underline flex items-center gap-1"
+              <button
+                onClick={() => {
+                  setResult(null);
+                  setTimeout(() => {
+                    document.getElementById('rate-calculator')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }, 50);
+                }}
+                className="text-xs font-semibold text-brand hover:underline flex items-center gap-1"
               >
                 <RefreshCw size={12} /> Modify Search
               </button>
@@ -706,7 +991,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
             <motion.div variants={fastStagger} initial="hidden" animate="show" className="space-y-4">
               {(result.options || []).map((opt, i) => {
-                const badgeStyle = COURIER_BADGES[opt.courier_name] || { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-gray-200' };
+                const badgeStyle = COURIER_BADGES[opt.courier_name] || { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-hairline' };
                 const isCheapest = i === 0;
 
                 return (
@@ -714,8 +999,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     key={i}
                     variants={staggerItem}
                     whileHover={{ y: -3 }}
-                    className={`bg-white rounded-2xl p-6 border-2 transition-all ${
-                      isCheapest ? 'border-[#2C6E35] shadow-lg bg-emerald-50/20' : 'border-[#CBD2CB] shadow-xs'
+                    className={`card rounded-xl p-6 transition-all ${
+                      isCheapest ? 'ring-2 ring-brand' : ''
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -725,38 +1010,39 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>
                             {opt.courier_name}
                           </span>
-                          <span className="text-xs text-[#565C56] font-semibold">{opt.service_name}</span>
+                          <span className="text-xs text-ink-soft font-semibold">{opt.service_name}</span>
                           {opt.integration_mode && opt.integration_mode !== 'LIVE' && (
-                            <span className="bg-gray-100 text-gray-500 text-[9px] font-bold px-2 py-0.5 rounded border border-gray-200 uppercase">
+                            <span className="bg-gray-100 text-gray-500 text-[9px] font-bold px-2 py-0.5 rounded border border-hairline uppercase">
                               {opt.integration_mode.replace(/_/g, ' ')}
                             </span>
                           )}
                           {isCheapest && (
-                            <span className="bg-[#2C6E35] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                            <span className="bg-brand text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-tightr">
                               Best Value
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#565C56] flex items-center gap-2 pt-1 font-medium">
-                          <Clock size={13} className="text-[#2C6E35]" /> Transit Time: <strong>{opt.estimated_days}</strong>
+                        <p className="text-xs text-ink-soft flex items-center gap-2 pt-1 font-medium">
+                          <Clock size={13} className="text-brand" /> Transit Time: <strong>{opt.estimated_days}</strong>
                         </p>
                       </div>
 
                       <div className="text-right sm:text-right shrink-0">
-                        <div className="text-3xl font-bold text-[#171A17] tracking-wide">₹{opt.total.toLocaleString('en-IN')}</div>
+                        <div className="text-3xl font-bold text-ink tracking-tight">₹{opt.total.toLocaleString('en-IN')}</div>
                         <p className="text-[10px] text-gray-500 font-medium mt-0.5">All-Inclusive with 18% GST</p>
                       </div>
 
                     </div>
 
-                    <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-3 gap-2 text-xs text-[#565C56] bg-gray-50/60 p-3 rounded-xl">
-                      <div><span className="font-bold text-[#171A17]">₹{opt.base_rate.toLocaleString('en-IN')}</span><br />Base Tariff</div>
-                      <div><span className="font-bold text-[#171A17]">₹{opt.fuel_surcharge.toLocaleString('en-IN')}</span><br />Fuel Surcharge</div>
-                      <div><span className="font-bold text-[#171A17]">₹{opt.gst.toLocaleString('en-IN')}</span><br />GST (18%)</div>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-3 text-xs text-[#565C56] font-medium">
+                    {/* The base-tariff / fuel-surcharge / GST split that used to
+                        sit here is gone: customers are quoted one all-inclusive
+                        price, and the components are commercially sensitive
+                        (they expose the wholesale tariff we buy at). The
+                        "All-Inclusive with 18% GST" line above still tells the
+                        customer tax is covered, and the receipt remains an
+                        itemised GST invoice, which tax rules require. */}
+                    <div className="mt-4 pt-4 border-t border-hairline flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-3 text-xs text-ink-soft font-medium">
                         <span>✓ Free Doorstep Pickup</span>
                         <span>✓ Vacuum Packaging</span>
                         <span>✓ Live WhatsApp Track</span>
@@ -764,7 +1050,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                       <Link
                         href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(itemType)}`}
-                        className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5"
+                        className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5"
                       >
                         Book with {opt.courier_name} <ArrowRight size={14} />
                       </Link>
@@ -780,23 +1066,20 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       )}
 
       {/* ── INTERACTIVE LOGISTICS OPERATIONS CAROUSEL SECTION ──────────── */}
-      <section className="py-16 bg-white border-b border-[#E1E6E1]">
+      <section className="section section-alt fx fx-mesh fx-edge-top">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <motion.div 
-            className="text-center max-w-3xl mx-auto mb-10"
+
+          <motion.div
+            className="text-center max-w-3xl mx-auto mb-7"
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
-              Visual Courier Journey
-            </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
+            <h2 className="h2-section text-ink mb-3">
               Real-World Operations Gallery
             </h2>
-            <p className="text-[#565C56] text-sm">
+            <p className="text-ink-soft text-sm">
               See how your parcel is processed from doorstep pickup to final airport customs dispatch.
             </p>
           </motion.div>
@@ -820,15 +1103,15 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       src={CAROUSEL_SLIDES[currentSlide].image}
                       alt={CAROUSEL_SLIDES[currentSlide].title}
                       fill
+                      sizes="(max-width: 1024px) 100vw, 58vw"
                       className="object-cover"
-                      priority
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent lg:hidden" />
                   </motion.div>
                 </AnimatePresence>
 
                 {/* Stage Tag Overlay */}
-                <div className="absolute top-5 left-5 bg-black/60 backdrop-blur-md text-amber-300 text-xs font-semibold px-3.5 py-1.5 rounded-full border border-white/20">
+                <div className="glass-dark-strong absolute top-5 left-5 text-emerald-200 text-xs font-semibold px-3.5 py-1.5 rounded-full">
                   {CAROUSEL_SLIDES[currentSlide].tag}
                 </div>
               </div>
@@ -854,10 +1137,16 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       <button
                         key={idx}
                         onClick={() => setCurrentSlide(idx)}
-                        className={`h-2 rounded-full transition-all ${
-                          currentSlide === idx ? 'w-8 bg-amber-400' : 'w-2 bg-emerald-800'
-                        }`}
-                      />
+                        aria-label={`Go to slide ${idx + 1}`}
+                        aria-current={currentSlide === idx}
+                        className="-my-4 flex h-10 items-center justify-center"
+                      >
+                        <span
+                          className={`block h-2 rounded-full transition-all ${
+                            currentSlide === idx ? 'w-8 bg-emerald-400' : 'w-2 bg-emerald-800'
+                          }`}
+                        />
+                      </button>
                     ))}
                   </div>
 
@@ -886,64 +1175,68 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── LOGISTICS SERVICES GRID WITH REAL UN SPLASH IMAGERY ──────────── */}
-      <section className="py-16 bg-[#F9FBF9] border-b border-[#E1E6E1]">
+      <section className="section fx fx-dots">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <motion.div 
-            className="text-center max-w-3xl mx-auto mb-12"
+
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-8"
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full mb-3 border border-[#C6E6C9]">
-              Specialized Shipping Solutions
-            </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] tracking-wide mb-3 leading-tight">
+            <h2 className="h2-section text-ink mb-2">
               Tailored for Students, Families &amp; Exporters
             </h2>
-            <p className="text-[#565C56] text-base leading-relaxed">
+            <p className="text-ink-soft text-sm leading-relaxed">
               Whether sending university transcripts to the US or homemade snacks to the Gulf, we deliver with speed and care.
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {dynamicServices.map((service) => (
+          {/* Staggered as a group: the cards now cascade in reading order
+              instead of each one firing its own viewport trigger, which made
+              them pop in together and read as a single flash. */}
+          <motion.div
+            variants={fastStagger}
+            initial="hidden"
+            whileInView="show"
+            viewport={VIEW_ONCE}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+          >
+            {dynamicServices.map((service: any) => (
               <motion.div
                 key={service.title}
                 variants={fadeUp}
-                initial="hidden"
-                whileInView="show"
-                viewport={VIEW_ONCE}
                 whileHover={{ y: -6 }}
-                className={`rounded-2xl border ${service.bg} bg-white shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group`}
+                className="card hover-lift rounded-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
               >
                 <div>
                   <div className="relative h-44 w-full overflow-hidden">
-                    <Image 
-                      src={service.image} 
+                    <Image
+                      src={service.image}
                       alt={service.title}
                       fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    <span className="absolute bottom-3 left-3 text-[10px] font-semibold uppercase tracking-wider text-white bg-[#2C6E35] px-2.5 py-1 rounded-md">
+                    <span className="absolute bottom-3 left-3 text-[10px] font-semibold uppercase tracking-tightr text-white bg-brand px-2.5 py-1 rounded-md">
                       {service.tag}
                     </span>
                   </div>
 
                   <div className="p-5">
-                    <h3 className="text-base font-semibold text-[#171A17] mb-2 group-hover:text-[#2C6E35] transition-colors">
+                    <h3 className="text-base font-semibold text-ink mb-2 group-hover:text-brand transition-colors">
                       {service.title}
                     </h3>
-                    <p className="text-xs text-[#565C56] leading-relaxed mb-4 font-normal">
+                    <p className="text-xs text-ink-soft leading-relaxed mb-4 font-normal">
                       {service.desc}
                     </p>
 
-                    <ul className="space-y-2 mb-4 border-t border-gray-100 pt-3">
-                      {service.highlights.map((h, i) => (
-                        <li key={i} className="flex items-center gap-2 text-xs text-[#424742] font-medium">
-                          <Check size={13} className="text-[#2C6E35] shrink-0" strokeWidth={3} />
+                    <ul className="space-y-2 mb-4 border-t border-hairline pt-3">
+                      {service.highlights.map((h: string, i: number) => (
+                        <li key={i} className="flex items-center gap-2 text-xs text-ink-soft font-medium">
+                          <Check size={13} className="text-brand shrink-0" strokeWidth={3} />
                           <span>{h}</span>
                         </li>
                       ))}
@@ -954,7 +1247,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 <div className="px-5 pb-5">
                   <Link
                     href={service.link}
-                    className="inline-flex items-center justify-between w-full text-xs font-bold text-[#2C6E35] group-hover:text-[#184620] pt-2 border-t border-gray-100"
+                    className="inline-flex items-center justify-between w-full text-xs font-bold text-brand group-hover:text-[#184620] pt-2 border-t border-hairline"
                   >
                     <span>Learn details &amp; rates</span>
                     <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
@@ -962,29 +1255,26 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </div>
               </motion.div>
             ))}
-          </div>
+          </motion.div>
 
         </div>
       </section>
 
       {/* ── COUNTRY HUBS & CUSTOMS GUIDE SECTION ───────────────────── */}
-      <section className="py-16 bg-white border-b border-[#E1E6E1]">
+      <section className="section section-alt fx fx-mesh-alt fx-edge-top">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <motion.div 
-            className="text-center max-w-3xl mx-auto mb-12"
+
+          <motion.div
+            className="text-center max-w-2xl mx-auto mb-8"
             variants={fadeUp}
             initial="hidden"
             whileInView="show"
             viewport={VIEW_ONCE}
           >
-            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
-              Global Destinations Guide
-            </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
+            <h2 className="h2-section text-ink mb-3">
               Popular Shipping Routes &amp; Customs Rules
             </h2>
-            <p className="text-[#565C56] text-sm">
+            <p className="text-ink-soft text-sm">
               Click any destination to view transit times, permitted items, and starting tariffs.
             </p>
           </motion.div>
@@ -999,15 +1289,15 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                   onClick={() => setActiveHubIndex(idx)}
                   className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
                     activeHubIndex === idx
-                      ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-bold shadow-xs'
-                      : 'border-[#CBD2CB] bg-white text-[#171A17] hover:border-[#2C6E35]'
+                      ? 'border-brand bg-brand-light text-brand font-bold shadow-xs'
+                      : 'border-hairline bg-white text-ink hover:border-brand'
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-2xl">{hub.flag}</span>
                     <div>
                       <p className="text-sm font-bold">{hub.country}</p>
-                      <p className="text-[11px] font-medium text-[#565C56]">Transit: {hub.transit}</p>
+                      <p className="text-[11px] font-medium text-ink-soft">Transit: {hub.transit}</p>
                     </div>
                   </div>
                   <span className="text-xs font-bold">From {hub.starting}</span>
@@ -1016,47 +1306,47 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             </div>
 
             {/* Active Hub Card Details */}
-            <div className="lg:col-span-8 bg-[#F4F9F5] border border-[#CBD2CB] rounded-3xl p-6 sm:p-8">
+            <div className="lg:col-span-8 bg-[var(--bg-alt)] border border-hairline rounded-3xl p-6 sm:p-8">
               {(() => {
                 const hub = COUNTRY_HUBS[activeHubIndex];
                 return (
                   <div>
-                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#CBD2CB]">
-                      <div className="flex items-center gap-3">
-                        <span className="text-4xl">{hub.flag}</span>
-                        <div>
-                          <h3 className="text-2xl font-bold text-[#171A17] tracking-wide">{hub.country} Express Route</h3>
-                          <p className="text-xs text-[#565C56] font-medium">Direct carriers: {hub.carrier}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-6 pb-4 border-b border-hairline">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="text-4xl shrink-0">{hub.flag}</span>
+                        <div className="min-w-0">
+                          <h3 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">{hub.country} Express Route</h3>
+                          <p className="text-xs text-ink-soft font-medium">Direct carriers: {hub.carrier}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <span className="text-xs text-[#565C56] font-medium">Starting Rate</span>
-                        <p className="text-2xl font-bold text-[#2C6E35]">{hub.starting}</p>
+                      <div className="shrink-0 text-right">
+                        <span className="text-xs text-ink-soft font-medium">Starting Rate</span>
+                        <p className="text-2xl font-bold text-brand">{hub.starting}</p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
-                      <div className="bg-white p-5 rounded-2xl border border-[#CBD2CB]">
-                        <h4 className="text-xs font-semibold text-[#2C6E35] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                      <div className="card p-5 rounded-xl">
+                        <h4 className="text-xs font-semibold text-brand uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <CheckCircle2 size={14} /> Permitted Items
                         </h4>
-                        <p className="text-xs text-[#565C56] leading-relaxed font-medium">
+                        <p className="text-xs text-ink-soft leading-relaxed font-medium">
                           {hub.allowed}
                         </p>
                       </div>
 
-                      <div className="bg-white p-5 rounded-2xl border border-[#CBD2CB]">
-                        <h4 className="text-xs font-semibold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                      <div className="card p-5 rounded-xl">
+                        <h4 className="text-xs font-semibold text-[var(--brand-dark)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <Shield size={14} /> Customs Requirements
                         </h4>
-                        <p className="text-xs text-[#565C56] leading-relaxed font-medium">
+                        <p className="text-xs text-ink-soft leading-relaxed font-medium">
                           Complimentary Commercial Invoice &amp; CSB-V filing included. Receiver ID verification required for customs entry.
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-[#CBD2CB]">
-                      <div className="text-xs text-[#565C56] font-medium">
+                    <div className="card flex items-center justify-between p-4 rounded-md">
+                      <div className="text-xs text-ink-soft font-medium">
                         Ready to ship to <strong>{hub.country}</strong>?
                       </div>
                       <button
@@ -1064,7 +1354,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           setCountry(hub.country);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors inline-flex items-center gap-1"
+                        className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors inline-flex items-center gap-1"
                       >
                         Calculate {hub.country} Rate <ArrowRight size={12} />
                       </button>
@@ -1080,35 +1370,32 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── CUSTOMER REVIEWS ────────────────────────────────────────── */}
-      <section className="py-16 bg-[#F4F9F5] border-b border-[#E1E6E1]">
+      <section className="section fx fx-weave">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          
-          <div className="text-center mb-12">
-            <span className="text-[11px] font-semibold text-[#2C6E35] uppercase tracking-[0.16em] bg-[#EAF5EB] px-3.5 py-1 rounded-full border border-[#C6E6C9]">
-              Customer Feedback
-            </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-[2.5rem] font-bold text-[#171A17] mt-3 mb-2 tracking-wide">
+
+          <div className="text-center mb-8">
+            <h2 className="h2-section text-ink mb-3">
               Trusted by 50,000+ Shippers
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {dynamicTestimonials.map((rev, i) => (
-              <div key={i} className="bg-white p-6 rounded-2xl border border-[#CBD2CB] shadow-xs flex flex-col justify-between">
+            {dynamicTestimonials.map((rev: any, i: number) => (
+              <div key={i} className="card p-6 rounded-xl flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-1 text-amber-400 mb-3">
+                  <div className="flex items-center gap-1 text-emerald-300 mb-3">
                     {[...Array(rev.rating)].map((_, idx) => (
                       <Star key={idx} size={14} fill="currentColor" />
                     ))}
                   </div>
-                  <p className="text-xs text-[#424742] leading-relaxed italic mb-4 font-normal">
+                  <p className="text-xs text-ink-soft leading-relaxed italic mb-4 font-normal">
                     &ldquo;{rev.text}&rdquo;
                   </p>
                 </div>
-                <div className="border-t border-gray-100 pt-3 flex items-center justify-between text-xs">
+                <div className="border-t border-hairline pt-3 flex items-center justify-between text-xs">
                   <div>
-                    <p className="font-bold text-[#171A17]">{rev.name}</p>
-                    <p className="text-[11px] text-[#2C6E35] font-semibold">{rev.location}</p>
+                    <p className="font-bold text-ink">{rev.name}</p>
+                    <p className="text-[11px] text-brand font-semibold">{rev.location}</p>
                   </div>
                   <span className="text-[10px] text-gray-400">{rev.date}</span>
                 </div>
@@ -1120,28 +1407,28 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </section>
 
       {/* ── FAQ ACCORDION ───────────────────────────────────────────── */}
-      <section className="py-16 bg-white border-b border-[#E1E6E1]">
+      <section className="section section-alt fx fx-mesh fx-glow-top fx-edge-top">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
-          
-          <div className="text-center mb-10">
-            <h2 className="text-3xl sm:text-4xl font-bold text-[#171A17] mb-2 tracking-wide">
+
+          <div className="text-center mb-8">
+            <h2 className="h2-section text-ink mb-2">
               Frequently Asked Questions
             </h2>
-            <p className="text-[#565C56] text-sm">Everything you need to know about tariffs, pickup, and customs.</p>
+            <p className="text-ink-soft text-sm">Everything you need to know about tariffs, pickup, and customs.</p>
           </div>
 
           <div className="space-y-3">
-            {dynamicFaq.map((faq, i) => (
-              <div key={i} className="border border-[#CBD2CB] rounded-2xl overflow-hidden bg-white">
+            {dynamicFaq.map((faq: any, i: number) => (
+              <div key={i} className="card rounded-xl overflow-hidden">
                 <button
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full flex items-center justify-between p-5 text-left font-bold text-sm text-[#171A17] hover:bg-[#F4F9F5] transition-colors"
+                  className="w-full flex items-center justify-between p-5 text-left font-bold text-sm text-ink hover:bg-[var(--bg-alt)] transition-colors"
                 >
                   <span>{faq.q}</span>
-                  <ChevronDown size={16} className={`text-[#2C6E35] transition-transform ${openFaq === i ? 'rotate-180' : ''}`} />
+                  <ChevronDown size={16} className={`text-brand transition-transform ${openFaq === i ? 'rotate-180' : ''}`} />
                 </button>
                 {openFaq === i && (
-                  <div className="p-5 pt-0 text-xs text-[#565C56] leading-relaxed border-t border-gray-100 bg-[#F4F9F5]">
+                  <div className="p-5 pt-0 text-xs text-ink-soft leading-relaxed border-t border-hairline bg-[var(--bg-alt)]">
                     {faq.a}
                   </div>
                 )}

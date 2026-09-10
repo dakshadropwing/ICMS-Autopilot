@@ -1,0 +1,1149 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  deliveryPartnersApi,
+  pricingApi,
+  DeliveryPartner,
+  PartnerZone,
+  PartnerRateSlab,
+  PartnerZoneRule,
+  ImportResult,
+  CourierOption,
+} from '@/lib/api';
+import {
+  Truck, Upload, Loader2, RefreshCw, Trash2, Plus, ChevronDown, ChevronRight,
+  AlertTriangle, CheckCircle2, Calculator, Search, Globe, ShieldCheck, Tag,
+  Layers, Percent, DollarSign, Clock, Calendar, Check, SlidersHorizontal, Info, Sparkles
+} from 'lucide-react';
+import PageIntro from './PageIntro';
+import PortalModal from './PortalModal';
+
+const CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'CLOTHING', label: 'Clothing' },
+  { value: 'DOC', label: 'Documents' },
+  { value: 'ELECTRONICS', label: 'Electronics' },
+  { value: 'OTHER', label: 'Other' },
+  { value: 'PARCEL', label: 'Parcel (general)' },
+].sort((a, b) => a.label.localeCompare(b.label));
+
+function NumberField({
+  label, value, onChange, step = '0.01', placeholder = '0', min = '0', max
+}: { label: string; value: number | null | undefined; onChange: (v: number) => void; step?: string; placeholder?: string, min?: string, max?: string }) {
+  return (
+    <label className="flex flex-col gap-1 text-xs font-semibold text-gray-700">
+      <span>{label}</span>
+      <input
+        type="number"
+        step={step}
+        min={min}
+        max={max}
+        placeholder={placeholder}
+        value={value ?? ''}
+        onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+        className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 transition-all"
+      />
+    </label>
+  );
+}
+
+export default function VendorPricingMasterSection() {
+  const [partners, setPartners] = useState<DeliveryPartner[]>([]);
+  const [activePartnerCode, setActivePartnerCode] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Active Partner Details
+  const activePartner = partners.find(p => p.code === activePartnerCode) || partners[0];
+  const [draft, setDraft] = useState<DeliveryPartner | null>(null);
+  const [savingRubric, setSavingRubric] = useState(false);
+  const [rubricMsg, setRubricMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Sub-tabs for active vendor
+  const [activeTab, setActiveTab] = useState<'slabs' | 'zones' | 'rubric' | 'rules' | 'import'>('slabs');
+
+  // Zones & Slabs State
+  const [zones, setZones] = useState<PartnerZone[]>([]);
+  const [slabs, setSlabs] = useState<PartnerRateSlab[]>([]);
+  const [zoneRules, setZoneRules] = useState<PartnerZoneRule[]>([]);
+  const [loadingTables, setLoadingTables] = useState(false);
+  const [zoneQuery, setZoneQuery] = useState('');
+  const [slabSearch, setSlabSearch] = useState('');
+
+  // Add Zone State
+  const [newZone, setNewZone] = useState({ match_value: '', zone: '', service: '' });
+  
+  // Add Slab State
+  const [newSlab, setNewSlab] = useState({
+    zone: '', from_weight_kg: '0', upto_weight_kg: '', rate: '', rate_basis: 'FLAT',
+    service: '', category: 'PARCEL', effective_from: '', effective_to: '',
+  });
+  const [slabError, setSlabError] = useState('');
+
+  // Add Zone Rule State
+  const [newZoneRule, setNewZoneRule] = useState({
+    zone: '', percentage_surcharge: '', per_kg_surcharge: '', min_cost: '', margin_percentage: '',
+  });
+
+  // Import State
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+
+  // Seed State
+  const [seedingDoc, setSeedingDoc] = useState(false);
+  const [seedMsg, setSeedMsg] = useState<string | null>(null);
+
+  // Add New Vendor Modal
+  const [showAddVendorModal, setShowAddVendorModal] = useState(false);
+  const [newVendorCode, setNewVendorCode] = useState('');
+  const [newVendorName, setNewVendorName] = useState('');
+  const [newVendorMode, setNewVendorMode] = useState<'RATE_CARD' | 'DERIVED'>('RATE_CARD');
+  const [creatingVendor, setCreatingVendor] = useState(false);
+
+  // Edit / Delete Vendor Modal
+  const [showEditVendorModal, setShowEditVendorModal] = useState(false);
+  const [editVendorName, setEditVendorName] = useState('');
+  const [editVendorMode, setEditVendorMode] = useState<'RATE_CARD' | 'DERIVED'>('RATE_CARD');
+  const [editVendorRef, setEditVendorRef] = useState('');
+  const [updatingVendor, setUpdatingVendor] = useState(false);
+  const [deletingVendor, setDeletingVendor] = useState(false);
+
+  // Live Test Bench State
+  const [testForm, setTestForm] = useState({
+    destination_country: 'United States',
+    actual_weight: 2.5,
+    category: 'documents',
+  });
+  const [testResults, setTestResults] = useState<CourierOption[] | null>(null);
+  const [testingRate, setTestingRate] = useState(false);
+  const [testError, setTestError] = useState('');
+
+  const loadPartners = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await deliveryPartnersApi.list();
+      setPartners(data || []);
+      if (data && data.length > 0 && !activePartnerCode) {
+        setActivePartnerCode(data[0].code);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Failed to fetch vendor delivery partners.');
+    } finally {
+      setLoading(false);
+    }
+  }, [activePartnerCode]);
+
+  useEffect(() => {
+    loadPartners();
+  }, [loadPartners]);
+
+  useEffect(() => {
+    if (activePartner) {
+      setDraft(activePartner);
+    }
+  }, [activePartner]);
+
+  // Load zones, slabs, zone rules when active partner changes
+  const loadPartnerTables = useCallback(async () => {
+    if (!activePartnerCode) return;
+    setLoadingTables(true);
+    try {
+      const [z, s, zr] = await Promise.all([
+        deliveryPartnersApi.listZones(activePartnerCode, { q: zoneQuery || undefined, limit: 100 }),
+        deliveryPartnersApi.listSlabs(activePartnerCode, { limit: 200 }),
+        deliveryPartnersApi.listZoneRules(activePartnerCode),
+      ]);
+      setZones(z.rows || []);
+      setSlabs(s.rows || []);
+      setZoneRules(zr || []);
+    } catch (e: any) {
+      // silent handle table load errors
+    } finally {
+      setLoadingTables(false);
+    }
+  }, [activePartnerCode, zoneQuery]);
+
+  useEffect(() => {
+    loadPartnerTables();
+  }, [loadPartnerTables]);
+
+  const handleSaveRubric = async () => {
+    if (!draft || !activePartnerCode) return;
+    
+    // Frontend Validation
+    if (
+      (draft.fuel_percentage ?? 0) < 0 || (draft.fuel_percentage ?? 0) > 100 ||
+      (draft.gst_percentage ?? 0) < 0 || (draft.gst_percentage ?? 0) > 100 ||
+      (draft.margin_percentage ?? 0) < 0 || (draft.margin_percentage ?? 0) > 100 ||
+      (draft.percentage_surcharge ?? 0) < 0 || (draft.percentage_surcharge ?? 0) > 100
+    ) {
+      setRubricMsg({ type: 'error', text: 'Percentages must be between 0 and 100.' });
+      return;
+    }
+    
+    if (
+      (draft.awb_fee ?? 0) < 0 || (draft.covid_surcharge ?? 0) < 0 || (draft.per_kg_surcharge ?? 0) < 0 ||
+      (draft.margin_flat_inr ?? 0) < 0 || (draft.margin_per_kg_inr ?? 0) < 0 || 
+      (draft.min_chargeable_weight_kg ?? 0) < 0 || (draft.min_cost ?? 0) < 0 || (draft.derived_multiplier ?? 0) < 0
+    ) {
+      setRubricMsg({ type: 'error', text: 'Fees, multipliers, and minimums cannot be negative.' });
+      return;
+    }
+
+    setSavingRubric(true);
+    setRubricMsg(null);
+    try {
+      await deliveryPartnersApi.update(activePartnerCode, {
+        is_active: draft.is_active,
+        fuel_percentage: draft.fuel_percentage,
+        gst_percentage: draft.gst_percentage,
+        awb_fee: draft.awb_fee,
+        covid_surcharge: draft.covid_surcharge,
+        percentage_surcharge: draft.percentage_surcharge,
+        per_kg_surcharge: draft.per_kg_surcharge,
+        margin_percentage: draft.margin_percentage,
+        margin_flat_inr: draft.margin_flat_inr,
+        margin_per_kg_inr: draft.margin_per_kg_inr,
+        min_chargeable_weight_kg: draft.min_chargeable_weight_kg,
+        min_cost: draft.min_cost,
+        derived_multiplier: draft.derived_multiplier,
+        estimated_days: draft.estimated_days,
+      });
+      setRubricMsg({ type: 'success', text: `Vendor pricing rubric for ${draft.name} saved successfully!` });
+      loadPartners();
+    } catch (err: any) {
+      setRubricMsg({ type: 'error', text: err.message || 'Failed to save vendor pricing rubric.' });
+    } finally {
+      setSavingRubric(false);
+    }
+  };
+
+  const handleCreatePartner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newVendorCode || !newVendorName) return;
+    setCreatingVendor(true);
+    try {
+      const p = await deliveryPartnersApi.create(newVendorCode.toUpperCase(), newVendorName, newVendorMode);
+      setShowAddVendorModal(false);
+      setNewVendorCode('');
+      setNewVendorName('');
+      await loadPartners();
+      setActivePartnerCode(p.code);
+    } catch (e: any) {
+      alert(e.message || 'Failed to create vendor partner');
+    } finally {
+      setCreatingVendor(false);
+    }
+  };
+
+  const handleUpdateVendor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activePartnerCode || !editVendorName) return;
+    setUpdatingVendor(true);
+    try {
+      await deliveryPartnersApi.update(activePartnerCode, {
+        name: editVendorName,
+        pricing_mode: editVendorMode,
+        derived_reference: editVendorRef || undefined,
+      });
+      setShowEditVendorModal(false);
+      await loadPartners();
+    } catch (e: any) {
+      alert(e.message || 'Failed to update vendor');
+    } finally {
+      setUpdatingVendor(false);
+    }
+  };
+
+  const handleDeleteVendor = async () => {
+    if (!activePartnerCode) return;
+    if (!confirm(`Are you sure you want to completely delete ${activePartner?.name}? This cannot be undone.`)) return;
+    setDeletingVendor(true);
+    try {
+      await deliveryPartnersApi.delete(activePartnerCode);
+      setActivePartnerCode('');
+      await loadPartners();
+    } catch (e: any) {
+      alert(e.message || 'Failed to delete vendor');
+    } finally {
+      setDeletingVendor(false);
+    }
+  };
+
+  const handleImportFile = async (file: File, dryRun: boolean) => {
+    if (!activePartnerCode) return;
+    setImporting(true);
+    setImportResult(null);
+    try {
+      const res = await deliveryPartnersApi.importRateCard(activePartnerCode, file, dryRun);
+      setImportResult(res);
+      if (!dryRun) {
+        loadPartners();
+        loadPartnerTables();
+      }
+    } catch (e: any) {
+      setImportResult({ dry_run: dryRun, warnings: [e?.message || 'Import failed'] });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleSeedFromDoc = async () => {
+    setSeedingDoc(true);
+    setSeedMsg(null);
+    try {
+      const res = await deliveryPartnersApi.seedFromDoc();
+      setSeedMsg(res.message || 'Successfully seeded rate sheets from /doc');
+      loadPartners();
+      loadPartnerTables();
+    } catch (err: any) {
+      setSeedMsg(`Seeding failed: ${err?.message || 'Error parsing doc rate sheets'}`);
+    } finally {
+      setSeedingDoc(false);
+    }
+  };
+
+  const handleTestRateEngine = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTestingRate(true);
+    setTestError('');
+    try {
+      const res = await pricingApi.calculate({
+        destination_country: testForm.destination_country,
+        actual_weight: Number(testForm.actual_weight),
+        category: testForm.category,
+      });
+      setTestResults(res.options || []);
+    } catch (err: any) {
+      setTestError(err.message || 'Failed to test rate calculation.');
+    } finally {
+      setTestingRate(false);
+    }
+  };
+
+  const filteredSlabs = slabs.filter(s =>
+    s.zone.toString().includes(slabSearch) ||
+    s.category.toLowerCase().includes(slabSearch.toLowerCase()) ||
+    (s.service || '').toLowerCase().includes(slabSearch.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-6 max-w-[1400px] mx-auto pb-12">
+      <PageIntro
+        icon={Truck}
+        title="Vendor Rate Management"
+        description="Unified master control for all courier vendors (DHL, FedEx, UPS, Aramex, Atlantic, Skynet). Manage base rate slabs, zones, fuel/GST surcharges, margin rules, and bulk Excel imports."
+        stat={`${partners.length} active vendors`}
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleSeedFromDoc}
+              disabled={seedingDoc}
+              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {seedingDoc ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+              <span>Seed Rate Cards (/doc)</span>
+            </button>
+            <button
+              onClick={() => setShowAddVendorModal(true)}
+              className="btn-primary"
+            >
+              <Plus size={15} />
+              <span>Add New Vendor</span>
+            </button>
+          </div>
+        }
+      />
+
+      {seedMsg && (
+        <div className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between ${
+          seedMsg.includes('failed') ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+        }`}>
+          <div className="flex items-center gap-2">
+            {seedMsg.includes('failed') ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}
+            <span>{seedMsg}</span>
+          </div>
+          <button onClick={() => setSeedMsg(null)} className="text-gray-400 hover:text-gray-600">×</button>
+        </div>
+      )}
+
+      {/* Vendor Navigation Tabs */}
+      <div className="bg-white p-3 rounded-2xl border border-gray-100 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {partners.map((p) => {
+            const isActive = p.code === activePartnerCode;
+            return (
+              <button
+                key={p.code}
+                onClick={() => setActivePartnerCode(p.code)}
+                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 border ${
+                  isActive
+                    ? 'bg-[#1A4A22] text-white border-[#1A4A22] shadow-md scale-[1.02]'
+                    : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100 hover:text-gray-900'
+                }`}
+              >
+                <span>{p.name}</span>
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                  isActive ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'
+                }`}>
+                  {p.code}
+                </span>
+                {!p.is_active && (
+                  <span className="w-2 h-2 rounded-full bg-red-400" title="Vendor inactive" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          onClick={loadPartners}
+          className="px-3 py-2 text-xs font-bold text-gray-600 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl flex items-center gap-1.5 transition-colors"
+        >
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      {activePartner && draft && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+          {/* Main Vendor Management Area */}
+          <div className="lg:col-span-8 space-y-6">
+
+            {/* Vendor Header Summary Card */}
+            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-xl font-extrabold text-gray-900">{activePartner.name}</h2>
+                  <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] border border-[var(--brand-tint-border,#C6E6C9)] rounded-md text-xs font-black uppercase">
+                    {activePartner.code}
+                  </span>
+                  <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold ${
+                    activePartner.pricing_mode === 'RATE_CARD'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]'
+                  }`}>
+                    {activePartner.pricing_mode === 'RATE_CARD' ? 'Own Rate Card' : `Derived off ${activePartner.derived_reference}`}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500 mt-1 flex items-center gap-4">
+                  <span>Zones Configured: <strong className="text-gray-800">{activePartner.zone_count}</strong></span>
+                  <span>Weight Slabs: <strong className="text-gray-800">{activePartner.slab_count}</strong></span>
+                  <span>Status: <strong className={activePartner.is_active ? 'text-emerald-600' : 'text-red-600'}>
+                    {activePartner.is_active ? 'Active' : 'Disabled'}
+                  </strong></span>
+                </p>
+              </div>
+
+              {/* Status Toggle & Actions */}
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => {
+                    setEditVendorName(activePartner.name);
+                    setEditVendorMode(activePartner.pricing_mode);
+                    setEditVendorRef(activePartner.derived_reference || '');
+                    setShowEditVendorModal(true);
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
+                >
+                  Edit Details
+                </button>
+                <button
+                  onClick={handleDeleteVendor}
+                  disabled={deletingVendor}
+                  className="px-3 py-1.5 text-xs font-bold text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors shadow-sm disabled:opacity-50"
+                >
+                  {deletingVendor ? 'Deleting...' : 'Delete'}
+                </button>
+                
+                <div className="w-px h-6 bg-gray-200 mx-1"></div>
+
+                <label className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer bg-gray-50 px-3 py-2 rounded-xl border border-gray-200">
+                  <input
+                    type="checkbox"
+                    checked={draft.is_active}
+                    onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })}
+                    className="rounded text-[#1A4A22] focus:ring-[#1A4A22]"
+                  />
+                  <span>Active in Engine</span>
+                </label>
+              </div>
+            </div>
+
+            {/* Sub-Tab Navigation Bar */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
+              <div className="flex border-b border-gray-100 overflow-x-auto">
+                {[
+                  { id: 'slabs', label: 'Weight Slabs & Base Tariff', icon: Layers, count: slabs.length },
+                  { id: 'zones', label: 'Country & Zone Map', icon: Globe, count: zones.length },
+                  { id: 'rubric', label: 'Fuel, GST & Margins', icon: Percent },
+                  { id: 'rules', label: 'Zone Surcharges', icon: SlidersHorizontal, count: zoneRules.length },
+                  { id: 'import', label: 'Bulk Rate Sheet Import', icon: Upload },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id as any)}
+                      className={`px-5 py-3.5 text-xs font-bold transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap ${
+                        isActive
+                          ? 'border-[#1A4A22] text-[#1A4A22] bg-[var(--brand-light,#EAF5EB)]/40'
+                          : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                      }`}
+                    >
+                      <Icon size={14} />
+                      <span>{tab.label}</span>
+                      {tab.count !== undefined && (
+                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                          isActive ? 'bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22]' : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          {tab.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tab 1: Weight Slabs & Base Tariffs */}
+              {activeTab === 'slabs' && (
+                <div className="p-6 space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-gray-900">Vendor Weight Rate Matrix</h3>
+                      <p className="text-xs text-gray-500">Base cost rates charged by {activePartner.name} for each zone &amp; weight range.</p>
+                    </div>
+                    <div className="w-full sm:w-60 relative">
+                      <Search size={13} className="absolute left-3 top-2.5 text-gray-400" />
+                      <input
+                        type="text"
+                        placeholder="Filter zone, category..."
+                        value={slabSearch}
+                        onChange={(e) => setSlabSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Slabs List Table */}
+                  <div className="max-h-72 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white">
+                    {filteredSlabs.length > 0 ? (
+                      filteredSlabs.map((s) => (
+                        <div key={s.id} className="p-3 text-xs flex items-center justify-between gap-3 hover:bg-gray-50/80 transition-colors">
+                          <div className="flex items-center gap-3">
+                            <span className="px-2.5 py-1 bg-slate-900 text-white rounded-lg text-xs font-black">
+                              Zone {s.zone}
+                            </span>
+                            <div>
+                              <span className="font-bold text-gray-900">
+                                {s.from_weight_kg > 0 ? `${s.from_weight_kg} – ` : 'Up to '}
+                                {s.upto_weight_kg} kg
+                              </span>
+                              <div className="text-[11px] text-gray-500 font-medium">
+                                Category: <strong>{s.category}</strong> {s.service ? `· Service: ${s.service}` : ''}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-4">
+                            <div className="text-right">
+                              <span className="text-sm font-black text-[#1A4A22]">
+                                ₹{s.rate}
+                              </span>
+                              <span className="text-[10px] text-gray-500 block font-semibold">
+                                {s.rate_basis === 'PER_KG' || s.rate_basis === 'INCREMENTAL_PER_KG' ? '/ kg' : 'flat tariff'}
+                              </span>
+                            </div>
+
+                            <button
+                              onClick={async () => {
+                                await deliveryPartnersApi.deleteSlab(s.id);
+                                loadPartnerTables();
+                              }}
+                              className="text-gray-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                              title="Delete slab"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="p-8 text-center text-gray-400 text-xs font-medium">
+                        No weight rate slabs configured for {activePartner.name}. Add one below or use bulk sheet import.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Add New Slab Form */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <Plus size={14} className="text-[#1A4A22]" /> Add New Weight Rate Slab
+                    </h4>
+
+                    {slabError && (
+                      <p className="text-xs text-red-600 font-semibold">{slabError}</p>
+                    )}
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Zone *</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 1"
+                          value={newSlab.zone}
+                          onChange={(e) => setNewSlab({ ...newSlab, zone: e.target.value })}
+                          className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">From Weight (kg)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={newSlab.from_weight_kg}
+                          onChange={(e) => setNewSlab({ ...newSlab, from_weight_kg: e.target.value })}
+                          className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Up to Weight (kg) *</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          placeholder="e.g. 5.0"
+                          value={newSlab.upto_weight_kg}
+                          onChange={(e) => setNewSlab({ ...newSlab, upto_weight_kg: e.target.value })}
+                          className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Vendor Rate (₹) *</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="e.g. 1200"
+                          value={newSlab.rate}
+                          onChange={(e) => setNewSlab({ ...newSlab, rate: e.target.value })}
+                          className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-900"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Rate Basis</label>
+                        <select
+                          value={newSlab.rate_basis}
+                          onChange={(e) => setNewSlab({ ...newSlab, rate_basis: e.target.value })}
+                          className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold"
+                        >
+                          <option value="FLAT">FLAT (Total slab cost)</option>
+                          <option value="PER_KG">PER_KG (Multiplier per kg)</option>
+                          <option value="INCREMENTAL_PER_KG">INCREMENTAL_PER_KG</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Category</label>
+                        <select
+                          value={newSlab.category}
+                          onChange={(e) => setNewSlab({ ...newSlab, category: e.target.value })}
+                          className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold"
+                        >
+                          {CATEGORY_OPTIONS.map((c) => (
+                            <option key={c.value} value={c.value}>{c.label}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex items-end">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setSlabError('');
+                            const from = parseFloat(newSlab.from_weight_kg || '0');
+                            const upto = parseFloat(newSlab.upto_weight_kg);
+                            const rate = parseFloat(newSlab.rate);
+                            if (!newSlab.zone || !newSlab.upto_weight_kg || !newSlab.rate) {
+                              setSlabError('Zone, Up to weight, and Rate are required.');
+                              return;
+                            }
+                            if (upto <= from) {
+                              setSlabError('"Up to weight" must be greater than "from weight".');
+                              return;
+                            }
+                            try {
+                              await deliveryPartnersApi.createSlab(activePartnerCode, {
+                                zone: newSlab.zone,
+                                from_weight_kg: from,
+                                upto_weight_kg: upto,
+                                rate,
+                                rate_basis: newSlab.rate_basis,
+                                service: newSlab.service,
+                                category: newSlab.category,
+                              } as any);
+                              setNewSlab({ zone: '', from_weight_kg: '0', upto_weight_kg: '', rate: '', rate_basis: 'FLAT', service: '', category: 'PARCEL', effective_from: '', effective_to: '' });
+                              loadPartnerTables();
+                            } catch (e: any) {
+                              setSlabError(e.message || 'Failed to add slab.');
+                            }
+                          }}
+                          className="w-full py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center justify-center gap-1"
+                        >
+                          <Plus size={13} /> Add Rate Slab
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: Country & Zone Map */}
+              {activeTab === 'zones' && (
+                <div className="p-6 space-y-6">
+                  <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-gray-900">Country &amp; Pincode Zone Mapping</h3>
+                      <p className="text-xs text-gray-500">Maps destination countries/regions to {activePartner.name}'s specific pricing zones.</p>
+                    </div>
+                    <div className="relative w-48">
+                      <Search size={13} className="absolute left-3 top-2 text-gray-400" />
+                      <input
+                        type="text"
+                        placeholder="Search country..."
+                        value={zoneQuery}
+                        onChange={(e) => setZoneQuery(e.target.value)}
+                        className="w-full pl-8 pr-3 py-1 text-xs bg-gray-50 border border-gray-200 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Zones List */}
+                  <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white">
+                    {zones.length > 0 ? (
+                      zones.map((z) => (
+                        <div key={z.id} className="p-3 text-xs flex items-center justify-between gap-3">
+                          <span className="font-bold text-gray-900">{z.match_value}</span>
+                          <span className="text-gray-500 font-medium">{z.match_type} {z.service ? `· ${z.service}` : ''}</span>
+                          <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
+                            Zone {z.zone}
+                          </span>
+                          <button
+                            onClick={async () => {
+                              await deliveryPartnersApi.deleteZone(z.id);
+                              loadPartnerTables();
+                            }}
+                            className="text-gray-400 hover:text-red-600 p-1"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="p-8 text-center text-gray-400 text-xs">
+                        No country zone mappings configured yet.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Add Zone */}
+                  <div className="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 flex-wrap">
+                    <input
+                      placeholder="Country name / Pincode"
+                      value={newZone.match_value}
+                      onChange={(e) => setNewZone({ ...newZone, match_value: e.target.value })}
+                      className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-48"
+                    />
+                    <input
+                      placeholder="Zone #"
+                      value={newZone.zone}
+                      onChange={(e) => setNewZone({ ...newZone, zone: e.target.value })}
+                      className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-24"
+                    />
+                    <button
+                      onClick={async () => {
+                        if (!newZone.match_value || !newZone.zone) return;
+                        await deliveryPartnersApi.createZone(activePartnerCode, newZone as any);
+                        setNewZone({ match_value: '', zone: '', service: '' });
+                        loadPartnerTables();
+                      }}
+                      className="px-4 py-2 bg-[#171A17] hover:bg-black text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <Plus size={13} /> Map Country Zone
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 3: Fuel, GST & Margins Rubric */}
+              {activeTab === 'rubric' && (
+                <div className="p-6 space-y-6">
+                  <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-gray-900">Vendor Pricing Rubric &amp; Profit Margins</h3>
+                      <p className="text-xs text-gray-500">Configure surcharges, taxes, and margin percentages for {activePartner.name}.</p>
+                    </div>
+                  </div>
+
+                  {rubricMsg && (
+                    <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+                      rubricMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'
+                    }`}>
+                      {rubricMsg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+                      <span>{rubricMsg.text}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                    <NumberField label="Fuel Surcharge %" value={draft.fuel_percentage} onChange={(v) => setDraft({ ...draft, fuel_percentage: v })} />
+                    <NumberField label="GST % (blank = 18%)" value={draft.gst_percentage} onChange={(v) => setDraft({ ...draft, gst_percentage: v })} />
+                    <NumberField label="AWB Fee (₹)" value={draft.awb_fee} onChange={(v) => setDraft({ ...draft, awb_fee: v })} />
+                    <NumberField label="COVID/Emergency Surcharge (₹)" value={draft.covid_surcharge} onChange={(v) => setDraft({ ...draft, covid_surcharge: v })} />
+                    <NumberField label="Percentage Surcharge %" value={draft.percentage_surcharge} onChange={(v) => setDraft({ ...draft, percentage_surcharge: v })} />
+                    <NumberField label="Per-KG Surcharge (₹)" value={draft.per_kg_surcharge} onChange={(v) => setDraft({ ...draft, per_kg_surcharge: v })} />
+                    <NumberField label="Min Chargeable Weight Gate (KG)" value={draft.min_chargeable_weight_kg} onChange={(v) => setDraft({ ...draft, min_chargeable_weight_kg: v })} />
+                    <NumberField label="Min Cost Gate (₹)" value={draft.min_cost} onChange={(v) => setDraft({ ...draft, min_cost: v })} />
+                    <NumberField label="Configured Gross Margin %" value={draft.margin_percentage} onChange={(v) => setDraft({ ...draft, margin_percentage: v })} />
+                  </div>
+
+                  <div className="pt-2 flex justify-end">
+                    <button
+                      onClick={handleSaveRubric}
+                      disabled={savingRubric}
+                      className="px-6 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center gap-2 disabled:opacity-50"
+                    >
+                      {savingRubric && <Loader2 size={14} className="animate-spin" />}
+                      <span>Save Pricing Rubric</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 4: Zone Surcharges & Rules */}
+              {activeTab === 'rules' && (
+                <div className="p-6 space-y-6">
+                  <div className="pb-2 border-b border-gray-100">
+                    <h3 className="text-sm font-extrabold text-gray-900">Zone-Specific Surcharges &amp; Override Margins</h3>
+                    <p className="text-xs text-gray-500">Apply custom surcharges or margins for specific high-cost zones.</p>
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white">
+                    {zoneRules.length > 0 ? (
+                      zoneRules.map((zr) => (
+                        <div key={zr.id} className="p-3 text-xs flex items-center justify-between gap-4">
+                          <span className="font-black text-gray-900">Zone {zr.zone}</span>
+                          <div className="text-gray-600 space-x-3 font-semibold">
+                            {zr.percentage_surcharge !== null && <span>Pct Surcharge: {zr.percentage_surcharge}%</span>}
+                            {zr.per_kg_surcharge !== null && <span>Per-KG: ₹{zr.per_kg_surcharge}</span>}
+                            {zr.margin_percentage !== null && <span className="text-[#1A4A22]">Margin: {zr.margin_percentage}%</span>}
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await deliveryPartnersApi.deleteZoneRule(zr.id);
+                              loadPartnerTables();
+                            }}
+                            className="text-gray-400 hover:text-red-600 p-1"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="p-8 text-center text-gray-400 text-xs">
+                        No zone-specific rules configured. Default vendor rubric applies.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 5: Bulk Excel / PDF Import */}
+              {activeTab === 'import' && (
+                <div className="p-6 space-y-6">
+                  <div className="pb-2 border-b border-gray-100">
+                    <h3 className="text-sm font-extrabold text-gray-900">Rule-Based Rate Sheet Import</h3>
+                    <p className="text-xs text-gray-500">Upload official {activePartner.name} rate sheet (Excel / PDF). Automatically parsed by weight &amp; zone.</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="px-4 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-800 cursor-pointer hover:bg-gray-50 flex items-center gap-2 shadow-sm">
+                      <Upload size={14} className="text-gray-500" />
+                      <span>Dry-Run Preview</span>
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept=".xlsx,.xls,.pdf,.csv"
+                        onChange={(e) => e.target.files?.[0] && handleImportFile(e.target.files[0], true)}
+                      />
+                    </label>
+
+                    <label className="px-4 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-2 shadow-md">
+                      <Upload size={14} />
+                      <span>Import &amp; Commit Rate Card</span>
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept=".xlsx,.xls,.pdf,.csv"
+                        onChange={(e) => e.target.files?.[0] && handleImportFile(e.target.files[0], false)}
+                      />
+                    </label>
+
+                    {importing && <Loader2 size={16} className="animate-spin text-[#1A4A22]" />}
+                  </div>
+
+                  {importResult && (
+                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-2">
+                      <div className="font-bold text-slate-900 flex items-center gap-2">
+                        {importResult.warnings.length === 0 ? <CheckCircle2 size={15} className="text-emerald-600" /> : <AlertTriangle size={15} className="text-[var(--brand-dark,#1A4A22)]" />}
+                        <span>{importResult.dry_run ? 'Dry-Run Preview Result' : 'Import Committed Successfully'}</span>
+                      </div>
+                      <p className="text-slate-600">
+                        Found {importResult.zones_found ?? importResult.zones_imported ?? 0} zones and {importResult.slabs_found ?? importResult.slabs_imported ?? 0} rate slabs in file.
+                      </p>
+                      {importResult.warnings.map((w, i) => (
+                        <div key={i} className="text-[var(--brand-dark,#1A4A22)] font-semibold">⚠ {w}</div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+            </div>
+          </div>
+
+          {/* Side Column: Live Rate Test Bench */}
+          <div className="lg:col-span-4 space-y-6">
+            <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-5">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100">
+                <div className="p-2 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] rounded-xl">
+                  <Calculator size={18} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-gray-900">Live Rate Test Bench</h3>
+                  <p className="text-xs text-gray-500">Test live output across configured vendors</p>
+                </div>
+              </div>
+
+              {testError && (
+                <div className="p-3 bg-red-50 text-red-700 border border-red-200 rounded-xl text-xs font-semibold flex items-center gap-2">
+                  <AlertTriangle size={14} />
+                  <span>{testError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleTestRateEngine} className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Destination Country</label>
+                  <input
+                    type="text"
+                    required
+                    value={testForm.destination_country}
+                    onChange={(e) => setTestForm({ ...testForm, destination_country: e.target.value })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Weight (kg)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      required
+                      value={testForm.actual_weight}
+                      onChange={(e) => setTestForm({ ...testForm, actual_weight: Number(e.target.value) })}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Category</label>
+                    <select
+                      value={testForm.category}
+                      onChange={(e) => setTestForm({ ...testForm, category: e.target.value })}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold"
+                    >
+                      <option value="documents">Documents</option>
+                      <option value="parcel">Parcel</option>
+                      <option value="clothing">Clothing</option>
+                      <option value="electronics">Electronics</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={testingRate}
+                  className="w-full py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {testingRate ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                  <span>{testingRate ? 'Testing...' : 'Calculate Live Test Rate'}</span>
+                </button>
+              </form>
+
+              {testResults && (
+                <div className="space-y-3 pt-2 border-t border-gray-100">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    Engine Rate Outputs ({testResults.length})
+                  </h4>
+                  <div className="space-y-2 max-h-72 overflow-y-auto">
+                    {testResults.map((opt, i) => (
+                      <div key={i} className="p-3 bg-gray-50 border border-gray-200 rounded-xl text-xs space-y-1">
+                        <div className="flex justify-between items-center font-extrabold text-gray-900">
+                          <span>{opt.courier_name} {opt.service_name}</span>
+                          <span className="text-sm font-black text-[#1A4A22]">₹{opt.total.toLocaleString()}</span>
+                        </div>
+                        <div className="text-[11px] text-gray-500 font-medium flex justify-between">
+                          <span>Base: ₹{opt.base_rate} · Fuel: ₹{opt.fuel_surcharge}</span>
+                          <span>Est: {opt.estimated_days}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+        </div>
+      )}
+
+      {/* Add New Vendor Modal */}
+      {showAddVendorModal && (
+        <PortalModal onClose={() => setShowAddVendorModal(false)}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <h3 className="text-lg font-bold text-gray-900">Add New Courier Vendor</h3>
+              <button onClick={() => setShowAddVendorModal(false)} className="text-gray-400 hover:text-gray-600">×</button>
+            </div>
+
+            <form onSubmit={handleCreatePartner} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Vendor Code *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. SKYNET"
+                  value={newVendorCode}
+                  onChange={(e) => setNewVendorCode(e.target.value.toUpperCase())}
+                  className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold uppercase"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Display Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Skynet Express Worldwide"
+                  value={newVendorName}
+                  onChange={(e) => setNewVendorName(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Pricing Mode</label>
+                <select
+                  value={newVendorMode}
+                  onChange={(e) => setNewVendorMode(e.target.value as any)}
+                  className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold"
+                >
+                  <option value="RATE_CARD">Own Rate Card Sheet</option>
+                  <option value="DERIVED">Derived (Multiplier off another partner)</option>
+                </select>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddVendorModal(false)}
+                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingVendor}
+                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+                >
+                  {creatingVendor ? 'Adding...' : 'Add Vendor'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Edit Vendor Modal */}
+      {showEditVendorModal && activePartner && (
+        <PortalModal onClose={() => setShowEditVendorModal(false)}>
+          <div className="p-6 bg-white rounded-2xl max-w-md w-full shadow-2xl">
+            <h3 className="text-lg font-extrabold text-gray-900 mb-4">Edit Vendor Details: {activePartner.code}</h3>
+            <form onSubmit={handleUpdateVendor} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Vendor Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editVendorName}
+                  onChange={(e) => setEditVendorName(e.target.value)}
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Pricing Mode</label>
+                <select
+                  value={editVendorMode}
+                  onChange={(e) => setEditVendorMode(e.target.value as any)}
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 transition-all"
+                >
+                  <option value="RATE_CARD">RATE_CARD (Has own pricing sheets)</option>
+                  <option value="DERIVED">DERIVED (Based on another vendor)</option>
+                </select>
+              </div>
+
+              {editVendorMode === 'DERIVED' && (
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Reference Vendor Code</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. DHL"
+                    value={editVendorRef}
+                    onChange={(e) => setEditVendorRef(e.target.value)}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 transition-all"
+                  />
+                  <p className="text-[10px] text-gray-500 mt-1">Which RATE_CARD vendor should this be based on?</p>
+                </div>
+              )}
+
+              <div className="pt-4 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowEditVendorModal(false)}
+                  className="px-4 py-2 text-xs font-bold text-gray-600 hover:text-gray-900 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingVendor}
+                  className="px-6 py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-xs font-bold transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+                >
+                  {updatingVendor && <Loader2 size={14} className="animate-spin" />}
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </PortalModal>
+      )}
+    </div>
+  );
+}

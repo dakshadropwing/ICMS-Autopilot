@@ -9,6 +9,7 @@ import type {
   CRMTask,
   CRMActivity,
   CRMQuotation,
+  QuotationBreakdown,
   CRMDashboardStats,
   Customer360Data,
 } from './types';
@@ -133,9 +134,38 @@ export const crmApi = {
     return request<CRMQuotation[]>(`/api/crm/quotes${q}`);
   },
 
+  requestCustomerQuote: (data: {
+    customer_name: string;
+    customer_phone: string;
+    customer_email?: string;
+    origin_country?: string;
+    origin_pincode?: string;
+    destination_country: string;
+    actual_weight: number;
+    length?: number;
+    width?: number;
+    height?: number;
+    category?: string;
+    courier_name?: string;
+    notes?: string;
+  }) =>
+    request<CRMQuotation>('/api/crm/quotes/request', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   createQuote: (data: any) =>
     request<CRMQuotation>('/api/crm/quotes', {
       method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getQuoteBreakdown: (quoteId: number) =>
+    request<QuotationBreakdown>(`/api/crm/quotes/${quoteId}/breakdown`),
+
+  updateQuoteStatus: (quoteId: number, data: { status: string; discount_amount?: number; notes?: string }) =>
+    request<CRMQuotation>(`/api/crm/quotes/${quoteId}/status`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     }),
 

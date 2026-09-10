@@ -6,16 +6,18 @@ import { Activity, Server, Database, RefreshCw, CheckCircle2, AlertCircle, Cpu, 
 import { PageHeader, ErrorState } from '@/components/ui';
 
 function statusBadge(status: string) {
-  const ok = status === 'healthy' || status === 'ok' || status === 'configured';
-  const degraded = status === 'degraded' || status === 'partial';
+  const s = (status || '').toLowerCase();
+  const ok = ['healthy', 'ok', 'configured', 'connected', 'online', 'active'].includes(s);
+  const degraded = ['degraded', 'partial', 'warning'].includes(s);
   if (ok) return 'badge badge-success';
   if (degraded) return 'badge badge-warning';
   return 'badge badge-error';
 }
 
 function StatusDot({ status }: { status: string }) {
-  const ok = status === 'healthy' || status === 'ok' || status === 'configured';
-  const degraded = status === 'degraded' || status === 'partial';
+  const s = (status || '').toLowerCase();
+  const ok = ['healthy', 'ok', 'configured', 'connected', 'online', 'active'].includes(s);
+  const degraded = ['degraded', 'partial', 'warning'].includes(s);
   const color = ok ? 'var(--success-text)' : degraded ? 'var(--warning-text)' : 'var(--error-text)';
   return <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }} />;
 }
@@ -44,8 +46,9 @@ export default function SystemHealthPage() {
     return () => clearInterval(interval);
   }, [loadHealth]);
 
-  const isHealthy = health?.overall_status === 'healthy' || health?.overall_status === 'ok';
-  const isDegraded = health?.overall_status === 'degraded';
+  const overall = (health?.overall_status || '').toLowerCase();
+  const isHealthy = overall === 'healthy' || overall === 'ok';
+  const isDegraded = overall === 'degraded' || overall === 'partial';
 
   return (
     <div className="space-y-5">

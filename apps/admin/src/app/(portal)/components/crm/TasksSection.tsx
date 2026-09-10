@@ -6,6 +6,8 @@ import {
   CheckSquare, Plus, RefreshCw, CheckCircle2, Clock,
   Calendar, AlertCircle, X, User
 } from 'lucide-react';
+import PageIntro from '../PageIntro';
+import PortalModal from '../PortalModal';
 
 export default function TasksSection() {
   const [tasks, setTasks] = useState<CRMTask[]>([]);
@@ -82,20 +84,21 @@ export default function TasksSection() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-[#171A17]">Sales Team Task List</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Assign, prioritize and track CRM deliverables.</p>
-        </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center space-x-2 px-4 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-lg font-bold text-xs shadow-md transition-all"
-        >
-          <Plus size={16} />
-          <span>Add Task</span>
-        </button>
-      </div>
+      <PageIntro
+        icon={CheckSquare}
+        title="Tasks"
+        description="Assign, prioritize, and check off sales team to-dos linked to leads so nothing on the CRM deliverable list slips through."
+        stat={`${tasks.length} tasks`}
+        actions={
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="btn-primary"
+          >
+            <Plus size={15} />
+            <span>Add Task</span>
+          </button>
+        }
+      />
 
       {taskError && (
         <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
@@ -108,7 +111,7 @@ export default function TasksSection() {
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
         {loading ? (
           <div className="p-12 text-center">
-            <RefreshCw className="animate-spin mx-auto text-[#1d4ed8]" size={24} />
+            <RefreshCw className="animate-spin mx-auto text-[#1A4A22]" size={24} />
           </div>
         ) : tasks.length > 0 ? (
           tasks.map((task) => (
@@ -119,7 +122,7 @@ export default function TasksSection() {
                   className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${
                     task.status === 'completed'
                       ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'border-gray-300 hover:border-[#1d4ed8]'
+                      : 'border-gray-300 hover:border-[#1A4A22]'
                   }`}
                 >
                   {task.status === 'completed' && <CheckCircle2 size={16} />}
@@ -138,7 +141,7 @@ export default function TasksSection() {
 
               <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
                 task.priority === 'urgent' ? 'bg-red-100 text-red-700' :
-                task.priority === 'high' ? 'bg-amber-100 text-amber-700' :
+                task.priority === 'high' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
                 'bg-gray-100 text-gray-700'
               }`}>
                 {task.priority}
@@ -156,7 +159,7 @@ export default function TasksSection() {
 
       {/* Add Task Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <PortalModal onClose={() => setShowAddModal(false)}>
           <div className="bg-white rounded-xl max-w-md w-full p-8 shadow-2xl space-y-6">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <h3 className="text-xl font-bold text-[#171A17]">Create Sales Task</h3>
@@ -171,7 +174,7 @@ export default function TasksSection() {
                 <select
                   value={newForm.lead_id || ''}
                   onChange={(e) => setNewForm({ ...newForm, lead_id: e.target.value ? Number(e.target.value) : undefined })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                 >
                   <option value="">None / General Task</option>
                   {leads.map((l) => (
@@ -188,7 +191,7 @@ export default function TasksSection() {
                   placeholder="e.g. Prepare customized rate card for client"
                   value={newForm.title}
                   onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                 />
               </div>
 
@@ -198,7 +201,7 @@ export default function TasksSection() {
                   <select
                     value={newForm.priority}
                     onChange={(e) => setNewForm({ ...newForm, priority: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -212,7 +215,7 @@ export default function TasksSection() {
                     type="date"
                     value={newForm.due_date}
                     onChange={(e) => setNewForm({ ...newForm, due_date: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                   />
                 </div>
               </div>
@@ -224,7 +227,7 @@ export default function TasksSection() {
                   placeholder="Details..."
                   value={newForm.description}
                   onChange={(e) => setNewForm({ ...newForm, description: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
                 />
               </div>
 
@@ -239,14 +242,14 @@ export default function TasksSection() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 py-2.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
                   {submitting ? 'Saving...' : 'Add Task'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

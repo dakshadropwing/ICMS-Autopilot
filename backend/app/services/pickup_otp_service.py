@@ -101,10 +101,12 @@ def issue_pickup_otp(db: Session, shipment: Shipment, requester: Optional[User] 
 
     # 5. Dispatch WhatsApp / SMS Notification to Customer
     recipient_phone = shipment.sender_phone or getattr(shipment.customer, "phone", None)
+    recipient_email = shipment.sender_email or getattr(shipment.customer, "email", None)
     notif_res = notification_service.send_pickup_otp_notification(
         phone=recipient_phone,
         otp_code=code,
         booking_number=shipment.booking_number,
+        fallback_email=recipient_email,
     )
 
     # 6. Record Audit Log (NEVER store code)

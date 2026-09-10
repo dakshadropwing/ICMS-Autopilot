@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import {
   CheckCircle2,
   LogOut,
@@ -25,10 +26,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { fieldApi, FieldSummary, RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
+import { fadeUp } from '@/lib/motion';
 import RunSheetSection from './components/RunSheetSection';
 import PodSheet from './components/PodSheet';
 import ExceptionSheet from './components/ExceptionSheet';
 import PickupModal from './components/PickupModal';
+import HubInwardModal from './components/HubInwardModal';
 
 // Ops and superadmin are included so a supervisor can see exactly what the
 // riders see without needing a second account.
@@ -45,7 +48,8 @@ type Sheet =
   | { kind: 'pickup'; job: RunSheetJob }
   | { kind: 'pod'; job: RunSheetJob }
   | { kind: 'ndr'; job: RunSheetJob }
-  | { kind: 'cash'; job: RunSheetJob };
+  | { kind: 'cash'; job: RunSheetJob }
+  | { kind: 'hub_inward'; job: RunSheetJob };
 
 function Toast({
   message,
@@ -66,13 +70,13 @@ function Toast({
       <div
         className={`pointer-events-auto flex items-start gap-2.5 max-w-md w-full px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold ${
           tone === 'ok'
-            ? 'bg-[#2C6E35] text-white border-[#245C2C]'
+            ? 'bg-brand text-white border-[#245C2C]'
             : 'bg-red-600 text-white border-red-700'
         }`}
       >
         <CheckCircle2 size={15} className="mt-0.5 flex-shrink-0" />
-        <span className="flex-1 leading-snug">{message}</span>
-        <button onClick={onClose} className="flex-shrink-0 opacity-70 hover:opacity-100">
+        <span className="min-w-0 flex-1 break-words leading-snug">{message}</span>
+        <button onClick={onClose} aria-label="Dismiss" className="-my-1 flex h-10 w-10 flex-shrink-0 items-center justify-center opacity-70 hover:opacity-100">
           <X size={15} />
         </button>
       </div>
@@ -192,7 +196,7 @@ export default function DeliveryPortalPage() {
         <div className="max-w-md mx-auto">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.4)]">
+              <div className="w-9 h-9 bg-[var(--brand-primary)] rounded-lg flex items-center justify-center flex-shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.4)]">
                 <Truck size={18} strokeWidth={2.5} />
               </div>
               <div className="min-w-0">
@@ -228,7 +232,7 @@ export default function DeliveryPortalPage() {
             <Metric
               label="To collect"
               value={`₹${(summary?.cash_to_collect ?? 0).toLocaleString('en-IN')}`}
-              accent="text-amber-400"
+              accent="text-emerald-300"
             />
             <Metric
               label="Collected"
@@ -240,13 +244,18 @@ export default function DeliveryPortalPage() {
       </header>
 
       {/* Body */}
-      <main className="max-w-md mx-auto px-3 pt-4">
+      <motion.main
+        variants={fadeUp}
+        initial="hidden"
+        animate="show"
+        className="max-w-md mx-auto px-3 pt-4"
+      >
         {loadError ? (
           <div className="bg-white rounded-3xl border border-red-200 p-6 text-center">
             <p className="text-sm font-bold text-red-700">{loadError}</p>
             <button
               onClick={refresh}
-              className="mt-4 px-5 py-2.5 rounded-xl bg-[#171A17] text-white text-xs font-bold hover:bg-black transition-colors"
+              className="mt-4 px-5 py-2.5 rounded-xl bg-[var(--ink-deep)] text-white text-xs font-bold hover:bg-black transition-colors"
             >
               Try again
             </button>
@@ -270,9 +279,10 @@ export default function DeliveryPortalPage() {
             onPod={(job) => setSheet({ kind: 'pod', job })}
             onNdr={(job) => setSheet({ kind: 'ndr', job })}
             onCash={(job) => setSheet({ kind: 'cash', job })}
+            onHubInward={(job) => setSheet({ kind: 'hub_inward', job })}
           />
         )}
-      </main>
+      </motion.main>
 
       {/* Bottom tab bar */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
@@ -284,16 +294,16 @@ export default function DeliveryPortalPage() {
                 key={t.id}
                 onClick={() => setTab(t.id)}
                 className={`relative flex flex-col items-center gap-1 py-3 transition-colors ${
-                  active ? 'text-blue-600' : 'text-gray-400 hover:text-gray-700'
+                  active ? 'text-[var(--brand-dark)]' : 'text-gray-400 hover:text-gray-700'
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-0.5 bg-blue-600 rounded-full" />
+                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-0.5 bg-[var(--brand-primary)] rounded-full" />
                 )}
                 <div className="relative">
                   {t.icon}
                   {counts[t.id] > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 bg-blue-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 bg-[var(--brand-primary)] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
                       {counts[t.id]}
                     </span>
                   )}
@@ -308,6 +318,13 @@ export default function DeliveryPortalPage() {
       {/* Sheets */}
       {sheet.kind === 'pickup' && (
         <PickupModal
+          job={sheet.job}
+          onClose={() => setSheet({ kind: 'none' })}
+          onDone={done}
+        />
+      )}
+      {sheet.kind === 'hub_inward' && (
+        <HubInwardModal
           job={sheet.job}
           onClose={() => setSheet({ kind: 'none' })}
           onDone={done}

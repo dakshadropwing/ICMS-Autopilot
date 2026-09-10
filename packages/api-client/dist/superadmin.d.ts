@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
+import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -17,6 +17,10 @@ export declare const superadminApi: {
     }>;
     updateTenantStatus: (id: number, status: string) => Promise<{
         success: boolean;
+    }>;
+    deleteTenant: (id: number) => Promise<{
+        ok: boolean;
+        message?: string;
     }>;
     listFeatures: (tenantId: number) => Promise<{
         id: number;
@@ -48,6 +52,11 @@ export declare const superadminApi: {
     listPlans: () => Promise<SaaSPlan[]>;
     createPlan: (data: Partial<SaaSPlan>) => Promise<SaaSPlan>;
     updatePlan: (id: number, data: Partial<SaaSPlan>) => Promise<SaaSPlan>;
+    deletePlan: (id: number) => Promise<{
+        success: boolean;
+        message: string;
+        id: number;
+    }>;
     listIntegrations: () => Promise<GlobalIntegrationItem[]>;
     updateIntegration: (providerCode: string, data: any) => Promise<GlobalIntegrationItem>;
     testIntegration: (providerCode: string, data: any) => Promise<{
@@ -77,8 +86,31 @@ export declare const superadminApi: {
     }>;
     listMasterData: (category?: string) => Promise<MasterDataItem[]>;
     createMasterData: (data: Partial<MasterDataItem>) => Promise<MasterDataItem>;
+    updateMasterData: (id: number, data: Partial<MasterDataItem>) => Promise<MasterDataItem>;
+    deleteMasterData: (id: number) => Promise<{
+        success: boolean;
+        id: number;
+        message?: string;
+    }>;
+    deactivateMasterData: (id: number) => Promise<{
+        success: boolean;
+        id: number;
+        message?: string;
+    }>;
     listAuditLogs: (tenantId?: number) => Promise<PlatformAuditLog[]>;
     getSystemHealth: () => Promise<SystemHealthData>;
+    getMaintenanceStatus: () => Promise<{
+        enabled: boolean;
+        message: string;
+        updated_at?: string | null;
+        updated_by?: string | null;
+    }>;
+    toggleMaintenanceMode: (enabled: boolean, message?: string) => Promise<{
+        enabled: boolean;
+        message: string;
+        updated_at?: string | null;
+        updated_by?: string | null;
+    }>;
     impersonateTenant: (tenantId: number) => Promise<{
         exchange_code: string;
         tenant_id: number;
@@ -185,17 +217,11 @@ export declare const superadminApi: {
         operator_id: number;
         is_active: boolean;
     }>;
-    getBillingSummary: () => Promise<BillingSummaryOut>;
-    updateMasterData: (itemId: number, data: {
-        name?: string;
-        is_active?: boolean;
-        metadata_json?: string;
-    }) => Promise<MasterDataItem>;
-    deactivateMasterData: (itemId: number) => Promise<{
+    deleteOperator: (operatorId: number) => Promise<{
         success: boolean;
-        item_id: number;
-        message: string;
+        operator_id: number;
     }>;
+    getBillingSummary: () => Promise<BillingSummaryOut>;
     listTenantIntegrations: (tenantId: number) => Promise<TenantIntegrationOverride[]>;
     updateTenantIntegration: (tenantId: number, providerCode: string, data: {
         is_enabled?: boolean;
@@ -243,4 +269,49 @@ export declare const notificationsApi: {
         sent_at: string;
     }>;
 };
+export interface RbacPermission {
+    id: number;
+    code: string;
+    description?: string | null;
+    category?: string | null;
+}
+export interface RbacRole {
+    id: number;
+    name: string;
+    description?: string | null;
+    is_system: boolean;
+    permissions: string[];
+}
+export declare const rbacApi: {
+    listPermissions: () => Promise<RbacPermission[]>;
+    listRoles: () => Promise<RbacRole[]>;
+    createRole: (data: {
+        name: string;
+        description?: string;
+        permissions: string[];
+    }) => Promise<RbacRole>;
+    updateRole: (id: number, data: {
+        description?: string;
+        permissions?: string[];
+    }) => Promise<RbacRole>;
+    deleteRole: (id: number) => Promise<void>;
+};
+export declare const liveSupportApi: {
+    listConversations: (status?: string) => Promise<LiveConversation[]>;
+    inbox: () => Promise<LiveConversation[]>;
+    getConversation: (id: number) => Promise<LiveConversationDetail>;
+    sendMessage: (id: number, body: string, attachment_url?: string) => Promise<LiveMessage>;
+    setStatus: (id: number, status: "open" | "pending" | "resolved" | "closed") => Promise<LiveConversation>;
+    createConversation: (data: {
+        subject?: string;
+        message: string;
+        priority?: string;
+        tenant_id?: number;
+    }) => Promise<LiveConversationDetail>;
+};
+/**
+ * Build the WebSocket URL for a live-support conversation room, carrying the
+ * caller's JWT as a query param (WebSockets can't send Authorization headers).
+ */
+export declare function supportWsUrl(conversationId: number): string;
 //# sourceMappingURL=superadmin.d.ts.map

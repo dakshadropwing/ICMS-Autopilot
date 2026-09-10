@@ -8,7 +8,7 @@
  */
 
 // Core API utilities and configuration
-export { getApiBaseUrl, BASE_URL, isDevelopmentEnvironment, request } from './core';
+export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
@@ -28,10 +28,27 @@ export { supportApi } from './support';
 export { couponsApi } from './coupons';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
-export { superadminApi, notificationsApi } from './superadmin';
+export { superadminApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl } from './superadmin';
+export type { RbacPermission, RbacRole } from './superadmin';
+export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
+export * from './live-support';
+export * from './delivery-partners';
+export * from './finance';
+export type {
+  DeliveryPartner,
+  PartnerZone,
+  PartnerRateSlab,
+  ImportResult,
+  CourierBreakdown,
+  DestinationLaneRow,
+  LaneCountryRow,
+  LaneRateRow,
+  PartnerZoneRule,
+} from './delivery-partners';
+export type { AeroBillData } from './shipments';
 
 // All type definitions
 export type {
@@ -54,6 +71,7 @@ export type {
   TrackingEvent,
   ShipmentOut,
   ShipmentAdminOut,
+  AdminShipment,
   SavedAddress,
   AddressOut,
   SavedAddressCreate,
@@ -64,6 +82,7 @@ export type {
   AdminStats,
   ReportsOverview,
   DayEndReport,
+  DayPickupItem,
 
   // Payments
   CreateOrderResponse,
@@ -113,6 +132,7 @@ export type {
   CRMTask,
   CRMActivity,
   CRMQuotation,
+  QuotationBreakdown,
   CRMDashboardStats,
   Customer360Data,
 
@@ -158,6 +178,11 @@ export type {
 
   // Tenant Integration Overrides
   TenantIntegrationOverride,
+
+  // Live Support
+  LiveConversation,
+  LiveConversationDetail,
+  LiveMessage,
 } from './types';
 
 // Constants

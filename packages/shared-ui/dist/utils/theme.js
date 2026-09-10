@@ -31,3 +31,4 @@ export function getTenantThemeVars(branding) {
         '--color-secondary': branding.secondary_color || '#00cc99',
     };
 }
+//# sourceMappingURL=theme.js.map

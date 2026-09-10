@@ -13,21 +13,19 @@ router = APIRouter(prefix="/media", tags=["Media Library"])
 
 @router.get("", response_model=List[MediaAssetOut])
 def list_media(
-    category: Optional[str] = None,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
     current_user: User = Depends(require_role("admin", "superadmin"))
 ):
     """List all uploaded media assets for the tenant's media library."""
     query = db.query(MediaAsset).filter(MediaAsset.tenant_id == tenant_id)
-    if category:
-        query = query.filter(MediaAsset.category == category)
     return query.order_by(MediaAsset.created_at.desc()).all()
 
 @router.post("", response_model=MediaAssetOut, status_code=status.HTTP_201_CREATED)
 def upload_media(
     file: UploadFile = File(...),
-    category: str = Form("uncategorized"),
+    category: str = Form("media"),
+    alt_text: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
     current_user: User = Depends(require_role("admin", "superadmin"))
@@ -38,15 +36,14 @@ def upload_media(
     
     asset = MediaAsset(
         tenant_id=tenant_id,
-        file_name=stored.file_name,
-        original_name=file.filename or stored.file_name,
-        content_type=stored.content_type,
+        filename=stored.file_name,
+        original_filename=file.filename or stored.file_name,
+        mime_type=stored.content_type,
         size_bytes=stored.size_bytes,
-        storage_provider=settings.STORAGE_PROVIDER.lower(),
         storage_path=stored.storage_path,
         url=stored.url,
-        category=category,
-        created_by_id=current_user.id
+        alt_text=alt_text or file.filename,
+        is_public=True,
     )
     db.add(asset)
     db.commit()

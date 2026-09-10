@@ -2,34 +2,58 @@
  * Core API utilities: request configuration, URL resolution, token management
  */
 
+declare const process: {
+  env: Record<string, string | undefined>;
+};
+
 export function getApiBaseUrl(): string {
-  if (
-    process.env['NEXT_PUBLIC_API_URL'] &&
-    process.env['NEXT_PUBLIC_API_URL'] !== 'http://localhost:8000'
-  ) {
+  if (process.env['NEXT_PUBLIC_API_URL']) {
     return process.env['NEXT_PUBLIC_API_URL'];
   }
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     const protocol = window.location.protocol;
     if (
-      host !== 'localhost' &&
-      host !== '127.0.0.1' &&
-      !host.startsWith('192.168.') &&
-      !host.startsWith('10.')
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.') ||
+      host.endsWith('.local')
     ) {
-      const parts = host.split('.');
-      if (parts.length >= 2) {
-        const rootDomain = parts.slice(-2).join('.');
-        const apiSub = process.env['NEXT_PUBLIC_API_SUBDOMAIN'] || 'api';
-        return `${protocol}//${apiSub}.${rootDomain}`;
+      return 'http://localhost:8000';
+    }
+    const parts = host.split('.');
+    if (parts.length >= 2) {
+      const rootDomain = parts.slice(-2).join('.');
+      if (rootDomain === 'santhoshv.xyz') {
+        return `${protocol}//apiuniex.${rootDomain}`;
       }
+      const apiSub = process.env['NEXT_PUBLIC_API_SUBDOMAIN'] || 'apiuniex';
+      return `${protocol}//${apiSub}.${rootDomain}`;
     }
   }
-  return process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:8000';
+  return 'http://localhost:8000';
+}
+
+/**
+ * Returns the base URL for the superadmin-backend service.
+ * Reads NEXT_PUBLIC_SUPERADMIN_API_URL first (most explicit),
+ * then falls back to NEXT_PUBLIC_API_URL, then localhost:8100.
+ * This ensures the super-admin panel never accidentally calls the
+ * main backend (port 8000 / apiuniex.santhoshv.xyz).
+ */
+export function getSuperadminApiBaseUrl(): string {
+  if (process.env['NEXT_PUBLIC_SUPERADMIN_API_URL']) {
+    return process.env['NEXT_PUBLIC_SUPERADMIN_API_URL'];
+  }
+  if (process.env['NEXT_PUBLIC_API_URL']) {
+    return process.env['NEXT_PUBLIC_API_URL'];
+  }
+  return 'http://localhost:8100';
 }
 
 export const BASE_URL = getApiBaseUrl();
+export const SUPERADMIN_BASE_URL = getSuperadminApiBaseUrl();
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;

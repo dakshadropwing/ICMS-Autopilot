@@ -23,6 +23,7 @@ export type {
   TrackingEvent,
   ShipmentOut,
   ShipmentAdminOut,
+  AdminShipment,
   SavedAddress,
   AddressOut,
   SavedAddressCreate,
@@ -65,6 +66,7 @@ export type {
   CRMTask,
   CRMActivity,
   CRMQuotation,
+  QuotationBreakdown,
   CRMDashboardStats,
   Customer360Data,
   TenantInfo,
@@ -118,3 +120,5 @@ export {
   NDR_REASONS,
   NDR_ACTIONS,
 } from '@uniex/api-client';
+
+export type { AeroBillData } from '@uniex/api-client';

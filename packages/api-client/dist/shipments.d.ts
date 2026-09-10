@@ -4,10 +4,79 @@
 import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
-    list: () => Promise<ShipmentOut[]>;
+    list: (params?: {
+        status?: string;
+        search?: string;
+        limit?: number;
+        skip?: number;
+        date_from?: string;
+        date_to?: string;
+    }) => Promise<ShipmentOut[]>;
     get: (id: number) => Promise<ShipmentOut>;
     getByBooking: (bookingNumber: string) => Promise<ShipmentOut>;
+    /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
+    generateAeroBill: (shipmentId: number) => Promise<AeroBillData>;
 };
+export interface AeroBillData {
+    id?: number;
+    awb_number: string;
+    booking_number: string;
+    status: string;
+    created_at: string | null;
+    estimated_days: string | null;
+    estimated_delivery_date: string | null;
+    pickup_date?: string | null;
+    pickup_slot?: string | null;
+    carrier_name: string | null;
+    service_name: string | null;
+    carrier_awb: string | null;
+    sender: {
+        name: string;
+        phone: string | null;
+        email: string | null;
+        address: string | null;
+        city: string | null;
+        state: string | null;
+        pincode: string | null;
+        country: string;
+    };
+    receiver: {
+        name: string;
+        phone: string | null;
+        email: string | null;
+        address: string | null;
+        city: string | null;
+        state: string | null;
+        pincode: string | null;
+        country: string;
+    };
+    package: {
+        actual_weight_kg: number | null;
+        volumetric_weight_kg: number | null;
+        chargeable_weight_kg: number | null;
+        length_cm: number | null;
+        width_cm: number | null;
+        height_cm: number | null;
+        category: string | null;
+        description: string | null;
+        declared_value_inr: number | null;
+        insurance: boolean;
+        insurance_value_inr: number | null;
+    };
+    pricing: {
+        base_price: number | null;
+        fuel_surcharge: number | null;
+        remote_area_surcharge: number | null;
+        medicine_surcharge: number | null;
+        electronics_surcharge: number | null;
+        gst: number | null;
+        total_price: number | null;
+        currency: string;
+        payment_mode: string | null;
+        payment_status: string | null;
+        invoice_number: string | null;
+    };
+}
 export declare const trackingApi: {
     get: (bookingNumber: string) => Promise<ShipmentOut>;
 };

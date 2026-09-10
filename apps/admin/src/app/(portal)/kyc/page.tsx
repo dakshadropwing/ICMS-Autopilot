@@ -1,11 +1,13 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { kycApi, KYCDoc } from '@/lib/api';
+import { kycApi, KYCDoc, getApiBaseUrl } from '@/lib/api';
 import { RefreshCw, ShieldCheck, AlertCircle, CheckCircle, XCircle, ExternalLink, FileText, X, Check } from 'lucide-react';
+import PageIntro from '../components/PageIntro';
+import PortalModal from '../components/PortalModal';
 
 const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
-  pending:  { pill: 'bg-amber-100 text-amber-800 border-amber-200',  label: 'Pending' },
+  pending:  { pill: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]',  label: 'Pending' },
   approved: { pill: 'bg-green-100 text-green-800 border-green-200',  label: 'Approved' },
   rejected: { pill: 'bg-red-100  text-red-800  border-red-200',      label: 'Rejected' },
 };
@@ -19,11 +21,22 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function resolveDocUrl(fileUrl: string): string {
+  if (!fileUrl) return '';
+  if (fileUrl.startsWith('data:') || fileUrl.startsWith('http://') || fileUrl.startsWith('https://')) {
+    return fileUrl;
+  }
+  const base = getApiBaseUrl().replace(/\/+$/, '');
+  const path = fileUrl.startsWith('/') ? fileUrl : `/${fileUrl}`;
+  return `${base}${path}`;
+}
+
 function openDocInNewTab(fileUrl: string, fileName: string) {
   if (!fileUrl) return;
-  if (fileUrl.startsWith('data:')) {
+  const resolved = resolveDocUrl(fileUrl);
+  if (resolved.startsWith('data:')) {
     try {
-      const parts = fileUrl.split(';base64,');
+      const parts = resolved.split(';base64,');
       const contentType = parts[0].split(':')[1];
       const raw = window.atob(parts[1]);
       const uInt8Array = new Uint8Array(raw.length);
@@ -32,10 +45,10 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
       window.open(URL.createObjectURL(blob), '_blank');
     } catch {
       const win = window.open();
-      if (win) win.document.write(`<img src="${fileUrl}" style="max-width:100%;" alt="${fileName}"/>`);
+      if (win) win.document.write(`<img src="${resolved}" style="max-width:100%;" alt="${fileName}"/>`);
     }
   } else {
-    window.open(fileUrl, '_blank');
+    window.open(resolved, '_blank');
   }
 }
 
@@ -98,46 +111,36 @@ export default function KYCPage() {
 
   return (
     <div className="space-y-6">
-
-      {/* Page header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-            <ShieldCheck size={20} className="text-blue-600" /> KYC Document Verification
-          </h1>
-          <p className="text-xs text-gray-500 mt-1">
-            Review government IDs and business documents submitted by customers for export clearance.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {FILTERS.map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
-                filter === f
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              {f}
+      <PageIntro
+        icon={ShieldCheck}
+        title="KYC Document Verification"
+        description="Review government IDs and business documents submitted by customers for export clearance."
+        stat={`${counts.pending} pending review`}
+        actions={
+          <>
+            <div className="seg-control">
+              {FILTERS.map(f => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  className={`seg-control__item ${filter === f ? 'seg-control__item--active' : ''}`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+            <button onClick={fetchDocs} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
-          ))}
-          <button
-            onClick={fetchDocs}
-            className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl transition-colors"
-            title="Refresh"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Summary stat cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total', count: counts.total, color: 'text-blue-600',   bg: 'bg-blue-50' },
-          { label: 'Pending',  count: counts.pending,  color: 'text-amber-700', bg: 'bg-amber-50' },
+          { label: 'Total', count: counts.total, color: 'text-[var(--brand-dark,#1A4A22)]',   bg: 'bg-[var(--brand-light,#EAF5EB)]' },
+          { label: 'Pending',  count: counts.pending,  color: 'text-[var(--brand-dark,#1A4A22)]', bg: 'bg-[var(--brand-light,#EAF5EB)]' },
           { label: 'Approved', count: counts.approved, color: 'text-green-700', bg: 'bg-green-50' },
           { label: 'Rejected', count: counts.rejected, color: 'text-red-700',   bg: 'bg-red-50' },
         ].map(s => (
@@ -159,7 +162,7 @@ export default function KYCPage() {
       <div className="bg-white rounded-[2rem] border border-[#E1E6E1] shadow-[0_8px_30px_rgb(0,0,0,0.06)] overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-48">
-            <RefreshCw size={24} className="animate-spin text-blue-600 mb-2" />
+            <RefreshCw size={24} className="animate-spin text-[var(--brand-dark,#1A4A22)] mb-2" />
             <p className="text-xs text-gray-400 font-bold uppercase">Loading KYC Records…</p>
           </div>
         ) : docs.length === 0 ? (
@@ -189,7 +192,7 @@ export default function KYCPage() {
                         <div className="text-xs text-gray-500">{doc.user_email}</div>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-xs font-bold uppercase text-blue-600">
+                    <td className="px-6 py-4 text-xs font-bold uppercase text-[var(--brand-dark,#1A4A22)]">
                       {doc.doc_type.replace(/_/g, ' ')}
                     </td>
                     <td className="px-6 py-4">
@@ -197,7 +200,7 @@ export default function KYCPage() {
                         <button
                           type="button"
                           onClick={() => openDocInNewTab(doc.file_url, doc.file_name || 'KYC_Document')}
-                          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold text-xs"
+                          className="inline-flex items-center gap-1 text-[var(--brand-dark,#1A4A22)] hover:underline font-semibold text-xs"
                         >
                           {doc.file_name || 'View File'} <ExternalLink size={11} />
                         </button>
@@ -216,7 +219,7 @@ export default function KYCPage() {
                         onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); setActionError(''); }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
                           doc.status === 'pending'
-                            ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                            ? 'bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white'
                             : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                         }`}
                       >
@@ -233,13 +236,13 @@ export default function KYCPage() {
 
       {/* Review modal */}
       {selectedDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <PortalModal onClose={() => setSelectedDoc(null)}>
           <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-lg max-h-[90vh] overflow-y-auto">
 
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
               <h3 className="text-base font-bold text-gray-900">
-                KYC Review — <span className="uppercase text-blue-600">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
+                KYC Review — <span className="uppercase text-[var(--brand-dark,#1A4A22)]">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
               </h3>
               <button onClick={() => setSelectedDoc(null)} className="text-gray-400 hover:text-gray-700 transition-colors">
                 <X size={18} />
@@ -276,13 +279,13 @@ export default function KYCPage() {
                   <div className="bg-gray-50 rounded-2xl border border-gray-200 p-3 flex flex-col items-center justify-center min-h-[200px]">
                     {selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp)$/i) || selectedDoc.file_url.startsWith('data:image') || selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp)$/i) ? (
                       <img
-                        src={selectedDoc.file_url}
+                        src={resolveDocUrl(selectedDoc.file_url)}
                         alt={selectedDoc.file_name || 'KYC Document'}
                         className="max-h-72 w-auto object-contain rounded-xl"
                       />
                     ) : selectedDoc.file_url.startsWith('data:application/pdf') || selectedDoc.file_name?.endsWith('.pdf') ? (
                       <iframe
-                        src={selectedDoc.file_url}
+                        src={resolveDocUrl(selectedDoc.file_url)}
                         title={selectedDoc.file_name || 'PDF'}
                         className="w-full h-64 rounded-xl border border-gray-200"
                       />
@@ -296,7 +299,7 @@ export default function KYCPage() {
                   <button
                     type="button"
                     onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
-                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-blue-100 transition-colors"
+                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-[var(--brand-light,#EAF5EB)] transition-colors"
                   >
                     <ExternalLink size={13} /> Open Full Size in New Tab
                   </button>
@@ -325,7 +328,7 @@ export default function KYCPage() {
                       onChange={e => setRejectionReason(e.target.value)}
                       rows={3}
                       placeholder="e.g. Image blurry, name mismatch with booking..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] resize-none"
                     />
                   </div>
 
@@ -366,7 +369,7 @@ export default function KYCPage() {
               )}
             </div>
           </div>
-        </div>
+        </PortalModal>
       )}
     </div>
   );

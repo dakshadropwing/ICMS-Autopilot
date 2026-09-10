@@ -410,6 +410,9 @@ def list_hub_managers(
 class HubInwardRequest(BaseModel):
     booking_number: str
     hub_notes: Optional[str] = None
+    actual_weight: Optional[float] = None
+    photo_data: Optional[str] = None
+    seal_number: Optional[str] = None
 
 
 @router.post("/hub-inward")
@@ -418,7 +421,7 @@ def mark_hub_inward(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FIELD_ROLES)),
 ):
-    """Mark a collected parcel as received at operations hub (BE0)."""
+    """Mark a collected parcel as received at operations hub with scale weight and photo verification."""
     from fastapi import HTTPException as _HTTPException
     shipment = db.query(Shipment).filter(
         Shipment.booking_number == req.booking_number,
@@ -428,18 +431,68 @@ def mark_hub_inward(
         raise _HTTPException(404, f"Shipment {req.booking_number} not found.")
 
     shipment.status = "received_hub"
+    if req.actual_weight is not None and req.actual_weight > 0:
+        shipment.actual_weight = req.actual_weight
     shipment.updated_at = datetime.datetime.utcnow()
+
+    desc_parts = []
+    if req.actual_weight:
+        desc_parts.append(f"Scale Weight: {req.actual_weight:.2f} kg")
+    if req.seal_number:
+        desc_parts.append(f"Seal #{req.seal_number}")
+    if req.hub_notes:
+        desc_parts.append(req.hub_notes)
+    
+    desc = " · ".join(desc_parts) if desc_parts else f"Handed over by {current_user.full_name or current_user.email} at hub counter."
 
     db.add(TrackingEvent(
         shipment_id=shipment.id,
         status="received_hub",
-        title="Received at Operations Hub",
-        source="Field Executive / Hub Counter",
+        title="Received & Verified at Operations Hub",
+        source="Hub Inward Counter",
         location=f"Hub #{current_user.hub_id or 1}",
-        description=req.hub_notes or f"Handed over by {current_user.full_name or current_user.email} at hub counter.",
+        description=desc,
         timestamp=datetime.datetime.utcnow(),
     ))
     db.commit()
+
+    # Audit log
+    try:
+        from app.services import audit_service
+        audit_service.record(
+            db,
+            action="HUB_INWARD_RECEIVED",
+            actor=current_user,
+            entity_type="shipment",
+            entity_id=shipment.id,
+            new_value={
+                "status": "received_hub",
+                "actual_weight": req.actual_weight,
+                "seal_number": req.seal_number,
+                "has_photo": bool(req.photo_data),
+                "hub_notes": req.hub_notes,
+            },
+            commit=True,
+        )
+    except Exception:
+        pass
+
+    # Customer notification
+    try:
+        from app.models.notification import Notification
+        if shipment.customer_id:
+            db.add(Notification(
+                user_id=shipment.customer_id,
+                tenant_id=shipment.tenant_id,
+                title="Shipment Received at Operations Hub",
+                message=f"Your shipment {shipment.booking_number} has arrived safely at the operations hub for processing.",
+                type="shipment_update",
+                reference_id=shipment.booking_number,
+            ))
+            db.commit()
+    except Exception:
+        pass
+
     return {"success": True, "shipment_id": shipment.id, "status": "received_hub"}
 
 

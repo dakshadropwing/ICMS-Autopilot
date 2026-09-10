@@ -46,6 +46,41 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  mfaSetup: () =>
+    request<{ secret: string; otpauth_uri: string; issuer: string }>('/api/auth/mfa/setup', {
+      method: 'POST',
+    }),
+
+  mfaEnable: (totp_code: string) =>
+    request<void>('/api/auth/mfa/enable', {
+      method: 'POST',
+      body: JSON.stringify({ totp_code }),
+    }),
+
+  mfaDisable: (totp_code: string) =>
+    request<void>('/api/auth/mfa/disable', {
+      method: 'POST',
+      body: JSON.stringify({ totp_code }),
+    }),
+
+  mfaCompleteLogin: (mfa_token: string, totp_code: string) =>
+    request<TokenResponse>('/api/auth/mfa/complete-login', {
+      method: 'POST',
+      body: JSON.stringify({ mfa_token, totp_code }),
+    }),
+
+  forgotPassword: (email: string) =>
+    request<{ message: string }>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (data: { email: string; token: string; new_password: string }) =>
+    request<void>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };
 
 export const usersApi = {

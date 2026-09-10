@@ -32,3 +32,4 @@ export type TenantContext = {
     error: Error | null;
     refresh: () => Promise<void>;
 };
+//# sourceMappingURL=types.d.ts.map

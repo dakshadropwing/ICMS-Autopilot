@@ -123,6 +123,61 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
+@router.delete("/tenants/{tenant_id}", dependencies=[Depends(require_internal_secret)])
+def internal_delete_tenant(tenant_id: int, db: Session = Depends(get_db)):
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if tenant:
+        from app.models.impersonation import ImpersonationCode
+        db.query(ImpersonationCode).filter(ImpersonationCode.tenant_id == tenant_id).delete(synchronize_session=False)
+
+        users = db.query(User).filter(User.tenant_id == tenant_id).all()
+        user_ids = [u.id for u in users]
+        if user_ids:
+            try:
+                from app.models.refresh_token import RefreshToken
+                db.query(RefreshToken).filter(RefreshToken.user_id.in_(user_ids)).delete(synchronize_session=False)
+            except Exception:
+                pass
+            try:
+                from app.models.mfa_backup_code import MFABackupCode
+                db.query(MFABackupCode).filter(MFABackupCode.user_id.in_(user_ids)).delete(synchronize_session=False)
+            except Exception:
+                pass
+            try:
+                from app.models.kyc import KYCDocument
+                db.query(KYCDocument).filter(KYCDocument.user_id.in_(user_ids)).delete(synchronize_session=False)
+            except Exception:
+                pass
+
+        try:
+            db.query(AuditLog).filter(AuditLog.tenant_id == tenant_id).update({AuditLog.tenant_id: None}, synchronize_session=False)
+            if user_ids:
+                db.query(AuditLog).filter(AuditLog.actor_id.in_(user_ids)).update({AuditLog.actor_id: None}, synchronize_session=False)
+        except Exception:
+            pass
+
+        try:
+            from app.models.support import SupportTicket
+            db.query(SupportTicket).filter(SupportTicket.tenant_id == tenant_id).delete(synchronize_session=False)
+        except Exception:
+            pass
+        try:
+            from app.models.live_support import PlatformSupportConversation
+            db.query(PlatformSupportConversation).filter(PlatformSupportConversation.tenant_id == tenant_id).delete(synchronize_session=False)
+        except Exception:
+            pass
+        try:
+            from app.models.shipment import Shipment
+            db.query(Shipment).filter(Shipment.tenant_id == tenant_id).delete(synchronize_session=False)
+        except Exception:
+            pass
+
+        db.query(User).filter(User.tenant_id == tenant_id).delete(synchronize_session=False)
+        db.delete(tenant)
+        db.commit()
+    return {"ok": True, "tenant_id": tenant_id}
+
+
 # ── Impersonation ────────────────────────────────────────────────────────────
 # Only this monolith can mint an impersonated JWT — it owns the tenant admin's
 # User row. superadmin-backend calls this after confirming the tenant exists
@@ -133,7 +188,7 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
 class ImpersonateIn(BaseModel):
     tenant_id: int
     tenant_name: str
-    superadmin_email: EmailStr
+    superadmin_email: Optional[str] = None
 
 
 @router.post("/impersonate", dependencies=[Depends(require_internal_secret)])
@@ -146,20 +201,22 @@ def internal_impersonate(body: ImpersonateIn, db: Session = Depends(get_db)):
     if not tenant_user:
         raise HTTPException(status_code=400, detail="No users exist in this tenant to impersonate")
 
+    admin_email = body.superadmin_email or "superadmin@uniex.in"
+
     access_token = create_access_token(data={
         "sub": str(tenant_user.id),
         "email": tenant_user.email,
         "role": tenant_user.role,
         "tenant_id": body.tenant_id,
-        "impersonated_by": body.superadmin_email,
+        "impersonated_by": admin_email,
     })
     session = create_exchange_code(
         db=db, access_token=access_token, tenant_id=body.tenant_id,
-        tenant_name=body.tenant_name, superadmin_email=body.superadmin_email,
+        tenant_name=body.tenant_name, superadmin_email=admin_email,
     )
     _log_audit(db, action="impersonation_started", actor=None, tenant_id=body.tenant_id,
                entity_type="tenant", entity_id=body.tenant_id,
-               new_val=json.dumps({"by": body.superadmin_email, "audit_ref": session.audit_ref}))
+               new_val=json.dumps({"by": admin_email, "audit_ref": session.audit_ref}))
     db.commit()
     return {"exchange_code": session.code, "expires_in": 300}
 
@@ -343,6 +400,28 @@ def internal_update_operator(operator_id: int, body: OperatorUpdateIn, db: Sessi
                new_val=json.dumps({"is_active": op.is_active}))
     db.commit()
     return {"success": True, "operator_id": operator_id, "is_active": op.is_active}
+
+
+@router.delete("/operators/{operator_id}", dependencies=[Depends(require_internal_secret)])
+def internal_delete_operator(
+    operator_id: int,
+    actor_user_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+):
+    if actor_user_id == operator_id:
+        raise HTTPException(status_code=422, detail="Cannot delete your own operator account")
+    op = db.query(User).filter(User.id == operator_id, User.role == "superadmin").first()
+    if not op:
+        raise HTTPException(status_code=404, detail="Operator not found")
+    active_count = db.query(User).filter(User.role == "superadmin", User.is_active == True).count()
+    if active_count <= 1 and op.is_active:
+        raise HTTPException(status_code=422, detail="Cannot delete the only active super admin operator")
+    _log_audit(db, action="operator_deleted", actor=_load_actor(db, actor_user_id),
+               entity_type="user", entity_id=operator_id,
+               new_val=json.dumps({"email": op.email, "deleted": True}))
+    db.delete(op)
+    db.commit()
+    return {"success": True, "operator_id": operator_id}
 
 
 # ── KYC review (documents belong to tenant staff/customers — monolith data) ─

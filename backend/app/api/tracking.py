@@ -6,7 +6,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.deps import get_db
+from app.core.deps import get_db, get_current_user_optional
+from app.models.user import User
 from app.middleware import limiter
 from app.schemas.tracking import PublicTrackingOut
 from app.services.carrier_sync_service import (
@@ -25,6 +26,7 @@ def track_shipment(
     request: Request,
     query: str,
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Public tracking by booking number, AWB, invoice number or id.
 
@@ -35,11 +37,23 @@ def track_shipment(
     """
     from app.core.deps import resolve_tenant_from_request
     tenant_id = resolve_tenant_from_request(request, db)
+    if tenant_id is None and not settings.is_production:
+        host = request.headers.get("host", "").split(":")[0].strip().lower()
+        origin = request.headers.get("origin", "")
+        origin_domain = ""
+        if origin:
+            import urllib.parse
+            origin_domain = (urllib.parse.urlparse(origin).netloc or "").split(":")[0].strip().lower()
+
+        req_domain = origin_domain or host
+        if not req_domain or req_domain in ("localhost", "127.0.0.1", "testclient", "testserver"):
+            tenant_id = settings.DEFAULT_TENANT_ID
+
     if tenant_id is None:
         # Unknown or invalid domain
         raise HTTPException(status_code=404, detail="Shipment not found")
-        
-    return get_public_tracking(db, query, tenant_id=tenant_id)
+
+    return get_public_tracking(db, query, tenant_id=tenant_id, current_user=current_user)
 
 
 # ---------------------------------------------------------------------------

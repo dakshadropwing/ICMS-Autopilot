@@ -3,15 +3,39 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
+import { authApi, getApiBaseUrl } from '@/lib/api';
+import { Eye, EyeOff, Loader2, ShieldCheck, KeyRound, Info, ArrowLeft, Mail, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
+
+const DEMO_CREDENTIALS = { email: 'superadmin@uniex.in', password: 'SuperAdmin@2026' };
+
+type Step = 'credentials' | 'mfa';
+type View = 'login' | 'forgot' | 'reset';
 
 export default function LoginPage() {
-  const { login, user, loading: authLoading } = useAuth();
+  const { applyToken, user, loading: authLoading } = useAuth();
   const router = useRouter();
+
+  // ── Login state
   const [form, setForm] = useState({ email: '', password: '' });
+  const [totpCode, setTotpCode] = useState('');
+  const [mfaToken, setMfaToken] = useState('');
+  const [step, setStep] = useState<Step>('credentials');
+  const [view, setView] = useState<View>('login');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [showDemoCreds, setShowDemoCreds] = useState(false);
+
+  // ── Forgot / reset state
+  const [fpEmail, setFpEmail] = useState('');
+  const [fpCode, setFpCode] = useState('');
+  const [fpPw, setFpPw] = useState('');
+  const [fpPwConfirm, setFpPwConfirm] = useState('');
+  const [fpShowPw, setFpShowPw] = useState(false);
+  const [fpLoading, setFpLoading] = useState(false);
+  const [fpError, setFpError] = useState('');
+  const [fpMsg, setFpMsg] = useState('');
+  const [successBanner, setSuccessBanner] = useState('');
 
   useEffect(() => {
     if (!authLoading && user?.role === 'superadmin') {
@@ -19,19 +43,121 @@ export default function LoginPage() {
     }
   }, [user, authLoading, router]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // ── Login: step 1 — credentials
+  const handleCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await login(form);
-      router.replace('/');
+      const res = await authApi.login(form);
+      if (res.mfa_required && res.mfa_token) {
+        setMfaToken(res.mfa_token);
+        setStep('mfa');
+      } else if (res.access_token) {
+        await applyToken(res.access_token);
+        router.replace('/');
+      } else {
+        setError('Unexpected login response. Please try again.');
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid credentials');
     } finally {
       setLoading(false);
     }
   };
+
+  // ── Login: step 2 — MFA
+  const handleMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await authApi.mfaCompleteLogin(mfaToken, totpCode);
+      if (res.access_token) {
+        await applyToken(res.access_token);
+        router.replace('/');
+      } else {
+        setError('MFA verification failed. Please try again.');
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Invalid TOTP code');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ── Forgot password: step 1 — send reset code
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    setFpMsg('');
+    setFpLoading(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: fpEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setFpMsg(data.message || `A reset code has been sent to ${fpEmail}. Check your inbox.`);
+        setView('reset');
+      } else {
+        setFpError(data.detail || 'Something went wrong. Please try again.');
+      }
+    } catch {
+      setFpError('Network error. Please try again.');
+    }
+    setFpLoading(false);
+  };
+
+  // ── Forgot password: step 2 — set new password
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFpError('');
+    if (fpPw !== fpPwConfirm) { setFpError('Passwords do not match.'); return; }
+    if (fpPw.length < 8) { setFpError('Password must be at least 8 characters.'); return; }
+    setFpLoading(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: fpEmail, token: fpCode, new_password: fpPw }),
+      });
+      if (res.ok || res.status === 204) {
+        setView('login');
+        setForm(f => ({ ...f, email: fpEmail }));
+        setFpEmail(''); setFpCode(''); setFpPw(''); setFpPwConfirm(''); setFpMsg('');
+        setSuccessBanner('Password reset successfully. Please sign in with your new password.');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setFpError(data.detail || 'Invalid or expired code. Please request a new one.');
+      }
+    } catch {
+      setFpError('Network error. Please try again.');
+    }
+    setFpLoading(false);
+  };
+
+  // ── Shared styles
+  const inputClass = 'input';
+  const errorBox = (msg: string) => (
+    <div
+      className="text-sm px-3 py-2.5 rounded-md border"
+      style={{ background: 'var(--error-bg)', color: 'var(--error-text)', borderColor: 'var(--error-border)' }}
+    >
+      {msg}
+    </div>
+  );
+  const successBox = (msg: string) => (
+    <div
+      className="text-sm px-3 py-2.5 rounded-md border flex items-start gap-2"
+      style={{ background: 'var(--success-bg, #f0fdf4)', color: 'var(--success-text, #15803d)', borderColor: 'var(--success-border, #bbf7d0)' }}
+    >
+      <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+      <span>{msg}</span>
+    </div>
+  );
 
   return (
     <div className="min-h-screen flex" style={{ background: 'var(--bg)' }}>
@@ -95,77 +221,344 @@ export default function LoginPage() {
             </span>
           </div>
 
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Sign in</h1>
-            <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
-              Enter your credentials to access the admin console
-            </p>
-          </div>
+          {/* ── FORGOT PASSWORD ───────────────────────────────────── */}
+          {view === 'forgot' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setView('login')}
+                className="mb-6 flex items-center gap-1.5 text-sm"
+                style={{ color: 'var(--text-3)', background: 'none', border: 'none', cursor: 'pointer' }}
+              >
+                <ArrowLeft size={14} />
+                Back to sign in
+              </button>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
-                Email address
-              </label>
-              <input
-                className="input"
-                type="email"
-                placeholder="admin@example.com"
-                value={form.email}
-                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                required
-                autoFocus
-                autoComplete="email"
-              />
-            </div>
+              <div className="mb-8">
+                <div
+                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
+                  style={{ background: 'var(--accent-light)', border: '1px solid var(--accent-border)' }}
+                >
+                  <Mail size={22} style={{ color: 'var(--accent)' }} />
+                </div>
+                <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Reset password</h1>
+                <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
+                  Enter your super admin email. We&apos;ll send a 12-character reset code to your inbox.
+                </p>
+              </div>
 
-            <div>
-              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  className="input pr-10"
-                  type={showPw ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  value={form.password}
-                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                  required
-                  autoComplete="current-password"
-                />
+              <form onSubmit={handleForgotSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Email address
+                  </label>
+                  <input
+                    className={inputClass}
+                    type="email"
+                    placeholder="superadmin@example.com"
+                    value={fpEmail}
+                    onChange={e => setFpEmail(e.target.value)}
+                    required
+                    autoFocus
+                    autoComplete="email"
+                  />
+                </div>
+
+                {fpError && errorBox(fpError)}
+
+                <button
+                  type="submit"
+                  disabled={fpLoading}
+                  className="btn btn-primary w-full justify-center py-2.5 mt-2"
+                >
+                  {fpLoading && <Loader2 size={14} className="animate-spin" />}
+                  {fpLoading ? 'Sending…' : 'Send reset code'}
+                </button>
+              </form>
+
+              <p className="text-xs text-center mt-5" style={{ color: 'var(--text-3)' }}>
+                Already have a code?{' '}
                 <button
                   type="button"
-                  onClick={() => setShowPw(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ color: 'var(--text-4)' }}
+                  onClick={() => setView('reset')}
+                  className="font-semibold"
+                  style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer' }}
                 >
-                  {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  Enter it here
                 </button>
-              </div>
-            </div>
+              </p>
+            </>
+          )}
 
-            {error && (
-              <div
-                className="text-sm px-3 py-2.5 rounded-md border"
-                style={{
-                  background: 'var(--error-bg)',
-                  color: 'var(--error-text)',
-                  borderColor: 'var(--error-border)',
-                }}
+          {/* ── RESET PASSWORD ────────────────────────────────────── */}
+          {view === 'reset' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setView('forgot')}
+                className="mb-6 flex items-center gap-1.5 text-sm"
+                style={{ color: 'var(--text-3)', background: 'none', border: 'none', cursor: 'pointer' }}
               >
-                {error}
-              </div>
-            )}
+                <ArrowLeft size={14} />
+                Back
+              </button>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn btn-primary w-full justify-center py-2.5 mt-2"
-            >
-              {loading && <Loader2 size={14} className="animate-spin" />}
-              {loading ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
+              <div className="mb-8">
+                <div
+                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
+                  style={{ background: 'var(--accent-light)', border: '1px solid var(--accent-border)' }}
+                >
+                  <Lock size={22} style={{ color: 'var(--accent)' }} />
+                </div>
+                <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Set new password</h1>
+                <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
+                  Enter the reset code from your email and choose a strong new password.
+                </p>
+              </div>
+
+              <form onSubmit={handleResetSubmit} className="space-y-4">
+                {fpMsg && successBox(fpMsg)}
+                {fpError && errorBox(fpError)}
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Email address
+                  </label>
+                  <input
+                    className={inputClass}
+                    type="email"
+                    value={fpEmail}
+                    onChange={e => setFpEmail(e.target.value)}
+                    required
+                    autoComplete="email"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Reset code
+                  </label>
+                  <input
+                    className="input text-center font-mono text-lg tracking-[0.3em]"
+                    type="text"
+                    placeholder="A3F9C1E08B2D"
+                    maxLength={12}
+                    value={fpCode}
+                    onChange={e => setFpCode(e.target.value.toUpperCase())}
+                    required
+                    autoFocus
+                  />
+                  <p className="text-xs mt-1" style={{ color: 'var(--text-4)' }}>12-character code from your email.</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    New password
+                  </label>
+                  <div className="relative">
+                    <input
+                      className="input pr-10"
+                      type={fpShowPw ? 'text' : 'password'}
+                      placeholder="Min. 8 characters"
+                      value={fpPw}
+                      onChange={e => setFpPw(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFpShowPw(v => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2"
+                      style={{ color: 'var(--text-4)' }}
+                    >
+                      {fpShowPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Confirm new password
+                  </label>
+                  <input
+                    className="input"
+                    type={fpShowPw ? 'text' : 'password'}
+                    placeholder="Repeat password"
+                    value={fpPwConfirm}
+                    onChange={e => setFpPwConfirm(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={fpLoading}
+                  className="btn btn-primary w-full justify-center py-2.5 mt-2"
+                >
+                  {fpLoading && <Loader2 size={14} className="animate-spin" />}
+                  {fpLoading ? 'Updating…' : 'Set new password'}
+                </button>
+              </form>
+            </>
+          )}
+
+          {/* ── LOGIN ─────────────────────────────────────────────── */}
+          {view === 'login' && step === 'credentials' && (
+            <>
+              <div className="mb-8">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>Sign in</h1>
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoCreds(v => !v)}
+                    aria-label="Show demo login credentials"
+                    aria-expanded={showDemoCreds}
+                    className="flex items-center justify-center rounded-full"
+                    style={{ width: 20, height: 20, color: 'var(--text-4)', cursor: 'default' }}
+                  >
+                    <Info size={14} />
+                  </button>
+                </div>
+                <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
+                  Enter your credentials to access the admin console
+                </p>
+                {showDemoCreds && (
+                  <div
+                    className="mt-3 text-xs rounded-md border px-3 py-2 space-y-1 font-mono"
+                    style={{ background: 'var(--surface-subtle)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+                  >
+                    <div>Email: {DEMO_CREDENTIALS.email}</div>
+                    <div>Password: {DEMO_CREDENTIALS.password}</div>
+                  </div>
+                )}
+              </div>
+
+              {successBanner && successBox(successBanner)}
+
+              <form onSubmit={handleCredentials} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Email address
+                  </label>
+                  <input
+                    className="input"
+                    type="email"
+                    placeholder="admin@example.com"
+                    value={form.email}
+                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                    required
+                    autoFocus
+                    autoComplete="email"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => { setView('forgot'); setFpEmail(form.email); setFpError(''); setFpMsg(''); setSuccessBanner(''); }}
+                      className="text-xs font-semibold"
+                      style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer' }}
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      className="input pr-10"
+                      type={showPw ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      value={form.password}
+                      onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                      required
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw(v => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2"
+                      style={{ color: 'var(--text-4)' }}
+                    >
+                      {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                {error && errorBox(error)}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn btn-primary w-full justify-center py-2.5 mt-2"
+                >
+                  {loading && <Loader2 size={14} className="animate-spin" />}
+                  {loading ? 'Signing in…' : 'Sign in'}
+                </button>
+              </form>
+            </>
+          )}
+
+          {view === 'login' && step === 'mfa' && (
+            <>
+              <div className="mb-8">
+                <div
+                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
+                  style={{ background: 'var(--accent-light)', border: '1px solid var(--accent-border)' }}
+                >
+                  <KeyRound size={22} style={{ color: 'var(--accent)' }} />
+                </div>
+                <h1 className="text-2xl font-bold" style={{ color: 'var(--text-1)' }}>
+                  Two-factor authentication
+                </h1>
+                <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>
+                  Enter the 6-digit code from your authenticator app
+                </p>
+              </div>
+
+              <form onSubmit={handleMfa} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-2)' }}>
+                    Authenticator code
+                  </label>
+                  <input
+                    className="input text-center text-xl tracking-[0.4em] font-mono"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    placeholder="000000"
+                    value={totpCode}
+                    onChange={e => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    required
+                    autoFocus
+                    autoComplete="one-time-code"
+                  />
+                </div>
+
+                {error && errorBox(error)}
+
+                <button
+                  type="submit"
+                  disabled={loading || totpCode.length !== 6}
+                  className="btn btn-primary w-full justify-center py-2.5 mt-2"
+                >
+                  {loading && <Loader2 size={14} className="animate-spin" />}
+                  {loading ? 'Verifying…' : 'Verify'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setStep('credentials'); setError(''); setTotpCode(''); setMfaToken(''); }}
+                  className="w-full text-sm text-center py-1"
+                  style={{ color: 'var(--text-3)', background: 'none', border: 'none', cursor: 'pointer' }}
+                >
+                  Back to sign in
+                </button>
+              </form>
+            </>
+          )}
 
           <p className="text-xs text-center mt-8" style={{ color: 'var(--text-4)' }}>
             Restricted system. Unauthorized access is prohibited.

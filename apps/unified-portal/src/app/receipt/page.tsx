@@ -2,9 +2,11 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { Printer, Download, Package, MapPin, Calendar, Hash, CheckCircle, RefreshCw, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
+import { fadeUp, VIEW_ONCE } from '@/lib/motion';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -85,16 +87,16 @@ function ReceiptContent() {
 
   if (loading) return (
     <div className="flex items-center justify-center min-h-screen">
-      <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
+      <RefreshCw size={28} className="text-brand animate-spin" />
     </div>
   );
 
   if (error || !shipment) return (
     <div className="flex flex-col items-center justify-center min-h-screen text-center p-8">
       <AlertCircle size={40} className="text-red-400 mb-4" />
-      <h2 className="text-xl font-bold text-gray-800 mb-2">Receipt Not Found</h2>
-      <p className="text-gray-500 text-sm mb-6">{error || 'Shipment not found'}</p>
-      <Link href="/dashboard" className="bg-[#2C6E35] text-white px-6 py-2.5 rounded-lg font-semibold text-sm hover:bg-[#1A4A22] transition-colors">
+      <h2 className="text-xl font-bold text-ink mb-2">Receipt Not Found</h2>
+      <p className="text-ink-soft text-sm mb-6">{error || 'Shipment not found'}</p>
+      <Link href="/dashboard" className="btn-primary">
         Back to Dashboard
       </Link>
     </div>
@@ -116,35 +118,45 @@ function ReceiptContent() {
     <div className="min-h-screen bg-gray-100 py-8 px-4 print:bg-white print:p-0">
       {/* Print controls (hidden on print) */}
       <div className="max-w-2xl mx-auto mb-4 flex items-center justify-between print:hidden">
-        <Link href="/dashboard" className="text-sm text-gray-500 hover:text-gray-700">← Back to Dashboard</Link>
+        <Link href="/dashboard" className="text-sm text-ink-soft hover:text-ink">← Back to Dashboard</Link>
         <div className="flex items-center space-x-3">
-          <button onClick={handlePrint}
-            className="flex items-center space-x-2 border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+          {shipment?.id ? (
+            <Link
+              href={`/dashboard/shipments/${shipment.id}/aero-bill`}
+              className="btn-primary flex items-center gap-1.5 text-xs font-bold"
+              title="Print official Aerobill consignment note"
+            >
+              <Printer size={15} />
+              <span>Print Aerobill</span>
+            </Link>
+          ) : null}
+          <button onClick={handlePrint} className="btn-outline text-xs">
             <Printer size={15} />
-            <span>Print</span>
-          </button>
-          <button onClick={handlePrint}
-            className="flex items-center space-x-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
-            <Download size={15} />
-            <span>Download PDF</span>
+            <span>Print Receipt</span>
           </button>
         </div>
       </div>
 
       {/* Receipt card */}
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden print:shadow-none print:rounded-none print:max-w-full">
+      <motion.div
+        variants={fadeUp}
+        initial="hidden"
+        whileInView="show"
+        viewport={VIEW_ONCE}
+        className="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden print:shadow-none print:rounded-none print:max-w-full"
+      >
         {/* Header */}
-        <div className="bg-[#2C6E35] text-white px-8 py-6">
-          <div className="flex items-start justify-between">
-            <div>
+        <div className="bg-brand text-white px-5 py-6 sm:px-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
               <div className="flex items-center space-x-2 mb-1">
                 <Package size={20} />
                 <span className="font-bold text-lg">UniEx Courier</span>
               </div>
               <div className="text-white/60 text-xs">UniEx International Courier & Freight Services</div>
-              <div className="text-white/60 text-xs mt-0.5">GSTIN: 33AADCU0475Q1ZP | uniexam@gmail.com</div>
+              <div className="text-white/60 text-xs mt-0.5 break-words">GSTIN: 33AADCU0475Q1ZP | uniexam@gmail.com</div>
             </div>
-            <div className="text-right">
+            <div className="min-w-0 text-right">
               <div className="text-xs text-white/60 uppercase tracking-wider mb-1">Tax Invoice</div>
               <div className="font-mono text-sm font-bold">{shipment.booking_number}</div>
               <div className="text-white/60 text-xs mt-1">
@@ -155,40 +167,40 @@ function ReceiptContent() {
         </div>
 
         {/* Status banner */}
-        <div className={`px-8 py-3 text-sm font-semibold flex items-center space-x-2 ${
-          shipment.status === 'delivered' ? 'bg-green-50 text-green-700' : 'bg-blue-50 text-blue-700'}`}>
-          <CheckCircle size={15} />
+        <div className={`px-5 py-3 sm:px-8 text-sm font-semibold flex flex-wrap items-center gap-x-2 gap-y-1 ${
+          shipment.status === 'delivered' ? 'bg-green-50 text-green-700' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'}`}>
+          <CheckCircle size={15} className="shrink-0" />
           <span>Shipment {shipment.status.replace(/_/g, ' ')}</span>
           {shipment.awb_number && (
-            <span className="ml-auto font-mono text-xs">AWB: {shipment.awb_number}</span>
+            <span className="ml-auto min-w-0 break-all font-mono text-xs">AWB: {shipment.awb_number}</span>
           )}
         </div>
 
-        <div className="px-8 py-6 space-y-6">
+        <div className="px-5 py-6 sm:px-8 space-y-6">
           {/* Sender / Receiver */}
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 [&>*]:min-w-0">
             <div>
               <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center space-x-1">
                 <MapPin size={12} /><span>Sender</span>
               </div>
-              <div className="text-sm font-semibold text-gray-900">{shipment.sender_name}</div>
-              {shipment.sender_address && <div className="text-xs text-gray-500 mt-0.5">{shipment.sender_address}</div>}
-              <div className="text-xs text-gray-500">
+              <div className="text-sm font-semibold text-ink">{shipment.sender_name}</div>
+              {shipment.sender_address && <div className="text-xs text-ink-soft mt-0.5">{shipment.sender_address}</div>}
+              <div className="text-xs text-ink-soft">
                 {[shipment.sender_city, shipment.sender_state, shipment.sender_pincode].filter(Boolean).join(', ')}
               </div>
-              <div className="text-xs text-gray-500">{shipment.sender_country}</div>
+              <div className="text-xs text-ink-soft">{shipment.sender_country}</div>
               {shipment.sender_phone && <div className="text-xs text-gray-400 mt-0.5">{shipment.sender_phone}</div>}
             </div>
             <div>
               <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center space-x-1">
                 <MapPin size={12} /><span>Receiver</span>
               </div>
-              <div className="text-sm font-semibold text-gray-900">{shipment.receiver_name}</div>
-              {shipment.receiver_address && <div className="text-xs text-gray-500 mt-0.5">{shipment.receiver_address}</div>}
-              <div className="text-xs text-gray-500">
+              <div className="text-sm font-semibold text-ink">{shipment.receiver_name}</div>
+              {shipment.receiver_address && <div className="text-xs text-ink-soft mt-0.5">{shipment.receiver_address}</div>}
+              <div className="text-xs text-ink-soft">
                 {[shipment.receiver_city, shipment.receiver_state, shipment.receiver_pincode].filter(Boolean).join(', ')}
               </div>
-              <div className="text-xs text-gray-500">{shipment.receiver_country}</div>
+              <div className="text-xs text-ink-soft">{shipment.receiver_country}</div>
               {shipment.receiver_phone && <div className="text-xs text-gray-400 mt-0.5">{shipment.receiver_phone}</div>}
             </div>
           </div>
@@ -198,7 +210,7 @@ function ReceiptContent() {
             <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center space-x-1">
               <Package size={12} /><span>Shipment Details</span>
             </div>
-            <div className="grid grid-cols-3 gap-4 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm [&>*]:min-w-0">
               <div>
                 <div className="text-xs text-gray-400 mb-0.5">Courier</div>
                 <div className="font-medium text-gray-800">{shipment.courier_name ?? '—'}</div>
@@ -249,37 +261,37 @@ function ReceiptContent() {
               {base != null && (
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Base freight charge</span>
-                  <span className="font-medium text-gray-900">{fmt(base)}</span>
+                  <span className="font-medium text-ink">{fmt(base)}</span>
                 </div>
               )}
               {fuel != null && (
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Fuel surcharge (18%)</span>
-                  <span className="font-medium text-gray-900">{fmt(fuel)}</span>
+                  <span className="font-medium text-ink">{fmt(fuel)}</span>
                 </div>
               )}
               {subtotal != null && (
                 <div className="flex justify-between text-sm border-t border-gray-50 pt-2 mt-2">
                   <span className="text-gray-600">Subtotal</span>
-                  <span className="font-medium text-gray-900">{fmt(subtotal)}</span>
+                  <span className="font-medium text-ink">{fmt(subtotal)}</span>
                 </div>
               )}
               {gst != null && (
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">GST @ 18%</span>
-                  <span className="font-medium text-gray-900">{fmt(gst)}</span>
+                  <span className="font-medium text-ink">{fmt(gst)}</span>
                 </div>
               )}
               <div className="flex justify-between text-base font-bold border-t border-gray-100 pt-3 mt-2">
-                <span className="text-gray-900">Total Amount</span>
-                <span className="text-[#2C6E35]">{fmt(total)}</span>
+                <span className="text-ink">Total Amount</span>
+                <span className="text-brand">{fmt(total)}</span>
               </div>
             </div>
           </div>
 
           {/* Booking info */}
           <div className="border-t border-gray-50 pt-5">
-            <div className="grid grid-cols-2 gap-3 text-xs text-gray-500">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-ink-soft [&>*]:min-w-0">
               <div className="flex items-center space-x-1.5">
                 <Calendar size={12} />
                 <span>Booked: {bookedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
@@ -299,12 +311,12 @@ function ReceiptContent() {
         </div>
 
         {/* Footer */}
-        <div className="bg-gray-50 px-8 py-4 text-center text-xs text-gray-400 border-t border-gray-100">
+        <div className="bg-gray-50 px-5 py-4 sm:px-8 text-center text-xs text-gray-400 border-t border-gray-100">
           <p>Thank you for shipping with UniEx International Courier & Freight Services</p>
           <p className="mt-0.5">+91 96008 79666 · uniexam@gmail.com · www.uniex.in</p>
           <p className="mt-1 text-gray-300">This is a computer-generated invoice and does not require a signature.</p>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -313,7 +325,7 @@ export default function ReceiptPage() {
   return (
     <Suspense fallback={
       <div className="flex items-center justify-center min-h-screen">
-        <RefreshCw size={28} className="text-[#2C6E35] animate-spin" />
+        <RefreshCw size={28} className="text-brand animate-spin" />
       </div>
     }>
       <ReceiptContent />

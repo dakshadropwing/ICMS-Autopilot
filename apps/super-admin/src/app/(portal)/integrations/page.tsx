@@ -3,11 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import { Network, Edit2, CheckCircle2, XCircle, Key, RefreshCw, Activity, X, Loader2 } from 'lucide-react';
 import { superadminApi, GlobalIntegrationItem } from '@/lib/api';
-import { PageHeader, EmptyState, SkeletonCard } from '@/components/ui';
+import { PageHeader, EmptyState, ErrorState, SkeletonCard } from '@/components/ui';
 
 export default function IntegrationsPage() {
   const [integrations, setIntegrations] = useState<GlobalIntegrationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [selectedInt, setSelectedInt] = useState<GlobalIntegrationItem | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -19,8 +20,11 @@ export default function IntegrationsPage() {
   });
 
   const loadIntegrations = () => {
-    setLoading(true);
-    superadminApi.listIntegrations().then(setIntegrations).catch(() => {}).finally(() => setLoading(false));
+    setLoading(true); setError('');
+    superadminApi.listIntegrations()
+      .then(setIntegrations)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed to load integrations'))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => { loadIntegrations(); }, []);
@@ -87,7 +91,9 @@ export default function IntegrationsPage() {
         }
       />
 
-      {loading ? (
+      {error ? (
+        <ErrorState message={error} onRetry={loadIntegrations} />
+      ) : loading ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
           {[1,2,3,4,5,6].map(i => <SkeletonCard key={i} />)}
         </div>
@@ -154,7 +160,7 @@ export default function IntegrationsPage() {
               <button onClick={() => setSelectedInt(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
             </div>
             <form onSubmit={handleSave} className="space-y-4">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Status</label>
                   <select className={inp} value={form.is_enabled ? 'true' : 'false'} onChange={e => setForm(p => ({ ...p, is_enabled: e.target.value === 'true' }))}>
@@ -172,20 +178,20 @@ export default function IntegrationsPage() {
               </div>
               <div>
                 <label className={lbl} style={{ color: 'var(--text-2)' }}>API Key / Client ID</label>
-                <input className={inp} type="password" placeholder="Enter API Key" value={form.api_key} onChange={e => setForm(p => ({ ...p, api_key: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                <input className={inp} type="password" maxLength={256} placeholder="Enter API Key" value={form.api_key} onChange={e => setForm(p => ({ ...p, api_key: e.target.value }))} style={{ fontFamily: 'monospace' }} />
               </div>
               <div>
                 <label className={lbl} style={{ color: 'var(--text-2)' }}>API Secret / Password</label>
-                <input className={inp} type="password" placeholder="Enter API Secret" value={form.api_secret} onChange={e => setForm(p => ({ ...p, api_secret: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                <input className={inp} type="password" maxLength={256} placeholder="Enter API Secret" value={form.api_secret} onChange={e => setForm(p => ({ ...p, api_secret: e.target.value }))} style={{ fontFamily: 'monospace' }} />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Account Number</label>
-                  <input className={inp} type="text" placeholder="e.g. 51008742" value={form.account_number} onChange={e => setForm(p => ({ ...p, account_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                  <input className={inp} type="text" maxLength={256} placeholder="e.g. 51008742" value={form.account_number} onChange={e => setForm(p => ({ ...p, account_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />
                 </div>
                 <div>
                   <label className={lbl} style={{ color: 'var(--text-2)' }}>Meter / Webhook Key</label>
-                  <input className={inp} type="text" placeholder="e.g. 11904721" value={form.meter_number} onChange={e => setForm(p => ({ ...p, meter_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                  <input className={inp} type="text" maxLength={256} placeholder="e.g. 11904721" value={form.meter_number} onChange={e => setForm(p => ({ ...p, meter_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />
                 </div>
               </div>
 

@@ -7,6 +7,7 @@ import {
   DollarSign, ArrowUpRight, Plus, RefreshCw, BarChart2,
   Calendar, PhoneCall, FileText, Target
 } from 'lucide-react';
+import PageIntro from '../PageIntro';
 
 interface CrmDashboardProps {
   onNavigate: (section: string) => void;
@@ -45,7 +46,7 @@ export default function CrmDashboardSection({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <RefreshCw className="animate-spin text-[#1d4ed8]" size={32} />
+        <RefreshCw className="animate-spin text-[#1A4A22]" size={32} />
         <span className="ml-3 text-gray-600 font-medium">Loading CRM Analytics...</span>
       </div>
     );
@@ -66,113 +67,113 @@ export default function CrmDashboardSection({
   }
 
   return (
-    <div className="space-y-8">
-      {/* Header with Quick Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-[#171A17] to-[#1d4ed8] p-8 rounded-xl text-white shadow-xl">
-        <div>
-          <div className="flex items-center space-x-2 text-emerald-400 text-xs font-bold uppercase tracking-widest">
-            <Target size={14} />
-            <span>Sales & Client Relationship Engine</span>
-          </div>
-          <h2 className="text-2xl font-extrabold mt-1 tracking-tight">CRM Operations Dashboard</h2>
-          <p className="text-white/70 text-sm mt-1">Real-time lead conversions, sales pipeline velocity and customer revenue intelligence.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={onOpenNewLead}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-white text-[#171A17] rounded-xl font-bold text-sm shadow-md hover:bg-white/90 transition-all hover:scale-105"
-          >
-            <Plus size={16} className="text-[#1d4ed8]" />
-            <span>New Lead</span>
-          </button>
-          <button
-            onClick={onOpenNewQuote}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-white/15 backdrop-blur-md text-white border border-white/20 rounded-xl font-bold text-sm hover:bg-white/25 transition-all"
-          >
-            <FileText size={16} />
-            <span>Create Quote</span>
-          </button>
-          <button
-            onClick={onOpenNewFollowup}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-white/15 backdrop-blur-md text-white border border-white/20 rounded-xl font-bold text-sm hover:bg-white/25 transition-all"
-          >
-            <PhoneCall size={16} />
-            <span>Schedule Follow-up</span>
-          </button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageIntro
+        icon={BarChart2}
+        title="CRM Operations Dashboard"
+        description="Real-time lead conversions, sales pipeline velocity, and customer revenue intelligence."
+        stat={`${stats?.total_leads ?? 0} total leads`}
+        actions={
+          <>
+            <button
+              onClick={onOpenNewLead}
+              className="btn-primary"
+            >
+              <Plus size={15} />
+              <span>New Lead</span>
+            </button>
+            <button
+              onClick={onOpenNewQuote}
+              className="btn-outline"
+            >
+              <FileText size={14} />
+              <span>Create Quote</span>
+            </button>
+            <button
+              onClick={onOpenNewFollowup}
+              className="btn-outline"
+            >
+              <PhoneCall size={14} />
+              <span>Schedule Follow-up</span>
+            </button>
+          </>
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <div className="bg-white p-5 rounded-lg border border-gray-100 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
+        <div className="stat-card stat-card--indigo cursor-pointer" onClick={() => onNavigate('leads')}>
+          <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Total Leads</span>
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-xl"><Users size={16} /></div>
+            <div className="p-2 bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] rounded-xl shadow-xs"><Users size={16} /></div>
           </div>
-          <div className="text-2xl font-black text-[#171A17]">{stats?.total_leads || 0}</div>
-          <div className="text-xs text-blue-600 font-semibold mt-1">Active Pipeline</div>
+          <div className="text-2xl font-black text-slate-900">{stats?.total_leads || 0}</div>
+          <div className="text-xs text-[var(--brand-dark,#1A4A22)] font-semibold mt-1 flex items-center gap-1">
+            <span>Active Pipeline</span>
+            <ArrowUpRight size={12} />
+          </div>
         </div>
 
-        <div className="bg-white p-5 rounded-lg border border-gray-100 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
+        <div className="stat-card stat-card--amber cursor-pointer" onClick={() => onNavigate('leads')}>
+          <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Qualified</span>
-            <div className="p-2 bg-amber-50 text-amber-600 rounded-xl"><TrendingUp size={16} /></div>
+            <div className="p-2 bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] rounded-xl shadow-xs"><TrendingUp size={16} /></div>
           </div>
-          <div className="text-2xl font-black text-[#171A17]">{stats?.qualified_leads || 0}</div>
-          <div className="text-xs text-amber-600 font-semibold mt-1">High Intent</div>
+          <div className="text-2xl font-black text-slate-900">{stats?.qualified_leads || 0}</div>
+          <div className="text-xs text-[var(--brand-dark,#1A4A22)] font-semibold mt-1">High Intent</div>
         </div>
 
-        <div className="bg-white p-5 rounded-lg border border-gray-100 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
+        <div className="stat-card stat-card--emerald cursor-pointer" onClick={() => onNavigate('leads')}>
+          <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Won / Converted</span>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><CheckCircle2 size={16} /></div>
+            <div className="p-2 bg-emerald-100/80 text-emerald-600 rounded-xl shadow-xs"><CheckCircle2 size={16} /></div>
           </div>
-          <div className="text-2xl font-black text-[#171A17]">{stats?.converted_leads || 0}</div>
+          <div className="text-2xl font-black text-slate-900">{stats?.converted_leads || 0}</div>
           <div className="text-xs text-emerald-600 font-semibold mt-1">{stats?.conversion_rate_pct}% Conversion</div>
         </div>
 
-        <div className="bg-white p-5 rounded-lg border border-gray-100 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
-            <span className="text-xs uppercase font-bold tracking-wider">Follow-ups Today</span>
-            <div className="p-2 bg-purple-50 text-purple-600 rounded-xl"><Clock size={16} /></div>
+        <div className="stat-card stat-card--rose cursor-pointer" onClick={() => onNavigate('followups')}>
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs uppercase font-bold tracking-wider">Follow-ups</span>
+            <div className="p-2 bg-rose-100/80 text-rose-600 rounded-xl shadow-xs"><Clock size={16} /></div>
           </div>
-          <div className="text-2xl font-black text-[#171A17]">{stats?.followups_today || 0}</div>
-          <div className="text-xs text-red-500 font-semibold mt-1">{stats?.overdue_followups || 0} Overdue</div>
+          <div className="text-2xl font-black text-slate-900">{stats?.followups_today || 0}</div>
+          <div className="text-xs text-rose-600 font-semibold mt-1">{stats?.overdue_followups || 0} Overdue</div>
         </div>
 
-        <div className="bg-white p-5 rounded-lg border border-gray-100 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
+        <div className="stat-card stat-card--sky cursor-pointer" onClick={() => onNavigate('pipeline')}>
+          <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Pipeline Value</span>
-            <div className="p-2 bg-green-50 text-green-600 rounded-xl"><DollarSign size={16} /></div>
+            <div className="p-2 bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] rounded-xl shadow-xs"><DollarSign size={16} /></div>
           </div>
-          <div className="text-2xl font-black text-[#171A17]">₹{(stats?.pipeline_value_inr || 0).toLocaleString()}</div>
-          <div className="text-xs text-[#1d4ed8] font-semibold mt-1">Exp: ₹{(stats?.expected_revenue_inr || 0).toLocaleString()}</div>
+          <div className="text-2xl font-black text-slate-900">₹{(stats?.pipeline_value_inr || 0).toLocaleString()}</div>
+          <div className="text-xs text-[var(--brand-dark,#1A4A22)] font-semibold mt-1 truncate">Exp: ₹{(stats?.expected_revenue_inr || 0).toLocaleString()}</div>
         </div>
       </div>
 
       {/* Visual Breakdowns */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Leads by Pipeline Stage */}
-        <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-[#171A17]">Pipeline Stage Velocity</h3>
-            <button onClick={() => onNavigate('pipeline')} className="text-xs text-[#1d4ed8] font-bold flex items-center hover:underline">
+            <h3 className="font-extrabold text-slate-900 text-sm">Pipeline Stage Velocity</h3>
+            <button onClick={() => onNavigate('pipeline')} className="text-xs text-[var(--brand-dark,#1A4A22)] font-bold flex items-center hover:underline">
               Kanban <ArrowUpRight size={14} className="ml-0.5" />
             </button>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {stats?.leads_by_stage && stats.leads_by_stage.length > 0 ? (
               stats.leads_by_stage.map((stg) => {
                 const pct = stats.total_leads > 0 ? Math.round((stg.count / stats.total_leads) * 100) : 0;
                 return (
                   <div key={stg.stage}>
-                    <div className="flex justify-between text-xs font-semibold text-gray-700 mb-1">
+                    <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
                       <span>{stg.stage}</span>
-                      <span className="text-gray-500">{stg.count} leads ({pct}%)</span>
+                      <span className="text-slate-500">{stg.count} leads ({pct}%)</span>
                     </div>
-                    <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                       <div
-                        className="bg-gradient-to-r from-[#1d4ed8] to-[#4EA35A] h-full rounded-full transition-all duration-500"
+                        className="bg-gradient-to-r from-[var(--brand-primary,#2C6E35)] to-emerald-500 h-full rounded-full transition-all duration-500"
                         style={{ width: `${Math.max(5, pct)}%` }}
                       />
                     </div>
@@ -180,58 +181,58 @@ export default function CrmDashboardSection({
                 );
               })
             ) : (
-              <div className="text-center py-8 text-gray-400 text-sm">No stage distribution yet.</div>
+              <div className="text-center py-8 text-slate-400 text-sm font-medium">No stage distribution yet.</div>
             )}
           </div>
         </div>
 
         {/* Leads by Acquisition Source */}
-        <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-[#171A17]">Lead Inflow Channels</h3>
-            <span className="text-xs text-gray-400 font-bold uppercase">Source Mix</span>
+            <h3 className="font-extrabold text-slate-900 text-sm">Lead Inflow Channels</h3>
+            <span className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Source Mix</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {stats?.leads_by_source && stats.leads_by_source.length > 0 ? (
               stats.leads_by_source.map((src) => (
-                <div key={src.source} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                <div key={src.source} className="flex items-center justify-between p-3 bg-slate-50/80 rounded-xl hover:bg-[var(--brand-light,#EAF5EB)]/40 border border-slate-100 transition-all">
                   <div className="flex items-center space-x-3">
-                    <div className="w-2.5 h-2.5 rounded-full bg-[#1d4ed8]" />
-                    <span className="text-sm font-semibold text-gray-800">{src.source}</span>
+                    <div className="w-2.5 h-2.5 rounded-full bg-[var(--brand-primary,#2C6E35)] shadow-xs" />
+                    <span className="text-sm font-bold text-slate-800">{src.source}</span>
                   </div>
-                  <span className="text-sm font-bold text-[#171A17] bg-white px-2.5 py-0.5 rounded-lg border border-gray-200 shadow-xs">
+                  <span className="text-xs font-extrabold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs">
                     {src.count}
                   </span>
                 </div>
               ))
             ) : (
-              <div className="text-center py-8 text-gray-400 text-sm">No source records yet.</div>
+              <div className="text-center py-8 text-slate-400 text-sm font-medium">No source records yet.</div>
             )}
           </div>
         </div>
 
         {/* Salesperson Performance */}
-        <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-[#171A17]">Team Leaderboard</h3>
-            <span className="text-xs text-[#1d4ed8] font-bold">Wins & Volume</span>
+            <h3 className="font-extrabold text-slate-900 text-sm">Team Leaderboard</h3>
+            <span className="text-xs text-[var(--brand-dark,#1A4A22)] font-bold">Wins & Volume</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {stats?.salesperson_performance && stats.salesperson_performance.length > 0 ? (
               stats.salesperson_performance.map((sp, idx) => (
-                <div key={idx} className="p-3 bg-gray-50 rounded-lg flex items-center justify-between">
+                <div key={idx} className="p-3 bg-slate-50/80 rounded-xl border border-slate-100 flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-bold text-[#171A17]">{sp.salesperson}</div>
-                    <div className="text-xs text-gray-500">{sp.leads} Assigned · {sp.won} Won</div>
+                    <div className="text-sm font-bold text-slate-900">{sp.salesperson}</div>
+                    <div className="text-xs font-medium text-slate-500">{sp.leads} Assigned · {sp.won} Won</div>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-bold text-[#1d4ed8]">₹{sp.value.toLocaleString()}</div>
-                    <div className="text-[10px] text-gray-400 uppercase font-bold">Revenue</div>
+                    <div className="text-sm font-extrabold text-[var(--brand-dark,#1A4A22)]">₹{sp.value.toLocaleString()}</div>
+                    <div className="text-[10px] text-slate-400 uppercase font-bold">Revenue</div>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="text-center py-8 text-gray-400 text-sm">No sales team activity logged.</div>
+              <div className="text-center py-8 text-slate-400 text-sm font-medium">No sales team activity logged.</div>
             )}
           </div>
         </div>

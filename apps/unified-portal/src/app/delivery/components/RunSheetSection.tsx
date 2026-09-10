@@ -58,11 +58,11 @@ function slotLabel(slot: string | null): string | null {
 function StatusPill({ status }: { status: string }) {
   const tone =
     status === 'ndr'
-      ? 'bg-orange-50 text-orange-700 border-orange-200'
+      ? 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]'
       : status === 'out_for_delivery'
-      ? 'bg-blue-50 text-blue-700 border-blue-200'
+      ? 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]'
       : status === 'picked_up'
-      ? 'bg-purple-50 text-purple-700 border-purple-200'
+      ? 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]'
       : 'bg-gray-100 text-gray-600 border-gray-200';
   return (
     <span
@@ -109,7 +109,7 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         href={mapsHref(job)}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-white text-blue-600 border border-gray-200 hover:border-blue-500 active:bg-gray-50 transition-colors"
+        className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-white text-[var(--brand-dark)] border border-gray-200 hover:border-[var(--brand-tint-border)] active:bg-gray-50 transition-colors"
       >
         <Navigation size={13} /> Maps
       </a>
@@ -125,6 +125,7 @@ function JobCard({
   onPod,
   onNdr,
   onCash,
+  onHubInward,
 }: {
   job: RunSheetJob;
   busy: boolean;
@@ -133,6 +134,7 @@ function JobCard({
   onPod: (job: RunSheetJob) => void;
   onNdr: (job: RunSheetJob) => void;
   onCash: (job: RunSheetJob) => void;
+  onHubInward?: (job: RunSheetJob) => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -163,7 +165,7 @@ function JobCard({
               className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border flex-shrink-0 ${
                 job.is_cash_collected
                   ? 'bg-green-50 text-green-700 border-green-200'
-                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-[var(--brand-light)] text-[var(--brand-dark)] border-[var(--brand-tint-border)]'
               }`}
             >
               <BadgeIndianRupee size={11} />
@@ -200,7 +202,7 @@ function JobCard({
             {(job.chargeable_weight ?? job.actual_weight ?? 0).toFixed(2)} kg
           </span>
           {job.ndr_attempts > 0 && (
-            <span className="px-2 py-0.5 bg-orange-50 text-orange-700 rounded-md text-[10px] font-bold border border-orange-100">
+            <span className="px-2 py-0.5 bg-[var(--brand-light)] text-[var(--brand-dark)] rounded-md text-[10px] font-bold border border-[var(--brand-tint-border)]">
               {job.ndr_attempts} failed attempt{job.ndr_attempts > 1 ? 's' : ''}
             </span>
           )}
@@ -224,7 +226,7 @@ function JobCard({
               </button>
               <button
                 onClick={() => onNdr(job)}
-                className="px-3.5 py-3 rounded-xl text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 hover:bg-orange-100 transition-colors"
+                className="px-3.5 py-3 rounded-xl text-xs font-bold text-[var(--brand-dark)] bg-[var(--brand-light)] border border-[var(--brand-tint-border)] hover:bg-[var(--brand-light)] transition-colors"
                 aria-label="Log failed pickup"
               >
                 <AlertTriangle size={14} />
@@ -234,12 +236,12 @@ function JobCard({
 
           {job.leg === 'handover' && (
             <button
-              onClick={() => onStatus(job, 'received_hub', 'Inward scanned at hub')}
+              onClick={() => (onHubInward ? onHubInward(job) : onStatus(job, 'received_hub', 'Inward scanned at hub'))}
               disabled={busy}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 shadow-[0_3px_10px_rgba(37,99,235,0.25)] transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 shadow-[0_3px_10px_rgba(37,99,235,0.25)] transition-colors"
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <Warehouse size={14} />}
-              Hub inward scan
+              Hub Inward (Photo & Weight)
             </button>
           )}
 
@@ -249,7 +251,7 @@ function JobCard({
                 <button
                   onClick={() => onStatus(job, 'out_for_delivery', 'Out for delivery')}
                   disabled={busy}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 shadow-[0_3px_10px_rgba(37,99,235,0.25)] transition-colors"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-60 shadow-[0_3px_10px_rgba(37,99,235,0.25)] transition-colors"
                 >
                   {busy ? <Loader2 size={14} className="animate-spin" /> : <Truck size={14} />}
                   Start delivery
@@ -264,7 +266,7 @@ function JobCard({
               )}
               <button
                 onClick={() => onNdr(job)}
-                className="px-3.5 py-3 rounded-xl text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 hover:bg-orange-100 transition-colors"
+                className="px-3.5 py-3 rounded-xl text-xs font-bold text-[var(--brand-dark)] bg-[var(--brand-light)] border border-[var(--brand-tint-border)] hover:bg-[var(--brand-light)] transition-colors"
                 aria-label="Log failed delivery"
               >
                 <AlertTriangle size={14} />
@@ -276,7 +278,7 @@ function JobCard({
         {/* Details toggle */}
         <button
           onClick={() => setOpen((v) => !v)}
-          className="mt-2 w-full flex items-center justify-center gap-1 text-[11px] font-bold text-gray-400 hover:text-gray-700 py-1 transition-colors"
+          className="mt-2 w-full min-h-10 flex items-center justify-center gap-1 text-[11px] font-bold text-gray-400 hover:text-gray-700 py-1 transition-colors"
         >
           Parcel details
           <ChevronDown
@@ -315,7 +317,7 @@ function JobCard({
             </div>
           </div>
           {job.special_instructions && (
-            <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-semibold text-amber-900">
+            <div className="px-3 py-2.5 bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-xl text-[11px] font-semibold text-[var(--brand-dark)]">
               <span className="uppercase tracking-widest text-[9px] font-bold block mb-0.5">
                 Special instructions
               </span>
@@ -323,7 +325,7 @@ function JobCard({
             </div>
           )}
           {job.rescheduled_date && (
-            <div className="text-[11px] font-semibold text-blue-700">
+            <div className="text-[11px] font-semibold text-[var(--brand-dark)]">
               Re-attempt scheduled for {job.rescheduled_date}
             </div>
           )}
@@ -351,6 +353,7 @@ export default function RunSheetSection({
   onPod,
   onNdr,
   onCash,
+  onHubInward,
 }: {
   leg: RunSheetLeg;
   jobs: RunSheetJob[];
@@ -360,6 +363,7 @@ export default function RunSheetSection({
   onPod: (job: RunSheetJob) => void;
   onNdr: (job: RunSheetJob) => void;
   onCash: (job: RunSheetJob) => void;
+  onHubInward?: (job: RunSheetJob) => void;
 }) {
   const [query, setQuery] = useState('');
 
@@ -384,7 +388,7 @@ export default function RunSheetSection({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Booking, AWB, name, phone or pincode"
-          className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+          className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-tint-border)] transition-colors"
         />
       </div>
 
@@ -406,7 +410,7 @@ export default function RunSheetSection({
             {query && (
               <button
                 onClick={() => setQuery('')}
-                className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
+                className="min-h-10 px-2 -mr-2 text-[11px] font-bold text-[var(--brand-dark)] hover:underline flex items-center gap-1"
               >
                 Clear <ArrowRight size={11} />
               </button>
@@ -422,6 +426,7 @@ export default function RunSheetSection({
               onPod={onPod}
               onNdr={onNdr}
               onCash={onCash}
+              onHubInward={onHubInward}
             />
           ))}
           <div className="flex items-center justify-center gap-1.5 py-4 text-[11px] font-semibold text-gray-400">

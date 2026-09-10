@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { UploadCloud, Image as ImageIcon, Trash2, Copy, FileText, Search, ExternalLink } from 'lucide-react';
 import { apiFetch } from '@/lib/apiFetch';
+import PageIntro from '../components/PageIntro';
 
 export default function MediaLibraryPage() {
   const [assets, setAssets] = useState<any[]>([]);
@@ -19,11 +20,13 @@ export default function MediaLibraryPage() {
 
   const loadMedia = async () => {
     setLoading(true);
+    setError('');
     try {
       const data = await apiFetch<any[]>('/api/media');
-      setAssets(data);
-    } catch (e) {
-      console.error(e);
+      setAssets(Array.isArray(data) ? data : []);
+    } catch (e: any) {
+      setAssets([]);
+      setError(e?.message || 'Unable to connect to media storage. Please check your storage configuration or try again.');
     } finally {
       setLoading(false);
     }
@@ -77,31 +80,42 @@ export default function MediaLibraryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Media Library</h2>
-          <p className="text-xs text-gray-500 mt-1">Manage your tenant's public assets, images, and documents.</p>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <input 
-              type="file" 
-              id="fileUpload" 
-              className="hidden" 
-              onChange={handleFileUpload} 
-              disabled={uploading}
-              accept="image/*,application/pdf"
-            />
-            <label 
-              htmlFor="fileUpload"
-              className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer transition-all ${uploading ? 'bg-gray-100 text-gray-400' : 'bg-[#1d4ed8] text-white hover:bg-[#1e40af]'}`}
-            >
-              <UploadCloud size={16} /> {uploading ? 'Uploading...' : 'Upload File'}
-            </label>
-          </div>
-        </div>
-      </div>
+      <PageIntro
+        icon={ImageIcon}
+        title="Media Library"
+        description="Upload, search, and manage public assets, images, and documents."
+        stat={`${assets.length} files`}
+        actions={
+          <>
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search assets..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="input py-2 pl-9 pr-3 text-sm w-48"
+              />
+            </div>
+            <div>
+              <input 
+                type="file" 
+                id="fileUpload" 
+                className="hidden" 
+                onChange={handleFileUpload} 
+                disabled={uploading}
+                accept="image/*,application/pdf"
+              />
+              <label 
+                htmlFor="fileUpload"
+                className={`btn-primary cursor-pointer ${uploading ? 'opacity-50 pointer-events-none' : ''}`}
+              >
+                <UploadCloud size={15} /> {uploading ? 'Uploading...' : 'Upload Asset'}
+              </label>
+            </div>
+          </>
+        }
+      />
 
       {error && (
         <div className="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
@@ -119,7 +133,7 @@ export default function MediaLibraryPage() {
               placeholder="Search files..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#1d4ed8]/20 focus:bg-white transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#1A4A22]/20 focus:bg-white transition-all"
             />
           </div>
           <div className="text-xs text-gray-500 font-medium">
@@ -129,7 +143,7 @@ export default function MediaLibraryPage() {
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[#1d4ed8]"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-200 border-t-[#1A4A22]"></div>
             <p className="text-sm">Loading media...</p>
           </div>
         ) : filteredAssets.length === 0 ? (

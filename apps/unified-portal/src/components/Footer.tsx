@@ -1,119 +1,134 @@
 'use client';
 
-import Link from "next/link";
-import Logo from "./Logo";
-import { useTenantConfig } from "@/contexts/TenantConfigContext";
+import Link from 'next/link';
+import { Mail, Phone } from 'lucide-react';
+import Logo from './Logo';
+import { useTenantConfig } from '@/contexts/TenantConfigContext';
 
 const FOOTER_LINKS = {
   services: [
-    { label: "International Courier",  href: "/services" },
-    { label: "University Express",      href: "/services" },
-    { label: "E-commerce Shipping",     href: "/services" },
-    { label: "Heavy Cargo",             href: "/services" },
+    { label: 'International Courier', href: '/services#express' },
+    { label: 'University Express',    href: '/services#student' },
+    { label: 'E-commerce Shipping',   href: '/services#customs' },
+    { label: 'Heavy Cargo',           href: '/services#pickup' },
   ],
   company: [
-    { label: "Home",       href: "/" },
-    { label: "About Us",   href: "/about" },
-    { label: "Services",   href: "/services" },
-    { label: "FAQ",        href: "/faq" },
-    { label: "Contact",    href: "/contact" },
+    { label: 'Home', href: '/' },
+    { label: 'About Us', href: '/about' },
+    { label: 'Services', href: '/services' },
+    { label: 'FAQ', href: '/faq' },
+    { label: 'Contact', href: '/contact' },
   ],
   support: [
-    { label: "Track Shipment",    href: "/track" },
-    { label: "Get a Quote",       href: "/#rate-calculator" },
-    { label: "Book Shipment",     href: "/book" },
-    { label: "Customer Portal",   href: "/dashboard" },
+    { label: 'Track Shipment', href: '/track' },
+    { label: 'Get a Quote', href: '/#rate-calculator' },
+    { label: 'Book Shipment', href: '/book' },
+    { label: 'Customer Portal', href: '/dashboard' },
   ],
 };
 
 export default function Footer() {
   const { config } = useTenantConfig();
-  const companyName = config?.branding?.white_label_portal_name || config?.company_name || "International Courier & Freight Services";
+  const companyName =
+    config?.branding?.white_label_portal_name ||
+    config?.company_name ||
+    'International Courier & Freight Services';
   const contactEmail = config?.email ?? null;
   const contactPhone = config?.phone ?? null;
 
   return (
-    <footer className="bg-[#0F2B13] text-emerald-100/70 mt-auto border-t border-[#17451E]">
-      <div className="max-w-7xl mx-auto px-6 lg:px-8 pt-16 pb-8">
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10 mb-12">
-
-          {/* Brand column */}
+    <footer className="mt-auto border-t border-[#17451E] bg-[#0F2B13] text-emerald-100/70">
+      <div className="mx-auto max-w-7xl px-6 pb-8 pt-16 lg:px-8">
+        <div className="mb-12 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
-            {/* Logo */}
             <div className="mb-4">
               <Logo size="md" variant="light" />
             </div>
-            <p className="text-sm text-gray-500 leading-relaxed max-w-xs">
-              {companyName} — trusted since 2006 for reliable international shipping from India.
+            {/* Was text-gray-500, which sat at roughly 2:1 against this dark
+                green. Raised to the footer's own text colour. */}
+            <p className="max-w-xs text-sm leading-relaxed text-emerald-100/70">
+              {companyName}. Trusted since 2006 for reliable international shipping from India.
             </p>
+
             {(contactEmail || contactPhone) && (
-              <div className="flex flex-col gap-2 mt-5 text-sm">
+              <div className="mt-5 flex flex-col gap-2 text-sm">
                 {contactEmail && (
-                  <a href={`mailto:${contactEmail}`} className="flex items-center gap-2 hover:text-white transition-colors">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                      <polyline points="22,6 12,13 2,6"/>
-                    </svg>
-                    {contactEmail}
+                  <a
+                    href={`mailto:${contactEmail}`}
+                    className="flex min-w-0 items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Mail size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-all">{contactEmail}</span>
                   </a>
                 )}
                 {contactPhone && (
-                  <a href={`tel:${contactPhone}`} className="flex items-center gap-2 hover:text-white transition-colors">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                      <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 11a19.79 19.79 0 01-3.07-8.67A2 2 0 012 .18h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.91a16 16 0 006.08 6.08l1.3-1.3a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/>
-                    </svg>
-                    {contactPhone}
+                  <a
+                    href={`tel:${contactPhone.replace(/\s+/g, '')}`}
+                    className="flex min-w-0 items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Phone size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-all">{contactPhone}</span>
                   </a>
                 )}
               </div>
             )}
           </div>
 
-          {/* Services */}
-          <div>
-            <h4 className="text-white text-sm font-bold uppercase tracking-widest mb-6">Services</h4>
-            <ul className="space-y-3 text-sm">
-              {FOOTER_LINKS.services.map(l => (
-                <li key={l.label}>
-                  <Link href={l.href} className="hover:text-emerald-300 transition-colors">{l.label}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {(
+            [
+              ['Services', FOOTER_LINKS.services],
+              ['Company', FOOTER_LINKS.company],
+              ['Support', FOOTER_LINKS.support],
+            ] as const
+          ).map(([heading, links]) => (
+            <div key={heading}>
+              <h4 className="mb-6 text-sm font-semibold uppercase tracking-widest text-white">
+                {heading}
+              </h4>
+              <ul className="space-y-3 text-sm">
+                {links.map((link) => (
+                  <li key={link.label}>
+                    <Link href={link.href} className="transition-colors hover:text-emerald-300">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
 
-          {/* Company */}
-          <div>
-            <h4 className="text-white text-sm font-bold uppercase tracking-widest mb-6">Company</h4>
-            <ul className="space-y-3 text-sm">
-              {FOOTER_LINKS.company.map(l => (
-                <li key={l.label}>
-                  <Link href={l.href} className="hover:text-emerald-300 transition-colors">{l.label}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Support */}
-          <div>
-            <h4 className="text-white text-sm font-bold uppercase tracking-widest mb-6">Support</h4>
-            <ul className="space-y-3 text-sm">
-              {FOOTER_LINKS.support.map(l => (
-                <li key={l.label}>
-                  <Link href={l.href} className="hover:text-emerald-300 transition-colors">{l.label}</Link>
-                </li>
-              ))}
-            </ul>
+        {/*
+         * The previous bottom bar carried an "All systems operational" badge with
+         * a pulsing, glowing dot. Nothing was behind it: no health check, no
+         * status feed, just a hardcoded string. Publishing an uptime claim the
+         * app cannot substantiate is worse than publishing none, so it is gone
+         * rather than restyled. If a real status endpoint lands, this is the
+         * place to surface it.
+         */}
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-[#17451E] pt-6 text-xs text-emerald-100/60 sm:flex-row">
+          <p>
+            &copy; {new Date().getFullYear()} {companyName}. All rights reserved.
+          </p>
+          <div className="flex items-center gap-4">
+            <Link href="/contact" className="transition-colors hover:text-white">
+              Contact
+            </Link>
+            <Link href="/faq" className="transition-colors hover:text-white">
+              Help
+            </Link>
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="border-t border-[#17451E] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-emerald-100/50">
-          <p>© {new Date().getFullYear()} {companyName}. All rights reserved.</p>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-            <span className="font-semibold text-emerald-100/70">All systems operational</span>
-          </div>
+        {/* Build attribution. Kept on its own row below the copyright so it
+            reads as the builder's credit rather than part of the tenant's own
+            legal line, which matters on white-labelled portals where
+            companyName is the customer's brand. */}
+        <div className="mt-4 flex justify-center border-t border-[#17451E]/60 pt-4">
+          <p className="text-[11px] font-medium tracking-wide text-emerald-100/45">
+            Powered by{' '}
+            <span className="font-semibold text-emerald-200/80">Fenixa Solutions</span>
+          </p>
         </div>
       </div>
     </footer>

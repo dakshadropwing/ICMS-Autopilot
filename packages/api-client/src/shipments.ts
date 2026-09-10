@@ -38,13 +38,172 @@ export const shipmentsApi = {
       body: JSON.stringify(data),
     }),
 
-  list: () => request<ShipmentOut[]>('/api/shipments'),
+  list: (params?: {
+    status?: string;
+    search?: string;
+    limit?: number;
+    skip?: number;
+    date_from?: string;
+    date_to?: string;
+  }) => {
+    if (!params) return request<ShipmentOut[]>('/api/shipments');
+    const q = new URLSearchParams();
+    if (params.status) q.append('status', params.status);
+    if (params.search) q.append('search', params.search);
+    if (params.limit !== undefined) q.append('limit', String(params.limit));
+    if (params.skip !== undefined) q.append('skip', String(params.skip));
+    if (params.date_from) q.append('date_from', params.date_from);
+    if (params.date_to) q.append('date_to', params.date_to);
+    const qs = q.toString();
+    return request<ShipmentOut[]>(`/api/shipments${qs ? `?${qs}` : ''}`);
+  },
 
   get: (id: number) => request<ShipmentOut>(`/api/shipments/${id}`),
 
   getByBooking: (bookingNumber: string) =>
     request<ShipmentOut>(`/api/tracking/${encodeURIComponent(bookingNumber)}`),
+
+  /** Generate (or retrieve) the Aero Bill for a shipment. Auto-allocates AWB if missing. */
+  generateAeroBill: async (shipmentId: number): Promise<AeroBillData> => {
+    try {
+      return await request<AeroBillData>(`/api/shipments/${shipmentId}/generate-aero-bill`, {
+        method: 'POST',
+      });
+    } catch (primaryErr: any) {
+      try {
+        const s = await request<ShipmentOut>(`/api/shipments/${shipmentId}`);
+        const chargeableWeight = s.chargeable_weight || s.actual_weight || 0;
+        let volumetricWeight = s.volumetric_weight;
+        if (!volumetricWeight && s.length && s.width && s.height) {
+          volumetricWeight = Math.round(((s.length * s.width * s.height) / 5000) * 1000) / 1000;
+        }
+        return {
+          id: s.id,
+          awb_number: s.awb_number || s.booking_number,
+          booking_number: s.booking_number,
+          status: s.status,
+          created_at: (s as any).created_at || null,
+          estimated_days: s.estimated_days || null,
+          estimated_delivery_date: s.estimated_delivery_date || null,
+          pickup_date: s.pickup_date || null,
+          pickup_slot: s.pickup_slot || null,
+          carrier_name: s.courier_name || null,
+          service_name: s.service_name || null,
+          carrier_awb: s.carrier_awb || null,
+          sender: {
+            name: s.sender_name,
+            phone: s.sender_phone || null,
+            email: s.sender_email || null,
+            address: s.sender_address || null,
+            city: s.sender_city || null,
+            state: s.sender_state || null,
+            pincode: s.sender_pincode || null,
+            country: 'India',
+          },
+          receiver: {
+            name: s.receiver_name,
+            phone: s.receiver_phone || null,
+            email: s.receiver_email || null,
+            address: s.receiver_address || null,
+            city: s.receiver_city || null,
+            state: s.receiver_state || null,
+            pincode: s.receiver_pincode || null,
+            country: s.receiver_country,
+          },
+          package: {
+            actual_weight_kg: s.actual_weight,
+            volumetric_weight_kg: volumetricWeight || null,
+            chargeable_weight_kg: chargeableWeight,
+            length_cm: s.length || null,
+            width_cm: s.width || null,
+            height_cm: s.height || null,
+            category: s.category || null,
+            description: (s as any).description || s.item_description || null,
+            declared_value_inr: s.declared_value || null,
+            insurance: Boolean(s.insurance),
+            insurance_value_inr: s.insurance_value || null,
+          },
+          pricing: {
+            base_price: s.base_price || null,
+            fuel_surcharge: s.fuel_surcharge || null,
+            remote_area_surcharge: s.remote_area_surcharge || null,
+            medicine_surcharge: s.medicine_surcharge || null,
+            electronics_surcharge: s.electronics_surcharge || null,
+            gst: s.gst || null,
+            total_price: s.total_price || null,
+            currency: s.currency || 'INR',
+            payment_mode: s.payment_mode || null,
+            payment_status: s.payment_status || null,
+            invoice_number: s.invoice_number || null,
+          },
+        };
+      } catch {
+        throw primaryErr;
+      }
+    }
+  },
 };
+
+export interface AeroBillData {
+  id?: number;
+  awb_number: string;
+  booking_number: string;
+  status: string;
+  created_at: string | null;
+  estimated_days: string | null;
+  estimated_delivery_date: string | null;
+  pickup_date?: string | null;
+  pickup_slot?: string | null;
+  carrier_name: string | null;
+  service_name: string | null;
+  carrier_awb: string | null;
+  sender: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    pincode: string | null;
+    country: string;
+  };
+  receiver: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    pincode: string | null;
+    country: string;
+  };
+  package: {
+    actual_weight_kg: number | null;
+    volumetric_weight_kg: number | null;
+    chargeable_weight_kg: number | null;
+    length_cm: number | null;
+    width_cm: number | null;
+    height_cm: number | null;
+    category: string | null;
+    description: string | null;
+    declared_value_inr: number | null;
+    insurance: boolean;
+    insurance_value_inr: number | null;
+  };
+  pricing: {
+    base_price: number | null;
+    fuel_surcharge: number | null;
+    remote_area_surcharge: number | null;
+    medicine_surcharge: number | null;
+    electronics_surcharge: number | null;
+    gst: number | null;
+    total_price: number | null;
+    currency: string;
+    payment_mode: string | null;
+    payment_status: string | null;
+    invoice_number: string | null;
+  };
+}
 
 export const trackingApi = {
   get: (bookingNumber: string) =>

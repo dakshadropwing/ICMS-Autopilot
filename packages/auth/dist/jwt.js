@@ -23,3 +23,4 @@ export function createToken(payload, expiresIn) {
         expires_in: expiresIn,
     };
 }
+//# sourceMappingURL=jwt.js.map

@@ -9,6 +9,8 @@
   ],
   "scripts": {
     "dev": "turbo run dev --parallel",
+    "dev:all": "python start.py",
+    "start:all": "python start.py",
     "build": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint",
@@ -18,7 +20,8 @@
   },
   "devDependencies": {
     "turbo": "^2.0.0",
-    "prettier": "^3.0.0"
+    "prettier": "^3.0.0",
+    "kill-port": "^2.0.1"
   },
   "packageManager": "pnpm@9.0.0"
 }

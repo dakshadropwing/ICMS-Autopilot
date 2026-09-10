@@ -3,12 +3,15 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getApiBaseUrl } from '@/lib/api';
+import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
-  Truck, User, Phone, Mail, Shield, Plus, RefreshCw, AlertCircle,
+  Truck, User, UserCheck, Phone, Mail, Shield, Plus, RefreshCw, AlertCircle,
   CheckCircle2, XCircle, Package, Clock, Banknote, Eye, Edit2,
   ToggleLeft, ToggleRight, X, Save, ChevronRight, MapPin,
   TrendingUp, Activity, Users, Hash,
 } from 'lucide-react';
+import PageIntro from '../components/PageIntro';
+import PortalModal from '../components/PortalModal';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -61,13 +64,13 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-blue-100 text-blue-700',
-  pickup_assigned: 'bg-amber-100 text-amber-700',
-  picked_up: 'bg-purple-100 text-purple-700',
-  received_hub: 'bg-indigo-100 text-indigo-700',
-  weight_verified: 'bg-cyan-100 text-cyan-700',
-  in_transit: 'bg-sky-100 text-sky-700',
-  out_for_delivery: 'bg-orange-100 text-orange-700',
+  booked: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  pickup_assigned: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  picked_up: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  received_hub: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  weight_verified: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  in_transit: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+  out_for_delivery: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
   delivered: 'bg-green-100 text-green-700',
   cancelled: 'bg-red-100 text-red-700',
   ndr: 'bg-rose-100 text-rose-700',
@@ -101,34 +104,88 @@ function PEModal({
     password: '',
     is_active: pe?.is_active ?? true,
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const clearFieldError = (fieldName: string) => {
+    setFieldErrors(prev => {
+      if (!prev[fieldName]) return prev;
+      const updated = { ...prev };
+      delete updated[fieldName];
+      return updated;
+    });
+  };
+
+  const validateForm = () => {
+    const errs: Record<string, string> = {};
+
+    // Validate Full Name
+    const nameCheck = validateFullName(form.full_name, 'Executive Name', true);
+    if (!nameCheck.valid) {
+      errs.full_name = nameCheck.message || 'Full Name is required.';
+    }
+
+    // Validate Phone
+    const phoneCheck = validatePhone(form.phone, true);
+    if (!phoneCheck.valid) {
+      errs.phone = phoneCheck.message || 'Valid phone number is required.';
+    }
+
+    // Role
+    if (!form.role || !FIELD_ROLES.includes(form.role)) {
+      errs.role = 'Please select a valid role.';
+    }
+
+    // When creating new account
+    if (!pe) {
+      // Validate Email
+      const emailCheck = validateEmail(form.email, true);
+      if (!emailCheck.valid) {
+        errs.email = emailCheck.message || 'Valid email address is required.';
+      }
+
+      // Validate Password
+      const passCheck = validatePassword(form.password, true);
+      if (!passCheck.valid) {
+        errs.password = passCheck.message || 'Password is required.';
+      }
+    }
+
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(''); setSaving(true);
+    setError('');
+
+    if (!validateForm()) {
+      return;
+    }
+
+    setSaving(true);
     try {
       if (pe) {
         // Update existing
         await apiFetch(`/api/admin/users/${pe.id}`, {
           method: 'PATCH',
           body: JSON.stringify({
-            full_name: form.full_name || undefined,
-            phone: form.phone || undefined,
+            full_name: form.full_name.trim() || undefined,
+            phone: form.phone.trim() || undefined,
             role: form.role,
             is_active: form.is_active,
           }),
         });
       } else {
         // Create new
-        if (!form.password) throw new Error('Password is required');
         await apiFetch('/api/admin/users', {
           method: 'POST',
           body: JSON.stringify({
-            email: form.email,
+            email: form.email.trim(),
             password: form.password,
-            full_name: form.full_name || undefined,
-            phone: form.phone || undefined,
+            full_name: form.full_name.trim() || undefined,
+            phone: form.phone.trim() || undefined,
             role: form.role,
           }),
         });
@@ -142,7 +199,7 @@ function PEModal({
   }, [form, pe, onSaved]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <PortalModal onClose={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <h3 className="font-bold text-gray-900 text-base">
@@ -153,70 +210,148 @@ function PEModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {error && (
             <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-600 text-sm flex items-center gap-2">
-              <AlertCircle size={14} />{error}
+              <AlertCircle size={14} className="shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-semibold text-gray-500 mb-1">Full Name</label>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">
+                Full Name <span className="text-red-500">*</span>
+              </label>
               <input
                 value={form.full_name}
-                onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
+                onChange={e => {
+                  setForm(f => ({ ...f, full_name: e.target.value }));
+                  clearFieldError('full_name');
+                }}
                 placeholder="e.g. Rajan Kumar"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                  fieldErrors.full_name
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                }`}
               />
+              {fieldErrors.full_name && (
+                <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle size={12} className="shrink-0" />
+                  <span>{fieldErrors.full_name}</span>
+                </p>
+              )}
             </div>
 
             {!pe && (
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-gray-500 mb-1">Email *</label>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">
+                  Email Address <span className="text-red-500">*</span>
+                </label>
                 <input
-                  required type="email"
+                  type="email"
                   value={form.email}
-                  onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                  onChange={e => {
+                    setForm(f => ({ ...f, email: e.target.value }));
+                    clearFieldError('email');
+                  }}
                   placeholder="rider@company.com"
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                    fieldErrors.email
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                      : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  }`}
                 />
+                {fieldErrors.email && (
+                  <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                    <AlertCircle size={12} className="shrink-0" />
+                    <span>{fieldErrors.email}</span>
+                  </p>
+                )}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1">Phone</label>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">
+                Phone Number <span className="text-red-500">*</span>
+              </label>
               <input
                 value={form.phone}
-                onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                onChange={e => {
+                  setForm(f => ({ ...f, phone: e.target.value }));
+                  clearFieldError('phone');
+                }}
                 placeholder="+91 98765 43210"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                  fieldErrors.phone
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                }`}
               />
+              {fieldErrors.phone && (
+                <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle size={12} className="shrink-0" />
+                  <span>{fieldErrors.phone}</span>
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1">Role</label>
+              <label className="block text-xs font-semibold text-gray-500 mb-1">
+                Role <span className="text-red-500">*</span>
+              </label>
               <select
                 value={form.role}
-                onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                onChange={e => {
+                  setForm(f => ({ ...f, role: e.target.value }));
+                  clearFieldError('role');
+                }}
+                className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                  fieldErrors.role
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                    : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                }`}
               >
                 <option value="pickup_executive">Pickup Executive</option>
                 <option value="driver">Driver</option>
                 <option value="operations">Operations</option>
               </select>
+              {fieldErrors.role && (
+                <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                  <AlertCircle size={12} className="shrink-0" />
+                  <span>{fieldErrors.role}</span>
+                </p>
+              )}
             </div>
 
             {!pe && (
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-gray-500 mb-1">Password *</label>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">
+                  Password <span className="text-red-500">*</span>
+                </label>
                 <input
-                  required type="password"
+                  type="password"
                   value={form.password}
-                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  onChange={e => {
+                    setForm(f => ({ ...f, password: e.target.value }));
+                    clearFieldError('password');
+                  }}
                   placeholder="Min 8 chars, 1 uppercase, 1 digit"
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className={`w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                    fieldErrors.password
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
+                      : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  }`}
                 />
+                {fieldErrors.password ? (
+                  <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
+                    <AlertCircle size={12} className="shrink-0" />
+                    <span>{fieldErrors.password}</span>
+                  </p>
+                ) : (
+                  <p className="text-gray-400 text-[11px] mt-1">Must be at least 8 characters with 1 uppercase letter and 1 number.</p>
+                )}
               </div>
             )}
 
@@ -243,27 +378,33 @@ function PEModal({
               Cancel
             </button>
             <button type="submit" disabled={saving}
-              className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
+              className="flex-1 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
               {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
               {pe ? 'Save Changes' : 'Create Account'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </PortalModal>
   );
 }
 
 // ─── PE Detail Drawer ─────────────────────────────────────────────────────────
 
 function PEDrawer({
-  pe, shipments, onClose, onEdit,
+  pe, shipments, onClose, onEdit, onRefresh,
 }: {
   pe: PE;
   shipments: Shipment[];
   onClose: () => void;
   onEdit: () => void;
+  onRefresh?: () => void;
 }) {
+  const [selectedShipmentToAssign, setSelectedShipmentToAssign] = useState<string>('');
+  const [assigning, setAssigning] = useState(false);
+  const [assignMsg, setAssignMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const unassigned = shipments.filter(s => !s.assigned_rider_id && ['booked', 'pending', 'confirmed'].includes(s.status));
   const myShipments = shipments.filter(s => s.assigned_rider_id === pe.id);
   const active = myShipments.filter(s => !['delivered', 'cancelled', 'return_to_origin'].includes(s.status));
   const completed = myShipments.filter(s => s.status === 'delivered');
@@ -271,14 +412,36 @@ function PEDrawer({
     .filter(s => ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase()) && s.status !== 'delivered')
     .reduce((acc, s) => acc + (s.total_price || 0), 0);
 
+  const handleAssignShipment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedShipmentToAssign) return;
+    setAssigning(true);
+    setAssignMsg(null);
+    try {
+      await apiFetch(`/api/admin/shipments/${selectedShipmentToAssign}/assign-pickup`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          rider_id: pe.id,
+          executive_name: pe.full_name || pe.email,
+        }),
+      });
+      setAssignMsg({ type: 'success', text: `Shipment assigned to ${pe.full_name || pe.email}!` });
+      setSelectedShipmentToAssign('');
+      if (onRefresh) onRefresh();
+    } catch (err: unknown) {
+      setAssignMsg({ type: 'error', text: err instanceof Error ? err.message : 'Assignment failed' });
+    } finally {
+      setAssigning(false);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
+    <PortalModal onClose={onClose} backdropClassName="bg-black/30" className="flex justify-end p-0">
+      <div className="relative w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl flex flex-col z-10">
         {/* Header */}
         <div className="px-6 py-5 border-b border-gray-100 flex items-start justify-between sticky top-0 bg-white z-10">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-lg shadow-md">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--brand-primary,#2C6E35)] flex items-center justify-center text-white font-black text-lg shadow-md">
               {(pe.full_name || pe.email)[0].toUpperCase()}
             </div>
             <div>
@@ -326,15 +489,55 @@ function PEDrawer({
         {/* Stats */}
         <div className="px-6 py-4 border-b border-gray-50 grid grid-cols-3 gap-3">
           {[
-            { label: 'Active Jobs', value: active.length, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'Active Jobs', value: active.length, color: 'text-[var(--brand-dark,#1A4A22)]', bg: 'bg-[var(--brand-light,#EAF5EB)]' },
             { label: 'Delivered', value: completed.length, color: 'text-green-600', bg: 'bg-green-50' },
-            { label: 'Cash Pending', value: `₹${cashPending.toFixed(0)}`, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Cash Pending', value: `₹${cashPending.toFixed(0)}`, color: 'text-[var(--brand-dark,#1A4A22)]', bg: 'bg-[var(--brand-light,#EAF5EB)]' },
           ].map(({ label, value, color, bg }) => (
             <div key={label} className={`${bg} rounded-xl p-3 text-center`}>
               <div className={`text-xl font-black ${color}`}>{value}</div>
               <div className="text-[10px] text-gray-500 font-semibold mt-0.5">{label}</div>
             </div>
           ))}
+        </div>
+
+        {/* Quick Assign Shipment to this Executive */}
+        <div className="px-6 py-4 border-b border-gray-100 bg-[var(--brand-light,#EAF5EB)]/50">
+          <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <UserCheck size={14} className="text-[var(--brand-dark,#1A4A22)]" /> Assign Pending Shipment
+          </h4>
+          {assignMsg && (
+            <div className={`p-2 rounded-lg text-xs font-semibold mb-2 ${
+              assignMsg.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+            }`}>
+              {assignMsg.text}
+            </div>
+          )}
+          {unassigned.length === 0 ? (
+            <p className="text-xs text-gray-500 italic">No unassigned shipments available to dispatch.</p>
+          ) : (
+            <form onSubmit={handleAssignShipment} className="flex gap-2">
+              <select
+                value={selectedShipmentToAssign}
+                onChange={e => setSelectedShipmentToAssign(e.target.value)}
+                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20"
+                required
+              >
+                <option value="">Select unassigned shipment ({unassigned.length} available)…</option>
+                {unassigned.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.booking_number} — {s.sender_city || s.sender_name} ➔ {s.receiver_country}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                disabled={assigning || !selectedShipmentToAssign}
+                className="bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {assigning ? 'Assigning…' : 'Assign'}
+              </button>
+            </form>
+          )}
         </div>
 
         {/* Shipments */}
@@ -374,7 +577,7 @@ function PEDrawer({
           )}
         </div>
       </div>
-    </div>
+    </PortalModal>
   );
 }
 
@@ -468,11 +671,17 @@ export default function PickupExecutivesPage() {
 
   return (
     <div>
+      <PageIntro
+        icon={Truck}
+        title="Pickup Executives"
+        description="Manage field pickup staff, monitor their live workload, and see how each one is performing."
+        stat={`${pes.length} executives`}
+      />
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Truck size={20} className="text-blue-600" />
+            <Truck size={20} className="text-[var(--brand-dark,#1A4A22)]" />
             Pickup Executives
           </h2>
           <p className="text-sm text-gray-500 mt-0.5">
@@ -486,7 +695,7 @@ export default function PickupExecutivesPage() {
             <span>Refresh</span>
           </button>
           <button onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
+            className="flex items-center gap-1.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
             <Plus size={14} />
             <span>Add Executive</span>
           </button>
@@ -504,7 +713,7 @@ export default function PickupExecutivesPage() {
         {[
           {
             label: 'Total Field Staff', value: pes.length,
-            icon: <Users size={20} />, color: 'bg-blue-50 text-blue-600', ring: 'border-blue-100',
+            icon: <Users size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
           },
           {
             label: 'Active', value: totalActive,
@@ -512,11 +721,11 @@ export default function PickupExecutivesPage() {
           },
           {
             label: 'Pending Pickups', value: pendingPickups,
-            icon: <Clock size={20} />, color: 'bg-amber-50 text-amber-600', ring: 'border-amber-100',
+            icon: <Clock size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
           },
           {
             label: 'Active Jobs', value: activeJobs,
-            icon: <Activity size={20} />, color: 'bg-purple-50 text-purple-600', ring: 'border-purple-100',
+            icon: <Activity size={20} />, color: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]', ring: 'border-[var(--brand-tint-border,#C6E6C9)]',
           },
         ].map(({ label, value, icon, color, ring }) => (
           <div key={label} className={`bg-white rounded-2xl border ${ring} shadow-sm p-4 flex items-center gap-3`}>
@@ -534,7 +743,7 @@ export default function PickupExecutivesPage() {
         <input
           type="search" placeholder="Search by name, email, phone…"
           value={search} onChange={e => setSearch(e.target.value)}
-          className="border border-gray-200 rounded-xl pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 w-64"
+          className="border border-gray-200 rounded-xl pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 w-64"
         />
         <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}
           className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none bg-white">
@@ -547,7 +756,7 @@ export default function PickupExecutivesPage() {
           <button key={s} onClick={() => setStatusFilter(s)}
             className={`px-3 py-2 rounded-xl text-sm font-semibold capitalize transition-colors ${
               statusFilter === s
-                ? 'bg-blue-600 text-white'
+                ? 'bg-[var(--brand-primary,#2C6E35)] text-white'
                 : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
             }`}>
             {s}
@@ -558,14 +767,14 @@ export default function PickupExecutivesPage() {
       {/* ── Table ── */}
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <RefreshCw size={28} className="text-blue-600 animate-spin" />
+          <RefreshCw size={28} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
         </div>
       ) : filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm text-center py-16">
           <Truck size={36} className="mx-auto text-gray-200 mb-3" />
           <p className="text-gray-400 text-sm">No pickup executives found</p>
           <button onClick={() => setShowCreate(true)}
-            className="mt-4 text-blue-600 text-sm font-semibold hover:underline">
+            className="mt-4 text-[var(--brand-dark,#1A4A22)] text-sm font-semibold hover:underline">
             + Add your first executive
           </button>
         </div>
@@ -591,13 +800,13 @@ export default function PickupExecutivesPage() {
                   const doneCount = peCompletedCount(pe.id);
                   return (
                     <tr key={pe.id}
-                      className="hover:bg-blue-50/30 transition-colors cursor-pointer"
+                      className="hover:bg-[var(--brand-light,#EAF5EB)]/30 transition-colors cursor-pointer"
                       onClick={() => setSelectedPE(pe)}
                     >
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
-                            pe.is_active ? 'bg-blue-600' : 'bg-gray-300'
+                            pe.is_active ? 'bg-[var(--brand-primary,#2C6E35)]' : 'bg-gray-300'
                           }`}>
                             {(pe.full_name || pe.email)[0].toUpperCase()}
                           </div>
@@ -612,7 +821,7 @@ export default function PickupExecutivesPage() {
                       <td className="px-5 py-3.5 text-gray-600">
                         {pe.phone ? (
                           <a href={`tel:${pe.phone}`} onClick={e => e.stopPropagation()}
-                            className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
+                            className="flex items-center gap-1.5 hover:text-[var(--brand-dark,#1A4A22)] transition-colors">
                             <Phone size={12} className="text-gray-400" />
                             {pe.phone}
                           </a>
@@ -621,13 +830,13 @@ export default function PickupExecutivesPage() {
                         )}
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
+                        <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
                           {pe.role.replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-center">
                         {activeCount > 0 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-100 text-amber-700 text-xs font-black">
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] text-xs font-black">
                             {activeCount}
                           </span>
                         ) : (
@@ -664,7 +873,7 @@ export default function PickupExecutivesPage() {
                           <button
                             onClick={() => setSelectedPE(pe)}
                             title="View details"
-                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                            className="p-1.5 text-gray-400 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-[var(--brand-light,#EAF5EB)] rounded-lg transition-colors"
                           >
                             <Eye size={14} />
                           </button>
@@ -727,6 +936,7 @@ export default function PickupExecutivesPage() {
           shipments={allShipments}
           onClose={() => setSelectedPE(null)}
           onEdit={() => { setEditPE(selectedPE); setSelectedPE(null); }}
+          onRefresh={load}
         />
       )}
     </div>

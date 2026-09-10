@@ -8,7 +8,7 @@ import {
   Clock, Server, Loader2, X
 } from 'lucide-react';
 import { superadminApi, SuperAdminDashboardData, ExpiringTenantInfo } from '@/lib/api';
-import { PageHeader, SkeletonCard, ErrorState } from '@/components/ui';
+import { PageHeader, SkeletonCard, ErrorState, EmptyState, useToast } from '@/components/ui';
 
 function statusBadge(status: string) {
   const map: Record<string, string> = {
@@ -29,6 +29,7 @@ export default function SuperAdminDashboardPage() {
   const [sendingReminder, setSendingReminder] = useState(false);
   const [successNotice, setSuccessNotice] = useState('');
   const [loadError, setLoadError] = useState('');
+  const toast = useToast();
 
   const loadData = () => {
     setLoading(true);
@@ -49,7 +50,7 @@ export default function SuperAdminDashboardPage() {
       loadData();
       setTimeout(() => setSuccessNotice(''), 5000);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Scan failed');
+      toast.error('Scan failed', err instanceof Error ? err.message : undefined);
     } finally {
       setScanning(false);
     }
@@ -70,7 +71,7 @@ export default function SuperAdminDashboardPage() {
       loadData();
       setTimeout(() => setSuccessNotice(''), 5000);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to send reminder');
+      toast.error('Failed to send reminder', err instanceof Error ? err.message : undefined);
     } finally {
       setSendingReminder(false);
     }
@@ -80,7 +81,7 @@ export default function SuperAdminDashboardPage() {
     return (
       <div className="space-y-6">
         <PageHeader title="Platform Dashboard" subtitle="Loading metrics…" />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16 }}>
+        <div className="rg-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16 }}>
           {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       </div>
@@ -225,7 +226,7 @@ export default function SuperAdminDashboardPage() {
       )}
 
       {/* Tenant Usage + Quick Links */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16 }}>
+      <div className="rg-split" style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16 }}>
         <div className="panel overflow-hidden">
           <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
@@ -236,32 +237,36 @@ export default function SuperAdminDashboardPage() {
               View All <ExternalLink size={11} />
             </Link>
           </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Tenant</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Shipments</th>
-                  <th style={{ textAlign: 'right' }}>Users</th>
-                  <th style={{ textAlign: 'right' }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats?.usage_by_tenant?.map(t => (
-                  <tr key={t.tenant_id}>
-                    <td>{t.company_name}</td>
-                    <td><span className={statusBadge(t.status)}>{t.status}</span></td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.shipments}</td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.users}</td>
-                    <td style={{ textAlign: 'right' }}>
-                      <Link href={`/tenants/${t.tenant_id}`} className="btn btn-ghost btn-sm">Manage →</Link>
-                    </td>
+          {stats?.usage_by_tenant && stats.usage_by_tenant.length > 0 ? (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Tenant</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Shipments</th>
+                    <th style={{ textAlign: 'right' }}>Users</th>
+                    <th style={{ textAlign: 'right' }}>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {stats.usage_by_tenant.map(t => (
+                    <tr key={t.tenant_id}>
+                      <td>{t.company_name}</td>
+                      <td><span className={statusBadge(t.status)}>{t.status}</span></td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.shipments}</td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.users}</td>
+                      <td style={{ textAlign: 'right' }}>
+                        <Link href={`/tenants/${t.tenant_id}`} className="btn btn-ghost btn-sm">Manage →</Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState icon={Building2} title="No tenant usage data" description="Usage data will appear here once tenants start shipping." />
+          )}
         </div>
 
         {/* Quick links */}
@@ -297,7 +302,7 @@ export default function SuperAdminDashboardPage() {
       {/* AI Reminder Modal */}
       {reminderModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-lg shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-lg shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Send AI Renewal Notice</h3>
               <button onClick={() => setReminderModal(null)} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>

@@ -3,13 +3,25 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { adminApi, ReportsOverview, ShipmentAdminOut } from '@/lib/api';
-import { Package, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, ArrowUp, RefreshCw, AlertCircle } from 'lucide-react';
+import { Package, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, ArrowUp, RefreshCw, AlertCircle, LayoutDashboard } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 export default function DashboardSection() {
   const [overview, setOverview] = useState<ReportsOverview | null>(null);
   const [recentShipments, setRecentShipments] = useState<ShipmentAdminOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // ── Column Filter State & Table Enhancement ─────────────────────
+  const [colFilters, setColFilters] = useState({
+    bookingNumber: '',
+    customer: '',
+    route: '',
+    status: '',
+  });
+
+  const [sortField, setSortField] = useState<string>('created_at');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   useEffect(() => {
     fetchDashboardData();
@@ -36,31 +48,38 @@ export default function DashboardSection() {
     }
   };
 
-  // A spinner on an otherwise blank page gives no sense of what is arriving.
-  // Mirror the real layout so the page does not jump when data lands.
+  // Shimmer skeleton that mirrors the real layout
   if (loading) return (
-    <div className="max-w-[1400px] mx-auto space-y-6 animate-pulse">
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+    <div className="max-w-[1400px] mx-auto space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         {[0, 1, 2, 3].map(i => (
-          <div key={i} className="bg-white rounded-[20px] border border-gray-100 h-[118px]" />
+          <div key={i} className="stat-card h-[100px]">
+            <div className="flex items-center gap-3">
+              <div className="skeleton w-10 h-10 rounded-xl" />
+              <div className="flex-1 space-y-2">
+                <div className="skeleton h-6 w-20 rounded" />
+                <div className="skeleton h-3 w-24 rounded" />
+              </div>
+            </div>
+          </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <div className="bg-white rounded-[24px] border border-gray-100 h-[260px]" />
-        <div className="bg-white rounded-[24px] border border-gray-100 h-[260px]" />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        <div className="skeleton rounded-2xl h-[240px]" />
+        <div className="skeleton rounded-2xl h-[240px]" />
       </div>
-      <div className="bg-white rounded-[24px] border border-gray-100 h-[320px]" />
+      <div className="skeleton rounded-2xl h-[280px]" />
     </div>
   );
 
   if (error) return (
-    <div className="bg-red-50 border border-red-200 rounded-2xl p-5 max-w-2xl mx-auto mt-12">
+    <div className="bg-red-50 border border-red-200 rounded-2xl p-5 max-w-2xl mx-auto mt-12 animate-in">
       <div className="text-red-600 flex items-center space-x-2 font-bold">
         <AlertCircle size={20} /><span>{error}</span>
       </div>
       <button
         onClick={fetchDashboardData}
-        className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-700 rounded-xl text-sm font-bold hover:bg-red-100 transition-colors"
+        className="mt-4 btn-outline text-red-700 border-red-200 hover:bg-red-100"
       >
         <RefreshCw size={14} /> Retry
       </button>
@@ -90,216 +109,328 @@ export default function DashboardSection() {
   const inTransitOffset = 25 - pendingPct; // Start after pending
   const deliveredOffset = inTransitOffset - inTransitPct;
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'booked': return 'bg-[#F3E8FF] text-[#7E22CE]';
-      case 'delivered': return 'bg-[#DCFCE7] text-[#166534]';
-      case 'confirmed': return 'bg-[#E0F2FE] text-[#0369A1]';
-      case 'pending': return 'bg-orange-100 text-orange-700';
-      case 'cancelled': return 'bg-red-100 text-red-700';
-      default: return 'bg-gray-100 text-gray-700';
+  const getStatusBadge = (status: string) => {
+    const map: Record<string, string> = {
+      booked: 'badge badge-purple',
+      delivered: 'badge badge-green',
+      confirmed: 'badge badge-blue',
+      pending: 'badge badge-amber',
+      cancelled: 'badge badge-red',
+      in_transit: 'badge badge-blue',
+      dispatched: 'badge badge-blue',
+      pickup_assigned: 'badge badge-gray',
+    };
+    return map[status] || 'badge badge-gray';
+  };
+
+  const topStats = [
+    { label: 'Total Shipments', value: total,  sub: 'All time',       icon: Package,    tint: 'stat-card--indigo',  iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' },
+    { label: 'In Transit',      value: inTransit, sub: 'Currently moving', icon: TrendingUp, tint: 'stat-card--sky',     iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' },
+    { label: 'Total Revenue',   value: `₹${totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, sub: 'All time', icon: DollarSign, tint: 'stat-card--emerald', iconBg: 'bg-emerald-100 text-emerald-600' },
+    { label: 'Pending',         value: pending, sub: 'Awaiting pickup', icon: Clock,      tint: 'stat-card--amber',   iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' },
+  ];
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder('asc');
     }
   };
 
+  const filteredRecentShipments = recentShipments.filter(s => {
+    if (colFilters.bookingNumber && !s.booking_number.toLowerCase().includes(colFilters.bookingNumber.trim().toLowerCase())) return false;
+    if (colFilters.customer && !((s.user_email ?? '') + (s.sender_name ?? '')).toLowerCase().includes(colFilters.customer.trim().toLowerCase())) return false;
+    if (colFilters.route && !((s.sender_city ?? '') + (s.receiver_city ?? '') + (s.receiver_country ?? '')).toLowerCase().includes(colFilters.route.trim().toLowerCase())) return false;
+    if (colFilters.status && s.status !== colFilters.status) return false;
+    return true;
+  });
+
+  const sortedRecentShipments = [...filteredRecentShipments].sort((a, b) => {
+    let valA: any;
+    let valB: any;
+
+    switch (sortField) {
+      case 'booking_number':
+        valA = a.booking_number || ''; valB = b.booking_number || '';
+        break;
+      case 'customer':
+        valA = a.user_email || a.sender_name || ''; valB = b.user_email || b.sender_name || '';
+        break;
+      case 'route':
+        valA = (a.sender_city || '') + (a.receiver_country || ''); valB = (b.sender_city || '') + (b.receiver_country || '');
+        break;
+      case 'weight':
+        valA = Number(a.chargeable_weight ?? a.actual_weight ?? 0);
+        valB = Number(b.chargeable_weight ?? b.actual_weight ?? 0);
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+      case 'status':
+        valA = a.status || ''; valB = b.status || '';
+        break;
+      case 'date':
+      default:
+        valA = new Date(a.created_at || 0).getTime();
+        valB = new Date(b.created_at || 0).getTime();
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+    }
+
+    const strA = String(valA).toLowerCase();
+    const strB = String(valB).toLowerCase();
+    return sortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+  });
+
+  const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
+
   return (
     <div className="max-w-[1400px] mx-auto space-y-6">
-      
-      {/* 4 Top Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
-        <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
-          <div>
-            <div className="text-[13px] font-bold text-gray-500 tracking-wide mb-3">Total Shipments</div>
-            <div className="text-3xl font-extrabold text-[#171A17] mb-1">{total}</div>
-            <div className="text-xs font-semibold text-gray-400">All time</div>
-          </div>
-          <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600">
-            <Package size={22} strokeWidth={2.5} />
-          </div>
-        </div>
+      <PageIntro
+        icon={LayoutDashboard}
+        title="Overview & Operations Control"
+        description="At-a-glance dashboard — shipments, revenue, delivery performance, and live operational stats"
+        stat={`${total} total shipments`}
+        actions={
+          <button onClick={fetchDashboardData} className="btn-outline">
+            <RefreshCw size={14} /> Refresh Data
+          </button>
+        }
+      />
 
-        <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
-          <div>
-            <div className="text-[13px] font-bold text-gray-500 tracking-wide mb-3">In Transit</div>
-            <div className="text-3xl font-extrabold text-[#171A17] mb-1">{inTransit}</div>
-            <div className="text-xs font-semibold text-gray-400">Currently moving</div>
+      {/* ── Top stat cards ────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {topStats.map((c, i) => (
+          <div key={c.label} className={`stat-card ${c.tint} transition-all hover:scale-[1.01]`} style={{ animationDelay: `${i * 60}ms` }}>
+            <div className="flex items-center gap-3">
+              <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm ${c.iconBg}`}>
+                <c.icon size={20} strokeWidth={2.5} />
+              </div>
+              <div>
+                <div className="text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{c.value}</div>
+                <div className="text-xs font-semibold text-slate-500">{c.label}</div>
+              </div>
+            </div>
           </div>
-          <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600">
-            <TrendingUp size={22} strokeWidth={2.5} />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
-          <div>
-            <div className="text-[13px] font-bold text-gray-500 tracking-wide mb-3">Total Revenue</div>
-            <div className="text-3xl font-extrabold text-[#171A17] mb-1">₹{totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-            <div className="text-xs font-semibold text-gray-400">All time</div>
-          </div>
-          <div className="w-12 h-12 bg-green-50 rounded-xl flex items-center justify-center text-green-600">
-            <DollarSign size={22} strokeWidth={2.5} />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-[20px] p-5 sm:p-6 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 flex items-start justify-between">
-          <div>
-            <div className="text-[13px] font-bold text-gray-500 tracking-wide mb-3">Pending</div>
-            <div className="text-3xl font-extrabold text-[#171A17] mb-1">{pending}</div>
-            <div className="text-xs font-semibold text-gray-400">Awaiting pickup</div>
-          </div>
-          <div className="w-12 h-12 bg-orange-50 rounded-xl flex items-center justify-center text-orange-500">
-            <Clock size={22} strokeWidth={2.5} />
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* Charts & Overview */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+      {/* ── Charts & Overview ────────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         
         {/* Shipment Status Donut */}
-        <div className="bg-white rounded-[24px] p-6 sm:p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100">
-          <h3 className="text-[15px] font-extrabold text-[#171A17] mb-8">Shipment Status</h3>
-          <div className="flex items-center gap-6 sm:gap-12 flex-wrap">
+        <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Package size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+              <span>Shipment Status Breakdown</span>
+            </h3>
+            <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+              {total} Total
+            </span>
+          </div>
+
+          <div className="flex items-center gap-8 flex-wrap">
             <div className="relative w-32 h-32 flex-shrink-0">
               <svg width="100%" height="100%" viewBox="0 0 42 42" className="transform -rotate-90">
-                {/* Background Ring */}
                 <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#F1F5F9" strokeWidth="8"></circle>
-                
-                {/* Delivered (Green) */}
                 {delivered > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#22C55E" strokeWidth="8" strokeDasharray={deliveredDash} strokeDashoffset={deliveredOffset}></circle>}
-                
-                {/* In Transit (Blue) */}
-                {inTransit > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#3B82F6" strokeWidth="8" strokeDasharray={inTransitDash} strokeDashoffset={inTransitOffset}></circle>}
-                
-                {/* Pending (Orange) */}
+                {inTransit > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#3A6E44" strokeWidth="8" strokeDasharray={inTransitDash} strokeDashoffset={inTransitOffset}></circle>}
                 {pending > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#F97316" strokeWidth="8" strokeDasharray={pendingDash} strokeDashoffset="25"></circle>}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-extrabold text-gray-900">{total}</span>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">Shipments</span>
+                <span className="text-xl font-extrabold text-slate-900">{total}</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Total</span>
               </div>
             </div>
 
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-3 h-3 rounded-full bg-orange-500"></div>
-                <div className="text-sm font-semibold text-gray-500 w-24 flex-shrink-0">Pending</div>
-                <div className="text-sm font-extrabold text-gray-900">{pending}</div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-                <div className="text-sm font-semibold text-gray-500 w-24 flex-shrink-0">In Transit</div>
-                <div className="text-sm font-extrabold text-gray-900">{inTransit}</div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                <div className="text-sm font-semibold text-gray-500 w-24 flex-shrink-0">Delivered</div>
-                <div className="text-sm font-extrabold text-gray-900">{delivered}</div>
-              </div>
+            <div className="space-y-3 flex-1 min-w-[180px]">
+              {[
+                { color: 'bg-[var(--brand-primary,#2C6E35)]', label: 'Pending', val: pending, pct: total > 0 ? Math.round((pending / total) * 100) : 0 },
+                { color: 'bg-[var(--brand-primary,#2C6E35)]', label: 'In Transit', val: inTransit, pct: total > 0 ? Math.round((inTransit / total) * 100) : 0 },
+                { color: 'bg-green-500', label: 'Delivered', val: delivered, pct: total > 0 ? Math.round((delivered / total) * 100) : 0 },
+              ].map(r => (
+                <div key={r.label} className="flex items-center justify-between text-xs font-medium">
+                  <div className="flex items-center gap-2.5">
+                    <div className={`w-2.5 h-2.5 rounded-full ${r.color}`} />
+                    <span className="text-slate-600">{r.label}</span>
+                  </div>
+                  <div className="flex items-center gap-2 font-bold text-slate-900">
+                    <span>{r.val}</span>
+                    <span className="text-slate-400 font-medium text-[11px]">({r.pct}%)</span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Performance Overview Grid */}
-        <div className="bg-white rounded-[24px] p-6 sm:p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100">
-          <h3 className="text-[15px] font-extrabold text-[#171A17] mb-6">Performance Overview</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            
-            <div className="bg-[#F0FDF4] rounded-2xl p-5 flex items-center justify-between border border-[#DCFCE7]">
-              <div>
-                <div className="text-xs font-bold text-green-700 tracking-wide mb-1">Delivered</div>
-                <div className="text-2xl font-extrabold text-green-800">{delivered}</div>
+        {/* Performance Grid */}
+        <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
+          <h3 className="text-sm font-bold text-slate-900 mb-5 flex items-center gap-2">
+            <TrendingUp size={16} className="text-emerald-600" />
+            <span>Platform Performance</span>
+          </h3>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: 'Delivered',    val: delivered,   bg: 'stat-card--emerald', icon: CheckCircle2, iconCls: 'text-green-600' },
+              { label: 'Cancelled',    val: cancelled,   bg: 'stat-card--rose',    icon: XCircle,      iconCls: 'text-rose-500' },
+              { label: 'Total Users',  val: totalUsers,  bg: 'stat-card--sky',     icon: Users,        iconCls: 'text-[var(--brand-dark,#1A4A22)]' },
+              { label: 'Active Users', val: activeUsers, bg: 'stat-card--indigo',  icon: ArrowUp,      iconCls: 'text-[var(--brand-dark,#1A4A22)]' },
+            ].map(c => (
+              <div key={c.label} className={`stat-card ${c.bg} !p-4 rounded-xl`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-500 mb-1">{c.label}</div>
+                    <div className="text-xl font-extrabold text-slate-900">{c.val}</div>
+                  </div>
+                  <c.icon size={18} strokeWidth={2.5} className={c.iconCls} />
+                </div>
               </div>
-              <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-green-600 shadow-sm">
-                <CheckCircle2 size={18} strokeWidth={3} />
-              </div>
-            </div>
-
-            <div className="bg-[#FEF2F2] rounded-2xl p-5 flex items-center justify-between border border-[#FEE2E2]">
-              <div>
-                <div className="text-xs font-bold text-red-700 tracking-wide mb-1">Cancelled</div>
-                <div className="text-2xl font-extrabold text-red-800">{cancelled}</div>
-              </div>
-              <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-red-500 shadow-sm">
-                <XCircle size={18} strokeWidth={3} />
-              </div>
-            </div>
-
-            <div className="bg-[#EFF6FF] rounded-2xl p-5 flex items-center justify-between border border-[#DBEAFE]">
-              <div>
-                <div className="text-xs font-bold text-blue-700 tracking-wide mb-1">Total Users</div>
-                <div className="text-2xl font-extrabold text-blue-800">{totalUsers}</div>
-              </div>
-              <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-blue-600 shadow-sm">
-                <Users size={18} strokeWidth={3} />
-              </div>
-            </div>
-
-            <div className="bg-[#FAF5FF] rounded-2xl p-5 flex items-center justify-between border border-[#F3E8FF]">
-              <div>
-                <div className="text-xs font-bold text-purple-700 tracking-wide mb-1">Active Users</div>
-                <div className="text-2xl font-extrabold text-purple-800">{activeUsers}</div>
-              </div>
-              <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-purple-600 shadow-sm">
-                <ArrowUp size={18} strokeWidth={3} />
-              </div>
-            </div>
-
+            ))}
           </div>
         </div>
-
       </div>
 
-      {/* Recent Shipments Table */}
-      <div className="bg-white rounded-[24px] shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] border border-gray-100 overflow-hidden">
-        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="text-[15px] font-extrabold text-[#171A17]">Recent Shipments</h3>
-          <Link href="/shipments" className="text-[13px] font-bold text-blue-600 hover:text-blue-800 transition-colors">View all →</Link>
+      {/* ── Recent Shipments Table with Column Filtering & Sorting ───── */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div className="p-4 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+          <div className="flex items-center gap-2.5">
+            <h3 className="text-sm font-bold text-slate-900">Recent Shipments</h3>
+            {activeFilterCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-semibold text-xs">
+                {activeFilterCount} column filter{activeFilterCount > 1 ? 's' : ''} active
+              </span>
+            )}
+          </div>
+          
+          <div className="flex items-center gap-3">
+            {activeFilterCount > 0 && (
+              <button
+                onClick={() => setColFilters({ bookingNumber: '', customer: '', route: '', status: '' })}
+                className="text-xs font-semibold text-rose-600 hover:text-rose-700 underline cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
+            <Link href="/shipments" className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors flex items-center gap-1">
+              View All Directory →
+            </Link>
+          </div>
         </div>
-        
+
+        {/* Column Filter Control Header Bar */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-white border-b border-gray-100">
-              <tr>
-                <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Booking #</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Customer</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Origin - Dest</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Weight</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-[#565C56] uppercase tracking-wider">Date</th>
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-slate-900 text-slate-300 font-bold uppercase tracking-wider text-[10px]">
+                <th onClick={() => handleSort('booking_number')} className="px-4 py-3 text-left cursor-pointer hover:text-white transition-colors">
+                  Booking # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </th>
+                <th onClick={() => handleSort('customer')} className="px-4 py-3 text-left cursor-pointer hover:text-white transition-colors">
+                  Customer {sortField === 'customer' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </th>
+                <th onClick={() => handleSort('route')} className="px-4 py-3 text-left cursor-pointer hover:text-white transition-colors">
+                  Route {sortField === 'route' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </th>
+                <th onClick={() => handleSort('weight')} className="px-4 py-3 text-left cursor-pointer hover:text-white transition-colors">
+                  Weight {sortField === 'weight' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </th>
+                <th onClick={() => handleSort('status')} className="px-4 py-3 text-left cursor-pointer hover:text-white transition-colors">
+                  Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </th>
+                <th onClick={() => handleSort('date')} className="px-4 py-3 text-left cursor-pointer hover:text-white transition-colors">
+                  Date {sortField === 'date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </th>
+              </tr>
+
+              {/* Interactive Per-Column Filter Input Row */}
+              <tr className="bg-slate-800 border-b border-slate-700/80">
+                <th className="p-2">
+                  <input
+                    type="text"
+                    placeholder="Filter Booking..."
+                    value={colFilters.bookingNumber}
+                    onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
+                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
+                  />
+                </th>
+                <th className="p-2">
+                  <input
+                    type="text"
+                    placeholder="Filter Customer..."
+                    value={colFilters.customer}
+                    onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
+                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
+                  />
+                </th>
+                <th className="p-2">
+                  <input
+                    type="text"
+                    placeholder="Filter City/Country..."
+                    value={colFilters.route}
+                    onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
+                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
+                  />
+                </th>
+                <th className="p-2">
+                  <span className="text-[10px] text-slate-400 uppercase font-mono">Weight</span>
+                </th>
+                <th className="p-2">
+                  <select
+                    value={colFilters.status}
+                    onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
+                    className="w-full text-xs px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-[var(--brand-tint-border,#C6E6C9)]"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="booked">Booked</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="pickup_assigned">Pickup Assigned</option>
+                    <option value="picked_up">Picked Up</option>
+                    <option value="received_hub">Received Hub</option>
+                    <option value="in_transit">In Transit</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </th>
+                <th className="p-2">
+                  <span className="text-[10px] text-slate-400 uppercase font-mono">Date</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {recentShipments.map(s => (
-                <tr key={s.id} className="hover:bg-gray-50/50 transition-colors">
-                  <td className="px-6 py-5 text-sm font-bold text-[#2563EB] whitespace-nowrap">{s.booking_number}</td>
-                  <td className="px-6 py-5 text-sm font-semibold text-gray-700">{s.user_email || s.sender_name}</td>
-                  <td className="px-6 py-5 text-sm font-semibold text-gray-500">
-                    {s.sender_city} <span className="text-gray-300 mx-1">→</span> {s.receiver_city || s.receiver_country}
+
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {sortedRecentShipments.map(s => (
+                <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="px-4 py-3 font-mono font-semibold text-[var(--brand-dark,#1A4A22)] whitespace-nowrap">{s.booking_number}</td>
+                  <td className="px-4 py-3 font-medium text-slate-800">{s.user_email || s.sender_name}</td>
+                  <td className="px-4 py-3 text-slate-600">
+                    {s.sender_city} <span className="text-slate-300 mx-0.5">→</span> {s.receiver_city || s.receiver_country}
                   </td>
-                  <td className="px-6 py-5 text-sm font-semibold text-gray-500">
+                  <td className="px-4 py-3 text-slate-600">
                     {s.chargeable_weight ?? s.actual_weight
-                      ? `${(s.chargeable_weight ?? s.actual_weight).toFixed(2)} kg`
+                      ? `${(s.chargeable_weight ?? s.actual_weight).toFixed(1)} kg`
                       : '—'}
                   </td>
-                  <td className="px-6 py-5">
-                    <span className={`inline-flex px-3 py-1 text-[11px] font-bold rounded-full capitalize tracking-wide ${getStatusColor(s.status)}`}>
-                      {s.status.replace('_', ' ')}
+                  <td className="px-4 py-3">
+                    <span className={`${getStatusBadge(s.status)} capitalize text-[10px] font-semibold px-2 py-0.5 rounded-full`}>
+                      {s.status.replace(/_/g, ' ')}
                     </span>
                   </td>
-                  <td className="px-6 py-5 text-sm font-semibold text-gray-500 whitespace-nowrap">
-                    {new Date(s.created_at).toLocaleDateString('en-GB')}
+                  <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
+                    {new Date(s.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
                   </td>
                 </tr>
               ))}
-              {recentShipments.length === 0 && (
+              {sortedRecentShipments.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500 font-medium">No recent shipments found</td>
+                  <td colSpan={6} className="px-6 py-10 text-center text-slate-400 font-medium">
+                    No shipments match the selected column filters
+                  </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
       </div>
-
     </div>
   );
 }

@@ -1,13 +1,17 @@
 {
-  "extends": "@uniex/tsconfig/base.json",
   "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "outDir": "./dist",
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
     "noEmit": false,
-    "allowImportingTsExtensions": false
+    "allowImportingTsExtensions": false,
+    "skipLibCheck": true,
+    "strict": false
   },
   "include": ["src"],
   "exclude": ["dist", "node_modules"]

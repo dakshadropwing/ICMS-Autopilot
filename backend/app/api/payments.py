@@ -188,6 +188,11 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
                     shipment.booking_number, order_id, payment_id,
                 )
                 try:
+                    from app.services.release_service import evaluate_release_gate
+                    evaluate_release_gate(db, shipment)
+                except Exception as gate_err:
+                    logger.warning("Release gate evaluation failed in webhook: %s", gate_err)
+                try:
                     notification_service.send_payment_confirmation(
                         phone=shipment.sender_phone,
                         booking_number=shipment.booking_number,

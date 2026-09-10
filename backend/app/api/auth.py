@@ -199,7 +199,7 @@ def phone_otp_send(request: Request, req: PhoneOTPSendRequest, db: Session = Dep
 def phone_otp_verify(request: Request, req: PhoneOTPLoginRequest, db: Session = Depends(get_db)):
     """Verify SMS OTP and return JWT access token for customer session."""
     user = verify_phone_otp_and_get_user(req.phone, req.otp, db)
-    access_token = create_access_token({"sub": str(user.id), "role": user.role})
+    access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
     refresh_token = refresh_service.issue(
         db, user,
         user_agent=request.headers.get("user-agent"),
@@ -240,7 +240,7 @@ def refresh_token(
         ip_address=getattr(request.client, "host", None),
     )
     return RefreshResponse(
-        access_token=create_access_token({"sub": str(user.id), "role": user.role}),
+        access_token=create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id}),
         refresh_token=new_refresh,
     )
 
@@ -294,40 +294,44 @@ class ResetPasswordRequest(BaseModel):
     new_password: str
 
 
-@router.post("/forgot-password", status_code=202)
+@router.post("/forgot-password", status_code=200)
 @limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session = Depends(get_db)):
-    """Generate a reset token and email it.
-
-    Always returns 202 — even if the email is not in the system — to prevent
-    user enumeration. The token expires in 15 minutes.
-    """
+    """Check whether the email is registered and generate/send a reset code if found."""
     user = db.query(User).filter(User.email == body.email.lower()).first()
-    if user:
-        token = secrets.token_hex(6).upper()  # 12-char hex uppercase, 48 bits of entropy
-        code_hash = _hash_token(token)
-        expires = datetime.datetime.utcnow() + datetime.timedelta(minutes=15)
-
-        # Invalidate any existing reset OTPs for this email
-        db.query(EmailOTP).filter(
-            EmailOTP.email == body.email.lower(),
-            EmailOTP.consumed_at.is_(None),
-        ).delete(synchronize_session=False)
-
-        db.add(EmailOTP(
-            email=body.email.lower(),
-            code_hash=code_hash,
-            expires_at=expires,
-        ))
-        db.commit()
-
-        send_password_reset(
-            to_email=user.email,
-            reset_token=token,
-            full_name=user.full_name or "",
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Email '{body.email}' is not registered in our database. Please check your email address or sign up."
         )
 
-    return {"message": "If that email is registered, a reset code has been sent."}
+    token = secrets.token_hex(6).upper()  # 12-char hex uppercase, 48 bits of entropy
+    code_hash = _hash_token(token)
+    expires = datetime.datetime.utcnow() + datetime.timedelta(minutes=15)
+
+    # Invalidate any existing reset OTPs for this email
+    db.query(EmailOTP).filter(
+        EmailOTP.email == body.email.lower(),
+        EmailOTP.consumed_at.is_(None),
+    ).delete(synchronize_session=False)
+
+    db.add(EmailOTP(
+        email=body.email.lower(),
+        code_hash=code_hash,
+        expires_at=expires,
+    ))
+    db.commit()
+
+    send_password_reset(
+        to_email=user.email,
+        reset_token=token,
+        full_name=user.full_name or "",
+    )
+
+    if not settings.is_production:
+        print(f"\n[DEV MODE] Password reset code for {user.email}: {token}\n", flush=True)
+
+    return {"message": f"A password reset code has been sent to {user.email}. Check your inbox."}
 
 
 @router.post("/reset-password", status_code=204)
@@ -387,7 +391,10 @@ class ImpersonateRedeemResponse(BaseModel):
 # TOTP MFA — superadmin operators only
 # ---------------------------------------------------------------------------
 
-import pyotp
+try:
+    import pyotp
+except ImportError:
+    pyotp = None
 
 from app.core.crypto import encrypt_secret, decrypt_secret
 from app.models.mfa_backup_code import MFABackupCode
@@ -616,7 +623,7 @@ def mfa_complete_login(
     db.add(_session)
     db.commit()
 
-    access_token = create_access_token({"sub": str(user.id), "role": user.role})
+    access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
     refresh_token = refresh_service.issue(
         db, user,
         user_agent=request.headers.get("user-agent"),

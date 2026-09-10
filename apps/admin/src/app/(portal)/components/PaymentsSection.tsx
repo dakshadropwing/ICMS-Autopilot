@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { adminApi, ShipmentAdminOut } from '@/lib/api';
-import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertCircle, RefreshCw, XCircle } from 'lucide-react';
+import { Search, Loader2, DollarSign, CheckCircle, Clock, AlertCircle, RefreshCw, XCircle, ArrowUpDown, ArrowUp, ArrowDown, X, Filter } from 'lucide-react';
+import PageIntro from './PageIntro';
 
 type PayStatus = 'all' | 'paid' | 'pending' | 'failed';
+type SortKey = 'booking_number' | 'sender_name' | 'created_at' | 'payment_id' | 'payment_mode' | 'total_price' | '_payStatus';
 
 function resolvePaymentStatus(s: ShipmentAdminOut): 'paid' | 'pending' | 'failed' {
   if (s.payment_status === 'paid' || s.payment_status === 'success') return 'paid';
@@ -13,18 +15,34 @@ function resolvePaymentStatus(s: ShipmentAdminOut): 'paid' | 'pending' | 'failed
   return 'pending';
 }
 
+const STATUS_BADGE: Record<string, { icon: typeof CheckCircle; cls: string; label: string }> = {
+  paid:    { icon: CheckCircle, cls: 'badge badge-green',  label: 'Paid' },
+  pending: { icon: Clock,       cls: 'badge badge-amber',  label: 'Pending' },
+  failed:  { icon: XCircle,     cls: 'badge badge-red',    label: 'Failed' },
+};
+
 export default function PaymentsSection() {
   const [shipments, setShipments] = useState<ShipmentAdminOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [globalSearch, setGlobalSearch] = useState('');
   const [payFilter, setPayFilter] = useState<PayStatus>('all');
+  const [colFilters, setColFilters] = useState({
+    booking: '',
+    customer: '',
+    date: '',
+    ref: '',
+    mode: '',
+    amount: '',
+    status: '',
+  });
+  const [sortConfig, setSortConfig] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>({ key: 'created_at', dir: 'desc' });
 
   const fetchShipments = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await adminApi.getShipments(0, 200);
+      const data = await adminApi.getShipments(0, 500);
       setShipments(data || []);
     } catch (err: any) {
       setError(err?.message || 'Unable to connect to server. Please check your network connection or try again.');
@@ -38,158 +56,414 @@ export default function PaymentsSection() {
     fetchShipments();
   }, [fetchShipments]);
 
-  const withStatus = shipments.map(s => ({ ...s, _payStatus: resolvePaymentStatus(s) }));
+  const withStatus = useMemo(() => {
+    return shipments.map(s => ({ ...s, _payStatus: resolvePaymentStatus(s) }));
+  }, [shipments]);
 
-  const filtered = withStatus.filter(s => {
-    const matchesSearch =
-      s.booking_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (s.user_email && s.user_email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (s.sender_name && s.sender_name.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesPay = payFilter === 'all' || s._payStatus === payFilter;
-    return matchesSearch && matchesPay;
-  });
+  const filtered = useMemo(() => {
+    return withStatus.filter(s => {
+      // Global search
+      if (globalSearch.trim()) {
+        const q = globalSearch.toLowerCase();
+        const matchesSearch =
+          s.booking_number.toLowerCase().includes(q) ||
+          (s.user_email && s.user_email.toLowerCase().includes(q)) ||
+          (s.sender_name && s.sender_name.toLowerCase().includes(q)) ||
+          (s.payment_id && s.payment_id.toLowerCase().includes(q)) ||
+          (s.payment_mode && s.payment_mode.toLowerCase().includes(q));
+        if (!matchesSearch) return false;
+      }
+
+      // Quick Pay Filter Pill
+      if (payFilter !== 'all' && s._payStatus !== payFilter) return false;
+
+      // Per-column filters
+      if (colFilters.booking && !s.booking_number.toLowerCase().includes(colFilters.booking.toLowerCase())) return false;
+      if (colFilters.customer) {
+        const cQ = colFilters.customer.toLowerCase();
+        const custMatch = (s.sender_name && s.sender_name.toLowerCase().includes(cQ)) || (s.user_email && s.user_email.toLowerCase().includes(cQ));
+        if (!custMatch) return false;
+      }
+      if (colFilters.date) {
+        const dStr = new Date(s.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).toLowerCase();
+        if (!dStr.includes(colFilters.date.toLowerCase())) return false;
+      }
+      if (colFilters.ref) {
+        const refStr = (s.payment_id || s.razorpay_order_id || s.payment_reference || '').toLowerCase();
+        if (!refStr.includes(colFilters.ref.toLowerCase())) return false;
+      }
+      if (colFilters.mode) {
+        const modeStr = (s.payment_mode || 'online').toLowerCase();
+        if (!modeStr.includes(colFilters.mode.toLowerCase())) return false;
+      }
+      if (colFilters.amount) {
+        const amtStr = (s.total_price || 0).toString();
+        if (!amtStr.includes(colFilters.amount)) return false;
+      }
+      if (colFilters.status && !s._payStatus.toLowerCase().includes(colFilters.status.toLowerCase())) return false;
+
+      return true;
+    });
+  }, [withStatus, globalSearch, payFilter, colFilters]);
+
+  // Sort
+  const sorted = useMemo(() => {
+    if (!sortConfig) return filtered;
+    return [...filtered].sort((a, b) => {
+      let valA: any = a[sortConfig.key];
+      let valB: any = b[sortConfig.key];
+
+      if (sortConfig.key === 'created_at') {
+        valA = new Date(a.created_at).getTime();
+        valB = new Date(b.created_at).getTime();
+        return sortConfig.dir === 'asc' ? valA - valB : valB - valA;
+      }
+
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return sortConfig.dir === 'asc' ? valA - valB : valB - valA;
+      }
+
+      const strA = String(valA || '').toLowerCase();
+      const strB = String(valB || '').toLowerCase();
+      return sortConfig.dir === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+    });
+  }, [filtered, sortConfig]);
+
+  const handleSort = (key: SortKey) => {
+    setSortConfig(current => {
+      if (!current || current.key !== key) return { key, dir: 'asc' };
+      if (current.dir === 'asc') return { key, dir: 'desc' };
+      return null;
+    });
+  };
+
+  const activeFilterCount = useMemo(() => {
+    let cnt = 0;
+    if (globalSearch) cnt++;
+    if (payFilter !== 'all') cnt++;
+    if (colFilters.booking) cnt++;
+    if (colFilters.customer) cnt++;
+    if (colFilters.date) cnt++;
+    if (colFilters.ref) cnt++;
+    if (colFilters.mode) cnt++;
+    if (colFilters.amount) cnt++;
+    if (colFilters.status) cnt++;
+    return cnt;
+  }, [globalSearch, payFilter, colFilters]);
+
+  const clearAllFilters = () => {
+    setGlobalSearch('');
+    setPayFilter('all');
+    setColFilters({ booking: '', customer: '', date: '', ref: '', mode: '', amount: '', status: '' });
+  };
 
   const totalRevenue = shipments.reduce((acc, s) => acc + (s.total_price || 0), 0);
-  const paidCount   = withStatus.filter(s => s._payStatus === 'paid').length;
+  const paidCount    = withStatus.filter(s => s._payStatus === 'paid').length;
   const pendingCount = withStatus.filter(s => s._payStatus === 'pending').length;
-  const failedCount = withStatus.filter(s => s._payStatus === 'failed').length;
+  const failedCount  = withStatus.filter(s => s._payStatus === 'failed').length;
 
   const fmtCurr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Payments</h2>
-          <p className="text-sm text-gray-500 mt-1">Payment status and transaction overview for all shipments</p>
-        </div>
-        <button
-          onClick={fetchShipments}
-          className="flex items-center gap-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-        </button>
-      </div>
+  const stats = [
+    { label: 'Total Revenue', value: fmtCurr(totalRevenue), icon: DollarSign,  tint: 'stat-card--indigo',  iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' },
+    { label: 'Paid',          value: paidCount,              icon: CheckCircle, tint: 'stat-card--emerald', iconBg: 'bg-emerald-100 text-emerald-600' },
+    { label: 'Pending',       value: pendingCount,           icon: Clock,       tint: 'stat-card--amber',   iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' },
+    { label: 'Failed',        value: failedCount,            icon: XCircle,     tint: 'stat-card--rose',    iconBg: 'bg-rose-100 text-rose-600' },
+  ];
 
-      {/* Summary Cards */}
+  const renderSortIcon = (key: SortKey) => {
+    if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" />;
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <PageIntro
+        icon={DollarSign}
+        title="Payments"
+        description="Payment status, transaction references, and revenue overview"
+        stat={failedCount > 0 ? `${failedCount} failed` : undefined}
+        actions={
+          <button onClick={fetchShipments} className="btn-outline">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        }
+      />
+
+      {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'Total Revenue', value: fmtCurr(totalRevenue), icon: <DollarSign size={20} />, color: 'bg-blue-50 text-blue-600' },
-          { label: 'Paid',          value: paidCount,             icon: <CheckCircle size={20} />, color: 'bg-green-50 text-green-600' },
-          { label: 'Pending',       value: pendingCount,          icon: <Clock size={20} />,       color: 'bg-amber-50 text-amber-600' },
-          { label: 'Failed',        value: failedCount,           icon: <XCircle size={20} />,     color: 'bg-red-50 text-red-600' },
-        ].map(c => (
-          <div key={c.label} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${c.color}`}>
-              {c.icon}
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold text-gray-900">{loading ? '—' : c.value}</div>
-              <div className="text-xs font-semibold text-gray-500 mt-0.5">{c.label}</div>
+        {stats.map((c, i) => (
+          <div key={c.label} className={`stat-card ${c.tint}`} style={{ animationDelay: `${i * 60}ms` }}>
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${c.iconBg}`}>
+                <c.icon size={18} />
+              </div>
+              <div>
+                <div className="text-2xl font-extrabold text-gray-900 tabular-nums">{loading ? '—' : c.value}</div>
+                <div className="text-xs font-medium text-gray-500">{c.label}</div>
+              </div>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-        <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 max-w-sm">
+      {/* Table card */}
+      <div className="table-card">
+        {/* Toolbar */}
+        <div className="table-card__toolbar flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-xs">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
             <input
               type="text"
-              placeholder="Search booking, customer, email..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Search booking, customer, ref..."
+              value={globalSearch}
+              onChange={e => setGlobalSearch(e.target.value)}
+              className="input pl-9"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {(['all', 'paid', 'pending', 'failed'] as PayStatus[]).map(f => (
               <button
                 key={f}
                 onClick={() => setPayFilter(f)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${
-                  payFilter === f
-                    ? 'bg-blue-600 text-white'
-                    : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
-                }`}
+                className={`filter-pill ${payFilter === f ? 'filter-pill--active' : ''}`}
               >
-                {f}
+                {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
               </button>
             ))}
           </div>
         </div>
 
-        {error && (
-          <div className="m-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm">
-              <AlertCircle size={15} className="flex-shrink-0" /> {error}
+        {/* Active Filter Chips */}
+        {activeFilterCount > 0 && (
+          <div className="px-5 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between flex-wrap gap-2 text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-gray-500 flex items-center gap-1">
+                <Filter size={12} /> Active Filters ({activeFilterCount}):
+              </span>
+              {globalSearch && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Search: "{globalSearch}"
+                  <button onClick={() => setGlobalSearch('')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
+              {payFilter !== 'all' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Status: {payFilter}
+                  <button onClick={() => setPayFilter('all')} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
+              {colFilters.booking && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Booking: "{colFilters.booking}"
+                  <button onClick={() => setColFilters(f => ({ ...f, booking: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
+              {colFilters.customer && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Customer: "{colFilters.customer}"
+                  <button onClick={() => setColFilters(f => ({ ...f, customer: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
+              {colFilters.date && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Date: "{colFilters.date}"
+                  <button onClick={() => setColFilters(f => ({ ...f, date: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
+              {colFilters.ref && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Ref: "{colFilters.ref}"
+                  <button onClick={() => setColFilters(f => ({ ...f, ref: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
+              {colFilters.mode && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Mode: "{colFilters.mode}"
+                  <button onClick={() => setColFilters(f => ({ ...f, mode: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
+              {colFilters.amount && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Amount: "{colFilters.amount}"
+                  <button onClick={() => setColFilters(f => ({ ...f, amount: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
+              {colFilters.status && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 rounded-full font-medium text-gray-700">
+                  Status: "{colFilters.status}"
+                  <button onClick={() => setColFilters(f => ({ ...f, status: '' }))} className="text-gray-400 hover:text-red-500"><X size={12} /></button>
+                </span>
+              )}
             </div>
-            <button onClick={fetchShipments} className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">
-              Retry
+            <button onClick={clearAllFilters} className="text-[var(--brand-dark,#1A4A22)] hover:underline font-bold text-xs">
+              Clear All
             </button>
           </div>
         )}
 
+        {/* Error */}
+        {error && (
+          <div className="m-3 p-3 alert alert-error flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm">
+              <AlertCircle size={15} className="flex-shrink-0" /> {error}
+            </div>
+            <button onClick={fetchShipments} className="btn-danger text-xs py-1 px-3">Retry</button>
+          </div>
+        )}
+
+        {/* Table */}
         {loading ? (
-          <div className="p-10 flex justify-center text-gray-400"><Loader2 className="animate-spin" /></div>
+          <div className="p-10 flex justify-center text-gray-400"><Loader2 className="animate-spin" size={22} /></div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-              <thead className="text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-gray-50 border-b border-gray-100">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th className="px-6 py-3">Booking #</th>
-                  <th className="px-6 py-3">Customer</th>
-                  <th className="px-6 py-3">Date</th>
-                  <th className="px-6 py-3">Transaction Ref</th>
-                  <th className="px-6 py-3">Mode</th>
-                  <th className="px-6 py-3">Amount</th>
-                  <th className="px-6 py-3">Status</th>
+                  <th onClick={() => handleSort('booking_number')} className="cursor-pointer group select-none">
+                    <div className="flex items-center gap-1.5">
+                      <span>Booking #</span>
+                      {renderSortIcon('booking_number')}
+                    </div>
+                  </th>
+                  <th onClick={() => handleSort('sender_name')} className="cursor-pointer group select-none">
+                    <div className="flex items-center gap-1.5">
+                      <span>Customer</span>
+                      {renderSortIcon('sender_name')}
+                    </div>
+                  </th>
+                  <th onClick={() => handleSort('created_at')} className="cursor-pointer group select-none">
+                    <div className="flex items-center gap-1.5">
+                      <span>Date</span>
+                      {renderSortIcon('created_at')}
+                    </div>
+                  </th>
+                  <th onClick={() => handleSort('payment_id')} className="cursor-pointer group select-none">
+                    <div className="flex items-center gap-1.5">
+                      <span>Txn Ref</span>
+                      {renderSortIcon('payment_id')}
+                    </div>
+                  </th>
+                  <th onClick={() => handleSort('payment_mode')} className="cursor-pointer group select-none">
+                    <div className="flex items-center gap-1.5">
+                      <span>Mode</span>
+                      {renderSortIcon('payment_mode')}
+                    </div>
+                  </th>
+                  <th onClick={() => handleSort('total_price')} className="cursor-pointer group select-none text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <span>Amount</span>
+                      {renderSortIcon('total_price')}
+                    </div>
+                  </th>
+                  <th onClick={() => handleSort('_payStatus')} className="cursor-pointer group select-none">
+                    <div className="flex items-center gap-1.5">
+                      <span>Status</span>
+                      {renderSortIcon('_payStatus')}
+                    </div>
+                  </th>
+                </tr>
+                {/* Column Filters Row */}
+                <tr className="bg-gray-50/70 border-t border-b border-gray-200">
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter booking..."
+                      value={colFilters.booking}
+                      onChange={e => setColFilters(f => ({ ...f, booking: e.target.value }))}
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter customer..."
+                      value={colFilters.customer}
+                      onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter date..."
+                      value={colFilters.date}
+                      onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter txn ref..."
+                      value={colFilters.ref}
+                      onChange={e => setColFilters(f => ({ ...f, ref: e.target.value }))}
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter mode..."
+                      value={colFilters.mode}
+                      onChange={e => setColFilters(f => ({ ...f, mode: e.target.value }))}
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    />
+                  </td>
+                  <td className="p-1.5 text-right">
+                    <input
+                      type="text"
+                      placeholder="Filter amount..."
+                      value={colFilters.amount}
+                      onChange={e => setColFilters(f => ({ ...f, amount: e.target.value }))}
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none text-right"
+                    />
+                  </td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter status..."
+                      value={colFilters.status}
+                      onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:ring-1 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+                    />
+                  </td>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
-                {filtered.map(s => (
-                  <tr key={s.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 font-bold text-blue-600 whitespace-nowrap font-mono">{s.booking_number}</td>
-                    <td className="px-6 py-4">
-                      <div className="font-semibold text-gray-900">{s.sender_name}</div>
-                      <div className="text-xs text-gray-500">{s.user_email || 'Guest'}</div>
-                    </td>
-                    <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
-                      {new Date(s.created_at).toLocaleDateString('en-IN')}
-                    </td>
-                    <td className="px-6 py-4 text-xs font-mono text-gray-600 max-w-[160px] truncate">
-                      {s.payment_id || s.razorpay_order_id || s.payment_reference || '—'}
-                    </td>
-                    <td className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
-                      {s.payment_mode ? s.payment_mode.replace('_', ' ') : 'Online'}
-                    </td>
-                    <td className="px-6 py-4 font-bold text-gray-900">
-                      {fmtCurr(s.total_price || 0)}
-                    </td>
-                    <td className="px-6 py-4">
-                      {s._payStatus === 'paid' && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-md bg-green-50 text-green-700">
-                          <CheckCircle size={13} /> Paid
+              <tbody>
+                {sorted.map(s => {
+                  const sb = STATUS_BADGE[s._payStatus];
+                  const Ic = sb.icon;
+                  return (
+                    <tr key={s.id}>
+                      <td className="cell-mono whitespace-nowrap">{s.booking_number}</td>
+                      <td>
+                        <div className="font-semibold text-gray-900 text-sm">{s.sender_name}</div>
+                        <div className="cell-sub">{s.user_email || 'Guest'}</div>
+                      </td>
+                      <td className="text-xs text-gray-500 whitespace-nowrap">
+                        {new Date(s.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      </td>
+                      <td className="text-xs font-mono text-gray-500 max-w-[140px] truncate">
+                        {s.payment_id || s.razorpay_order_id || s.payment_reference || '—'}
+                      </td>
+                      <td className="text-xs font-semibold uppercase text-gray-500">
+                        {s.payment_mode ? s.payment_mode.replace('_', ' ') : 'Online'}
+                      </td>
+                      <td className="cell-num pr-4 font-bold">{fmtCurr(s.total_price || 0)}</td>
+                      <td>
+                        <span className={sb.cls}>
+                          <Ic size={12} /> {sb.label}
                         </span>
-                      )}
-                      {s._payStatus === 'pending' && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-md bg-amber-50 text-amber-700">
-                          <Clock size={13} /> Pending
-                        </span>
-                      )}
-                      {s._payStatus === 'failed' && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-md bg-red-50 text-red-700">
-                          <XCircle size={13} /> Failed
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {filtered.length === 0 && (
+                      </td>
+                    </tr>
+                  );
+                })}
+                {sorted.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-gray-500 font-medium">
-                      No payments found
+                    <td colSpan={7} className="px-6 py-10 text-center text-gray-400 font-medium">
+                      No payments match the selected criteria
                     </td>
                   </tr>
                 )}
@@ -197,12 +471,18 @@ export default function PaymentsSection() {
             </table>
           </div>
         )}
-        {!loading && filtered.length > 0 && (
-          <div className="px-6 py-3 border-t border-gray-100 text-xs text-gray-400 text-right">
-            Showing {filtered.length} of {shipments.length} records
+
+        {/* Footer */}
+        {!loading && sorted.length > 0 && (
+          <div className="table-card__footer">
+            <span>Showing {sorted.length} of {shipments.length} payment records</span>
+            <span className="text-xs font-semibold text-gray-600">
+              Filtered Revenue Total: {fmtCurr(sorted.reduce((a, s) => a + (s.total_price || 0), 0))}
+            </span>
           </div>
         )}
       </div>
     </div>
   );
 }
+

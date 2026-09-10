@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { superadminApi, OperatorOut } from '@/lib/api';
-import { Lock, RefreshCw, Plus, UserCheck, UserX, X, Loader2 } from 'lucide-react';
+import { Lock, RefreshCw, Plus, UserCheck, UserX, X, Loader2, Trash2 } from 'lucide-react';
 import { PageHeader, ErrorState, EmptyState, ConfirmModal } from '@/components/ui';
 
 export default function AccessControlPage() {
@@ -17,6 +17,9 @@ export default function AccessControlPage() {
   const [inviteResult, setInviteResult] = useState<{ temp_password?: string; email: string } | null>(null);
   const [toggleTarget, setToggleTarget] = useState<OperatorOut | null>(null);
   const [toggling, setToggling] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<OperatorOut | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [inviteFormError, setInviteFormError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -33,7 +36,10 @@ export default function AccessControlPage() {
   const showNotice = (msg: string) => { setNotice(msg); setTimeout(() => setNotice(''), 6000); };
 
   const handleInvite = async () => {
-    if (!inviteEmail || !inviteName) { setError('Email and full name are required'); return; }
+    setInviteFormError('');
+    if (!inviteEmail || !inviteName) { setInviteFormError('Email and full name are required'); return; }
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(inviteEmail)) { setInviteFormError('Please enter a valid email address'); return; }
     setInviting(true); setError('');
     try {
       const res = await superadminApi.inviteOperator({ email: inviteEmail, full_name: inviteName });
@@ -60,6 +66,21 @@ export default function AccessControlPage() {
     }
   };
 
+  const handleDeleteOperator = async (op: OperatorOut) => {
+    setDeleting(true);
+    setError('');
+    try {
+      await superadminApi.deleteOperator(op.id);
+      setOperators(prev => prev.filter(o => o.id !== op.id));
+      showNotice(`Operator ${op.email} deleted successfully.`);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to delete operator');
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
+    }
+  };
+
   const activeCount = operators.filter(o => o.is_active).length;
 
   return (
@@ -67,7 +88,7 @@ export default function AccessControlPage() {
       {/* Invite Modal */}
       {inviteModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4">
+          <div className="panel p-6 w-full max-w-md shadow-xl space-y-4" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>Invite Super Admin Operator</h3>
               <button onClick={() => { setInviteModal(false); setInviteResult(null); setError(''); }} className="btn btn-ghost btn-sm p-1.5"><X size={14} /></button>
@@ -87,27 +108,28 @@ export default function AccessControlPage() {
                 <button onClick={() => { setInviteModal(false); setInviteResult(null); }} className="btn btn-primary w-full justify-center">Done</button>
               </div>
             ) : (
-              <>
+              <form onSubmit={e => { e.preventDefault(); handleInvite(); }} className="space-y-4">
                 <div>
                   <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Full Name</label>
-                  <input className="input" type="text" value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Jane Smith" />
+                  <input className="input" type="text" required value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Jane Smith" />
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 }}>Email Address</label>
-                  <input className="input" type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="jane@company.com" />
+                  <input className="input" type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="jane@company.com" />
                 </div>
                 <div className="rounded-md px-3 py-2.5 text-xs" style={{ background: 'var(--info-bg)', border: '1px solid var(--info-border)', color: 'var(--info-text)' }}>
                   A temporary password will be generated. Share it through a secure channel.
                 </div>
+                {inviteFormError && <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{inviteFormError}</div>}
                 {error && <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{error}</div>}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                  <button onClick={() => { setInviteModal(false); setError(''); }} className="btn btn-secondary">Cancel</button>
-                  <button onClick={handleInvite} disabled={inviting} className="btn btn-primary">
+                  <button type="button" onClick={() => { setInviteModal(false); setError(''); setInviteFormError(''); }} className="btn btn-secondary">Cancel</button>
+                  <button type="submit" disabled={inviting} className="btn btn-primary">
                     {inviting && <Loader2 size={13} className="animate-spin" />}
                     {inviting ? 'Creating…' : 'Create Operator'}
                   </button>
                 </div>
-              </>
+              </form>
             )}
           </div>
         </div>
@@ -127,6 +149,18 @@ export default function AccessControlPage() {
         loading={toggling}
         onConfirm={() => toggleTarget && handleToggle(toggleTarget)}
         onCancel={() => setToggleTarget(null)}
+      />
+
+      {/* Delete Operator Confirm */}
+      <ConfirmModal
+        open={!!deleteTarget}
+        title="Delete Operator"
+        description={deleteTarget ? `Are you sure you want to permanently delete operator ${deleteTarget.email}? They will immediately lose all access to the super admin portal.` : ''}
+        confirmLabel="Delete Operator"
+        confirmVariant="danger"
+        loading={deleting}
+        onConfirm={() => deleteTarget && handleDeleteOperator(deleteTarget)}
+        onCancel={() => setDeleteTarget(null)}
       />
 
       <PageHeader
@@ -191,13 +225,23 @@ export default function AccessControlPage() {
                 <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{op.email}</div>
                 <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 1 }}>Added {new Date(op.created_at).toLocaleDateString()}</div>
               </div>
-              <button
-                onClick={() => setToggleTarget(op)}
-                className={op.is_active ? 'btn btn-danger btn-sm' : 'btn btn-sm'}
-                style={!op.is_active ? { background: 'var(--success-bg)', color: 'var(--success-text)', border: '1px solid var(--success-border)', display: 'flex', alignItems: 'center', gap: 5 } : { display: 'flex', alignItems: 'center', gap: 5 }}
-              >
-                {op.is_active ? <><UserX size={12} />Deactivate</> : <><UserCheck size={12} />Activate</>}
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  onClick={() => setToggleTarget(op)}
+                  className={op.is_active ? 'btn btn-danger btn-sm' : 'btn btn-sm'}
+                  style={!op.is_active ? { background: 'var(--success-bg)', color: 'var(--success-text)', border: '1px solid var(--success-border)', display: 'flex', alignItems: 'center', gap: 5 } : { display: 'flex', alignItems: 'center', gap: 5 }}
+                >
+                  {op.is_active ? <><UserX size={12} />Deactivate</> : <><UserCheck size={12} />Activate</>}
+                </button>
+                <button
+                  onClick={() => setDeleteTarget(op)}
+                  className="btn btn-ghost btn-sm p-1.5"
+                  style={{ color: 'var(--error-text)', border: '1px solid var(--border)' }}
+                  title="Delete Operator"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
             </div>
           ))}
         </div>

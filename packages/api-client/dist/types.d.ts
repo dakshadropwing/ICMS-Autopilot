@@ -2,12 +2,15 @@
  * Type definitions for all API responses and requests
  */
 export interface TokenResponse {
-    access_token: string;
+    access_token: string | null;
+    refresh_token?: string | null;
     token_type: string;
     user_id: number;
     email: string;
     full_name: string | null;
     role: string;
+    mfa_required?: boolean;
+    mfa_token?: string | null;
 }
 export interface RegisterPayload {
     email: string;
@@ -42,6 +45,12 @@ export interface PricingRequest {
     width?: number;
     height?: number;
     category?: string;
+    is_commercial?: boolean;
+    is_food_herbal?: boolean;
+    is_medicine?: boolean;
+    is_fragile?: boolean;
+    destination_postal_code?: string;
+    [key: string]: any;
 }
 export interface CourierOption {
     courier_name: string;
@@ -52,6 +61,7 @@ export interface CourierOption {
     chargeable_weight: number;
     base_rate: number;
     fuel_surcharge: number;
+    special_surcharges?: Record<string, number> | any;
     total_before_gst: number;
     gst: number;
     total: number;
@@ -123,19 +133,47 @@ export interface ShipmentOut {
     sender_pincode: string | null;
     sender_city: string | null;
     sender_state: string | null;
+    sender_lat?: number | null;
+    sender_lng?: number | null;
     receiver_name: string;
     receiver_phone: string | null;
+    receiver_email?: string | null;
     receiver_address: string | null;
     receiver_city: string | null;
+    receiver_state?: string | null;
+    receiver_pincode?: string | null;
     receiver_country: string;
+    receiver_lat?: number | null;
+    receiver_lng?: number | null;
     actual_weight: number;
+    length?: number | null;
+    width?: number | null;
+    height?: number | null;
     volumetric_weight: number | null;
     chargeable_weight: number | null;
     category: string | null;
+    item_description?: string | null;
+    declared_value?: number | null;
+    special_instructions?: string | null;
+    insurance?: boolean | null;
+    insurance_value?: number | null;
+    boxes_detail?: string | null;
     courier_name: string | null;
     service_name: string | null;
+    base_price?: number | null;
+    fuel_surcharge?: number | null;
+    remote_area_surcharge?: number | null;
+    medicine_surcharge?: number | null;
+    electronics_surcharge?: number | null;
+    is_remote_area?: boolean | null;
+    wallet_amount_used?: number | null;
+    gst?: number | null;
     total_price: number | null;
+    discount_amount?: number | null;
+    coupon_code?: string | null;
+    invoice_number?: string | null;
     estimated_days: string | null;
+    estimated_delivery_date?: string | null;
     currency: string;
     status: string;
     awb_number: string | null;
@@ -151,13 +189,20 @@ export interface ShipmentOut {
     pickup_verified_at?: string | null;
     whatsapp_pickup_status?: string | null;
     whatsapp_pickup_msg_id?: string | null;
+    assigned_rider_id?: number | null;
+    assigned_rider_name?: string | null;
+    verified_scale_weight?: number | null;
+    weight_mismatch_pct?: number | null;
+    scale_photo_url?: string | null;
+    package_photo_url?: string | null;
     created_at: string;
     updated_at: string;
     tracking_events: TrackingEvent[];
 }
 export interface ShipmentAdminOut extends ShipmentOut {
-    user_email: string | null;
+    user_email?: string | null;
 }
+export type AdminShipment = ShipmentAdminOut;
 export interface StatusUpdate {
     status: string;
     description?: string;
@@ -198,6 +243,20 @@ export interface ReportsOverview {
         revenue: number;
     }[];
 }
+export interface DayPickupItem {
+    s_no: number;
+    customer_name: string;
+    phone_number: string;
+    pickup_area: string;
+    pickup_time: string;
+    staff_name: string;
+    staff_area: string;
+    payment_cash: number;
+    payment_bank: number;
+    total_cash: number;
+    total_bank: number;
+    pending: number;
+}
 export interface DayEndReport {
     date: string;
     total_bookings: number;
@@ -216,6 +275,9 @@ export interface DayEndReport {
     ndr: number;
     cash_collected: number;
     cash_unreconciled: number;
+    bank_collected?: number;
+    pending_amount?: number;
+    pickups?: DayPickupItem[];
 }
 export interface SavedAddress {
     id: number;
@@ -330,10 +392,6 @@ export interface CouponCreate {
 export interface PricingConfig {
     gst_percentage: number;
     fuel_surcharge_percentage: number;
-    dhl_multiplier: number;
-    fedex_multiplier: number;
-    ups_multiplier: number;
-    aramex_multiplier: number;
     country_overrides: Array<{
         id: number;
         country_name: string;
@@ -626,6 +684,38 @@ export interface CRMQuotation {
     notes?: string | null;
     converted_shipment_id?: number | null;
     created_at: string;
+}
+export interface QuotationBreakdown {
+    quote_id: number;
+    quote_number: string;
+    status: string;
+    destination_country: string;
+    actual_weight: number;
+    volumetric_weight: number;
+    chargeable_weight: number;
+    courier_name: string;
+    service_name: string;
+    estimated_days: string;
+    vendor_base_cost: number;
+    fuel_surcharge: number;
+    gst_amount: number;
+    special_surcharges: number;
+    total_vendor_cost: number;
+    gross_margin_percentage: number;
+    gross_margin_amount: number;
+    requires_ceo_approval: boolean;
+    margin_floor_status: string;
+    pickup_executive_payout: number;
+    subtotal_before_discount: number;
+    discount_amount: number;
+    final_customer_price: number;
+    currency: string;
+    reference_rates?: Array<{
+        provider: string;
+        rate: number;
+        estimated_days: string;
+        currency: string;
+    }>;
 }
 export interface CRMDashboardStats {
     total_leads: number;
@@ -1096,5 +1186,39 @@ export interface StaffIncentiveSummary {
     total_paid: number;
     total_incentives_count: number;
     items: StaffIncentiveItem[];
+}
+export interface LiveMessage {
+    id: number;
+    conversation_id: number;
+    sender_id: number;
+    sender_name?: string | null;
+    sender_email?: string | null;
+    sender_role: string;
+    is_staff: boolean;
+    body: string;
+    attachment_url?: string | null;
+    read_at?: string | null;
+    created_at: string;
+}
+export interface LiveConversation {
+    id: number;
+    tenant_id?: number | null;
+    requester_id?: number | null;
+    requester_email?: string | null;
+    requester_name?: string | null;
+    customer_name?: string | null;
+    customer_email?: string | null;
+    subject?: string | null;
+    status: string;
+    priority: string;
+    assigned_agent_id?: number | null;
+    assigned_agent_email?: string | null;
+    created_at: string;
+    last_message_at: string;
+    unread_count: number;
+    last_message_preview?: string | null;
+}
+export interface LiveConversationDetail extends LiveConversation {
+    messages: LiveMessage[];
 }
 //# sourceMappingURL=types.d.ts.map

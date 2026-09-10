@@ -1,20 +1,20 @@
 'use client';
 
-import Link from "next/link";
-import { Phone, Mail, LogOut, Menu, X, Package } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
-import { useRouter, usePathname } from "next/navigation";
-import { useState } from "react";
-import Logo from "./Logo";
-import { useTenantConfig } from "@/contexts/TenantConfigContext";
+import Link from 'next/link';
+import { AlertTriangle, LogOut, Mail, Menu, Package, Phone, X } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTenantConfig } from '@/contexts/TenantConfigContext';
+import { useRouter, usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import Logo from './Logo';
 
 const NAV_LINKS = [
-  { href: '/',          label: 'Home' },
-  { href: '/about',     label: 'About' },
-  { href: '/services',  label: 'Services' },
-  { href: '/track',     label: 'Track Shipment' },
-  { href: '/faq',       label: 'FAQ' },
-  { href: '/contact',   label: 'Contact' },
+  { href: '/', label: 'Home' },
+  { href: '/about', label: 'About' },
+  { href: '/services', label: 'Services' },
+  { href: '/track', label: 'Track Shipment' },
+  { href: '/faq', label: 'FAQ' },
+  { href: '/contact', label: 'Contact' },
 ];
 
 const ADMIN_ROLES = ['superadmin', 'admin', 'operations', 'finance', 'crm'];
@@ -24,6 +24,17 @@ export default function NavbarClient() {
   const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { config } = useTenantConfig();
+
+  // Escape closes the menu, matching the visible close control.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   const handleLogout = () => {
     logout();
@@ -35,85 +46,102 @@ export default function NavbarClient() {
     href === '/' ? pathname === '/' : pathname.startsWith(href);
 
   const isAdmin = ADMIN_ROLES.includes(user?.role ?? '');
-
-  const { config } = useTenantConfig();
   const contactEmail = config?.email ?? null;
   const contactPhone = config?.phone ?? null;
 
-  // Hide the global Navbar on admin pages since they have their own dedicated layout
-  // The field portal likewise has its own header and bottom tab bar.
-  if (pathname.startsWith('/admin') || pathname.startsWith('/delivery')) {
+  // Admin and the field portal both ship their own chrome. The auth screens are
+  // single-purpose and self-contained: the site nav pushed the sign-in card off
+  // the fold, and the card's own logo already links home.
+  const CHROMELESS = ['/admin', '/delivery', '/login', '/register', '/customer/login'];
+  if (CHROMELESS.some((prefix) => pathname.startsWith(prefix))) {
     return null;
   }
+
+  const desktopLinkClass = (href: string) =>
+    `border-b-2 py-1 transition-colors ${
+      isActive(href)
+        ? 'border-brand font-semibold text-brand'
+        : 'border-transparent hover:border-brand/30 hover:text-brand'
+    }`;
+
+  const mobileLinkClass = (href: string) =>
+    `flex min-h-12 items-center rounded-md px-3 text-sm transition-colors ${
+      isActive(href)
+        ? 'bg-brand-light font-semibold text-brand'
+        : 'text-ink hover:bg-brand-light/60'
+    }`;
 
   return (
     <>
       {config?.payment_mock_mode && (
-        <div className="bg-amber-500 text-amber-950 text-xs font-bold py-1.5 px-4 text-center">
-          ⚠️ PAYMENT MOCK MODE ACTIVE. No real transactions will be processed.
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 bg-[var(--brand-primary)] px-4 py-2 text-center text-xs font-semibold text-[var(--ink-deep)]"
+        >
+          <AlertTriangle size={13} strokeWidth={2} aria-hidden="true" />
+          Payment mock mode is active. No real transactions will be processed.
         </div>
       )}
-      {/* ── Topbar ──────────────────────────────────────────────────────── */}
-      <div className="bg-[#0F2B13] text-emerald-100/90 text-xs py-2.5 px-6 border-b border-white/5">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="flex items-center gap-5">
+
+      {/* Contact strip. Kept dark so the glass navbar below has something with
+          real contrast to sit against. */}
+      <div className="border-b border-white/5 bg-[#0F2B13] px-4 py-2.5 text-xs text-emerald-100/90 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="flex items-center gap-1.5 opacity-80 hover:opacity-100 transition-opacity"
+                className="flex min-w-0 items-center gap-1.5 opacity-80 transition-opacity hover:opacity-100"
               >
-                <Mail size={11} strokeWidth={1.8} />
-                <span>{contactEmail}</span>
+                <Mail size={11} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{contactEmail}</span>
               </a>
             )}
             {contactPhone && (
               <a
                 href={`tel:${contactPhone.replace(/\s+/g, '')}`}
-                className="flex items-center gap-1.5 opacity-80 hover:opacity-100 transition-opacity"
+                className="flex shrink-0 items-center gap-1.5 opacity-80 transition-opacity hover:opacity-100"
               >
-                <Phone size={11} strokeWidth={1.8} />
+                <Phone size={11} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
                 <span>{contactPhone}</span>
               </a>
             )}
           </div>
-          <div className="hidden sm:flex items-center gap-4 text-white/70">
-            <Link href="/#rate-calculator" className="hover:text-white transition-colors font-medium">
+          <div className="hidden items-center gap-4 text-white/70 sm:flex">
+            <Link href="/#rate-calculator" className="font-medium transition-colors hover:text-white">
               Get a Quote
             </Link>
-            <span className="text-white/30">|</span>
-            <Link href="/contact" className="hover:text-white transition-colors">
+            <span className="text-white/30" aria-hidden="true">
+              |
+            </span>
+            <Link href="/contact" className="transition-colors hover:text-white">
               Contact Us
             </Link>
           </div>
         </div>
       </div>
 
-      {/* ── Main Navbar ─────────────────────────────────────────────────── */}
-      <nav className="bg-white/80 backdrop-blur-xl border-b border-gray-100 sticky top-0 z-50 shadow-[var(--shadow-card)] transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-[66px]">
-
-            {/* Logo */}
+      {/* Main navigation. glass-strong rather than glass, because this sits over
+          scrolling content and page text must not bleed through it. */}
+      <nav className="glass-strong sticky top-0 z-50 border-x-0 border-t-0">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-[66px] items-center justify-between">
             <Link
               href="/"
               className="flex-shrink-0 select-none"
               onClick={() => setMobileOpen(false)}
               aria-label="UniEx home"
             >
-              <Logo size="md" variant="dark" />
+              <Logo size="md" variant="dark" priority />
             </Link>
 
-            {/* Desktop nav links */}
-            <div className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#6B716B]">
-              {NAV_LINKS.map(link => (
+            <div className="hidden items-center gap-6 text-sm font-medium text-ink-soft lg:flex">
+              {NAV_LINKS.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`transition-colors py-1 border-b-2 ${
-                    isActive(link.href)
-                      ? 'text-[var(--brand-blue, #2C6E35)] font-semibold border-[var(--brand-blue, #2C6E35)]'
-                      : 'border-transparent hover:text-[var(--brand-blue, #2C6E35)] hover:border-[var(--brand-blue, #2C6E35)]/30'
-                  }`}
+                  aria-current={isActive(link.href) ? 'page' : undefined}
+                  className={desktopLinkClass(link.href)}
                 >
                   {link.label}
                 </Link>
@@ -121,11 +149,8 @@ export default function NavbarClient() {
               {isLoggedIn && !isAdmin && (
                 <Link
                   href="/dashboard"
-                  className={`transition-colors py-1 border-b-2 ${
-                    isActive('/dashboard')
-                      ? 'text-[var(--brand-blue, #2C6E35)] font-semibold border-[var(--brand-blue, #2C6E35)]'
-                      : 'border-transparent hover:text-[var(--brand-blue, #2C6E35)] hover:border-[var(--brand-blue, #2C6E35)]/30'
-                  }`}
+                  aria-current={isActive('/dashboard') ? 'page' : undefined}
+                  className={desktopLinkClass('/dashboard')}
                 >
                   Dashboard
                 </Link>
@@ -133,89 +158,91 @@ export default function NavbarClient() {
               {isAdmin && (
                 <Link
                   href="/admin"
-                  className={`transition-colors py-1 border-b-2 ${
-                    isActive('/admin')
-                      ? 'text-[var(--brand-blue, #2C6E35)] font-semibold border-[var(--brand-blue, #2C6E35)]'
-                      : 'border-transparent hover:text-[var(--brand-blue, #2C6E35)] hover:border-[var(--brand-blue, #2C6E35)]/30'
-                  }`}
+                  aria-current={isActive('/admin') ? 'page' : undefined}
+                  className={desktopLinkClass('/admin')}
                 >
                   Admin Panel
                 </Link>
               )}
             </div>
 
-            {/* Right side */}
             <div className="flex items-center gap-3">
-              {/* Book Now CTA — desktop */}
               <Link
                 href="/book"
-                className="book-now-btn hidden md:inline-flex items-center gap-1.5 text-sm font-bold px-5 py-2.5 rounded-xl transition-all duration-200 shadow-md hover:shadow-lg hover:-translate-y-0.5 whitespace-nowrap active:scale-95"
+                className="hidden min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md bg-brand px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-brand-dark active:scale-[0.98] md:inline-flex"
               >
-                <Package size={15} strokeWidth={2.2} />
+                <Package size={14} strokeWidth={2} aria-hidden="true" />
                 Book Now
               </Link>
 
-              {/* User controls — desktop */}
-              <div className="hidden md:flex items-center gap-2">
+              <div className="hidden items-center gap-2 md:flex">
                 {isLoggedIn ? (
                   <>
                     <Link
-                      href={isAdmin ? "/admin" : "/profile"}
-                      className="flex items-center gap-2 hover:bg-[#F8FAF8] px-3 py-2 rounded-lg transition-colors"
-                      title={isAdmin ? "Admin Panel" : "My Profile"}
+                      href={isAdmin ? '/admin' : '/profile'}
+                      className="glass-interactive flex min-h-11 items-center gap-2 rounded-md px-3 transition-colors"
+                      title={isAdmin ? 'Admin Panel' : 'My Profile'}
                     >
-                      <div className="w-7 h-7 bg-[var(--brand-blue, #2C6E35)] rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
-                        {user?.full_name?.charAt(0)?.toUpperCase() ?? user?.email?.charAt(0)?.toUpperCase() ?? 'A'}
-                      </div>
-                      <span className="text-sm font-medium text-[#171A17] max-w-[100px] truncate">
-                        {user?.role === 'superadmin' ? 'Admin' : (user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0])}
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-semibold text-white">
+                        {user?.full_name?.charAt(0)?.toUpperCase() ??
+                          user?.email?.charAt(0)?.toUpperCase() ??
+                          'A'}
+                      </span>
+                      <span className="max-w-[100px] truncate text-sm font-medium text-ink">
+                        {user?.role === 'superadmin'
+                          ? 'Admin'
+                          : (user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0])}
                       </span>
                     </Link>
                     <button
                       onClick={handleLogout}
-                      className="text-[#9CA39C] hover:text-red-500 p-2 rounded-lg transition-colors"
-                      title="Sign Out"
+                      className="flex h-11 w-11 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600"
+                      title="Sign out"
                       aria-label="Sign out"
                     >
-                      <LogOut size={15} strokeWidth={1.8} />
+                      <LogOut size={15} strokeWidth={1.8} aria-hidden="true" />
                     </button>
                   </>
                 ) : (
                   <Link
                     href="/login"
-                    className="text-sm font-semibold text-[#6B716B] hover:text-[var(--brand-blue, #2C6E35)] px-3 py-2 transition-colors"
+                    className="flex min-h-11 items-center px-3 text-sm font-semibold text-ink-soft transition-colors hover:text-brand"
                   >
                     Sign In
                   </Link>
                 )}
               </div>
 
-              {/* Mobile hamburger */}
               <button
-                onClick={() => setMobileOpen(!mobileOpen)}
-                className="lg:hidden p-2 rounded-lg text-[#6B716B] hover:bg-[#F8FAF8] transition-colors"
+                onClick={() => setMobileOpen((open) => !open)}
+                aria-expanded={mobileOpen}
+                aria-controls="mobile-nav"
                 aria-label="Toggle navigation"
+                className="flex h-11 w-11 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-brand-light/60 lg:hidden"
               >
-                {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+                {mobileOpen ? (
+                  <X size={20} aria-hidden="true" />
+                ) : (
+                  <Menu size={20} aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
         </div>
 
-        {/* ── Mobile Menu ─────────────────────────────────────────────────── */}
         {mobileOpen && (
-          <div className="lg:hidden bg-white border-t border-[#E5E8E5]">
-            <div className="max-w-7xl mx-auto px-4 py-3 space-y-0.5">
-              {NAV_LINKS.map(link => (
+          <div
+            id="mobile-nav"
+            className="glass-strong border-x-0 border-b-0 lg:hidden"
+          >
+            <div className="mx-auto max-h-[calc(100dvh-8rem)] max-w-7xl space-y-1 overflow-y-auto px-4 py-3">
+              {NAV_LINKS.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
-                    isActive(link.href)
-                      ? 'bg-[#EAF5EB] text-[var(--brand-blue, #2C6E35)] font-semibold'
-                      : 'text-[#171A17] hover:bg-[#F8FAF8]'
-                  }`}
+                  aria-current={isActive(link.href) ? 'page' : undefined}
+                  className={mobileLinkClass(link.href)}
                 >
                   {link.label}
                 </Link>
@@ -224,11 +251,7 @@ export default function NavbarClient() {
                 <Link
                   href="/dashboard"
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/dashboard')
-                      ? 'bg-[#EAF5EB] text-[var(--brand-blue, #2C6E35)] font-semibold'
-                      : 'text-[#171A17] hover:bg-[#F8FAF8]'
-                  }`}
+                  className={mobileLinkClass('/dashboard')}
                 >
                   Dashboard
                 </Link>
@@ -237,47 +260,42 @@ export default function NavbarClient() {
                 <Link
                   href="/admin"
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/admin')
-                      ? 'bg-[#EAF5EB] text-[var(--brand-blue, #2C6E35)] font-semibold'
-                      : 'text-[#171A17] hover:bg-[#F8FAF8]'
-                  }`}
+                  className={mobileLinkClass('/admin')}
                 >
                   Admin Panel
                 </Link>
               )}
 
-              {/* Book Now CTA — mobile */}
               <div className="px-3 pt-2">
                 <Link
                   href="/book"
                   onClick={() => setMobileOpen(false)}
-                  className="book-now-btn flex items-center justify-center gap-2 w-full font-bold py-3 rounded-xl text-sm transition-all duration-200 shadow-sm active:scale-[0.98]"
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-md bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
                 >
-                  <Package size={15} strokeWidth={2.2} />
+                  <Package size={14} strokeWidth={2} aria-hidden="true" />
                   Book Now
                 </Link>
               </div>
 
-              <div className="border-t border-[#E5E8E5] pt-3 mt-2">
+              <div className="mt-2 border-t border-hairline pt-3">
                 {isLoggedIn ? (
-                  <div className="flex items-center justify-between px-3 py-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 bg-[var(--brand-blue, #2C6E35)] rounded-full flex items-center justify-center text-white text-sm font-bold">
+                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
                         {user?.full_name?.charAt(0)?.toUpperCase() ?? 'U'}
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-[#171A17]">
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-ink">
                           {user?.full_name ?? user?.email}
                         </p>
-                        <p className="text-xs text-[#9CA39C]">{user?.email}</p>
+                        <p className="truncate text-xs text-ink-muted">{user?.email}</p>
                       </div>
                     </div>
                     <button
                       onClick={handleLogout}
-                      className="text-red-500 text-sm font-semibold flex items-center gap-1"
+                      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-red-600"
                     >
-                      <LogOut size={13} /> Sign Out
+                      <LogOut size={13} aria-hidden="true" /> Sign out
                     </button>
                   </div>
                 ) : (
@@ -285,14 +303,14 @@ export default function NavbarClient() {
                     <Link
                       href="/login"
                       onClick={() => setMobileOpen(false)}
-                      className="flex-1 bg-[var(--brand-blue, #2C6E35)] text-white text-center py-3 rounded-lg font-semibold text-sm"
+                      className="flex min-h-12 flex-1 items-center justify-center rounded-md bg-brand text-sm font-semibold text-white"
                     >
                       Sign In
                     </Link>
                     <Link
                       href="/register"
                       onClick={() => setMobileOpen(false)}
-                      className="flex-1 border border-[#E5E8E5] text-[#171A17] text-center py-3 rounded-lg font-semibold text-sm hover:bg-[#F8FAF8]"
+                      className="glass glass-interactive flex min-h-12 flex-1 items-center justify-center rounded-md text-sm font-semibold text-ink"
                     >
                       Register
                     </Link>
