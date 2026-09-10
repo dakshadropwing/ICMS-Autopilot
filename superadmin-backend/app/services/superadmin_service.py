@@ -82,10 +82,12 @@ def _actor_fields(claims: Optional[dict]):
 def _log_audit(db: Session, action: str, actor: Optional[dict], tenant_id: Optional[int] = None,
                entity_type: Optional[str] = None, entity_id: Optional[Any] = None,
                old_val: Optional[str] = None, new_val: Optional[str] = None,
-               reason: Optional[str] = None) -> None:
+               reason: Optional[str] = None, **kwargs) -> None:
     """Write an audit log entry to this service's OWN local AuditLog table.
     Caller is responsible for db.commit()."""
     actor_id, actor_email, actor_role = _actor_fields(actor)
+    if not old_val and "prev_val" in kwargs:
+        old_val = str(kwargs["prev_val"])
     entry = AuditLog(
         tenant_id=tenant_id,
         actor_id=actor_id,
@@ -718,26 +720,34 @@ def delete_plan(plan_id: int, admin_claims: dict, db: Session) -> dict:
     if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
 
-    tenants_count = db.query(Tenant).filter(Tenant.plan_id == plan_id).count()
-    if tenants_count > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot delete plan '{plan.name}': {tenants_count} tenant(s) are currently assigned to it. Please reassign them before deleting."
-        )
-
-    subs_count = db.query(TenantSubscription).filter(TenantSubscription.plan_id == plan_id).count()
-    if subs_count > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot delete plan '{plan.name}': {subs_count} subscription record(s) reference it. Please reassign or update subscriptions first."
-        )
-
     plan_name = plan.name
+
+    # 1. Safely unassign any tenants currently on this plan (set plan_id = None)
+    # so they don't block deletion or violate foreign key constraints
+    try:
+        db.query(Tenant).filter(Tenant.plan_id == plan_id).update(
+            {Tenant.plan_id: None}, synchronize_session=False
+        )
+    except Exception as e:
+        logger.warning("Failed to unassign tenants for plan %s: %s", plan_id, e)
+
+    # 2. Clean up any TenantSubscription records referencing this plan
+    try:
+        db.query(TenantSubscription).filter(TenantSubscription.plan_id == plan_id).delete(
+            synchronize_session=False
+        )
+    except Exception as e:
+        logger.warning("Failed to delete subscriptions for plan %s: %s", plan_id, e)
+
+    # 3. Delete the plan itself
     db.delete(plan)
+
+    # 4. Write audit log using valid parameter names
     _log_audit(
         db, action="PLAN_DELETED", actor=admin_claims,
         entity_type="plan", entity_id=plan_id,
-        prev_val=plan_name,
+        old_val=plan_name,
+        reason=f"Plan '{plan_name}' (ID #{plan_id}) deleted by superadmin",
     )
     db.commit()
     return {"success": True, "message": f"Plan '{plan_name}' deleted successfully", "id": plan_id}
