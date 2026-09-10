@@ -1860,6 +1860,24 @@ function BookContent() {
                           </button>
                         </div>
 
+                        {/* If any doc rejected: Show clear reason banner */}
+                        {kycStatus?.documents?.some(d => d.status === 'rejected') && (
+                          <div className="mb-4 bg-red-50 border border-red-200 rounded-2xl p-4 text-xs text-red-800 space-y-2">
+                            <div className="flex items-center gap-1.5 font-bold text-red-900">
+                              <AlertTriangle size={15} className="text-red-600" />
+                              <span>Action Required: Submitted KYC was rejected</span>
+                            </div>
+                            {kycStatus.documents.filter(d => d.status === 'rejected').map(d => (
+                              <div key={d.id} className="bg-white/80 border border-red-200/80 rounded-xl p-2.5">
+                                <span className="font-bold uppercase text-red-900">{d.doc_type.replace(/_/g, ' ')}: </span>
+                                <span className="font-medium text-red-800">
+                                  <strong>Reason:</strong> {d.rejection_reason || 'Verification rejected. Please re-upload a clear copy.'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                         {/* If NOT Verified: Show Quick Inline Document Uploader */}
                         {!isKycVerified && (
                           <div className="mt-4 pt-4 border-t border-[var(--brand-tint-border)]/80">

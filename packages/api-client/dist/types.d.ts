@@ -328,6 +328,7 @@ export interface KYCDoc {
     file_name: string | null;
     status: string;
     rejection_reason: string | null;
+    is_superseded?: boolean;
     created_at: string;
 }
 export interface SupportTicket {

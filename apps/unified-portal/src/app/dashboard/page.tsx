@@ -684,39 +684,105 @@ function KYCSection() {
         </div>
 
         <div className="mt-5">
-          {statusInfo?.all_approved ? (
-            <div className="bg-brand-light border border-brand/20 rounded-2xl p-4 flex items-center gap-3 text-brand">
-              <CheckCircle size={20} className="shrink-0" />
-              <div>
-                <p className="font-bold text-sm">Account Verified ✅</p>
-                <p className="text-xs text-brand/80 font-medium">All submitted KYC documents have been verified and approved.</p>
+          {(() => {
+            const sortedDocs = [...docs].sort((a, b) => {
+              const tA = new Date(a.created_at).getTime() || 0;
+              const tB = new Date(b.created_at).getTime() || 0;
+              return tB - tA || (b.id - a.id);
+            });
+
+            const activeRejectedDocs = DOC_TYPES
+              .map(dt => {
+                const typeDocs = sortedDocs.filter(d => d.doc_type === dt.id || (dt.id === 'gst_iec' && d.doc_type === 'gst_certificate'));
+                return typeDocs[0];
+              })
+              .filter((d): d is KYCDoc => Boolean(d && d.status === 'rejected'));
+
+            if (statusInfo?.all_approved && activeRejectedDocs.length === 0) {
+              return (
+                <div className="bg-brand-light border border-brand/20 rounded-2xl p-4 flex items-center gap-3 text-brand">
+                  <CheckCircle size={20} className="shrink-0" />
+                  <div>
+                    <p className="font-bold text-sm">Account Verified ✅</p>
+                    <p className="text-xs text-brand/80 font-medium">All submitted KYC documents have been verified and approved.</p>
+                  </div>
+                </div>
+              );
+            }
+
+            if (activeRejectedDocs.length > 0) {
+              return (
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-5 text-red-700">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle size={22} className="shrink-0 mt-0.5 text-red-600" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-sm text-red-900">Action Required ⚠️ Document Verification Rejected</p>
+                      <p className="text-xs text-red-700 font-medium mt-1">
+                        {activeRejectedDocs.length === 1
+                          ? 'One submitted document was rejected by our verification team. Please review the rejection reason below and re-upload:'
+                          : 'One or more submitted documents were rejected by our verification team. Please review the rejection reasons below and re-upload:'}
+                      </p>
+                      <div className="mt-3.5 space-y-2.5">
+                        {activeRejectedDocs.map(d => (
+                          <div key={d.id} className="bg-white border border-red-200 rounded-2xl p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-extrabold uppercase tracking-wider text-red-900 text-[11px] bg-red-100 px-2.5 py-0.5 rounded-md">
+                                  {d.doc_type.replace(/_/g, ' ')}
+                                </span>
+                                {d.file_name && (
+                                  <span className="text-ink-soft truncate max-w-xs text-[11px]">
+                                    ({d.file_name})
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-2 text-red-800 font-medium text-xs leading-relaxed">
+                                <strong className="font-bold text-red-900">Rejection Reason: </strong>
+                                <span className="font-semibold text-red-700">
+                                  {d.rejection_reason?.trim() || 'Document does not meet compliance requirements. Please re-upload a clear copy.'}
+                                </span>
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setSelectedType(d.doc_type === 'gst_certificate' ? 'gst_iec' : d.doc_type);
+                                setShowUploadModal(true);
+                              }}
+                              className="shrink-0 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xs transition-colors shadow-xs"
+                            >
+                              Re-upload Document
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            if (docs.length > 0) {
+              return (
+                <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
+                  <Clock size={20} className="shrink-0" />
+                  <div>
+                    <p className="font-bold text-sm">Under Verification ⏳</p>
+                    <p className="text-xs text-brand font-medium">Your submitted documents are currently being reviewed by our compliance team.</p>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
+                <FileText size={20} className="shrink-0" />
+                <div>
+                  <p className="font-bold text-sm">Verification Pending</p>
+                  <p className="text-xs text-brand font-medium">Upload at least one government ID proof (Aadhaar, Passport, PAN) to enable quick customs clearance.</p>
+                </div>
               </div>
-            </div>
-          ) : docs.some(d => d.status === 'rejected') ? (
-            <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center gap-3 text-red-700">
-              <AlertTriangle size={20} className="shrink-0" />
-              <div>
-                <p className="font-bold text-sm">Action Required ⚠️</p>
-                <p className="text-xs text-red-600 font-medium">One or more submitted documents were rejected. Please review rejection notes below and re-upload.</p>
-              </div>
-            </div>
-          ) : docs.length > 0 ? (
-            <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
-              <Clock size={20} className="shrink-0" />
-              <div>
-                <p className="font-bold text-sm">Under Verification ⏳</p>
-                <p className="text-xs text-[var(--brand-dark)] font-medium">Your submitted documents are currently being reviewed by our compliance team.</p>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
-              <FileText size={20} className="shrink-0" />
-              <div>
-                <p className="font-bold text-sm">Verification Pending</p>
-                <p className="text-xs text-[var(--brand-dark)] font-medium">Upload at least one government ID proof (Aadhaar, Passport, PAN) to enable quick customs clearance.</p>
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       </div>
 
@@ -728,18 +794,32 @@ function KYCSection() {
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {DOC_TYPES.map(dt => {
-          const submitted = docs.find(d => d.doc_type === dt.id);
+          const typeDocs = docs
+            .filter(d => d.doc_type === dt.id || (dt.id === 'gst_iec' && d.doc_type === 'gst_certificate'))
+            .sort((a, b) => {
+              const tA = new Date(a.created_at).getTime() || 0;
+              const tB = new Date(b.created_at).getTime() || 0;
+              return tB - tA || (b.id - a.id);
+            });
+          
+          const submitted = typeDocs[0];
+          const isRejected = submitted?.status === 'rejected';
+
           return (
-            <div key={dt.id} className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
+            <div key={dt.id} className={`bg-white rounded-3xl border p-5 shadow-[var(--shadow-card)] flex flex-col justify-between transition-all ${
+              isRejected ? 'border-red-300 ring-2 ring-red-100 bg-red-50/10' : 'border-gray-100'
+            }`}>
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center">
-                    <FileText size={18} className="text-brand" />
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                    isRejected ? 'bg-red-100 text-red-600' : 'bg-gray-50 text-brand'
+                  }`}>
+                    {isRejected ? <AlertCircle size={20} /> : <FileText size={18} />}
                   </div>
                   {submitted ? (
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                       submitted.status === 'approved' ? 'bg-brand-light text-brand' :
-                      submitted.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'
+                      submitted.status === 'rejected' ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'
                     }`}>
                       {submitted.status.toUpperCase()}
                     </span>
@@ -749,10 +829,16 @@ function KYCSection() {
                 </div>
                 <h3 className="font-bold text-ink text-base">{dt.label}</h3>
                 <p className="text-xs text-ink-muted mt-1 leading-relaxed">{dt.desc}</p>
-                {submitted?.rejection_reason && (
-                  <p className="mt-3 text-xs text-red-600 bg-red-50 p-2.5 rounded-xl border border-red-100">
-                    <strong>Reason:</strong> {submitted.rejection_reason}
-                  </p>
+                {isRejected && (
+                  <div className="mt-3 text-xs text-red-800 bg-red-50 p-3.5 rounded-2xl border border-red-200 space-y-1.5">
+                    <div className="font-bold flex items-center gap-1.5 text-red-900">
+                      <AlertTriangle size={15} className="shrink-0 text-red-600" />
+                      <span>Rejection Reason:</span>
+                    </div>
+                    <p className="font-semibold text-red-700 pl-5 break-words leading-relaxed">
+                      {submitted.rejection_reason?.trim() || 'Document does not meet compliance guidelines. Please re-upload a clear, valid copy.'}
+                    </p>
+                  </div>
                 )}
               </div>
               <button
@@ -760,9 +846,13 @@ function KYCSection() {
                   setSelectedType(dt.id);
                   setShowUploadModal(true);
                 }}
-                className="mt-4 w-full py-2.5 bg-[#F9FBF9] hover:bg-brand-light text-brand font-bold text-xs rounded-xl border border-gray-200 transition-colors"
+                className={`mt-4 w-full py-2.5 font-bold text-xs rounded-xl border transition-colors ${
+                  isRejected
+                    ? 'bg-red-600 hover:bg-red-700 text-white border-red-600 shadow-sm'
+                    : 'bg-[#F9FBF9] hover:bg-brand-light text-brand border-gray-200'
+                }`}
               >
-                {submitted ? 'Re-upload / Update' : 'Upload Document'}
+                {isRejected ? 'Re-upload Document' : submitted ? 'Re-upload / Update' : 'Upload Document'}
               </button>
             </div>
           );
@@ -773,34 +863,60 @@ function KYCSection() {
         <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)]">
           <h3 className="font-bold text-ink text-base mb-4">Uploaded Documents History</h3>
           <div className="divide-y divide-gray-100">
-            {docs.map(d => (
-              <div key={d.id} className="py-3 flex items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <FileUp size={18} className="text-brand shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink capitalize">{d.doc_type.replace('_', ' ')}</p>
-                    <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2">
-                      <span className="min-w-0 break-all">{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
-                      {d.file_url && (
-                        <button
-                          type="button"
-                          onClick={() => openDocInNewTab(d.file_url, d.file_name || 'KYC_Doc')}
-                          className="shrink-0 text-brand font-bold hover:underline"
-                        >
-                          View File ↗
-                        </button>
-                      )}
-                    </p>
+            {[...docs]
+              .sort((a, b) => {
+                const tA = new Date(a.created_at).getTime() || 0;
+                const tB = new Date(b.created_at).getTime() || 0;
+                return tB - tA || (b.id - a.id);
+              })
+              .map(d => (
+                <div key={d.id} className="py-3.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <FileUp size={18} className={`shrink-0 ${d.status === 'rejected' ? 'text-red-500' : 'text-brand'}`} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-ink capitalize">{d.doc_type.replace(/_/g, ' ')}</p>
+                          {d.is_superseded && (
+                            <span className="text-[10px] font-semibold text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
+                              Superseded
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2 mt-0.5">
+                          <span className="min-w-0 break-all">{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
+                          {d.file_url && (
+                            <button
+                              type="button"
+                              onClick={() => openDocInNewTab(d.file_url, d.file_name || 'KYC_Doc')}
+                              className="shrink-0 text-brand font-bold hover:underline"
+                            >
+                              View File ↗
+                            </button>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`shrink-0 text-xs font-bold px-3 py-1 rounded-full ${
+                      d.status === 'approved' ? 'bg-brand-light text-brand' :
+                      d.status === 'rejected' ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'
+                    }`}>
+                      {d.status}
+                    </span>
                   </div>
+                  {d.status === 'rejected' && (
+                    <div className="ml-7 text-xs bg-red-50 border border-red-200/80 rounded-xl px-3.5 py-2.5 text-red-700 flex items-start gap-2">
+                      <AlertCircle size={14} className="shrink-0 mt-0.5 text-red-600" />
+                      <div className="min-w-0">
+                        <span className="font-bold text-red-900">Rejection Reason: </span>
+                        <span className="font-semibold text-red-800">
+                          {d.rejection_reason?.trim() ? d.rejection_reason : 'Document does not meet verification guidelines. Please re-upload a clear copy.'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <span className={`shrink-0 text-xs font-bold px-3 py-1 rounded-full ${
-                  d.status === 'approved' ? 'bg-brand-light text-brand' :
-                  d.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'
-                }`}>
-                  {d.status}
-                </span>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       )}

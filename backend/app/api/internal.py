@@ -599,8 +599,10 @@ def internal_review_kyc(doc_id: int, body: KYCReviewIn, db: Session = Depends(ge
     doc.status = body.status
     doc.reviewed_by_id = actor.id if actor else None
     doc.reviewed_at = datetime.datetime.utcnow()
-    if body.rejection_reason:
+    if body.status == "rejected":
         doc.rejection_reason = body.rejection_reason
+    else:
+        doc.rejection_reason = None
 
     user = db.query(User).filter(User.id == doc.user_id).first()
     _log_audit(db, action=f"kyc_{body.status}", actor=actor, tenant_id=user.tenant_id if user else None,

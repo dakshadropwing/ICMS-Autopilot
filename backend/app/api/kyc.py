@@ -41,6 +41,7 @@ class KYCOut(BaseModel):
     size_bytes: Optional[int] = None
     status: str
     rejection_reason: Optional[str] = None
+    is_superseded: Optional[bool] = False
     created_at: datetime.datetime
     model_config = {"from_attributes": True}
 
@@ -142,7 +143,12 @@ def list_kyc_docs(
     current_user: User = Depends(get_current_user),
 ):
     """List all KYC documents submitted by the current user."""
-    docs = db.query(KYCDocument).filter(KYCDocument.user_id == current_user.id).all()
+    docs = (
+        db.query(KYCDocument)
+        .filter(KYCDocument.user_id == current_user.id)
+        .order_by(KYCDocument.created_at.desc())
+        .all()
+    )
     return [_format_kyc(d) for d in docs]
 
 
@@ -152,10 +158,15 @@ def kyc_status(
     current_user: User = Depends(get_current_user),
 ):
     """Check whether all role-required KYC docs are present, approved, and unexpired (BE5, BE6)."""
-    docs = db.query(KYCDocument).filter(
-        KYCDocument.user_id == current_user.id,
-        KYCDocument.is_superseded.is_(False)
-    ).all()
+    docs = (
+        db.query(KYCDocument)
+        .filter(
+            KYCDocument.user_id == current_user.id,
+            KYCDocument.is_superseded.is_(False)
+        )
+        .order_by(KYCDocument.created_at.desc())
+        .all()
+    )
 
     required_types = ROLE_REQUIRED_DOCS.get(current_user.role, {"aadhaar"})
     now = datetime.datetime.utcnow()
