@@ -162,12 +162,15 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
         if t:
             return t.id
 
-    # 2. Check Origin or Host header
+    # 2. Check Origin, Host header, or Query param domain
+    query_param_domain = request.query_params.get("domain") if hasattr(request, "query_params") else None
     origin = request.headers.get("origin")
     host_header = request.headers.get("host")
 
     domain = None
-    if origin:
+    if query_param_domain:
+        domain = query_param_domain
+    elif origin:
         parsed = urllib.parse.urlparse(origin)
         domain = parsed.netloc or parsed.path
     elif host_header:

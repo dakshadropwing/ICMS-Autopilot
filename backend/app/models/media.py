@@ -10,20 +10,28 @@ class MediaAsset(Base):
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     
-    file_name = Column(String, nullable=False)
-    original_name = Column(String, nullable=False)
-    content_type = Column(String, nullable=False)
+    filename = Column(String, nullable=False)
+    original_filename = Column(String, nullable=False)
+    mime_type = Column(String, nullable=False)
     size_bytes = Column(Integer, nullable=False)
     
-    storage_provider = Column(String, nullable=False, default="local") # local, s3
     storage_path = Column(String, nullable=False)
     url = Column(String, nullable=False)
-    
-    # Can be used to organize media into folders or types
-    category = Column(String, nullable=True, index=True) # e.g. branding, cms, shipment, kyc
-    
-    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    alt_text = Column(String, nullable=True)
+    is_public = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     tenant = relationship("Tenant")
-    creator = relationship("User")
+
+    @property
+    def file_name(self) -> str:
+        return self.filename
+
+    @property
+    def original_name(self) -> str:
+        return self.original_filename
+
+    @property
+    def content_type(self) -> str:
+        return self.mime_type
+

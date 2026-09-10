@@ -3,12 +3,17 @@
 import React, { useState, Suspense, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Loader2, Search, Package, MapPin, Calendar, Weight, CheckCircle2, ArrowRight, ShieldCheck, Clock, MessageCircle, Phone, Plane, Truck } from 'lucide-react';
+import { 
+  Loader2, Search, Package, MapPin, Calendar, Weight, CheckCircle2, 
+  ArrowRight, ShieldCheck, Clock, MessageCircle, Phone, Plane, Truck, Lock, UserCheck, KeyRound,
+  AlertCircle, ShieldAlert
+} from 'lucide-react';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { getApiBaseUrl } from '@/lib/api';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
+import { useAuth } from '@/contexts/AuthContext';
 
 const API_URL = getApiBaseUrl();
 
@@ -21,8 +26,11 @@ interface TrackingEvent {
 }
 
 interface ShipmentOut {
+  id?: number;
   booking_number: string;
   status: string;
+  customer_id?: number | null;
+  is_owner?: boolean | null;
   destination_country?: string;
   receiver_country?: string;
   destination_city?: string | null;
@@ -35,6 +43,7 @@ interface ShipmentOut {
   chargeable_weight?: number | null;
   actual_weight?: number | null;
   total_price?: number | null;
+  receiver_name_masked?: string | null;
   created_at?: string;
   events?: TrackingEvent[];
   tracking_events?: TrackingEvent[];
@@ -100,6 +109,7 @@ function TrackContent() {
   const params  = useSearchParams();
   const initial = params.get('q') ?? params.get('id') ?? params.get('awb') ?? '';
   const { config } = useTenantConfig();
+  const { isLoggedIn, user } = useAuth();
   const companyName = config?.branding?.white_label_portal_name || config?.company_name || '';
 
   const [trackingId, setTrackingId] = useState(initial);
@@ -112,7 +122,12 @@ function TrackContent() {
     if (!q) { setError('Please enter your booking number or AWB code.'); return; }
     setLoading(true); setError(''); setResult(null);
     try {
-      const res = await fetch(`${API_URL}/api/shipments/track/${encodeURIComponent(q)}`);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${API_URL}/api/tracking/${encodeURIComponent(q)}`, { headers });
       if (res.status === 404) {
         throw new Error(`Shipment "${q}" not found. Please check your booking reference.`);
       }
@@ -138,6 +153,8 @@ function TrackContent() {
     ? (STATUS_MAP[result.status] ?? { label: result.status.replace(/_/g, ' '), cls: 'bg-gray-100 text-gray-700' })
     : null;
 
+  const redirectUrl = encodeURIComponent(`/track?q=${trackingId || result?.booking_number || ''}`);
+
   return (
     <div className="min-h-dvh bg-white flex flex-col font-sans">
       <WhatsAppButton message={result ? `Hi${companyName ? ` ${companyName}` : ''}, I want updates for booking: ${result.booking_number}` : undefined} />
@@ -148,9 +165,6 @@ function TrackContent() {
         <div className="absolute inset-0 z-0 opacity-40">
           <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-brand rounded-full blur-[100px] opacity-70" aria-hidden="true" />
           <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-brand-dark rounded-full blur-[120px] opacity-70" aria-hidden="true" />
-          {/* Grain now comes from .fx-grain (inline data URI in globals.css).
-              This element used to fetch noise.svg from grainy-gradients.vercel.app,
-              so every page load made a third-party request for decoration. */}
         </div>
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center relative z-10">
@@ -272,14 +286,14 @@ function TrackContent() {
 
       {/* ── SHIPMENT RESULT CARD ───────────────────────────────────────────── */}
       {result && (
-        <section className="py-16 bg-[#F9FBF9] border-b border-[#E1E6E1] flex-1 relative fx fx-mesh-alt fx-edge-top">
+        <section className="py-12 sm:py-16 bg-[#F9FBF9] border-b border-[#E1E6E1] flex-1 relative fx fx-mesh-alt fx-edge-top">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
 
-            {/* Summary card */}
-            <div className="card rounded-2xl p-6 sm:p-10 mb-8 relative overflow-hidden">
+            {/* 1. Summary card (Public Overview) */}
+            <div className="card rounded-2xl p-6 sm:p-10 mb-8 relative overflow-hidden shadow-sm">
               <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#2C6E35] to-[#84E184]" />
               
-              <div className="flex items-start justify-between flex-wrap gap-4 mb-8 border-b border-gray-100 pb-6">
+              <div className="flex items-start justify-between flex-wrap gap-4 mb-6 border-b border-gray-100 pb-6">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold text-[#565C56] uppercase tracking-[0.2em] mb-1.5">Booking Number</p>
                   <p className="font-mono font-bold text-[#171A17] text-2xl sm:text-3xl tracking-tight break-all">{result.booking_number}</p>
@@ -291,40 +305,8 @@ function TrackContent() {
                 )}
               </div>
 
-              {/* Progress Milestones */}
-              <div className="mb-8 pt-2">
-                <p className="text-xs font-semibold text-[#171A17] uppercase tracking-wider mb-6">Delivery Milestone Timeline</p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-                  {STEPS.map((st, i) => {
-                    const isDone   = i < currentStep;
-                    const isCurrent= i === currentStep;
-                    return (
-                      <div
-                        key={st.label}
-                        className={`p-3 rounded-xl border text-center transition-all ${
-                          isCurrent
-                            ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-semibold shadow-xs ring-1 ring-[#2C6E35]'
-                            : isDone
-                            ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-semibold'
-                            : 'border-gray-200 text-gray-400 font-normal opacity-60'
-                        }`}
-                      >
-                        <div className="flex justify-center mb-1.5">
-                          {isDone ? (
-                            <CheckCircle2 size={16} className="text-[#2C6E35]" />
-                          ) : (
-                            <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
-                          )}
-                        </div>
-                        <p className="text-[11px] leading-tight font-medium">{st.label}</p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Detail fields */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-gray-100 text-xs [&>*]:min-w-0">
+              {/* High-level route & carrier summary */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs [&>*]:min-w-0">
                 <div>
                   <p className="text-gray-400 font-medium mb-0.5">Carrier</p>
                   <p className="font-semibold text-[#171A17] break-words">{result.courier_name ?? 'Direct Express'}</p>
@@ -334,43 +316,259 @@ function TrackContent() {
                   <p className="font-mono font-bold text-[#2C6E35] break-all">{result.awb_number || result.booking_number}</p>
                 </div>
                 <div>
-                  <p className="text-gray-400 font-medium mb-0.5">Destination Country</p>
+                  <p className="text-gray-400 font-medium mb-0.5">Route</p>
                   <p className="font-bold text-[#171A17] break-words">
-                    {result.destination_country || result.receiver_country || (result.destination_city ? `${result.destination_city}, International` : 'International Destination')}
+                    {result.origin_city || 'India'} &rarr; {result.destination_country || result.receiver_country || (result.destination_city ? `${result.destination_city}` : 'International')}
                   </p>
                 </div>
                 <div>
-                  <p className="text-gray-400 font-medium mb-0.5">Billed Weight</p>
-                  <p className="font-bold text-[#171A17]">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
+                  <p className="text-gray-400 font-medium mb-0.5">Recipient</p>
+                  <p className="font-medium text-[#171A17]">{result.receiver_name_masked || 'Verified Recipient'}</p>
                 </div>
               </div>
             </div>
 
-            {/* Detailed Tracking Logs */}
-            {((result.events && result.events.length > 0) || (result.tracking_events && result.tracking_events.length > 0)) && (
-              <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 shadow-sm">
-                <h3 className="text-base font-bold text-[#171A17] mb-6 tracking-wide flex items-center gap-2">
-                  <Clock size={18} className="text-[#2C6E35]" /> Tracking Events History
-                </h3>
-                <div className="space-y-4">
-                  {(result.events || result.tracking_events || []).map((evt, idx, arr) => (
-                    <div key={evt.id ?? idx} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
-                      <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-bold text-xs">
-                        {arr.length - idx}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-                          <p className="text-xs font-bold text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
-                          {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
+            {/* 2. Ownership & Authentication Conditional Display */}
+            {(() => {
+              const isStaff = Boolean(user?.role && ['admin', 'superadmin', 'operations', 'field_executive', 'hub_manager'].includes(user.role));
+              const isOwner = isLoggedIn && (
+                isStaff ||
+                result.is_owner === true ||
+                (result.customer_id != null && user?.id != null && result.customer_id === user.id)
+              );
+              const isDifferentAccount = isLoggedIn && !isOwner;
+
+              if (isOwner) {
+                return (
+                  <>
+                    {/* Logged-in Owner Quick Actions Banner */}
+                    <div className="bg-[#EAF5EB] border border-[#2C6E35]/30 rounded-2xl p-4 sm:p-5 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+                      <div className="flex items-center gap-3 text-left w-full sm:w-auto">
+                        <div className="w-10 h-10 rounded-xl bg-[#2C6E35] text-white flex items-center justify-center shrink-0">
+                          <UserCheck size={20} />
                         </div>
-                        {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5 break-words">📍 Location: {evt.location}</p>}
-                        {evt.description && <p className="text-xs text-[#565C56] font-normal break-words">{evt.description}</p>}
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs font-bold text-[#171A17]">
+                              Verified Customer Account
+                            </p>
+                            <span className="text-[10px] font-bold text-[#2C6E35] bg-white px-2 py-0.5 rounded-full border border-[#2C6E35]/20">
+                              {user?.email || user?.name || 'Logged In'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#565C56]">
+                            Full tracking unlocked for this booking.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                        {result.id ? (
+                          <Link
+                            href={`/dashboard/shipments/${result.id}`}
+                            className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                          >
+                            Manage in Dashboard <ArrowRight size={14} />
+                          </Link>
+                        ) : (
+                          <Link
+                            href="/dashboard/shipments"
+                            className="bg-[#2C6E35] hover:bg-[#23582a] text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                          >
+                            View All Shipments <ArrowRight size={14} />
+                          </Link>
+                        )}
                       </div>
                     </div>
-                  ))}
+
+                    {/* Delivery Milestone Timeline */}
+                    <div className="card rounded-2xl p-6 sm:p-8 mb-8 shadow-sm">
+                      <div className="flex items-center justify-between mb-6">
+                        <p className="text-xs font-semibold text-[#171A17] uppercase tracking-wider">Delivery Milestone Timeline</p>
+                        <span className="text-[11px] font-bold text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-full flex items-center gap-1.5">
+                          <ShieldCheck size={13} /> Full Access Unlocked
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                        {STEPS.map((st, i) => {
+                          const isDone   = i < currentStep;
+                          const isCurrent= i === currentStep;
+                          return (
+                            <div
+                              key={st.label}
+                              className={`p-3 rounded-xl border text-center transition-all ${
+                                isCurrent
+                                  ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#2C6E35] font-semibold shadow-xs ring-1 ring-[#2C6E35]'
+                                  : isDone
+                                  ? 'border-[#CBD2CB] bg-emerald-50/40 text-[#171A17] font-semibold'
+                                  : 'border-gray-200 text-gray-400 font-normal opacity-60'
+                              }`}
+                            >
+                              <div className="flex justify-center mb-1.5">
+                                {isDone ? (
+                                  <CheckCircle2 size={16} className="text-[#2C6E35]" />
+                                ) : (
+                                  <div className={`w-4 h-4 rounded-full border-2 ${isCurrent ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-gray-300'}`} />
+                                )}
+                              </div>
+                              <p className="text-[11px] leading-tight font-medium">{st.label}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Additional verified specs */}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-gray-100 text-xs">
+                        <div>
+                          <p className="text-gray-400 font-medium mb-0.5">Billed Chargeable Weight</p>
+                          <p className="font-bold text-[#171A17]">{result.chargeable_weight ?? result.actual_weight ?? 1} kg</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400 font-medium mb-0.5">Actual Scale Weight</p>
+                          <p className="font-bold text-[#171A17]">{result.actual_weight ?? result.chargeable_weight ?? 1} kg</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400 font-medium mb-0.5">Destination City / State</p>
+                          <p className="font-bold text-[#171A17]">{result.destination_city || result.receiver_city || result.destination_country || 'Destination Hub'}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Detailed Tracking Events History Logs */}
+                    {((result.events && result.events.length > 0) || (result.tracking_events && result.tracking_events.length > 0)) && (
+                      <div className="bg-white rounded-3xl border border-[#CBD2CB] p-6 sm:p-8 shadow-sm">
+                        <h3 className="text-base font-bold text-[#171A17] mb-6 tracking-wide flex items-center gap-2">
+                          <Clock size={18} className="text-[#2C6E35]" /> Tracking Events History
+                        </h3>
+                        <div className="space-y-4">
+                          {(result.events || result.tracking_events || []).map((evt, idx, arr) => (
+                            <div key={evt.id ?? idx} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
+                              <div className="w-8 h-8 rounded-xl bg-[#EAF5EB] text-[#2C6E35] flex items-center justify-center shrink-0 font-bold text-xs">
+                                {arr.length - idx}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+                                  <p className="text-xs font-bold text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
+                                  {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
+                                </div>
+                                {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5 break-words">📍 Location: {evt.location}</p>}
+                                {evt.description && <p className="text-xs text-[#565C56] font-normal break-words">{evt.description}</p>}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              }
+
+              if (isDifferentAccount) {
+                return (
+                  /* Account Mismatch State */
+                  <div className="rounded-3xl border border-amber-300/80 bg-white p-6 sm:p-10 shadow-sm text-center relative overflow-hidden">
+                    <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto mb-4 shadow-sm">
+                      <ShieldAlert size={28} />
+                    </div>
+
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-300 px-3.5 py-1 rounded-full uppercase tracking-wider mb-3">
+                      <AlertCircle size={14} /> Order Not From This Account
+                    </div>
+
+                    <h3 className="text-xl sm:text-2xl font-bold text-[#171A17] mb-2 tracking-tight">
+                      This order does not belong to your account
+                    </h3>
+                    <p className="text-sm text-[#565C56] max-w-lg mx-auto mb-6 leading-relaxed">
+                      You are currently signed in as <span className="font-semibold text-[#171A17]">{user?.email || user?.name}</span>. Full milestone timestamps, transit airport hub logs, verified scale weights, and official documentation are only accessible to the account that placed this booking.
+                    </p>
+
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
+                      <Link
+                        href="/dashboard/shipments"
+                        className="w-full bg-[#2C6E35] hover:bg-[#23582a] text-white px-5 py-3 rounded-xl font-semibold text-xs transition-all shadow-xs flex items-center justify-center gap-2 active:scale-[0.98]"
+                      >
+                        Go to My Shipments <ArrowRight size={15} />
+                      </Link>
+                      <Link
+                        href={`/login?redirect=${redirectUrl}`}
+                        className="w-full bg-white hover:bg-gray-50 text-[#171A17] border border-gray-300 px-5 py-3 rounded-xl font-semibold text-xs transition-all flex items-center justify-center"
+                      >
+                        Sign in with Another Account
+                      </Link>
+                    </div>
+                  </div>
+                );
+              }
+
+              /* Unauthenticated Gated Lock State */
+              return (
+                <div className="relative rounded-3xl overflow-hidden border border-[#CBD2CB] bg-white p-6 sm:p-10 shadow-sm">
+                  {/* Blurred teaser background */}
+                  <div className="filter blur-sm select-none pointer-events-none opacity-35" aria-hidden="true">
+                    <p className="text-xs font-semibold text-[#171A17] uppercase tracking-wider mb-6">Delivery Milestone Timeline</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 mb-8">
+                      {STEPS.map((st) => (
+                        <div key={st.label} className="p-3 rounded-xl border border-gray-200 text-center bg-gray-50">
+                          <div className="w-4 h-4 rounded-full bg-emerald-300 mx-auto mb-1.5" />
+                          <p className="text-[11px] leading-tight font-medium text-gray-500">{st.label}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="flex items-start gap-4 p-4 rounded-2xl bg-[#F9FBF9] border border-gray-100">
+                          <div className="w-8 h-8 rounded-xl bg-emerald-100" />
+                          <div className="flex-1 space-y-2">
+                            <div className="h-3.5 bg-gray-300 rounded w-1/4" />
+                            <div className="h-3 bg-gray-200 rounded w-1/2" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Lock Overlay Modal Container */}
+                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-white/80 backdrop-blur-[2px]">
+                    <div className="w-14 h-14 rounded-2xl bg-[#EAF5EB] text-[#2C6E35] border border-emerald-200 flex items-center justify-center mb-4 shadow-sm">
+                      <Lock size={26} strokeWidth={2.2} />
+                    </div>
+                    
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#2C6E35] bg-[#EAF5EB] border border-emerald-300/40 px-3.5 py-1 rounded-full uppercase tracking-wider mb-3">
+                      <ShieldCheck size={14} /> Full Tracking Requires Sign In
+                    </div>
+
+                    <h3 className="text-xl sm:text-2xl font-bold text-[#171A17] mb-2 tracking-tight">
+                      Sign in to view complete tracking logs
+                    </h3>
+                    <p className="text-sm text-[#565C56] max-w-md mb-6 leading-relaxed">
+                      Detailed checkpoint timestamps, transit airport hub logs, verified weights, and delivery milestones are restricted to authenticated customer accounts.
+                    </p>
+
+                    <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-sm">
+                      <Link
+                        href={`/login?redirect=${redirectUrl}`}
+                        className="w-full bg-[#2C6E35] hover:bg-[#23582a] text-white px-6 py-3 rounded-xl font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+                      >
+                        Sign In to View Full Tracking <ArrowRight size={16} />
+                      </Link>
+                      <Link
+                        href={`/register?redirect=${redirectUrl}`}
+                        className="w-full bg-white hover:bg-gray-50 text-[#171A17] border border-gray-300 px-6 py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center"
+                      >
+                        Create Account
+                      </Link>
+                    </div>
+
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-[#565C56]">
+                      <span className="flex items-center gap-1.5 font-medium text-emerald-800">✓ Detailed Checkpoint Timestamps</span>
+                      <span className="flex items-center gap-1.5 font-medium text-emerald-800">✓ Real-time Hub Logs</span>
+                      <span className="flex items-center gap-1.5 font-medium text-emerald-800">✓ Digital Weight Receipts</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
           </div>
         </section>

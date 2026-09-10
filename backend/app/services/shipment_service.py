@@ -21,7 +21,7 @@ from app.schemas.tracking import (
 )
 from app.services import notification_service
 from app.services.pricing_service import calculate_pricing
-from typing import List, Optional
+from typing import List, Optional, Any
 
 
 def generate_booking_number() -> str:
@@ -448,12 +448,22 @@ def resolve_shipment(db: Session, query: str, tenant_id: Optional[int] = None) -
     return None
 
 
-def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None) -> PublicTrackingOut:
+def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None, current_user: Optional[Any] = None) -> PublicTrackingOut:
     """Public tracking view — deliberately excludes PII, pricing and payment ids."""
     shipment = resolve_shipment(db, query, tenant_id=tenant_id)
     if not shipment:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found"
+        )
+
+    # Determine ownership
+    is_owner = None
+    if current_user:
+        is_staff = getattr(current_user, "role", "") in ("admin", "superadmin", "operations", "field_executive", "hub_manager")
+        is_owner = bool(
+            is_staff
+            or (shipment.customer_id is not None and shipment.customer_id == getattr(current_user, "id", None))
+            or (shipment.sender_email and (shipment.sender_email.lower() == (getattr(current_user, "email", "") or "").lower()))
         )
 
     # Ensure AWB is allocated if shipment was created without one
@@ -469,6 +479,19 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
         shipment.tracking_events or [],
         key=lambda e: (e.timestamp or datetime.datetime.min, e.id),
     )
+    if not events:
+        events = [
+            TrackingEvent(
+                id=1,
+                shipment_id=shipment.id,
+                status=shipment.status or "booked",
+                title=(shipment.status or "booked").replace("_", " ").title(),
+                source="System",
+                location=shipment.sender_city or "Origin Hub",
+                description="Shipment registered and confirmed in network.",
+                timestamp=shipment.created_at or datetime.datetime.utcnow(),
+            )
+        ]
 
     # Six-point release gate (spec 7.1), booleans only.
     from app.services.release_service import evaluate_release_gate
@@ -498,6 +521,8 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
 
     return PublicTrackingOut(
         id=shipment.id,
+        customer_id=shipment.customer_id,
+        is_owner=is_owner,
         release_gate=gate_out,
         ndr=ndr_out,
         is_delivered=bool(pod),
@@ -696,20 +721,20 @@ VALID_TRANSITIONS = {
     "booked": {"pickup_assigned", "picked_up", "cancelled"},
     "pending": {"pickup_assigned", "picked_up", "cancelled", "booked", "confirmed"},
     "confirmed": {"pickup_assigned", "picked_up", "cancelled"},
-    "pickup_assigned": {"picked_up", "pickup_assigned", "weight_verified", "ndr", "on_hold", "cancelled"},
+    "pickup_assigned": {"picked_up", "pickup_assigned", "received_hub", "weight_verified", "ndr", "on_hold", "cancelled"},
     "picked_up": {"received_hub", "weight_verified", "on_hold", "ndr", "cancelled"},
     "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
-    "weight_verified": {"received_hub", "awb_generated", "vendor_allocated", "on_hold", "cancelled"},
-    "awb_generated": {"vendor_allocated", "dispatched", "on_hold", "cancelled"},
-    "vendor_allocated": {"dispatched", "in_transit", "on_hold", "cancelled"},
+    "weight_verified": {"awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "received_hub", "on_hold", "cancelled"},
+    "awb_generated": {"manifested", "vendor_allocated", "dispatched", "in_transit", "on_hold", "cancelled"},
+    "vendor_allocated": {"manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
     "manifested": {"dispatched", "in_transit", "on_hold", "cancelled"},
-    "dispatched": {"in_transit", "customs_cleared", "on_hold", "cancelled"},
-    "in_transit": {"customs_cleared", "out_for_delivery", "on_hold", "cancelled"},
-    "arrived_destination": {"customs_cleared", "out_for_delivery", "on_hold"},
+    "dispatched": {"in_transit", "arrived_destination", "customs_cleared", "on_hold", "cancelled"},
+    "in_transit": {"arrived_destination", "customs_cleared", "out_for_delivery", "on_hold", "cancelled"},
+    "arrived_destination": {"customs_cleared", "out_for_delivery", "on_hold", "cancelled"},
     "customs_cleared": {"out_for_delivery", "delivered", "ndr", "on_hold", "cancelled"},
     "out_for_delivery": {"delivered", "ndr", "return_to_origin", "on_hold"},
-    "ndr": {"pickup_assigned", "picked_up", "out_for_delivery", "return_to_origin", "on_hold", "cancelled"},
-    "on_hold": {"pickup_assigned", "picked_up", "received_hub", "in_transit", "out_for_delivery", "delivered", "cancelled"},
+    "ndr": {"out_for_delivery", "return_to_origin", "on_hold", "cancelled"},
+    "on_hold": {"pickup_assigned", "picked_up", "received_hub", "weight_verified", "awb_generated", "manifested", "dispatched", "in_transit", "arrived_destination", "customs_cleared", "out_for_delivery", "delivered", "cancelled"},
     "delivered": set(),
     "return_to_origin": set(),
     "cancelled": set(),

@@ -17,19 +17,38 @@ router = APIRouter(prefix="/cms", tags=["CMS"])
 @router.get("/pages/public", response_model=List[CmsPageOut])
 def get_public_pages(request: Request, db: Session = Depends(get_db)):
     """Fetch published pages for the current tenant based on domain."""
-    tenant_id = resolve_tenant_from_request(request, db)
+    tenant_id = resolve_tenant_from_request(request, db) or 1
     return db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id, CmsPage.is_published == True).all()
 
 
-DEFAULT_LEGAL_PAGES = {
+DEFAULT_CMS_PAGES = {
+    "home": ("UniEx Homepage", "Compare live shipping rates, book international couriers, and track parcels worldwide with UniEx Logistics."),
+    "about": ("About Us", "Learn about UniEx Logistics and our global courier delivery network."),
+    "contact": ("Contact Us", "Get in touch with UniEx Logistics customer support."),
+    "services": ("Our Services", "Explore international express, cargo, student express, and medicine courier services."),
     "privacy-policy": ("Privacy Policy", "This Privacy Policy describes how UniEx Logistics collects, uses, and protects your personal information."),
     "terms-of-service": ("Terms of Service", "By using UniEx Logistics international courier and logistics services, you agree to these Terms of Service."),
+}
+DEFAULT_LEGAL_PAGES = DEFAULT_CMS_PAGES
+
+DEFAULT_CMS_SECTIONS = {
+    "home": [
+        {
+            "section_type": "hero",
+            "sort_order": 0,
+            "content_json": {
+                "title": "Ship Internationally.\nDirect Verified Rates.",
+                "subtitle": "Compare live rates from DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy.",
+                "image_url": "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&q=85&auto=format&fit=crop"
+            }
+        }
+    ]
 }
 
 
 @router.get("/pages/public/{slug}", response_model=CmsPageOut)
 def get_public_page_by_slug(slug: str, request: Request, preview: bool = False, db: Session = Depends(get_db)):
-    """Fetch a specific page by slug for the current tenant (BE10). Auto-seeds privacy-policy and terms-of-service."""
+    """Fetch a specific page by slug for the current tenant (BE10). Auto-seeds default pages if not found."""
     tenant_id = resolve_tenant_from_request(request, db) or 1
     query = db.query(CmsPage).filter(CmsPage.tenant_id == tenant_id, CmsPage.slug == slug)
     
@@ -37,17 +56,31 @@ def get_public_page_by_slug(slug: str, request: Request, preview: bool = False, 
         query = query.filter(CmsPage.is_published == True)
         
     page = query.first()
-    if not page and slug in DEFAULT_LEGAL_PAGES:
-        title, summary = DEFAULT_LEGAL_PAGES[slug]
+    if not page and slug in DEFAULT_CMS_PAGES:
+        title, summary = DEFAULT_CMS_PAGES[slug]
         page = CmsPage(
             tenant_id=tenant_id,
             slug=slug,
             title=title,
+            meta_description=summary,
             is_published=True,
         )
         db.add(page)
         db.commit()
         db.refresh(page)
+
+        if slug in DEFAULT_CMS_SECTIONS:
+            for s_data in DEFAULT_CMS_SECTIONS[slug]:
+                sec = CmsSection(
+                    page_id=page.id,
+                    tenant_id=tenant_id,
+                    section_type=s_data["section_type"],
+                    sort_order=s_data["sort_order"],
+                    content_json=s_data["content_json"]
+                )
+                db.add(sec)
+            db.commit()
+            db.refresh(page)
 
     if not page:
         raise HTTPException(status_code=404, detail="Page not found")

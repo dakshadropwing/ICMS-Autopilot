@@ -482,18 +482,28 @@ def create_crm_quotation(tenant_id: int, q_in: QuotationCreate, user_id: int, db
     
     # Pick requested courier plan or default to first/standard
     plan_quote = None
-    if q_in.courier_name:
-        for plan in [pricing_res.basic, pricing_res.standard, pricing_res.premium]:
-            if plan and (q_in.courier_name.lower() in plan.carrier.lower() or q_in.courier_name.lower() in plan.name.lower()):
+    if q_in.courier_name and pricing_res.options:
+        for plan in pricing_res.options:
+            c_name = getattr(plan, 'courier_name', '') or getattr(plan, 'carrier', '')
+            s_name = getattr(plan, 'service_name', '') or getattr(plan, 'name', '')
+            if q_in.courier_name.lower() in c_name.lower() or q_in.courier_name.lower() in s_name.lower():
                 plan_quote = plan
                 break
-    if not plan_quote:
-        plan_quote = pricing_res.standard or pricing_res.basic or pricing_res.premium
+    if not plan_quote and pricing_res.options:
+        plan_quote = pricing_res.options[0]
 
     quote_num = f"QUO-{datetime.datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
     
+    plan_total = getattr(plan_quote, 'total', None) or getattr(plan_quote, 'total_price', 0.0) if plan_quote else 0.0
+    plan_courier = getattr(plan_quote, 'courier_name', None) or getattr(plan_quote, 'carrier', 'Standard Courier') if plan_quote else (q_in.courier_name or "Standard Courier")
+    plan_service = getattr(plan_quote, 'service_name', None) or getattr(plan_quote, 'name', 'Express') if plan_quote else "Express"
+    plan_est_days = getattr(plan_quote, 'estimated_days', '3-5 Business Days') if plan_quote else "3-5 Business Days"
+    plan_base_rate = getattr(plan_quote, 'base_rate', None) or getattr(plan_quote, 'base_price', 0.0) if plan_quote else 0.0
+    plan_fuel = getattr(plan_quote, 'fuel_surcharge', 0.0) if plan_quote else 0.0
+    plan_gst = getattr(plan_quote, 'gst', 0.0) if plan_quote else 0.0
+
     discount = q_in.discount_amount or 0.0
-    final_tot = max(0.0, plan_quote.total_price - discount)
+    final_tot = max(0.0, plan_total - discount)
 
     quote = CRMQuotation(
         tenant_id=tenant_id,
@@ -508,12 +518,12 @@ def create_crm_quotation(tenant_id: int, q_in: QuotationCreate, user_id: int, db
         height=q_in.height or 10.0,
         chargeable_weight=pricing_res.chargeable_weight,
         category=q_in.category,
-        courier_name=plan_quote.carrier,
-        service_name=plan_quote.name,
-        estimated_days=plan_quote.estimated_days,
-        base_rate=plan_quote.base_price,
-        fuel_surcharge=plan_quote.fuel_surcharge,
-        gst_amount=plan_quote.gst,
+        courier_name=plan_courier,
+        service_name=plan_service,
+        estimated_days=plan_est_days,
+        base_rate=plan_base_rate,
+        fuel_surcharge=plan_fuel,
+        gst_amount=plan_gst,
         insurance_amount=0.0,
         discount_amount=discount,
         final_total=final_tot,
@@ -586,13 +596,23 @@ def create_customer_quote_request(tenant_id: int, req_in: QuotationRequestCreate
     pricing_res = calculate_pricing(p_req, db)
 
     plan_quote = None
-    if req_in.courier_name:
-        for plan in [pricing_res.basic, pricing_res.standard, pricing_res.premium]:
-            if plan and (req_in.courier_name.lower() in plan.carrier.lower() or req_in.courier_name.lower() in plan.name.lower()):
+    if req_in.courier_name and pricing_res.options:
+        for plan in pricing_res.options:
+            c_name = getattr(plan, 'courier_name', '') or getattr(plan, 'carrier', '')
+            s_name = getattr(plan, 'service_name', '') or getattr(plan, 'name', '')
+            if req_in.courier_name.lower() in c_name.lower() or req_in.courier_name.lower() in s_name.lower():
                 plan_quote = plan
                 break
-    if not plan_quote:
-        plan_quote = pricing_res.standard or pricing_res.basic or pricing_res.premium
+    if not plan_quote and pricing_res.options:
+        plan_quote = pricing_res.options[0]
+
+    plan_total = getattr(plan_quote, 'total', None) or getattr(plan_quote, 'total_price', 0.0) if plan_quote else 0.0
+    plan_courier = getattr(plan_quote, 'courier_name', None) or getattr(plan_quote, 'carrier', 'Standard Courier') if plan_quote else (req_in.courier_name or "Standard Courier")
+    plan_service = getattr(plan_quote, 'service_name', None) or getattr(plan_quote, 'name', 'Express') if plan_quote else "Express"
+    plan_est_days = getattr(plan_quote, 'estimated_days', '3-5 Business Days') if plan_quote else "3-5 Business Days"
+    plan_base_rate = getattr(plan_quote, 'base_rate', None) or getattr(plan_quote, 'base_price', 0.0) if plan_quote else 0.0
+    plan_fuel = getattr(plan_quote, 'fuel_surcharge', 0.0) if plan_quote else 0.0
+    plan_gst = getattr(plan_quote, 'gst', 0.0) if plan_quote else 0.0
 
     quote_num = f"QUO-{datetime.datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
     quote = CRMQuotation(
@@ -608,15 +628,15 @@ def create_customer_quote_request(tenant_id: int, req_in: QuotationRequestCreate
         height=req_in.height or 10.0,
         chargeable_weight=pricing_res.chargeable_weight,
         category=req_in.category or "Document & Parcels",
-        courier_name=plan_quote.carrier if plan_quote else "Standard Courier",
-        service_name=plan_quote.name if plan_quote else "Express",
-        estimated_days=plan_quote.estimated_days if plan_quote else "3-5 Business Days",
-        base_rate=plan_quote.base_price if plan_quote else 0.0,
-        fuel_surcharge=plan_quote.fuel_surcharge if plan_quote else 0.0,
-        gst_amount=plan_quote.gst if plan_quote else 0.0,
+        courier_name=plan_courier,
+        service_name=plan_service,
+        estimated_days=plan_est_days,
+        base_rate=plan_base_rate,
+        fuel_surcharge=plan_fuel,
+        gst_amount=plan_gst,
         insurance_amount=0.0,
         discount_amount=0.0,
-        final_total=plan_quote.total_price if plan_quote else 0.0,
+        final_total=plan_total,
         currency="INR",
         status="requested",
         valid_until=datetime.datetime.utcnow() + datetime.timedelta(days=7),
@@ -805,11 +825,10 @@ def accept_quotation_and_book(tenant_id: int, quote_id: int, book_in: QuotationA
         payment_mode=book_in.payment_mode or "online",
     )
 
-    shipment = create_shipment(shipment_payload, customer_id=cust_id, db=db)
-    shipment.tenant_id = tenant_id
+    shipment_out = create_shipment(db=db, req=shipment_payload, customer_id=cust_id, tenant_id=tenant_id)
 
     quote.status = "accepted"
-    quote.converted_shipment_id = shipment.id
+    quote.converted_shipment_id = shipment_out.id
     db.commit()
 
     # Log Activity
@@ -819,11 +838,11 @@ def accept_quotation_and_book(tenant_id: int, quote_id: int, book_in: QuotationA
         customer_id=cust_id,
         user_id=user_id,
         activity_type="Quote Accepted",
-        notes=f"Quote #{quote.quote_number} accepted! Created Booking #{shipment.booking_number}.",
+        notes=f"Quote #{quote.quote_number} accepted! Created Booking #{shipment_out.booking_number}.",
     )
     db.add(activity)
     db.commit()
-    return shipment
+    return shipment_out
 
 
 # --- Customer 360 ---
