@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Layers, Plus, Edit2, Check, X, Loader2 } from 'lucide-react';
+import { Layers, Plus, Edit2, Check, X, Loader2, Trash2 } from 'lucide-react';
 import { superadminApi, SaaSPlan } from '@/lib/api';
-import { PageHeader, EmptyState, SkeletonCard } from '@/components/ui';
+import { PageHeader, EmptyState, SkeletonCard, ConfirmModal } from '@/components/ui';
 
 function parsePlanFeatures(features?: string | null): string[] | null {
   if (!features) return null;
@@ -47,6 +47,30 @@ export default function PlansPage() {
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [planToDelete, setPlanToDelete] = useState<SaaSPlan | null>(null);
+  const [deletingPlan, setDeletingPlan] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 6000);
+  };
+
+  const handleDeletePlan = async (plan: SaaSPlan) => {
+    setDeletingPlan(true);
+    setDeleteError(null);
+    try {
+      await superadminApi.deletePlan(plan.id);
+      setPlans(prev => prev.filter(p => p.id !== plan.id));
+      setPlanToDelete(null);
+      showNotice(`Plan "${plan.name}" deleted successfully.`);
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete plan');
+    } finally {
+      setDeletingPlan(false);
+    }
+  };
 
   const handleEditPlan = (p: SaaSPlan) => {
     setEditingPlan(p);
@@ -163,6 +187,13 @@ export default function PlansPage() {
         }
       />
 
+      {notice && (
+        <div className="flex items-center gap-2 px-4 py-3 rounded-lg border text-sm font-medium"
+          style={{ background: 'var(--success-bg)', borderColor: 'var(--success-border)', color: 'var(--success-text)' }}>
+          {notice}
+        </div>
+      )}
+
       {loading ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
           {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
@@ -187,7 +218,17 @@ export default function PlansPage() {
                 <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Layers size={18} style={{ color: 'var(--text-3)' }} />
                 </div>
-                <button onClick={() => handleEditPlan(p)} className="btn btn-ghost btn-sm p-1.5" title="Edit plan"><Edit2 size={13} /></button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <button onClick={() => handleEditPlan(p)} className="btn btn-ghost btn-sm p-1.5" title="Edit plan"><Edit2 size={13} /></button>
+                  <button
+                    onClick={() => { setPlanToDelete(p); setDeleteError(null); }}
+                    className="btn btn-ghost btn-sm p-1.5"
+                    style={{ color: 'var(--error-text)' }}
+                    title="Delete plan"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               </div>
               <div>
                 <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{p.name}</h3>
@@ -208,9 +249,19 @@ export default function PlansPage() {
                   </div>
                 ))}
               </div>
-              <button onClick={() => handleEditPlan(p)} className="btn btn-secondary w-full justify-center" style={{ marginTop: 'auto' }}>
-                Edit Plan
-              </button>
+              <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+                <button onClick={() => handleEditPlan(p)} className="btn btn-secondary flex-1 justify-center">
+                  Edit Plan
+                </button>
+                <button
+                  onClick={() => { setPlanToDelete(p); setDeleteError(null); }}
+                  className="btn btn-ghost p-2"
+                  style={{ color: 'var(--error-text)', border: '1px solid var(--border)' }}
+                  title="Delete Plan"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
             </div>
             );
           })}
@@ -340,17 +391,52 @@ export default function PlansPage() {
                   <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 6 }}>{featuresError}</div>
                 )}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-                <button type="button" onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFeaturesError(null); setFieldErrors({}); setFormError(null); }} className="btn btn-secondary">Cancel</button>
-                <button type="submit" disabled={submitting} className="btn btn-primary">
-                  {submitting && <Loader2 size={13} className="animate-spin" />}
-                  {submitting ? 'Saving…' : 'Save Plan'}
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                {editingPlan ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const p = editingPlan;
+                      setEditingPlan(null);
+                      setPlanToDelete(p);
+                      setDeleteError(null);
+                    }}
+                    className="btn btn-ghost btn-sm"
+                    style={{ color: 'var(--error-text)', display: 'flex', alignItems: 'center', gap: 6, border: '1px solid var(--error-border, #fca5a5)' }}
+                  >
+                    <Trash2 size={13} /> Delete Plan
+                  </button>
+                ) : <div />}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" onClick={() => { setEditingPlan(null); setShowCreateModal(false); setFeaturesError(null); setFieldErrors({}); setFormError(null); }} className="btn btn-secondary">Cancel</button>
+                  <button type="submit" disabled={submitting} className="btn btn-primary">
+                    {submitting && <Loader2 size={13} className="animate-spin" />}
+                    {submitting ? 'Saving…' : 'Save Plan'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* Delete Plan Confirm Modal */}
+      <ConfirmModal
+        open={!!planToDelete}
+        title="Delete Plan"
+        description={planToDelete ? `Are you sure you want to delete the plan "${planToDelete.name}" (${planToDelete.code})? This action cannot be undone.` : ''}
+        confirmLabel="Delete Plan"
+        confirmVariant="danger"
+        loading={deletingPlan}
+        onConfirm={() => planToDelete && handleDeletePlan(planToDelete)}
+        onCancel={() => { setPlanToDelete(null); setDeleteError(null); }}
+      >
+        {deleteError && (
+          <div style={{ marginTop: 12, fontSize: 12, color: 'var(--error-text)', background: 'var(--error-bg)', border: '1px solid var(--error-border)', borderRadius: 6, padding: '8px 12px' }}>
+            {deleteError}
+          </div>
+        )}
+      </ConfirmModal>
     </div>
   );
 }

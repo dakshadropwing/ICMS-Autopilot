@@ -1163,6 +1163,8 @@ export default function TenantControlCenterPage() {
   const [changingStatus, setChangingStatus] = useState(false);
   const [impersonateConfirm, setImpersonateConfirm] = useState(false);
   const [impersonating, setImpersonating] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deletingTenant, setDeletingTenant] = useState(false);
 
   const loadTenant = useCallback(() => {
     if (!tenantId) return;
@@ -1190,11 +1192,26 @@ export default function TenantControlCenterPage() {
     try {
       const res = await superadminApi.impersonateTenant(tenantId);
       localStorage.setItem('icms_impersonating_tenant', tenant?.company_name || String(tenantId));
-      window.location.href = `${process.env.NEXT_PUBLIC_ADMIN_URL || '/admin'}?imp=${res.exchange_code}`;
+      const adminBase = process.env.NEXT_PUBLIC_ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_APP_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3001` : 'http://localhost:3001');
+      window.location.href = `${adminBase}?imp=${res.exchange_code}`;
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Impersonation failed');
       setImpersonateConfirm(false);
       setImpersonating(false);
+    }
+  };
+
+  const handleDeleteTenant = async () => {
+    if (!tenant) return;
+    setDeletingTenant(true);
+    setError('');
+    try {
+      await superadminApi.deleteTenant(tenantId);
+      router.push('/tenants');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to delete tenant');
+      setDeleteConfirm(false);
+      setDeletingTenant(false);
     }
   };
 
@@ -1271,6 +1288,17 @@ export default function TenantControlCenterPage() {
         onCancel={() => setStatusConfirm(null)}
       />
 
+      <ConfirmModal
+        open={deleteConfirm}
+        title={`Delete Tenant "${tenant.company_name}"?`}
+        description={`This will permanently delete ${tenant.company_name} (/${tenant.slug}), including all associated configurations, domains, and user accounts. This action cannot be undone.`}
+        confirmLabel="Delete Tenant"
+        confirmVariant="danger"
+        loading={deletingTenant}
+        onConfirm={handleDeleteTenant}
+        onCancel={() => setDeleteConfirm(false)}
+      />
+
       {/* Back nav */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <Link href="/tenants" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-3)', textDecoration: 'none' }}>
@@ -1330,6 +1358,13 @@ export default function TenantControlCenterPage() {
             <button onClick={() => setImpersonateConfirm(true)} className="btn btn-primary">
               <KeyRound size={13} />Impersonate
             </button>
+            <button
+              onClick={() => setDeleteConfirm(true)}
+              className="btn btn-secondary"
+              style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)' }}
+            >
+              <Trash2 size={13} />Delete Tenant
+            </button>
           </div>
         </div>
       </div>
@@ -1340,9 +1375,13 @@ export default function TenantControlCenterPage() {
           <button key={t.id} onClick={() => handleTabChange(t.id)} style={{
             padding: '8px 14px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
             color: tab === t.id ? 'var(--text-1)' : 'var(--text-3)',
-            borderBottom: tab === t.id ? '2px solid var(--text-1)' : '2px solid transparent',
-            background: 'none', border: 'none', borderBottomWidth: 2,
-            borderBottomStyle: 'solid', borderBottomColor: tab === t.id ? 'var(--text-1)' : 'transparent',
+            background: 'none',
+            borderTop: 'none',
+            borderLeft: 'none',
+            borderRight: 'none',
+            borderBottomWidth: 2,
+            borderBottomStyle: 'solid',
+            borderBottomColor: tab === t.id ? 'var(--text-1)' : 'transparent',
             cursor: 'pointer', transition: 'color 0.15s',
           }}>
             {t.label}

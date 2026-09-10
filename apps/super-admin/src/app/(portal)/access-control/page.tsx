@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { superadminApi, OperatorOut } from '@/lib/api';
-import { Lock, RefreshCw, Plus, UserCheck, UserX, X, Loader2 } from 'lucide-react';
+import { Lock, RefreshCw, Plus, UserCheck, UserX, X, Loader2, Trash2 } from 'lucide-react';
 import { PageHeader, ErrorState, EmptyState, ConfirmModal } from '@/components/ui';
 
 export default function AccessControlPage() {
@@ -17,6 +17,8 @@ export default function AccessControlPage() {
   const [inviteResult, setInviteResult] = useState<{ temp_password?: string; email: string } | null>(null);
   const [toggleTarget, setToggleTarget] = useState<OperatorOut | null>(null);
   const [toggling, setToggling] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<OperatorOut | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [inviteFormError, setInviteFormError] = useState('');
 
   const load = useCallback(async () => {
@@ -61,6 +63,21 @@ export default function AccessControlPage() {
     } finally {
       setToggling(false);
       setToggleTarget(null);
+    }
+  };
+
+  const handleDeleteOperator = async (op: OperatorOut) => {
+    setDeleting(true);
+    setError('');
+    try {
+      await superadminApi.deleteOperator(op.id);
+      setOperators(prev => prev.filter(o => o.id !== op.id));
+      showNotice(`Operator ${op.email} deleted successfully.`);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to delete operator');
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -134,6 +151,18 @@ export default function AccessControlPage() {
         onCancel={() => setToggleTarget(null)}
       />
 
+      {/* Delete Operator Confirm */}
+      <ConfirmModal
+        open={!!deleteTarget}
+        title="Delete Operator"
+        description={deleteTarget ? `Are you sure you want to permanently delete operator ${deleteTarget.email}? They will immediately lose all access to the super admin portal.` : ''}
+        confirmLabel="Delete Operator"
+        confirmVariant="danger"
+        loading={deleting}
+        onConfirm={() => deleteTarget && handleDeleteOperator(deleteTarget)}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
       <PageHeader
         title="Access Control"
         subtitle={`Super admin operators — ${activeCount} active of ${operators.length} total`}
@@ -196,13 +225,23 @@ export default function AccessControlPage() {
                 <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{op.email}</div>
                 <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 1 }}>Added {new Date(op.created_at).toLocaleDateString()}</div>
               </div>
-              <button
-                onClick={() => setToggleTarget(op)}
-                className={op.is_active ? 'btn btn-danger btn-sm' : 'btn btn-sm'}
-                style={!op.is_active ? { background: 'var(--success-bg)', color: 'var(--success-text)', border: '1px solid var(--success-border)', display: 'flex', alignItems: 'center', gap: 5 } : { display: 'flex', alignItems: 'center', gap: 5 }}
-              >
-                {op.is_active ? <><UserX size={12} />Deactivate</> : <><UserCheck size={12} />Activate</>}
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  onClick={() => setToggleTarget(op)}
+                  className={op.is_active ? 'btn btn-danger btn-sm' : 'btn btn-sm'}
+                  style={!op.is_active ? { background: 'var(--success-bg)', color: 'var(--success-text)', border: '1px solid var(--success-border)', display: 'flex', alignItems: 'center', gap: 5 } : { display: 'flex', alignItems: 'center', gap: 5 }}
+                >
+                  {op.is_active ? <><UserX size={12} />Deactivate</> : <><UserCheck size={12} />Activate</>}
+                </button>
+                <button
+                  onClick={() => setDeleteTarget(op)}
+                  className="btn btn-ghost btn-sm p-1.5"
+                  style={{ color: 'var(--error-text)', border: '1px solid var(--border)' }}
+                  title="Delete Operator"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
             </div>
           ))}
         </div>

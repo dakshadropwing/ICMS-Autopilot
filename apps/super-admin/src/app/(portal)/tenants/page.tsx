@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  Building2, Plus, Search, KeyRound, X, Loader2
+  Building2, Plus, Search, KeyRound, X, Loader2, Trash2, CheckCircle2
 } from 'lucide-react';
 import { superadminApi, TenantInfo, SaaSPlan } from '@/lib/api';
 import { ErrorState, EmptyState, SkeletonTable, PageHeader, ConfirmModal } from '@/components/ui';
@@ -41,6 +41,10 @@ export default function TenantsPage() {
   const [impersonateTarget, setImpersonateTarget] = useState<TenantInfo | null>(null);
   const [impersonating, setImpersonating] = useState(false);
   const [impersonateError, setImpersonateError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<TenantInfo | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [successNotice, setSuccessNotice] = useState('');
 
   const [form, setForm] = useState({
     company_name: '',
@@ -262,12 +266,29 @@ export default function TenantsPage() {
     setImpersonating(true);
     try {
       const res = await superadminApi.impersonateTenant(tenant.id);
-      // Redirect to admin app using the env-configured URL (falls back to same-origin /admin)
-      const adminBase = process.env.NEXT_PUBLIC_ADMIN_APP_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3001` : 'http://localhost:3001');
+      const adminBase = process.env.NEXT_PUBLIC_ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_APP_URL || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3001` : 'http://localhost:3001');
       window.location.href = `${adminBase}?imp=${res.exchange_code}`;
     } catch (err: unknown) {
       setImpersonateError(err instanceof Error ? err.message : 'Impersonation failed');
       setImpersonating(false);
+    }
+  };
+
+  const handleDeleteTenant = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await superadminApi.deleteTenant(deleteTarget.id);
+      const name = deleteTarget.company_name;
+      setDeleteTarget(null);
+      setSuccessNotice(`Tenant "${name}" was permanently deleted.`);
+      setTimeout(() => setSuccessNotice(''), 5000);
+      loadData();
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete tenant');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -296,6 +317,17 @@ export default function TenantsPage() {
         loading={impersonating}
         onConfirm={() => impersonateTarget && handleImpersonate(impersonateTarget)}
         onCancel={() => { setImpersonateTarget(null); setImpersonateError(''); }}
+      />
+
+      <ConfirmModal
+        open={!!deleteTarget}
+        title={`Delete Tenant "${deleteTarget?.company_name}"?`}
+        description={deleteTarget ? `This will permanently delete ${deleteTarget.company_name} (/${deleteTarget.slug}), including all associated configurations, domains, and user accounts. This action cannot be undone.` : ''}
+        confirmLabel="Delete Tenant"
+        confirmVariant="danger"
+        loading={deleting}
+        onConfirm={handleDeleteTenant}
+        onCancel={() => { setDeleteTarget(null); setDeleteError(''); }}
       />
 
       <PageHeader
@@ -338,6 +370,20 @@ export default function TenantsPage() {
         </div>
       </div>
 
+      {successNotice && (
+        <div className="panel p-4" style={{ background: 'var(--success-bg)', borderColor: 'var(--success-border)', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <CheckCircle2 size={15} style={{ color: 'var(--success-text)', flexShrink: 0 }} />
+          <span style={{ fontSize: 12, color: 'var(--success-text)', fontWeight: 600, flex: 1 }}>{successNotice}</span>
+          <button onClick={() => setSuccessNotice('')} className="btn btn-ghost btn-sm p-1"><X size={12} /></button>
+        </div>
+      )}
+      {deleteError && (
+        <div className="panel p-4" style={{ background: 'var(--error-bg)', borderColor: 'var(--error-border)', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <X size={15} style={{ color: 'var(--error-text)', flexShrink: 0 }} />
+          <span style={{ fontSize: 12, color: 'var(--error-text)', flex: 1 }}>{deleteError}</span>
+          <button onClick={() => setDeleteError('')} className="btn btn-ghost btn-sm p-1"><X size={12} /></button>
+        </div>
+      )}
       {loadError && !loading && <ErrorState compact message={loadError} onRetry={loadData} />}
       {impersonateError && !impersonateTarget && (
         <div style={{ fontSize: 13, color: 'var(--error-text)' }}>{impersonateError}</div>
@@ -410,6 +456,14 @@ export default function TenantsPage() {
                         <Link href={`/tenants/${t.id}`} className="btn btn-secondary btn-sm">
                           Manage
                         </Link>
+                        <button
+                          onClick={() => { setDeleteError(''); setDeleteTarget(t); }}
+                          className="btn btn-secondary btn-sm"
+                          title="Delete Tenant"
+                          style={{ padding: '4px 8px', color: 'var(--error-text)', borderColor: 'var(--error-border)' }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
                       </div>
                     </td>
                   </tr>

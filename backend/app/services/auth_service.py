@@ -171,7 +171,7 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
 
     logger.info("REGISTER user_id=%d email=%s tenant_id=%s", user.id, user.email, resolved_tenant_id)
 
-    token = create_access_token({"sub": str(user.id), "role": user.role})
+    token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
     return TokenResponse(
         access_token=token,
         refresh_token=refresh_service.issue(db, user),
@@ -298,7 +298,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             mfa_token=mfa_token,
         )
 
-    token = create_access_token({"sub": str(user.id), "role": user.role})
+    token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
     return TokenResponse(
         access_token=token,
         refresh_token=refresh_service.issue(db, user),

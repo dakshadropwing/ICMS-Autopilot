@@ -120,6 +120,13 @@ def update_operator(operator_id: int, payload: Dict[str, Any]) -> dict:
     return _request("PATCH", f"/internal/operators/{operator_id}", "updating operator", json=payload)
 
 
+def delete_operator(operator_id: int, actor_user_id: Optional[int] = None) -> dict:
+    path = f"/internal/operators/{operator_id}"
+    if actor_user_id is not None:
+        path += f"?actor_user_id={actor_user_id}"
+    return _request("DELETE", path, "deleting operator")
+
+
 # ─── KYC ─────────────────────────────────────────────────────────────────────
 
 def list_tenant_kyc(tenant_id: int) -> List[dict]:
@@ -196,3 +203,9 @@ def sync_tenant_status(payload: Dict[str, Any]) -> Optional[dict]:
     swallow errors so the caller can decide whether to log/ignore.
     """
     return _request("POST", "/internal/tenant-sync", "syncing tenant status", json=payload)
+
+
+def delete_tenant(tenant_id: int) -> Optional[dict]:
+    """Ask the monolith to delete this tenant and its associated users/data."""
+    return _request("DELETE", f"/internal/tenants/{tenant_id}", f"deleting tenant {tenant_id}")
+

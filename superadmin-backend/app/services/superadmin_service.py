@@ -713,6 +713,36 @@ def update_plan(plan_id: int, plan_in: PlanUpdate, admin_claims: dict, db: Sessi
     return plan
 
 
+def delete_plan(plan_id: int, admin_claims: dict, db: Session) -> dict:
+    plan = db.query(Plan).filter(Plan.id == plan_id).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+
+    tenants_count = db.query(Tenant).filter(Tenant.plan_id == plan_id).count()
+    if tenants_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete plan '{plan.name}': {tenants_count} tenant(s) are currently assigned to it. Please reassign them before deleting."
+        )
+
+    subs_count = db.query(TenantSubscription).filter(TenantSubscription.plan_id == plan_id).count()
+    if subs_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete plan '{plan.name}': {subs_count} subscription record(s) reference it. Please reassign or update subscriptions first."
+        )
+
+    plan_name = plan.name
+    db.delete(plan)
+    _log_audit(
+        db, action="PLAN_DELETED", actor=admin_claims,
+        entity_type="plan", entity_id=plan_id,
+        prev_val=plan_name,
+    )
+    db.commit()
+    return {"success": True, "message": f"Plan '{plan_name}' deleted successfully", "id": plan_id}
+
+
 # --- Feature Flags ---
 def list_tenant_features(tenant_id: int, db: Session) -> List[TenantFeature]:
     return db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant_id).all()
@@ -1294,6 +1324,19 @@ def update_operator(operator_id: int, op_in, admin_claims: dict, db: Session) ->
     return result
 
 
+def delete_operator(operator_id: int, admin_claims: dict, db: Session) -> dict:
+    actor_id, _, _ = _actor_fields(admin_claims)
+    if operator_id == actor_id:
+        raise HTTPException(status_code=422, detail="Cannot delete your own operator account")
+
+    result = monolith_client.delete_operator(operator_id, actor_user_id=actor_id)
+    _log_audit(db, action="operator_deleted", actor=admin_claims,
+               entity_type="user", entity_id=operator_id,
+               new_val=json.dumps({"operator_id": operator_id, "deleted": True}))
+    db.commit()
+    return result
+
+
 # ─── Billing ─────────────────────────────────────────────────────────────────
 
 def get_billing_summary(db: Session) -> dict:
@@ -1432,6 +1475,7 @@ def impersonate_tenant_admin(tenant_id: int, superadmin_claims: dict, db: Sessio
         raise HTTPException(status_code=404, detail="Tenant not found")
 
     _, actor_email, _ = _actor_fields(superadmin_claims)
+    actor_email = actor_email or "superadmin@uniex.in"
     monolith_resp = monolith_client.impersonate({
         "tenant_id": tenant.id,
         "tenant_name": tenant.company_name,
@@ -1457,6 +1501,58 @@ def impersonate_tenant_admin(tenant_id: int, superadmin_claims: dict, db: Sessio
         expires_in=monolith_resp.get("expires_in", 300),
         audit_ref=audit_ref,
     )
+
+
+def delete_tenant(tenant_id: int, superadmin_claims: dict, db: Session) -> dict:
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    tenant_name = tenant.company_name
+    tenant_slug = tenant.slug
+    _, actor_email, _ = _actor_fields(superadmin_claims)
+    actor_email = actor_email or "superadmin@uniex.in"
+
+    # 1. Ask monolith to delete its mirror of the tenant and all tenant users
+    try:
+        monolith_client.delete_tenant(tenant_id)
+    except Exception as exc:
+        logger.warning("Monolith tenant deletion for tenant_id=%s failed: %s", tenant_id, exc)
+
+    # 2. Clean up provisioning records referencing this tenant
+    try:
+        from app.models.provisioning import TenantProvisioningEvent
+        db.query(TenantProvisioningEvent).filter(TenantProvisioningEvent.tenant_id == tenant_id).delete(synchronize_session=False)
+    except Exception:
+        pass
+
+    # 3. Clean up / unlink live support conversations
+    try:
+        from app.models.live_support import PlatformSupportConversation
+        db.query(PlatformSupportConversation).filter(PlatformSupportConversation.tenant_id == tenant_id).update(
+            {PlatformSupportConversation.tenant_id: None}, synchronize_session=False
+        )
+    except Exception:
+        pass
+
+    # 4. Unlink audit logs so historical log records are kept but don't violate foreign key
+    db.query(AuditLog).filter(AuditLog.tenant_id == tenant_id).update(
+        {AuditLog.tenant_id: None}, synchronize_session=False
+    )
+
+    # 5. Delete tenant itself (cascades to features, subscriptions, domains, branding, integration_overrides)
+    db.delete(tenant)
+
+    # 6. Log audit entry for deletion
+    _log_audit(
+        db, action="SUPERADMIN_TENANT_DELETED", actor=superadmin_claims, tenant_id=None,
+        entity_type="tenant", entity_id=str(tenant_id),
+        reason=f"Superadmin {actor_email} deleted tenant #{tenant_id} ({tenant_name} / {tenant_slug})"
+    )
+    db.commit()
+
+    return {"ok": True, "message": f"Tenant '{tenant_name}' deleted successfully."}
+
 
 
 # ─── Tenant Integration Overrides ────────────────────────────────────────────

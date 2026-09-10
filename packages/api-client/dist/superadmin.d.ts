@@ -18,6 +18,10 @@ export declare const superadminApi: {
     updateTenantStatus: (id: number, status: string) => Promise<{
         success: boolean;
     }>;
+    deleteTenant: (id: number) => Promise<{
+        ok: boolean;
+        message?: string;
+    }>;
     listFeatures: (tenantId: number) => Promise<{
         id: number;
         feature_key: string;
@@ -48,6 +52,11 @@ export declare const superadminApi: {
     listPlans: () => Promise<SaaSPlan[]>;
     createPlan: (data: Partial<SaaSPlan>) => Promise<SaaSPlan>;
     updatePlan: (id: number, data: Partial<SaaSPlan>) => Promise<SaaSPlan>;
+    deletePlan: (id: number) => Promise<{
+        success: boolean;
+        message: string;
+        id: number;
+    }>;
     listIntegrations: () => Promise<GlobalIntegrationItem[]>;
     updateIntegration: (providerCode: string, data: any) => Promise<GlobalIntegrationItem>;
     testIntegration: (providerCode: string, data: any) => Promise<{
@@ -207,6 +216,10 @@ export declare const superadminApi: {
         success: boolean;
         operator_id: number;
         is_active: boolean;
+    }>;
+    deleteOperator: (operatorId: number) => Promise<{
+        success: boolean;
+        operator_id: number;
     }>;
     getBillingSummary: () => Promise<BillingSummaryOut>;
     listTenantIntegrations: (tenantId: number) => Promise<TenantIntegrationOverride[]>;

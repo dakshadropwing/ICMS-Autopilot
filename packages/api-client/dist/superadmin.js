@@ -53,6 +53,9 @@ export const superadminApi = {
         method: 'POST',
         body: JSON.stringify({ status }),
     }),
+    deleteTenant: (id) => request(`/api/superadmin/tenants/${id}`, {
+        method: 'DELETE',
+    }),
     listFeatures: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/features`),
     updateFeature: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/features`, {
         method: 'POST',
@@ -71,6 +74,7 @@ export const superadminApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    deletePlan: (id) => request(`/api/superadmin/plans/${id}`, { method: 'DELETE' }),
     listIntegrations: () => request('/api/superadmin/integrations'),
     updateIntegration: (providerCode, data) => request(`/api/superadmin/integrations/${providerCode}`, {
         method: 'PATCH',
@@ -161,6 +165,7 @@ export const superadminApi = {
     listOperators: () => request('/api/superadmin/operators'),
     inviteOperator: (data) => request('/api/superadmin/operators/invite', { method: 'POST', body: JSON.stringify(data) }),
     updateOperator: (operatorId, data) => request(`/api/superadmin/operators/${operatorId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deleteOperator: (operatorId) => request(`/api/superadmin/operators/${operatorId}`, { method: 'DELETE' }),
     // ── Billing ───────────────────────────────────────────────────────────────
     getBillingSummary: () => request('/api/superadmin/billing/summary'),
     // ── Tenant Integration Overrides ──────────────────────────────────────────

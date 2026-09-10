@@ -199,7 +199,7 @@ def phone_otp_send(request: Request, req: PhoneOTPSendRequest, db: Session = Dep
 def phone_otp_verify(request: Request, req: PhoneOTPLoginRequest, db: Session = Depends(get_db)):
     """Verify SMS OTP and return JWT access token for customer session."""
     user = verify_phone_otp_and_get_user(req.phone, req.otp, db)
-    access_token = create_access_token({"sub": str(user.id), "role": user.role})
+    access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
     refresh_token = refresh_service.issue(
         db, user,
         user_agent=request.headers.get("user-agent"),
@@ -240,7 +240,7 @@ def refresh_token(
         ip_address=getattr(request.client, "host", None),
     )
     return RefreshResponse(
-        access_token=create_access_token({"sub": str(user.id), "role": user.role}),
+        access_token=create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id}),
         refresh_token=new_refresh,
     )
 
@@ -623,7 +623,7 @@ def mfa_complete_login(
     db.add(_session)
     db.commit()
 
-    access_token = create_access_token({"sub": str(user.id), "role": user.role})
+    access_token = create_access_token({"sub": str(user.id), "role": user.role, "email": user.email, "tenant_id": user.tenant_id})
     refresh_token = refresh_service.issue(
         db, user,
         user_agent=request.headers.get("user-agent"),

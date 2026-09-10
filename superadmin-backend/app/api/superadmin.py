@@ -129,6 +129,18 @@ def update_tenant_status(
     return {"success": True, "tenant_id": t.id, "status": t.status}
 
 
+@router.delete("/tenants/{tenant_id}")
+@limiter.limit(settings.MUTATION_RATE_LIMIT)
+def delete_tenant(
+    request: Request,
+    tenant_id: int,
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.delete_tenant(tenant_id=tenant_id, superadmin_claims=claims, db=db)
+
+
+
 # --- Features ---
 @router.get("/tenants/{tenant_id}/features")
 def list_features(
@@ -190,6 +202,15 @@ def update_plan(
     db: Session = Depends(get_db),
 ):
     return superadmin_service.update_plan(plan_id=plan_id, plan_in=plan_in, admin_claims=claims, db=db)
+
+
+@router.delete("/plans/{plan_id}")
+def delete_plan(
+    plan_id: int,
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.delete_plan(plan_id=plan_id, admin_claims=claims, db=db)
 
 
 # --- Integrations (Dynamic Credentials & Tester) ---
@@ -546,6 +567,17 @@ def update_operator(
 ):
     return superadmin_service.update_operator(
         operator_id=operator_id, op_in=op_in, admin_claims=claims, db=db
+    )
+
+
+@router.delete("/operators/{operator_id}")
+def delete_operator(
+    operator_id: int,
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.delete_operator(
+        operator_id=operator_id, admin_claims=claims, db=db
     )
 
 

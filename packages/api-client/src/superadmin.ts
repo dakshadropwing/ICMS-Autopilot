@@ -94,6 +94,11 @@ export const superadminApi = {
       body: JSON.stringify({ status }),
     }),
 
+  deleteTenant: (id: number) =>
+    request<{ ok: boolean; message?: string }>(`/api/superadmin/tenants/${id}`, {
+      method: 'DELETE',
+    }),
+
   listFeatures: (tenantId: number) =>
     request<{
       id: number;
@@ -140,6 +145,12 @@ export const superadminApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+
+  deletePlan: (id: number) =>
+    request<{ success: boolean; message: string; id: number }>(
+      `/api/superadmin/plans/${id}`,
+      { method: 'DELETE' }
+    ),
 
   listIntegrations: () =>
     request<GlobalIntegrationItem[]>('/api/superadmin/integrations'),
@@ -384,6 +395,12 @@ export const superadminApi = {
     request<{ success: boolean; operator_id: number; is_active: boolean }>(
       `/api/superadmin/operators/${operatorId}`,
       { method: 'PATCH', body: JSON.stringify(data) }
+    ),
+
+  deleteOperator: (operatorId: number) =>
+    request<{ success: boolean; operator_id: number }>(
+      `/api/superadmin/operators/${operatorId}`,
+      { method: 'DELETE' }
     ),
 
   // ── Billing ───────────────────────────────────────────────────────────────
