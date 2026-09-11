@@ -198,6 +198,30 @@ def pay_with_wallet(
     if shipment.wallet_amount_used >= (shipment.total_price or 0.0):
         shipment.payment_status = "paid"
         shipment.payment_mode = "wallet"
+        if shipment.status in ("payment_pending", "pending"):
+            shipment.status = "booked"
+            from app.models.shipment import TrackingEvent
+            event = TrackingEvent(
+                shipment_id=shipment.id,
+                status="booked",
+                title="Booking Confirmed (Paid via UniEx Wallet)",
+                source="Customer App",
+                location="India",
+                description="Shipment booked and paid with UniEx Wallet. Awaiting pickup scheduled.",
+                timestamp=datetime.datetime.utcnow(),
+            )
+            db.add(event)
+            try:
+                from app.services.notification_service import notification_service
+                notification_service.send_booking_confirmation(
+                    phone=shipment.sender_phone,
+                    booking_number=shipment.booking_number,
+                    courier_name=shipment.courier_name or "TBD",
+                    total_price=shipment.total_price or 0.0,
+                    receiver_country=shipment.receiver_country,
+                )
+            except Exception:
+                pass
 
     db.commit()
     db.refresh(shipment)

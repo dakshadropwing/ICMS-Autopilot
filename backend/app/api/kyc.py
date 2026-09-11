@@ -98,16 +98,25 @@ def upload_kyc(
                 doc_type, ", ".join(sorted(ALLOWED_KYC_TYPES))),
         )
 
-    # Mark prior documents of the same type as superseded (BE6)
+    # Check existing documents of the same type: verified and pending docs cannot be re-uploaded
     existing_docs = db.query(KYCDocument).filter(
         KYCDocument.user_id == current_user.id,
         KYCDocument.doc_type == kind,
         KYCDocument.is_superseded.is_(False)
     ).all()
     for prev in existing_docs:
-        prev.is_superseded = True
+        if prev.status == "approved":
+            raise HTTPException(
+                status_code=400,
+                detail=f"This {kind.replace('_', ' ').title()} document is already verified and approved. It cannot be uploaded again."
+            )
         if prev.status == "pending":
-            prev.status = "superseded"
+            raise HTTPException(
+                status_code=400,
+                detail=f"A {kind.replace('_', ' ').title()} document is currently pending review by compliance. You cannot upload again while review is pending."
+            )
+        if prev.status == "rejected":
+            prev.is_superseded = True
 
     stored = get_storage().save(file, "kyc/{0}".format(current_user.id))
 

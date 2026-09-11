@@ -14,8 +14,13 @@ class SupportTicket(Base):
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     ticket_number = Column(String, unique=True, index=True, nullable=False)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     shipment_id = Column(Integer, ForeignKey("shipments.id"), nullable=True)
+
+    guest_name = Column(String, nullable=True)
+    guest_email = Column(String, nullable=True)
+    guest_phone = Column(String, nullable=True)
+    source = Column(String, nullable=True, default="contact_form")
 
     subject = Column(String, nullable=False)
     message = Column(Text, nullable=False)

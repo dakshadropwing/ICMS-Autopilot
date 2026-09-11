@@ -182,6 +182,19 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
             if shipment:
                 shipment.payment_status = "paid"
                 shipment.payment_id = payment_id
+                if shipment.status in ("payment_pending", "pending"):
+                    shipment.status = "booked"
+                    from app.models.shipment import TrackingEvent
+                    event = TrackingEvent(
+                        shipment_id=shipment.id,
+                        status="booked",
+                        title="Booking Confirmed",
+                        source="Payment Gateway",
+                        location="India",
+                        description="Payment captured via Razorpay. Shipment booked and awaiting pickup.",
+                        timestamp=datetime.datetime.utcnow(),
+                    )
+                    db.add(event)
                 db.commit()
                 logger.info(
                     "Webhook: marked shipment %s (order %s) as paid via payment %s",

@@ -648,6 +648,20 @@ def list_all_addresses(
     )
 
 
+@router.get("/users/{user_id}/addresses", response_model=List[AddressOut])
+def list_user_addresses(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Return all saved sender and receiver addresses for a specific customer."""
+    user = db.query(User).filter(User.id == user_id, User.tenant_id == tenant_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return db.query(Address).filter(Address.user_id == user_id).order_by(Address.id.desc()).all()
+
+
 # ---------------------------------------------------------------------------
 # Reports
 # ---------------------------------------------------------------------------

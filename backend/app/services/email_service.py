@@ -32,8 +32,8 @@ def _run_in_background(fn, *args, **kwargs):
 
 # ── Low-level SMTP send ──────────────────────────────────────────────────────
 
-def _send(to: str, subject: str, html: str, text: str) -> None:
-    """Raises on failure — callers must catch."""
+def _send_sync(to: str, subject: str, html: str, text: str) -> None:
+    """Low-level synchronous SMTP sender."""
     if not getattr(settings, "EMAIL_ENABLED", False):
         logger.info(f"[EMAIL DISABLED] Would send email to {to}: {subject}")
         return
@@ -46,7 +46,7 @@ def _send(to: str, subject: str, html: str, text: str) -> None:
     msg.attach(MIMEText(html, "html"))
 
     try:
-        with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=4) as smtp:
+        with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=10) as smtp:
             smtp.ehlo()
             smtp.starttls()
             smtp.ehlo()
@@ -55,6 +55,11 @@ def _send(to: str, subject: str, html: str, text: str) -> None:
             logger.info(f"Email sent successfully to {to}: {subject}")
     except Exception as e:
         logger.warning(f"Failed to send email to {to}: {e}")
+
+
+def _send(to: str, subject: str, html: str, text: str) -> None:
+    """Dispatches SMTP send asynchronously in background threadpool."""
+    _run_in_background(_send_sync, to, subject, html, text)
 
 
 # ── Shared design system ─────────────────────────────────────────────────────
@@ -374,7 +379,7 @@ def send_support_ticket_created(
     <p style="font-size:13px;color:#475569;">
       Our team will respond within 24 hours for standard tickets, 4 hours for high/critical.
     </p>
-    <a class="cta" href="{PORTAL_URL}/dashboard/support">View Ticket</a>
+    <a class="cta" href="{PORTAL_URL}/dashboard/support?ticket={ticket_number}">View Ticket</a>
   </div>
   {_FOOTER}
 </div></body></html>"""
@@ -383,7 +388,7 @@ def send_support_ticket_created(
         f"Support Ticket — {ticket_number}\n\n"
         f"Hi {customer_name},\n"
         f"Ticket: {ticket_number} | Subject: {subject_line} | Priority: {priority}\n\n"
-        f"View at: {PORTAL_URL}/dashboard/support\n"
+        f"View at: {PORTAL_URL}/dashboard/support?ticket={ticket_number}\n"
     )
     try:
         _send(to_email, subject, html, text)
@@ -416,7 +421,7 @@ def send_support_reply_notification(
     <div style="background:#f8fafc;border-left:3px solid #1d4ed8;padding:12px 16px;border-radius:2px;font-size:13px;color:#374151;line-height:1.6;">
       {preview}
     </div>
-    <a class="cta" href="{PORTAL_URL}/dashboard/support">View Full Reply</a>
+    <a class="cta" href="{PORTAL_URL}/dashboard/support?ticket={ticket_number}">View Full Reply</a>
   </div>
   {_FOOTER}
 </div></body></html>"""
@@ -425,9 +430,86 @@ def send_support_reply_notification(
         f"New reply on ticket {ticket_number}\n\n"
         f"Hi {customer_name},\n"
         f"{preview}\n\n"
-        f"View at: {PORTAL_URL}/dashboard/support\n"
+        f"View at: {PORTAL_URL}/dashboard/support?ticket={ticket_number}\n"
     )
     try:
         _send(to_email, subject, html, text)
     except Exception:
         traceback.print_exc()
+
+
+# ── 8. Admin alert for new contact inquiry / support ticket ─────────────────
+
+def send_admin_contact_notification(
+    ticket_number: str,
+    submitter_name: str,
+    submitter_email: str,
+    submitter_phone: str | None,
+    subject_line: str,
+    message_content: str,
+    source: str = "contact_form",
+) -> None:
+    """Send an immediate email notification to uniex@gmail.com when a message or ticket is submitted."""
+    if not settings.EMAIL_ENABLED:
+        logger.info(f"[EMAIL DISABLED] Would send admin contact notification for ticket {ticket_number}")
+        return
+
+    admin_to = getattr(settings, "ADMIN_NOTIFICATION_EMAIL", "uniex@gmail.com")
+    source_label = "Contact Us Page" if "contact" in (source or "").lower() else "Help Centre Desk" if "help" in (source or "").lower() else "Support Helpdesk"
+    phone_display = submitter_phone or "Not provided"
+
+    email_subject = f"🔔 [UniEx Inquiry] {subject_line} — {ticket_number}"
+
+    html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>
+<div class="wrap">
+  <div class="top-bar" style="background:#15803d;height:5px;"></div>
+  <div class="header" style="background:#f8fafc;">
+    <div class="logo" style="color:#15803d;font-weight:800;">UniEx <span>Admin Desk Alert</span></div>
+    <div style="font-size:12px;color:#64748b;margin-top:4px;">New message submitted via <strong>{source_label}</strong></div>
+  </div>
+  <div class="body">
+    <p class="greeting" style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:12px;">
+      You have received a new inquiry from the website.
+    </p>
+    <table class="info-table">
+      <tr><td class="lbl">Ticket #</td><td class="val" style="color:#15803d;font-family:monospace;font-size:13px;">{ticket_number}</td></tr>
+      <tr><td class="lbl">Source Page</td><td class="val"><span class="badge green">{source_label}</span></td></tr>
+      <tr><td class="lbl">Customer Name</td><td class="val">{submitter_name}</td></tr>
+      <tr><td class="lbl">Email Address</td><td class="val"><a href="mailto:{submitter_email}" style="color:#1d4ed8;text-decoration:none;font-weight:600;">{submitter_email}</a></td></tr>
+      <tr><td class="lbl">Phone Number</td><td class="val">{phone_display}</td></tr>
+      <tr><td class="lbl">Subject / AWB</td><td class="val">{subject_line}</td></tr>
+    </table>
+
+    <div style="margin:20px 0;padding:16px;background:#f8fafc;border-left:4px solid #15803d;border-radius:4px;">
+      <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">Message:</div>
+      <p style="font-size:13px;color:#1e293b;line-height:1.6;white-space:pre-wrap;">{message_content}</p>
+    </div>
+
+    <a class="cta" style="background:#15803d;" href="http://localhost:3001/support">Open in Admin Support Desk</a>
+    <p class="note" style="margin-top:16px;">
+      You can also reply directly to the customer at <a href="mailto:{submitter_email}">{submitter_email}</a>{f' or call/WhatsApp at {submitter_phone}' if submitter_phone else ''}.
+    </p>
+  </div>
+  {_FOOTER}
+</div></body></html>"""
+
+    text = (
+        f"NEW INQUIRY RECEIVED — {ticket_number}\n"
+        f"Source: {source_label}\n"
+        f"Customer: {submitter_name}\n"
+        f"Email: {submitter_email}\n"
+        f"Phone: {phone_display}\n"
+        f"Subject: {subject_line}\n\n"
+        f"Message:\n{message_content}\n\n"
+        f"Manage at: http://localhost:3001/support\n"
+    )
+
+    try:
+        # Send to configured admin recipient
+        _send(admin_to, email_subject, html, text)
+        # Ensure uniex@gmail.com explicitly gets it as requested
+        if admin_to.lower() != "uniex@gmail.com":
+            _send("uniex@gmail.com", email_subject, html, text)
+    except Exception:
+        traceback.print_exc()
+

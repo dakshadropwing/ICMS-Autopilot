@@ -8,8 +8,10 @@ import {
   ChevronDown, Loader2, Check, ArrowRight, Zap, Shield, Clock, 
   Package, MapPin, CheckCircle2, Star, Calculator, AlertCircle, RefreshCw,
   ChevronLeft, ChevronRight, Plane, Truck, Globe, FileText,
-  GraduationCap, Smartphone, ShieldCheck, Search
+  GraduationCap, Smartphone, ShieldCheck, Search, AlertTriangle, Info,
+  Scale, FileCheck, Sparkles
 } from 'lucide-react';
+import CountryFlag from '@/components/CountryFlag';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import {
@@ -154,13 +156,181 @@ const CAROUSEL_SLIDES = [
 ];
 
 const COUNTRY_HUBS = [
-  { country: 'United States', flag: '🇺🇸', transit: '2–4 Days', starting: '₹1,672', allowed: 'Sweets, Clothes, Docs, Medicines', carrier: 'FedEx / DHL / UPS' },
-  { country: 'United Kingdom', flag: '🇬🇧', transit: '2–4 Days', starting: '₹1,750', allowed: 'Spices, Transcripts, Gifts, Apparel', carrier: 'DHL / Atlantic' },
-  { country: 'United Arab Emirates', flag: '🇦🇪', transit: '1–2 Days', starting: '₹1,450', allowed: 'Homemade Foods, Jewelry, Documents', carrier: 'Aramex / DHL' },
-  { country: 'Canada', flag: '🇨🇦', transit: '3–5 Days', starting: '₹1,950', allowed: 'Student Baggage, Sweets, Personal Items', carrier: 'FedEx / UPS' },
-  { country: 'Australia', flag: '🇦🇺', transit: '3–5 Days', starting: '₹1,850', allowed: 'Textbooks, Dry Foods, Clothes', carrier: 'Atlantic / DHL' },
-  { country: 'Germany', flag: '🇩🇪', transit: '2–4 Days', starting: '₹1,800', allowed: 'Industrial Samples, Electronics, Docs', carrier: 'DHL / FedEx' },
-  { country: 'Singapore', flag: '🇸🇬', transit: '1–3 Days', starting: '₹1,550', allowed: 'Perishables, Business Contracts, Gifts', carrier: 'Aramex / DHL' },
+  {
+    country: 'United States',
+    code: 'US',
+    flag: '🇺🇸',
+    transit: '2–4 Days',
+    starting: '₹1,672',
+    carrier: 'FedEx / DHL / UPS',
+    deMinimis: 'Duty-Free under $800',
+    allowed: 'Commercially Packed Sweets & Spices, University Transcripts, Garments & Sarees, Hardware & Electronics, Prescription Medicines (Rx)',
+    permittedCategories: [
+      { title: 'Dry Foods & Sweets', items: 'Commercially packed, shelf-stable sweets (Kaju Katli, Laddus, Halwa), vacuum-packed namkeen, roasted snacks, sealed spices & tea with English ingredient labels.' },
+      { title: 'Academic & Documents', items: 'University transcripts (WES / admissions), student credentials, legal affidavits, business agreements, visa documents.' },
+      { title: 'Apparel & Handlooms', items: 'Stitched garments, cotton textiles, bridal wear, silk sarees, artificial jewelry, brass & wooden handicrafts.' },
+      { title: 'Industrial & Tech', items: 'Machinery prototypes, PCB assemblies, electronic components (without loose lithium cells), commercial trade samples.' },
+      { title: 'Prescription Medicines', items: 'Personal medications (up to 90-day supply) with valid Indian doctor Rx, chemist tax invoice & FDA personal use declaration.' },
+    ],
+    prohibitedNotice: 'STRICTLY PROHIBITED: Fresh fruits/vegetables, raw seeds/soil, meat/poultry products, dairy/unpasteurized items, beef/pork extracts, loose lithium power banks, counterfeit goods.',
+    customsDutyTax: 'Under Section 321, shipments valued up to $800 USD enter 100% duty-free and tax-free for personal/retail consignments. Commercial imports > $2,500 USD require formal entry with US Consignee EIN/SSN.',
+    customsRegulations: [
+      'Mandatory US FDA Prior Notice (PN) filed automatically by UniEx for all food & edible items',
+      'Commercial Invoice with 6-digit Harmonized Tariff System (HTS) codes and exact declared value',
+      'Automated CSB-V E-Commerce Export Filing included for complete Indian Customs & RBI compliance'
+    ],
+    documentation: 'Complimentary Commercial Invoice, US FDA Prior Notice Filing & CSB-V Export Declaration included.'
+  },
+  {
+    country: 'United Kingdom',
+    code: 'GB',
+    flag: '🇬🇧',
+    transit: '2–4 Days',
+    starting: '₹1,750',
+    carrier: 'DHL Express / FedEx / Atlantic',
+    deMinimis: 'Duty-Free Gift under £39',
+    allowed: 'Factory-Sealed Spices & Tea, Marksheets & Affidavits, Ethnic Wear & Leather, B2B Samples, Prescribed Healthcare',
+    permittedCategories: [
+      { title: 'Packaged Foods & Tea', items: 'Branded dry spices (turmeric, cardamom), sealed Darjeeling/Assam tea, factory-packed sweets, vacuum-sealed namkeen.' },
+      { title: 'Student & Legal Documents', items: 'Academic marksheets, university enrollment dossiers, notarized power of attorney, legal affidavits, corporate contracts.' },
+      { title: 'Apparel & Heritage', items: 'Cotton garments, designer ethnic wear, leather goods, brassware, home furnishings, artisan gifting items.' },
+      { title: 'Commercial & Engineering', items: 'Textile swatches, auto parts samples, electronic modules, laboratory testing items, IT equipment.' },
+      { title: 'Medicinal Courier', items: 'Personal healthcare medicines (up to 3 months) with doctor prescription and matching chemist tax invoice.' },
+    ],
+    prohibitedNotice: 'STRICTLY PROHIBITED: Animal origin products (meat, poultry, milk/dairy like homemade paneer or fresh mawa), raw seeds, unsealed perishable food, offensive weapons, loose lithium batteries.',
+    customsDutyTax: 'Gifts between private individuals up to £39 GBP are duty & VAT free. Commercial goods are subject to standard 20% UK VAT. Customs duty applies on consignments exceeding £135 GBP.',
+    customsRegulations: [
+      'EORI number required for UK registered business consignees receiving commercial shipments',
+      'HMRC requires clear itemized descriptions (generic terms like "gift" or "sample" not permitted)',
+      'Automated CSB-V electronic filing provided for streamlined Indian Customs clearance'
+    ],
+    documentation: 'HMRC-compliant Commercial Invoice & Automated CSB-V Export Filing included.'
+  },
+  {
+    country: 'United Arab Emirates',
+    code: 'AE',
+    flag: '🇦🇪',
+    transit: '1–2 Days',
+    starting: '₹1,450',
+    carrier: 'Aramex / DHL Express',
+    deMinimis: 'Duty-Free under AED 300',
+    allowed: 'Homemade Sweets & Snacks, Gold & Silver Jewelry, Designer Fashion, Legal Tenders & Docs, Electronics',
+    permittedCategories: [
+      { title: 'Homemade & Processed Foods', items: 'Traditional homemade sweets (dry halwa, laddus), roasted dry fruits, vacuum-sealed leakproof pickles, bakery items, packaged spices.' },
+      { title: 'Fashion & Precious Jewelry', items: 'Designer sarees, abayas, kurtis, certified gold/silver jewelry with purchase invoice & purity certificate, luxury watches.' },
+      { title: 'Corporate & Legal Documents', items: 'Commercial agreements, trade licenses, banking tenders, attestation packets, business contracts.' },
+      { title: 'Consumer Tech & Electronics', items: 'Smartphones, laptops, IoT gadgets, electronic spare parts, industrial exhibition samples.' },
+      { title: 'Personal Healthcare', items: 'Non-narcotic prescription medicines with MOHAP-compliant doctor prescription and original pharmacy billing.' },
+    ],
+    prohibitedNotice: 'STRICT PROHIBITION (ZERO TOLERANCE): Poppy seeds (Khus Khus / Khas Khas — severe criminal penalties in UAE), pork products, alcohol, e-cigarettes/vapes, offensive religious materials, counterfeit items.',
+    customsDutyTax: '5% Customs Duty + 5% UAE VAT applies to shipments with declared CIF value exceeding AED 300 (approx $81 USD). Rapid 24–48h express clearance at Dubai (DXB) / Sharjah hubs.',
+    customsRegulations: [
+      'Receiver UAE Emirates ID or Passport copy + active UAE mobile number mandatory for customs gate clearance',
+      'Full itemized commercial invoice with HS codes matching declared contents',
+      'Automated CSB-V export filing included for zero-friction Indian customs dispatch'
+    ],
+    documentation: 'Dubai Customs Pre-Clearance Manifest, Commercial Invoice & CSB-V Filing included.'
+  },
+  {
+    country: 'Canada',
+    code: 'CA',
+    flag: '🇨🇦',
+    transit: '3–5 Days',
+    starting: '₹1,950',
+    carrier: 'FedEx / UPS Express',
+    deMinimis: 'Duty-Free under CAD $20',
+    allowed: 'Student Baggage & Books, Sealed Confectionery, Winter Clothing, Indian Handicrafts, Prescription Meds (Rx)',
+    permittedCategories: [
+      { title: 'Student Relocation & Books', items: 'University baggage, textbooks, student certificates, personal study notes, laptops, excess luggage.' },
+      { title: 'Packaged Confectionery & Spices', items: 'Commercially manufactured and sealed dry sweets, Haldirams snacks, roasted chivda, branded spices with English/French ingredient labels.' },
+      { title: 'Handicrafts & Home Furnishing', items: 'Brass artifacts, wooden crafts, cotton curtains, bed linen, ethnic garments, artificial jewelry.' },
+      { title: 'Commercial & Industrial', items: 'Automotive components, mechanical hardware, electronic prototypes, e-commerce retail merchandise.' },
+      { title: 'Prescription Drugs (Health Canada)', items: 'Personal medications up to 90 days under Health Canada Personal Use Importation rules with physician prescription.' },
+    ],
+    prohibitedNotice: 'STRICTLY PROHIBITED: Fresh fruits/vegetables, unprocessed dairy/raw meats, organic seeds/soil, unapproved herbal drugs, weapons, replica firearms, radar detection devices.',
+    customsDutyTax: 'Commercial imports over CAD $20 are subject to CBSA assessment (5% GST plus provincial HST/PST up to 15% in Ontario/BC). Genuine personal gifts under CAD $60 enter duty/tax-free.',
+    customsRegulations: [
+      'Clear CBSA declaration with detailed item breakdown and precise 6-digit HS codes',
+      'Receiver Canadian postal code (e.g. M5V 2T6) and local telephone number required for delivery duty collection',
+      'Automated CSB-V filing included for streamlined e-commerce and personal export'
+    ],
+    documentation: 'CBSA Commercial Invoice, BSF Declaration & CSB-V Export Manifest included.'
+  },
+  {
+    country: 'Australia',
+    code: 'AU',
+    flag: '🇦🇺',
+    transit: '3–5 Days',
+    starting: '₹1,850',
+    carrier: 'Atlantic / DHL Express',
+    deMinimis: 'Duty-Free under AUD $1,000',
+    allowed: 'Manufactured Garments & Leather, Degrees & Transcripts, Factory-Sealed Dry Foods, Electronics, TGA-Compliant Meds',
+    permittedCategories: [
+      { title: 'Apparel & Leather Goods', items: 'Ready-made cotton garments, leather shoes/bags, designer wear, stainless steel kitchenware, homewares.' },
+      { title: 'Academic & Corporate Docs', items: 'University degrees, academic transcripts, notarized paperwork, contracts, immigration dossiers.' },
+      { title: 'Commercial Food (Strict DAFF Rules)', items: 'Factory-manufactured, commercially sealed dry food packets with full ingredient listing and manufacturer expiration dates.' },
+      { title: 'Tech & Industrial Samples', items: 'Electronic modules, circuit boards, machine spare parts, optical devices, commercial trade samples.' },
+      { title: 'Therapeutic Goods (TGA)', items: 'Personal medications (max 3 months supply) compliant with TGA import criteria with recognized doctor prescription.' },
+    ],
+    prohibitedNotice: 'STRICT BIOSECURITY (DAFF QUARANTINE WARNING): Strictly NO homemade food, no homemade pickles, no honey/bee products, no dairy/egg products, no meat/poultry, no fresh fruits/seeds, no raw wood/bark.',
+    customsDutyTax: 'Non-commercial consignments valued up to AUD $1,000 enter 100% duty-free and GST-free. Consignments above AUD $1,000 require formal import declaration with 10% GST + customs duties.',
+    customsRegulations: [
+      'Mandatory line-by-line food/organic declaration on packing list to satisfy biosecurity scrutiny',
+      'Recipient Australian 4-digit postcode and local mobile number required for clearance notification',
+      'Automated CSB-V electronic filing provided for prompt Indian customs release'
+    ],
+    documentation: 'DAFF Biosecurity Declaration, Itemized Commercial Invoice & CSB-V Filing included.'
+  },
+  {
+    country: 'Germany',
+    code: 'DE',
+    flag: '🇩🇪',
+    transit: '2–4 Days',
+    starting: '₹1,800',
+    carrier: 'DHL Express / FedEx',
+    deMinimis: 'Duty-Free Gift under €45',
+    allowed: 'Engineering Prototypes & Sensors, Organic Cotton Textiles, Business Contracts, Packaged Tea & Spices, Exhibition Samples',
+    permittedCategories: [
+      { title: 'Engineering & Technology', items: 'Precision CNC parts, industrial sensor modules, automotive prototypes, IT hardware, optical equipment, trade fair samples.' },
+      { title: 'Textiles & Certified Apparel', items: 'Organic cotton clothing, silk fabrics, certified leather accessories, designer apparel, home decor.' },
+      { title: 'Corporate & Legal Documents', items: 'Commercial agreements, patent filings, university application dossiers, certified translations.' },
+      { title: 'Packaged Consumables', items: 'Factory-sealed premium tea, processed spices, packaged dry confectionery complying with EU food safety standards.' },
+      { title: 'Commercial Samples', items: 'B2B trade samples, product prototypes, fabric swatches with commercial invoice declarations.' },
+    ],
+    prohibitedNotice: 'STRICTLY PROHIBITED: Animal meat or dairy products (EU Reg 2019/2122 biosecurity ban), hazardous chemicals, counterfeit items, unapproved electronics lacking CE safety standards.',
+    customsDutyTax: 'Standard 19% German Import VAT applies to all commercial imports from €0.01 under EU IOSS rules. Customs duty applies to consignments above €150 EUR. Private gifts under €45 EUR enter duty/VAT-free.',
+    customsRegulations: [
+      'EU Import Control System 2 (ICS2) safety pre-filing requires exact 6-digit HS Codes and precise descriptions',
+      'EORI number required for German commercial business consignees',
+      'Automated CSB-V export filing included for complete customs compliance'
+    ],
+    documentation: 'EU ICS2 Pre-Filing, German Customs Commercial Invoice & CSB-V Manifest included.'
+  },
+  {
+    country: 'Singapore',
+    code: 'SG',
+    flag: '🇸🇬',
+    transit: '1–3 Days',
+    starting: '₹1,550',
+    carrier: 'Aramex / DHL Express',
+    deMinimis: '0% Duty (9% GST)',
+    allowed: 'Corporate Agreements, Microchips & Gadgets, Designer Fashion & Sarees, Packaged Confectionery, HSA-Approved Meds',
+    permittedCategories: [
+      { title: 'Corporate & Financial Docs', items: 'Banking instruments, legal contracts, business tenders, corporate agreements, academic credentials.' },
+      { title: 'Semiconductor & Tech Hardware', items: 'Microchips, printed circuit boards, testing instruments, consumer gadgets, telecom samples.' },
+      { title: 'Fashion & Luxury Lifestyle', items: 'Silk sarees, designer wear, certified jewelry, leather accessories, home decor, lifestyle products.' },
+      { title: 'Packaged Food & Confectionery', items: 'Commercially packaged sweets, roasted namkeen, spices, and tea meeting Singapore Food Agency (SFA) limits.' },
+      { title: 'Personal Medicines (HSA)', items: 'Personal medication (up to 3 months) approved under Health Sciences Authority guidelines with prescription.' },
+    ],
+    prohibitedNotice: 'STRICTLY PROHIBITED: Chewing gum (strictly banned except medicinal oral gum), e-cigarettes/vaporizers/e-liquids, chewing tobacco/shisha, pirated media, weapons/firearms.',
+    customsDutyTax: 'Singapore 9% GST applies to all imported goods under the Low Value Goods (LVG) regime. 0% customs duty on standard commercial/consumer goods (duties only apply to alcohol & tobacco).',
+    customsRegulations: [
+      'Paperless digital customs clearance via Changi Air Cargo Hub (express 24h delivery)',
+      'Receiver Singapore 6-digit postal code and NRIC/FIN or passport required for customs release',
+      'Automated CSB-V export filing provided for 100% compliant export from India'
+    ],
+    documentation: 'Singapore Customs Declaration, Commercial Invoice & CSB-V Filing included.'
+  },
 ];
 
 const REVIEWS = [
@@ -454,7 +624,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </div>
 
       {/* ── REDESIGNED HERO SECTION WITH REAL-WORLD IMAGE & FUNCTIONAL CALCULATOR ── */}
-      <section className="relative min-h-[640px] bg-[#0A1D0D] text-white flex items-center justify-center overflow-hidden py-16 sm:py-20">
+      <section id="rate-calculator" className="relative min-h-[640px] bg-[#0A1D0D] text-white flex items-center justify-center overflow-hidden py-16 sm:py-20 scroll-mt-20">
         
         {/* Background Real-World Unsplash Logistics Imagery */}
         <div className="absolute inset-0 z-0">
@@ -728,7 +898,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              <div id="rate-calculator" className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
+              <div className="glass-strong rounded-2xl p-6 sm:p-8 text-ink relative">
                 
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-6 pb-3 border-b border-hairline">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -1275,88 +1445,166 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               Popular Shipping Routes &amp; Customs Rules
             </h2>
             <p className="text-ink-soft text-sm">
-              Click any destination to view transit times, permitted items, and starting tariffs.
+              Explore country-specific permitted items, strict prohibitions, de minimis duty exemptions, and official customs requirements.
             </p>
           </motion.div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
             {/* Country Selector Tabs */}
-            <div className="lg:col-span-4 space-y-2">
+            <div className="lg:col-span-4 space-y-2.5">
               {COUNTRY_HUBS.map((hub, idx) => (
                 <button
                   key={hub.country}
                   onClick={() => setActiveHubIndex(idx)}
-                  className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between ${
+                  className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between ${
                     activeHubIndex === idx
-                      ? 'border-brand bg-brand-light text-brand font-bold shadow-xs'
-                      : 'border-hairline bg-white text-ink hover:border-brand'
+                      ? 'border-brand bg-brand-light text-brand font-bold shadow-sm'
+                      : 'border-hairline bg-white text-ink hover:border-brand/60'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-2xl">{hub.flag}</span>
+                    <CountryFlag code={hub.code} country={hub.country} size="md" className="shadow-xs" />
                     <div>
-                      <p className="text-sm font-bold">{hub.country}</p>
+                      <p className="text-sm font-bold text-ink">{hub.country}</p>
                       <p className="text-[11px] font-medium text-ink-soft">Transit: {hub.transit}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold">From {hub.starting}</span>
+                  <div className="text-right">
+                    <span className="text-xs font-bold text-brand">From {hub.starting}</span>
+                    <span className="block text-[10px] text-ink-soft font-normal">{hub.code}</span>
+                  </div>
                 </button>
               ))}
             </div>
 
             {/* Active Hub Card Details */}
-            <div className="lg:col-span-8 bg-[var(--bg-alt)] border border-hairline rounded-3xl p-6 sm:p-8">
+            <div className="lg:col-span-8 bg-[var(--bg-alt)] border border-hairline rounded-3xl p-6 sm:p-8 shadow-xs">
               {(() => {
                 const hub = COUNTRY_HUBS[activeHubIndex];
                 return (
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-6 pb-4 border-b border-hairline">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="text-4xl shrink-0">{hub.flag}</span>
+                  <div className="space-y-6">
+                    {/* Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-hairline">
+                      <div className="flex min-w-0 items-center gap-3.5 flex-1">
+                        <CountryFlag code={hub.code} country={hub.country} size="xl" className="shadow-sm rounded-xl shrink-0" />
                         <div className="min-w-0">
-                          <h3 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">{hub.country} Express Route</h3>
-                          <p className="text-xs text-ink-soft font-medium">Direct carriers: {hub.carrier}</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">{hub.country} Express Route</h3>
+                            <span className="text-[11px] font-bold bg-brand/10 text-brand px-2 py-0.5 rounded-md shrink-0">
+                              {hub.transit}
+                            </span>
+                          </div>
+                          <p className="text-xs text-ink-soft font-medium mt-1">
+                            Direct Express Carriers: <strong className="text-ink">{hub.carrier}</strong>
+                          </p>
                         </div>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <span className="text-xs text-ink-soft font-medium">Starting Rate</span>
-                        <p className="text-2xl font-bold text-brand">{hub.starting}</p>
+                      
+                      <div className="shrink-0 flex items-center justify-between sm:flex-col sm:items-end bg-white/70 sm:bg-transparent p-3 sm:p-0 rounded-xl sm:rounded-none border sm:border-0 border-hairline gap-1">
+                        <div className="sm:text-right">
+                          <span className="text-[11px] text-ink-soft font-medium block">Starting Tariff</span>
+                          <p className="text-2xl sm:text-3xl font-bold text-brand leading-tight">{hub.starting}</p>
+                        </div>
+                        <span className="text-[10px] text-emerald-800 font-semibold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 inline-block">
+                          {hub.deMinimis}
+                        </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
-                      <div className="card p-5 rounded-xl">
-                        <h4 className="text-xs font-semibold text-brand uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                          <CheckCircle2 size={14} /> Permitted Items
-                        </h4>
-                        <p className="text-xs text-ink-soft leading-relaxed font-medium">
-                          {hub.allowed}
-                        </p>
+                    {/* Permitted vs Customs Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      
+                      {/* Permitted Items Box */}
+                      <div className="card p-5 rounded-2xl flex flex-col justify-between space-y-3">
+                        <div>
+                          <h4 className="text-xs font-bold text-brand uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <CheckCircle2 size={15} className="text-brand" /> Permitted Courier Items
+                          </h4>
+                          <div className="space-y-2.5">
+                            {hub.permittedCategories.map((cat, i) => (
+                              <div key={i} className="text-xs text-ink-soft leading-relaxed">
+                                <span className="font-bold text-ink text-[11px] block text-brand-dark">
+                                  • {cat.title}
+                                </span>
+                                <span className="text-[11px] text-ink-soft block pl-2 font-normal">
+                                  {cat.items}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-hairline/80 flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium bg-emerald-50/70 p-2 rounded-lg">
+                          <Sparkles size={13} className="shrink-0 text-brand" />
+                          <span>Free vacuum packing &amp; packaging assistance included</span>
+                        </div>
                       </div>
 
-                      <div className="card p-5 rounded-xl">
-                        <h4 className="text-xs font-semibold text-[var(--brand-dark)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                          <Shield size={14} /> Customs Requirements
-                        </h4>
-                        <p className="text-xs text-ink-soft leading-relaxed font-medium">
-                          Complimentary Commercial Invoice &amp; CSB-V filing included. Receiver ID verification required for customs entry.
+                      {/* Customs Requirements Box */}
+                      <div className="card p-5 rounded-2xl flex flex-col justify-between space-y-3">
+                        <div>
+                          <h4 className="text-xs font-bold text-[var(--brand-dark)] uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <Shield size={15} className="text-[var(--brand-dark)]" /> Customs &amp; Tax Guidelines
+                          </h4>
+                          
+                          <div className="space-y-2.5 text-xs text-ink-soft leading-relaxed">
+                            <div className="bg-white/80 p-2.5 rounded-lg border border-hairline">
+                              <span className="font-bold text-ink text-[11px] block">
+                                Duty &amp; Tax Threshold:
+                              </span>
+                              <p className="text-[11px] text-ink-soft font-normal mt-0.5">
+                                {hub.customsDutyTax}
+                              </p>
+                            </div>
+
+                            <div>
+                              <span className="font-bold text-ink text-[11px] block mb-1">
+                                Regulatory Compliance:
+                              </span>
+                              <ul className="space-y-1.5 pl-1">
+                                {hub.customsRegulations.map((reg, i) => (
+                                  <li key={i} className="text-[11px] text-ink-soft flex items-start gap-1.5">
+                                    <FileCheck size={12} className="shrink-0 text-brand mt-0.5" />
+                                    <span>{reg}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-hairline/80 flex items-center gap-1.5 text-[11px] text-brand font-semibold bg-brand-light/70 p-2 rounded-lg">
+                          <ShieldCheck size={13} className="shrink-0" />
+                          <span>{hub.documentation}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Prohibited Alert Notice */}
+                    <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
+                      <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold block text-amber-950 text-[11px] mb-0.5">Customs Restrictions Notice ({hub.country}):</span>
+                        <p className="text-[11px] text-amber-800 leading-relaxed font-normal">
+                          {hub.prohibitedNotice}
                         </p>
                       </div>
                     </div>
 
-                    <div className="card flex items-center justify-between p-4 rounded-md">
+                    {/* CTA Card */}
+                    <div className="card flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-white border border-hairline">
                       <div className="text-xs text-ink-soft font-medium">
-                        Ready to ship to <strong>{hub.country}</strong>?
+                        Ready to send a parcel to <strong className="text-ink">{hub.country}</strong>?
                       </div>
                       <button
                         onClick={() => {
                           setCountry(hub.country);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors inline-flex items-center gap-1"
+                        className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors inline-flex items-center gap-1.5 shadow-sm"
                       >
-                        Calculate {hub.country} Rate <ArrowRight size={12} />
+                        Calculate {hub.country} Rate <ArrowRight size={13} />
                       </button>
                     </div>
                   </div>

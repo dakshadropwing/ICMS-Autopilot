@@ -15,8 +15,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # Prevent MIME-type sniffing
         response.headers["X-Content-Type-Options"] = "nosniff"
 
-        # Block the page from being rendered inside an iframe (clickjacking)
-        response.headers["X-Frame-Options"] = "DENY"
+        # Allow uploaded documents/files to be viewed inside iframes in admin/customer modals
+        if request.url.path.startswith("/uploads/") or request.url.path.startswith("/api/kyc/"):
+            response.headers["X-Frame-Options"] = "SAMEORIGIN"
+            response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+        else:
+            response.headers["X-Frame-Options"] = "DENY"
 
         # Legacy XSS filter — modern browsers ignore it but it's harmless
         response.headers["X-XSS-Protection"] = "1; mode=block"

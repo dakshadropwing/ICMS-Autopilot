@@ -152,7 +152,7 @@ export default function FAQPage() {
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
             <motion.div variants={staggerItem} className="glass-dark-strong mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
               <HelpCircle size={14} className="text-[var(--accent-primary)]" />
-              <span className="text-[11px] font-bold uppercase tracking-widest text-white">Help Centre</span>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-white">FAQ Knowledge Base</span>
             </motion.div>
             <motion.h1 variants={staggerItem} className="h1-hero mb-6 text-white">
               Frequently Asked <span className="gradient-text-accent">Questions</span>

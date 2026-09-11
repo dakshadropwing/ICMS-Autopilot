@@ -3,6 +3,7 @@ import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
+import ScrollToTop from "@/components/ScrollToTop";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-[#F4F6F8] text-[#171A17] antialiased">
         <TenantConfigProvider>
           <AuthProvider>
+            <ScrollToTop />
             {children}
           </AuthProvider>
         </TenantConfigProvider>

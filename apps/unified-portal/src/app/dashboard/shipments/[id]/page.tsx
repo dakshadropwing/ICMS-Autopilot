@@ -27,6 +27,7 @@ const JOURNEY_STEPS = [
 ];
 
 const STATUS_HUMAN: Record<string, string> = {
+  payment_pending:     'Payment Pending',
   pending:             'Booking Confirmed (Pending)',
   booked:              'Booking Confirmed',
   confirmed:           'Booking Confirmed',
@@ -52,6 +53,7 @@ const STATUS_HUMAN: Record<string, string> = {
 };
 
 const STATUS_PILL: Record<string, string> = {
+  payment_pending:     'bg-amber-50   text-amber-900 border border-amber-300 font-bold',
   pending:             'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   booked:              'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   confirmed:           'bg-emerald-50 text-emerald-700 border border-emerald-200',
@@ -104,6 +106,14 @@ function ShipmentProgress({ status }: { status: string }) {
     return (
       <div className="flex items-center gap-2 text-red-500 text-sm font-medium">
         <AlertCircle size={15} /> This shipment was cancelled
+      </div>
+    );
+  }
+  if (status === 'payment_pending') {
+    return (
+      <div className="flex items-center gap-2 text-amber-800 bg-amber-50 border border-amber-200 px-4 py-2.5 rounded-2xl text-xs font-bold">
+        <Clock size={15} className="text-amber-600 shrink-0 animate-pulse" />
+        <span>Payment Pending — Complete payment to confirm booking and schedule doorstep pickup.</span>
       </div>
     );
   }
@@ -392,6 +402,28 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
             initial="hidden"
             animate="show"
           >
+            {(shipment.status === 'payment_pending' || (shipment.payment_mode === 'prepaid_online' && shipment.payment_status === 'pending')) && (
+              <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                    <Clock size={20} className="animate-pulse" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black text-amber-900">Payment Pending for this Booking</h4>
+                    <p className="text-xs text-amber-800 mt-0.5">
+                      Amount Due: <b className="font-extrabold text-amber-950">₹{(shipment.total_price || 0).toLocaleString('en-IN')}</b>. Complete payment to confirm booking and schedule pickup.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href={`/pay/${shipment.id}`}
+                  className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shadow-sm text-center shrink-0 transition-all"
+                >
+                  Complete Payment Now →
+                </Link>
+              </div>
+            )}
+
             {/* ── Header ── */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="px-6 pt-6 pb-4">

@@ -9,6 +9,7 @@ import json
 
 class ShipmentStatus(str, Enum):
     # Full 18-status lifecycle
+    payment_pending = "payment_pending"
     booked = "booked"
     pickup_assigned = "pickup_assigned"
     picked_up = "picked_up"

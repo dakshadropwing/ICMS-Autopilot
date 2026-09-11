@@ -283,7 +283,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         invoice_number=invoice_num,
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
-        status="booked",
+        status="booked" if (req.payment_mode == "cash_on_pickup") else "payment_pending",
         payment_mode=req.payment_mode or "prepaid_online",
         # Always starts unpaid. Only the payment flow may advance this.
         payment_status="pending",
@@ -291,42 +291,68 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     db.add(shipment)
     db.flush()
 
-    # Add initial tracking event
-    event = TrackingEvent(
-        shipment_id=shipment.id,
-        status="booked",
-        title="Booking Confirmed",
-        source="Customer App",
-        location="India",
-        description="Shipment booked successfully. Awaiting pickup scheduled.",
-        timestamp=datetime.datetime.utcnow(),
-    )
-    db.add(event)
+    is_cash = (req.payment_mode == "cash_on_pickup")
 
-    # In-app notification
-    notif = Notification(
-        user_id=customer_id,
-        title="Shipment Booked",
-        message=f"Your booking {shipment.booking_number} to {shipment.receiver_country} was created successfully.",
-        type="shipment",
-        reference_id=shipment.booking_number,
-    )
-    db.add(notif)
+    if is_cash:
+        # Add initial tracking event for cash on pickup
+        event = TrackingEvent(
+            shipment_id=shipment.id,
+            status="booked",
+            title="Booking Confirmed (Cash on Pickup)",
+            source="Customer App",
+            location="India",
+            description="Shipment booked with Cash on Pickup. Awaiting doorstep collection.",
+            timestamp=datetime.datetime.utcnow(),
+        )
+        db.add(event)
+
+        # In-app notification
+        notif = Notification(
+            user_id=customer_id,
+            title="Shipment Booked",
+            message=f"Your booking {shipment.booking_number} with Cash on Pickup was created successfully.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        )
+        db.add(notif)
+    else:
+        # Initial tracking event for pending payment
+        event = TrackingEvent(
+            shipment_id=shipment.id,
+            status="payment_pending",
+            title="Payment Pending",
+            source="Customer App",
+            location="India",
+            description="Booking created. Awaiting payment to confirm shipment and schedule pickup.",
+            timestamp=datetime.datetime.utcnow(),
+        )
+        db.add(event)
+
+        # In-app notification
+        notif = Notification(
+            user_id=customer_id,
+            title="Payment Pending",
+            message=f"Your booking {shipment.booking_number} is awaiting payment. Complete payment to confirm pickup.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        )
+        db.add(notif)
 
     db.commit()
     db.refresh(shipment)
 
-    # Trigger booking confirmation notification (non-blocking — SMS/WhatsApp)
-    try:
-        notification_service.send_booking_confirmation(
-            phone=req.sender_phone,
-            booking_number=shipment.booking_number,
-            courier_name=shipment.courier_name or "TBD",
-            total_price=shipment.total_price or 0.0,
-            receiver_country=shipment.receiver_country,
-        )
-    except Exception:
-        pass
+    # Trigger booking confirmation notification only for cash on pickup bookings immediately
+    if is_cash:
+        try:
+            notification_service.send_booking_confirmation(
+                phone=req.sender_phone,
+                booking_number=shipment.booking_number,
+                courier_name=shipment.courier_name or "TBD",
+                total_price=shipment.total_price or 0.0,
+                receiver_country=shipment.receiver_country,
+            )
+        except Exception:
+            pass
 
     return ShipmentOut.model_validate(shipment)
 
@@ -346,7 +372,7 @@ def get_user_shipments(
         st = status.lower().strip()
         if st == "active":
             active_statuses = [
-                "pending", "booked", "confirmed", "pickup_assigned", "assigned",
+                "payment_pending", "pending", "booked", "confirmed", "pickup_assigned", "assigned",
                 "driver_assigned", "picked_up", "received_hub", "weight_verified",
                 "manifested", "dispatched", "in_transit", "customs_delay",
                 "customs_issue", "customs_hold", "on_hold", "customs_cleared",
@@ -718,6 +744,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
 
 
 VALID_TRANSITIONS = {
+    "payment_pending": {"booked", "confirmed", "cancelled"},
     "booked": {"pickup_assigned", "picked_up", "cancelled"},
     "pending": {"pickup_assigned", "picked_up", "cancelled", "booked", "confirmed"},
     "confirmed": {"pickup_assigned", "picked_up", "cancelled"},

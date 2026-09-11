@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { Search, Globe2, Package, ArrowRight, MapPin, Plane } from 'lucide-react';
 import { fadeUp, blurUp, popIn, fastStagger, staggerContainer, VIEW_ONCE } from '@/lib/motion';
 import { COUNTRIES, REGIONS } from '@/lib/countries';
+import CountryFlag from '@/components/CountryFlag';
 
 const containerVariants = {
   hidden: {},
@@ -89,9 +90,9 @@ export default function CountriesPage() {
               <motion.div key={c.code} variants={popIn} whileHover={{ y: -4 }}>
                 <Link
                   href={`/pricing?to=${c.code}`}
-                  className="glass-dark group flex flex-col items-center gap-2 hover:bg-brand/20 hover:border-brand/50 rounded-2xl p-4 transition-all duration-200 h-full"
+                  className="glass-dark group flex flex-col items-center gap-2.5 hover:bg-brand/20 hover:border-brand/50 rounded-2xl p-4 transition-all duration-200 h-full"
                 >
-                  <span className="text-3xl">{c.flag}</span>
+                  <CountryFlag code={c.code} country={c.name} size="lg" className="shadow-xs" />
                   <span className="text-sm font-medium text-white/80 group-hover:text-white text-center leading-tight">
                     {c.name}
                   </span>
@@ -161,7 +162,7 @@ export default function CountriesPage() {
                     href={`/pricing?to=${c.code}`}
                     className="group flex items-center gap-4 bg-white/5 hover:bg-brand/15 border border-white/10 hover:border-brand/40 rounded-2xl p-4 transition-all duration-200"
                   >
-                    <span className="text-3xl shrink-0">{c.flag}</span>
+                    <CountryFlag code={c.code} country={c.name} size="md" className="shrink-0 shadow-xs" />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-white group-hover:text-[#4ade80] transition-colors truncate">
                         {c.name}

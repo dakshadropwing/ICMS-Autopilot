@@ -25,6 +25,7 @@ const JOURNEY_STEPS = [
 ];
 
 const STATUS_HUMAN: Record<string, string> = {
+  payment_pending:     'Payment Pending',
   pending:             'Booking Confirmed (Pending)',
   booked:              'Booking Confirmed',
   confirmed:           'Booking Confirmed',
@@ -50,6 +51,7 @@ const STATUS_HUMAN: Record<string, string> = {
 };
 
 const STATUS_PILL: Record<string, string> = {
+  payment_pending:     'bg-amber-50   text-amber-900 border border-amber-300 font-bold',
   pending:             'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   booked:              'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   confirmed:           'bg-emerald-50 text-emerald-700 border border-emerald-200',
@@ -75,7 +77,7 @@ const STATUS_PILL: Record<string, string> = {
 };
 
 const ACTIVE_STATUSES = [
-  'pending', 'booked', 'confirmed', 'pickup_assigned', 'assigned', 'driver_assigned',
+  'payment_pending', 'pending', 'booked', 'confirmed', 'pickup_assigned', 'assigned', 'driver_assigned',
   'picked_up', 'received_hub', 'weight_verified', 'manifested', 'dispatched', 'in_transit',
   'customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared',
   'out_for_delivery', 'ndr',
@@ -152,6 +154,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
   const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600';
   const price = fmtPrice(shipment.total_price, shipment.currency || 'INR');
   const isCompleted = shipment.status === 'delivered' || shipment.status === 'cancelled';
+  const isPaymentPending = shipment.status === 'payment_pending' || (shipment.payment_mode === 'prepaid_online' && shipment.payment_status === 'pending');
   const stepIdx = statusToStepIndex(shipment.status);
 
   const sendAgainParams = new URLSearchParams({
@@ -201,13 +204,26 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
               {human}
             </span>
             <span className="text-[11px] text-ink-muted font-medium">
-              Booked {fmtDate(shipment.created_at)}
+              {isPaymentPending ? 'Initiated ' : 'Booked '} {fmtDate(shipment.created_at)}
             </span>
           </div>
         </div>
 
-        {/* 7-Step Progress Timeline Mini */}
-        {shipment.status !== 'cancelled' && (
+        {/* Payment Pending Alert or 7-Step Progress Timeline Mini */}
+        {isPaymentPending ? (
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold">
+            <div className="flex items-center gap-2">
+              <Clock size={15} className="text-amber-600 shrink-0 animate-pulse" />
+              <span>Awaiting payment to confirm this booking and schedule pickup.</span>
+            </div>
+            <Link
+              href={`/pay/${shipment.id}`}
+              className="px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs shrink-0 transition-colors"
+            >
+              Complete Payment
+            </Link>
+          </div>
+        ) : shipment.status !== 'cancelled' ? (
           <div className="py-1">
             <div className="flex items-center gap-1">
               {JOURNEY_STEPS.map((step, i) => {
@@ -230,7 +246,7 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
               <span>Delivered</span>
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* Footer info & action buttons */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
@@ -252,6 +268,16 @@ function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2 self-end sm:self-center">
+            {isPaymentPending && (
+              <Link
+                href={`/pay/${shipment.id}`}
+                className="inline-flex items-center gap-1.5 text-xs font-black text-white bg-amber-500 hover:bg-amber-600 px-3.5 py-2 rounded-xl shadow-xs transition-all"
+                title="Complete payment for this booking"
+              >
+                <DollarSign size={13} /> Pay Now
+              </Link>
+            )}
+
             <Link
               href={`/receipt?booking=${encodeURIComponent(shipment.booking_number)}`}
               className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-3 py-2 rounded-xl border border-gray-200 transition-all"
@@ -652,52 +678,56 @@ export default function ShipmentsPage() {
             {sorted.length > 0 && pageSize > 0 && (
               <div className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs text-ink-muted font-medium">
-                  Showing <strong className="text-ink">{startIndex + 1}</strong> to{' '}
-                  <strong className="text-ink">{Math.min(startIndex + pageSize, sorted.length)}</strong> of{' '}
-                  <strong className="text-ink">{sorted.length}</strong> shipments
+                  {totalPages <= 1 ? (
+                    <span>Showing all <strong className="text-ink font-semibold">{sorted.length}</strong> {sorted.length === 1 ? 'shipment' : 'shipments'}</span>
+                  ) : (
+                    <span>Showing <strong className="text-ink font-semibold">{startIndex + 1}–{Math.min(startIndex + pageSize, sorted.length)}</strong> of <strong className="text-ink font-semibold">{sorted.length}</strong> shipments</span>
+                  )}
                 </p>
 
-                <div className="flex items-center gap-1.5 self-center sm:self-auto">
-                  <button
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
-                    title="Previous page"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-1.5 self-center sm:self-auto">
+                    <button
+                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      disabled={page === 1}
+                      className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                      title="Previous page"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
 
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: totalPages }, (_, i) => i + 1)
-                      .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-                      .map((p, idx, arr) => (
-                        <React.Fragment key={p}>
-                          {idx > 0 && arr[idx - 1] !== p - 1 && (
-                            <span className="px-1 text-xs text-gray-400">…</span>
-                          )}
-                          <button
-                            onClick={() => setPage(p)}
-                            className={`w-8 h-8 rounded-xl text-xs font-bold transition-all ${
-                              page === p
-                                ? 'bg-brand text-white shadow-sm'
-                                : 'text-ink-soft hover:bg-gray-100'
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        </React.Fragment>
-                      ))}
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: totalPages }, (_, i) => i + 1)
+                        .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+                        .map((p, idx, arr) => (
+                          <React.Fragment key={p}>
+                            {idx > 0 && arr[idx - 1] !== p - 1 && (
+                              <span className="px-1 text-xs text-gray-400">…</span>
+                            )}
+                            <button
+                              onClick={() => setPage(p)}
+                              className={`w-8 h-8 rounded-xl text-xs font-bold transition-all ${
+                                page === p
+                                  ? 'bg-brand text-white shadow-sm'
+                                  : 'text-ink-soft hover:bg-gray-100'
+                              }`}
+                            >
+                              {p}
+                            </button>
+                          </React.Fragment>
+                        ))}
+                    </div>
+
+                    <button
+                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                      disabled={page === totalPages}
+                      className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                      title="Next page"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
                   </div>
-
-                  <button
-                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
-                    title="Next page"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                </div>
+                )}
               </div>
             )}
           </motion.div>

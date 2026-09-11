@@ -6,7 +6,8 @@ import { crmApi, Customer360Data, pricingAdminApi, deliveryPartnersApi, Delivery
 import {
   User, Building, Phone, Mail, Package, ShieldCheck,
   DollarSign, Clock, MessageSquare, FileText, CheckCircle2,
-  AlertCircle, X, RefreshCw, ChevronRight, Activity, HelpCircle
+  AlertCircle, X, RefreshCw, ChevronRight, Activity, HelpCircle,
+  MapPin, Globe, Home, Briefcase, Trash2
 } from 'lucide-react';
 
 interface Customer360ModalProps {
@@ -22,7 +23,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
     setMounted(true);
   }, []);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'overview' | 'shipments' | 'activities' | 'quotes' | 'kyc' | 'tickets' | 'timeline' | 'pricing_rules'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'shipments' | 'addresses' | 'activities' | 'quotes' | 'kyc' | 'tickets' | 'timeline' | 'pricing_rules'>('overview');
   const [pricingRules, setPricingRules] = useState<any[]>([]);
   const [partners, setPartners] = useState<DeliveryPartner[]>([]);
   const [newRule, setNewRule] = useState({ partner_code: '', zone: '', margin_override_percentage: '', discount_percentage: '' });
@@ -137,6 +138,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
               {[
                 { id: 'overview', label: 'Overview' },
                 { id: 'shipments', label: `Shipments (${data.shipments.length})` },
+                { id: 'addresses', label: `Saved Addresses (${data.addresses?.length || 0})` },
                 { id: 'quotes', label: `Quotes (${data.quotes.length})` },
                 { id: 'activities', label: `CRM Activities (${data.crm_activities.length})` },
                 { id: 'kyc', label: `KYC (${data.kyc_documents.length})` },
@@ -160,22 +162,122 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
 
             {/* Tab Contents */}
             {activeTab === 'overview' && (
-              <div className="space-y-4">
-                <h4 className="font-bold text-sm text-[#171A17]">Recent Shipments</h4>
-                <div className="space-y-2">
-                  {data.shipments.slice(0, 3).map((s) => (
-                    <div key={s.id} className="p-3 bg-gray-50 rounded-xl flex justify-between items-center text-xs">
-                      <div>
-                        <span className="font-bold text-gray-800">#{s.booking_number}</span>
-                        <span className="text-gray-500 ml-2">to {s.receiver_country} ({s.actual_weight} kg)</span>
-                      </div>
-                      <div className="flex items-center space-x-3">
-                        <span className="font-bold text-[#171A17]">₹{s.total_price?.toLocaleString()}</span>
-                        <span className="px-2 py-0.5 bg-white border border-gray-200 rounded font-semibold">{s.status}</span>
-                      </div>
+              <div className="space-y-6">
+                <div>
+                  <h4 className="font-bold text-sm text-[#171A17] mb-2.5">Recent Shipments</h4>
+                  {data.shipments.length > 0 ? (
+                    <div className="space-y-2">
+                      {data.shipments.slice(0, 3).map((s) => (
+                        <div key={s.id} className="p-3 bg-gray-50 rounded-xl flex justify-between items-center text-xs">
+                          <div>
+                            <span className="font-bold text-gray-800">#{s.booking_number}</span>
+                            <span className="text-gray-500 ml-2">to {s.receiver_country} ({s.actual_weight} kg)</span>
+                          </div>
+                          <div className="flex items-center space-x-3">
+                            <span className="font-bold text-[#171A17]">₹{s.total_price?.toLocaleString()}</span>
+                            <span className="px-2 py-0.5 bg-white border border-gray-200 rounded font-semibold">{s.status}</span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  ) : (
+                    <p className="text-xs text-gray-400 italic">No shipments booked yet.</p>
+                  )}
                 </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h4 className="font-bold text-sm text-[#171A17] flex items-center gap-1.5">
+                      <MapPin size={15} className="text-[#2C6E35]" /> Saved Address Book
+                    </h4>
+                    <button
+                      onClick={() => setActiveTab('addresses')}
+                      className="text-xs font-bold text-[#1A4A22] hover:underline"
+                    >
+                      View All ({data.addresses?.length || 0})
+                    </button>
+                  </div>
+                  {data.addresses && data.addresses.length > 0 ? (
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      {data.addresses.slice(0, 4).map((a) => (
+                        <div key={a.id} className="p-3 bg-gray-50 border border-gray-100 rounded-xl text-xs space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[#1A4A22] bg-[#EAF5EB] px-2 py-0.5 rounded-md text-[10px] uppercase">
+                              {a.label || 'Address'}
+                            </span>
+                            {a.is_default && (
+                              <span className="text-[10px] font-bold text-gray-500 bg-white px-1.5 py-0.5 rounded border border-gray-200">
+                                Default
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-bold text-gray-900">{a.full_name}</div>
+                          {a.phone && <div className="text-gray-500 font-medium">📞 {a.phone}</div>}
+                          <div className="text-gray-600 truncate">{a.address_line1}, {a.city} {a.pincode}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-400 italic">No saved addresses for this customer.</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'addresses' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-sm text-[#171A17] flex items-center gap-2">
+                    <MapPin size={16} className="text-[#2C6E35]" /> Customer Saved Addresses ({data.addresses?.length || 0})
+                  </h4>
+                </div>
+
+                {data.addresses && data.addresses.length > 0 ? (
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    {data.addresses.map((addr) => {
+                      const labelLower = (addr.label || '').toLowerCase();
+                      const isOverseas = addr.country && addr.country.toLowerCase() !== 'india';
+                      return (
+                        <div key={addr.id} className="p-4 bg-gray-50 rounded-xl border border-gray-200 text-xs space-y-2 relative">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold px-2.5 py-1 rounded-full bg-[#EAF5EB] text-[#1A4A22] flex items-center gap-1.5 text-[11px]">
+                              {labelLower.includes('home') ? <Home size={12} /> : labelLower.includes('office') ? <Briefcase size={12} /> : isOverseas ? <Globe size={12} /> : <MapPin size={12} />}
+                              {addr.label || 'Saved Address'}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {isOverseas && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md">
+                                  {addr.country}
+                                </span>
+                              )}
+                              {addr.is_default && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 bg-gray-200 text-gray-800 rounded-md">
+                                  Default
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="font-black text-sm text-gray-900">{addr.full_name}</div>
+                          {addr.phone && <div className="text-gray-600 font-semibold">📞 Contact: {addr.phone}</div>}
+                          
+                          <div className="text-gray-700 leading-relaxed bg-white p-2.5 rounded-lg border border-gray-100">
+                            <div>{addr.address_line1}</div>
+                            <div className="font-medium text-gray-500 mt-0.5">
+                              {addr.city}{addr.state ? `, ${addr.state}` : ''} {addr.pincode ? `— ${addr.pincode}` : ''}
+                            </div>
+                            <div className="font-bold text-[#1A4A22] text-[11px] mt-1">{addr.country || 'India'}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-10 bg-gray-50 rounded-xl border border-dashed border-gray-200 text-gray-400">
+                    <MapPin size={32} className="mx-auto mb-2 text-gray-300" />
+                    <p className="text-xs font-semibold">No saved addresses on file for this customer.</p>
+                  </div>
+                )}
               </div>
             )}
 

@@ -20,6 +20,8 @@ const FOOTER_LINKS = {
     { label: 'Contact', href: '/contact' },
   ],
   support: [
+    { label: 'Help Centre', href: '/help' },
+    { label: 'Live Support', href: '/dashboard/support' },
     { label: 'Track Shipment', href: '/track' },
     { label: 'Get a Quote', href: '/#rate-calculator' },
     { label: 'Book Shipment', href: '/book' },
@@ -114,7 +116,7 @@ export default function Footer() {
             <Link href="/contact" className="transition-colors hover:text-white">
               Contact
             </Link>
-            <Link href="/faq" className="transition-colors hover:text-white">
+            <Link href="/help" className="transition-colors hover:text-white">
               Help
             </Link>
           </div>

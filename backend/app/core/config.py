@@ -1,7 +1,8 @@
+import os
+import json
+from typing import List, Optional, Union, Any
 from pydantic_settings import BaseSettings
 from pydantic import model_validator
-from typing import List, Optional, Union, Any
-import json
 
 
 # Values that ship in version control and must never reach production.
@@ -152,9 +153,10 @@ class Settings(BaseSettings):
     EMAIL_USER: str = ""
     EMAIL_PASS: str = ""
     EMAIL_FROM: str = "UniEx <noreply@uniex.in>"
+    ADMIN_NOTIFICATION_EMAIL: str = "uniex@gmail.com"
 
     # --- Uploads ---
-    UPLOAD_DIR: str = "./uploads"
+    UPLOAD_DIR: str = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads"))
     MAX_UPLOAD_MB: float = 10.0
     # Serve uploaded files from the app. Turn off when a CDN/S3 fronts them.
     SERVE_UPLOADS: bool = True

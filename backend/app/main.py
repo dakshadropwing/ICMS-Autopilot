@@ -53,6 +53,11 @@ from app.models import (
     User, Shipment, TrackingEvent, Address, KYCDocument,
     SupportTicket, SupportTicketReply, PricingConfig, CountryRateOverride, Coupon
 )  # noqa: F401
+from app.models.live_support import SupportConversation, SupportMessage  # noqa: F401
+from app.models.rbac import Role, Permission, role_permissions  # noqa: F401
+
+# Ensure all tables exist safely
+Base.metadata.create_all(bind=engine)
 
 # ---------------------------------------------------------------------------
 # Logging setup

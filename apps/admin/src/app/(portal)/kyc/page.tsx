@@ -273,38 +273,59 @@ export default function KYCPage() {
               </div>
 
               {/* Document preview */}
-              {selectedDoc.file_url ? (
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">Document Preview</div>
-                  <div className="bg-gray-50 rounded-2xl border border-gray-200 p-3 flex flex-col items-center justify-center min-h-[200px]">
-                    {selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp)$/i) || selectedDoc.file_url.startsWith('data:image') || selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp)$/i) ? (
-                      <img
-                        src={resolveDocUrl(selectedDoc.file_url)}
-                        alt={selectedDoc.file_name || 'KYC Document'}
-                        className="max-h-72 w-auto object-contain rounded-xl"
-                      />
-                    ) : selectedDoc.file_url.startsWith('data:application/pdf') || selectedDoc.file_name?.endsWith('.pdf') ? (
-                      <iframe
-                        src={resolveDocUrl(selectedDoc.file_url)}
-                        title={selectedDoc.file_name || 'PDF'}
-                        className="w-full h-64 rounded-xl border border-gray-200"
-                      />
-                    ) : (
-                      <div className="text-center p-6">
-                        <FileText size={40} className="mx-auto text-gray-300 mb-2" />
-                        <p className="text-sm font-bold text-gray-600">{selectedDoc.file_name || 'Attached File'}</p>
-                      </div>
-                    )}
+              {selectedDoc.file_url ? (() => {
+                const docUrl = resolveDocUrl(selectedDoc.file_url);
+                const isPdf = Boolean(
+                  selectedDoc.file_url.toLowerCase().endsWith('.pdf') ||
+                  selectedDoc.file_name?.toLowerCase().endsWith('.pdf') ||
+                  selectedDoc.mime_type === 'application/pdf' ||
+                  selectedDoc.file_url.startsWith('data:application/pdf')
+                );
+                const isImage = Boolean(
+                  selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp|svg)$/i) ||
+                  selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp|svg)$/i) ||
+                  selectedDoc.file_url.startsWith('data:image') ||
+                  selectedDoc.mime_type?.startsWith('image/')
+                );
+
+                return (
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">Document Preview</div>
+                    <div className="bg-gray-50 rounded-2xl border border-gray-200 p-3 flex flex-col items-center justify-center min-h-[200px]">
+                      {isPdf ? (
+                        <iframe
+                          src={docUrl}
+                          title={selectedDoc.file_name || 'PDF Preview'}
+                          className="w-full h-80 rounded-xl border border-gray-200 bg-white"
+                        />
+                      ) : isImage ? (
+                        <img
+                          src={docUrl}
+                          alt={selectedDoc.file_name || 'KYC Document'}
+                          className="max-h-80 w-auto object-contain rounded-xl shadow-xs"
+                          onError={(e) => {
+                            // If direct image render fails, switch to fallback preview
+                            (e.target as HTMLElement).style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <div className="text-center p-6">
+                          <FileText size={40} className="mx-auto text-[var(--brand-dark,#1A4A22)] mb-2" />
+                          <p className="text-sm font-bold text-gray-800">{selectedDoc.file_name || 'Attached Document'}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">Click below to view the full file</p>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
+                      className="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/60 transition-colors cursor-pointer"
+                    >
+                      <ExternalLink size={13} /> Open Full Document in New Tab
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
-                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-[var(--brand-light,#EAF5EB)] transition-colors"
-                  >
-                    <ExternalLink size={13} /> Open Full Size in New Tab
-                  </button>
-                </div>
-              ) : (
+                );
+              })() : (
                 <div className="text-xs text-gray-400 italic">No document file provided</div>
               )}
 

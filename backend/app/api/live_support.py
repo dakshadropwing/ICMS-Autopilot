@@ -12,6 +12,7 @@ Authorisation:
     within their tenant; `superadmin` sees all tenants.
 """
 import datetime
+import re
 from typing import List, Optional
 
 from fastapi import (
@@ -27,6 +28,8 @@ from app.core.security import decode_access_token
 from app.core.ws_manager import support_manager
 from app.database import SessionLocal
 from app.models.live_support import SupportConversation, SupportMessage
+from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
 from app.models.user import User
 from app.schemas.live_support import (
     AssignAgentRequest,
@@ -45,7 +48,11 @@ router = APIRouter(prefix="/support/live", tags=["live-support"])
 # Helpers
 # ---------------------------------------------------------------------------
 def _is_staff(db: Session, user: User) -> bool:
-    return user_has_permission(db, user, "support.view")
+    if user.role in ("superadmin", "admin", "operations", "crm", "support"):
+        return True
+    if user.role == "customer":
+        return False
+    return user_has_permission(db, user, "support.respond")
 
 
 def _room(conversation_id: int) -> str:
@@ -94,10 +101,121 @@ def _serialize_message(msg: SupportMessage) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Bot Assistant Intelligence
+# ---------------------------------------------------------------------------
+def _generate_bot_reply(db: Session, customer: User, text: str) -> str:
+    lower = text.lower().strip()
+    
+    # 1. Tracking query / AWB / Booking number
+    found_awb = re.search(r'\b(UNX[-A-Z0-9]+|EXP[-A-Z0-9]+|[0-9]{8,14})\b', text, re.IGNORECASE)
+    shipment = None
+    if found_awb:
+        code = found_awb.group(1).upper()
+        shipment = db.query(Shipment).filter(
+            or_(Shipment.awb_number == code, Shipment.booking_number == code)
+        ).first()
+    
+    if "track" in lower or "status" in lower or "where" in lower or "awb" in lower or found_awb:
+        if not shipment:
+            shipment = db.query(Shipment).filter(
+                Shipment.customer_id == customer.id
+            ).order_by(Shipment.created_at.desc()).first()
+            
+        if shipment:
+            latest_ev = db.query(TrackingEvent).filter(
+                TrackingEvent.shipment_id == shipment.id
+            ).order_by(TrackingEvent.timestamp.desc()).first()
+            ev_desc = latest_ev.description if latest_ev else f"Current state: {shipment.status}"
+            return (
+                f"📦 **Live Shipment Status**\n"
+                f"• **Booking #**: {shipment.booking_number}\n"
+                f"• **AWB #**: {shipment.awb_number or 'Assigned upon flight manifest'}\n"
+                f"• **Route**: {shipment.sender_city or 'India Hub'} → {shipment.receiver_country}\n"
+                f"• **Carrier**: {shipment.courier_name or 'International Air Express'}\n"
+                f"• **Current Status**: {shipment.status.replace('_', ' ').upper()}\n"
+                f"• **Activity**: {ev_desc}\n\n"
+                f"Our live operations staff in the Admin Portal has also received your request and will assist if needed."
+            )
+        else:
+            return (
+                "📦 **Track Your Shipment**\n"
+                "Please provide your **AWB Number** (e.g. `UNX-123456`) or **Booking Number** so I can look up live tracking timeline for you."
+            )
+            
+    # 2. Rates / Pricing inquiry
+    if any(w in lower for w in ("rate", "price", "tariff", "cost", "how much", "quote", "charge", "pricing")):
+        return (
+            "✈️ **UniEx Express Rates & Tariffs**\n"
+            "• 🇺🇸 **United States**: from ₹1,672 (2–4 Days)\n"
+            "• 🇬🇧 **United Kingdom**: from ₹1,750 (2–4 Days)\n"
+            "• 🇦🇪 **United Arab Emirates**: from ₹1,450 (1–2 Days)\n"
+            "• 🇨🇦 **Canada**: from ₹1,950 (3–5 Days)\n"
+            "• 🇦🇺 **Australia**: from ₹1,850 (3–5 Days)\n"
+            "• 🇩🇪 **Germany**: from ₹1,800 (2–4 Days)\n"
+            "• 🇸🇬 **Singapore**: from ₹1,550 (1–3 Days)\n\n"
+            "All bookings include **100% Free Doorstep Pickup** across India and automated **CSB-V Customs Filing**."
+        )
+        
+    # 3. Customs / Prohibited items / Restrictions
+    if any(w in lower for w in ("custom", "prohibited", "allowed", "permit", "sweet", "food", "medicine", "rx", "spice", "pickl")):
+        return (
+            "📋 **Customs & Permitted Courier Items Guidelines**\n"
+            "• ✅ **Permitted**: Commercially packed shelf-stable sweets, roasted dry snacks & spices, stitched garments, university transcripts, business documents, electronics (no loose lithium batteries), prescription medicines (with doctor's Rx & chemist invoice).\n"
+            "• ⚠️ **Strict Prohibitions**: Fresh perishable foods, raw seeds/soil, meat/poultry products, loose power banks/batteries.\n"
+            "• 🛡️ **Customs Guarantee**: UniEx automatically generates itemized Commercial Invoices with 6-digit HS codes and files Indian Customs CSB-V documentation."
+        )
+        
+    # 4. Agent / Human request
+    if any(w in lower for w in ("agent", "human", "person", "representative", "staff", "talk to", "support team")):
+        return (
+            "👤 **Connecting You to Live Operations Staff**\n"
+            "I have notified our support desk in the Admin Portal. An agent will reply directly in this chat thread shortly. Feel free to share your booking or questions in the meantime!"
+        )
+        
+    # 5. Greetings / Default
+    if any(w in lower for w in ("hi", "hello", "hey", "help", "morning", "evening", "start", "need help")):
+        return (
+            f"👋 Hello {customer.full_name or 'there'}! Welcome to UniEx Live Support.\n\n"
+            f"I am the UniEx Automated Assistant. How can I help you today?\n"
+            f"• 📦 **Track Shipment** (Type your AWB or booking number)\n"
+            f"• ✈️ **Check International Rates** (Ask for country rates)\n"
+            f"• 📋 **Customs & Permitted Items** (Ask about food, clothes, medicines)\n"
+            f"• 👤 **Live Support Agent** (Ask to speak with staff)\n\n"
+            f"Our operations team in the Admin Portal is also actively monitoring this chat thread."
+        )
+        
+    # Generic fallback
+    return (
+        "💬 Thank you for reaching out! I have logged your message and alerted our operations desk in the Admin Portal. A live support agent will respond here shortly. If you have an AWB or booking reference, please feel free to drop it below."
+    )
+
+
+def _persist_bot_reply(db: Session, conv: SupportConversation, customer: User, customer_text: str) -> Optional[SupportMessage]:
+    now = datetime.datetime.utcnow() + datetime.timedelta(seconds=1)
+    bot_text = _generate_bot_reply(db, customer, customer_text)
+    if not bot_text:
+        return None
+    msg = SupportMessage(
+        conversation_id=conv.id,
+        sender_id=customer.id,
+        sender_role="bot",
+        sender_name="UniEx Assistant Bot",
+        is_staff=True,
+        body=bot_text,
+        created_at=now,
+    )
+    conv.last_message_at = now
+    db.add(msg)
+    db.commit()
+    db.refresh(msg)
+    return msg
+
+
+# ---------------------------------------------------------------------------
 # REST — conversations
 # ---------------------------------------------------------------------------
 @router.post("/conversations", response_model=ConversationDetail, status_code=201)
-def create_conversation(
+async def create_conversation(
     body: ConversationCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -107,7 +225,7 @@ def create_conversation(
     conv = SupportConversation(
         tenant_id=current_user.tenant_id,
         customer_id=current_user.id,
-        subject=body.subject,
+        subject=body.subject or "Support Request",
         status="open",
         priority=body.priority if body.priority in ("low", "normal", "high", "urgent") else "normal",
         created_at=now,
@@ -127,7 +245,22 @@ def create_conversation(
     )
     db.add(msg)
     db.commit()
+
+    # Generate and attach bot reply if opened by a customer
+    bot_msg = None
+    if not _is_staff(db, current_user):
+        bot_msg = _persist_bot_reply(db, conv, current_user, body.message)
+
     db.refresh(conv)
+
+    # Broadcast to room
+    await support_manager.broadcast(
+        _room(conv.id), {"type": "message", "message": _serialize_message(msg)}
+    )
+    if bot_msg:
+        await support_manager.broadcast(
+            _room(conv.id), {"type": "message", "message": _serialize_message(bot_msg)}
+        )
 
     detail = ConversationDetail.model_validate(conv)
     detail.messages = [MessageOut.model_validate(m) for m in conv.messages]
@@ -214,11 +347,22 @@ async def post_message(
         raise HTTPException(status_code=404, detail="Conversation not found")
     if not _can_access(db, current_user, conv):
         raise HTTPException(status_code=403, detail="Not permitted")
+    if conv.status in ("resolved", "closed"):
+        raise HTTPException(
+            status_code=400,
+            detail="This conversation has been marked as resolved and closed. Please open a new conversation.",
+        )
 
     msg = _persist_message(db, conv, current_user, body.body, body.attachment_url)
     await support_manager.broadcast(
         _room(conv.id), {"type": "message", "message": _serialize_message(msg)}
     )
+    if not _is_staff(db, current_user):
+        bot_msg = _persist_bot_reply(db, conv, current_user, body.body)
+        if bot_msg:
+            await support_manager.broadcast(
+                _room(conv.id), {"type": "message", "message": _serialize_message(bot_msg)}
+            )
     return MessageOut.model_validate(msg)
 
 
@@ -232,9 +376,9 @@ async def update_status(
     conv = db.query(SupportConversation).filter(SupportConversation.id == conversation_id).first()
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    # Only staff change status (customers can close their own).
-    if not _is_staff(db, current_user) and conv.customer_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not permitted")
+    # Only staff change status.
+    if not _is_staff(db, current_user):
+        raise HTTPException(status_code=403, detail="Only support staff can change conversation status.")
     conv.status = body.status
     if body.status in ("resolved", "closed"):
         conv.closed_at = datetime.datetime.utcnow()
@@ -243,7 +387,7 @@ async def update_status(
     db.commit()
     db.refresh(conv)
     await support_manager.broadcast(
-        _room(conv.id), {"type": "status", "status": conv.status}
+        _room(conv.id), {"type": "status", "status": conv.status, "closed_at": conv.closed_at.isoformat() if conv.closed_at else None}
     )
     return _enrich(db, conv, current_user)
 
@@ -279,7 +423,7 @@ def _persist_message(
     body: str, attachment_url: Optional[str] = None,
 ) -> SupportMessage:
     now = datetime.datetime.utcnow()
-    is_staff = user_has_permission(db, sender, "support.view") and sender.id != conv.customer_id
+    is_staff = _is_staff(db, sender) and sender.id != conv.customer_id
     msg = SupportMessage(
         conversation_id=conv.id,
         sender_id=sender.id,
@@ -291,10 +435,6 @@ def _persist_message(
         created_at=now,
     )
     conv.last_message_at = now
-    # A customer replying to a resolved chat reopens it.
-    if not is_staff and conv.status in ("resolved", "closed"):
-        conv.status = "open"
-        conv.closed_at = None
     db.add(msg)
     db.commit()
     db.refresh(msg)
@@ -345,14 +485,26 @@ async def support_ws(websocket: WebSocket, conversation_id: int, token: Optional
                     text = (data.get("body") or "").strip()
                     if not text:
                         continue
-                    # Reload conv to update last_message_at safely.
+                    # Reload conv to check current status
                     conv = db.query(SupportConversation).filter(
                         SupportConversation.id == conversation_id
                     ).first()
+                    if conv is None or conv.status in ("resolved", "closed"):
+                        await websocket.send_json({
+                            "type": "error",
+                            "message": "This conversation has been resolved and closed. Please open a new conversation.",
+                        })
+                        continue
                     msg = _persist_message(db, conv, user, text[:4000], data.get("attachment_url"))
                     await support_manager.broadcast(
                         room, {"type": "message", "message": _serialize_message(msg)}
                     )
+                    if not _is_staff(db, user):
+                        bot_msg = _persist_bot_reply(db, conv, user, text[:4000])
+                        if bot_msg:
+                            await support_manager.broadcast(
+                                room, {"type": "message", "message": _serialize_message(bot_msg)}
+                            )
         except WebSocketDisconnect:
             pass
         finally:

@@ -324,6 +324,38 @@ def verify_and_capture(
             raise HTTPException(status_code=404, detail="Shipment not found for this order")
         shipment.payment_status = "paid"
         shipment.payment_id = razorpay_payment_id or "mock_payment"
+        if shipment.status in ("payment_pending", "pending"):
+            shipment.status = "booked"
+            event = TrackingEvent(
+                shipment_id=shipment.id,
+                status="booked",
+                title="Booking Confirmed",
+                source="Payment Gateway",
+                location="India",
+                description="Payment received successfully. Shipment booked and awaiting pickup.",
+                timestamp=datetime.datetime.utcnow(),
+            )
+            db.add(event)
+            notif = Notification(
+                user_id=shipment.customer_id,
+                title="Booking Confirmed",
+                message=f"Payment received for booking {shipment.booking_number}. Pickup scheduled.",
+                type="shipment",
+                reference_id=shipment.booking_number,
+            )
+            db.add(notif)
+            try:
+                from app.services.notification_service import notification_service
+                notification_service.send_booking_confirmation(
+                    phone=shipment.sender_phone,
+                    booking_number=shipment.booking_number,
+                    courier_name=shipment.courier_name or "TBD",
+                    total_price=shipment.total_price or 0.0,
+                    receiver_country=shipment.receiver_country,
+                )
+            except Exception:
+                pass
+
         db.commit()
         db.refresh(shipment)
         try:
@@ -358,6 +390,38 @@ def verify_and_capture(
 
     shipment.payment_status = "paid"
     shipment.payment_id = razorpay_payment_id
+    if shipment.status in ("payment_pending", "pending"):
+        shipment.status = "booked"
+        event = TrackingEvent(
+            shipment_id=shipment.id,
+            status="booked",
+            title="Booking Confirmed",
+            source="Payment Gateway",
+            location="India",
+            description="Payment received successfully. Shipment booked and awaiting pickup.",
+            timestamp=datetime.datetime.utcnow(),
+        )
+        db.add(event)
+        notif = Notification(
+            user_id=shipment.customer_id,
+            title="Booking Confirmed",
+            message=f"Payment received for booking {shipment.booking_number}. Pickup scheduled.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        )
+        db.add(notif)
+        try:
+            from app.services.notification_service import notification_service
+            notification_service.send_booking_confirmation(
+                phone=shipment.sender_phone,
+                booking_number=shipment.booking_number,
+                courier_name=shipment.courier_name or "TBD",
+                total_price=shipment.total_price or 0.0,
+                receiver_country=shipment.receiver_country,
+            )
+        except Exception:
+            pass
+
     db.commit()
     db.refresh(shipment)
     try:
