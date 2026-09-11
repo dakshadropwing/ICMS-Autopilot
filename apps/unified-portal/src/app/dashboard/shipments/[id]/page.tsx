@@ -469,13 +469,14 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                   >
                     <FileText size={12} strokeWidth={2} /> Invoice PDF
                   </button>
-                  <button
-                    onClick={() => window.print()}
+                  <Link
+                    href={`/receipt?booking=${encodeURIComponent(shipment.booking_number)}`}
+                    target="_blank"
                     className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white hover:bg-brand-light/30 px-3 py-2 rounded-xl transition-all cursor-pointer"
-                    title="Print receipt"
+                    title="View and print official tax invoice receipt"
                   >
-                    <Printer size={12} strokeWidth={2} /> Receipt
-                  </button>
+                    <Printer size={12} strokeWidth={2} /> Tax Receipt
+                  </Link>
                 </div>
 
                 {/* Key numbers grid */}
