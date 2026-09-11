@@ -288,7 +288,7 @@ export default function KYCPage() {
           <span>Document Verification</span>
           {verificationPendingCount > 0 && (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-              activeTab === 'verification' ? 'bg-white text-brand' : 'bg-emerald-100 text-brand'
+              activeTab === 'verification' ? 'bg-white text-[#1A4A22]' : 'bg-emerald-100 text-emerald-800'
             }`}>
               {verificationPendingCount}
             </span>
@@ -308,7 +308,7 @@ export default function KYCPage() {
           <span>Updation Queue</span>
           {updationPendingCount > 0 && (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-              activeTab === 'updation' ? 'bg-white text-brand' : 'bg-amber-100 text-amber-900'
+              activeTab === 'updation' ? 'bg-white text-[#1A4A22]' : 'bg-amber-100 text-amber-900'
             }`}>
               {updationPendingCount}
             </span>
@@ -617,7 +617,7 @@ export default function KYCPage() {
           <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
               <div className="flex items-center gap-2">
-                <ArrowRightLeft size={18} className="text-brand" />
+                <ArrowRightLeft size={18} className="text-[var(--brand-dark,#1A4A22)]" />
                 <h3 className="text-base font-bold text-gray-900">
                   KYC Updation Review — <span className="uppercase text-[var(--brand-dark,#1A4A22)]">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
                 </h3>
