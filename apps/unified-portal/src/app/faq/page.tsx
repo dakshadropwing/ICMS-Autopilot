@@ -5,7 +5,7 @@ import { ChevronDown, Phone, Mail, MessageCircle, HelpCircle } from 'lucide-reac
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
-import WhatsAppButton from '@/components/WhatsAppButton';
+import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import { fadeUp, staggerContainer, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
 import Image from 'next/image';
 
@@ -292,7 +292,7 @@ export default function FAQPage() {
                 rel="noopener noreferrer"
                 className="flex items-center justify-center space-x-2 bg-[#25D366] hover:bg-[#20b558] text-white font-bold px-8 py-4 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 w-full sm:w-auto text-sm tracking-wide uppercase"
               >
-                <MessageCircle size={18} strokeWidth={2.5} />
+                <WhatsAppIcon size={18} />
                 <span>WhatsApp Us</span>
               </a>
               <a href="tel:+919600879666"

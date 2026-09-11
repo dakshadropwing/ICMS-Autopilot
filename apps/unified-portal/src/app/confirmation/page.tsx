@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, FileText, Loader2 } from 'lucide-react';
 import { getApiBaseUrl, shipmentsApi, documentsApi } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
+import { WhatsAppIcon } from '@/components/WhatsAppButton';
 
 const API_BASE = getApiBaseUrl();
 
@@ -146,7 +147,7 @@ function ConfirmationContent() {
             </Link>
             <a href={waMsg} target="_blank" rel="noopener noreferrer"
               className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white px-5 py-3.5 rounded-xl font-bold transition-colors">
-              <MessageCircle size={18} />
+              <WhatsAppIcon size={18} />
               <span>WhatsApp Us</span>
             </a>
             <div className="flex flex-wrap gap-3">

@@ -10,7 +10,7 @@ import {
   Lock, Eye, EyeOff, ShieldCheck, Calendar, Hash,
   ArrowRight, ArrowLeft, Package, Headphones, ChevronRight, CheckCircle2
 } from 'lucide-react';
-import { getApiBaseUrl } from '@/lib/api';
+import { getApiBaseUrl, kycApi, type KYCDoc } from '@/lib/api';
 import { staggerContainer, staggerItem } from '@/lib/motion';
 
 const BASE_URL = getApiBaseUrl();
@@ -56,6 +56,7 @@ export default function ProfilePage() {
   const router = useRouter();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [kycStatus, setKycStatus] = useState<{ all_approved: boolean; documents: KYCDoc[] } | null>(null);
   const [fetching, setFetching] = useState(true);
 
   // Password form state
@@ -74,12 +75,10 @@ export default function ProfilePage() {
   }, [loading, isLoggedIn, router]);
 
   useEffect(() => {
-    apiFetch<UserProfile>('/api/auth/me')
-      .then((p) => {
-        setProfile(p);
-      })
-      .catch(() => {})
-      .finally(() => setFetching(false));
+    Promise.all([
+      apiFetch<UserProfile>('/api/auth/me').then((p) => setProfile(p)).catch(() => {}),
+      kycApi.status().then((status) => setKycStatus(status)).catch(() => {}),
+    ]).finally(() => setFetching(false));
   }, []);
 
   const handlePasswordChange = async (e: React.FormEvent) => {
@@ -134,6 +133,49 @@ export default function ProfilePage() {
     : 'September 2026';
 
   const initialLetter = (profile?.full_name ?? profile?.email ?? 'U')[0].toUpperCase();
+
+  const getKycDisplay = () => {
+    const docs = kycStatus?.documents || [];
+    const approvedDocs = docs.filter(d => d.status === 'approved' && !d.is_superseded);
+    const pendingDocs = docs.filter(d => d.status === 'pending' && !d.is_superseded);
+    const rejectedDocs = docs.filter(d => d.status === 'rejected' && !d.is_superseded);
+
+    if (kycStatus?.all_approved || (profile?.is_verified && rejectedDocs.length === 0 && pendingDocs.length === 0)) {
+      return {
+        label: 'Verified & Approved',
+        badgeText: 'Active • Verified',
+        badgeClass: 'text-emerald-700 bg-emerald-100/60',
+      };
+    }
+    if (rejectedDocs.length > 0) {
+      return {
+        label: 'Action Required',
+        badgeText: 'Document Rejected',
+        badgeClass: 'text-rose-700 bg-rose-100/60',
+      };
+    }
+    if (pendingDocs.length > 0) {
+      return {
+        label: 'Under Review',
+        badgeText: 'Verification Pending',
+        badgeClass: 'text-amber-700 bg-amber-100/60',
+      };
+    }
+    if (approvedDocs.length > 0) {
+      return {
+        label: 'Partially Verified',
+        badgeText: `${approvedDocs.length} Doc(s) Approved`,
+        badgeClass: 'text-emerald-700 bg-emerald-100/60',
+      };
+    }
+    return {
+      label: profile?.is_verified ? 'Verified' : 'Pending Submission',
+      badgeText: profile?.is_verified ? 'Active • Verified' : 'Documents Required',
+      badgeClass: profile?.is_verified ? 'text-emerald-700 bg-emerald-100/60' : 'text-slate-600 bg-slate-200/60',
+    };
+  };
+
+  const kycDisplay = getKycDisplay();
 
   return (
     <div className="min-h-screen bg-[#F8FAF8] py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
@@ -266,17 +308,17 @@ export default function ProfilePage() {
                   </span>
                 </div>
 
-                {/* Account ID */}
+                {/* KYC Status */}
                 <div className="bg-[#F8FAF8] border border-gray-200/70 rounded-2xl p-4 space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-                    <Hash size={12} />
-                    <span>Account ID</span>
+                    <ShieldCheck size={12} />
+                    <span>KYC Status</span>
                   </div>
-                  <p className="text-sm font-bold font-mono text-emerald-800">
-                    UID #{profile?.id}
+                  <p className="text-sm font-bold text-gray-900">
+                    {kycDisplay.label}
                   </p>
-                  <span className="inline-block text-[10px] font-bold text-emerald-700 bg-emerald-100/60 px-2 py-0.5 rounded-md">
-                    Active &bull; Verified
+                  <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-md ${kycDisplay.badgeClass}`}>
+                    {kycDisplay.badgeText}
                   </span>
                 </div>
               </div>

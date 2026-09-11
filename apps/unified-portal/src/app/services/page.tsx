@@ -18,6 +18,7 @@ const SERVICES = [
     tag: 'Most Popular',
     tagColor: 'bg-brand text-white',
     title: 'Worldwide Express Air Courier',
+    shortTitle: 'Worldwide Express',
     subtitle: 'Ship to 220+ countries via DHL, FedEx, UPS & Aramex',
     desc: 'Door-to-door express courier with real-time tracking, transparent pricing derived from official master tariffs, and free doorstep pickup across all major Indian cities.',
     image: '/images/express_air_cargo.jpg',
@@ -38,6 +39,7 @@ const SERVICES = [
     tag: '30% Student Discount',
     tagColor: 'bg-[var(--brand-primary)] text-white',
     title: 'University & Student Express',
+    shortTitle: 'University & Student Express',
     subtitle: 'Priority document lane for study-abroad students',
     desc: 'Specially designed for university applicants — send transcripts, I-20 forms, SOPs and admissions packets with 30% off standard rates using promo code STUDENT30 and guaranteed delivery timelines.',
     image: '/images/travel_baggage_packing.jpg',
@@ -58,6 +60,7 @@ const SERVICES = [
     tag: 'CSB-V Compliant',
     tagColor: 'bg-[var(--brand-light)] text-[var(--brand-dark)]',
     title: 'E-Commerce & B2B Exports',
+    shortTitle: 'E-Commerce & B2B Exports',
     subtitle: 'Automated customs paperwork for online sellers',
     desc: 'Scale your international e-commerce store with bulk shipment rates, automated commercial invoice generation, and CSB-V customs filing. Ideal for Shopify, Amazon, and Etsy exporters.',
     image: '/images/customs_documentation.jpg',
@@ -78,6 +81,7 @@ const SERVICES = [
     tag: 'Save up to 70%',
     tagColor: 'bg-[var(--brand-light)] text-[var(--brand-dark)]',
     title: 'Excess Baggage & Heavy Freight',
+    shortTitle: 'Excess Baggage & Heavy Freight',
     subtitle: 'Air & sea cargo for shipments above 25 kg',
     desc: 'For large shipments, our heavy cargo service offers air freight and economy sea options with competitive tariffs — saving up to 70% compared to airline excess baggage fees.',
     image: '/images/doorstep_delivery.jpg',
@@ -169,7 +173,7 @@ export default function ServicesPage() {
                 className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-ink-soft hover:text-brand hover:bg-brand-light whitespace-nowrap transition-all shrink-0"
               >
                 <s.Icon size={15} strokeWidth={2} />
-                {s.title.split(' ').slice(0, 2).join(' ')}
+                {s.shortTitle || s.title}
               </a>
             ))}
           </div>

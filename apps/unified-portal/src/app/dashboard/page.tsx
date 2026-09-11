@@ -21,7 +21,7 @@ import {
   Download, Receipt, FileSpreadsheet, Filter, ExternalLink, Headphones, User,
   CreditCard,
 } from 'lucide-react';
-import WhatsAppButton from '@/components/WhatsAppButton';
+import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
@@ -2476,7 +2476,7 @@ export default function DashboardPage() {
               aria-label="Chat on WhatsApp"
             >
               <div className="w-10 h-10 bg-[#E9FEF0] rounded-xl flex items-center justify-center group-hover:bg-[#25D366] transition-colors">
-                <MessageSquare size={18} className="text-[#25D366] group-hover:text-white transition-colors" strokeWidth={2} />
+                <WhatsAppIcon size={20} className="text-[#25D366] group-hover:text-white transition-colors" />
               </div>
               <span className="text-xs font-bold text-ink">WhatsApp</span>
             </a>

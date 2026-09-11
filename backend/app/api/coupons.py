@@ -10,7 +10,7 @@ DELETE /api/coupons/admin/{id}  — Admin: delete coupon
 import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/coupons", tags=["coupons"])
 
 class CouponValidateRequest(BaseModel):
     code: str
-    order_amount: float
+    order_amount: float = Field(..., gt=0)
 
 
 class CouponValidateResponse(BaseModel):
@@ -42,22 +42,22 @@ class CouponCreate(BaseModel):
     code: str
     description: Optional[str] = None
     discount_type: str = "percentage"  # percentage | fixed
-    discount_value: float
-    min_order_amount: float = 0.0
-    max_discount_amount: Optional[float] = None
+    discount_value: float = Field(..., gt=0)
+    min_order_amount: float = Field(0.0, ge=0)
+    max_discount_amount: Optional[float] = Field(None, ge=0)
     is_active: bool = True
-    max_uses: Optional[int] = None
+    max_uses: Optional[int] = Field(None, ge=1)
     valid_until: Optional[datetime.datetime] = None
 
 
 class CouponUpdate(BaseModel):
     description: Optional[str] = None
     discount_type: Optional[str] = None
-    discount_value: Optional[float] = None
-    min_order_amount: Optional[float] = None
-    max_discount_amount: Optional[float] = None
+    discount_value: Optional[float] = Field(None, gt=0)
+    min_order_amount: Optional[float] = Field(None, ge=0)
+    max_discount_amount: Optional[float] = Field(None, ge=0)
     is_active: Optional[bool] = None
-    max_uses: Optional[int] = None
+    max_uses: Optional[int] = Field(None, ge=1)
     valid_until: Optional[datetime.datetime] = None
 
 
