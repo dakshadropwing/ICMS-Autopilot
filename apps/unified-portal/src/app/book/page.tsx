@@ -79,7 +79,7 @@ const LABEL = "block text-xs font-semibold text-ink-soft uppercase tracking-wide
 
 function OrderSummary({ 
   country, courier, itemType, weight, chargeableWeight, total, days, promoDiscount, onApplyPromo, promoError, validatingPromo,
-  selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge
+  selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge, initialCode
 }: {
   country: string; 
   courier: string; 
@@ -97,8 +97,15 @@ function OrderSummary({
   walletBalance: number;
   isRemote: boolean;
   remoteSurcharge: number;
+  initialCode?: string;
 }) {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialCode || '');
+
+  useEffect(() => {
+    if (initialCode && !code) {
+      setCode(initialCode);
+    }
+  }, [initialCode]);
 
   const grossAfterPromo = promoDiscount?.valid ? promoDiscount.final_amount : total;
   const walletDeduction = useWallet ? Math.min(walletBalance, grossAfterPromo) : 0;
@@ -318,6 +325,7 @@ function BookContent() {
   const urlTotal = parseFloat(params.get('total') || '') || 0;
   const urlDays = params.get('days') || '';
   const urlItemType = params.get('itemType') || 'Document & Parcels';
+  const urlPromo = (params.get('promo') || params.get('coupon') || '').trim();
 
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
@@ -893,6 +901,13 @@ function BookContent() {
       setValidatingPromo(false);
     }
   };
+
+  // Auto-apply promo from URL if provided (e.g. STUDENT30)
+  useEffect(() => {
+    if (urlPromo && totalPrice > 0 && !promoDiscount && !validatingPromo) {
+      handleApplyPromo(urlPromo);
+    }
+  }, [urlPromo, totalPrice]);
 
   // ─── Inline KYC Document Upload ────────────────────────────────────────────
   const handleInlineKycUpload = async (e: React.FormEvent) => {
@@ -2554,6 +2569,7 @@ function BookContent() {
               walletBalance={walletBalance}
               isRemote={isRemote}
               remoteSurcharge={remoteSurcharge}
+              initialCode={urlPromo}
             />
           </div>
 

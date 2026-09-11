@@ -92,7 +92,7 @@ def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = 
     coupon = db.query(Coupon).filter(
         Coupon.code == code_clean,
         Coupon.is_active == True,  # noqa: E712
-        Coupon.tenant_id == tenant_id,
+        (Coupon.tenant_id == tenant_id) | (Coupon.tenant_id == None) | (Coupon.tenant_id == 1),
     ).first()
 
     if not coupon:

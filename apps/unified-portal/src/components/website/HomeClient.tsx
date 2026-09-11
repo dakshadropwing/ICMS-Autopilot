@@ -72,7 +72,7 @@ const COURIER_BADGES: Record<string, { bg: string; text: string; border: string 
 
 const TICKER_ITEMS = [
   { text: 'DAILY AIR FREIGHT DEPARTURES ACTIVE FROM CHENNAI (MAA), MUMBAI (BOM) & DELHI (DEL)', Icon: Plane },
-  { text: 'STUDENT SPECIAL: EXTRA 45% OFF ON UNIVERSITY TRANSCRIPTS & EXTRA BAGGAGE TO USA/UK', Icon: GraduationCap },
+  { text: 'STUDENT SPECIAL: 30% OFF ON UNIVERSITY TRANSCRIPTS WITH PROMO STUDENT30', Icon: GraduationCap },
   { text: 'COMPLIMENTARY VACUUM COMPRESSION PACKAGING FOR CLOTHES & FOOD PRODUCTS', Icon: Package },
   { text: '100% CUSTOMS DUTY CLEARANCE GUARANTEE WITH AUTOMATED CSB-V E-COMMERCE FILING', Icon: ShieldCheck },
   { text: 'REAL-TIME WHATSAPP MILESTONE NOTIFICATIONS DIRECT TO SENDER & RECIPIENT', Icon: Smartphone },
@@ -81,12 +81,12 @@ const TICKER_ITEMS = [
 const LOGISTICS_SERVICES = [
   {
     title: 'University & Student Express',
-    tag: '50%+ Student Discount',
-    desc: 'Express dispatch for University Transcripts, I-20 Forms, and Admissions Packets with 2–4 day guaranteed delivery.',
+    tag: '30% Student Discount',
+    desc: 'Express dispatch for University Transcripts, I-20 Forms, and Admissions Packets with 30% off using promo code STUDENT30.',
     image: '/images/travel_baggage_packing.jpg',
     bg: 'bg-[var(--bg-alt)] border-[var(--brand-tint-border)]',
-    link: '/services#student',
-    highlights: ['Free WES / University Envelope', 'Live AWB WhatsApp Alerts', '100% On-Time Guarantee'],
+    link: '/book?category=Document%20%26%20Parcels&promo=STUDENT30',
+    highlights: ['Promo STUDENT30 (30% Off)', 'Live AWB WhatsApp Alerts', '100% On-Time Guarantee'],
   },
   {
     title: 'Customs & Documentation Shield',
