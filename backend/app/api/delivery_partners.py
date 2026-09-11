@@ -229,10 +229,47 @@ def create_zone(
     code: str, req: ZoneCreate, db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF)),
 ):
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
+    if not partner:
+        raise HTTPException(404, f"Partner '{code}' not found")
+
+    match_type = (req.match_type or "COUNTRY").strip()
+    match_val = req.match_value.strip().lower()
+    zone_str = req.zone.strip()
+    if zone_str.lower().startswith("zone "):
+        zone_str = zone_str[5:].strip()
+
+    country_val = req.country.strip() if req.country else (
+        req.match_value.strip().title() if match_type == "COUNTRY" else None
+    )
+    svc = req.service.strip() if req.service else None
+
+    # Upsert if existing mapping exists for this partner + match_type + match_value
+    existing = db.query(PartnerZone).filter(
+        PartnerZone.partner_code == code.upper(),
+        PartnerZone.match_type == match_type,
+        PartnerZone.match_value == match_val,
+        PartnerZone.service == svc,
+    ).first()
+
+    if existing:
+        existing.zone = zone_str
+        existing.country = country_val
+        existing.is_active = True
+        existing.source = "manual entry"
+        db.commit()
+        db.refresh(existing)
+        return existing
+
     zone = PartnerZone(
-        partner_code=code.upper(), match_type=req.match_type,
-        match_value=req.match_value.strip().lower(), country=req.country,
-        zone=req.zone, service=req.service, source="manual entry",
+        partner_code=code.upper(),
+        match_type=match_type,
+        match_value=match_val,
+        country=country_val,
+        zone=zone_str,
+        service=svc,
+        source="manual entry",
+        is_active=True,
     )
     db.add(zone)
     db.commit()

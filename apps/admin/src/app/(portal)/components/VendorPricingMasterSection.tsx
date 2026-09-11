@@ -133,7 +133,11 @@ export default function VendorPricingMasterSection() {
   const [slabSearch, setSlabSearch] = useState('');
 
   // Add Zone State
-  const [newZone, setNewZone] = useState({ match_value: '', zone: '', service: '' });
+  const [newZone, setNewZone] = useState({ match_type: 'COUNTRY', match_value: '', zone: '', service: '' });
+  const [zoneLoading, setZoneLoading] = useState(false);
+  const [zoneError, setZoneError] = useState<string | null>(null);
+  const [zoneSuccess, setZoneSuccess] = useState<string | null>(null);
+  const [deletingZoneId, setDeletingZoneId] = useState<number | null>(null);
   
   // Add Slab State
   const [newSlab, setNewSlab] = useState({
@@ -340,6 +344,40 @@ export default function VendorPricingMasterSection() {
       alert(e.message || 'Failed to delete vendor');
     } finally {
       setDeletingVendor(false);
+    }
+  };
+
+  const handleAddZone = async () => {
+    setZoneError(null);
+    setZoneSuccess(null);
+    if (!newZone.match_value.trim()) {
+      setZoneError('Please enter a country name or postal code.');
+      return;
+    }
+    if (!newZone.zone.trim()) {
+      setZoneError('Please enter a zone number or name.');
+      return;
+    }
+    let cleanZone = newZone.zone.trim();
+    if (cleanZone.toLowerCase().startsWith('zone ')) {
+      cleanZone = cleanZone.slice(5).trim();
+    }
+    setZoneLoading(true);
+    try {
+      await deliveryPartnersApi.createZone(activePartnerCode, {
+        match_type: newZone.match_type,
+        match_value: newZone.match_value.trim(),
+        country: newZone.match_type === 'COUNTRY' ? newZone.match_value.trim() : undefined,
+        zone: cleanZone,
+        service: newZone.service?.trim() || undefined,
+      } as any);
+      setZoneSuccess(`Successfully mapped "${newZone.match_value.trim()}" to Zone ${cleanZone}!`);
+      setNewZone({ match_type: 'COUNTRY', match_value: '', zone: '', service: '' });
+      await Promise.all([loadPartnerTables(), loadPartners()]);
+    } catch (err: any) {
+      setZoneError(err?.message || 'Failed to map country zone.');
+    } finally {
+      setZoneLoading(false);
     }
   };
 
@@ -839,59 +877,116 @@ export default function VendorPricingMasterSection() {
                     </div>
                   </div>
 
+                  {zoneError && (
+                    <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-center justify-between shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle size={15} className="text-red-500 shrink-0" />
+                        <span>{zoneError}</span>
+                      </div>
+                      <button onClick={() => setZoneError(null)} className="text-red-400 hover:text-red-700 font-bold ml-2 text-sm">✕</button>
+                    </div>
+                  )}
+
+                  {zoneSuccess && (
+                    <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-semibold text-emerald-800 flex items-center justify-between shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                        <span>{zoneSuccess}</span>
+                      </div>
+                      <button onClick={() => setZoneSuccess(null)} className="text-emerald-500 hover:text-emerald-800 font-bold ml-2 text-sm">✕</button>
+                    </div>
+                  )}
+
                   {/* Zones List */}
-                  <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white">
+                  <div className="max-h-72 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white shadow-sm">
                     {zones.length > 0 ? (
                       zones.map((z) => (
-                        <div key={z.id} className="p-3 text-xs flex items-center justify-between gap-3">
-                          <span className="font-bold text-gray-900">{z.match_value}</span>
-                          <span className="text-gray-500 font-medium">{z.match_type} {z.service ? `· ${z.service}` : ''}</span>
-                          <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
-                            Zone {z.zone}
-                          </span>
-                          <button
-                            onClick={async () => {
-                              await deliveryPartnersApi.deleteZone(z.id);
-                              loadPartnerTables();
-                            }}
-                            className="text-gray-400 hover:text-red-600 p-1"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                        <div key={z.id} className="p-3 text-xs flex items-center justify-between gap-3 hover:bg-gray-50/60 transition-colors">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-gray-900 capitalize">{z.country || z.match_value}</span>
+                            {z.country && z.country.toLowerCase() !== z.match_value.toLowerCase() && (
+                              <span className="text-gray-400 text-[11px] font-normal">({z.match_value})</span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="text-gray-500 text-[11px] font-medium">{z.match_type} {z.service ? `· ${z.service}` : ''}</span>
+                            <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
+                              Zone {z.zone}
+                            </span>
+                            <button
+                              onClick={async () => {
+                                try {
+                                  setDeletingZoneId(z.id);
+                                  await deliveryPartnersApi.deleteZone(z.id);
+                                  await Promise.all([loadPartnerTables(), loadPartners()]);
+                                } catch (err: any) {
+                                  setZoneError(err?.message || 'Failed to delete zone mapping.');
+                                } finally {
+                                  setDeletingZoneId(null);
+                                }
+                              }}
+                              disabled={deletingZoneId === z.id}
+                              className="text-gray-400 hover:text-red-600 p-1 rounded transition-colors disabled:opacity-40"
+                              title="Delete mapping"
+                            >
+                              {deletingZoneId === z.id ? <Loader2 size={13} className="animate-spin text-red-500" /> : <Trash2 size={13} />}
+                            </button>
+                          </div>
                         </div>
                       ))
                     ) : (
                       <div className="p-8 text-center text-gray-400 text-xs">
-                        No country zone mappings configured yet.
+                        No country zone mappings configured yet. Use the form below to add one.
                       </div>
                     )}
                   </div>
 
-                  {/* Add Zone */}
-                  <div className="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 flex-wrap">
-                    <input
-                      placeholder="Country name / Pincode"
-                      value={newZone.match_value}
-                      onChange={(e) => setNewZone({ ...newZone, match_value: e.target.value })}
-                      className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-48"
-                    />
-                    <input
-                      placeholder="Zone #"
-                      value={newZone.zone}
-                      onChange={(e) => setNewZone({ ...newZone, zone: e.target.value })}
-                      className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-24"
-                    />
-                    <button
-                      onClick={async () => {
-                        if (!newZone.match_value || !newZone.zone) return;
-                        await deliveryPartnersApi.createZone(activePartnerCode, newZone as any);
-                        setNewZone({ match_value: '', zone: '', service: '' });
-                        loadPartnerTables();
-                      }}
-                      className="px-4 py-2 bg-[#171A17] hover:bg-black text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Plus size={13} /> Map Country Zone
-                    </button>
+                  {/* Add Zone Form */}
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <div className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
+                      <Plus size={13} className="text-[#1A4A22]" />
+                      <span>Map New Destination Country or Pincode to Zone</span>
+                    </div>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <select
+                        value={newZone.match_type}
+                        onChange={(e) => setNewZone({ ...newZone, match_type: e.target.value })}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#1A4A22]"
+                      >
+                        <option value="COUNTRY">Country</option>
+                        <option value="POSTCODE_PREFIX">Postcode Prefix</option>
+                        <option value="POSTCODE_RANGE">Postcode Range</option>
+                      </select>
+                      <input
+                        placeholder={newZone.match_type === 'COUNTRY' ? 'Country name (e.g. Spain, France)' : 'Pincode prefix / range'}
+                        value={newZone.match_value}
+                        onChange={(e) => setNewZone({ ...newZone, match_value: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAddZone(); }}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold flex-1 min-w-[180px] focus:outline-none focus:ring-1 focus:ring-[#1A4A22]"
+                      />
+                      <input
+                        placeholder="Zone # (e.g. 7)"
+                        value={newZone.zone}
+                        onChange={(e) => setNewZone({ ...newZone, zone: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAddZone(); }}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-28 focus:outline-none focus:ring-1 focus:ring-[#1A4A22]"
+                      />
+                      <input
+                        placeholder="Service (optional)"
+                        value={newZone.service}
+                        onChange={(e) => setNewZone({ ...newZone, service: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAddZone(); }}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-32 focus:outline-none focus:ring-1 focus:ring-[#1A4A22]"
+                      />
+                      <button
+                        onClick={handleAddZone}
+                        disabled={zoneLoading}
+                        className="px-4 py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-sm transition-all"
+                      >
+                        {zoneLoading ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                        <span>Map Country Zone</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1267,13 +1362,13 @@ export default function VendorPricingMasterSection() {
                     <AlertTriangle size={16} className="text-amber-600 shrink-0" />
                   )}
                   <span>
-                    {uploadModalResult.message || (uploadModalResult.dry_run ? 'Dry-Run Verification Passed' : 'Rates Committed to Database!')}
+                    {(uploadModalResult as any).message || (uploadModalResult.dry_run ? 'Dry-Run Verification Passed' : 'Rates Committed to Database!')}
                   </span>
                 </div>
-                {uploadModalResult.partners_updated && uploadModalResult.partners_updated.length > 0 && (
+                {(uploadModalResult as any).partners_updated && (uploadModalResult as any).partners_updated.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1 text-[11px] text-gray-600">
                     <span className="font-semibold text-gray-700">Couriers Updated:</span>
-                    {uploadModalResult.partners_updated.map((code) => (
+                    {(uploadModalResult as any).partners_updated.map((code: string) => (
                       <span key={code} className="px-1.5 py-0.5 bg-emerald-100/70 text-emerald-800 font-bold rounded">
                         {code}
                       </span>
@@ -1284,11 +1379,11 @@ export default function VendorPricingMasterSection() {
                   Found <strong>{uploadModalResult.zones_found ?? uploadModalResult.zones_imported ?? 0} zones</strong> and{' '}
                   <strong>{uploadModalResult.slabs_found ?? uploadModalResult.slabs_imported ?? 0} rate slabs</strong>.
                 </p>
-                {uploadModalResult.sample_quotes && uploadModalResult.sample_quotes.length > 0 && (
+                {(uploadModalResult as any).sample_quotes && (uploadModalResult as any).sample_quotes.length > 0 && (
                   <div className="mt-2 border-t border-gray-200 pt-2 space-y-1">
                     <p className="font-bold text-[11px] text-gray-700">Sample Live Quotes Verified:</p>
                     <div className="grid grid-cols-2 gap-1.5 max-h-28 overflow-y-auto font-mono text-[10px]">
-                      {uploadModalResult.sample_quotes.slice(0, 6).map((q: any, i: number) => (
+                      {(uploadModalResult as any).sample_quotes.slice(0, 6).map((q: any, i: number) => (
                         <div key={i} className="bg-white p-1.5 rounded border border-gray-200">
                           <span className="font-bold capitalize">{q.destination}</span> ({q.weight_kg}kg): ₹{q.customer_total?.toLocaleString()}
                         </div>
