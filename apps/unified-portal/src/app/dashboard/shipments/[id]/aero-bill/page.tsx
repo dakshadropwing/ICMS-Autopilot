@@ -151,15 +151,14 @@ export default function AeroBillPage() {
   const isOnline = !isCash && !isBank;
 
   // Financial
-  const baseF = pricing.base_price || 0;
-  const fuelF = pricing.fuel_surcharge || 0;
-  const courierCharges = baseF + fuelF;
+  const totalVal = pricing.total_price || ((pricing.base_price || 0) + (pricing.fuel_surcharge || 0) + (pricing.gst || 0));
+  const gstVal = pricing.gst ?? 0;
   const remoteF = pricing.remote_area_surcharge || 0;
   const medF = pricing.medicine_surcharge || 0;
   const elecF = pricing.electronics_surcharge || 0;
-  const otherCharge = remoteF + medF + elecF;
-  const gstVal = pricing.gst || 0;
-  const totalVal = pricing.total_price || (courierCharges + otherCharge + gstVal);
+  const discF = (pricing as any).discount_amount || 0;
+  const otherCharge = Math.max(0, (remoteF + medF + elecF) - discF);
+  const courierCharges = totalVal > 0 ? Math.max(0, totalVal - gstVal - otherCharge) : ((pricing.base_price || 0) + (pricing.fuel_surcharge || 0));
 
   // Weights
   const actWt = pkg.actual_weight_kg ?? 0;
@@ -175,7 +174,8 @@ export default function AeroBillPage() {
 
   // Pickup
   const pickupDate = (bill as any).pickup_date || bill.created_at?.split('T')[0] || new Date().toISOString().split('T')[0];
-  const pickupSlot = (bill as any).pickup_slot || '10:00 AM - 01:00 PM';
+  const rawPickupSlot = (bill as any).pickup_slot || '10:00 AM - 01:00 PM';
+  const pickupSlot = String(rawPickupSlot).replace(/\ufffd/g, '-').replace(/[–—]/g, '-');
 
   // Invoice row
   const goodsDesc = pkg.description || pkg.category || 'Commercial Goods / Parcels';

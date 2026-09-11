@@ -106,11 +106,11 @@ function ReceiptContent() {
     ? `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     : '—';
 
-  const base = shipment.base_price ?? (shipment.total_price != null ? shipment.total_price / 1.18 / 1.18 : null);
-  const fuel = shipment.fuel_surcharge ?? (base != null ? base * 0.18 : null);
-  const subtotal = base != null && fuel != null ? base + fuel : null;
-  const gst = shipment.gst ?? (subtotal != null ? subtotal * 0.18 : null);
-  const total = shipment.total_price;
+  const total = shipment.total_price != null ? Number(shipment.total_price) : null;
+  const gst = shipment.gst != null ? Number(shipment.gst) : (total != null ? (total * 18) / 118 : null);
+  const subtotal = total != null && gst != null ? Math.max(0, total - gst) : null;
+  const fuel = shipment.fuel_surcharge != null && shipment.fuel_surcharge > 0 ? Number(shipment.fuel_surcharge) : null;
+  const base = subtotal != null && fuel != null ? Math.max(0, subtotal - fuel) : (subtotal != null ? subtotal : shipment.base_price);
 
   const bookedDate = new Date(shipment.created_at);
 

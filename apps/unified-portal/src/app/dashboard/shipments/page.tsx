@@ -121,23 +121,26 @@ function exportShipmentsToCSV(shipments: ShipmentOut[], filename = 'uniex-shipme
     'Booking Date',
   ];
 
-  const rows = shipments.map(s => [
-    `"${s.booking_number || ''}"`,
-    `"${s.awb_number || ''}"`,
-    `"${STATUS_HUMAN[s.status] || s.status || ''}"`,
-    `"${s.courier_name || ''}"`,
-    `"${s.sender_city || 'India'}"`,
-    `"${s.receiver_country || ''}"`,
-    `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
-    s.actual_weight ?? '',
-    s.chargeable_weight ?? '',
-    s.total_price ?? '',
-    `"${s.currency || 'INR'}"`,
-    `"${s.created_at ? new Date(s.created_at).toLocaleDateString('en-IN') : ''}"`,
-  ]);
+  const rows = shipments.map(s => {
+    const dateStr = s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : '';
+    return [
+      `"${s.booking_number || ''}"`,
+      `"${s.awb_number || ''}"`,
+      `"${STATUS_HUMAN[s.status] || s.status || ''}"`,
+      `"${s.courier_name || ''}"`,
+      `"${s.sender_city || 'India'}"`,
+      `"${s.receiver_country || ''}"`,
+      `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
+      s.actual_weight ?? '',
+      s.chargeable_weight ?? '',
+      s.total_price ?? '',
+      `"${s.currency || 'INR'}"`,
+      `"${dateStr}"`,
+    ];
+  });
 
-  const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
@@ -145,6 +148,7 @@ function exportShipmentsToCSV(shipments: ShipmentOut[], filename = 'uniex-shipme
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 function ShipmentCard({ shipment }: { shipment: ShipmentOut }) {

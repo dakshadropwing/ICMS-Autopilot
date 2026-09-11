@@ -1353,27 +1353,32 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       return;
     }
     const headers = ['Booking Number', 'AWB Number', 'Status', 'Sender', 'Sender City', 'Receiver', 'Destination Country', 'Courier', 'Weight (kg)', 'Total Price (INR)', 'Created Date'];
-    const rows = sortedShipments.map(s => [
-      `"${s.booking_number}"`,
-      `"${s.awb_number || ''}"`,
-      `"${s.status}"`,
-      `"${(s.sender_name || '').replace(/"/g, '""')}"`,
-      `"${(s.sender_city || '').replace(/"/g, '""')}"`,
-      `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
-      `"${(s.receiver_country || '').replace(/"/g, '""')}"`,
-      `"${(s.courier_name || '').replace(/"/g, '""')}"`,
-      s.actual_weight || 0,
-      s.total_price || 0,
-      `"${s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : ''}"`
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const rows = sortedShipments.map(s => {
+      const dateStr = s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : '';
+      return [
+        `"${s.booking_number}"`,
+        `"${s.awb_number || ''}"`,
+        `"${s.status}"`,
+        `"${(s.sender_name || '').replace(/"/g, '""')}"`,
+        `"${(s.sender_city || '').replace(/"/g, '""')}"`,
+        `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
+        `"${(s.receiver_country || '').replace(/"/g, '""')}"`,
+        `"${(s.courier_name || '').replace(/"/g, '""')}"`,
+        s.actual_weight || 0,
+        s.total_price || 0,
+        `"${dateStr}"`
+      ];
+    });
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `uniex_shipments_export_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
