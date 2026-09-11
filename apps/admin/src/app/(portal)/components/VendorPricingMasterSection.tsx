@@ -27,6 +27,68 @@ const CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: 'PARCEL', label: 'Parcel (general)' },
 ].sort((a, b) => a.label.localeCompare(b.label));
 
+const TEST_BENCH_COUNTRIES = [
+  'United States',
+  'United Kingdom',
+  'United Arab Emirates',
+  'Canada',
+  'Australia',
+  'Germany',
+  'France',
+  'Singapore',
+  'Saudi Arabia',
+  'Japan',
+  'Malaysia',
+  'New Zealand',
+  'Netherlands',
+  'Italy',
+  'Spain',
+  'Switzerland',
+  'Qatar',
+  'Kuwait',
+  'Oman',
+  'Bahrain',
+  'Ireland',
+  'Sweden',
+  'Denmark',
+  'Norway',
+  'Finland',
+  'Belgium',
+  'Austria',
+  'Poland',
+  'Portugal',
+  'South Africa',
+  'Kenya',
+  'Nigeria',
+  'Tanzania',
+  'Ghana',
+  'Uganda',
+  'Zambia',
+  'Zimbabwe',
+  'Mauritius',
+  'Seychelles',
+  'Madagascar',
+  'Malawi',
+  'Mozambique',
+  'Philippines',
+  'Thailand',
+  'Indonesia',
+  'Vietnam',
+  'Hong Kong',
+  'South Korea',
+  'China',
+  'Sri Lanka',
+  'Bangladesh',
+  'Nepal',
+  'Maldives',
+  'Brazil',
+  'Mexico',
+  'Egypt',
+  'Turkey',
+  'Greece',
+  'Israel',
+];
+
 function NumberField({
   label, value, onChange, step = '0.01', placeholder = '0', min = '0', max
 }: { label: string; value: number | null | undefined; onChange: (v: number) => void; step?: string; placeholder?: string, min?: string, max?: string }) {
@@ -71,7 +133,11 @@ export default function VendorPricingMasterSection() {
   const [slabSearch, setSlabSearch] = useState('');
 
   // Add Zone State
-  const [newZone, setNewZone] = useState({ match_value: '', zone: '', service: '' });
+  const [newZone, setNewZone] = useState({ match_type: 'COUNTRY', match_value: '', zone: '', service: '' });
+  const [zoneLoading, setZoneLoading] = useState(false);
+  const [zoneError, setZoneError] = useState<string | null>(null);
+  const [zoneSuccess, setZoneSuccess] = useState<string | null>(null);
+  const [deletingZoneId, setDeletingZoneId] = useState<number | null>(null);
   
   // Add Slab State
   const [newSlab, setNewSlab] = useState({
@@ -92,6 +158,15 @@ export default function VendorPricingMasterSection() {
   // Seed State
   const [seedingDoc, setSeedingDoc] = useState(false);
   const [seedMsg, setSeedMsg] = useState<string | null>(null);
+
+  // Upload Rate Card from PC Modal State
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadPartnerCode, setUploadPartnerCode] = useState<string>('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadDryRun, setUploadDryRun] = useState(false);
+  const [uploadLoading, setUploadLoading] = useState(false);
+  const [uploadModalResult, setUploadModalResult] = useState<ImportResult | null>(null);
+  const [uploadModalError, setUploadModalError] = useState<string | null>(null);
 
   // Add New Vendor Modal
   const [showAddVendorModal, setShowAddVendorModal] = useState(false);
@@ -114,6 +189,7 @@ export default function VendorPricingMasterSection() {
     actual_weight: 2.5,
     category: 'documents',
   });
+  const [isCustomCountry, setIsCustomCountry] = useState(false);
   const [testResults, setTestResults] = useState<CourierOption[] | null>(null);
   const [testingRate, setTestingRate] = useState(false);
   const [testError, setTestError] = useState('');
@@ -271,6 +347,40 @@ export default function VendorPricingMasterSection() {
     }
   };
 
+  const handleAddZone = async () => {
+    setZoneError(null);
+    setZoneSuccess(null);
+    if (!newZone.match_value.trim()) {
+      setZoneError('Please enter a country name or postal code.');
+      return;
+    }
+    if (!newZone.zone.trim()) {
+      setZoneError('Please enter a zone number or name.');
+      return;
+    }
+    let cleanZone = newZone.zone.trim();
+    if (cleanZone.toLowerCase().startsWith('zone ')) {
+      cleanZone = cleanZone.slice(5).trim();
+    }
+    setZoneLoading(true);
+    try {
+      await deliveryPartnersApi.createZone(activePartnerCode, {
+        match_type: newZone.match_type,
+        match_value: newZone.match_value.trim(),
+        country: newZone.match_type === 'COUNTRY' ? newZone.match_value.trim() : undefined,
+        zone: cleanZone,
+        service: newZone.service?.trim() || undefined,
+      } as any);
+      setZoneSuccess(`Successfully mapped "${newZone.match_value.trim()}" to Zone ${cleanZone}!`);
+      setNewZone({ match_type: 'COUNTRY', match_value: '', zone: '', service: '' });
+      await Promise.all([loadPartnerTables(), loadPartners()]);
+    } catch (err: any) {
+      setZoneError(err?.message || 'Failed to map country zone.');
+    } finally {
+      setZoneLoading(false);
+    }
+  };
+
   const handleImportFile = async (file: File, dryRun: boolean) => {
     if (!activePartnerCode) return;
     setImporting(true);
@@ -301,6 +411,46 @@ export default function VendorPricingMasterSection() {
       setSeedMsg(`Seeding failed: ${err?.message || 'Error parsing doc rate sheets'}`);
     } finally {
       setSeedingDoc(false);
+    }
+  };
+
+  const handleFileSelection = (file: File) => {
+    setSelectedFile(file);
+    setUploadModalResult(null);
+    setUploadModalError(null);
+    const nameLower = file.name.toLowerCase();
+    if (nameLower.endsWith('.md') || nameLower.endsWith('.markdown') || nameLower.includes('rate_calculation') || nameLower.includes('guide')) {
+      setUploadPartnerCode('ALL');
+    } else if (nameLower.includes('dhl')) {
+      setUploadPartnerCode('DHL');
+    } else if (nameLower.includes('fedex') || nameLower.endsWith('.pdf')) {
+      setUploadPartnerCode('FEDEX');
+    } else if (nameLower.includes('atlantic')) {
+      setUploadPartnerCode('ATLANTIC');
+    } else if (nameLower.includes('ups')) {
+      setUploadPartnerCode('UPS');
+    } else if (nameLower.includes('aramex')) {
+      setUploadPartnerCode('ARAMEX');
+    }
+  };
+
+  const handleModalImport = async (dryRun: boolean) => {
+    if (!selectedFile || !uploadPartnerCode) return;
+    setUploadLoading(true);
+    setUploadDryRun(dryRun);
+    setUploadModalError(null);
+    try {
+      const res = await deliveryPartnersApi.importRateCard(uploadPartnerCode, selectedFile, dryRun);
+      setUploadModalResult(res);
+      if (!dryRun) {
+        setSeedMsg(`Successfully imported rate card from "${selectedFile.name}" for ${uploadPartnerCode}!`);
+        await loadPartners();
+        await loadPartnerTables();
+      }
+    } catch (err: any) {
+      setUploadModalError(err?.message || 'Failed to import rate card file.');
+    } finally {
+      setUploadLoading(false);
     }
   };
 
@@ -338,12 +488,17 @@ export default function VendorPricingMasterSection() {
         actions={
           <div className="flex items-center gap-2">
             <button
-              onClick={handleSeedFromDoc}
-              disabled={seedingDoc}
-              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+              onClick={() => {
+                setUploadPartnerCode(activePartnerCode || (partners[0]?.code || 'DHL'));
+                setSelectedFile(null);
+                setUploadModalResult(null);
+                setUploadModalError(null);
+                setShowUploadModal(true);
+              }}
+              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
             >
-              {seedingDoc ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-              <span>Seed Rate Cards (/doc)</span>
+              <Upload size={14} />
+              <span>Upload Rate Card (from PC)</span>
             </button>
             <button
               onClick={() => setShowAddVendorModal(true)}
@@ -722,59 +877,116 @@ export default function VendorPricingMasterSection() {
                     </div>
                   </div>
 
+                  {zoneError && (
+                    <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-center justify-between shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle size={15} className="text-red-500 shrink-0" />
+                        <span>{zoneError}</span>
+                      </div>
+                      <button onClick={() => setZoneError(null)} className="text-red-400 hover:text-red-700 font-bold ml-2 text-sm">✕</button>
+                    </div>
+                  )}
+
+                  {zoneSuccess && (
+                    <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-semibold text-emerald-800 flex items-center justify-between shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                        <span>{zoneSuccess}</span>
+                      </div>
+                      <button onClick={() => setZoneSuccess(null)} className="text-emerald-500 hover:text-emerald-800 font-bold ml-2 text-sm">✕</button>
+                    </div>
+                  )}
+
                   {/* Zones List */}
-                  <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white">
+                  <div className="max-h-72 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white shadow-sm">
                     {zones.length > 0 ? (
                       zones.map((z) => (
-                        <div key={z.id} className="p-3 text-xs flex items-center justify-between gap-3">
-                          <span className="font-bold text-gray-900">{z.match_value}</span>
-                          <span className="text-gray-500 font-medium">{z.match_type} {z.service ? `· ${z.service}` : ''}</span>
-                          <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
-                            Zone {z.zone}
-                          </span>
-                          <button
-                            onClick={async () => {
-                              await deliveryPartnersApi.deleteZone(z.id);
-                              loadPartnerTables();
-                            }}
-                            className="text-gray-400 hover:text-red-600 p-1"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                        <div key={z.id} className="p-3 text-xs flex items-center justify-between gap-3 hover:bg-gray-50/60 transition-colors">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-gray-900 capitalize">{z.country || z.match_value}</span>
+                            {z.country && z.country.toLowerCase() !== z.match_value.toLowerCase() && (
+                              <span className="text-gray-400 text-[11px] font-normal">({z.match_value})</span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="text-gray-500 text-[11px] font-medium">{z.match_type} {z.service ? `· ${z.service}` : ''}</span>
+                            <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
+                              Zone {z.zone}
+                            </span>
+                            <button
+                              onClick={async () => {
+                                try {
+                                  setDeletingZoneId(z.id);
+                                  await deliveryPartnersApi.deleteZone(z.id);
+                                  await Promise.all([loadPartnerTables(), loadPartners()]);
+                                } catch (err: any) {
+                                  setZoneError(err?.message || 'Failed to delete zone mapping.');
+                                } finally {
+                                  setDeletingZoneId(null);
+                                }
+                              }}
+                              disabled={deletingZoneId === z.id}
+                              className="text-gray-400 hover:text-red-600 p-1 rounded transition-colors disabled:opacity-40"
+                              title="Delete mapping"
+                            >
+                              {deletingZoneId === z.id ? <Loader2 size={13} className="animate-spin text-red-500" /> : <Trash2 size={13} />}
+                            </button>
+                          </div>
                         </div>
                       ))
                     ) : (
                       <div className="p-8 text-center text-gray-400 text-xs">
-                        No country zone mappings configured yet.
+                        No country zone mappings configured yet. Use the form below to add one.
                       </div>
                     )}
                   </div>
 
-                  {/* Add Zone */}
-                  <div className="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 flex-wrap">
-                    <input
-                      placeholder="Country name / Pincode"
-                      value={newZone.match_value}
-                      onChange={(e) => setNewZone({ ...newZone, match_value: e.target.value })}
-                      className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-48"
-                    />
-                    <input
-                      placeholder="Zone #"
-                      value={newZone.zone}
-                      onChange={(e) => setNewZone({ ...newZone, zone: e.target.value })}
-                      className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-24"
-                    />
-                    <button
-                      onClick={async () => {
-                        if (!newZone.match_value || !newZone.zone) return;
-                        await deliveryPartnersApi.createZone(activePartnerCode, newZone as any);
-                        setNewZone({ match_value: '', zone: '', service: '' });
-                        loadPartnerTables();
-                      }}
-                      className="px-4 py-2 bg-[#171A17] hover:bg-black text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Plus size={13} /> Map Country Zone
-                    </button>
+                  {/* Add Zone Form */}
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <div className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
+                      <Plus size={13} className="text-[#1A4A22]" />
+                      <span>Map New Destination Country or Pincode to Zone</span>
+                    </div>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <select
+                        value={newZone.match_type}
+                        onChange={(e) => setNewZone({ ...newZone, match_type: e.target.value })}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#1A4A22]"
+                      >
+                        <option value="COUNTRY">Country</option>
+                        <option value="POSTCODE_PREFIX">Postcode Prefix</option>
+                        <option value="POSTCODE_RANGE">Postcode Range</option>
+                      </select>
+                      <input
+                        placeholder={newZone.match_type === 'COUNTRY' ? 'Country name (e.g. Spain, France)' : 'Pincode prefix / range'}
+                        value={newZone.match_value}
+                        onChange={(e) => setNewZone({ ...newZone, match_value: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAddZone(); }}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold flex-1 min-w-[180px] focus:outline-none focus:ring-1 focus:ring-[#1A4A22]"
+                      />
+                      <input
+                        placeholder="Zone # (e.g. 7)"
+                        value={newZone.zone}
+                        onChange={(e) => setNewZone({ ...newZone, zone: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAddZone(); }}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-28 focus:outline-none focus:ring-1 focus:ring-[#1A4A22]"
+                      />
+                      <input
+                        placeholder="Service (optional)"
+                        value={newZone.service}
+                        onChange={(e) => setNewZone({ ...newZone, service: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAddZone(); }}
+                        className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold w-32 focus:outline-none focus:ring-1 focus:ring-[#1A4A22]"
+                      />
+                      <button
+                        onClick={handleAddZone}
+                        disabled={zoneLoading}
+                        className="px-4 py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-sm transition-all"
+                      >
+                        {zoneLoading ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                        <span>Map Country Zone</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -937,14 +1149,62 @@ export default function VendorPricingMasterSection() {
 
               <form onSubmit={handleTestRateEngine} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Destination Country</label>
-                  <input
-                    type="text"
-                    required
-                    value={testForm.destination_country}
-                    onChange={(e) => setTestForm({ ...testForm, destination_country: e.target.value })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
-                  />
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="block text-[11px] font-bold text-gray-700">Destination Country</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCustomCountry(!isCustomCountry);
+                        if (isCustomCountry) {
+                          setTestForm({ ...testForm, destination_country: 'United States' });
+                        } else {
+                          setTestForm({ ...testForm, destination_country: '' });
+                        }
+                      }}
+                      className="text-[10px] text-emerald-700 hover:text-emerald-800 font-bold underline cursor-pointer"
+                    >
+                      {isCustomCountry ? 'Choose from list' : 'Custom / Type other'}
+                    </button>
+                  </div>
+                  {isCustomCountry ? (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Type country name (e.g. Iceland, Monaco)..."
+                      value={testForm.destination_country}
+                      onChange={(e) => setTestForm({ ...testForm, destination_country: e.target.value })}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/30"
+                    />
+                  ) : (
+                    <select
+                      value={testForm.destination_country}
+                      onChange={(e) => {
+                        if (e.target.value === '__OTHER__') {
+                          setIsCustomCountry(true);
+                          setTestForm({ ...testForm, destination_country: '' });
+                        } else {
+                          setTestForm({ ...testForm, destination_country: e.target.value });
+                        }
+                      }}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/30 cursor-pointer"
+                    >
+                      <optgroup label="Popular Global Hubs">
+                        {TEST_BENCH_COUNTRIES.slice(0, 16).map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Other Supported Destinations">
+                        {TEST_BENCH_COUNTRIES.slice(16).map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <option value="__OTHER__">✍️ Custom / Type Another Country...</option>
+                    </select>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -1010,6 +1270,183 @@ export default function VendorPricingMasterSection() {
           </div>
 
         </div>
+      )}
+
+      {/* Upload Rate Card from PC Modal */}
+      {showUploadModal && (
+        <PortalModal onClose={() => setShowUploadModal(false)}>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
+                  <Upload size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Upload Rate Card from PC</h3>
+                  <p className="text-xs text-gray-500">Select courier vendor and upload rate sheet from your computer</p>
+                </div>
+              </div>
+              <button onClick={() => setShowUploadModal(false)} className="text-gray-400 hover:text-gray-600 text-lg leading-none">×</button>
+            </div>
+
+            {/* Vendor Selector */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-gray-700">Target Courier Vendor *</label>
+              <select
+                value={uploadPartnerCode}
+                onChange={(e) => setUploadPartnerCode(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-700/30"
+              >
+                <option value="ALL">
+                  🌐 All Courier Vendors (Master Rate Guide .md)
+                </option>
+                {partners.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.name} ({p.code}) — {p.pricing_mode === 'RATE_CARD' ? 'Own Rate Card' : 'Derived'}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-gray-500">
+                Supported formats: <strong>Master Guide</strong> (.md), <strong>DHL</strong> (.xlsx), <strong>FedEx</strong> (.pdf / .xlsx), <strong>Atlantic</strong> (.xlsx).
+              </p>
+            </div>
+
+            {/* File Dropzone / Picker */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-gray-700">Select File from Your PC *</label>
+              <label className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${
+                selectedFile ? 'border-emerald-500 bg-emerald-50/40' : 'border-gray-200 hover:border-emerald-600 bg-gray-50/50 hover:bg-gray-50'
+              }`}>
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.pdf,.csv,.md,.markdown"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFileSelection(f);
+                  }}
+                />
+                <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                  <Upload size={22} />
+                </div>
+                {selectedFile ? (
+                  <div className="text-center">
+                    <p className="text-sm font-bold text-gray-900">{selectedFile.name}</p>
+                    <p className="text-xs text-gray-500 font-medium mt-0.5">
+                      {(selectedFile.size / 1024).toFixed(1)} KB • Click to choose another file
+                    </p>
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    <p className="text-sm font-bold text-gray-800">Click to browse or drag & drop</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Rate Card Sheet (.xlsx, .pdf) or Master Rate Guide (.md)</p>
+                  </div>
+                )}
+              </label>
+            </div>
+
+            {uploadModalError && (
+              <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex items-start gap-2">
+                <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                <span>{uploadModalError}</span>
+              </div>
+            )}
+
+            {/* Result Preview Box if available */}
+            {uploadModalResult && (
+              <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl text-xs space-y-2.5">
+                <div className="flex items-center gap-2 font-bold text-gray-900">
+                  {uploadModalResult.warnings.length === 0 ? (
+                    <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+                  )}
+                  <span>
+                    {(uploadModalResult as any).message || (uploadModalResult.dry_run ? 'Dry-Run Verification Passed' : 'Rates Committed to Database!')}
+                  </span>
+                </div>
+                {(uploadModalResult as any).partners_updated && (uploadModalResult as any).partners_updated.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 text-[11px] text-gray-600">
+                    <span className="font-semibold text-gray-700">Couriers Updated:</span>
+                    {(uploadModalResult as any).partners_updated.map((code: string) => (
+                      <span key={code} className="px-1.5 py-0.5 bg-emerald-100/70 text-emerald-800 font-bold rounded">
+                        {code}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="text-gray-600">
+                  Found <strong>{uploadModalResult.zones_found ?? uploadModalResult.zones_imported ?? 0} zones</strong> and{' '}
+                  <strong>{uploadModalResult.slabs_found ?? uploadModalResult.slabs_imported ?? 0} rate slabs</strong>.
+                </p>
+                {(uploadModalResult as any).sample_quotes && (uploadModalResult as any).sample_quotes.length > 0 && (
+                  <div className="mt-2 border-t border-gray-200 pt-2 space-y-1">
+                    <p className="font-bold text-[11px] text-gray-700">Sample Live Quotes Verified:</p>
+                    <div className="grid grid-cols-2 gap-1.5 max-h-28 overflow-y-auto font-mono text-[10px]">
+                      {(uploadModalResult as any).sample_quotes.slice(0, 6).map((q: any, i: number) => (
+                        <div key={i} className="bg-white p-1.5 rounded border border-gray-200">
+                          <span className="font-bold capitalize">{q.destination}</span> ({q.weight_kg}kg): ₹{q.customer_total?.toLocaleString()}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {uploadModalResult.warnings.length > 0 && (
+                  <div className="text-amber-800 font-mono text-[11px] bg-amber-50 p-2 rounded border border-amber-200 space-y-1 max-h-32 overflow-y-auto">
+                    {uploadModalResult.warnings.map((w, i) => (
+                      <p key={i}>• {w}</p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(false)}
+                className="px-4 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!selectedFile || uploadLoading}
+                onClick={() => handleModalImport(true)}
+                className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                {uploadLoading && uploadDryRun ? <Loader2 size={14} className="animate-spin" /> : null}
+                <span>Preview (Dry Run)</span>
+              </button>
+              <button
+                type="button"
+                disabled={!selectedFile || uploadLoading}
+                onClick={() => handleModalImport(false)}
+                className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                {uploadLoading && !uploadDryRun ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                <span>Import & Save Rates</span>
+              </button>
+            </div>
+
+            {/* Server seed fallback link */}
+            <div className="pt-3 border-t border-gray-100 text-center">
+              <span className="text-xs text-gray-500">Need to restore standard defaults? </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleSeedFromDoc();
+                  setShowUploadModal(false);
+                }}
+                disabled={seedingDoc}
+                className="text-xs text-emerald-700 hover:text-emerald-800 font-bold underline cursor-pointer disabled:opacity-50"
+              >
+                {seedingDoc ? 'Seeding from /doc...' : 'Seed rate cards from server (/doc) folder'}
+              </button>
+            </div>
+          </div>
+        </PortalModal>
       )}
 
       {/* Add New Vendor Modal */}

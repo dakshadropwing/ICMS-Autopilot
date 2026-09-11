@@ -16,19 +16,19 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.alter_column('support_tickets', 'user_id', nullable=True)
-    # add columns if not exists
     bind = op.get_bind()
     insp = sa.inspect(bind)
     cols = [c['name'] for c in insp.get_columns('support_tickets')]
-    if 'guest_name' not in cols:
-        op.add_column('support_tickets', sa.Column('guest_name', sa.String(), nullable=True))
-    if 'guest_email' not in cols:
-        op.add_column('support_tickets', sa.Column('guest_email', sa.String(), nullable=True))
-    if 'guest_phone' not in cols:
-        op.add_column('support_tickets', sa.Column('guest_phone', sa.String(), nullable=True))
-    if 'source' not in cols:
-        op.add_column('support_tickets', sa.Column('source', sa.String(), nullable=True, server_default='contact_form'))
+    with op.batch_alter_table('support_tickets') as batch_op:
+        batch_op.alter_column('user_id', nullable=True)
+        if 'guest_name' not in cols:
+            batch_op.add_column(sa.Column('guest_name', sa.String(), nullable=True))
+        if 'guest_email' not in cols:
+            batch_op.add_column(sa.Column('guest_email', sa.String(), nullable=True))
+        if 'guest_phone' not in cols:
+            batch_op.add_column(sa.Column('guest_phone', sa.String(), nullable=True))
+        if 'source' not in cols:
+            batch_op.add_column(sa.Column('source', sa.String(), nullable=True, server_default='contact_form'))
 
 
 def downgrade() -> None:
