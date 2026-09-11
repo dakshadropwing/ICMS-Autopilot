@@ -291,6 +291,12 @@ def add_reply(
     if current_user:
         is_staff = (current_user.role in ("superadmin", "admin", "pickup_executive", "hub_manager", "operations", "crm") and current_user.id != ticket.user_id)
 
+    if not is_staff and ticket.status in ("resolved", "closed"):
+        raise HTTPException(
+            status_code=400,
+            detail="This support ticket has been closed. Please create a new ticket for further assistance.",
+        )
+
     reply = SupportTicketReply(
         ticket_id=ticket_id,
         user_id=current_user.id if current_user else (ticket.user_id or 1),
@@ -302,10 +308,6 @@ def add_reply(
         if ticket.first_response_at is None:
             ticket.first_response_at = datetime.datetime.utcnow()
         if ticket.status == "open":
-            ticket.status = TicketStatus.IN_PROGRESS.value
-    else:
-        # Customer replied — reopen if resolved/closed so admin desk sees it
-        if ticket.status in ("resolved", "closed", "waiting_customer"):
             ticket.status = TicketStatus.IN_PROGRESS.value
 
     # If staff replied, notify the customer in-app if registered

@@ -37,6 +37,7 @@ export { incentivesApi } from './incentives';
 export * from './live-support';
 export * from './delivery-partners';
 export * from './finance';
+export * from './format';
 export type {
   DeliveryPartner,
   PartnerZone,
@@ -93,6 +94,7 @@ export type {
 
   // KYC
   KYCDoc,
+  KYCUpdateRequest,
 
   // Support
   SupportTicket,

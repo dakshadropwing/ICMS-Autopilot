@@ -25,6 +25,9 @@ export const crmApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    deleteLead: (id) => request(`/api/crm/leads/${id}`, {
+        method: 'DELETE',
+    }),
     updateLeadStage: (id, data) => request(`/api/crm/leads/${id}/stage`, {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -43,6 +46,9 @@ export const crmApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    deleteFollowup: (id) => request(`/api/crm/followups/${id}`, {
+        method: 'DELETE',
+    }),
     listTasks: (status) => request(`/api/crm/tasks${status ? `?status=${status}` : ''}`),
     createTask: (data) => request('/api/crm/tasks', {
         method: 'POST',
@@ -51,6 +57,9 @@ export const crmApi = {
     updateTask: (id, data) => request(`/api/crm/tasks/${id}`, {
         method: 'PATCH',
         body: JSON.stringify(data),
+    }),
+    deleteTask: (id) => request(`/api/crm/tasks/${id}`, {
+        method: 'DELETE',
     }),
     listActivities: (params) => {
         const q = new URLSearchParams();
@@ -75,6 +84,13 @@ export const crmApi = {
     createQuote: (data) => request('/api/crm/quotes', {
         method: 'POST',
         body: JSON.stringify(data),
+    }),
+    updateQuote: (id, data) => request(`/api/crm/quotes/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deleteQuote: (id) => request(`/api/crm/quotes/${id}`, {
+        method: 'DELETE',
     }),
     getQuoteBreakdown: (quoteId) => request(`/api/crm/quotes/${quoteId}/breakdown`),
     updateQuoteStatus: (quoteId, data) => request(`/api/crm/quotes/${quoteId}/status`, {

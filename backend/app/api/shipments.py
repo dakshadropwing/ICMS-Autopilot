@@ -532,7 +532,11 @@ def generate_aero_bill(
         "awb_number": shipment.awb_number,
         "booking_number": shipment.booking_number,
         "status": shipment.status,
-        "created_at": shipment.created_at.isoformat() if shipment.created_at else None,
+        "created_at": (
+            shipment.created_at.replace(tzinfo=datetime.timezone.utc).isoformat()
+            if (shipment.created_at and shipment.created_at.tzinfo is None)
+            else (shipment.created_at.isoformat() if shipment.created_at else None)
+        ),
         "estimated_days": shipment.estimated_days,
         "estimated_delivery_date": shipment.estimated_delivery_date.isoformat() if shipment.estimated_delivery_date else None,
         "pickup_date": str(shipment.pickup_date) if getattr(shipment, "pickup_date", None) else None,

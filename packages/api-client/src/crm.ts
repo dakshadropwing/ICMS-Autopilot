@@ -45,6 +45,11 @@ export const crmApi = {
       body: JSON.stringify(data),
     }),
 
+  deleteLead: (id: number) =>
+    request<{ success: boolean; message: string }>(`/api/crm/leads/${id}`, {
+      method: 'DELETE',
+    }),
+
   updateLeadStage: (
     id: number,
     data: {
@@ -101,6 +106,11 @@ export const crmApi = {
       body: JSON.stringify(data),
     }),
 
+  deleteFollowup: (id: number) =>
+    request<{ success: boolean; message: string }>(`/api/crm/followups/${id}`, {
+      method: 'DELETE',
+    }),
+
   listTasks: (status?: string) =>
     request<CRMTask[]>(`/api/crm/tasks${status ? `?status=${status}` : ''}`),
 
@@ -114,6 +124,11 @@ export const crmApi = {
     request<CRMTask>(`/api/crm/tasks/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
+    }),
+
+  deleteTask: (id: number) =>
+    request<{ success: boolean; message: string }>(`/api/crm/tasks/${id}`, {
+      method: 'DELETE',
     }),
 
   listActivities: (params?: { lead_id?: number; customer_id?: number }) => {
@@ -158,6 +173,17 @@ export const crmApi = {
     request<CRMQuotation>('/api/crm/quotes', {
       method: 'POST',
       body: JSON.stringify(data),
+    }),
+
+  updateQuote: (id: number, data: any) =>
+    request<CRMQuotation>(`/api/crm/quotes/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteQuote: (id: number) =>
+    request<{ success: boolean; message: string }>(`/api/crm/quotes/${id}`, {
+      method: 'DELETE',
     }),
 
   getQuoteBreakdown: (quoteId: number) =>

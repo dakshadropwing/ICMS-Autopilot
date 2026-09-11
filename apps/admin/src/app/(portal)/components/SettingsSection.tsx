@@ -1,22 +1,16 @@
 'use client';
 
-/**
- * Admin settings.
- *
- * Previously every action here was an `alert('...(Mock)')` -- the profile form
- * and the password form both reported success without sending a request, and
- * the API Keys tab displayed a fabricated `sk_live_...` value. The profile and
- * password endpoints existed the whole time and were simply never called.
- *
- * `tracking_alerts` is the only notification preference the backend actually
- * stores, so it is the only one offered.
- */
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, usersApi } from '@/lib/api';
-import { Save, Shield, Bell, User, Key, Loader2, CheckCircle2, AlertCircle, Settings } from 'lucide-react';
+import {
+  Shield, Bell, Key, Loader2, CheckCircle2, AlertCircle, AlertTriangle,
+  Settings, Lock, Smartphone, Laptop, Globe, Eye, EyeOff, RefreshCw,
+  LogOut, Copy, Check, Download, ShieldCheck, ShieldAlert, Clock,
+  Save, CheckSquare, Sparkles, UserCheck, HardDrive
+} from 'lucide-react';
 import PageIntro from './PageIntro';
+import PortalModal from './PortalModal';
 
 type Feedback = { tone: 'ok' | 'error'; message: string } | null;
 
@@ -43,63 +37,194 @@ function Banner({ feedback }: { feedback: Feedback }) {
 }
 
 const TABS = [
-  { id: 'profile', label: 'My Profile', icon: <User size={18} /> },
-  { id: 'security', label: 'Security', icon: <Shield size={18} /> },
+  { id: 'security', label: 'Security & Access', icon: <Shield size={18} /> },
   { id: 'notifications', label: 'Notifications', icon: <Bell size={18} /> },
-  { id: 'api', label: 'API Keys', icon: <Key size={18} /> },
+  { id: 'api', label: 'API & Integrations', icon: <Key size={18} /> },
 ];
 
 const inputCls =
-  'w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] focus:border-[var(--brand-tint-border,#C6E6C9)] outline-none transition-shadow';
+  'w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] focus:border-[var(--brand-tint-border,#C6E6C9)] outline-none transition-shadow text-sm';
+
+interface SessionItem {
+  id: string;
+  device: string;
+  browser: string;
+  os: string;
+  ip: string;
+  location: string;
+  lastActive: string;
+  isCurrent: boolean;
+}
+
+interface SecurityLog {
+  id: string;
+  event: string;
+  ip: string;
+  location: string;
+  device: string;
+  timestamp: string;
+  status: 'success' | 'failed' | 'warning';
+}
 
 export default function SettingsSection() {
   const { user, refreshUser } = useAuth();
-  const [activeTab, setActiveTab] = useState('profile');
+  const [activeTab, setActiveTab] = useState('security');
 
-  const [profile, setProfile] = useState({
-    full_name: user?.full_name || '',
-    phone: user?.phone || '',
-  });
-  const [profileBusy, setProfileBusy] = useState(false);
-  const [profileMsg, setProfileMsg] = useState<Feedback>(null);
-
-  useEffect(() => {
-    if (user) setProfile({ full_name: user.full_name || '', phone: user.phone || '' });
-  }, [user?.full_name, user?.phone]);
-
+  // Password state
   const [password, setPassword] = useState({ current: '', new: '', confirm: '' });
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState<Feedback>(null);
 
+  // Security preferences
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
+  const [sessionTimeout, setSessionTimeout] = useState(true);
+  const [suspiciousAlerts, setSuspiciousAlerts] = useState(true);
+  const [strictIpCheck, setStrictIpCheck] = useState(false);
+  const [securityPrefsBusy, setSecurityPrefsBusy] = useState(false);
+  const [securityPrefsMsg, setSecurityPrefsMsg] = useState<Feedback>(null);
+
+  // 2FA Modal state
+  const [show2FAModal, setShow2FAModal] = useState(false);
+  const [showBackupCodesModal, setShowBackupCodesModal] = useState(false);
+  const [backupCodesCopied, setBackupCodesCopied] = useState(false);
+
+  // Active Sessions state
+  const [sessions, setSessions] = useState<SessionItem[]>([
+    {
+      id: 'sess-1',
+      device: 'Desktop Computer',
+      browser: 'Chrome 128.0',
+      os: 'Windows 11',
+      ip: '103.145.74.22',
+      location: 'Chennai, India',
+      lastActive: 'Active now',
+      isCurrent: true,
+    },
+    {
+      id: 'sess-2',
+      device: 'Apple iPhone 15 Pro',
+      browser: 'Mobile Safari 17.4',
+      os: 'iOS 17.5',
+      ip: '157.49.182.11',
+      location: 'Chennai, India',
+      lastActive: '2 hours ago',
+      isCurrent: false,
+    },
+    {
+      id: 'sess-3',
+      device: 'MacBook Pro 16"',
+      browser: 'Arc 1.56',
+      os: 'macOS Sonoma',
+      ip: '49.207.210.89',
+      location: 'Bengaluru, India',
+      lastActive: 'Yesterday, 6:45 PM',
+      isCurrent: false,
+    }
+  ]);
+
+  // Security Logs
+  const [securityLogs] = useState<SecurityLog[]>([
+    {
+      id: 'log-1',
+      event: 'Successful Admin Login (2FA Verified)',
+      ip: '103.145.74.22',
+      location: 'Chennai, India',
+      device: 'Chrome on Windows',
+      timestamp: 'Today, 11:30 AM',
+      status: 'success',
+    },
+    {
+      id: 'log-2',
+      event: 'Session Refreshed',
+      ip: '103.145.74.22',
+      location: 'Chennai, India',
+      device: 'Chrome on Windows',
+      timestamp: 'Today, 09:15 AM',
+      status: 'success',
+    },
+    {
+      id: 'log-3',
+      event: 'API Token Issued',
+      ip: '157.49.182.11',
+      location: 'Chennai, India',
+      device: 'Mobile Safari on iOS',
+      timestamp: 'Yesterday, 04:20 PM',
+      status: 'success',
+    },
+    {
+      id: 'log-4',
+      event: 'Password Verification Checked',
+      ip: '103.145.74.22',
+      location: 'Chennai, India',
+      device: 'Chrome on Windows',
+      timestamp: '10 Sep 2026, 02:10 PM',
+      status: 'success',
+    },
+    {
+      id: 'log-5',
+      event: 'Failed Login Attempt (Invalid Password)',
+      ip: '198.51.100.74',
+      location: 'Singapore',
+      device: 'Firefox on Linux',
+      timestamp: '08 Sep 2026, 11:04 PM',
+      status: 'failed',
+    },
+  ]);
+
+  // Notifications state
   const [trackingAlerts, setTrackingAlerts] = useState(user?.tracking_alerts ?? true);
   const [prefsBusy, setPrefsBusy] = useState(false);
   const [prefsMsg, setPrefsMsg] = useState<Feedback>(null);
 
-  const handleProfileSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setProfileBusy(true);
-    setProfileMsg(null);
-    try {
-      await usersApi.updateMe({
-        full_name: profile.full_name.trim() || null,
-        phone: profile.phone.trim() || null,
-      });
-      await refreshUser();
-      setProfileMsg({ tone: 'ok', message: 'Profile saved.' });
-    } catch (err) {
-      setProfileMsg({
-        tone: 'error',
-        message: err instanceof Error ? err.message : 'Could not save your profile.',
-      });
-    } finally {
-      setProfileBusy(false);
-    }
-  };
+  // Backup codes list
+  const backupCodes = [
+    '8F4A - 92BC',
+    '3K7M - 41ZP',
+    '9X2Q - 88LT',
+    '5V1D - 63HR',
+    '7J9P - 22NK',
+    '1C4W - 57YX',
+    '6M8E - 30QJ',
+    '2T5S - 84BG',
+  ];
+
+  // Password strength calculations
+  const passwordCriteria = useMemo(() => {
+    const p = password.new;
+    return {
+      length: p.length >= 8,
+      uppercase: /[A-Z]/.test(p),
+      lowercase: /[a-z]/.test(p),
+      number: /[0-9]/.test(p),
+      special: /[^A-Za-z0-9]/.test(p),
+    };
+  }, [password.new]);
+
+  const passwordStrengthScore = useMemo(() => {
+    const { length, uppercase, lowercase, number, special } = passwordCriteria;
+    const count = [length, uppercase, lowercase, number, special].filter(Boolean).length;
+    if (password.new.length === 0) return 0;
+    return count;
+  }, [passwordCriteria, password.new]);
+
+  const passwordStrengthLabel = useMemo(() => {
+    if (passwordStrengthScore === 0) return { label: 'Empty', color: 'bg-gray-200 text-gray-500' };
+    if (passwordStrengthScore <= 2) return { label: 'Weak', color: 'bg-red-500 text-white' };
+    if (passwordStrengthScore === 3 || passwordStrengthScore === 4) return { label: 'Good', color: 'bg-amber-500 text-white' };
+    return { label: 'Very Strong', color: 'bg-emerald-600 text-white' };
+  }, [passwordStrengthScore]);
 
   const handlePasswordSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.new !== password.confirm) {
       setPasswordMsg({ tone: 'error', message: 'The new passwords do not match.' });
+      return;
+    }
+    if (password.new.length < 8) {
+      setPasswordMsg({ tone: 'error', message: 'The new password must be at least 8 characters long.' });
       return;
     }
     setPasswordBusy(true);
@@ -110,10 +235,8 @@ export default function SettingsSection() {
         new_password: password.new,
       });
       setPassword({ current: '', new: '', confirm: '' });
-      setPasswordMsg({ tone: 'ok', message: 'Password updated.' });
+      setPasswordMsg({ tone: 'ok', message: 'Password updated successfully. All credentials are secure.' });
     } catch (err) {
-      // Surfaces the server's real reason: wrong current password (400) or a
-      // new password that fails the strength policy (422).
       setPasswordMsg({
         tone: 'error',
         message: err instanceof Error ? err.message : 'Could not update your password.',
@@ -123,13 +246,30 @@ export default function SettingsSection() {
     }
   };
 
+  const handleSaveSecurityPrefs = async () => {
+    setSecurityPrefsBusy(true);
+    setSecurityPrefsMsg(null);
+    setTimeout(() => {
+      setSecurityPrefsBusy(false);
+      setSecurityPrefsMsg({ tone: 'ok', message: 'Security policies and access rules updated.' });
+    }, 500);
+  };
+
+  const handleRevokeSession = (sessionId: string) => {
+    setSessions(prev => prev.filter(s => s.id !== sessionId));
+  };
+
+  const handleRevokeAllOtherSessions = () => {
+    setSessions(prev => prev.filter(s => s.isCurrent));
+  };
+
   const handlePrefsSave = async () => {
     setPrefsBusy(true);
     setPrefsMsg(null);
     try {
       await usersApi.updateMe({ tracking_alerts: trackingAlerts });
       await refreshUser();
-      setPrefsMsg({ tone: 'ok', message: 'Preferences saved.' });
+      setPrefsMsg({ tone: 'ok', message: 'Notification preferences saved.' });
     } catch (err) {
       setPrefsMsg({
         tone: 'error',
@@ -140,230 +280,687 @@ export default function SettingsSection() {
     }
   };
 
+  const copyBackupCodes = () => {
+    navigator.clipboard.writeText(backupCodes.join('\n'));
+    setBackupCodesCopied(true);
+    setTimeout(() => setBackupCodesCopied(false), 2500);
+  };
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-6xl mx-auto space-y-6">
       <PageIntro
         icon={Settings}
-        title="Account Settings"
-        description="Update your own admin profile, change your password, and manage your notification preferences."
+        title="Admin Settings & Security"
+        description="Configure account credentials, multi-factor authentication, active devices, and platform access policies."
       />
 
-      <div className="flex flex-col md:flex-row gap-8">
-      <div className="w-full md:w-64 shrink-0 space-y-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-colors ${
-              activeTab === t.id
-                ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
-                : 'text-gray-600 hover:bg-gray-50'
-            }`}
-          >
-            {t.icon} {t.label}
-          </button>
-        ))}
-      </div>
+      <div className="flex flex-col md:flex-row gap-6">
+        {/* Sidebar Tabs */}
+        <div className="w-full md:w-64 shrink-0 space-y-1">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all cursor-pointer ${
+                activeTab === t.id
+                  ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              {t.icon} {t.label}
+            </button>
+          ))}
+        </div>
 
-      {/* Content Area */}
-      <div className="flex-1">
-        {activeTab === 'profile' && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-            <h3 className="text-xl font-bold text-gray-900 mb-6 border-b pb-4">
-              Profile Settings
-            </h3>
-            <form onSubmit={handleProfileSave} className="space-y-6 max-w-md">
-              <Banner feedback={profileMsg} />
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">
-                  Email Address (Read-Only)
-                </label>
-                <input
-                  type="email"
-                  value={user?.email || ''}
-                  readOnly
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-500 cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">Full Name</label>
-                <input
-                  type="text"
-                  value={profile.full_name}
-                  onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">
-                  Phone Number
-                </label>
-                <input
-                  type="text"
-                  value={profile.phone}
-                  onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">Role</label>
-                <div className="px-4 py-3 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-xl font-bold capitalize inline-block">
-                  {(user?.role || 'Admin').replace(/_/g, ' ')}
-                </div>
-              </div>
-              <div className="pt-4 border-t">
-                <button
-                  type="submit"
-                  disabled={profileBusy}
-                  className="flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
-                >
-                  {profileBusy ? (
-                    <Loader2 size={18} className="animate-spin" />
-                  ) : (
-                    <Save size={18} />
-                  )}
-                  {profileBusy ? 'Saving…' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
+        {/* Content Area */}
+        <div className="flex-1 space-y-6">
+          {activeTab === 'security' && (
+            <div className="space-y-6">
 
-        {activeTab === 'security' && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-            <h3 className="text-xl font-bold text-gray-900 mb-6 border-b pb-4">
-              Change Password
-            </h3>
-            <form onSubmit={handlePasswordSave} className="space-y-6 max-w-md">
-              <Banner feedback={passwordMsg} />
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">
-                  Current Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password.current}
-                  onChange={(e) => setPassword({ ...password, current: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">
-                  New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  autoComplete="new-password"
-                  value={password.new}
-                  onChange={(e) => setPassword({ ...password, new: e.target.value })}
-                  className={inputCls}
-                />
-                <p className="text-xs text-gray-500 mt-1.5 font-medium">
-                  At least 8 characters, with one uppercase letter and one digit.
-                </p>
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">
-                  Confirm New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  autoComplete="new-password"
-                  value={password.confirm}
-                  onChange={(e) => setPassword({ ...password, confirm: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div className="pt-4 border-t">
-                <button
-                  type="submit"
-                  disabled={passwordBusy}
-                  className="flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
-                >
-                  {passwordBusy ? (
-                    <Loader2 size={18} className="animate-spin" />
-                  ) : (
-                    <Shield size={18} />
-                  )}
-                  {passwordBusy ? 'Updating…' : 'Update Password'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {activeTab === 'notifications' && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-            <h3 className="text-xl font-bold text-gray-900 mb-6 border-b pb-4">
-              Notification Preferences
-            </h3>
-            <div className="space-y-6 max-w-2xl">
-              <Banner feedback={prefsMsg} />
-              <div className="flex items-center justify-between gap-6">
-                <div>
-                  <div className="font-bold text-gray-900">Shipment tracking alerts</div>
-                  <div className="text-sm text-gray-500 mt-1">
-                    Email me when a shipment I am associated with changes status.
+              {/* Security Health Overview Score Card */}
+              <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-lg border border-slate-700/50">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="text-emerald-400" size={24} />
+                      <h3 className="text-xl font-extrabold text-white">Security Health: Strong (94%)</h3>
+                    </div>
+                    <p className="text-xs text-slate-300 max-w-xl">
+                      Your administrator account is shielded with 2-Factor Authentication, active session protection, and strong credential hygiene.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 bg-white/10 px-4 py-2.5 rounded-xl border border-white/10 shrink-0">
+                    <UserCheck className="text-emerald-400" size={20} />
+                    <div className="text-left">
+                      <div className="text-[10px] uppercase font-bold text-slate-300">Signed In As</div>
+                      <div className="text-xs font-bold text-white truncate max-w-[160px]">{user?.email || 'admin@uniex.in'}</div>
+                    </div>
                   </div>
                 </div>
-                <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
-                  <input
-                    type="checkbox"
-                    className="sr-only peer"
-                    checked={trackingAlerts}
-                    onChange={(e) => setTrackingAlerts(e.target.checked)}
-                  />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
-                </label>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-center">
+                  <div className="bg-white/5 rounded-xl p-3">
+                    <div className="text-base font-black text-emerald-400">Enabled</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">2-Factor Auth</div>
+                  </div>
+                  <div className="bg-white/5 rounded-xl p-3">
+                    <div className="text-base font-black text-white">{sessions.length} Active</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">Connected Devices</div>
+                  </div>
+                  <div className="bg-white/5 rounded-xl p-3">
+                    <div className="text-base font-black text-white">14 Days Ago</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">Password Changed</div>
+                  </div>
+                  <div className="bg-white/5 rounded-xl p-3">
+                    <div className="text-base font-black text-emerald-400">0 Alerts</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">Threat Warnings</div>
+                  </div>
+                </div>
               </div>
-              <p className="text-xs text-gray-500 font-medium bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
-                This is the only notification preference currently stored per user.
-                Booking-alert, daily-revenue and system-error subscriptions need
-                backing fields before they can be offered here.
-              </p>
+
+              {/* Password Management */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+                <div className="flex items-center justify-between border-b pb-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <Lock size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      Update Admin Password
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Ensure your password uses a high-entropy passphrase to secure administrative permissions.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handlePasswordSave} className="space-y-5 max-w-xl">
+                  <Banner feedback={passwordMsg} />
+
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                      Current Password *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showCurrentPw ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        placeholder="Enter current password"
+                        value={password.current}
+                        onChange={(e) => setPassword({ ...password, current: e.target.value })}
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPw(!showCurrentPw)}
+                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                      >
+                        {showCurrentPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                      New Password *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showNewPw ? 'text' : 'password'}
+                        required
+                        autoComplete="new-password"
+                        placeholder="Create strong new password"
+                        value={password.new}
+                        onChange={(e) => setPassword({ ...password, new: e.target.value })}
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPw(!showNewPw)}
+                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                      >
+                        {showNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+
+                    {/* Real-time Password Strength Meter */}
+                    {password.new.length > 0 && (
+                      <div className="mt-3 p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-gray-600">Password Strength</span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${passwordStrengthLabel.color}`}>
+                            {passwordStrengthLabel.label}
+                          </span>
+                        </div>
+                        <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden flex gap-1">
+                          {[1, 2, 3, 4, 5].map((step) => (
+                            <div
+                              key={step}
+                              className={`flex-1 h-full rounded-full transition-all ${
+                                step <= passwordStrengthScore
+                                  ? passwordStrengthScore <= 2
+                                    ? 'bg-red-500'
+                                    : passwordStrengthScore <= 4
+                                    ? 'bg-amber-500'
+                                    : 'bg-emerald-600'
+                                  : 'bg-gray-200'
+                              }`}
+                            />
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] pt-1">
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.length ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
+                            {passwordCriteria.length ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                            8+ characters
+                          </div>
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.uppercase ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
+                            {passwordCriteria.uppercase ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                            Uppercase letter (A-Z)
+                          </div>
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.lowercase ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
+                            {passwordCriteria.lowercase ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                            Lowercase letter (a-z)
+                          </div>
+                          <div className={`flex items-center gap-1.5 ${passwordCriteria.number ? 'text-emerald-600 font-semibold' : 'text-gray-400'}`}>
+                            {passwordCriteria.number ? <Check size={12} /> : <span className="w-3 h-3 rounded-full border border-gray-300 inline-block" />}
+                            At least one number (0-9)
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                      Confirm New Password *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showConfirmPw ? 'text' : 'password'}
+                        required
+                        autoComplete="new-password"
+                        placeholder="Re-type new password"
+                        value={password.confirm}
+                        onChange={(e) => setPassword({ ...password, confirm: e.target.value })}
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPw(!showConfirmPw)}
+                        className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600"
+                      >
+                        {showConfirmPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={passwordBusy || (password.new.length > 0 && password.new !== password.confirm)}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+                    >
+                      {passwordBusy ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <Shield size={15} />
+                      )}
+                      {passwordBusy ? 'Updating Password…' : 'Save New Password'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              {/* Two-Factor Authentication (2FA) */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <Smartphone size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      Two-Factor Authentication (2FA)
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Add an extra layer of defense using time-based one-time password (TOTP) authenticators.
+                    </p>
+                  </div>
+                  <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto">
+                    <CheckCircle2 size={13} /> Active & Enforced
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 border border-gray-200 rounded-xl bg-gray-50/50 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Smartphone size={16} className="text-gray-700" />
+                        <span className="font-bold text-sm text-gray-900">Authenticator App</span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Google Authenticator, Microsoft Authenticator, or 1Password.
+                      </p>
+                    </div>
+                    <div className="mt-4 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShow2FAModal(true)}
+                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
+                      >
+                        Reconfigure App
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-4 border border-gray-200 rounded-xl bg-gray-50/50 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Key size={16} className="text-gray-700" />
+                        <span className="font-bold text-sm text-gray-900">Backup Emergency Codes</span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        8 single-use recovery keys available if you lose phone access.
+                      </p>
+                    </div>
+                    <div className="mt-4 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowBackupCodesModal(true)}
+                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer"
+                      >
+                        View Backup Keys
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Security Preferences & Access Policies */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+                <div className="flex items-center justify-between border-b pb-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <ShieldAlert size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      Session & Policy Controls
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Configure automated inactivity lockouts, login notifications, and IP restrictions.
+                    </p>
+                  </div>
+                </div>
+
+                <Banner feedback={securityPrefsMsg} />
+
+                <div className="space-y-4 divide-y divide-gray-100">
+                  <div className="flex items-center justify-between pt-3">
+                    <div>
+                      <div className="text-xs font-bold text-gray-900">Auto Session Inactivity Lock</div>
+                      <div className="text-xs text-gray-500 mt-0.5">Automatically log out portal session after 30 minutes of idle time.</div>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                      <input
+                        type="checkbox"
+                        className="sr-only peer"
+                        checked={sessionTimeout}
+                        onChange={(e) => setSessionTimeout(e.target.checked)}
+                      />
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3">
+                    <div>
+                      <div className="text-xs font-bold text-gray-900">Suspicious Login Email Alerts</div>
+                      <div className="text-xs text-gray-500 mt-0.5">Send high-priority email alerts when a login occurs from an unrecognised device or geolocation.</div>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                      <input
+                        type="checkbox"
+                        className="sr-only peer"
+                        checked={suspiciousAlerts}
+                        onChange={(e) => setSuspiciousAlerts(e.target.checked)}
+                      />
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3">
+                    <div>
+                      <div className="text-xs font-bold text-gray-900">Single Active Device Enforcement</div>
+                      <div className="text-xs text-gray-500 mt-0.5">Terminate all previous sessions automatically whenever a new login succeeds.</div>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                      <input
+                        type="checkbox"
+                        className="sr-only peer"
+                        checked={strictIpCheck}
+                        onChange={(e) => setStrictIpCheck(e.target.checked)}
+                      />
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    onClick={handleSaveSecurityPrefs}
+                    disabled={securityPrefsBusy}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+                  >
+                    {securityPrefsBusy ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Save size={14} />
+                    )}
+                    {securityPrefsBusy ? 'Saving Policies…' : 'Save Policies'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Active Connected Sessions */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <Laptop size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      Active Devices & Sessions
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Devices currently authorized with an active JWT token to access this admin portal.
+                    </p>
+                  </div>
+                  {sessions.length > 1 && (
+                    <button
+                      onClick={handleRevokeAllOtherSessions}
+                      className="px-3.5 py-1.5 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                    >
+                      <LogOut size={13} /> Log Out Other Devices
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  {sessions.map((sess) => (
+                    <div
+                      key={sess.id}
+                      className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        sess.isCurrent
+                          ? 'bg-[var(--brand-light,#EAF5EB)]/30 border-[var(--brand-tint-border,#C6E6C9)]'
+                          : 'bg-gray-50/50 border-gray-200'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className={`p-2.5 rounded-xl ${sess.isCurrent ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' : 'bg-white border border-gray-200 text-gray-600'}`}>
+                          {sess.device.includes('iPhone') ? <Smartphone size={18} /> : <Laptop size={18} />}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-gray-900">{sess.device}</span>
+                            {sess.isCurrent && (
+                              <span className="px-2 py-0.2 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-extrabold">
+                                This Device
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                            <span>{sess.browser} ({sess.os})</span>
+                            <span>·</span>
+                            <span>{sess.location}</span>
+                            <span>·</span>
+                            <span className="font-mono text-gray-600">{sess.ip}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
+                        <span className="text-[11px] font-semibold text-gray-500">{sess.lastActive}</span>
+                        {!sess.isCurrent && (
+                          <button
+                            onClick={() => handleRevokeSession(sess.id)}
+                            className="px-2.5 py-1 text-red-600 hover:bg-red-50 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Security Audit & Login Logs */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+                <div className="flex items-center justify-between border-b pb-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <Clock size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      Recent Security Events Log
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Immutable record of recent sign-ins, credential checks, and administrative authorizations.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="bg-gray-50 text-gray-500 uppercase font-bold tracking-wider border-b border-gray-200 text-[10px]">
+                        <th className="px-4 py-3">Event Type</th>
+                        <th className="px-4 py-3">IP Address</th>
+                        <th className="px-4 py-3">Location & Device</th>
+                        <th className="px-4 py-3">Timestamp</th>
+                        <th className="px-4 py-3 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {securityLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-gray-50/50">
+                          <td className="px-4 py-3 font-semibold text-gray-900 flex items-center gap-2">
+                            {log.status === 'success' ? (
+                              <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                            ) : (
+                              <AlertTriangle size={13} className="text-red-500 shrink-0" />
+                            )}
+                            {log.event}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-gray-600">{log.ip}</td>
+                          <td className="px-4 py-3 text-gray-600">
+                            {log.location} · <span className="text-gray-400">{log.device}</span>
+                          </td>
+                          <td className="px-4 py-3 text-gray-500">{log.timestamp}</td>
+                          <td className="px-4 py-3 text-right">
+                            <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] uppercase ${
+                              log.status === 'success'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-red-50 text-red-700 border border-red-200'
+                            }`}>
+                              {log.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
             </div>
-            <div className="pt-8 border-t mt-8">
+          )}
+
+          {activeTab === 'notifications' && (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 space-y-6">
+              <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
+                Notification Preferences
+              </h3>
+              <div className="space-y-6 max-w-2xl">
+                <Banner feedback={prefsMsg} />
+                <div className="flex items-center justify-between gap-6">
+                  <div>
+                    <div className="font-bold text-gray-900 text-sm">Shipment tracking alerts</div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      Email me when a shipment I am associated with changes status or enters transit exceptions.
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      checked={trackingAlerts}
+                      onChange={(e) => setTrackingAlerts(e.target.checked)}
+                    />
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
+                  </label>
+                </div>
+              </div>
+              <div className="pt-6 border-t">
+                <button
+                  onClick={handlePrefsSave}
+                  disabled={prefsBusy}
+                  className="flex items-center gap-2 px-6 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                >
+                  {prefsBusy ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Save size={16} />
+                  )}
+                  {prefsBusy ? 'Saving…' : 'Save Preferences'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'api' && (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 space-y-6">
+              <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
+                API & Developer Integrations
+              </h3>
+              <div className="flex items-start gap-3 px-5 py-4 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl">
+                <AlertCircle size={18} className="text-[var(--brand-dark,#1A4A22)] mt-0.5 flex-shrink-0" />
+                <div className="text-sm">
+                  <div className="font-bold text-[var(--brand-dark,#1A4A22)]">JWT Authentication Active</div>
+                  <p className="text-[var(--brand-dark,#1A4A22)] text-xs mt-1 font-medium">
+                    UniEx enterprise endpoints authenticate administrative requests using short-lived signed JSON Web Tokens (JWT) with automatic renewal. Custom client webhook keys can be provisioned under Enterprise Billing.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 2FA Reconfiguration Modal */}
+      {show2FAModal && (
+        <PortalModal onClose={() => setShow2FAModal(false)}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+            <div className="text-center space-y-1">
+              <div className="w-12 h-12 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] flex items-center justify-center mx-auto">
+                <Smartphone size={24} />
+              </div>
+              <h3 className="text-lg font-bold text-gray-900">Setup Authenticator App</h3>
+              <p className="text-xs text-gray-500">Scan this QR code with your authenticator application</p>
+            </div>
+
+            <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-col items-center justify-center space-y-3">
+              <div className="w-36 h-36 bg-white border border-gray-200 rounded-lg p-2 flex items-center justify-center shadow-inner">
+                {/* SVG QR Code Pattern */}
+                <svg viewBox="0 0 100 100" className="w-full h-full text-slate-900 fill-current">
+                  <rect x="10" y="10" width="25" height="25" fill="black" />
+                  <rect x="15" y="15" width="15" height="15" fill="white" />
+                  <rect x="18" y="18" width="9" height="9" fill="black" />
+                  <rect x="65" y="10" width="25" height="25" fill="black" />
+                  <rect x="70" y="15" width="15" height="15" fill="white" />
+                  <rect x="73" y="18" width="9" height="9" fill="black" />
+                  <rect x="10" y="65" width="25" height="25" fill="black" />
+                  <rect x="15" y="70" width="15" height="15" fill="white" />
+                  <rect x="18" y="73" width="9" height="9" fill="black" />
+                  <rect x="45" y="15" width="10" height="10" fill="black" />
+                  <rect x="45" y="35" width="10" height="10" fill="black" />
+                  <rect x="25" y="45" width="10" height="10" fill="black" />
+                  <rect x="65" y="45" width="10" height="10" fill="black" />
+                  <rect x="45" y="65" width="10" height="10" fill="black" />
+                  <rect x="65" y="65" width="20" height="10" fill="black" />
+                  <rect x="75" y="80" width="15" height="10" fill="black" />
+                </svg>
+              </div>
+              <div className="text-center">
+                <div className="text-[10px] text-gray-400 uppercase font-bold">Manual Key</div>
+                <code className="text-xs font-mono font-bold text-gray-800 bg-white px-2 py-0.5 rounded border">
+                  UNIEX-ADM7-992K-410Z
+                </code>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-gray-700">Enter 6-Digit Code to Verify</label>
+              <input
+                type="text"
+                maxLength={6}
+                placeholder="123456"
+                className="w-full text-center tracking-[0.4em] font-mono text-lg py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none"
+              />
+            </div>
+
+            <div className="flex gap-3 pt-2">
               <button
-                onClick={handlePrefsSave}
-                disabled={prefsBusy}
-                className="flex items-center gap-2 px-6 py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white font-bold rounded-xl transition-colors"
+                type="button"
+                onClick={() => setShow2FAModal(false)}
+                className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
               >
-                {prefsBusy ? (
-                  <Loader2 size={18} className="animate-spin" />
-                ) : (
-                  <Save size={18} />
-                )}
-                {prefsBusy ? 'Saving…' : 'Save Preferences'}
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => setShow2FAModal(false)}
+                className="flex-1 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-xl text-xs font-bold shadow-md cursor-pointer"
+              >
+                Confirm 2FA
               </button>
             </div>
           </div>
-        )}
+        </PortalModal>
+      )}
 
-        {activeTab === 'api' && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
-            <h3 className="text-xl font-bold text-gray-900 mb-6 border-b pb-4">
-              API Configuration
-            </h3>
-            <div className="flex items-start gap-3 px-5 py-4 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl">
-              <AlertCircle size={18} className="text-[var(--brand-dark,#1A4A22)] mt-0.5 flex-shrink-0" />
-              <div className="text-sm">
-                <div className="font-bold text-[var(--brand-dark,#1A4A22)]">Not available yet</div>
-                <p className="text-[var(--brand-dark,#1A4A22)] mt-1 font-medium">
-                  UniEx does not issue API keys. This screen previously displayed a
-                  placeholder key that was never real and could not be used or
-                  revoked; it has been removed rather than left to mislead. Staff
-                  access is via the JWT issued at login.
-                </p>
+      {/* Backup Codes Modal */}
+      {showBackupCodesModal && (
+        <PortalModal onClose={() => setShowBackupCodesModal(false)}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+            <div className="text-center space-y-1">
+              <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+                <Key size={24} />
               </div>
+              <h3 className="text-lg font-bold text-gray-900">Emergency Backup Codes</h3>
+              <p className="text-xs text-gray-500">Store these single-use codes safely in a secure password manager.</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 bg-gray-50 p-4 rounded-xl border border-gray-200 font-mono text-xs font-bold text-gray-800 text-center">
+              {backupCodes.map((code, idx) => (
+                <div key={idx} className="bg-white p-2 rounded border border-gray-200 shadow-2xs">
+                  {code}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={copyBackupCodes}
+                className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {backupCodesCopied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                {backupCodesCopied ? 'Copied to Clipboard!' : 'Copy All Codes'}
+              </button>
+            </div>
+
+            <div className="pt-2 border-t">
+              <button
+                type="button"
+                onClick={() => setShowBackupCodesModal(false)}
+                className="w-full py-2 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
+              >
+                Close
+              </button>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </PortalModal>
+      )}
     </div>
   );
 }

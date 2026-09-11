@@ -8,6 +8,7 @@ import {
   adminApi, 
   documentsApi 
 } from '@/lib/api';
+import { formatDateTime } from '@uniex/api-client';
 import {
   X,
   Package,
@@ -272,7 +273,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             </div>
             
             <p className="text-xs text-gray-300 flex items-center gap-2 flex-wrap">
-              <span>Booked on <b>{new Date(shipment.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</b></span>
+              <span>Booked on <b>{formatDateTime(shipment.created_at, 'en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</b></span>
               <span>•</span>
               <span>Customer: <b>{shipment.user_email || `ID #${shipment.customer_id}`}</b></span>
               {shipment.awb_number && (
@@ -900,7 +901,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             {ev.status.replace(/_/g, ' ')}
                           </span>
                           <span className="text-[11px] text-gray-400 font-medium">
-                            {new Date(ev.timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                            {formatDateTime(ev.timestamp, 'en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                           </span>
                         </div>
                         {ev.location && (

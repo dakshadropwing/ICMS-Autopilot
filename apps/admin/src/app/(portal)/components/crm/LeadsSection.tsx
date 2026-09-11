@@ -7,7 +7,7 @@ import {
   Users, Search, Plus, Filter, ArrowUpRight, Phone, Mail,
   Building, Calendar, Clock, RefreshCw, CheckCircle2, UserCheck,
   Tag, AlertCircle, X, ChevronRight, MessageSquare, Send, Award, Package,
-  ArrowUpDown, ArrowUp, ArrowDown
+  ArrowUpDown, ArrowUp, ArrowDown, Pencil, Trash2
 } from 'lucide-react';
 import {
   validateEmail, validatePhone, validateFullName, validatePositiveNumber
@@ -76,6 +76,31 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
     preferred_destination_countries: 'USA, UK, UAE',
     notes: '',
   });
+
+  // Edit lead state
+  const [editingLead, setEditingLead] = useState<CRMLead | null>(null);
+  const [editLeadForm, setEditLeadForm] = useState({
+    full_name: '',
+    phone: '',
+    email: '',
+    company_name: '',
+    source: 'Website',
+    customer_type: 'individual',
+    pipeline_stage: 'New',
+    priority: 'medium',
+    expected_monthly_shipments: 5,
+    estimated_monthly_value: 10000,
+    preferred_destination_countries: '',
+    notes: '',
+  });
+  const [submittingEditLead, setSubmittingEditLead] = useState(false);
+  const [editFormError, setEditFormError] = useState('');
+  const [editFieldErrors, setEditFieldErrors] = useState<Record<string, string>>({});
+
+  // Delete lead state
+  const [deletingLead, setDeletingLead] = useState<CRMLead | null>(null);
+  const [deletingLoading, setDeletingLoading] = useState(false);
+
   const [submittingLead, setSubmittingLead] = useState(false);
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -298,6 +323,88 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
       setFormError(err.message || 'Failed to create lead');
     } finally {
       setSubmittingLead(false);
+    }
+  };
+
+  const handleOpenEditLead = (lead: CRMLead) => {
+    setEditingLead(lead);
+    setEditLeadForm({
+      full_name: lead.full_name || '',
+      phone: lead.phone || '',
+      email: lead.email || '',
+      company_name: lead.company_name || '',
+      source: lead.source || 'Website',
+      customer_type: lead.customer_type || 'individual',
+      pipeline_stage: lead.pipeline_stage || 'New',
+      priority: lead.priority || 'medium',
+      expected_monthly_shipments: lead.expected_monthly_shipments ?? 5,
+      estimated_monthly_value: lead.estimated_monthly_value ?? 10000,
+      preferred_destination_countries: lead.preferred_destination_countries || '',
+      notes: lead.notes || '',
+    });
+    setEditFormError('');
+    setEditFieldErrors({});
+  };
+
+  const handleUpdateLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingLead) return;
+    const errors: Record<string, string> = {};
+
+    const nameCheck = validateFullName(editLeadForm.full_name, 'Full Name');
+    if (!nameCheck.valid) errors.full_name = nameCheck.message!;
+
+    const phoneCheck = validatePhone(editLeadForm.phone, true);
+    if (!phoneCheck.valid) errors.phone = phoneCheck.message!;
+
+    if (editLeadForm.email && editLeadForm.email.trim()) {
+      const emailCheck = validateEmail(editLeadForm.email, false);
+      if (!emailCheck.valid) errors.email = emailCheck.message!;
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setEditFieldErrors(errors);
+      setEditFormError('Please resolve the highlighted errors below.');
+      return;
+    }
+
+    setSubmittingEditLead(true);
+    setEditFormError('');
+    setEditFieldErrors({});
+    try {
+      const updated = await crmApi.updateLead(editingLead.id, {
+        ...editLeadForm,
+        full_name: editLeadForm.full_name.trim(),
+        phone: editLeadForm.phone.trim(),
+        email: editLeadForm.email ? editLeadForm.email.trim() : undefined,
+        company_name: editLeadForm.company_name ? editLeadForm.company_name.trim() : undefined,
+      });
+      setEditingLead(null);
+      if (selectedLead && selectedLead.id === updated.id) {
+        setSelectedLead(updated);
+      }
+      loadLeads();
+    } catch (err: any) {
+      setEditFormError(err.message || 'Failed to update lead');
+    } finally {
+      setSubmittingEditLead(false);
+    }
+  };
+
+  const handleDeleteLead = async () => {
+    if (!deletingLead) return;
+    setDeletingLoading(true);
+    try {
+      await crmApi.deleteLead(deletingLead.id);
+      if (selectedLead && selectedLead.id === deletingLead.id) {
+        setSelectedLead(null);
+      }
+      setDeletingLead(null);
+      loadLeads();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete lead');
+    } finally {
+      setDeletingLoading(false);
     }
   };
 
@@ -613,12 +720,27 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                       ₹{(lead.estimated_monthly_value || 0).toLocaleString()}
                     </td>
                     <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end space-x-2">
+                      <div className="flex items-center justify-end space-x-1.5">
                         <button
                           onClick={() => handleSelectLead(lead)}
-                          className="px-3 py-1.5 bg-gray-100 hover:bg-[#1A4A22] hover:text-white rounded-xl text-xs font-bold text-gray-700 transition-colors"
+                          className="px-2.5 py-1.5 bg-gray-100 hover:bg-[#1A4A22] hover:text-white rounded-lg text-xs font-bold text-gray-700 transition-colors"
+                          title="View Lead 360"
                         >
                           View 360
+                        </button>
+                        <button
+                          onClick={() => handleOpenEditLead(lead)}
+                          className="p-1.5 bg-gray-100 hover:bg-blue-600 hover:text-white rounded-lg text-gray-600 transition-colors"
+                          title="Edit Lead"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          onClick={() => setDeletingLead(lead)}
+                          className="p-1.5 bg-gray-100 hover:bg-red-600 hover:text-white rounded-lg text-gray-600 transition-colors"
+                          title="Delete Lead"
+                        >
+                          <Trash2 size={14} />
                         </button>
                       </div>
                     </td>
@@ -713,6 +835,28 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                   <span>Convert to Customer</span>
                 </button>
               )}
+              <button
+                onClick={() => {
+                  const l = selectedLead;
+                  setSelectedLead(null);
+                  handleOpenEditLead(l);
+                }}
+                className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition-colors flex items-center space-x-1.5"
+              >
+                <Pencil size={14} />
+                <span>Edit Lead</span>
+              </button>
+              <button
+                onClick={() => {
+                  const l = selectedLead;
+                  setSelectedLead(null);
+                  setDeletingLead(l);
+                }}
+                className="px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 transition-colors flex items-center space-x-1.5"
+              >
+                <Trash2 size={14} />
+                <span>Delete Lead</span>
+              </button>
             </div>
 
             {/* Overview Details */}
@@ -977,6 +1121,248 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                 </button>
               </div>
             </form>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Edit Lead Modal */}
+      {editingLead && (
+        <PortalModal onClose={() => setEditingLead(null)}>
+          <div className="bg-white rounded-2xl max-w-xl w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="text-xl font-black text-[#171A17]">Edit Lead</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Update details for {editingLead.full_name}</p>
+              </div>
+              <button onClick={() => setEditingLead(null)} className="text-gray-400 hover:text-gray-600">
+                <X size={20} />
+              </button>
+            </div>
+
+            {editFormError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center space-x-2 text-xs font-semibold text-red-700">
+                <AlertCircle size={14} className="shrink-0" />
+                <span>{editFormError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateLead} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Contact Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editLeadForm.full_name}
+                  onChange={(e) => {
+                    setEditLeadForm({ ...editLeadForm, full_name: e.target.value });
+                    if (editFieldErrors.full_name) setEditFieldErrors(fe => { const c = { ...fe }; delete c.full_name; return c; });
+                  }}
+                  className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
+                    editFieldErrors.full_name ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1A4A22]/30'
+                  }`}
+                />
+                {editFieldErrors.full_name && (
+                  <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
+                    <AlertCircle size={12} /> {editFieldErrors.full_name}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Phone Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editLeadForm.phone}
+                    onChange={(e) => {
+                      setEditLeadForm({ ...editLeadForm, phone: e.target.value });
+                      if (editFieldErrors.phone) setEditFieldErrors(fe => { const c = { ...fe }; delete c.phone; return c; });
+                    }}
+                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
+                      editFieldErrors.phone ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1A4A22]/30'
+                    }`}
+                  />
+                  {editFieldErrors.phone && (
+                    <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
+                      <AlertCircle size={12} /> {editFieldErrors.phone}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    value={editLeadForm.email}
+                    onChange={(e) => {
+                      setEditLeadForm({ ...editLeadForm, email: e.target.value });
+                      if (editFieldErrors.email) setEditFieldErrors(fe => { const c = { ...fe }; delete c.email; return c; });
+                    }}
+                    className={`w-full px-4 py-2.5 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 ${
+                      editFieldErrors.email ? 'border-red-400 bg-red-50/30 focus:ring-red-300' : 'border-gray-200 focus:ring-[#1A4A22]/30'
+                    }`}
+                  />
+                  {editFieldErrors.email && (
+                    <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1">
+                      <AlertCircle size={12} /> {editFieldErrors.email}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Company Name</label>
+                  <input
+                    type="text"
+                    value={editLeadForm.company_name}
+                    onChange={(e) => setEditLeadForm({ ...editLeadForm, company_name: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Lead Source</label>
+                  <select
+                    value={editLeadForm.source}
+                    onChange={(e) => setEditLeadForm({ ...editLeadForm, source: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    {SOURCES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Pipeline Stage</label>
+                  <select
+                    value={editLeadForm.pipeline_stage}
+                    onChange={(e) => setEditLeadForm({ ...editLeadForm, pipeline_stage: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    {STAGES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Priority</label>
+                  <select
+                    value={editLeadForm.priority}
+                    onChange={(e) => setEditLeadForm({ ...editLeadForm, priority: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Est. Monthly Shipments</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editLeadForm.expected_monthly_shipments}
+                    onChange={(e) => setEditLeadForm({ ...editLeadForm, expected_monthly_shipments: Number(e.target.value) })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Est. Monthly Value (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editLeadForm.estimated_monthly_value}
+                    onChange={(e) => setEditLeadForm({ ...editLeadForm, estimated_monthly_value: Number(e.target.value) })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Preferred Destination Countries</label>
+                <input
+                  type="text"
+                  value={editLeadForm.preferred_destination_countries}
+                  onChange={(e) => setEditLeadForm({ ...editLeadForm, preferred_destination_countries: e.target.value })}
+                  placeholder="e.g. USA, UK, UAE, Australia"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Notes / Requirements</label>
+                <textarea
+                  rows={2}
+                  value={editLeadForm.notes}
+                  onChange={(e) => setEditLeadForm({ ...editLeadForm, notes: e.target.value })}
+                  placeholder="Additional notes about this lead..."
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30 resize-none"
+                />
+              </div>
+
+              <div className="flex space-x-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingLead(null)}
+                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingEditLead}
+                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                >
+                  {submittingEditLead ? 'Saving Changes...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deletingLead && (
+        <PortalModal onClose={() => setDeletingLead(null)}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center space-x-3 text-red-600">
+              <div className="p-3 bg-red-100 rounded-xl">
+                <Trash2 size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Delete Lead</h3>
+                <p className="text-xs text-gray-500">This action cannot be undone.</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Are you sure you want to permanently delete lead <strong className="text-gray-900">{deletingLead.full_name}</strong> ({deletingLead.phone})? All associated notes, tasks, and follow-ups will also be removed.
+            </p>
+
+            <div className="flex space-x-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingLead(null)}
+                className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteLead}
+                disabled={deletingLoading}
+                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+              >
+                {deletingLoading ? 'Deleting...' : 'Yes, Delete'}
+              </button>
+            </div>
           </div>
         </PortalModal>
       )}

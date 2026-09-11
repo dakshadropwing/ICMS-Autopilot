@@ -86,11 +86,25 @@ function statusToStepIndex(status: string): number {
   return 0;
 }
 
+function parseDate(ts: string | Date | null | undefined): Date | null {
+  if (!ts) return null;
+  if (ts instanceof Date) return isNaN(ts.getTime()) ? null : ts;
+  let str = String(ts).trim();
+  if (!str) return null;
+  if (str.includes('T') && !str.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(str)) {
+    str = `${str}Z`;
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 function fmtDate(ts: string, time = false) {
   try {
+    const d = parseDate(ts);
+    if (!d) return ts;
     const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
     if (time) { opts.hour = '2-digit'; opts.minute = '2-digit'; opts.hour12 = true; }
-    return new Date(ts).toLocaleString('en-IN', opts);
+    return d.toLocaleString('en-IN', opts);
   } catch { return ts; }
 }
 

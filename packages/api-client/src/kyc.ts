@@ -61,4 +61,63 @@ export const kycApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+
+  requestUpdate: async (
+    input:
+      | {
+          doc_type: string;
+          reason: string;
+          file?: File | null;
+          file_url?: string;
+          file_name?: string;
+        }
+      | FormData
+  ) => {
+    let formData: FormData;
+    if (input instanceof FormData) {
+      formData = input;
+    } else {
+      formData = new FormData();
+      formData.append('doc_type', input.doc_type);
+      formData.append('reason', input.reason);
+      if (input.file) {
+        formData.append('file', input.file, input.file_name || input.file.name);
+      } else if (input.file_url && input.file_url.startsWith('data:')) {
+        const res = await fetch(input.file_url);
+        const blob = await res.blob();
+        formData.append(
+          'file',
+          blob,
+          input.file_name || `${input.doc_type}_update_document`
+        );
+      } else {
+        throw new Error('Please select a valid document file.');
+      }
+    }
+    return request<import('./types').KYCUpdateRequest>('/api/kyc/update-request', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  listUpdateRequests: () =>
+    request<import('./types').KYCUpdateRequest[]>('/api/kyc/update-requests'),
+
+  adminUpdateRequests: (status?: string) =>
+    request<import('./types').KYCUpdateRequest[]>(
+      `/api/kyc/admin/update-requests${status ? `?status=${status}` : ''}`
+    ),
+
+  adminReviewUpdateRequest: (
+    id: number,
+    data: { status: string; rejection_reason?: string }
+  ) =>
+    request<import('./types').KYCUpdateRequest>(
+      `/api/kyc/admin/update-requests/${id}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }
+    ),
 };
+

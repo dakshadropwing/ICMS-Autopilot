@@ -300,7 +300,18 @@ function ReceiptContent() {
   const courierCharges = total > 0 ? Math.max(0, total - gst - otherCharge) : Number(shipment.base_price || 0) + Number(shipment.fuel_surcharge || 0);
   const taxableAmount = courierCharges + otherCharge;
 
-  const bookedDate = new Date(shipment.created_at);
+  const parseDateHelper = (ts: string | Date | null | undefined): Date => {
+    if (!ts) return new Date();
+    if (ts instanceof Date) return isNaN(ts.getTime()) ? new Date() : ts;
+    let str = String(ts).trim();
+    if (str.includes('T') && !str.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(str)) {
+      str = `${str}Z`;
+    }
+    const d = new Date(str);
+    return isNaN(d.getTime()) ? new Date() : d;
+  };
+
+  const bookedDate = parseDateHelper(shipment.created_at);
   const isPaid = shipment.payment_status === 'paid' || shipment.status !== 'payment_pending';
   const paymentModeLabel = (shipment.payment_mode || 'Online Prepaid').toUpperCase().replace(/_/g, ' ');
 

@@ -91,11 +91,29 @@ function statusToStepIndex(status: string): number {
   return 0;
 }
 
-function fmtDate(ts: string) {
+function parseDate(ts: string | Date | null | undefined): Date | null {
+  if (!ts) return null;
+  if (ts instanceof Date) return isNaN(ts.getTime()) ? null : ts;
+  let str = String(ts).trim();
+  if (!str) return null;
+  if (str.includes('T') && !str.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(str)) {
+    str = `${str}Z`;
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function fmtDate(ts: string, withTime = false) {
   try {
-    return new Date(ts).toLocaleDateString('en-IN', {
-      day: 'numeric', month: 'short', year: 'numeric',
-    });
+    const d = parseDate(ts);
+    if (!d) return '';
+    const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+    if (withTime) {
+      opts.hour = '2-digit';
+      opts.minute = '2-digit';
+      opts.hour12 = true;
+    }
+    return d.toLocaleDateString('en-IN', opts);
   } catch { return ''; }
 }
 

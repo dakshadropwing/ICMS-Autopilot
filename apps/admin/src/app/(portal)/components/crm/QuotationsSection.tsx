@@ -6,7 +6,7 @@ import { crmApi, CRMQuotation, CRMLead, QuotationBreakdown } from '@/lib/api';
 import {
   FileText, Plus, Search, RefreshCw, CheckCircle2,
   AlertCircle, DollarSign, X, ArrowRight, Package, Truck, ShieldAlert,
-  ShieldCheck, Calculator, Info, Send, XCircle, ChevronRight, Eye
+  ShieldCheck, Calculator, Info, Send, XCircle, ChevronRight, Eye, Pencil, Trash2
 } from 'lucide-react';
 import {
   validateFullName, validatePhone, validatePositiveNumber, validateRequiredText, validatePincode
@@ -39,6 +39,25 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   const [verifyQuote, setVerifyQuote] = useState<CRMQuotation | null>(null);
   const [breakdown, setBreakdown] = useState<QuotationBreakdown | null>(null);
   const [loadingBreakdown, setLoadingBreakdown] = useState(false);
+
+  // Edit & Delete state
+  const [editingQuote, setEditingQuote] = useState<CRMQuotation | null>(null);
+  const [editQuoteForm, setEditQuoteForm] = useState({
+    destination_country: 'United States',
+    actual_weight: 2.5,
+    length: 20.0,
+    width: 15.0,
+    height: 10.0,
+    category: 'Document & Parcels',
+    courier_name: 'DHL',
+    discount_amount: 0.0,
+    status: 'requested',
+    notes: '',
+  });
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editFormError, setEditFormError] = useState('');
+  const [deletingQuote, setDeletingQuote] = useState<CRMQuotation | null>(null);
+  const [deletingLoading, setDeletingLoading] = useState(false);
 
   useEffect(() => {
     if (searchParams?.get('action') === 'new') {
@@ -258,6 +277,66 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
     }
   };
 
+  const handleOpenEditQuote = (quote: CRMQuotation) => {
+    setEditingQuote(quote);
+    setEditQuoteForm({
+      destination_country: quote.destination_country || 'United States',
+      actual_weight: quote.actual_weight || 2.5,
+      length: quote.length || 20.0,
+      width: quote.width || 15.0,
+      height: quote.height || 10.0,
+      category: quote.category || 'Document & Parcels',
+      courier_name: quote.courier_name || 'DHL',
+      discount_amount: quote.discount_amount || 0.0,
+      status: quote.status || 'requested',
+      notes: quote.notes || '',
+    });
+    setEditFormError('');
+  };
+
+  const handleUpdateQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingQuote) return;
+    setEditSubmitting(true);
+    setEditFormError('');
+    try {
+      await crmApi.updateQuote(editingQuote.id, {
+        destination_country: editQuoteForm.destination_country,
+        actual_weight: Number(editQuoteForm.actual_weight),
+        length: Number(editQuoteForm.length),
+        width: Number(editQuoteForm.width),
+        height: Number(editQuoteForm.height),
+        category: editQuoteForm.category,
+        courier_name: editQuoteForm.courier_name,
+        discount_amount: Number(editQuoteForm.discount_amount),
+        status: editQuoteForm.status,
+        notes: editQuoteForm.notes,
+      });
+      setEditingQuote(null);
+      setSuccessMsg(`Quote #${editingQuote.quote_number} updated successfully.`);
+      loadQuotes();
+    } catch (err: any) {
+      setEditFormError(err.message || 'Failed to update quotation');
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  const handleDeleteQuote = async () => {
+    if (!deletingQuote) return;
+    setDeletingLoading(true);
+    try {
+      await crmApi.deleteQuote(deletingQuote.id);
+      setDeletingQuote(null);
+      setSuccessMsg(`Quote #${deletingQuote.quote_number} deleted successfully.`);
+      loadQuotes();
+    } catch (err: any) {
+      setFormError(err.message || 'Failed to delete quotation');
+    } finally {
+      setDeletingLoading(false);
+    }
+  };
+
   // Filtered quotes logic
   const filteredQuotes = quotes.filter((q) => {
     const matchesFilter = statusFilter === 'all' || q.status.toLowerCase() === statusFilter;
@@ -398,6 +477,21 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                     <span>Accept & Book</span>
                   </button>
                 )}
+
+                <button
+                  onClick={() => handleOpenEditQuote(q)}
+                  className="p-2 text-gray-400 hover:text-[#1A4A22] hover:bg-gray-100 rounded-xl transition-colors"
+                  title="Edit Quotation"
+                >
+                  <Pencil size={15} />
+                </button>
+                <button
+                  onClick={() => setDeletingQuote(q)}
+                  className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
+                  title="Delete Quotation"
+                >
+                  <Trash2 size={15} />
+                </button>
               </div>
             </div>
           ))
@@ -828,6 +922,212 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                 </button>
               </div>
             </form>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Edit Quotation Modal */}
+      {editingQuote && (
+        <PortalModal onClose={() => setEditingQuote(null)}>
+          <div className="bg-white rounded-xl max-w-lg w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="text-xl font-bold text-[#171A17]">Edit Quotation</h3>
+                <p className="text-xs text-gray-500 mt-0.5">#{editingQuote.quote_number}</p>
+              </div>
+              <button onClick={() => setEditingQuote(null)} className="text-gray-400 hover:text-gray-600">
+                <X size={20} />
+              </button>
+            </div>
+
+            {editFormError && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700">
+                <AlertCircle size={14} /> {editFormError}
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateQuote} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Destination Country *</label>
+                <select
+                  value={editQuoteForm.destination_country}
+                  onChange={(e) => setEditQuoteForm({ ...editQuoteForm, destination_country: e.target.value })}
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                >
+                  {COUNTRIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Actual Weight (kg) *</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    required
+                    value={editQuoteForm.actual_weight}
+                    onChange={(e) => setEditQuoteForm({ ...editQuoteForm, actual_weight: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Status</label>
+                  <select
+                    value={editQuoteForm.status}
+                    onChange={(e) => setEditQuoteForm({ ...editQuoteForm, status: e.target.value })}
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    <option value="requested">Requested</option>
+                    <option value="sent">Approved & Sent</option>
+                    <option value="accepted">Accepted & Booked</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Length (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="1"
+                    value={editQuoteForm.length}
+                    onChange={(e) => setEditQuoteForm({ ...editQuoteForm, length: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Width (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="1"
+                    value={editQuoteForm.width}
+                    onChange={(e) => setEditQuoteForm({ ...editQuoteForm, width: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Height (cm)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="1"
+                    value={editQuoteForm.height}
+                    onChange={(e) => setEditQuoteForm({ ...editQuoteForm, height: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Category</label>
+                  <select
+                    value={editQuoteForm.category}
+                    onChange={(e) => setEditQuoteForm({ ...editQuoteForm, category: e.target.value })}
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    <option value="Document & Parcels">Document & Parcels</option>
+                    <option value="Food Items & Medicine">Food Items & Medicine</option>
+                    <option value="Commercial Goods">Commercial Goods</option>
+                    <option value="Baggage & Relocation">Baggage & Relocation</option>
+                    <option value="Luxury & Electronics">Luxury & Electronics</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Courier Partner</label>
+                  <select
+                    value={editQuoteForm.courier_name}
+                    onChange={(e) => setEditQuoteForm({ ...editQuoteForm, courier_name: e.target.value })}
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    <option value="DHL">DHL Express</option>
+                    <option value="FedEx">FedEx International</option>
+                    <option value="UPS">UPS Worldwide</option>
+                    <option value="Aramex">Aramex Priority</option>
+                    <option value="Self Network">UniEx Global Direct</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Discount Amount (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  value={editQuoteForm.discount_amount}
+                  onChange={(e) => setEditQuoteForm({ ...editQuoteForm, discount_amount: parseFloat(e.target.value) || 0 })}
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Notes / Instructions</label>
+                <textarea
+                  rows={2}
+                  value={editQuoteForm.notes}
+                  onChange={(e) => setEditQuoteForm({ ...editQuoteForm, notes: e.target.value })}
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                />
+              </div>
+
+              <div className="flex space-x-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingQuote(null)}
+                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSubmitting}
+                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                >
+                  {editSubmitting ? 'Recalculating & Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Delete Quotation Modal */}
+      {deletingQuote && (
+        <PortalModal onClose={() => setDeletingQuote(null)}>
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+              <Trash2 size={24} />
+            </div>
+            <div className="text-center">
+              <h3 className="text-lg font-bold text-gray-900">Delete Quotation</h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Are you sure you want to delete quote <span className="font-semibold text-gray-800">#{deletingQuote.quote_number}</span> to <span className="font-semibold text-gray-800">{deletingQuote.destination_country}</span>? This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex space-x-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingQuote(null)}
+                className="flex-1 py-2 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteQuote}
+                disabled={deletingLoading}
+                className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+              >
+                {deletingLoading ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
           </div>
         </PortalModal>
       )}

@@ -13,7 +13,7 @@ from app.schemas.crm import (
     FollowUpCreate, FollowUpUpdate, FollowUpOut,
     TaskCreate, TaskUpdate, TaskOut,
     ActivityCreate, ActivityOut,
-    QuotationCreate, QuotationRequestCreate, QuotationStatusUpdate, QuotationBreakdownOut, QuotationOut, QuotationAcceptRequest,
+    QuotationCreate, QuotationRequestCreate, QuotationUpdate, QuotationStatusUpdate, QuotationBreakdownOut, QuotationOut, QuotationAcceptRequest,
     CrmDashboardStats, Customer360Response
 )
 from app.services import crm_service
@@ -147,6 +147,17 @@ def convert_lead(
     }
 
 
+@router.delete("/leads/{lead_id}")
+def delete_lead(
+    lead_id: int,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    crm_service.delete_lead(tenant_id=tenant_id, lead_id=lead_id, db=db)
+    return {"success": True, "message": f"Lead #{lead_id} deleted successfully"}
+
+
 # --- Pipeline Kanban ---
 @router.get("/pipeline")
 def get_pipeline(
@@ -205,6 +216,17 @@ def update_followup(
     return out
 
 
+@router.delete("/followups/{followup_id}")
+def delete_followup(
+    followup_id: int,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    crm_service.delete_followup(tenant_id=tenant_id, followup_id=followup_id, db=db)
+    return {"success": True, "message": f"Follow-up #{followup_id} deleted successfully"}
+
+
 # --- Tasks ---
 @router.get("/tasks", response_model=List[TaskOut])
 def list_tasks(
@@ -250,6 +272,17 @@ def update_task(
     out.lead_name = t.lead.full_name if t.lead else None
     out.assigned_user_name = t.assigned_user.full_name if t.assigned_user else None
     return out
+
+
+@router.delete("/tasks/{task_id}")
+def delete_task(
+    task_id: int,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    crm_service.delete_task(tenant_id=tenant_id, task_id=task_id, db=db)
+    return {"success": True, "message": f"Task #{task_id} deleted successfully"}
 
 
 # --- Activities ---
@@ -333,6 +366,30 @@ def get_quote_breakdown(
 ):
     """Staff-only: View detailed vendor base cost, fuel, tax, GST, margin, and floor compliance for a quote."""
     return crm_service.get_quotation_breakdown(tenant_id=tenant_id, quote_id=quote_id, db=db)
+
+
+@router.patch("/quotes/{quote_id}", response_model=QuotationOut)
+def update_quote(
+    quote_id: int,
+    q_in: QuotationUpdate,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Staff-only: Edit quote destination, weight, dimensions, discount, notes, or status."""
+    return crm_service.update_crm_quotation(tenant_id=tenant_id, quote_id=quote_id, q_in=q_in, user_id=current_user.id, db=db)
+
+
+@router.delete("/quotes/{quote_id}")
+def delete_quote(
+    quote_id: int,
+    tenant_id: int = Depends(get_current_tenant_id),
+    current_user: User = Depends(require_role(*_CRM_ROLES)),
+    db: Session = Depends(get_db),
+):
+    """Staff-only: Delete quotation."""
+    crm_service.delete_crm_quotation(tenant_id=tenant_id, quote_id=quote_id, db=db)
+    return {"success": True, "message": f"Quotation #{quote_id} deleted successfully"}
 
 
 @router.patch("/quotes/{quote_id}/status", response_model=QuotationOut)

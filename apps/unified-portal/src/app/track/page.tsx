@@ -67,9 +67,23 @@ function statusToStepIndex(status: string): number {
   return 0;
 }
 
+function parseDate(ts: string | Date | null | undefined): Date | null {
+  if (!ts) return null;
+  if (ts instanceof Date) return isNaN(ts.getTime()) ? null : ts;
+  let str = String(ts).trim();
+  if (!str) return null;
+  if (str.includes('T') && !str.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(str)) {
+    str = `${str}Z`;
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 function fmtDate(ts: string) {
   try {
-    return new Date(ts).toLocaleString('en-IN', {
+    const d = parseDate(ts);
+    if (!d) return ts;
+    return d.toLocaleString('en-IN', {
       day: '2-digit', month: 'short', year: 'numeric',
       hour: '2-digit', minute: '2-digit', hour12: true,
     });
@@ -353,7 +367,7 @@ function TrackContent() {
                               Verified Customer Account
                             </p>
                             <span className="text-[10px] font-bold text-[#2C6E35] bg-white px-2 py-0.5 rounded-full border border-[#2C6E35]/20">
-                              {user?.email || user?.name || 'Logged In'}
+                              {user?.email || (user as any)?.full_name || (user as any)?.name || 'Logged In'}
                             </span>
                           </div>
                           <p className="text-[11px] text-[#565C56]">
@@ -484,7 +498,7 @@ function TrackContent() {
                       This order does not belong to your account
                     </h3>
                     <p className="text-sm text-[#565C56] max-w-lg mx-auto mb-6 leading-relaxed">
-                      You are currently signed in as <span className="font-semibold text-[#171A17]">{user?.email || user?.name}</span>. Full milestone timestamps, transit airport hub logs, verified scale weights, and official documentation are only accessible to the account that placed this booking.
+                      You are currently signed in as <span className="font-semibold text-[#171A17]">{user?.email || (user as any)?.full_name || (user as any)?.name}</span>. Full milestone timestamps, transit airport hub logs, verified scale weights, and official documentation are only accessible to the account that placed this booking.
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">

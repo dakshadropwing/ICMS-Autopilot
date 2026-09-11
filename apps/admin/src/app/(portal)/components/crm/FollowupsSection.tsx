@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { crmApi, CRMFollowUp, CRMLead } from '@/lib/api';
 import {
   PhoneCall, Mail, MessageSquare, Clock, Calendar, CheckCircle2,
-  Plus, AlertCircle, RefreshCw, X, ChevronRight, User
+  Plus, AlertCircle, RefreshCw, X, ChevronRight, User, Pencil, Trash2
 } from 'lucide-react';
 import PageIntro from '../PageIntro';
 import PortalModal from '../PortalModal';
@@ -40,6 +40,23 @@ export default function FollowupsSection() {
   });
   const [submitting, setSubmitting] = useState(false);
 
+  // Edit Follow-up state
+  const [editingFollowup, setEditingFollowup] = useState<CRMFollowUp | null>(null);
+  const [editForm, setEditForm] = useState({
+    title: '',
+    type: 'Call',
+    due_date: new Date().toISOString().split('T')[0],
+    due_time: '11:00',
+    priority: 'medium',
+    status: 'pending',
+    notes: '',
+  });
+  const [submittingEdit, setSubmittingEdit] = useState(false);
+
+  // Delete Follow-up state
+  const [deletingFollowup, setDeletingFollowup] = useState<CRMFollowUp | null>(null);
+  const [deletingLoading, setDeletingLoading] = useState(false);
+
   const [actionError, setActionError] = useState('');
 
   const loadData = useCallback(async () => {
@@ -73,6 +90,52 @@ export default function FollowupsSection() {
       loadData();
     } catch (err: any) {
       setActionError(err.message || 'Failed to complete follow-up');
+    }
+  };
+
+  const handleOpenEditFollowup = (item: CRMFollowUp) => {
+    setEditingFollowup(item);
+    setEditForm({
+      title: item.title || '',
+      type: item.type || 'Call',
+      due_date: item.due_date ? item.due_date.split('T')[0] : new Date().toISOString().split('T')[0],
+      due_time: item.due_time || '11:00',
+      priority: item.priority || 'medium',
+      status: item.status || 'pending',
+      notes: item.notes || '',
+    });
+    setActionError('');
+  };
+
+  const handleUpdateFollowup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFollowup || !editForm.title) return;
+    setSubmittingEdit(true);
+    try {
+      await crmApi.updateFollowup(editingFollowup.id, {
+        ...editForm,
+        due_date: new Date(`${editForm.due_date}T${editForm.due_time || '10:00'}:00`).toISOString(),
+      });
+      setEditingFollowup(null);
+      loadData();
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to update follow-up');
+    } finally {
+      setSubmittingEdit(false);
+    }
+  };
+
+  const handleDeleteFollowup = async () => {
+    if (!deletingFollowup) return;
+    setDeletingLoading(true);
+    try {
+      await crmApi.deleteFollowup(deletingFollowup.id);
+      setDeletingFollowup(null);
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete follow-up');
+    } finally {
+      setDeletingLoading(false);
     }
   };
 
@@ -268,20 +331,35 @@ export default function FollowupsSection() {
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-2 self-end sm:self-center">
+                <div className="flex items-center space-x-1.5 self-end sm:self-center">
                   {item.status !== 'completed' ? (
                     <button
                       onClick={() => handleMarkComplete(item.id)}
-                      className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 rounded-xl text-xs font-bold transition-colors flex items-center space-x-1.5 shadow-xs"
+                      className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 rounded-lg text-xs font-bold transition-colors flex items-center space-x-1 shadow-xs"
+                      title="Mark follow-up completed"
                     >
-                      <CheckCircle2 size={14} />
+                      <CheckCircle2 size={13} />
                       <span>Complete</span>
                     </button>
                   ) : (
-                    <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1">
+                    <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-bold flex items-center gap-1">
                       <CheckCircle2 size={12} /> Completed
                     </span>
                   )}
+                  <button
+                    onClick={() => handleOpenEditFollowup(item)}
+                    className="p-1.5 bg-gray-100 hover:bg-blue-600 hover:text-white rounded-lg text-gray-600 transition-colors"
+                    title="Edit Follow-up"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    onClick={() => setDeletingFollowup(item)}
+                    className="p-1.5 bg-gray-100 hover:bg-red-600 hover:text-white rounded-lg text-gray-600 transition-colors"
+                    title="Delete Follow-up"
+                  >
+                    <Trash2 size={13} />
+                  </button>
                 </div>
               </div>
             );
@@ -419,6 +497,169 @@ export default function FollowupsSection() {
                 </button>
               </div>
             </form>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Edit Follow-up Modal */}
+      {editingFollowup && (
+        <PortalModal onClose={() => setEditingFollowup(null)}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-8 shadow-2xl space-y-6">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="text-xl font-black text-[#171A17]">Edit Follow-up</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Modify scheduled reminder</p>
+              </div>
+              <button onClick={() => setEditingFollowup(null)} className="text-gray-400 hover:text-gray-600">
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateFollowup} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Purpose / Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.title}
+                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Communication Channel</label>
+                  <select
+                    value={editForm.type}
+                    onChange={(e) => setEditForm({ ...editForm, type: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    <option value="Call">Call</option>
+                    <option value="Email">Email</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Meeting">Meeting</option>
+                    <option value="Quote Follow-up">Quote Follow-up</option>
+                    <option value="General">General</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Priority</label>
+                  <select
+                    value={editForm.priority}
+                    onChange={(e) => setEditForm({ ...editForm, priority: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Due Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={editForm.due_date}
+                    onChange={(e) => setEditForm({ ...editForm, due_date: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Time</label>
+                  <input
+                    type="time"
+                    value={editForm.due_time}
+                    onChange={(e) => setEditForm({ ...editForm, due_time: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Status</label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="completed">Completed</option>
+                  <option value="rescheduled">Rescheduled</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Discussion Agenda / Notes</label>
+                <textarea
+                  rows={3}
+                  value={editForm.notes}
+                  onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                />
+              </div>
+
+              <div className="flex space-x-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingFollowup(null)}
+                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingEdit}
+                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                >
+                  {submittingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deletingFollowup && (
+        <PortalModal onClose={() => setDeletingFollowup(null)}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center space-x-3 text-red-600">
+              <div className="p-3 bg-red-100 rounded-xl">
+                <Trash2 size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Delete Follow-up</h3>
+                <p className="text-xs text-gray-500">This reminder will be removed.</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Are you sure you want to delete follow-up <strong className="text-gray-900">{deletingFollowup.title}</strong>?
+            </p>
+
+            <div className="flex space-x-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingFollowup(null)}
+                className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteFollowup}
+                disabled={deletingLoading}
+                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+              >
+                {deletingLoading ? 'Deleting...' : 'Yes, Delete'}
+              </button>
+            </div>
           </div>
         </PortalModal>
       )}

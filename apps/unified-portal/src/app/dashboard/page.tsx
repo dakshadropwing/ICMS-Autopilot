@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   shipmentsApi, ShipmentOut,
-  kycApi, KYCDoc,
+  kycApi, KYCDoc, KYCUpdateRequest,
   addressesApi, SavedAddress, SavedAddressCreate,
   getApiBaseUrl,
 } from '@/lib/api';
@@ -136,11 +136,29 @@ function statusToStepIndex(status: string): number {
   return 0;
 }
 
-function fmtDate(ts: string) {
+function parseDate(ts: string | Date | null | undefined): Date | null {
+  if (!ts) return null;
+  if (ts instanceof Date) return isNaN(ts.getTime()) ? null : ts;
+  let str = String(ts).trim();
+  if (!str) return null;
+  if (str.includes('T') && !str.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(str)) {
+    str = `${str}Z`;
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function fmtDate(ts: string, withTime = false) {
   try {
-    return new Date(ts).toLocaleDateString('en-IN', {
-      day: 'numeric', month: 'short', year: 'numeric',
-    });
+    const d = parseDate(ts);
+    if (!d) return '';
+    const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+    if (withTime) {
+      opts.hour = '2-digit';
+      opts.minute = '2-digit';
+      opts.hour12 = true;
+    }
+    return d.toLocaleDateString('en-IN', opts);
   } catch { return ''; }
 }
 
@@ -625,6 +643,7 @@ function openDocInNewTab(fileUrl: string, fileName: string) {
 
 function KYCSection() {
   const [docs, setDocs] = useState<KYCDoc[]>([]);
+  const [updateRequests, setUpdateRequests] = useState<KYCUpdateRequest[]>([]);
   const [statusInfo, setStatusInfo] = useState<{ all_approved: boolean; documents: KYCDoc[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -636,12 +655,26 @@ function KYCSection() {
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [previewDocModal, setPreviewDocModal] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
 
+  // Update KYC Document State
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [selectedUpdateType, setSelectedUpdateType] = useState<string>('');
+  const [updateReason, setUpdateReason] = useState<string>('');
+  const [updateFile, setUpdateFile] = useState<File | null>(null);
+  const [updateFileData, setUpdateFileData] = useState<string>('');
+  const [updateFileName, setUpdateFileName] = useState<string>('');
+  const [submittingUpdate, setSubmittingUpdate] = useState(false);
+
   const loadKYCData = useCallback(() => {
     setLoading(true);
-    Promise.all([kycApi.list(), kycApi.status()])
-      .then(([listData, statusData]) => {
+    Promise.all([
+      kycApi.list(),
+      kycApi.status(),
+      kycApi.listUpdateRequests().catch(() => [] as KYCUpdateRequest[]),
+    ])
+      .then(([listData, statusData, updateReqs]) => {
         setDocs(listData);
         setStatusInfo(statusData);
+        setUpdateRequests(updateReqs || []);
       })
       .catch((e: Error) => setMsg({ type: 'error', text: e.message }))
       .finally(() => setLoading(false));
@@ -661,6 +694,60 @@ function KYCSection() {
       setFileData(reader.result as string);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleUpdateFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null;
+    setUpdateFile(file);
+    if (!file) return;
+    setUpdateFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setUpdateFileData(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUpdateSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedUpdateType) {
+      setMsg({ type: 'error', text: 'Please select an approved document to update.' });
+      return;
+    }
+    if (!updateReason.trim()) {
+      setMsg({ type: 'error', text: 'Please enter the reason for updating this document.' });
+      return;
+    }
+    if (!updateFile && !updateFileData) {
+      setMsg({ type: 'error', text: 'Please select the new document file to upload.' });
+      return;
+    }
+    setSubmittingUpdate(true);
+    setMsg(null);
+    try {
+      const docType = selectedUpdateType === 'gst_iec' ? 'gst_certificate' : selectedUpdateType;
+      await kycApi.requestUpdate({
+        doc_type: docType,
+        reason: updateReason.trim(),
+        file: updateFile,
+        file_url: updateFileData,
+        file_name: updateFileName || `${docType}_updated_doc`,
+      });
+      setMsg({
+        type: 'success',
+        text: 'Document update request submitted successfully! It is now in the KYC update review queue.',
+      });
+      setShowUpdateModal(false);
+      setUpdateReason('');
+      setUpdateFile(null);
+      setUpdateFileData('');
+      setUpdateFileName('');
+      loadKYCData();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Failed to submit document update request.' });
+    } finally {
+      setSubmittingUpdate(false);
+    }
   };
 
   const handleUploadSubmit = async (e: FormEvent) => {
@@ -715,6 +802,13 @@ function KYCSection() {
     return !doc || doc.status === 'rejected';
   });
 
+  const approvedDocs = DOC_TYPES.map(dt => {
+    const doc = getLatestDocForType(dt.id);
+    return doc && doc.status === 'approved' && !doc.is_superseded ? { ...dt, doc } : null;
+  }).filter((d): d is { id: string; label: string; desc: string; doc: KYCDoc } => d !== null);
+
+  const pendingUpdate = updateRequests.find(r => r.status === 'pending');
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)]">
@@ -730,22 +824,35 @@ function KYCSection() {
               </p>
             </div>
           </div>
-          {uploadableDocTypes.length > 0 ? (
-            <button
-              onClick={() => {
-                setSelectedType(uploadableDocTypes[0].id);
-                setShowUploadModal(true);
-              }}
-              className="btn-primary shadow-sm shrink-0 cursor-pointer"
-            >
-              <Upload size={16} /> Upload Document
-            </button>
-          ) : (
-            <div className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs shrink-0">
-              <CheckCircle size={15} className="text-emerald-700" />
-              <span>All Documents Verified / Submitted</span>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {approvedDocs.length > 0 && (
+              <button
+                onClick={() => {
+                  setSelectedUpdateType(approvedDocs[0]?.id || '');
+                  setShowUpdateModal(true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-brand-light text-brand border border-brand/30 hover:bg-brand/10 font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1.5 transition-colors"
+              >
+                <RefreshCw size={14} /> Update KYC Document
+              </button>
+            )}
+            {uploadableDocTypes.length > 0 ? (
+              <button
+                onClick={() => {
+                  setSelectedType(uploadableDocTypes[0].id);
+                  setShowUploadModal(true);
+                }}
+                className="btn-primary shadow-sm shrink-0 cursor-pointer"
+              >
+                <Upload size={16} /> Upload Document
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs shrink-0">
+                <CheckCircle size={15} className="text-emerald-700" />
+                <span>All Documents Verified / Submitted</span>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="mt-5">
@@ -762,6 +869,25 @@ function KYCSection() {
                 return typeDocs[0];
               })
               .filter((d): d is KYCDoc => Boolean(d && d.status === 'rejected'));
+
+            if (pendingUpdate) {
+              return (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3 text-amber-900">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Clock size={20} className="shrink-0 text-amber-700 animate-pulse" />
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm">KYC Document Update Under Review ⏳</p>
+                      <p className="text-xs text-amber-800 font-medium truncate">
+                        Your request to update <strong className="font-bold uppercase">{pendingUpdate.doc_type.replace(/_/g, ' ')}</strong> is being reviewed by compliance. (Reason: {pendingUpdate.reason})
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-xs font-bold bg-amber-200/80 text-amber-900 px-2.5 py-1 rounded-full">
+                    Queue Pending
+                  </span>
+                </div>
+              );
+            }
 
             if (statusInfo?.all_approved && activeRejectedDocs.length === 0) {
               return (
@@ -857,7 +983,7 @@ function KYCSection() {
         </div>
       )}
 
-      {/* ── Document Type Grid ────────────────────────────────────────────── */}
+      {/* ── Document Type Grid (3-column layout: 5 docs + 1 Update KYC Document card below Passport) ── */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {DOC_TYPES.map(dt => {
           const submitted = getLatestDocForType(dt.id);
@@ -977,7 +1103,89 @@ function KYCSection() {
             </div>
           );
         })}
+
+        {/* ── 6th Card Slot: Update KYC Document (Placed directly below Passport) ── */}
+        <div
+          className={`bg-white rounded-3xl border p-5 shadow-[var(--shadow-card)] flex flex-col justify-between transition-all ${
+            pendingUpdate
+              ? 'border-amber-200 bg-amber-50/10 ring-2 ring-amber-100'
+              : approvedDocs.length > 0
+                ? 'border-brand/20 bg-brand-light/10 hover:border-brand/50'
+                : 'border-gray-100 bg-gray-50/30'
+          }`}
+        >
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                  pendingUpdate
+                    ? 'bg-amber-100 text-amber-700'
+                    : approvedDocs.length > 0
+                      ? 'bg-brand-light text-brand'
+                      : 'bg-gray-100 text-gray-400'
+                }`}
+              >
+                <RefreshCw size={18} className={pendingUpdate ? 'animate-spin' : ''} />
+              </div>
+
+              {pendingUpdate ? (
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                  UPDATE PENDING ⏳
+                </span>
+              ) : approvedDocs.length > 0 ? (
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  {approvedDocs.length} VERIFIED {approvedDocs.length === 1 ? 'DOC' : 'DOCS'}
+                </span>
+              ) : (
+                <span className="text-xs font-medium text-gray-400 bg-gray-50 border border-gray-200 px-2.5 py-0.5 rounded-full">
+                  Requires 1 Verified Doc
+                </span>
+              )}
+            </div>
+
+            <h3 className="font-bold text-ink text-base">Update KYC Document</h3>
+            <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+              Request an update or replacement for any approved document (e.g. renewed passport or updated address).
+            </p>
+
+            {pendingUpdate && (
+              <div className="mt-3 text-xs bg-amber-50 p-3 rounded-2xl border border-amber-200 text-amber-900 space-y-1">
+                <span className="font-bold block">
+                  Pending update for {pendingUpdate.doc_type.replace(/_/g, ' ').toUpperCase()}:
+                </span>
+                <p className="text-amber-800 font-medium italic line-clamp-2">
+                  &ldquo;{pendingUpdate.reason}&rdquo;
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4">
+            {pendingUpdate ? (
+              <div className="w-full py-2.5 px-3 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs">
+                <Clock size={14} className="text-amber-700 animate-pulse" />
+                <span>Update in Queue Review</span>
+              </div>
+            ) : approvedDocs.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedUpdateType(approvedDocs[0]?.id || '');
+                  setShowUpdateModal(true);
+                }}
+                className="w-full py-2.5 font-bold text-xs rounded-xl bg-[var(--brand-primary,#2C6E35)] hover:bg-[#23582a] text-white shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw size={14} /> Update KYC Document
+              </button>
+            ) : (
+              <div className="w-full py-2.5 px-3 rounded-xl bg-gray-100 text-gray-400 font-semibold text-xs flex items-center justify-center gap-1.5 text-center">
+                <span>Verify a document first to update</span>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
+
 
       {/* ── Uploaded Documents History ────────────────────────────────────── */}
       {docs.length > 0 && (
@@ -1008,7 +1216,7 @@ function KYCSection() {
                           <span className="min-w-0 break-all">{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
                           {d.file_url && (() => {
                             const resolved = resolveDocUrl(d.file_url);
-                            const isPdf = Boolean(d.file_url.toLowerCase().includes('.pdf') || d.file_name?.toLowerCase().endsWith('.pdf') || d.mime_type === 'application/pdf');
+                            const isPdf = Boolean(d.file_url.toLowerCase().includes('.pdf') || d.file_name?.toLowerCase().endsWith('.pdf') || (d as any).mime_type === 'application/pdf');
                             return (
                               <span className="inline-flex items-center gap-2">
                                 <button
@@ -1051,6 +1259,67 @@ function KYCSection() {
                   )}
                 </div>
               ))}
+
+            {/* Update Requests History */}
+            {updateRequests.map(ur => (
+              <div key={`ur-${ur.id}`} className="py-3.5 flex flex-col gap-2 bg-amber-50/20 -mx-6 px-6">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <RefreshCw size={18} className={`shrink-0 ${ur.status === 'rejected' ? 'text-red-500' : ur.status === 'approved' ? 'text-emerald-600' : 'text-amber-500'}`} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-bold text-ink capitalize">
+                          {ur.doc_type.replace(/_/g, ' ')} <span className="text-xs font-semibold text-brand">(Update Request)</span>
+                        </p>
+                      </div>
+                      <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2.5 mt-0.5">
+                        <span className="min-w-0 break-all">{ur.file_name || 'Updated Document'} · {new Date(ur.created_at).toLocaleDateString('en-IN')}</span>
+                        {ur.file_url && (() => {
+                          const resolved = resolveDocUrl(ur.file_url);
+                          const isPdf = Boolean(ur.file_url.toLowerCase().includes('.pdf') || ur.file_name?.toLowerCase().endsWith('.pdf') || ur.mime_type === 'application/pdf');
+                          return (
+                            <span className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewDocModal({ url: resolved, name: ur.file_name || `${ur.doc_type}_updated_document`, isPdf })}
+                                className="shrink-0 text-brand font-bold hover:underline cursor-pointer"
+                              >
+                                Preview File 👁
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openDocInNewTab(ur.file_url, ur.file_name || 'KYC_Updated_Doc')}
+                                className="shrink-0 text-gray-500 hover:text-black font-semibold hover:underline cursor-pointer text-[11px]"
+                              >
+                                Open ↗
+                              </button>
+                            </span>
+                          );
+                        })()}
+                      </p>
+                      <p className="text-xs text-ink-soft mt-1">
+                        <strong>Reason: </strong>{ur.reason}
+                      </p>
+                    </div>
+                  </div>
+                  <span className={`shrink-0 text-xs font-bold px-3 py-1 rounded-full capitalize ${ur.status === 'approved' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
+                    ur.status === 'rejected' ? 'bg-red-100 text-red-700 border border-red-200' :
+                      'bg-amber-100 text-amber-800 border border-amber-200'
+                    }`}>
+                    {ur.status === 'approved' ? 'Update Approved ✓' : ur.status === 'pending' ? 'Update in Queue ⏳' : 'Update Rejected ✕'}
+                  </span>
+                </div>
+                {ur.status === 'rejected' && ur.rejection_reason && (
+                  <div className="ml-7 text-xs bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-red-700 flex items-start gap-2">
+                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-red-600" />
+                    <div className="min-w-0">
+                      <span className="font-bold text-red-900">Admin Rejection Reason: </span>
+                      <span className="font-semibold text-red-800">{ur.rejection_reason}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -1133,6 +1402,115 @@ function KYCSection() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Update KYC Document Modal (3 Options: Select Approved Doc, Reason for Change, New Document) ── */}
+      {showUpdateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl relative">
+            <button
+              onClick={() => setShowUpdateModal(false)}
+              aria-label="Close"
+              className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-gray-400 hover:text-gray-600 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+            <div className="flex items-center gap-2.5 mb-1">
+              <div className="w-8 h-8 rounded-xl bg-brand-light text-brand flex items-center justify-center">
+                <RefreshCw size={16} />
+              </div>
+              <h3 className="text-lg font-bold text-ink">
+                Update KYC Document
+              </h3>
+            </div>
+            <p className="text-xs text-ink-soft mb-4">
+              Select an approved document, specify your reason for change, and upload the new replacement document.
+            </p>
+
+            {approvedDocs.length === 0 ? (
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-800">
+                You do not have any verified and approved KYC documents available to update yet.
+              </div>
+            ) : (
+              <form onSubmit={handleUpdateSubmit} className="space-y-4">
+                {/* 1. Select the doc - dropdown only shows uploaded approved docs */}
+                <div>
+                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-2">
+                    1. Select Document to Update <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={selectedUpdateType}
+                    onChange={e => setSelectedUpdateType(e.target.value)}
+                    className="w-full border-2 border-hairline rounded-2xl px-4 py-3 text-sm font-bold text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
+                  >
+                    {approvedDocs.map(dt => (
+                      <option key={dt.id} value={dt.id}>
+                        {dt.label} (Verified ✓)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 2. Reason for change */}
+                <div>
+                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-2">
+                    2. Reason for Change <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    value={updateReason}
+                    onChange={e => setUpdateReason(e.target.value)}
+                    rows={3}
+                    placeholder="e.g. Renewed passport with new expiration date, changed address on Aadhaar, corrected details..."
+                    className="w-full border-2 border-hairline rounded-2xl p-3 text-xs font-medium text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand resize-none"
+                    required
+                  />
+                </div>
+
+                {/* 3. New document file */}
+                <div>
+                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-2">
+                    3. New Document (Image / PDF) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={handleUpdateFileChange}
+                    className="w-full border-2 border-dashed border-hairline rounded-2xl p-4 text-xs font-medium text-ink-soft bg-[#F9FBF9] hover:border-brand transition-colors"
+                    required
+                  />
+                  {updateFileName && (
+                    <p className="text-xs text-brand font-semibold mt-1.5 flex items-center gap-1">
+                      <CheckCircle size={13} /> Selected: {updateFileName}
+                    </p>
+                  )}
+                </div>
+
+                <div className="pt-2 flex gap-3">
+                  <button
+                    type="submit"
+                    disabled={submittingUpdate || !updateReason.trim() || (!updateFile && !updateFileData)}
+                    className="flex-1 btn-primary disabled:opacity-50 cursor-pointer"
+                  >
+                    {submittingUpdate ? (
+                      <span className="flex items-center justify-center gap-1.5">
+                        <Loader2 size={16} className="animate-spin" /> Submitting Request...
+                      </span>
+                    ) : (
+                      'Submit Update Request'
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowUpdateModal(false)}
+                    className="px-4 py-3 bg-gray-100 text-ink-soft font-semibold text-sm rounded-2xl cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

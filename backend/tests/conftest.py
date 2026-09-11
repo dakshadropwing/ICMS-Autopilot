@@ -196,14 +196,14 @@ def make_user(client):
             from app.database import engine
             with engine.begin() as conn:
                 conn.execute(
-                    text("UPDATE users SET role=:r, is_verified=1 WHERE email=:e"),
+                    text("UPDATE users SET role=:r, is_verified=true WHERE email=:e"),
                     {"r": role, "e": address.lower()},
                 )
         else:
             from app.database import engine
             with engine.begin() as conn:
                 conn.execute(
-                    text("UPDATE users SET is_verified=1 WHERE email=:e"),
+                    text("UPDATE users SET is_verified=true WHERE email=:e"),
                     {"e": address.lower()},
                 )
         return {

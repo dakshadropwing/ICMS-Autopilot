@@ -5,7 +5,7 @@ from app.models.crm import CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotat
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.address import Address
-from app.models.kyc import KYCDocument
+from app.models.kyc import KYCDocument, KYCUpdateRequest
 from app.models.shipment_document import ShipmentDocument
 from app.models.support import SupportTicket, SupportTicketReply
 from app.models.cms import CmsPage, CmsSection
@@ -55,6 +55,7 @@ __all__ = [
     "TrackingEvent",
     "Address",
     "KYCDocument",
+    "KYCUpdateRequest",
     "ShipmentDocument",
     "SupportTicket",
     "SupportTicketReply",

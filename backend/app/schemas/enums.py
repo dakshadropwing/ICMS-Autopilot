@@ -67,6 +67,9 @@ class TicketPriority(_Lenient):
 class TicketCategory(_Lenient):
     TRACKING = "tracking"
     PAYMENT = "payment"
+    PRICING = "pricing"
+    BILLING = "billing"
+    RATES = "rates"
     PICKUP = "pickup"
     DELIVERY = "delivery"
     NDR = "ndr"
@@ -75,6 +78,8 @@ class TicketCategory(_Lenient):
     COMPLAINT = "complaint"
     GENERAL = "general"
     TECHNICAL = "technical"
+    INQUIRY = "inquiry"
+    ACCOUNT = "account"
 
 
 class DocumentStatus(_Lenient):

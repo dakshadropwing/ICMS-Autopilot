@@ -22,7 +22,8 @@ from fastapi import (
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, get_db
+from app.core.deps import get_current_user, get_current_user_optional, get_db
+from app.core.config import settings
 from app.core.rbac import user_has_permission
 from app.core.security import decode_access_token
 from app.core.ws_manager import support_manager
@@ -47,6 +48,26 @@ router = APIRouter(prefix="/support/live", tags=["live-support"])
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+def _get_effective_user(db: Session, current_user: Optional[User]) -> User:
+    if current_user is not None:
+        return current_user
+    guest = db.query(User).filter(User.email == "guest@uniex.in").first()
+    if not guest:
+        guest = User(
+            email="guest@uniex.in",
+            hashed_password="guest_no_login_account",
+            full_name="Guest Customer",
+            role="customer",
+            tenant_id=getattr(settings, "DEFAULT_TENANT_ID", 1) or 1,
+            is_active=True,
+            is_verified=True,
+        )
+        db.add(guest)
+        db.commit()
+        db.refresh(guest)
+    return guest
+
+
 def _is_staff(db: Session, user: User) -> bool:
     if user.role in ("superadmin", "admin", "operations", "crm", "support"):
         return True
@@ -218,13 +239,14 @@ def _persist_bot_reply(db: Session, conv: SupportConversation, customer: User, c
 async def create_conversation(
     body: ConversationCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Open a new live-support conversation with an opening message."""
+    user = _get_effective_user(db, current_user)
     now = datetime.datetime.utcnow()
     conv = SupportConversation(
-        tenant_id=current_user.tenant_id,
-        customer_id=current_user.id,
+        tenant_id=user.tenant_id or (getattr(settings, "DEFAULT_TENANT_ID", 1) or 1),
+        customer_id=user.id,
         subject=body.subject or "Support Request",
         status="open",
         priority=body.priority if body.priority in ("low", "normal", "high", "urgent") else "normal",
@@ -236,9 +258,9 @@ async def create_conversation(
 
     msg = SupportMessage(
         conversation_id=conv.id,
-        sender_id=current_user.id,
-        sender_role=current_user.role or "customer",
-        sender_name=current_user.full_name,
+        sender_id=user.id,
+        sender_role=user.role or "customer",
+        sender_name=user.full_name,
         is_staff=False,
         body=body.message,
         created_at=now,
@@ -248,8 +270,8 @@ async def create_conversation(
 
     # Generate and attach bot reply if opened by a customer
     bot_msg = None
-    if not _is_staff(db, current_user):
-        bot_msg = _persist_bot_reply(db, conv, current_user, body.message)
+    if not _is_staff(db, user):
+        bot_msg = _persist_bot_reply(db, conv, user, body.message)
 
     db.refresh(conv)
 
@@ -264,8 +286,8 @@ async def create_conversation(
 
     detail = ConversationDetail.model_validate(conv)
     detail.messages = [MessageOut.model_validate(m) for m in conv.messages]
-    detail.customer_name = current_user.full_name
-    detail.customer_email = current_user.email
+    detail.customer_name = user.full_name
+    detail.customer_email = user.email
     return detail
 
 
@@ -273,19 +295,20 @@ async def create_conversation(
 def list_conversations(
     status_filter: Optional[str] = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """List conversations. Staff see their tenant's; customers see their own."""
+    user = _get_effective_user(db, current_user)
     q = db.query(SupportConversation)
-    if _is_staff(db, current_user):
-        if current_user.role != "superadmin":
-            q = q.filter(SupportConversation.tenant_id == current_user.tenant_id)
+    if _is_staff(db, user):
+        if user.role != "superadmin":
+            q = q.filter(SupportConversation.tenant_id == user.tenant_id)
     else:
-        q = q.filter(SupportConversation.customer_id == current_user.id)
+        q = q.filter(SupportConversation.customer_id == user.id)
     if status_filter:
         q = q.filter(SupportConversation.status == status_filter)
     convs = q.order_by(SupportConversation.last_message_at.desc()).limit(200).all()
-    return [_enrich(db, c, current_user) for c in convs]
+    return [_enrich(db, c, user) for c in convs]
 
 
 @router.get("/inbox", response_model=List[ConversationOut])
@@ -309,18 +332,19 @@ def staff_inbox(
 def get_conversation(
     conversation_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
+    user = _get_effective_user(db, current_user)
     conv = db.query(SupportConversation).filter(SupportConversation.id == conversation_id).first()
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    if not _can_access(db, current_user, conv):
+    if not _can_access(db, user, conv):
         raise HTTPException(status_code=403, detail="Not permitted")
 
     # Mark inbound messages as read for this viewer.
     db.query(SupportMessage).filter(
         SupportMessage.conversation_id == conv.id,
-        SupportMessage.sender_id != current_user.id,
+        SupportMessage.sender_id != user.id,
         SupportMessage.read_at.is_(None),
     ).update({SupportMessage.read_at: datetime.datetime.utcnow()}, synchronize_session=False)
     db.commit()
@@ -339,13 +363,14 @@ async def post_message(
     conversation_id: int,
     body: MessageCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Send a message via REST (fallback when no socket is open). Broadcasts."""
+    user = _get_effective_user(db, current_user)
     conv = db.query(SupportConversation).filter(SupportConversation.id == conversation_id).first()
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    if not _can_access(db, current_user, conv):
+    if not _can_access(db, user, conv):
         raise HTTPException(status_code=403, detail="Not permitted")
     if conv.status in ("resolved", "closed"):
         raise HTTPException(
@@ -353,7 +378,7 @@ async def post_message(
             detail="This conversation has been marked as resolved and closed. Please open a new conversation.",
         )
 
-    msg = _persist_message(db, conv, current_user, body.body, body.attachment_url)
+    msg = _persist_message(db, conv, user, body.body, body.attachment_url)
     await support_manager.broadcast(
         _room(conv.id), {"type": "message", "message": _serialize_message(msg)}
     )

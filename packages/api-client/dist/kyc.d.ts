@@ -20,5 +20,18 @@ export declare const kycApi: {
         status: string;
         rejection_reason?: string;
     }) => Promise<KYCDoc>;
+    requestUpdate: (input: {
+        doc_type: string;
+        reason: string;
+        file?: File | null;
+        file_url?: string;
+        file_name?: string;
+    } | FormData) => Promise<import("./types").KYCUpdateRequest>;
+    listUpdateRequests: () => Promise<import("./types").KYCUpdateRequest[]>;
+    adminUpdateRequests: (status?: string) => Promise<import("./types").KYCUpdateRequest[]>;
+    adminReviewUpdateRequest: (id: number, data: {
+        status: string;
+        rejection_reason?: string;
+    }) => Promise<import("./types").KYCUpdateRequest>;
 };
 //# sourceMappingURL=kyc.d.ts.map

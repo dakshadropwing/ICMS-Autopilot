@@ -24,7 +24,7 @@ from typing import List, Optional
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, require_role, get_tenant_id, get_current_user_optional
 from app.core.storage import get_storage
-from app.models.kyc import KYCDocument
+from app.models.kyc import KYCDocument, KYCUpdateRequest
 from app.models.user import User
 from app.services import audit_service
 
@@ -50,6 +50,29 @@ class KYCOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class KYCUpdateRequestOut(BaseModel):
+    id: int
+    user_id: int
+    user_email: Optional[str] = None
+    user_name: Optional[str] = None
+    existing_doc_id: Optional[int] = None
+    existing_doc_file_url: Optional[str] = None
+    existing_doc_file_name: Optional[str] = None
+    doc_type: str
+    reason: str
+    file_url: str
+    file_name: Optional[str] = None
+    mime_type: Optional[str] = None
+    size_bytes: Optional[int] = None
+    status: str
+    rejection_reason: Optional[str] = None
+    reviewed_by_id: Optional[int] = None
+    reviewed_at: Optional[datetime.datetime] = None
+    created_at: datetime.datetime
+    updated_at: Optional[datetime.datetime] = None
+    model_config = {"from_attributes": True}
+
+
 class KYCStatusOut(BaseModel):
     all_approved: bool
     documents: List[KYCOut]
@@ -68,6 +91,18 @@ def _format_kyc(doc: KYCDocument) -> KYCOut:
         out.user_email = doc.user.email
         out.user_name = doc.user.full_name
     return out
+
+
+def _format_update_request(req: KYCUpdateRequest) -> KYCUpdateRequestOut:
+    out = KYCUpdateRequestOut.model_validate(req)
+    if req.user:
+        out.user_email = req.user.email
+        out.user_name = req.user.full_name
+    if req.existing_doc:
+        out.existing_doc_file_url = req.existing_doc.file_url
+        out.existing_doc_file_name = req.existing_doc.file_name
+    return out
+
 
 
 # --- Endpoints ---
@@ -196,6 +231,100 @@ def kyc_status(
     return KYCStatusOut(all_approved=all_approved, documents=[_format_kyc(d) for d in docs])
 
 
+@router.post("/update-request", response_model=KYCUpdateRequestOut, status_code=201)
+def request_kyc_update(
+    doc_type: str = Form(...),
+    reason: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Customer: submit a request to update an existing approved KYC document."""
+    kind = (doc_type or "").strip().lower()
+    if kind == "gst_iec":
+        kind = "gst_certificate"
+    if kind not in ALLOWED_KYC_TYPES:
+        raise HTTPException(
+            status_code=422,
+            detail="Unknown doc_type '{0}'. Allowed: {1}.".format(
+                doc_type, ", ".join(sorted(ALLOWED_KYC_TYPES))
+            ),
+        )
+
+    clean_reason = (reason or "").strip()
+    if not clean_reason:
+        raise HTTPException(status_code=400, detail="Reason for document change/update is required.")
+
+    # Must have an existing approved document of this type
+    existing_doc = (
+        db.query(KYCDocument)
+        .filter(
+            KYCDocument.user_id == current_user.id,
+            KYCDocument.doc_type == kind,
+            KYCDocument.status == "approved",
+            KYCDocument.is_superseded.is_(False),
+        )
+        .order_by(KYCDocument.created_at.desc())
+        .first()
+    )
+    if not existing_doc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No approved {kind.replace('_', ' ').title()} document found to update. Updates can only be requested for verified documents.",
+        )
+
+    # Check if there is already a pending update request
+    pending_req = (
+        db.query(KYCUpdateRequest)
+        .filter(
+            KYCUpdateRequest.user_id == current_user.id,
+            KYCUpdateRequest.doc_type == kind,
+            KYCUpdateRequest.status == "pending",
+        )
+        .first()
+    )
+    if pending_req:
+        raise HTTPException(
+            status_code=400,
+            detail=f"An update request for {kind.replace('_', ' ').title()} is already pending compliance review.",
+        )
+
+    stored = get_storage().save(file, f"kyc/{current_user.id}")
+
+    update_req = KYCUpdateRequest(
+        user_id=current_user.id,
+        existing_doc_id=existing_doc.id,
+        doc_type=kind,
+        reason=clean_reason,
+        file_url=stored.url,
+        file_name=stored.file_name,
+        storage_path=stored.storage_path,
+        mime_type=stored.content_type,
+        size_bytes=stored.size_bytes,
+        checksum=stored.checksum,
+        status="pending",
+    )
+    db.add(update_req)
+    db.commit()
+    db.refresh(update_req)
+    return _format_update_request(update_req)
+
+
+@router.get("/update-requests", response_model=List[KYCUpdateRequestOut])
+def list_my_update_requests(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Customer: list all KYC update requests submitted by the current user."""
+    reqs = (
+        db.query(KYCUpdateRequest)
+        .filter(KYCUpdateRequest.user_id == current_user.id)
+        .order_by(KYCUpdateRequest.created_at.desc())
+        .all()
+    )
+    return [_format_update_request(r) for r in reqs]
+
+
 # --- Admin ---
 
 @router.get("/admin/pending", response_model=List[KYCOut])
@@ -271,6 +400,106 @@ def review_kyc(
     db.commit()
     db.refresh(doc)
     return _format_kyc(doc)
+
+
+@router.get("/admin/update-requests", response_model=List[KYCUpdateRequestOut])
+def list_admin_update_requests(
+    status: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin: list all KYC document update requests for the current tenant with optional status filter."""
+    query = (
+        db.query(KYCUpdateRequest)
+        .join(User, KYCUpdateRequest.user_id == User.id)
+        .filter(User.tenant_id == tenant_id)
+    )
+    if status and isinstance(status, str) and not hasattr(status, 'default') and status != 'all':
+        query = query.filter(KYCUpdateRequest.status == status)
+    reqs = query.order_by(KYCUpdateRequest.created_at.desc()).all()
+    return [_format_update_request(r) for r in reqs]
+
+
+@router.patch("/admin/update-requests/{request_id}", response_model=KYCUpdateRequestOut)
+def review_kyc_update_request(
+    request_id: int,
+    body: KYCAdminUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin: approve or reject a KYC document update request (tenant-scoped)."""
+    req = (
+        db.query(KYCUpdateRequest)
+        .join(User, KYCUpdateRequest.user_id == User.id)
+        .filter(KYCUpdateRequest.id == request_id, User.tenant_id == tenant_id)
+        .first()
+    )
+    if not req:
+        raise HTTPException(status_code=404, detail="KYC update request not found")
+    if body.status not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="status must be 'approved' or 'rejected'")
+
+    now = datetime.datetime.utcnow()
+    req.reviewed_by_id = current_user.id
+    req.reviewed_at = now
+    req.updated_at = now
+
+    if body.status == "approved":
+        req.status = "approved"
+        req.rejection_reason = None
+
+        # Supersede any previous approved documents of this type for the user
+        old_docs = (
+            db.query(KYCDocument)
+            .filter(
+                KYCDocument.user_id == req.user_id,
+                KYCDocument.doc_type == req.doc_type,
+                KYCDocument.is_superseded.is_(False),
+            )
+            .all()
+        )
+        for old in old_docs:
+            old.is_superseded = True
+
+        # Create new active approved KYCDocument
+        new_doc = KYCDocument(
+            user_id=req.user_id,
+            doc_type=req.doc_type,
+            file_url=req.file_url,
+            file_name=req.file_name,
+            storage_path=req.storage_path,
+            mime_type=req.mime_type,
+            size_bytes=req.size_bytes,
+            checksum=req.checksum,
+            status="approved",
+            reviewed_by_id=current_user.id,
+            reviewed_at=now,
+            is_superseded=False,
+        )
+        db.add(new_doc)
+
+        audit_service.record(
+            db, action="kyc_document.update_approved", actor=current_user,
+            entity_type="kyc_update_request", entity_id=req.id,
+            new_value={"status": "approved", "doc_type": req.doc_type, "user_id": req.user_id},
+            reason=f"Approved KYC update request for {req.doc_type}: {req.reason}",
+        )
+    else:
+        req.status = "rejected"
+        req.rejection_reason = body.rejection_reason
+
+        audit_service.record(
+            db, action="kyc_document.update_rejected", actor=current_user,
+            entity_type="kyc_update_request", entity_id=req.id,
+            new_value={"status": "rejected", "rejection_reason": req.rejection_reason},
+            reason=req.rejection_reason,
+        )
+
+    db.commit()
+    db.refresh(req)
+    return _format_update_request(req)
 
 
 @router.get("/view/{doc_id}")

@@ -37,6 +37,7 @@ export type {
   CreateOrderResponse,
   VerifyPaymentPayload,
   KYCDoc,
+  KYCUpdateRequest,
   SupportTicket,
   CouponValidateRequest,
   CouponValidateResponse,

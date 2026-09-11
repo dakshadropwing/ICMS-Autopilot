@@ -13,6 +13,10 @@ export declare const crmApi: {
     createLead: (data: Partial<CRMLead>) => Promise<CRMLead>;
     getLead: (id: number) => Promise<CRMLead>;
     updateLead: (id: number, data: Partial<CRMLead>) => Promise<CRMLead>;
+    deleteLead: (id: number) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
     updateLeadStage: (id: number, data: {
         pipeline_stage: string;
         notes?: string;
@@ -39,9 +43,17 @@ export declare const crmApi: {
     listFollowups: (status?: string) => Promise<CRMFollowUp[]>;
     createFollowup: (data: Partial<CRMFollowUp>) => Promise<CRMFollowUp>;
     updateFollowup: (id: number, data: Partial<CRMFollowUp>) => Promise<CRMFollowUp>;
+    deleteFollowup: (id: number) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
     listTasks: (status?: string) => Promise<CRMTask[]>;
     createTask: (data: Partial<CRMTask>) => Promise<CRMTask>;
     updateTask: (id: number, data: Partial<CRMTask>) => Promise<CRMTask>;
+    deleteTask: (id: number) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
     listActivities: (params?: {
         lead_id?: number;
         customer_id?: number;
@@ -64,6 +76,11 @@ export declare const crmApi: {
         notes?: string;
     }) => Promise<CRMQuotation>;
     createQuote: (data: any) => Promise<CRMQuotation>;
+    updateQuote: (id: number, data: any) => Promise<CRMQuotation>;
+    deleteQuote: (id: number) => Promise<{
+        success: boolean;
+        message: string;
+    }>;
     getQuoteBreakdown: (quoteId: number) => Promise<QuotationBreakdown>;
     updateQuoteStatus: (quoteId: number, data: {
         status: string;

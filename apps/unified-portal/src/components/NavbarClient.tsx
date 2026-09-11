@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, LogOut, Mail, Menu, Package, Phone, X } from 'lucide-react';
+import { AlertTriangle, ChevronRight, LogOut, Mail, Menu, Package, Phone, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useRouter, usePathname } from 'next/navigation';

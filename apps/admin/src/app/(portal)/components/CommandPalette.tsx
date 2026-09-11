@@ -44,8 +44,6 @@ const NAV_PAGES: { label: string; href: string; group: string }[] = [
   { label: 'Staff', href: '/staff', group: 'People' },
   { label: 'KYC Queue', href: '/kyc', group: 'People' },
   { label: 'Coupons', href: '/coupons', group: 'Content & System' },
-  { label: 'CMS', href: '/cms', group: 'Content & System' },
-  { label: 'Media Library', href: '/media', group: 'Content & System' },
   { label: 'Live Support', href: '/live-support', group: 'Content & System' },
   { label: 'Settings', href: '/settings', group: 'Content & System' },
   { label: 'CRM Dashboard', href: '/crm', group: 'CRM & Sales' },

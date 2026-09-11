@@ -149,7 +149,6 @@ export default function LiveSupportPage() {
       <div className="shrink-0 mb-4">
         <PageIntro
           icon={MessageSquare}
-          tag="COMMUNICATIONS"
           title="Customer Live Support"
           description="Real-time multi-tenant live support desk synced directly with customer portal."
           actions={

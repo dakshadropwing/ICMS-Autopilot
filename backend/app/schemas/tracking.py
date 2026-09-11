@@ -9,10 +9,10 @@ was enumerable at 10,000 guesses per day.
 
 These schemas expose only what somebody tracking a parcel legitimately needs.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_serializer
 
 
 class PublicTrackingEvent(BaseModel):
@@ -21,6 +21,14 @@ class PublicTrackingEvent(BaseModel):
     location: Optional[str] = None
     description: Optional[str] = None
     timestamp: Optional[datetime] = None
+
+    @field_serializer("timestamp", check_fields=False)
+    def serialize_timestamp(self, dt_val: Optional[datetime], _info):
+        if dt_val is None:
+            return None
+        if dt_val.tzinfo is None:
+            dt_val = dt_val.replace(tzinfo=timezone.utc)
+        return dt_val.isoformat()
 
     model_config = {"from_attributes": True}
 

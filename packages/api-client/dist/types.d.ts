@@ -331,6 +331,27 @@ export interface KYCDoc {
     is_superseded?: boolean;
     created_at: string;
 }
+export interface KYCUpdateRequest {
+    id: number;
+    user_id: number;
+    user_email?: string | null;
+    user_name?: string | null;
+    existing_doc_id?: number | null;
+    existing_doc_file_url?: string | null;
+    existing_doc_file_name?: string | null;
+    doc_type: string;
+    reason: string;
+    file_url: string;
+    file_name?: string | null;
+    mime_type?: string | null;
+    size_bytes?: number | null;
+    status: string;
+    rejection_reason?: string | null;
+    reviewed_by_id?: number | null;
+    reviewed_at?: string | null;
+    created_at: string;
+    updated_at?: string | null;
+}
 export interface SupportTicket {
     id: number;
     ticket_number: string;

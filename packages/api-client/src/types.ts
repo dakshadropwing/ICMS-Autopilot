@@ -359,6 +359,28 @@ export interface KYCDoc {
   created_at: string;
 }
 
+export interface KYCUpdateRequest {
+  id: number;
+  user_id: number;
+  user_email?: string | null;
+  user_name?: string | null;
+  existing_doc_id?: number | null;
+  existing_doc_file_url?: string | null;
+  existing_doc_file_name?: string | null;
+  doc_type: string;
+  reason: string;
+  file_url: string;
+  file_name?: string | null;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+  status: string; // 'pending' | 'approved' | 'rejected'
+  rejection_reason?: string | null;
+  reviewed_by_id?: number | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  updated_at?: string | null;
+}
+
 // ---- Support Tickets ----
 export interface SupportTicket {
   id: number;

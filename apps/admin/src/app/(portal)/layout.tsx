@@ -121,8 +121,6 @@ const NAV_CATEGORIES = [
     name: 'Content & System',
     items: [
       { href: '/coupons',  label: 'Coupons',          icon: Tag },
-      { href: '/cms',      label: 'CMS',              icon: FileText },
-      { href: '/media',    label: 'Media Library',    icon: ImageIcon },
       { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy },
       { href: '/live-support', label: 'Live Support', icon: MessageCircle },
       { href: '/settings', label: 'Settings',         icon: Settings },

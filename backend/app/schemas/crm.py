@@ -350,6 +350,20 @@ class QuotationCreate(BaseModel):
         return v
 
 
+class QuotationUpdate(BaseModel):
+    destination_country: Optional[str] = None
+    actual_weight: Optional[float] = None
+    length: Optional[float] = None
+    width: Optional[float] = None
+    height: Optional[float] = None
+    category: Optional[str] = None
+    courier_name: Optional[str] = None
+    service_name: Optional[str] = None
+    discount_amount: Optional[float] = None
+    status: Optional[str] = None
+    notes: Optional[str] = None
+
+
 class QuotationStatusUpdate(BaseModel):
     status: str  # requested, sent, accepted, rejected, cancelled
     discount_amount: Optional[float] = None

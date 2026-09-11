@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { crmApi, CRMTask, CRMLead } from '@/lib/api';
 import {
   CheckSquare, Plus, RefreshCw, CheckCircle2, Clock,
-  Calendar, AlertCircle, X, User
+  Calendar, AlertCircle, X, User, Pencil, Trash2
 } from 'lucide-react';
 import PageIntro from '../PageIntro';
 import PortalModal from '../PortalModal';
@@ -22,6 +22,20 @@ export default function TasksSection() {
     due_date: new Date().toISOString().split('T')[0],
   });
   const [submitting, setSubmitting] = useState(false);
+
+  // Edit and Delete state
+  const [editingTask, setEditingTask] = useState<CRMTask | null>(null);
+  const [editForm, setEditForm] = useState({
+    lead_id: undefined as number | undefined,
+    title: '',
+    description: '',
+    priority: 'medium',
+    status: 'pending',
+    due_date: new Date().toISOString().split('T')[0],
+  });
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [deletingTask, setDeletingTask] = useState<CRMTask | null>(null);
+  const [deletingLoading, setDeletingLoading] = useState(false);
 
   const [taskError, setTaskError] = useState('');
 
@@ -82,6 +96,56 @@ export default function TasksSection() {
     }
   };
 
+  const handleOpenEdit = (task: CRMTask) => {
+    setEditingTask(task);
+    setEditForm({
+      lead_id: task.lead_id || undefined,
+      title: task.title || '',
+      description: task.description || '',
+      priority: task.priority || 'medium',
+      status: task.status || 'pending',
+      due_date: task.due_date ? new Date(task.due_date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+    });
+  };
+
+  const handleUpdateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTask || !editForm.title) return;
+    setEditSubmitting(true);
+    setTaskError('');
+    try {
+      await crmApi.updateTask(editingTask.id, {
+        lead_id: editForm.lead_id,
+        title: editForm.title,
+        description: editForm.description,
+        priority: editForm.priority,
+        status: editForm.status,
+        due_date: editForm.due_date ? new Date(editForm.due_date).toISOString() : undefined,
+      });
+      setEditingTask(null);
+      loadTasks();
+    } catch (err: any) {
+      setTaskError(err.message || 'Failed to update task');
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  const handleDeleteTask = async () => {
+    if (!deletingTask) return;
+    setDeletingLoading(true);
+    setTaskError('');
+    try {
+      await crmApi.deleteTask(deletingTask.id);
+      setDeletingTask(null);
+      loadTasks();
+    } catch (err: any) {
+      setTaskError(err.message || 'Failed to delete task');
+    } finally {
+      setDeletingLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageIntro
@@ -139,13 +203,30 @@ export default function TasksSection() {
                 </div>
               </div>
 
-              <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                task.priority === 'urgent' ? 'bg-red-100 text-red-700' :
-                task.priority === 'high' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
-                'bg-gray-100 text-gray-700'
-              }`}>
-                {task.priority}
-              </span>
+              <div className="flex items-center space-x-3">
+                <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                  task.priority === 'urgent' ? 'bg-red-100 text-red-700' :
+                  task.priority === 'high' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
+                  'bg-gray-100 text-gray-700'
+                }`}>
+                  {task.priority}
+                </span>
+
+                <button
+                  onClick={() => handleOpenEdit(task)}
+                  className="p-1.5 text-gray-400 hover:text-[#1A4A22] hover:bg-gray-100 rounded-lg transition-colors"
+                  title="Edit Task"
+                >
+                  <Pencil size={15} />
+                </button>
+                <button
+                  onClick={() => setDeletingTask(task)}
+                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                  title="Delete Task"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
             </div>
           ))
         ) : (
@@ -251,6 +332,145 @@ export default function TasksSection() {
           </div>
         </PortalModal>
       )}
+
+      {/* Edit Task Modal */}
+      {editingTask && (
+        <PortalModal onClose={() => setEditingTask(null)}>
+          <div className="bg-white rounded-xl max-w-md w-full p-8 shadow-2xl space-y-6">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <h3 className="text-xl font-bold text-[#171A17]">Edit Sales Task</h3>
+              <button onClick={() => setEditingTask(null)} className="text-gray-400 hover:text-gray-600">
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateTask} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Related Lead</label>
+                <select
+                  value={editForm.lead_id || ''}
+                  onChange={(e) => setEditForm({ ...editForm, lead_id: e.target.value ? Number(e.target.value) : undefined })}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                >
+                  <option value="">None / General Task</option>
+                  {leads.map((l) => (
+                    <option key={l.id} value={l.id}>{l.full_name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Task Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.title}
+                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Priority</label>
+                  <select
+                    value={editForm.priority}
+                    onChange={(e) => setEditForm({ ...editForm, priority: e.target.value })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Status</label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Due Date</label>
+                  <input
+                    type="date"
+                    value={editForm.due_date}
+                    onChange={(e) => setEditForm({ ...editForm, due_date: e.target.value })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  value={editForm.description}
+                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                />
+              </div>
+
+              <div className="flex space-x-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingTask(null)}
+                  className="flex-1 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSubmitting}
+                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                >
+                  {editSubmitting ? 'Saving...' : 'Update Task'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </PortalModal>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deletingTask && (
+        <PortalModal onClose={() => setDeletingTask(null)}>
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+              <Trash2 size={24} />
+            </div>
+            <div className="text-center">
+              <h3 className="text-lg font-bold text-gray-900">Delete Task</h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Are you sure you want to delete task <span className="font-semibold text-gray-800">"{deletingTask.title}"</span>? This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex space-x-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingTask(null)}
+                className="flex-1 py-2 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteTask}
+                disabled={deletingLoading}
+                className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md disabled:opacity-50"
+              >
+                {deletingLoading ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </PortalModal>
+      )}
     </div>
   );
 }
+

@@ -31,7 +31,7 @@ const TICKET_STATUS_STYLES: Record<string, { bg: string; border: string; text: s
 const LIVE_STATUS_STYLES: Record<string, { bg: string; border: string; text: string; label: string }> = {
   open: { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-800', label: 'Active' },
   pending: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', label: 'In Progress' },
-  resolved: { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-800', label: 'Resolved' },
+  resolved: { bg: 'bg-slate-100', border: 'border-slate-200', text: 'text-slate-700', label: 'Resolved' },
   closed: { bg: 'bg-slate-100', border: 'border-slate-200', text: 'text-slate-600', label: 'Closed' },
 };
 
@@ -86,6 +86,7 @@ function SupportContent() {
   const [newTicketSubject, setNewTicketSubject] = useState('');
   const [newTicketMessage, setNewTicketMessage] = useState('');
   const [newTicketCategory, setNewTicketCategory] = useState('general');
+  const [newTicketError, setNewTicketError] = useState('');
   const [creatingTicket, setCreatingTicket] = useState(false);
 
   // ── Live Chat State ────────────────────────────────────────────────────────
@@ -105,6 +106,7 @@ function SupportContent() {
   const [showNewLiveModal, setShowNewLiveModal] = useState(false);
   const [newLiveSubject, setNewLiveSubject] = useState('');
   const [newLiveInitialMsg, setNewLiveInitialMsg] = useState('');
+  const [newLiveModalError, setNewLiveModalError] = useState('');
   const [creatingLiveConv, setCreatingLiveConv] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -197,34 +199,23 @@ function SupportContent() {
     e.preventDefault();
     if (!newTicketMessage.trim()) return;
     setCreatingTicket(true);
+    setNewTicketError('');
     try {
-      const BASE = getApiBaseUrl();
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`${BASE}/api/support/tickets`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          name: user?.full_name || 'Customer',
-          email: user?.email,
-          subject: newTicketSubject.trim() || 'Customer Helpdesk Inquiry',
-          message: newTicketMessage.trim(),
-          category: newTicketCategory,
-          source: 'customer_dashboard',
-        }),
+      const created = await supportApi.createTicket({
+        subject: newTicketSubject.trim() || 'Customer Helpdesk Inquiry',
+        message: newTicketMessage.trim(),
+        category: newTicketCategory,
       });
-      if (!res.ok) throw new Error('Failed to create ticket');
-      const created: SupportTicket = await res.json();
-      setTickets(prev => [created, ...prev]);
+      setTickets(prev => [created, ...prev.filter(x => x.id !== created.id)]);
       setActiveTicket(created);
       setActiveTicketId(created.id);
       setShowNewTicketModal(false);
       setNewTicketSubject('');
       setNewTicketMessage('');
+      setNewTicketCategory('general');
+      setMainTab('tickets');
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to create ticket');
+      setNewTicketError(err instanceof Error ? err.message : 'Failed to create ticket');
     } finally {
       setCreatingTicket(false);
     }
@@ -317,7 +308,7 @@ function SupportContent() {
       setCreatingLiveConv(true);
       try {
         const conv = await liveSupportApi.createConversation({
-          initial_message: text,
+          message: text,
           subject: text.slice(0, 40) + '...',
         });
         setConversations(prev => [conv, ...prev]);
@@ -347,25 +338,33 @@ function SupportContent() {
     e.preventDefault();
     if (!newLiveInitialMsg.trim()) return;
     setCreatingLiveConv(true);
+    setNewLiveModalError('');
     try {
       const conv = await liveSupportApi.createConversation({
         subject: newLiveSubject.trim() || undefined,
-        initial_message: newLiveInitialMsg.trim(),
+        message: newLiveInitialMsg.trim(),
       });
-      setConversations(prev => [conv, ...prev]);
+      setConversations(prev => [conv, ...prev.filter(c => c.id !== conv.id)]);
       setShowNewLiveModal(false);
       setNewLiveSubject('');
       setNewLiveInitialMsg('');
+      setMainTab('live');
       await openConversation(conv.id);
     } catch (e: unknown) {
-      setLiveError(e instanceof Error ? e.message : 'Failed to create conversation');
+      setNewLiveModalError(e instanceof Error ? e.message : 'Failed to create conversation');
     } finally {
       setCreatingLiveConv(false);
     }
   };
 
   const filteredTickets = tickets.filter(t => {
-    if (ticketFilter !== 'all' && t.status !== ticketFilter) return false;
+    if (ticketFilter !== 'all') {
+      if (ticketFilter === 'closed') {
+        if (t.status !== 'closed' && t.status !== 'resolved') return false;
+      } else if (t.status !== ticketFilter) {
+        return false;
+      }
+    }
     if (ticketSearch.trim()) {
       const q = ticketSearch.toLowerCase().trim();
       return (
@@ -498,7 +497,7 @@ function SupportContent() {
                 </div>
 
                 <div className="flex items-center gap-1 bg-slate-200/60 p-0.5 rounded-xl text-[10px] font-bold">
-                  {['all', 'open', 'in_progress', 'resolved'].map(st => (
+                  {['all', 'open', 'in_progress', 'closed'].map(st => (
                     <button
                       key={st}
                       onClick={() => setTicketFilter(st)}
@@ -506,7 +505,7 @@ function SupportContent() {
                         ticketFilter === st ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {st === 'in_progress' ? 'Active' : st.toUpperCase()}
+                      {st === 'in_progress' ? 'Active' : st === 'closed' ? 'Closed' : st.toUpperCase()}
                     </button>
                   ))}
                 </div>
@@ -702,14 +701,14 @@ function SupportContent() {
                   </div>
 
                   {/* Customer Reply Composer or Closed Notice */}
-                  {activeTicket.status === 'closed' ? (
+                  {(activeTicket.status === 'closed' || activeTicket.status === 'resolved') ? (
                     <div className="p-4 bg-slate-50 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
                       <div className="flex items-center gap-3 text-xs text-slate-600 font-medium">
                         <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                           <CheckCircle2 size={16} />
                         </div>
                         <div>
-                          <p className="font-bold text-slate-800">This support ticket is closed.</p>
+                          <p className="font-bold text-slate-800">This support ticket is closed &amp; resolved.</p>
                           <p className="text-[11px] text-slate-500">
                             The inquiry has been finalized. If you need further assistance, please open a new ticket.
                           </p>
@@ -826,7 +825,7 @@ function SupportContent() {
                         <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider ${style.bg} ${style.border} ${style.text}`}>
                           {style.label}
                         </span>
-                        <span>{new Date(conv.updated_at).toLocaleDateString()}</span>
+                        <span>{new Date(conv.last_message_at || conv.created_at).toLocaleDateString()}</span>
                       </div>
                     </button>
                   );
@@ -867,79 +866,125 @@ function SupportContent() {
                   ))}
                 </div>
               </div>
-            ) : (
-              <>
-                {/* Live Header */}
-                <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900">
-                      {activeLiveDetail?.subject || `Conversation #${activeLiveId}`}
-                    </h3>
-                    <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 font-bold">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      Live Agent Active
-                    </div>
-                  </div>
-                  <button onClick={loadLiveList} className="btn-secondary py-1.5 px-3 text-xs rounded-xl">
-                    <RefreshCw size={12} /> Refresh
-                  </button>
-                </div>
+            ) : (() => {
+                const currentConv = conversations.find(c => c.id === activeLiveId);
+                const currentStatus = activeLiveDetail?.status || currentConv?.status || 'open';
+                const isLiveResolvedOrClosed = currentStatus === 'resolved' || currentStatus === 'closed';
 
-                {/* Messages Body */}
-                <div ref={scrollRef} className="flex-1 p-4 overflow-y-auto space-y-3 no-scrollbar">
-                  {liveMessages.map(m => {
-                    const isCustomer = m.sender_type === 'customer';
-                    const isBot = m.sender_type === 'bot';
-
-                    return (
-                      <div key={m.id} className={`flex flex-col ${isCustomer ? 'items-end' : 'items-start'}`}>
-                        <div className={`p-3.5 rounded-2xl text-xs max-w-md ${
-                          isCustomer
-                            ? 'bg-emerald-700 text-white'
-                            : isBot
-                            ? 'bg-indigo-50 border border-indigo-100 text-indigo-950'
-                            : 'bg-emerald-50 border border-emerald-200 text-emerald-950'
-                        }`}>
-                          {!isCustomer && (
-                            <div className="text-[10px] font-bold uppercase pb-1 mb-1 border-b border-black/5 opacity-75">
-                              {isBot ? '🤖 AI Assistant' : '👤 Support Staff'}
-                            </div>
-                          )}
-                          <div className="whitespace-pre-wrap leading-relaxed">{m.body}</div>
-                        </div>
-                        <span className="text-[9px] text-slate-400 mt-1">
-                          {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                return (
+                  <>
+                    {/* Live Header */}
+                    <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                      <div>
+                        <h3 className="text-xs font-bold text-slate-900">
+                          {activeLiveDetail?.subject || currentConv?.subject || `Conversation #${activeLiveId}`}
+                        </h3>
+                        {isLiveResolvedOrClosed ? (
+                          <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-bold">
+                            <span className="w-2 h-2 rounded-full bg-slate-400" />
+                            Conversation Resolved &amp; Closed
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 font-bold">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                            Live Agent Active
+                          </div>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
+                      <div className="flex items-center gap-2">
+                        <button onClick={loadLiveList} className="btn-secondary py-1.5 px-3 text-xs rounded-xl">
+                          <RefreshCw size={12} /> Refresh
+                        </button>
+                        {isLiveResolvedOrClosed && (
+                          <button
+                            onClick={() => setShowNewLiveModal(true)}
+                            className="btn-primary py-1.5 px-3 text-xs rounded-xl flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus size={12} /> New Chat
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
-                {/* Live Composer */}
-                <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-end gap-2">
-                  <textarea
-                    value={liveDraft}
-                    onChange={e => setLiveDraft(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        sendLiveMessage();
-                      }
-                    }}
-                    placeholder="Type your message... (Enter to send)"
-                    rows={2}
-                    className="flex-1 bg-white border border-slate-200 focus:border-emerald-600 rounded-2xl p-3 text-xs text-slate-800 resize-none outline-none font-medium"
-                  />
-                  <button
-                    onClick={() => sendLiveMessage()}
-                    disabled={liveSending || !liveDraft.trim()}
-                    className="btn-primary h-11 px-4 rounded-2xl flex items-center justify-center shadow-xs shrink-0 disabled:opacity-50 cursor-pointer"
-                  >
-                    {liveSending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                  </button>
-                </div>
-              </>
-            )}
+                    {/* Messages Body */}
+                    <div ref={scrollRef} className="flex-1 p-4 overflow-y-auto space-y-3 no-scrollbar">
+                      {liveMessages.map(m => {
+                        const senderRole = (m as any).sender_type || m.sender_role || 'customer';
+                        const isCustomer = senderRole === 'customer' || (!m.is_staff && senderRole !== 'bot' && senderRole !== 'agent');
+                        const isBot = senderRole === 'bot' || senderRole === 'system';
+
+                        return (
+                          <div key={m.id} className={`flex flex-col ${isCustomer ? 'items-end' : 'items-start'}`}>
+                            <div className={`p-3.5 rounded-2xl text-xs max-w-md ${
+                              isCustomer
+                                ? 'bg-emerald-700 text-white'
+                                : isBot
+                                ? 'bg-indigo-50 border border-indigo-100 text-indigo-950'
+                                : 'bg-emerald-50 border border-emerald-200 text-emerald-950'
+                            }`}>
+                              {!isCustomer && (
+                                <div className="text-[10px] font-bold uppercase pb-1 mb-1 border-b border-black/5 opacity-75">
+                                  {isBot ? '🤖 AI Assistant' : '👤 Support Staff'}
+                                </div>
+                              )}
+                              <div className="whitespace-pre-wrap leading-relaxed">{m.body}</div>
+                            </div>
+                            <span className="text-[9px] text-slate-400 mt-1">
+                              {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Live Composer or Closed Notice */}
+                    {isLiveResolvedOrClosed ? (
+                      <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+                        <div className="flex items-center gap-3 text-xs text-slate-600 font-medium">
+                          <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                            <CheckCircle2 size={16} />
+                          </div>
+                          <div>
+                            <p className="font-bold text-slate-800">This live chat is resolved &amp; closed.</p>
+                            <p className="text-[11px] text-slate-500">
+                              Messaging is disabled for this conversation. Please start a new chat if you have further inquiries.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => setShowNewLiveModal(true)}
+                          className="btn-primary px-4 py-2 text-xs font-bold shrink-0 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        >
+                          <Plus size={14} /> Start New Chat
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-end gap-2">
+                        <textarea
+                          value={liveDraft}
+                          onChange={e => setLiveDraft(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              sendLiveMessage();
+                            }
+                          }}
+                          placeholder="Type your message... (Enter to send)"
+                          rows={2}
+                          className="flex-1 bg-white border border-slate-200 focus:border-emerald-600 rounded-2xl p-3 text-xs text-slate-800 resize-none outline-none font-medium"
+                        />
+                        <button
+                          onClick={() => sendLiveMessage()}
+                          disabled={liveSending || !liveDraft.trim()}
+                          className="btn-primary h-11 px-4 rounded-2xl flex items-center justify-center shadow-xs shrink-0 disabled:opacity-50 cursor-pointer"
+                        >
+                          {liveSending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
           </div>
 
         </div>
@@ -963,6 +1008,13 @@ function SupportContent() {
                 <X size={16} />
               </button>
             </div>
+
+            {newTicketError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs font-semibold text-red-700">
+                <AlertCircle size={14} className="shrink-0 text-red-500" />
+                <span>{newTicketError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleCreateTicket} className="space-y-3.5">
               <div>
@@ -1044,6 +1096,13 @@ function SupportContent() {
                 <X size={16} />
               </button>
             </div>
+
+            {newLiveModalError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs font-semibold text-red-700">
+                <AlertCircle size={14} className="shrink-0 text-red-500" />
+                <span>{newLiveModalError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleCreateNewConversation} className="space-y-4">
               <div>

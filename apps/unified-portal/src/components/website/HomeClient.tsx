@@ -436,9 +436,24 @@ function trackStepIdx(status: string) {
     if (TRACK_STEPS[i].statuses.includes(status)) return i;
   return 0;
 }
+function parseDate(ts: string | Date | null | undefined): Date | null {
+  if (!ts) return null;
+  if (ts instanceof Date) return isNaN(ts.getTime()) ? null : ts;
+  let str = String(ts).trim();
+  if (!str) return null;
+  if (str.includes('T') && !str.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(str)) {
+    str = `${str}Z`;
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 function fmtTs(ts: string) {
-  try { return new Date(ts).toLocaleString('en-IN', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true }); }
-  catch { return ts; }
+  try {
+    const d = parseDate(ts);
+    if (!d) return ts;
+    return d.toLocaleString('en-IN', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true });
+  } catch { return ts; }
 }
 
 export default function HomeClient({ cmsData }: { cmsData: any }) {
