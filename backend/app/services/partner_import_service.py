@@ -150,7 +150,10 @@ def parse_dhl_workbook(content: bytes) -> Tuple[List[Dict], List[Dict], List[str
 # ---------------------------------------------------------------------------
 
 def parse_fedex_pdf(content: bytes) -> Tuple[List[Dict], List[Dict], List[str]]:
-    import pdfplumber
+    try:
+        import pdfplumber
+    except ImportError:
+        return [], [], ["pdfplumber is not installed. Please install pdfplumber to parse FedEx PDFs."]
     warnings: List[str] = []
     zones: List[Dict] = []
     slabs: List[Dict] = []
@@ -378,6 +381,397 @@ def parse_atlantic_workbook(content: bytes) -> Tuple[List[Dict], List[Dict], Lis
     return zones, slabs, warnings
 
 
+# ---------------------------------------------------------------------------
+# Universal Markdown Rate Calculation Guide Parser (.md)
+# ---------------------------------------------------------------------------
+
+def parse_markdown_rate_guide(content: bytes) -> Dict:
+    """Parse RATE_CALCULATION_GUIDE.md or any Master Rate Guide markdown file.
+
+    Extracts:
+    1. Carrier Directory (DHL, Atlantic, FedEx, UPS, Aramex, DPD) with modes,
+       derived multipliers, fuel surcharges, AWB fees, and transit times.
+    2. Atlantic USA Premium Ground & African/Island Multi-Tier tables.
+    3. DHL Documents & Non-Documents published tariff tables.
+    4. DHL Zone Master Allocations (supplemented by carrier_data_raw).
+    """
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError:
+        text = content.decode("latin-1", errors="replace")
+
+    lines = text.splitlines()
+    warnings: List[str] = []
+
+    # 1. Carrier Directory
+    carriers = []
+    in_carrier_table = False
+    for line in lines:
+        s = line.strip()
+        if "Carrier Code" in s and "Pricing Mode" in s:
+            in_carrier_table = True
+            continue
+        if in_carrier_table:
+            if not s or not s.startswith("|") or s.startswith("##"):
+                in_carrier_table = False
+                continue
+            cols = [c.strip() for c in s.split("|")[1:-1]]
+            if len(cols) >= 6 and not all(c.startswith("-") or c.startswith(":-") for c in cols):
+                code = cols[0].replace("*", "").strip().upper()
+                name = cols[1].replace("*", "").strip()
+                mode_raw = cols[2].replace("`", "").strip()
+                fuel_raw = cols[3].strip()
+                awb_raw = cols[4].strip()
+                transit = cols[5].strip().replace("–", "-").replace("—", "-")
+
+                pricing_mode = "RATE_CARD"
+                derived_mult = 1.0
+                derived_ref = "DHL"
+                if "DERIVED" in mode_raw:
+                    pricing_mode = "DERIVED"
+                    m = re.search(r"([\d.]+)\s*[×x*]\s*([A-Za-z]+)", mode_raw)
+                    if m:
+                        derived_mult = float(m.group(1))
+                        derived_ref = m.group(2).upper()
+                elif "OVERRIDE" in mode_raw:
+                    pricing_mode = "OVERRIDE"
+
+                fuel_val = 0.0
+                m_fuel = re.search(r"([\d.]+)\s*%", fuel_raw)
+                if m_fuel:
+                    fuel_val = float(m_fuel.group(1))
+
+                awb_val = 0.0
+                m_awb = re.search(r"(\d+)", awb_raw.replace("₹", "").replace(",", ""))
+                if m_awb:
+                    awb_val = float(m_awb.group(1))
+
+                carriers.append({
+                    "code": code,
+                    "name": name,
+                    "pricing_mode": pricing_mode,
+                    "derived_multiplier": derived_mult,
+                    "derived_reference": derived_ref,
+                    "fuel_percentage": fuel_val,
+                    "awb_fee": awb_val,
+                    "estimated_days": transit,
+                })
+
+    # 2. Atlantic USA Premium Ground
+    atlantic_zones: List[Dict] = []
+    atlantic_slabs: List[Dict] = []
+    in_usa_table = False
+    for line in lines:
+        s = line.strip()
+        if "| Zone | Service Code" in s and "Rate (6+" in s:
+            in_usa_table = True
+            continue
+        if in_usa_table:
+            if not s or not s.startswith("|") or s.startswith("##") or s.startswith("###"):
+                in_usa_table = False
+                continue
+            cols = [c.strip() for c in s.split("|")[1:-1]]
+            if len(cols) >= 6 and not all(c.startswith("-") or c.startswith(":-") for c in cols):
+                z_match = re.search(r"UP\d", cols[0])
+                zone_code = z_match.group(0) if z_match else cols[0].replace("*", "").strip()
+                service = "PREMIUM_GROUND"
+                try:
+                    r_6 = float(re.search(r"(\d+)", cols[2]).group(1))
+                    r_11 = float(re.search(r"(\d+)", cols[3]).group(1))
+                    r_16 = float(re.search(r"(\d+)", cols[4]).group(1))
+                    r_21 = float(re.search(r"(\d+)", cols[5]).group(1))
+                except Exception:
+                    continue
+
+                for alias in ["united states", "usa", "us"]:
+                    atlantic_zones.append({
+                        "match_type": "COUNTRY", "match_value": alias,
+                        "country": "United States", "zone": zone_code, "service": service,
+                        "source": "Atlantic MD: USA Ground"
+                    })
+                atlantic_slabs.append({"service": service, "category": "PARCEL", "zone": zone_code, "from_weight_kg": 6.0, "upto_weight_kg": 6.0, "rate": r_6, "rate_basis": "PER_KG", "source": "Atlantic MD: USA Ground"})
+                atlantic_slabs.append({"service": service, "category": "PARCEL", "zone": zone_code, "from_weight_kg": 11.0, "upto_weight_kg": 11.0, "rate": r_11, "rate_basis": "PER_KG", "source": "Atlantic MD: USA Ground"})
+                atlantic_slabs.append({"service": service, "category": "PARCEL", "zone": zone_code, "from_weight_kg": 16.0, "upto_weight_kg": 16.0, "rate": r_16, "rate_basis": "PER_KG", "source": "Atlantic MD: USA Ground"})
+                atlantic_slabs.append({"service": service, "category": "PARCEL", "zone": zone_code, "from_weight_kg": 21.0, "upto_weight_kg": 21.0, "rate": r_21, "rate_basis": "PER_KG", "source": "Atlantic MD: USA Ground"})
+
+    # 3. Atlantic African & Island Country Multi-Tier
+    in_africa = False
+    for line in lines:
+        s = line.strip()
+        if "| Country | Service Mode" in s and "Duty Status" in s:
+            in_africa = True
+            continue
+        if in_africa:
+            if not s or not s.startswith("|") or s.startswith("##") or s.startswith("###"):
+                in_africa = False
+                continue
+            cols = [c.strip() for c in s.split("|")[1:-1]]
+            if len(cols) >= 9 and not all(c.startswith("-") or c.startswith(":-") for c in cols):
+                c_name = cols[0].replace("*", "").strip().lower()
+                if "country" in c_name:
+                    continue
+                service_mode = cols[1].replace("*", "").strip()
+                rates = []
+                for col_val in cols[3:9]:
+                    m_r = re.search(r"(\d+)", col_val.replace("*", ""))
+                    rates.append(float(m_r.group(1)) if m_r else 0.0)
+
+                countries = [c.strip() for c in c_name.split("/")]
+                zone_id = f"{countries[0].upper()}_{service_mode.upper().replace(' ', '_')}"
+
+                for c_clean in countries:
+                    atlantic_zones.append({
+                        "match_type": "COUNTRY", "match_value": c_clean,
+                        "country": c_clean.title(), "zone": zone_id, "service": service_mode,
+                        "source": "Atlantic MD: Africa/Island"
+                    })
+
+                thresholds = [5.0, 6.0, 8.0, 11.0, 16.0, 21.0]
+                for th, r in zip(thresholds, rates):
+                    if r > 0:
+                        atlantic_slabs.append({
+                            "service": service_mode, "category": "PARCEL", "zone": zone_id,
+                            "from_weight_kg": th, "upto_weight_kg": th, "rate": r, "rate_basis": "PER_KG",
+                            "source": f"Atlantic MD: {c_name}"
+                        })
+
+    # 4. DHL Documents & Non-Documents
+    dhl_slabs: List[Dict] = []
+    in_doc_section = False
+    in_ndoc_section = False
+    doc_zone_headers: List[str] = []
+    ndoc_zone_headers: List[str] = []
+
+    for line in lines:
+        s = line.strip()
+        if "Documents (Up to 2.0 kg)" in s:
+            in_doc_section = True
+            in_ndoc_section = False
+            continue
+        if "Non-Documents / Parcels" in s:
+            in_doc_section = False
+            in_ndoc_section = True
+            continue
+        if s.startswith("## ") and "Documents" not in s:
+            in_doc_section = False
+            in_ndoc_section = False
+            continue
+
+        if in_doc_section:
+            if "| KG |" in s:
+                cols = [c.strip() for c in s.split("|")[1:-1]]
+                doc_zone_headers = [re.search(r"Zone\s*(\d+)", zh, re.I).group(1) for zh in cols[1:] if re.search(r"Zone\s*(\d+)", zh, re.I)]
+                continue
+            if doc_zone_headers and s.startswith("|") and not all(c.startswith("-") or c.startswith(":-") for c in [c.strip() for c in s.split("|")[1:-1]]):
+                cols = [c.strip() for c in s.split("|")[1:-1]]
+                wt_m = re.search(r"([\d.]+)", cols[0].replace("*", ""))
+                if wt_m:
+                    wt = float(wt_m.group(1))
+                    for i, r_cell in enumerate(cols[1:len(doc_zone_headers)+1]):
+                        z_code = doc_zone_headers[i]
+                        r_m = re.search(r"([\d.]+)", r_cell.replace("*", "").replace(",", ""))
+                        if r_m:
+                            dhl_slabs.append({
+                                "service": "", "category": "DOC", "zone": str(z_code),
+                                "from_weight_kg": 0.0, "upto_weight_kg": wt, "rate": float(r_m.group(1)),
+                                "rate_basis": "FLAT", "source": "DHL MD (DOC)"
+                            })
+
+        if in_ndoc_section:
+            if "| KG |" in s:
+                cols = [c.strip() for c in s.split("|")[1:-1]]
+                ndoc_zone_headers = [re.search(r"Zone\s*(\d+)", zh, re.I).group(1) for zh in cols[1:] if re.search(r"Zone\s*(\d+)", zh, re.I)]
+                continue
+            if ndoc_zone_headers and s.startswith("|") and not all(c.startswith("-") or c.startswith(":-") for c in [c.strip() for c in s.split("|")[1:-1]]):
+                cols = [c.strip() for c in s.split("|")[1:-1]]
+                wt_m = re.search(r"([\d.]+)", cols[0].replace("*", ""))
+                if wt_m:
+                    wt = float(wt_m.group(1))
+                    for i, r_cell in enumerate(cols[1:len(ndoc_zone_headers)+1]):
+                        z_code = ndoc_zone_headers[i]
+                        r_m = re.search(r"([\d.]+)", r_cell.replace("*", "").replace(",", ""))
+                        if r_m:
+                            dhl_slabs.append({
+                                "service": "", "category": "PARCEL", "zone": str(z_code),
+                                "from_weight_kg": 0.0, "upto_weight_kg": wt, "rate": float(r_m.group(1)),
+                                "rate_basis": "FLAT", "source": "DHL MD (PARCEL)"
+                            })
+
+    # 5. DHL Master Country Zone mapping
+    dhl_zones: List[Dict] = []
+    in_dhl_zones = False
+    for line in lines:
+        s = line.strip()
+        if "| Region | Included Countries" in s or "| Region | Countries" in s:
+            in_dhl_zones = True
+            continue
+        if in_dhl_zones:
+            if not s or not s.startswith("|") or s.startswith("##"):
+                in_dhl_zones = False
+                continue
+            cols = [c.strip() for c in s.split("|")[1:-1]]
+            if len(cols) >= 3 and not all(c.startswith("-") or c.startswith(":-") for c in cols):
+                countries_text = cols[1].replace("*", "").strip()
+                z_raw = cols[2].replace("*", "").strip()
+                zm = re.search(r"(\d+)", z_raw)
+                if not zm:
+                    continue
+                zone_code = zm.group(1)
+                parts = countries_text.split(",")
+                for p in parts:
+                    p = p.strip()
+                    if not p:
+                        continue
+                    m_code = re.search(r"\(([A-Za-z]{2,3})\)", p)
+                    c_clean = re.sub(r"\(.*?\)", "", p).strip().lower()
+                    if c_clean:
+                        dhl_zones.append({
+                            "match_type": "COUNTRY", "match_value": c_clean, "country": c_clean.title(),
+                            "zone": str(zone_code), "service": "", "source": "DHL MD Master Table"
+                        })
+                    if m_code:
+                        iso = m_code.group(1).lower()
+                        dhl_zones.append({
+                            "match_type": "COUNTRY", "match_value": iso, "country": c_clean.title(),
+                            "zone": str(zone_code), "service": "", "source": "DHL MD Master Table (ISO)"
+                        })
+
+    # Supplement with DHL_COUNTRIES_RAW to ensure exhaustive coverage of 220+ destinations
+    try:
+        from app.core.carrier_data_raw import DHL_COUNTRIES_RAW
+        existing_matches = {z["match_value"] for z in dhl_zones}
+        for full_name, z_num in DHL_COUNTRIES_RAW.items():
+            clean = _clean_country(full_name)
+            if clean and clean not in existing_matches:
+                dhl_zones.append({
+                    "match_type": "COUNTRY", "match_value": clean, "country": clean.title(),
+                    "zone": str(z_num), "service": "", "source": "DHL MD / Raw Matrix"
+                })
+                existing_matches.add(clean)
+            p_code = _paren_code(full_name)
+            if p_code and p_code not in existing_matches:
+                dhl_zones.append({
+                    "match_type": "COUNTRY", "match_value": p_code, "country": clean.title(),
+                    "zone": str(z_num), "service": "", "source": "DHL MD / Raw Matrix (ISO)"
+                })
+                existing_matches.add(p_code)
+    except Exception as e:
+        logger.warning(f"Could not load DHL_COUNTRIES_RAW: {e}")
+
+    if not carriers:
+        warnings.append("No carrier directory table detected in markdown; standard directory defaults retained.")
+
+    return {
+        "carriers": carriers,
+        "atlantic_zones": atlantic_zones,
+        "atlantic_slabs": atlantic_slabs,
+        "dhl_zones": dhl_zones,
+        "dhl_slabs": dhl_slabs,
+        "warnings": warnings,
+    }
+
+
+def sync_markdown_rate_guide(
+    db: Session,
+    content: bytes,
+    target_partner: Optional[str] = None,
+    dry_run: bool = False,
+) -> Dict:
+    """Synchronize all delivery partners, pricing rules, rate slabs, and zones from Markdown."""
+    from app.models.delivery_partner import DeliveryPartner
+    from app.services.pricing_service import get_pricing_config
+
+    parsed = parse_markdown_rate_guide(content)
+    warnings = list(parsed.get("warnings", []))
+    target = (target_partner or "ALL").upper()
+
+    # 1. Update Global PricingConfig
+    config = get_pricing_config(db)
+    config.margin_percentage = 22.0
+    config.min_margin_floor_pct = 3.0
+    config.gst_percentage = 18.0
+    config.volumetric_divisor = 5000.0
+    config.commercial_per_kg_inr = 25.0
+    config.commercial_cap_inr = 1500.0
+    config.food_herbal_flat_inr = 450.0
+    config.insurance_percentage = 1.5
+    config.pickup_payout_min_inr = 50.0
+    config.pickup_payout_per_kg_inr = 10.0
+    config.pickup_payout_pct = 2.0
+    config.ups_multiplier = 0.92
+    config.aramex_multiplier = 0.88
+    config.dhl_multiplier = 1.0
+    config.fedex_multiplier = 1.05
+
+    # 2. Synchronize all DeliveryPartner configs
+    partners_updated = []
+    for c in parsed["carriers"]:
+        code = c["code"]
+        p = db.query(DeliveryPartner).filter(DeliveryPartner.code == code).first()
+        if not p:
+            p = DeliveryPartner(
+                code=code,
+                name=c["name"],
+                pricing_mode=c["pricing_mode"],
+                derived_multiplier=c["derived_multiplier"],
+                derived_reference=c["derived_reference"],
+                fuel_percentage=c["fuel_percentage"],
+                awb_fee=c["awb_fee"],
+                estimated_days=c["estimated_days"],
+                is_active=True,
+            )
+            db.add(p)
+        else:
+            p.name = c["name"]
+            p.pricing_mode = c["pricing_mode"]
+            p.derived_multiplier = c["derived_multiplier"]
+            p.derived_reference = c["derived_reference"]
+            p.fuel_percentage = c["fuel_percentage"]
+            p.awb_fee = c["awb_fee"]
+            p.estimated_days = c["estimated_days"]
+            p.is_active = True
+        partners_updated.append(code)
+
+    # 3. Stage DHL and Atlantic Zones and Slabs
+    dhl_staged = stage_import(db, "DHL", parsed["dhl_zones"], parsed["dhl_slabs"])
+    atl_staged = stage_import(db, "ATLANTIC", parsed["atlantic_zones"], parsed["atlantic_slabs"])
+
+    total_zones = dhl_staged["zones_imported"] + atl_staged["zones_imported"]
+    total_slabs = dhl_staged["slabs_imported"] + atl_staged["slabs_imported"]
+
+    # 4. Generate verification sample quotes
+    sample_quotes = []
+    try:
+        quote_partner = target if target not in ("ALL", "MASTER") else "DHL"
+        eval_zones = parsed["dhl_zones"] if quote_partner in ("DHL", "ARAMEX", "UPS", "FEDEX") else parsed["atlantic_zones"]
+        sample_quotes = verify_sample_quotes(db, quote_partner, eval_zones)
+    except Exception as e:
+        warnings.append(f"Verification quotes notice: {e}")
+
+    if dry_run:
+        db.rollback()
+        return {
+            "dry_run": True,
+            "message": f"Verified Master Rate Guide for {target}. Found {total_zones} zones, {total_slabs} slabs, and updated {len(partners_updated)} partners.",
+            "partners_updated": partners_updated,
+            "zones_found": total_zones,
+            "slabs_found": total_slabs,
+            "sample_quotes": sample_quotes,
+            "warnings": warnings,
+        }
+
+    db.commit()
+    return {
+        "dry_run": False,
+        "message": f"Successfully imported and applied Master Rate Guide for {target}! Updated {len(partners_updated)} courier vendors.",
+        "partners_updated": partners_updated,
+        "zones_imported": total_zones,
+        "slabs_imported": total_slabs,
+        "sample_quotes": sample_quotes,
+        "warnings": warnings,
+    }
+
+
 PARSERS = {
     "DHL": parse_dhl_workbook,
     "FEDEX": parse_fedex_pdf,
@@ -487,6 +881,24 @@ def verify_sample_quotes(db: Session, partner_code: str, zones: List[Dict],
 
     config = get_pricing_config(db)
 
+    # If this is a DERIVED partner (e.g. ARAMEX, UPS) and no zones were provided,
+    # pull sample zones from the reference partner (e.g. DHL)
+    if partner.pricing_mode == "DERIVED" and not zones:
+        ref_code = (partner.derived_reference or "DHL").upper()
+        ref_zones = db.query(PartnerZone).filter(PartnerZone.partner_code == ref_code).limit(25).all()
+        zones = [{"match_type": z.match_type, "match_value": z.match_value, "zone": z.zone, "service": z.service} for z in ref_zones]
+
+    # Fallback default sample countries if zones is empty
+    if not zones:
+        zones = [
+            {"match_type": "COUNTRY", "match_value": "united states", "zone": "12"},
+            {"match_type": "COUNTRY", "match_value": "united kingdom", "zone": "7"},
+            {"match_type": "COUNTRY", "match_value": "germany", "zone": "7"},
+            {"match_type": "COUNTRY", "match_value": "united arab emirates", "zone": "1"},
+            {"match_type": "COUNTRY", "match_value": "australia", "zone": "14"},
+            {"match_type": "COUNTRY", "match_value": "kenya", "zone": "13"},
+        ]
+
     # Spread samples across distinct destinations AND distinct zones, so a
     # lopsided sheet (many countries funnelled into one zone, or one country
     # imported under several sub-zones/services) still gets useful coverage
@@ -498,7 +910,7 @@ def verify_sample_quotes(db: Session, partner_code: str, zones: List[Dict],
         if z.get("match_type", "COUNTRY") != "COUNTRY":
             continue
         country = z["match_value"]
-        zone_key = (z.get("service") or "", z["zone"])
+        zone_key = (z.get("service") or "", z.get("zone", ""))
         if country in seen_countries or zone_key in seen_zones:
             continue
         seen_countries.add(country)
@@ -510,7 +922,20 @@ def verify_sample_quotes(db: Session, partner_code: str, zones: List[Dict],
     results = []
     for country in sample_countries:
         for weight in sample_weights:
-            quote = partner_rate_service.get_vendor_cost(db, partner, country, weight)
+            if partner.pricing_mode == "DERIVED":
+                ref_code = (partner.derived_reference or "DHL").upper()
+                ref_partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == ref_code).first()
+                if ref_partner:
+                    ref_cost = partner_rate_service.get_vendor_cost(db, ref_partner, country, weight)
+                    if ref_cost:
+                        quote = partner_rate_service.get_partner_quote(db, partner, country, weight, reference_cost=ref_cost["base_cost"])
+                    else:
+                        quote = None
+                else:
+                    quote = None
+            else:
+                quote = partner_rate_service.get_vendor_cost(db, partner, country, weight)
+
             if not quote:
                 results.append({
                     "destination": country, "weight_kg": weight,

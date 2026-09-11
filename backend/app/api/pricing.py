@@ -59,7 +59,11 @@ def calculate_rate(
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Customer-facing quote: final price only — no margin/cost breakdown."""
+    """Quote calculation: If staff (admin, superadmin, finance) is authenticated,
+    return full internal breakdown (base_rate, fuel_surcharge, margins).
+    For public customer quotes, return sanitized final prices without internal costs."""
+    if current_user and current_user.role in ("superadmin", "admin", "finance"):
+        return calculate_pricing(req, db)
     return calculate_pricing_for_customer(req, db)
 
 

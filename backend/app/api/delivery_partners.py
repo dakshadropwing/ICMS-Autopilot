@@ -15,6 +15,7 @@ from app.models.user import User
 from app.services import audit_service
 from app.services.partner_import_service import (
     PARSERS, stage_import, verify_sample_quotes, validate_parsed_data,
+    sync_markdown_rate_guide,
 )
 from app.services.pricing_service import get_pricing_config
 
@@ -363,11 +364,30 @@ def import_rate_card(
     only after the same verification has run.
     """
     code_upper = code.upper()
+    filename_lower = (file.filename or "").lower()
+    content = file.file.read()
+
+    # If the file is a Markdown rate guide (.md / .markdown / ALL target / begins with #)
+    is_markdown = (
+        filename_lower.endswith((".md", ".markdown"))
+        or code_upper in ("ALL", "MASTER")
+        or content[:200].lstrip().startswith(b"# ")
+    )
+    if is_markdown:
+        get_pricing_config(db)
+        result = sync_markdown_rate_guide(db, content, target_partner=code_upper, dry_run=dry_run)
+        if not dry_run:
+            audit_service.record(
+                db, action="delivery_partner.import_master_guide", actor=current_user,
+                entity_type="delivery_partner", entity_id=None,
+                new_value={"partner_code": code_upper, "filename": file.filename, **result},
+            )
+        return result
+
     parser = PARSERS.get(code_upper)
     if not parser:
-        raise HTTPException(400, f"No import rule for partner '{code}'. Supported: {list(PARSERS)}")
+        raise HTTPException(400, f"No import rule for partner '{code}'. Supported: {list(PARSERS)} or Master Rate Guide (.md)")
 
-    content = file.file.read()
     try:
         zones, slabs, warnings = parser(content)
     except Exception as exc:

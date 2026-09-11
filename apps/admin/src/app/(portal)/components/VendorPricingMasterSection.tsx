@@ -27,6 +27,68 @@ const CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: 'PARCEL', label: 'Parcel (general)' },
 ].sort((a, b) => a.label.localeCompare(b.label));
 
+const TEST_BENCH_COUNTRIES = [
+  'United States',
+  'United Kingdom',
+  'United Arab Emirates',
+  'Canada',
+  'Australia',
+  'Germany',
+  'France',
+  'Singapore',
+  'Saudi Arabia',
+  'Japan',
+  'Malaysia',
+  'New Zealand',
+  'Netherlands',
+  'Italy',
+  'Spain',
+  'Switzerland',
+  'Qatar',
+  'Kuwait',
+  'Oman',
+  'Bahrain',
+  'Ireland',
+  'Sweden',
+  'Denmark',
+  'Norway',
+  'Finland',
+  'Belgium',
+  'Austria',
+  'Poland',
+  'Portugal',
+  'South Africa',
+  'Kenya',
+  'Nigeria',
+  'Tanzania',
+  'Ghana',
+  'Uganda',
+  'Zambia',
+  'Zimbabwe',
+  'Mauritius',
+  'Seychelles',
+  'Madagascar',
+  'Malawi',
+  'Mozambique',
+  'Philippines',
+  'Thailand',
+  'Indonesia',
+  'Vietnam',
+  'Hong Kong',
+  'South Korea',
+  'China',
+  'Sri Lanka',
+  'Bangladesh',
+  'Nepal',
+  'Maldives',
+  'Brazil',
+  'Mexico',
+  'Egypt',
+  'Turkey',
+  'Greece',
+  'Israel',
+];
+
 function NumberField({
   label, value, onChange, step = '0.01', placeholder = '0', min = '0', max
 }: { label: string; value: number | null | undefined; onChange: (v: number) => void; step?: string; placeholder?: string, min?: string, max?: string }) {
@@ -93,6 +155,15 @@ export default function VendorPricingMasterSection() {
   const [seedingDoc, setSeedingDoc] = useState(false);
   const [seedMsg, setSeedMsg] = useState<string | null>(null);
 
+  // Upload Rate Card from PC Modal State
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadPartnerCode, setUploadPartnerCode] = useState<string>('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadDryRun, setUploadDryRun] = useState(false);
+  const [uploadLoading, setUploadLoading] = useState(false);
+  const [uploadModalResult, setUploadModalResult] = useState<ImportResult | null>(null);
+  const [uploadModalError, setUploadModalError] = useState<string | null>(null);
+
   // Add New Vendor Modal
   const [showAddVendorModal, setShowAddVendorModal] = useState(false);
   const [newVendorCode, setNewVendorCode] = useState('');
@@ -114,6 +185,7 @@ export default function VendorPricingMasterSection() {
     actual_weight: 2.5,
     category: 'documents',
   });
+  const [isCustomCountry, setIsCustomCountry] = useState(false);
   const [testResults, setTestResults] = useState<CourierOption[] | null>(null);
   const [testingRate, setTestingRate] = useState(false);
   const [testError, setTestError] = useState('');
@@ -304,6 +376,46 @@ export default function VendorPricingMasterSection() {
     }
   };
 
+  const handleFileSelection = (file: File) => {
+    setSelectedFile(file);
+    setUploadModalResult(null);
+    setUploadModalError(null);
+    const nameLower = file.name.toLowerCase();
+    if (nameLower.endsWith('.md') || nameLower.endsWith('.markdown') || nameLower.includes('rate_calculation') || nameLower.includes('guide')) {
+      setUploadPartnerCode('ALL');
+    } else if (nameLower.includes('dhl')) {
+      setUploadPartnerCode('DHL');
+    } else if (nameLower.includes('fedex') || nameLower.endsWith('.pdf')) {
+      setUploadPartnerCode('FEDEX');
+    } else if (nameLower.includes('atlantic')) {
+      setUploadPartnerCode('ATLANTIC');
+    } else if (nameLower.includes('ups')) {
+      setUploadPartnerCode('UPS');
+    } else if (nameLower.includes('aramex')) {
+      setUploadPartnerCode('ARAMEX');
+    }
+  };
+
+  const handleModalImport = async (dryRun: boolean) => {
+    if (!selectedFile || !uploadPartnerCode) return;
+    setUploadLoading(true);
+    setUploadDryRun(dryRun);
+    setUploadModalError(null);
+    try {
+      const res = await deliveryPartnersApi.importRateCard(uploadPartnerCode, selectedFile, dryRun);
+      setUploadModalResult(res);
+      if (!dryRun) {
+        setSeedMsg(`Successfully imported rate card from "${selectedFile.name}" for ${uploadPartnerCode}!`);
+        await loadPartners();
+        await loadPartnerTables();
+      }
+    } catch (err: any) {
+      setUploadModalError(err?.message || 'Failed to import rate card file.');
+    } finally {
+      setUploadLoading(false);
+    }
+  };
+
   const handleTestRateEngine = async (e: React.FormEvent) => {
     e.preventDefault();
     setTestingRate(true);
@@ -338,12 +450,17 @@ export default function VendorPricingMasterSection() {
         actions={
           <div className="flex items-center gap-2">
             <button
-              onClick={handleSeedFromDoc}
-              disabled={seedingDoc}
-              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+              onClick={() => {
+                setUploadPartnerCode(activePartnerCode || (partners[0]?.code || 'DHL'));
+                setSelectedFile(null);
+                setUploadModalResult(null);
+                setUploadModalError(null);
+                setShowUploadModal(true);
+              }}
+              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
             >
-              {seedingDoc ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-              <span>Seed Rate Cards (/doc)</span>
+              <Upload size={14} />
+              <span>Upload Rate Card (from PC)</span>
             </button>
             <button
               onClick={() => setShowAddVendorModal(true)}
@@ -937,14 +1054,62 @@ export default function VendorPricingMasterSection() {
 
               <form onSubmit={handleTestRateEngine} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Destination Country</label>
-                  <input
-                    type="text"
-                    required
-                    value={testForm.destination_country}
-                    onChange={(e) => setTestForm({ ...testForm, destination_country: e.target.value })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
-                  />
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="block text-[11px] font-bold text-gray-700">Destination Country</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCustomCountry(!isCustomCountry);
+                        if (isCustomCountry) {
+                          setTestForm({ ...testForm, destination_country: 'United States' });
+                        } else {
+                          setTestForm({ ...testForm, destination_country: '' });
+                        }
+                      }}
+                      className="text-[10px] text-emerald-700 hover:text-emerald-800 font-bold underline cursor-pointer"
+                    >
+                      {isCustomCountry ? 'Choose from list' : 'Custom / Type other'}
+                    </button>
+                  </div>
+                  {isCustomCountry ? (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Type country name (e.g. Iceland, Monaco)..."
+                      value={testForm.destination_country}
+                      onChange={(e) => setTestForm({ ...testForm, destination_country: e.target.value })}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/30"
+                    />
+                  ) : (
+                    <select
+                      value={testForm.destination_country}
+                      onChange={(e) => {
+                        if (e.target.value === '__OTHER__') {
+                          setIsCustomCountry(true);
+                          setTestForm({ ...testForm, destination_country: '' });
+                        } else {
+                          setTestForm({ ...testForm, destination_country: e.target.value });
+                        }
+                      }}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/30 cursor-pointer"
+                    >
+                      <optgroup label="Popular Global Hubs">
+                        {TEST_BENCH_COUNTRIES.slice(0, 16).map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Other Supported Destinations">
+                        {TEST_BENCH_COUNTRIES.slice(16).map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <option value="__OTHER__">✍️ Custom / Type Another Country...</option>
+                    </select>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -1010,6 +1175,183 @@ export default function VendorPricingMasterSection() {
           </div>
 
         </div>
+      )}
+
+      {/* Upload Rate Card from PC Modal */}
+      {showUploadModal && (
+        <PortalModal onClose={() => setShowUploadModal(false)}>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
+                  <Upload size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Upload Rate Card from PC</h3>
+                  <p className="text-xs text-gray-500">Select courier vendor and upload rate sheet from your computer</p>
+                </div>
+              </div>
+              <button onClick={() => setShowUploadModal(false)} className="text-gray-400 hover:text-gray-600 text-lg leading-none">×</button>
+            </div>
+
+            {/* Vendor Selector */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-gray-700">Target Courier Vendor *</label>
+              <select
+                value={uploadPartnerCode}
+                onChange={(e) => setUploadPartnerCode(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-700/30"
+              >
+                <option value="ALL">
+                  🌐 All Courier Vendors (Master Rate Guide .md)
+                </option>
+                {partners.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.name} ({p.code}) — {p.pricing_mode === 'RATE_CARD' ? 'Own Rate Card' : 'Derived'}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-gray-500">
+                Supported formats: <strong>Master Guide</strong> (.md), <strong>DHL</strong> (.xlsx), <strong>FedEx</strong> (.pdf / .xlsx), <strong>Atlantic</strong> (.xlsx).
+              </p>
+            </div>
+
+            {/* File Dropzone / Picker */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-gray-700">Select File from Your PC *</label>
+              <label className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${
+                selectedFile ? 'border-emerald-500 bg-emerald-50/40' : 'border-gray-200 hover:border-emerald-600 bg-gray-50/50 hover:bg-gray-50'
+              }`}>
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.pdf,.csv,.md,.markdown"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFileSelection(f);
+                  }}
+                />
+                <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                  <Upload size={22} />
+                </div>
+                {selectedFile ? (
+                  <div className="text-center">
+                    <p className="text-sm font-bold text-gray-900">{selectedFile.name}</p>
+                    <p className="text-xs text-gray-500 font-medium mt-0.5">
+                      {(selectedFile.size / 1024).toFixed(1)} KB • Click to choose another file
+                    </p>
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    <p className="text-sm font-bold text-gray-800">Click to browse or drag & drop</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Rate Card Sheet (.xlsx, .pdf) or Master Rate Guide (.md)</p>
+                  </div>
+                )}
+              </label>
+            </div>
+
+            {uploadModalError && (
+              <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex items-start gap-2">
+                <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                <span>{uploadModalError}</span>
+              </div>
+            )}
+
+            {/* Result Preview Box if available */}
+            {uploadModalResult && (
+              <div className="p-4 bg-gray-50 border border-gray-200 rounded-xl text-xs space-y-2.5">
+                <div className="flex items-center gap-2 font-bold text-gray-900">
+                  {uploadModalResult.warnings.length === 0 ? (
+                    <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+                  )}
+                  <span>
+                    {uploadModalResult.message || (uploadModalResult.dry_run ? 'Dry-Run Verification Passed' : 'Rates Committed to Database!')}
+                  </span>
+                </div>
+                {uploadModalResult.partners_updated && uploadModalResult.partners_updated.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 text-[11px] text-gray-600">
+                    <span className="font-semibold text-gray-700">Couriers Updated:</span>
+                    {uploadModalResult.partners_updated.map((code) => (
+                      <span key={code} className="px-1.5 py-0.5 bg-emerald-100/70 text-emerald-800 font-bold rounded">
+                        {code}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="text-gray-600">
+                  Found <strong>{uploadModalResult.zones_found ?? uploadModalResult.zones_imported ?? 0} zones</strong> and{' '}
+                  <strong>{uploadModalResult.slabs_found ?? uploadModalResult.slabs_imported ?? 0} rate slabs</strong>.
+                </p>
+                {uploadModalResult.sample_quotes && uploadModalResult.sample_quotes.length > 0 && (
+                  <div className="mt-2 border-t border-gray-200 pt-2 space-y-1">
+                    <p className="font-bold text-[11px] text-gray-700">Sample Live Quotes Verified:</p>
+                    <div className="grid grid-cols-2 gap-1.5 max-h-28 overflow-y-auto font-mono text-[10px]">
+                      {uploadModalResult.sample_quotes.slice(0, 6).map((q: any, i: number) => (
+                        <div key={i} className="bg-white p-1.5 rounded border border-gray-200">
+                          <span className="font-bold capitalize">{q.destination}</span> ({q.weight_kg}kg): ₹{q.customer_total?.toLocaleString()}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {uploadModalResult.warnings.length > 0 && (
+                  <div className="text-amber-800 font-mono text-[11px] bg-amber-50 p-2 rounded border border-amber-200 space-y-1 max-h-32 overflow-y-auto">
+                    {uploadModalResult.warnings.map((w, i) => (
+                      <p key={i}>• {w}</p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowUploadModal(false)}
+                className="px-4 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!selectedFile || uploadLoading}
+                onClick={() => handleModalImport(true)}
+                className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                {uploadLoading && uploadDryRun ? <Loader2 size={14} className="animate-spin" /> : null}
+                <span>Preview (Dry Run)</span>
+              </button>
+              <button
+                type="button"
+                disabled={!selectedFile || uploadLoading}
+                onClick={() => handleModalImport(false)}
+                className="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                {uploadLoading && !uploadDryRun ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                <span>Import & Save Rates</span>
+              </button>
+            </div>
+
+            {/* Server seed fallback link */}
+            <div className="pt-3 border-t border-gray-100 text-center">
+              <span className="text-xs text-gray-500">Need to restore standard defaults? </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleSeedFromDoc();
+                  setShowUploadModal(false);
+                }}
+                disabled={seedingDoc}
+                className="text-xs text-emerald-700 hover:text-emerald-800 font-bold underline cursor-pointer disabled:opacity-50"
+              >
+                {seedingDoc ? 'Seeding from /doc...' : 'Seed rate cards from server (/doc) folder'}
+              </button>
+            </div>
+          </div>
+        </PortalModal>
       )}
 
       {/* Add New Vendor Modal */}
