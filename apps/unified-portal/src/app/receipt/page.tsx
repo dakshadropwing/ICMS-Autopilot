@@ -219,9 +219,13 @@ function ReceiptContent() {
 
   useEffect(() => {
     if (!bookingNumber) { setError('No booking number provided'); setLoading(false); return; }
-    apiFetch<ShipmentData>(`/api/tracking/${bookingNumber}`)
+    apiFetch<ShipmentData>(`/api/shipments/receipt/${encodeURIComponent(bookingNumber)}`)
       .then(setShipment)
-      .catch((e) => setError(e.message))
+      .catch(() => {
+        return apiFetch<ShipmentData>(`/api/tracking/${encodeURIComponent(bookingNumber)}`)
+          .then(setShipment);
+      })
+      .catch((e) => setError(e.message || 'Failed to load receipt'))
       .finally(() => setLoading(false));
   }, [bookingNumber]);
 
@@ -289,16 +293,29 @@ function ReceiptContent() {
     ? `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     : '₹0.00';
 
-  // Math breakdown
+  // Math breakdown & financial reconciliation
   const total = shipment.total_price != null ? Number(shipment.total_price) : 0;
-  const gst = shipment.gst != null ? Number(shipment.gst) : (total > 0 ? (total * 18) / 118 : 0);
+  let basePrice = Number(shipment.base_price || 0);
+  const fuelPrice = Number(shipment.fuel_surcharge || 0);
   const remoteF = Number(shipment.remote_area_surcharge || 0);
   const medF = Number(shipment.medicine_surcharge || 0);
   const elecF = Number(shipment.electronics_surcharge || 0);
   const discF = Number(shipment.discount_amount || 0);
-  const otherCharge = Math.max(0, (remoteF + medF + elecF) - discF);
-  const courierCharges = total > 0 ? Math.max(0, total - gst - otherCharge) : Number(shipment.base_price || 0) + Number(shipment.fuel_surcharge || 0);
-  const taxableAmount = courierCharges + otherCharge;
+  const walletF = Number(shipment.wallet_amount_used || 0);
+  let gst = shipment.gst != null && Number(shipment.gst) > 0 ? Number(shipment.gst) : (total > 0 ? Math.round(((total + walletF) * 18 / 118) * 100) / 100 : 0);
+
+  const grossSurcharges = remoteF + medF + elecF;
+
+  if (total > 0) {
+    const targetTaxable = Math.max(0, Math.round((total + walletF - gst) * 100) / 100);
+    const nonBaseCharges = fuelPrice + grossSurcharges - discF;
+    if (basePrice <= 0 || Math.abs((basePrice + nonBaseCharges) - targetTaxable) > 0.05) {
+      basePrice = Math.max(0, Math.round((targetTaxable - nonBaseCharges) * 100) / 100);
+    }
+  }
+
+  const grossSubtotal = Math.round((basePrice + fuelPrice + grossSurcharges) * 100) / 100;
+  const taxableAmount = Math.max(0, Math.round((grossSubtotal - discF) * 100) / 100);
 
   const parseDateHelper = (ts: string | Date | null | undefined): Date => {
     if (!ts) return new Date();
@@ -612,25 +629,35 @@ function ReceiptContent() {
             <div className="divide-y divide-slate-100 text-xs font-medium">
               <div className="flex justify-between items-center px-5 py-3 text-slate-700">
                 <div>
-                  <p className="font-bold text-slate-900">International Courier & Freight Base Tariff</p>
+                  <p className="font-bold text-slate-900">International Base Freight Tariff</p>
                   <p className="text-[10px] text-slate-400">Includes international airline uplift, handling and customs document clearance</p>
                 </div>
-                <span className="font-mono font-bold text-slate-950 text-sm">{fmt(courierCharges)}</span>
+                <span className="font-mono font-bold text-slate-950 text-sm">{fmt(basePrice)}</span>
               </div>
 
-              {otherCharge > 0 && (
+              {fuelPrice > 0 && (
+                <div className="flex justify-between items-center px-5 py-3 text-slate-700">
+                  <div>
+                    <p className="font-bold text-slate-900">Carrier Fuel Surcharge</p>
+                    <p className="text-[10px] text-slate-400">Variable aviation fuel indexing applied per carrier tariff card</p>
+                  </div>
+                  <span className="font-mono font-bold text-slate-950 text-sm">{fmt(fuelPrice)}</span>
+                </div>
+              )}
+
+              {grossSurcharges > 0 && (
                 <div className="flex justify-between items-center px-5 py-3 text-slate-700">
                   <div>
                     <p className="font-bold text-slate-900">Regulatory & Special Handling Surcharges</p>
                     <p className="text-[10px] text-slate-400">Remote area delivery / medical or electronics special clearance</p>
                   </div>
-                  <span className="font-mono font-bold text-slate-950 text-sm">{fmt(otherCharge)}</span>
+                  <span className="font-mono font-bold text-slate-950 text-sm">{fmt(grossSurcharges)}</span>
                 </div>
               )}
 
               <div className="flex justify-between items-center px-5 py-2.5 bg-slate-50/70 text-slate-800 font-semibold">
-                <span>Taxable Value (Freight & Handling Subtotal)</span>
-                <span className="font-mono font-bold text-slate-950">{fmt(taxableAmount)}</span>
+                <span>Gross Freight Subtotal</span>
+                <span className="font-mono font-bold text-slate-950">{fmt(grossSubtotal)}</span>
               </div>
 
               {discF > 0 && (
@@ -643,6 +670,11 @@ function ReceiptContent() {
                 </div>
               )}
 
+              <div className="flex justify-between items-center px-5 py-2.5 bg-slate-100/70 text-slate-900 font-bold">
+                <span>Taxable Value (SAC 996812 Subtotal)</span>
+                <span className="font-mono font-bold text-slate-950">{fmt(taxableAmount)}</span>
+              </div>
+
               <div className="flex justify-between items-center px-5 py-3 text-slate-700">
                 <div>
                   <p className="font-bold text-slate-900">Integrated GST (IGST @ 18.00%)</p>
@@ -650,6 +682,13 @@ function ReceiptContent() {
                 </div>
                 <span className="font-mono font-bold text-slate-950 text-sm">{fmt(gst)}</span>
               </div>
+
+              {walletF > 0 && (
+                <div className="flex justify-between items-center px-5 py-3 text-emerald-900 font-semibold bg-emerald-50/60">
+                  <span>UniEx Wallet Credits Applied</span>
+                  <span className="font-mono font-bold text-emerald-900 text-sm">- {fmt(walletF)}</span>
+                </div>
+              )}
 
               {/* Total Grand */}
               <div className="flex justify-between items-center px-5 py-4 bg-emerald-50/80 border-t-2 border-emerald-600 text-slate-900 font-extrabold text-sm sm:text-base">

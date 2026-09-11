@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: '/about', label: 'About' },
   { href: '/services', label: 'Services' },
   { href: '/track', label: 'Track Shipment' },
+  { href: '/blog', label: 'Blog' },
   { href: '/faq', label: 'FAQ' },
   { href: '/contact', label: 'Contact' },
 ];
@@ -147,22 +148,13 @@ export default function NavbarClient() {
                 </Link>
               ))}
               {isLoggedIn && !isAdmin && (
-                <>
-                  <Link
-                    href="/dashboard"
-                    aria-current={isActive('/dashboard') && !pathname.startsWith('/dashboard/support') ? 'page' : undefined}
-                    className={desktopLinkClass('/dashboard')}
-                  >
-                    Dashboard
-                  </Link>
-                  <Link
-                    href="/dashboard/support"
-                    aria-current={isActive('/dashboard/support') ? 'page' : undefined}
-                    className={desktopLinkClass('/dashboard/support')}
-                  >
-                    Live Support
-                  </Link>
-                </>
+                <Link
+                  href="/dashboard"
+                  aria-current={isActive('/dashboard') ? 'page' : undefined}
+                  className={desktopLinkClass('/dashboard')}
+                >
+                  Dashboard
+                </Link>
               )}
               {isAdmin && (
                 <Link
@@ -257,22 +249,13 @@ export default function NavbarClient() {
                 </Link>
               ))}
               {isLoggedIn && !isAdmin && (
-                <>
-                  <Link
-                    href="/dashboard"
-                    onClick={() => setMobileOpen(false)}
-                    className={mobileLinkClass('/dashboard')}
-                  >
-                    Dashboard
-                  </Link>
-                  <Link
-                    href="/dashboard/support"
-                    onClick={() => setMobileOpen(false)}
-                    className={mobileLinkClass('/dashboard/support')}
-                  >
-                    Live Support
-                  </Link>
-                </>
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className={mobileLinkClass('/dashboard')}
+                >
+                  Dashboard
+                </Link>
               )}
               {isAdmin && (
                 <Link

@@ -150,15 +150,31 @@ export default function AeroBillPage() {
   const isBank = pmRaw.includes('bank') || pmRaw.includes('transfer');
   const isOnline = !isCash && !isBank;
 
-  // Financial
-  const totalVal = pricing.total_price || ((pricing.base_price || 0) + (pricing.fuel_surcharge || 0) + (pricing.gst || 0));
-  const gstVal = pricing.gst ?? 0;
-  const remoteF = pricing.remote_area_surcharge || 0;
-  const medF = pricing.medicine_surcharge || 0;
-  const elecF = pricing.electronics_surcharge || 0;
-  const discF = (pricing as any).discount_amount || 0;
-  const otherCharge = Math.max(0, (remoteF + medF + elecF) - discF);
-  const courierCharges = totalVal > 0 ? Math.max(0, totalVal - gstVal - otherCharge) : ((pricing.base_price || 0) + (pricing.fuel_surcharge || 0));
+  // Financial reconciliation
+  let totalVal = Number(pricing.total_price || 0);
+  let basePrice = Number(pricing.base_price || 0);
+  let fuelPrice = Number(pricing.fuel_surcharge || 0);
+  const remoteF = Number(pricing.remote_area_surcharge || 0);
+  const medF = Number(pricing.medicine_surcharge || 0);
+  const elecF = Number(pricing.electronics_surcharge || 0);
+  const discF = Number((pricing as any).discount_amount || 0);
+  let gstVal = Number(pricing.gst || 0);
+
+  let courierCharges = basePrice + fuelPrice;
+  let otherCharge = Math.max(0, (remoteF + medF + elecF) - discF);
+
+  if (totalVal > 0) {
+    if (gstVal <= 0) {
+      gstVal = Math.round((totalVal * 18 / 118) * 100) / 100;
+    }
+    if (courierCharges <= 0) {
+      courierCharges = Math.max(0, Math.round((totalVal - gstVal - otherCharge) * 100) / 100);
+    } else {
+      otherCharge = Math.max(0, Math.round((totalVal - gstVal - courierCharges) * 100) / 100);
+    }
+  } else {
+    totalVal = Math.round((courierCharges + otherCharge + gstVal) * 100) / 100;
+  }
 
   // Weights
   const actWt = pkg.actual_weight_kg ?? 0;
@@ -179,7 +195,7 @@ export default function AeroBillPage() {
 
   // Invoice row
   const goodsDesc = pkg.description || pkg.category || 'Commercial Goods / Parcels';
-  const declaredVal = pkg.declared_value_inr ?? totalVal;
+  const declaredVal = Number(pkg.declared_value_inr) > 0 ? Number(pkg.declared_value_inr) : (totalVal > 0 ? totalVal : 1000);
   const rsPart = Math.floor(declaredVal).toLocaleString('en-IN');
   const psPart = String(Math.round((declaredVal - Math.floor(declaredVal)) * 100)).padStart(2, '0');
 

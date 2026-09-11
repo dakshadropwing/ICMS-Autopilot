@@ -670,48 +670,62 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                   <div className="space-y-3 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-gray-500">Base Freight Charge</span>
-                      <span className="font-bold text-gray-900">₹{(shipment.base_price || ((shipment.total_price || 0) / 1.18)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                      <span className="text-gray-500">Base Freight Tariff</span>
+                      <span className="font-bold text-gray-900">₹{(shipment.base_price || ((shipment.total_price || 0) / 1.18)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
 
                     {shipment.fuel_surcharge != null && shipment.fuel_surcharge > 0 && (
                       <div className="flex justify-between">
                         <span className="text-gray-500">Fuel Surcharge</span>
-                        <span className="font-bold text-gray-900">+₹{shipment.fuel_surcharge.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                        <span className="font-bold text-gray-900">+₹{shipment.fuel_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
                     {shipment.remote_area_surcharge != null && shipment.remote_area_surcharge > 0 && (
                       <div className="flex justify-between text-[var(--brand-dark,#1A4A22)] font-semibold">
                         <span>Remote Area Surcharge</span>
-                        <span>+₹{shipment.remote_area_surcharge.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                        <span>+₹{shipment.remote_area_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
+
+                    {shipment.medicine_surcharge != null && shipment.medicine_surcharge > 0 && (
+                      <div className="flex justify-between text-blue-800 font-semibold">
+                        <span>Medicine Handling Surcharge</span>
+                        <span>+₹{shipment.medicine_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
+
+                    {shipment.electronics_surcharge != null && shipment.electronics_surcharge > 0 && (
+                      <div className="flex justify-between text-amber-800 font-semibold">
+                        <span>Electronics / Battery Surcharge</span>
+                        <span>+₹{shipment.electronics_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
                     {shipment.gst != null && (
                       <div className="flex justify-between">
                         <span className="text-gray-500">GST (18% Mandatory)</span>
-                        <span className="font-bold text-gray-900">₹{shipment.gst.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                        <span className="font-bold text-gray-900">₹{shipment.gst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
                     {shipment.discount_amount != null && shipment.discount_amount > 0 && (
                       <div className="flex justify-between text-[#2C6E35] font-bold">
                         <span>Coupon Discount {shipment.coupon_code ? `(${shipment.coupon_code})` : ''}</span>
-                        <span>-₹{shipment.discount_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                        <span>-₹{shipment.discount_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
                     {shipment.wallet_amount_used != null && shipment.wallet_amount_used > 0 && (
                       <div className="flex justify-between text-[var(--brand-dark,#1A4A22)] font-bold bg-[var(--brand-light,#EAF5EB)] px-2 py-1 rounded-lg">
                         <span>UniEx Wallet Credits</span>
-                        <span>-₹{shipment.wallet_amount_used.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                        <span>-₹{shipment.wallet_amount_used.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
                     <div className="flex justify-between text-base font-black border-t-2 border-gray-100 pt-3 text-gray-900">
                       <span>TOTAL INVOICED</span>
-                      <span className="text-[#2C6E35]">₹{(shipment.total_price || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                      <span className="text-[#2C6E35]">₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   </div>
                 </div>

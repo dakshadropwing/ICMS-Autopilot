@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Mail, Phone, Clock, MapPin, MessageCircle, CheckCircle, Send, ChevronDown, Award, Loader2 } from 'lucide-react';
+import { Mail, Phone, Clock, MapPin, MessageCircle, CheckCircle, Send, ChevronDown, Award, Loader2, Headphones, ArrowRight } from 'lucide-react';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { staggerContainer, staggerItem, slideRight, fadeUp } from '@/lib/motion';
@@ -167,6 +167,29 @@ export default function ContactPage() {
                     </div>
                   </div>
                 ))}
+
+                {/* Live Support Link Card */}
+                <Link
+                  href="/dashboard/support"
+                  className="group flex items-center justify-between gap-4 rounded-2xl border-2 border-brand/20 bg-gradient-to-r from-brand-light to-white p-5 transition-all hover:border-brand hover:shadow-md"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand font-bold text-white shadow-xs">
+                      <Headphones size={18} />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-brand-dark">Live Support</p>
+                        <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                      </div>
+                      <p className="text-sm font-bold text-ink">Chat with Support Desk</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-brand group-hover:translate-x-1 transition-transform">
+                    <span>Open Chat</span>
+                    <ArrowRight size={14} />
+                  </div>
+                </Link>
               </div>
             </motion.div>
 

@@ -2,10 +2,11 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Headphones, Phone, Mail, MessageSquare, Package,
-  Plane, Globe, FileText, HelpCircle, ShieldCheck, ArrowRight,
+  Plane, Globe, FileText, HelpCircle, ShieldCheck, ArrowRight, ArrowLeft,
   Clock, MapPin, CheckCircle2, ChevronRight, ChevronDown, Send,
   Loader2, AlertCircle, Sparkles, MessageCircle
 } from 'lucide-react';
@@ -110,6 +111,7 @@ const POPULAR_ARTICLES = [
 ];
 
 export default function HelpCentrePage() {
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [contactName, setContactName] = useState('');
@@ -170,13 +172,32 @@ export default function HelpCentrePage() {
     <div className="min-h-screen bg-[#F8FAF8] flex flex-col justify-between">
       <div>
         {/* HERO BANNER */}
-        <div className="bg-gradient-to-b from-[#0A2612] via-[#0E3319] to-[#123E1E] text-white pt-16 pb-20 px-4 sm:px-6 relative overflow-hidden">
+        <div className="bg-gradient-to-b from-[#0A2612] via-[#0E3319] to-[#123E1E] text-white pt-12 pb-20 px-4 sm:px-6 relative overflow-hidden">
           <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
           
           <div className="max-w-5xl mx-auto text-center relative z-10 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase tracking-wider">
-              <Sparkles size={13} />
-              <span>UniEx Help &amp; Resource Centre</span>
+            <div className="flex items-center justify-between">
+              <button
+                onClick={() => {
+                  if (typeof window !== 'undefined' && window.history.length > 1) {
+                    router.back();
+                  } else {
+                    router.push('/');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-200 hover:text-white text-xs font-bold border border-white/15 backdrop-blur-xs transition-all cursor-pointer shadow-xs"
+                title="Go Back"
+              >
+                <ArrowLeft size={14} />
+                <span>Back</span>
+              </button>
+
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase tracking-wider">
+                <Sparkles size={13} />
+                <span>UniEx Help &amp; Resource Centre</span>
+              </div>
+
+              <div className="w-16 hidden sm:block" />
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">

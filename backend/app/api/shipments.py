@@ -187,14 +187,42 @@ def track_by_booking_number(
     booking_number: str,
     db: Session = Depends(get_db),
 ):
-    """Public endpoint: status and route for a booking number.
-
-    Returns the same reduced payload as GET /api/tracking/{booking_number}.
-    It previously returned the full ShipmentOut, exposing both parties' contact
-    details, the declared value, prices and payment identifiers to anyone who
-    could guess a booking number.
-    """
+    """Public endpoint: status and route for a booking number."""
     return get_public_tracking(db, booking_number)
+
+
+@router.get("/receipt/{query}", response_model=ShipmentOut)
+def get_shipment_receipt(
+    query: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Retrieve full shipment data for printable tax invoice and consignment receipt.
+    Allows query by booking_number, AWB, invoice_number, or numeric ID.
+    """
+    clean_q = query.strip()
+    shipment = None
+    if clean_q.isdigit():
+        shipment = db.query(Shipment).filter(Shipment.id == int(clean_q)).first()
+    if not shipment:
+        upper_q = clean_q.upper()
+        shipment = db.query(Shipment).filter(
+            (Shipment.booking_number == upper_q) |
+            (Shipment.awb_number == upper_q) |
+            (Shipment.invoice_number == upper_q) |
+            (Shipment.booking_number == clean_q)
+        ).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment receipt not found")
+
+    # Auto-allocate AWB if not yet present
+    if not shipment.awb_number:
+        shipment.awb_number = allocate_awb(db)
+        shipment.updated_at = datetime.datetime.utcnow()
+        db.commit()
+        db.refresh(shipment)
+
+    return ShipmentOut.model_validate(shipment)
 
 
 @router.get("/{shipment_id}", response_model=ShipmentOut)

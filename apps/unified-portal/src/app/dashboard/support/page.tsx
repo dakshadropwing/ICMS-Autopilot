@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import {
   supportApi,
   type SupportTicket,
@@ -63,6 +63,7 @@ const QUICK_STARTERS = [
 ];
 
 function SupportContent() {
+  const router = useRouter();
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const initialTicketParam = searchParams.get('ticket');
@@ -382,7 +383,21 @@ function SupportContent() {
       <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-brand/10 text-brand flex items-center justify-center font-bold">
+            <button
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push('/dashboard');
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all cursor-pointer shadow-xs shrink-0"
+              title="Go Back"
+            >
+              <ArrowLeft size={15} />
+              <span>Back</span>
+            </button>
+            <div className="w-10 h-10 rounded-2xl bg-brand/10 text-brand flex items-center justify-center font-bold shrink-0">
               <Headphones size={22} className="text-brand" />
             </div>
             <div>

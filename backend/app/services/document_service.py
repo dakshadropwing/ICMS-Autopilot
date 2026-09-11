@@ -241,18 +241,26 @@ def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
 
     # 3. Operational & Financial Table
     total_val = float(shipment.total_price or 0.0)
-    gst_val = float(shipment.gst or 0.0)
+    base_price = float(shipment.base_price or 0.0)
+    fuel_price = float(shipment.fuel_surcharge or 0.0)
     remote_f = float(getattr(shipment, "remote_area_surcharge", 0.0) or 0.0)
     med_f = float(getattr(shipment, "medicine_surcharge", 0.0) or 0.0)
     elec_f = float(getattr(shipment, "electronics_surcharge", 0.0) or 0.0)
     disc_f = float(getattr(shipment, "discount_amount", 0.0) or 0.0)
+    gst_val = float(shipment.gst or 0.0)
+
+    courier_charges = base_price + fuel_price
     other_charge = max(0.0, (remote_f + med_f + elec_f) - disc_f)
 
     if total_val > 0:
-        courier_charges = max(0.0, total_val - gst_val - other_charge)
+        if gst_val <= 0:
+            gst_val = round(total_val * 18.0 / 118.0, 2)
+        if courier_charges <= 0:
+            courier_charges = max(0.0, round(total_val - gst_val - other_charge, 2))
+        else:
+            other_charge = max(0.0, round(total_val - gst_val - courier_charges, 2))
     else:
-        courier_charges = float(shipment.base_price or 0.0) + float(shipment.fuel_surcharge or 0.0)
-        total_val = courier_charges + other_charge + gst_val
+        total_val = round(courier_charges + other_charge + gst_val, 2)
 
     fin_data = [
         [Paragraph("<b>COURIER<br/>CHARGES</b>", s_small), Paragraph(f"Rs. {courier_charges:,.2f}", s_val_b)],
@@ -378,7 +386,9 @@ def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
     ]
 
     goods_desc = shipment.item_description or shipment.description or shipment.category or "Commercial Goods / Parcels"
-    declared_val = float(shipment.declared_value or total_val)
+    declared_val = float(shipment.declared_value or 0.0)
+    if declared_val <= 0:
+        declared_val = float(total_val if total_val > 0 else 1000.0)
     rs_part = f"{int(declared_val):,}"
     ps_part = f"{int(round((declared_val - int(declared_val)) * 100)):02d}"
 
@@ -592,58 +602,54 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
 
     total = float(getattr(shipment, "total_price", 0.0) or 0.0)
     gst = float(getattr(shipment, "gst", 0.0) or 0.0)
+    base = float(getattr(shipment, "base_price", 0.0) or 0.0)
+    fuel = float(getattr(shipment, "fuel_surcharge", 0.0) or 0.0)
     remote = float(getattr(shipment, "remote_area_surcharge", 0.0) or 0.0)
     med = float(getattr(shipment, "medicine_surcharge", 0.0) or 0.0)
     elec = float(getattr(shipment, "electronics_surcharge", 0.0) or 0.0)
     disc = float(getattr(shipment, "discount_amount", 0.0) or 0.0)
     wallet = float(getattr(shipment, "wallet_amount_used", 0.0) or 0.0)
-    fuel = float(getattr(shipment, "fuel_surcharge", 0.0) or 0.0)
+
+    gross_surcharges = remote + med + elec
 
     if total > 0:
-        # Reconcile taxable gross
-        taxable_gross = max(0.0, total - gst + disc + wallet)
-        surcharges = remote + med + elec
-        if taxable_gross >= surcharges:
-            rem = taxable_gross - surcharges
-            if fuel > 0 and rem > fuel:
-                base = rem - fuel
-            else:
-                base = rem
-                fuel = 0.0
-        else:
-            base = taxable_gross
+        if gst <= 0:
+            gst = round((total + wallet) * 18.0 / 118.0, 2)
+        target_taxable = max(0.0, round(total + wallet - gst, 2))
+        non_base_charges = fuel + gross_surcharges - disc
+        if base <= 0 or abs((base + non_base_charges) - target_taxable) > 0.05:
+            base = max(0.0, round(target_taxable - non_base_charges, 2))
     else:
-        base = float(getattr(shipment, "base_price", 0.0) or 0.0)
-        total = base + fuel + remote + med + elec + gst - disc - wallet
+        total = round(base + fuel + gross_surcharges - disc + gst - wallet, 2)
 
     pricing_data = [
-        ["Base Freight", f"Rs. {base:,.2f}"],
+        ["International Base Freight", f"Rs. {base:,.2f}"],
     ]
     if fuel > 0:
-        pricing_data.append(["Fuel Surcharge", f"Rs. {fuel:,.2f}"])
+        pricing_data.append(["Carrier Fuel Surcharge", f"Rs. {fuel:,.2f}"])
     if remote > 0:
-        pricing_data.append(["Remote Area Surcharge", f"Rs. {remote:,.2f}"])
+        pricing_data.append(["Remote Area Delivery Surcharge", f"Rs. {remote:,.2f}"])
     if med > 0:
-        pricing_data.append(["Medicine Regulatory Handling", f"Rs. {med:,.2f}"])
+        pricing_data.append(["Medicine Special Handling Surcharge", f"Rs. {med:,.2f}"])
     if elec > 0:
-        pricing_data.append(["Electronics / Battery Handling", f"Rs. {elec:,.2f}"])
+        pricing_data.append(["Electronics / Battery Handling Surcharge", f"Rs. {elec:,.2f}"])
 
-    subtotal_gross = base + fuel + remote + med + elec
-    pricing_data.append(["Gross Subtotal", f"Rs. {subtotal_gross:,.2f}"])
+    subtotal_gross = round(base + fuel + gross_surcharges, 2)
+    pricing_data.append(["Gross Freight Subtotal", f"Rs. {subtotal_gross:,.2f}"])
 
     coupon_code = getattr(shipment, "coupon_code", None)
     if disc > 0:
         coupon_label = f"Promo Discount ({coupon_code})" if coupon_code else "Promo Discount"
         pricing_data.append([coupon_label, f"- Rs. {disc:,.2f}"])
 
-    taxable = max(0.0, subtotal_gross - disc)
-    pricing_data.append(["Taxable Value", f"Rs. {taxable:,.2f}"])
-    pricing_data.append(["GST (18%)", f"Rs. {gst:,.2f}"])
+    taxable = max(0.0, round(subtotal_gross - disc, 2))
+    pricing_data.append(["Taxable Value (SAC 996812)", f"Rs. {taxable:,.2f}"])
+    pricing_data.append(["Integrated GST (IGST @ 18.00%)", f"Rs. {gst:,.2f}"])
 
     if wallet > 0:
-        pricing_data.append(["Wallet Deduction", f"- Rs. {wallet:,.2f}"])
+        pricing_data.append(["Wallet Amount Deducted", f"- Rs. {wallet:,.2f}"])
 
-    pricing_data.append(["Total Payable (INR)", f"Rs. {total:,.2f}"])
+    pricing_data.append(["Total Amount Paid (INR)", f"Rs. {total:,.2f}"])
 
     pricing_table = Table(pricing_data, colWidths=[130 * mm, 50 * mm])
     pricing_table.setStyle(TableStyle([
