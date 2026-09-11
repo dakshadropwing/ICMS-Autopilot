@@ -145,6 +145,8 @@ export default function VendorPricingMasterSection() {
     service: '', category: 'PARCEL', effective_from: '', effective_to: '',
   });
   const [slabError, setSlabError] = useState('');
+  const [slabSuccess, setSlabSuccess] = useState<string | null>(null);
+  const [slabLoading, setSlabLoading] = useState(false);
 
   // Add Zone Rule State
   const [newZoneRule, setNewZoneRule] = useState({
@@ -190,6 +192,8 @@ export default function VendorPricingMasterSection() {
     category: 'documents',
   });
   const [isCustomCountry, setIsCustomCountry] = useState(false);
+  const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
+  const [countrySearchFilter, setCountrySearchFilter] = useState('');
   const [testResults, setTestResults] = useState<CourierOption[] | null>(null);
   const [testingRate, setTestingRate] = useState(false);
   const [testError, setTestError] = useState('');
@@ -740,7 +744,20 @@ export default function VendorPricingMasterSection() {
                     </h4>
 
                     {slabError && (
-                      <p className="text-xs text-red-600 font-semibold">{slabError}</p>
+                      <div className="p-3 bg-red-50 text-red-700 border border-red-200 rounded-xl text-xs font-semibold flex items-center justify-between">
+                        <span>{slabError}</span>
+                        <button type="button" onClick={() => setSlabError('')} className="text-red-400 hover:text-red-700 font-bold ml-2">✕</button>
+                      </div>
+                    )}
+
+                    {slabSuccess && (
+                      <div className="p-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-semibold flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                          <span>{slabSuccess}</span>
+                        </div>
+                        <button type="button" onClick={() => setSlabSuccess(null)} className="text-emerald-500 hover:text-emerald-800 font-bold ml-2">✕</button>
+                      </div>
                     )}
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -818,8 +835,10 @@ export default function VendorPricingMasterSection() {
                       <div className="flex items-end">
                         <button
                           type="button"
+                          disabled={slabLoading}
                           onClick={async () => {
                             setSlabError('');
+                            setSlabSuccess(null);
                             const from = parseFloat(newSlab.from_weight_kg || '0');
                             const upto = parseFloat(newSlab.upto_weight_kg);
                             const rate = parseFloat(newSlab.rate);
@@ -831,6 +850,7 @@ export default function VendorPricingMasterSection() {
                               setSlabError('"Up to weight" must be greater than "from weight".');
                               return;
                             }
+                            setSlabLoading(true);
                             try {
                               await deliveryPartnersApi.createSlab(activePartnerCode, {
                                 zone: newSlab.zone,
@@ -841,15 +861,19 @@ export default function VendorPricingMasterSection() {
                                 service: newSlab.service,
                                 category: newSlab.category,
                               } as any);
+                              setSlabSuccess(`Added slab: Zone ${newSlab.zone} (${from}–${upto} kg @ ₹${rate}) to matrix!`);
                               setNewSlab({ zone: '', from_weight_kg: '0', upto_weight_kg: '', rate: '', rate_basis: 'FLAT', service: '', category: 'PARCEL', effective_from: '', effective_to: '' });
-                              loadPartnerTables();
+                              await Promise.all([loadPartnerTables(), loadPartners()]);
                             } catch (e: any) {
                               setSlabError(e.message || 'Failed to add slab.');
+                            } finally {
+                              setSlabLoading(false);
                             }
                           }}
-                          className="w-full py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center justify-center gap-1"
+                          className="w-full py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                         >
-                          <Plus size={13} /> Add Rate Slab
+                          {slabLoading ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                          <span>Add Rate Slab</span>
                         </button>
                       </div>
                     </div>
@@ -1148,13 +1172,14 @@ export default function VendorPricingMasterSection() {
               )}
 
               <form onSubmit={handleTestRateEngine} className="space-y-3">
-                <div>
+                <div className="relative">
                   <div className="flex justify-between items-center mb-1">
                     <label className="block text-[11px] font-bold text-gray-700">Destination Country</label>
                     <button
                       type="button"
                       onClick={() => {
                         setIsCustomCountry(!isCustomCountry);
+                        setCountryDropdownOpen(false);
                         if (isCustomCountry) {
                           setTestForm({ ...testForm, destination_country: 'United States' });
                         } else {
@@ -1166,6 +1191,7 @@ export default function VendorPricingMasterSection() {
                       {isCustomCountry ? 'Choose from list' : 'Custom / Type other'}
                     </button>
                   </div>
+
                   {isCustomCountry ? (
                     <input
                       type="text"
@@ -1176,34 +1202,79 @@ export default function VendorPricingMasterSection() {
                       className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/30"
                     />
                   ) : (
-                    <select
-                      value={testForm.destination_country}
-                      onChange={(e) => {
-                        if (e.target.value === '__OTHER__') {
-                          setIsCustomCountry(true);
-                          setTestForm({ ...testForm, destination_country: '' });
-                        } else {
-                          setTestForm({ ...testForm, destination_country: e.target.value });
-                        }
-                      }}
-                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/30 cursor-pointer"
-                    >
-                      <optgroup label="Popular Global Hubs">
-                        {TEST_BENCH_COUNTRIES.slice(0, 16).map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Other Supported Destinations">
-                        {TEST_BENCH_COUNTRIES.slice(16).map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <option value="__OTHER__">✍️ Custom / Type Another Country...</option>
-                    </select>
+                    <div className="relative">
+                      {/* Searchable Popdown Dropdown Trigger */}
+                      <button
+                        type="button"
+                        onClick={() => setCountryDropdownOpen(!countryDropdownOpen)}
+                        className="w-full px-3 py-2 bg-gray-50 hover:bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 flex items-center justify-between transition-colors shadow-sm cursor-pointer text-left focus:ring-2 focus:ring-emerald-700/30"
+                      >
+                        <span className="truncate">{testForm.destination_country || 'Select destination country...'}</span>
+                        <ChevronDown size={14} className={`text-gray-500 shrink-0 transition-transform ${countryDropdownOpen ? 'rotate-180 text-emerald-700' : ''}`} />
+                      </button>
+
+                      {/* Popdown Menu with Search */}
+                      {countryDropdownOpen && (
+                        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-gray-200 rounded-xl shadow-2xl overflow-hidden">
+                          <div className="p-2 border-b border-gray-100 bg-gray-50/80">
+                            <div className="relative">
+                              <Search size={13} className="absolute left-2.5 top-2.5 text-gray-400" />
+                              <input
+                                type="text"
+                                autoFocus
+                                placeholder="Search country (e.g. Spain, Kenya, UK)..."
+                                value={countrySearchFilter}
+                                onChange={(e) => setCountrySearchFilter(e.target.value)}
+                                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-700 font-medium"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="max-h-56 overflow-y-auto divide-y divide-gray-50 text-xs">
+                            {TEST_BENCH_COUNTRIES
+                              .filter((c) => c.toLowerCase().includes(countrySearchFilter.toLowerCase()))
+                              .map((c) => {
+                                const isSelected = testForm.destination_country === c;
+                                return (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    onClick={() => {
+                                      setTestForm({ ...testForm, destination_country: c });
+                                      setCountryDropdownOpen(false);
+                                      setCountrySearchFilter('');
+                                    }}
+                                    className={`w-full px-3 py-2 text-left flex items-center justify-between transition-colors cursor-pointer ${
+                                      isSelected
+                                        ? 'bg-emerald-50 text-emerald-900 font-bold'
+                                        : 'hover:bg-gray-50 text-gray-700 font-medium'
+                                    }`}
+                                  >
+                                    <span>{c}</span>
+                                    {isSelected && <Check size={13} className="text-emerald-700" />}
+                                  </button>
+                                );
+                              })}
+                            {TEST_BENCH_COUNTRIES.filter((c) => c.toLowerCase().includes(countrySearchFilter.toLowerCase())).length === 0 && (
+                              <div className="p-3 text-center text-gray-400 text-xs">
+                                No matching country found.{' '}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTestForm({ ...testForm, destination_country: countrySearchFilter.trim() });
+                                    setIsCustomCountry(true);
+                                    setCountryDropdownOpen(false);
+                                  }}
+                                  className="text-emerald-700 font-bold underline cursor-pointer"
+                                >
+                                  Use "{countrySearchFilter}"
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
 
