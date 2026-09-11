@@ -628,6 +628,7 @@ function KYCSection() {
   const [fileName, setFileName] = useState<string>('');
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [previewDocModal, setPreviewDocModal] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
 
   const loadKYCData = useCallback(() => {
     setLoading(true);
@@ -997,17 +998,30 @@ function KYCSection() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2 mt-0.5">
+                        <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2.5 mt-0.5">
                           <span className="min-w-0 break-all">{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
-                          {d.file_url && (
-                            <button
-                              type="button"
-                              onClick={() => openDocInNewTab(d.file_url, d.file_name || 'KYC_Doc')}
-                              className="shrink-0 text-brand font-bold hover:underline cursor-pointer"
-                            >
-                              View File ↗
-                            </button>
-                          )}
+                          {d.file_url && (() => {
+                            const resolved = resolveDocUrl(d.file_url);
+                            const isPdf = Boolean(d.file_url.toLowerCase().includes('.pdf') || d.file_name?.toLowerCase().endsWith('.pdf') || d.mime_type === 'application/pdf');
+                            return (
+                              <span className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewDocModal({ url: resolved, name: d.file_name || `${d.doc_type}_document`, isPdf })}
+                                  className="shrink-0 text-brand font-bold hover:underline cursor-pointer"
+                                >
+                                  Preview File 👁
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openDocInNewTab(d.file_url, d.file_name || 'KYC_Doc')}
+                                  className="shrink-0 text-gray-500 hover:text-black font-semibold hover:underline cursor-pointer text-[11px]"
+                                >
+                                  Open ↗
+                                </button>
+                              </span>
+                            );
+                          })()}
                         </p>
                       </div>
                     </div>
@@ -1113,6 +1127,63 @@ function KYCSection() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── KYC Document Preview Modal ────────────────────────────────────── */}
+      {previewDocModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-gray-100">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/80">
+              <div className="min-w-0">
+                <h4 className="font-bold text-sm text-ink truncate">{previewDocModal.name}</h4>
+                <p className="text-[11px] text-ink-muted">Uploaded KYC Document Preview</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openDocInNewTab(previewDocModal.url, previewDocModal.name)}
+                  className="p-2 bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  title="Open in new tab"
+                >
+                  <ExternalLink size={13} /> Full Screen
+                </button>
+                <button
+                  onClick={() => setPreviewDocModal(null)}
+                  className="p-1.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-400 hover:text-gray-700 rounded-xl cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 flex-1 overflow-auto bg-gray-100 flex items-center justify-center min-h-[350px]">
+              {previewDocModal.isPdf ? (
+                <iframe
+                  src={`${previewDocModal.url}#view=FitH&toolbar=0`}
+                  title={previewDocModal.name}
+                  className="w-full h-[60vh] rounded-xl bg-white border border-gray-200 shadow-sm"
+                />
+              ) : (
+                <img
+                  src={previewDocModal.url}
+                  alt={previewDocModal.name}
+                  className="max-h-[60vh] max-w-full object-contain rounded-xl shadow-sm"
+                />
+              )}
+            </div>
+
+            <div className="px-6 py-3.5 bg-white border-t border-gray-100 flex items-center justify-between">
+              <span className="text-xs text-gray-500 font-medium truncate max-w-xs">{previewDocModal.name}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewDocModal(null)}
+                className="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-ink font-bold text-xs rounded-xl cursor-pointer"
+              >
+                Close Preview
+              </button>
+            </div>
           </div>
         </div>
       )}

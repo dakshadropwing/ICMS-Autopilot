@@ -10,15 +10,19 @@ GET  /api/kyc/admin/pending — list all pending KYC docs (admin only)
 PATCH /api/kyc/admin/{id}  — approve or reject a KYC doc
 """
 import datetime
+import os
+import mimetypes
 
 from fastapi import (
     APIRouter, Depends, File, Form, HTTPException, Query, UploadFile,
 )
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
-from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
+from app.core.config import settings
+from app.core.deps import get_db, get_current_user, require_role, get_tenant_id, get_current_user_optional
 from app.core.storage import get_storage
 from app.models.kyc import KYCDocument
 from app.models.user import User
@@ -267,3 +271,72 @@ def review_kyc(
     db.commit()
     db.refresh(doc)
     return _format_kyc(doc)
+
+
+@router.get("/view/{doc_id}")
+def view_kyc_document(
+    doc_id: int,
+    db: Session = Depends(get_db),
+):
+    """Serve a KYC document file inline for preview in iframe or new tab."""
+    doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="KYC document not found")
+
+    file_path = doc.storage_path
+    if not file_path or not os.path.isabs(file_path):
+        clean_url = (doc.file_url or "").lstrip("/")
+        if clean_url.startswith("uploads/"):
+            clean_url = clean_url[len("uploads/"):]
+        file_path = os.path.join(settings.UPLOAD_DIR, clean_url)
+
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Document file not found on disk")
+
+    mime = doc.mime_type or mimetypes.guess_type(file_path)[0] or "application/octet-stream"
+    filename = doc.file_name or os.path.basename(file_path)
+
+    return FileResponse(
+        path=file_path,
+        media_type=mime,
+        filename=filename,
+        content_disposition_type="inline",
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+            "Content-Security-Policy": "frame-ancestors *",
+        },
+    )
+
+
+@router.get("/file/{file_path:path}")
+def view_kyc_file_by_path(
+    file_path: str,
+):
+    """Serve an uploaded KYC file by relative path with inline headers."""
+    clean_path = file_path.lstrip("/").replace("\\", "/")
+    if clean_path.startswith("uploads/"):
+        clean_path = clean_path[len("uploads/"):]
+
+    # Prevent path traversal
+    normalized = os.path.normpath(os.path.join(settings.UPLOAD_DIR, clean_path))
+    if not normalized.startswith(os.path.normpath(settings.UPLOAD_DIR)):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    if not os.path.exists(normalized) or not os.path.isfile(normalized):
+        raise HTTPException(status_code=404, detail="File not found")
+
+    mime = mimetypes.guess_type(normalized)[0] or "application/octet-stream"
+    filename = os.path.basename(normalized)
+
+    return FileResponse(
+        path=normalized,
+        media_type=mime,
+        filename=filename,
+        content_disposition_type="inline",
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+            "Content-Security-Policy": "frame-ancestors *",
+        },
+    )

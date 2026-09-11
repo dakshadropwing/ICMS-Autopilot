@@ -961,8 +961,13 @@ def get_customer_360(tenant_id: int, customer_id: int, db: Session) -> Customer3
         kyc_documents=[
             {
                 "id": k.id,
-                "document_type": k.document_type,
+                "doc_type": k.doc_type,
+                "document_type": k.doc_type,
+                "file_url": k.file_url,
+                "file_name": k.file_name,
+                "mime_type": k.mime_type,
                 "status": k.status,
+                "rejection_reason": k.rejection_reason,
                 "created_at": k.created_at.isoformat() if k.created_at else None,
             }
             for k in kyc_docs

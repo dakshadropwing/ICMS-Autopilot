@@ -175,6 +175,7 @@ app.include_router(internal_router_module.router)
 if settings.SERVE_UPLOADS:
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+    app.mount("/api/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="api_uploads")
 
 
 @app.get("/", tags=["health"])

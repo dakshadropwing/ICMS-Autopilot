@@ -276,57 +276,81 @@ export default function KYCPage() {
               {selectedDoc.file_url ? (() => {
                 const docUrl = resolveDocUrl(selectedDoc.file_url);
                 const isPdf = Boolean(
-                  selectedDoc.file_url.toLowerCase().endsWith('.pdf') ||
+                  selectedDoc.file_url.toLowerCase().includes('.pdf') ||
                   selectedDoc.file_name?.toLowerCase().endsWith('.pdf') ||
                   selectedDoc.mime_type === 'application/pdf' ||
                   selectedDoc.file_url.startsWith('data:application/pdf')
                 );
                 const isImage = Boolean(
-                  selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp|svg)$/i) ||
+                  selectedDoc.file_url.match(/\.(jpeg|jpg|png|gif|webp|svg)/i) ||
                   selectedDoc.file_name?.match(/\.(jpeg|jpg|png|gif|webp|svg)$/i) ||
                   selectedDoc.file_url.startsWith('data:image') ||
                   selectedDoc.mime_type?.startsWith('image/')
                 );
 
                 return (
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">Document Preview</div>
-                    <div className="bg-gray-50 rounded-2xl border border-gray-200 p-3 flex flex-col items-center justify-center min-h-[200px]">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Document Preview</div>
+                      <span className="text-[11px] font-semibold text-gray-500 truncate max-w-[200px]">
+                        {selectedDoc.file_name || (isPdf ? 'PDF Document' : 'KYC Document')}
+                      </span>
+                    </div>
+
+                    <div className="bg-gray-50 rounded-2xl border border-gray-200 p-2 flex flex-col items-center justify-center min-h-[260px] overflow-hidden">
                       {isPdf ? (
-                        <iframe
-                          src={docUrl}
-                          title={selectedDoc.file_name || 'PDF Preview'}
-                          className="w-full h-80 rounded-xl border border-gray-200 bg-white"
-                        />
+                        <div className="w-full h-96 flex flex-col rounded-xl overflow-hidden bg-white border border-gray-200">
+                          <iframe
+                            src={`${docUrl}#view=FitH&toolbar=0`}
+                            title={selectedDoc.file_name || 'PDF Preview'}
+                            className="w-full flex-1 border-0"
+                          />
+                        </div>
                       ) : isImage ? (
-                        <img
-                          src={docUrl}
-                          alt={selectedDoc.file_name || 'KYC Document'}
-                          className="max-h-80 w-auto object-contain rounded-xl shadow-xs"
-                          onError={(e) => {
-                            // If direct image render fails, switch to fallback preview
-                            (e.target as HTMLElement).style.display = 'none';
-                          }}
-                        />
+                        <div className="w-full max-h-96 flex items-center justify-center p-2">
+                          <img
+                            src={docUrl}
+                            alt={selectedDoc.file_name || 'KYC Document'}
+                            className="max-h-88 max-w-full object-contain rounded-xl shadow-xs"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = 'none';
+                            }}
+                          />
+                        </div>
                       ) : (
                         <div className="text-center p-6">
                           <FileText size={40} className="mx-auto text-[var(--brand-dark,#1A4A22)] mb-2" />
                           <p className="text-sm font-bold text-gray-800">{selectedDoc.file_name || 'Attached Document'}</p>
-                          <p className="text-xs text-gray-500 mt-0.5">Click below to view the full file</p>
+                          <p className="text-xs text-gray-500 mt-0.5">Click below to open and review the file</p>
                         </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
-                      className="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/60 transition-colors cursor-pointer"
-                    >
-                      <ExternalLink size={13} /> Open Full Document in New Tab
-                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openDocInNewTab(selectedDoc.file_url, selectedDoc.file_name || 'KYC_Document')}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 transition-colors cursor-pointer"
+                      >
+                        <ExternalLink size={13} /> Open in New Tab
+                      </button>
+                      <a
+                        href={docUrl}
+                        download={selectedDoc.file_name || `kyc_${selectedDoc.doc_type}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold px-3 py-2.5 rounded-xl transition-colors"
+                        title="Download Document"
+                      >
+                        Download
+                      </a>
+                    </div>
                   </div>
                 );
               })() : (
-                <div className="text-xs text-gray-400 italic">No document file provided</div>
+                <div className="text-xs text-gray-400 italic py-4 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                  No document file uploaded
+                </div>
               )}
 
               {/* Rejection reason for already-rejected docs */}
