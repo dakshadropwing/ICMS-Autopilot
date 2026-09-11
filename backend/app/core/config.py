@@ -1,7 +1,8 @@
+import os
+import json
+from typing import List, Optional, Union, Any
 from pydantic_settings import BaseSettings
 from pydantic import model_validator
-from typing import List, Optional, Union, Any
-import json
 
 
 # Values that ship in version control and must never reach production.
@@ -57,6 +58,11 @@ class Settings(BaseSettings):
     # strict domain resolver still returns None; only customer signup/login fall
     # back to this so the customer app is not locked out of tenant-scoped routes.
     DEFAULT_TENANT_ID: int = 1
+    # B2: when True (strict multi-tenant deployments), customer self-registration
+    # is rejected unless the request resolves a tenant (X-Tenant-Slug / mapped
+    # domain) — never silently placed in the default tenant. Off by default so
+    # single-tenant / default-tenant deployments keep working.
+    REQUIRE_TENANT_FOR_SIGNUP: bool = False
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
     # Key for encrypting MFA TOTP secrets at rest (app/core/crypto.py). If unset,
@@ -152,9 +158,10 @@ class Settings(BaseSettings):
     EMAIL_USER: str = ""
     EMAIL_PASS: str = ""
     EMAIL_FROM: str = "UniEx <noreply@uniex.in>"
+    ADMIN_NOTIFICATION_EMAIL: str = "uniex@gmail.com"
 
     # --- Uploads ---
-    UPLOAD_DIR: str = "./uploads"
+    UPLOAD_DIR: str = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads"))
     MAX_UPLOAD_MB: float = 10.0
     # Serve uploaded files from the app. Turn off when a CDN/S3 fronts them.
     SERVE_UPLOADS: bool = True

@@ -7,7 +7,8 @@ import {
   Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, 
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe, 
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
-  FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw
+  FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
+  Bookmark, Save, Building, Home, Briefcase
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -78,7 +79,7 @@ const LABEL = "block text-xs font-semibold text-ink-soft uppercase tracking-wide
 
 function OrderSummary({ 
   country, courier, itemType, weight, chargeableWeight, total, days, promoDiscount, onApplyPromo, promoError, validatingPromo,
-  selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge
+  selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge, initialCode
 }: {
   country: string; 
   courier: string; 
@@ -96,8 +97,15 @@ function OrderSummary({
   walletBalance: number;
   isRemote: boolean;
   remoteSurcharge: number;
+  initialCode?: string;
 }) {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialCode || '');
+
+  useEffect(() => {
+    if (initialCode && !code) {
+      setCode(initialCode);
+    }
+  }, [initialCode]);
 
   const grossAfterPromo = promoDiscount?.valid ? promoDiscount.final_amount : total;
   const walletDeduction = useWallet ? Math.min(walletBalance, grossAfterPromo) : 0;
@@ -317,6 +325,7 @@ function BookContent() {
   const urlTotal = parseFloat(params.get('total') || '') || 0;
   const urlDays = params.get('days') || '';
   const urlItemType = params.get('itemType') || 'Document & Parcels';
+  const urlPromo = (params.get('promo') || params.get('coupon') || '').trim();
 
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
@@ -376,6 +385,21 @@ function BookContent() {
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [useWallet, setUseWallet] = useState<boolean>(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  
+  // Saved Address Quick-Fill & Save State
+  const [saveSenderAddress, setSaveSenderAddress] = useState(false);
+  const [senderAddressLabel, setSenderAddressLabel] = useState('Home');
+  const [customSenderLabel, setCustomSenderLabel] = useState('');
+  const [savingSenderAddress, setSavingSenderAddress] = useState(false);
+  const [senderSavedSuccess, setSenderSavedSuccess] = useState('');
+  const [activeSenderFillId, setActiveSenderFillId] = useState<number | null>(null);
+
+  const [saveReceiverAddress, setSaveReceiverAddress] = useState(false);
+  const [receiverAddressLabel, setReceiverAddressLabel] = useState('Receiver');
+  const [customReceiverLabel, setCustomReceiverLabel] = useState('');
+  const [savingReceiverAddress, setSavingReceiverAddress] = useState(false);
+  const [receiverSavedSuccess, setReceiverSavedSuccess] = useState('');
+  const [activeReceiverFillId, setActiveReceiverFillId] = useState<number | null>(null);
 
   // KYC Verification State
   const [kycStatus, setKycStatus] = useState<{ all_approved: boolean; documents: KYCDoc[] } | null>(null);
@@ -409,8 +433,10 @@ function BookContent() {
   const [isRemote, setIsRemote] = useState(false);
   const [remoteSurcharge, setRemoteSurcharge] = useState(0);
   const [postalStatusMsg, setPostalStatusMsg] = useState('');
+  const [isHydrated, setIsHydrated] = useState(false);
   const latestReqIdRef = useRef<number>(0);
-  const initialHydrationDone = useRef(false);
+
+  const isKycVerified = Boolean(kycStatus?.all_approved || kycStatus?.documents?.some(d => d.status === 'approved'));
 
   // ─── LocalStorage Persistence ───────────────────────────────────────────────
   // Hydrate from localStorage on initial mount
@@ -420,38 +446,52 @@ function BookContent() {
       if (draftJson) {
         const d = JSON.parse(draftJson);
         if (d && typeof d === 'object') {
-          if (d.step) setStep(d.step);
-          if (d.destinationCountry && !urlCountry) setDestinationCountry(d.destinationCountry);
+          if (d.step && [1, 2, 3, 4].includes(d.step)) {
+            setStep(d.step);
+          }
+          if (d.destinationCountry) setDestinationCountry(d.destinationCountry);
           if (d.destinationPostal) setDestinationPostal(d.destinationPostal);
           if (d.category) setCategory(d.category);
           if (d.itemDescription) setItemDescription(d.itemDescription);
-          if (d.declaredValue !== undefined) setDeclaredValue(d.declaredValue);
-          if (d.actualWeight && !params.get('weight')) setActualWeight(d.actualWeight);
-          if (d.lengthCm !== undefined) setLengthCm(d.lengthCm);
-          if (d.widthCm !== undefined) setWidthCm(d.widthCm);
-          if (d.heightCm !== undefined) setHeightCm(d.heightCm);
-          if (d.selectedCourier && !urlCourier) setSelectedCourier(d.selectedCourier);
-          if (d.selectedService && !urlService) setSelectedService(d.selectedService);
-          if (d.totalPrice && !urlTotal) setTotalPrice(d.totalPrice);
-          if (d.days && !urlDays) setDays(d.days);
-          if (d.sender) setSender(prev => ({ ...prev, ...d.sender }));
-          if (d.receiver) setReceiver(prev => ({ ...prev, ...d.receiver }));
+          if (d.declaredValue !== undefined && d.declaredValue !== '') setDeclaredValue(d.declaredValue);
+          if (d.actualWeight) setActualWeight(d.actualWeight);
+          if (d.lengthCm !== undefined && d.lengthCm !== '') setLengthCm(d.lengthCm);
+          if (d.widthCm !== undefined && d.widthCm !== '') setWidthCm(d.widthCm);
+          if (d.heightCm !== undefined && d.heightCm !== '') setHeightCm(d.heightCm);
+          if (d.selectedCourier) setSelectedCourier(d.selectedCourier);
+          if (d.selectedService) setSelectedService(d.selectedService);
+          if (d.totalPrice) setTotalPrice(d.totalPrice);
+          if (d.days) setDays(d.days);
+          if (d.sender && typeof d.sender === 'object') {
+            setSender(prev => ({ ...prev, ...d.sender }));
+            if (d.sender.pincode && d.sender.pincode.length === 6 && d.sender.city) {
+              setPincodeResolvedMsg(`✓ Verified: ${d.sender.city}, ${d.sender.state}`);
+            }
+          }
+          if (d.receiver && typeof d.receiver === 'object') {
+            setReceiver(prev => ({ ...prev, ...d.receiver }));
+          }
           if (d.paymentMethod) setPaymentMethod(d.paymentMethod);
           if (d.upiId) setUpiId(d.upiId);
           if (d.useWallet !== undefined) setUseWallet(d.useWallet);
-          setDraftRestored(true);
+          if (d.step > 1 || d.itemDescription || d.sender?.full_name || d.receiver?.full_name) {
+            setDraftRestored(true);
+          }
         }
       }
-    } catch {
-      // ignore parse errors
+    } catch (err) {
+      console.warn("Draft restore error:", err);
     } finally {
-      initialHydrationDone.current = true;
+      // Allow state to commit before saving to avoid overwriting with initial blanks
+      setTimeout(() => {
+        setIsHydrated(true);
+      }, 50);
     }
   }, []);
 
-  // Save to localStorage whenever form state changes
+  // Save to localStorage whenever form state changes (only AFTER hydration is done)
   useEffect(() => {
-    if (!initialHydrationDone.current) return;
+    if (!isHydrated) return;
     try {
       const draftData = {
         step,
@@ -480,6 +520,7 @@ function BookContent() {
       // storage quota or private mode
     }
   }, [
+    isHydrated,
     step, destinationCountry, destinationPostal, category, itemDescription, declaredValue,
     actualWeight, lengthCm, widthCm, heightCm, selectedCourier, selectedService,
     totalPrice, days, sender, receiver, paymentMethod, upiId, useWallet
@@ -614,8 +655,27 @@ function BookContent() {
       addressesApi.list().then(res => setSavedAddresses(res)).catch(() => {});
       walletApi.getBalance().then(res => setWalletBalance(res.balance)).catch(() => {});
       fetchKyc();
+
+      // Poll whenever window regains focus (e.g. after approval in another admin tab)
+      const handleFocus = () => {
+        fetchKyc();
+      };
+      window.addEventListener('focus', handleFocus);
+
+      // Real-time polling every 3.5s while on Step 4 and KYC is not yet approved
+      let interval: NodeJS.Timeout | null = null;
+      if (step === 4 && !isKycVerified) {
+        interval = setInterval(() => {
+          fetchKyc();
+        }, 3500);
+      }
+
+      return () => {
+        window.removeEventListener('focus', handleFocus);
+        if (interval) clearInterval(interval);
+      };
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, step, isKycVerified]);
 
   const setS = (k: string, v: any) => {
     setSender(f => ({ ...f, [k]: v }));
@@ -690,6 +750,135 @@ function BookContent() {
     }
   };
 
+  // ─── Quick Fill & Save Address Handlers ────────────────────────────────────
+  const handleQuickFillSender = (addr: SavedAddress) => {
+    setActiveSenderFillId(addr.id);
+    const pincodeClean = (addr.pincode || '').replace(/\D/g, '').slice(0, 6);
+    setSender(s => ({
+      ...s,
+      full_name: addr.full_name || s.full_name,
+      phone: addr.phone || s.phone,
+      address1: addr.address_line1 || s.address1,
+      city: addr.city || s.city,
+      state: addr.state || s.state,
+      pincode: pincodeClean || s.pincode,
+    }));
+    if (pincodeClean.length === 6) {
+      handleSenderPincodeChange(pincodeClean);
+    }
+    // Clear field errors for auto-filled items
+    setFieldErrors(fe => {
+      const copy = { ...fe };
+      delete copy.sender_full_name;
+      delete copy.sender_phone;
+      delete copy.sender_address1;
+      delete copy.sender_city;
+      delete copy.sender_state;
+      delete copy.sender_pincode;
+      return copy;
+    });
+  };
+
+  const handleQuickFillReceiver = (addr: SavedAddress) => {
+    setActiveReceiverFillId(addr.id);
+    setReceiver(r => ({
+      ...r,
+      full_name: addr.full_name || r.full_name,
+      phone: addr.phone || r.phone,
+      address: addr.address_line1 || r.address,
+      city: addr.city || r.city,
+      state: addr.state || r.state,
+      postal_code: addr.pincode || r.postal_code,
+    }));
+    if (addr.country && addr.country.toLowerCase() !== 'india' && BOOKING_COUNTRIES.includes(addr.country)) {
+      setDestinationCountry(addr.country);
+    }
+    setFieldErrors(fe => {
+      const copy = { ...fe };
+      delete copy.receiver_full_name;
+      delete copy.receiver_phone;
+      delete copy.receiver_address;
+      delete copy.receiver_city;
+      delete copy.receiver_state;
+      delete copy.receiver_postal_code;
+      return copy;
+    });
+  };
+
+  const handleSaveSenderAddressNow = async () => {
+    if (!isLoggedIn) {
+      setError('Please log in to save addresses to your address book.');
+      return;
+    }
+    if (!sender.full_name?.trim() || !sender.address1?.trim() || !sender.city?.trim() || !sender.pincode?.trim()) {
+      setFieldErrors(fe => ({
+        ...fe,
+        sender_address1: !sender.address1 ? 'Please fill in pickup address before saving' : fe.sender_address1
+      }));
+      return;
+    }
+    setSavingSenderAddress(true);
+    setSenderSavedSuccess('');
+    try {
+      const labelToUse = senderAddressLabel === 'Custom' ? (customSenderLabel.trim() || 'Sender') : senderAddressLabel;
+      const created = await addressesApi.create({
+        label: labelToUse,
+        full_name: sender.full_name,
+        phone: sender.phone,
+        address_line1: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
+        city: sender.city,
+        state: sender.state,
+        pincode: sender.pincode,
+        country: 'India',
+        is_default: false,
+      });
+      setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
+      setSenderSavedSuccess(`Address saved as "${labelToUse}"!`);
+      setTimeout(() => setSenderSavedSuccess(''), 4500);
+    } catch (err: any) {
+      console.warn("Could not save sender address:", err);
+    } finally {
+      setSavingSenderAddress(false);
+    }
+  };
+
+  const handleSaveReceiverAddressNow = async () => {
+    if (!isLoggedIn) {
+      setError('Please log in to save addresses to your address book.');
+      return;
+    }
+    if (!receiver.full_name?.trim() || !receiver.address?.trim() || !receiver.city?.trim()) {
+      setFieldErrors(fe => ({
+        ...fe,
+        receiver_address: !receiver.address ? 'Please fill in destination address before saving' : fe.receiver_address
+      }));
+      return;
+    }
+    setSavingReceiverAddress(true);
+    setReceiverSavedSuccess('');
+    try {
+      const labelToUse = receiverAddressLabel === 'Custom' ? (customReceiverLabel.trim() || 'Receiver') : receiverAddressLabel;
+      const created = await addressesApi.create({
+        label: labelToUse,
+        full_name: receiver.full_name,
+        phone: receiver.phone,
+        address_line1: receiver.address,
+        city: receiver.city,
+        state: receiver.state,
+        pincode: receiver.postal_code,
+        country: destinationCountry || 'International',
+        is_default: false,
+      });
+      setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
+      setReceiverSavedSuccess(`Recipient saved as "${labelToUse}"!`);
+      setTimeout(() => setReceiverSavedSuccess(''), 4500);
+    } catch (err: any) {
+      console.warn("Could not save receiver address:", err);
+    } finally {
+      setSavingReceiverAddress(false);
+    }
+  };
+
   // ─── Promo Code ────────────────────────────────────────────────────────────
   const handleApplyPromo = async (promoCode: string) => {
     if (!promoCode.trim()) return;
@@ -712,6 +901,13 @@ function BookContent() {
       setValidatingPromo(false);
     }
   };
+
+  // Auto-apply promo from URL if provided (e.g. STUDENT30)
+  useEffect(() => {
+    if (urlPromo && totalPrice > 0 && !promoDiscount && !validatingPromo) {
+      handleApplyPromo(urlPromo);
+    }
+  }, [urlPromo, totalPrice]);
 
   // ─── Inline KYC Document Upload ────────────────────────────────────────────
   const handleInlineKycUpload = async (e: React.FormEvent) => {
@@ -839,6 +1035,24 @@ function BookContent() {
       return;
     }
 
+    // Auto-save pickup address if checked and not yet saved in this session
+    if (saveSenderAddress && isLoggedIn && !senderSavedSuccess) {
+      const labelToUse = senderAddressLabel === 'Custom' ? (customSenderLabel.trim() || 'Sender') : senderAddressLabel;
+      addressesApi.create({
+        label: labelToUse,
+        full_name: sender.full_name,
+        phone: sender.phone,
+        address_line1: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
+        city: sender.city,
+        state: sender.state,
+        pincode: sender.pincode,
+        country: 'India',
+        is_default: false,
+      }).then(created => {
+        setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
+      }).catch(() => {});
+    }
+
     setError('');
     setFieldErrors({});
     setStep(3);
@@ -890,6 +1104,24 @@ function BookContent() {
       setFieldErrors(errors);
       setError('Please provide valid international recipient details.');
       return;
+    }
+
+    // Auto-save receiver address if checked and not yet saved in this session
+    if (saveReceiverAddress && isLoggedIn && !receiverSavedSuccess) {
+      const labelToUse = receiverAddressLabel === 'Custom' ? (customReceiverLabel.trim() || 'Receiver') : receiverAddressLabel;
+      addressesApi.create({
+        label: labelToUse,
+        full_name: receiver.full_name,
+        phone: receiver.phone,
+        address_line1: receiver.address,
+        city: receiver.city,
+        state: receiver.state,
+        pincode: receiver.postal_code,
+        country: destinationCountry || 'International',
+        is_default: false,
+      }).then(created => {
+        setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
+      }).catch(() => {});
     }
 
     setError('');
@@ -956,28 +1188,37 @@ function BookContent() {
       });
 
       // Debit wallet credits if applicable
+      let walletPaid = false;
       if (useWallet && walletBalance > 0) {
         const debitAmt = Math.min(walletBalance, finalAmount);
-        await walletApi.payWithWallet(data.id, debitAmt).catch(err => {
+        try {
+          const wRes = await walletApi.payWithWallet(data.id, debitAmt);
+          if (wRes && (wRes.payment_status === 'paid' || debitAmt >= finalAmount)) {
+            walletPaid = true;
+          }
+        } catch (err) {
           console.warn("Wallet pay failed:", err);
-        });
+        }
       }
 
-      // Clear local storage draft upon successful booking
+      // Clear local storage draft upon successful booking initiation
       try {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
       } catch {}
 
-      // Forward to secure payment gateway / receipt confirmation
-      router.push(`/pay/${data.id}`);
+      // If fully covered by Cash on Pickup or Wallet, proceed directly to confirmation
+      if (paymentMethod === 'CASH' || walletPaid) {
+        router.push(`/confirmation?booking=${data.booking_number}`);
+      } else {
+        // Forward to secure payment gateway for online / UPI payment
+        router.push(`/pay/${data.id}`);
+      }
     } catch (e: any) {
       setError(e.message || 'Booking creation failed. Please check form fields or compliance status.');
     } finally {
       setSubmitting(false);
     }
   };
-
-  const isKycVerified = Boolean(kycStatus?.all_approved || kycStatus?.documents?.some(d => d.status === 'approved'));
 
   return (
     <div className="min-h-screen bg-[#F7F9F7] pb-16">
@@ -1336,36 +1577,48 @@ function BookContent() {
 
                       {/* Saved Addresses quick-selector */}
                       {savedAddresses.length > 0 && (
-                        <div className="bg-brand-light/50 border border-brand/20 rounded-2xl p-4">
-                          <label className="block text-[11px] font-bold text-brand uppercase tracking-wider mb-2">
-                            Quick-Fill from Saved Addresses
-                          </label>
+                        <div className="bg-brand-light/60 border border-brand/20 rounded-2xl p-4 transition-all">
+                          <div className="flex items-center justify-between mb-2.5">
+                            <label className="block text-[11px] font-bold text-brand uppercase tracking-wider flex items-center gap-1.5">
+                              <Bookmark size={13} /> Quick-Fill from Saved Addresses
+                            </label>
+                            {activeSenderFillId && (
+                              <span className="text-[10px] font-bold text-brand bg-white px-2.5 py-0.5 rounded-full border border-brand/20 shadow-xs">
+                                Autofill Active
+                              </span>
+                            )}
+                          </div>
                           <div className="flex flex-wrap gap-2">
-                            {savedAddresses.map(addr => (
-                              <button
-                                key={addr.id}
-                                type="button"
-                                onClick={() => {
-                                  const pincodeClean = (addr.pincode || '').replace(/\D/g, '').slice(0, 6);
-                                  setSender(s => ({
-                                    ...s,
-                                    full_name: addr.full_name,
-                                    phone: addr.phone || s.phone,
-                                    address1: addr.address_line1,
-                                    city: addr.city || s.city,
-                                    state: addr.state || s.state,
-                                    pincode: pincodeClean || s.pincode,
-                                  }));
-                                  if (pincodeClean.length === 6) {
-                                    handleSenderPincodeChange(pincodeClean);
-                                  }
-                                }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-ink hover:bg-brand hover:text-white border border-gray-200 transition-all shadow-sm cursor-pointer"
-                              >
-                                <MapPin size={13} className="text-brand" />
-                                {addr.label || addr.city} ({addr.full_name})
-                              </button>
-                            ))}
+                            {savedAddresses.map(addr => {
+                              const isSelected = activeSenderFillId === addr.id;
+                              const labelLower = (addr.label || '').toLowerCase();
+                              return (
+                                <button
+                                  key={addr.id}
+                                  type="button"
+                                  onClick={() => handleQuickFillSender(addr)}
+                                  className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold border transition-all shadow-xs cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-brand text-white border-brand shadow-sm scale-[1.02]'
+                                      : 'bg-white text-ink hover:bg-white/90 hover:border-brand/40 border-gray-200'
+                                  }`}
+                                >
+                                  {labelLower.includes('home') ? (
+                                    <Home size={13} className={isSelected ? 'text-white' : 'text-brand'} />
+                                  ) : labelLower.includes('office') ? (
+                                    <Briefcase size={13} className={isSelected ? 'text-white' : 'text-brand'} />
+                                  ) : labelLower.includes('warehouse') || labelLower.includes('hub') ? (
+                                    <Building size={13} className={isSelected ? 'text-white' : 'text-brand'} />
+                                  ) : (
+                                    <MapPin size={13} className={isSelected ? 'text-white' : 'text-brand'} />
+                                  )}
+                                  <span>{addr.label || 'Saved Address'}</span>
+                                  <span className={`text-[11px] font-normal ${isSelected ? 'text-white/80' : 'text-ink-soft'}`}>
+                                    ({addr.full_name.split(' ')[0]}, {addr.city || addr.pincode})
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -1545,6 +1798,80 @@ function BookContent() {
                         </div>
                       </div>
 
+                      {/* Save Pickup Address to Saved Addresses */}
+                      <div className="bg-[#F6FAF6] border border-brand/20 rounded-2xl p-4 transition-all">
+                        <div className="flex items-center justify-between gap-3">
+                          <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={saveSenderAddress}
+                              onChange={e => setSaveSenderAddress(e.target.checked)}
+                              className="w-4 h-4 text-brand rounded accent-brand cursor-pointer"
+                            />
+                            <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                              <Bookmark size={14} className="text-brand" /> Save this pickup address to my Saved Addresses
+                            </span>
+                          </label>
+                          {saveSenderAddress && (
+                            <button
+                              type="button"
+                              onClick={handleSaveSenderAddressNow}
+                              disabled={savingSenderAddress || !!senderSavedSuccess}
+                              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-brand text-white hover:bg-brand-dark transition-all flex items-center gap-1.5 shadow-xs disabled:opacity-70 cursor-pointer"
+                            >
+                              {savingSenderAddress ? (
+                                <Loader2 size={12} className="animate-spin" />
+                              ) : senderSavedSuccess ? (
+                                <Check size={12} strokeWidth={3} />
+                              ) : (
+                                <Save size={12} />
+                              )}
+                              {senderSavedSuccess ? 'Saved!' : 'Save Now'}
+                            </button>
+                          )}
+                        </div>
+
+                        {senderSavedSuccess && (
+                          <p className="text-xs text-brand font-bold mt-2.5 flex items-center gap-1.5 bg-brand-light/70 px-3 py-2 rounded-xl border border-brand/30">
+                            <CheckCircle2 size={14} /> {senderSavedSuccess} It is now saved in your Dashboard and ready for 1-click autofill.
+                          </p>
+                        )}
+
+                        {saveSenderAddress && !senderSavedSuccess && (
+                          <div className="mt-3 pt-3 border-t border-brand/15 space-y-2.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[11px] font-bold text-ink-soft uppercase tracking-wider">Save As Tag:</span>
+                              {['Home', 'Office', 'Warehouse', 'Sender', 'Custom'].map(tag => (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => setSenderAddressLabel(tag)}
+                                  className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                    senderAddressLabel === tag
+                                      ? 'bg-brand text-white border-brand shadow-xs'
+                                      : 'bg-white text-ink border-gray-200 hover:border-brand/40'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              ))}
+                            </div>
+                            {senderAddressLabel === 'Custom' && (
+                              <input
+                                type="text"
+                                placeholder="Custom label (e.g. Bangalore Hub)"
+                                value={customSenderLabel}
+                                onChange={e => setCustomSenderLabel(e.target.value)}
+                                className="w-full max-w-xs border-2 border-brand/20 bg-white rounded-xl px-3 py-1.5 text-xs font-bold text-ink focus:outline-none focus:border-brand"
+                              />
+                            )}
+                            <p className="text-[11px] text-ink-soft">
+                              This address will automatically be stored in your dashboard address book.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
                       {/* Pickup Schedule */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t-2 border-dashed border-gray-100">
                         <div>
@@ -1600,6 +1927,54 @@ function BookContent() {
                 <form key="step3" onSubmit={handleStep3Next}>
                   <SectionCard title="3. Receiver & Delivery Destination" subtitle="Provide international consignee details for overseas customs clearance and doorstep delivery." icon={MapPin}>
                     <div className="space-y-6">
+
+                      {/* Saved Addresses quick-selector for Receiver */}
+                      {savedAddresses.length > 0 && (
+                        <div className="bg-brand-light/60 border border-brand/20 rounded-2xl p-4 transition-all">
+                          <div className="flex items-center justify-between mb-2.5">
+                            <label className="block text-[11px] font-bold text-brand uppercase tracking-wider flex items-center gap-1.5">
+                              <Bookmark size={13} /> Quick-Fill from Saved Addresses
+                            </label>
+                            {activeReceiverFillId && (
+                              <span className="text-[10px] font-bold text-brand bg-white px-2.5 py-0.5 rounded-full border border-brand/20 shadow-xs">
+                                Autofill Active
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {savedAddresses.map(addr => {
+                              const isSelected = activeReceiverFillId === addr.id;
+                              const labelLower = (addr.label || '').toLowerCase();
+                              return (
+                                <button
+                                  key={addr.id}
+                                  type="button"
+                                  onClick={() => handleQuickFillReceiver(addr)}
+                                  className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold border transition-all shadow-xs cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-brand text-white border-brand shadow-sm scale-[1.02]'
+                                      : 'bg-white text-ink hover:bg-white/90 hover:border-brand/40 border-gray-200'
+                                  }`}
+                                >
+                                  {labelLower.includes('home') ? (
+                                    <Home size={13} className={isSelected ? 'text-white' : 'text-brand'} />
+                                  ) : labelLower.includes('office') ? (
+                                    <Briefcase size={13} className={isSelected ? 'text-white' : 'text-brand'} />
+                                  ) : labelLower.includes('warehouse') || labelLower.includes('hub') ? (
+                                    <Building size={13} className={isSelected ? 'text-white' : 'text-brand'} />
+                                  ) : (
+                                    <Globe size={13} className={isSelected ? 'text-white' : 'text-brand'} />
+                                  )}
+                                  <span>{addr.label || 'Saved Recipient'}</span>
+                                  <span className={`text-[11px] font-normal ${isSelected ? 'text-white/80' : 'text-ink-soft'}`}>
+                                    ({addr.full_name.split(' ')[0]}, {addr.country || addr.city})
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-4 text-xs font-bold">
                         <div className="flex items-center gap-2">
@@ -1744,6 +2119,80 @@ function BookContent() {
                         </div>
                       </div>
 
+                      {/* Save Recipient Address to Saved Addresses */}
+                      <div className="bg-[#F6FAF6] border border-brand/20 rounded-2xl p-4 transition-all">
+                        <div className="flex items-center justify-between gap-3">
+                          <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={saveReceiverAddress}
+                              onChange={e => setSaveReceiverAddress(e.target.checked)}
+                              className="w-4 h-4 text-brand rounded accent-brand cursor-pointer"
+                            />
+                            <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                              <Bookmark size={14} className="text-brand" /> Save this recipient to my Saved Addresses
+                            </span>
+                          </label>
+                          {saveReceiverAddress && (
+                            <button
+                              type="button"
+                              onClick={handleSaveReceiverAddressNow}
+                              disabled={savingReceiverAddress || !!receiverSavedSuccess}
+                              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-brand text-white hover:bg-brand-dark transition-all flex items-center gap-1.5 shadow-xs disabled:opacity-70 cursor-pointer"
+                            >
+                              {savingReceiverAddress ? (
+                                <Loader2 size={12} className="animate-spin" />
+                              ) : receiverSavedSuccess ? (
+                                <Check size={12} strokeWidth={3} />
+                              ) : (
+                                <Save size={12} />
+                              )}
+                              {receiverSavedSuccess ? 'Saved!' : 'Save Now'}
+                            </button>
+                          )}
+                        </div>
+
+                        {receiverSavedSuccess && (
+                          <p className="text-xs text-brand font-bold mt-2.5 flex items-center gap-1.5 bg-brand-light/70 px-3 py-2 rounded-xl border border-brand/30">
+                            <CheckCircle2 size={14} /> {receiverSavedSuccess} It is now saved in your Dashboard and ready for 1-click autofill.
+                          </p>
+                        )}
+
+                        {saveReceiverAddress && !receiverSavedSuccess && (
+                          <div className="mt-3 pt-3 border-t border-brand/15 space-y-2.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[11px] font-bold text-ink-soft uppercase tracking-wider">Save As Tag:</span>
+                              {['Receiver', 'Client', 'Branch', 'Home', 'Office', 'Custom'].map(tag => (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => setReceiverAddressLabel(tag)}
+                                  className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                    receiverAddressLabel === tag
+                                      ? 'bg-brand text-white border-brand shadow-xs'
+                                      : 'bg-white text-ink border-gray-200 hover:border-brand/40'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              ))}
+                            </div>
+                            {receiverAddressLabel === 'Custom' && (
+                              <input
+                                type="text"
+                                placeholder="Custom label (e.g. London Office)"
+                                value={customReceiverLabel}
+                                onChange={e => setCustomReceiverLabel(e.target.value)}
+                                className="w-full max-w-xs border-2 border-brand/20 bg-white rounded-xl px-3 py-1.5 text-xs font-bold text-ink focus:outline-none focus:border-brand"
+                              />
+                            )}
+                            <p className="text-[11px] text-ink-soft">
+                              This recipient will automatically be stored in your dashboard address book.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
                       {/* KYC & Commercial Invoice Notice */}
                       <div className="bg-[#F9FBF9] border border-gray-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-gray-700">
                         <FileText size={18} className="text-brand shrink-0 mt-0.5" />
@@ -1860,6 +2309,24 @@ function BookContent() {
                           </button>
                         </div>
 
+                        {/* If any doc rejected: Show clear reason banner */}
+                        {kycStatus?.documents?.some(d => d.status === 'rejected') && (
+                          <div className="mb-4 bg-red-50 border border-red-200 rounded-2xl p-4 text-xs text-red-800 space-y-2">
+                            <div className="flex items-center gap-1.5 font-bold text-red-900">
+                              <AlertTriangle size={15} className="text-red-600" />
+                              <span>Action Required: Submitted KYC was rejected</span>
+                            </div>
+                            {kycStatus.documents.filter(d => d.status === 'rejected').map(d => (
+                              <div key={d.id} className="bg-white/80 border border-red-200/80 rounded-xl p-2.5">
+                                <span className="font-bold uppercase text-red-900">{d.doc_type.replace(/_/g, ' ')}: </span>
+                                <span className="font-medium text-red-800">
+                                  <strong>Reason:</strong> {d.rejection_reason || 'Verification rejected. Please re-upload a clear copy.'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                         {/* If NOT Verified: Show Quick Inline Document Uploader */}
                         {!isKycVerified && (
                           <div className="mt-4 pt-4 border-t border-[var(--brand-tint-border)]/80">
@@ -1878,9 +2345,23 @@ function BookContent() {
                                     onChange={e => setKycDocType(e.target.value)}
                                     className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 text-xs font-bold bg-[#F9FBF9] focus:border-brand focus:outline-none"
                                   >
-                                    {KYC_DOC_TYPES.map(d => (
-                                      <option key={d.id} value={d.id}>{d.label}</option>
-                                    ))}
+                                    {(KYC_DOC_TYPES.filter(d => {
+                                      const existing = kycStatus?.documents?.find(doc => doc.doc_type === d.id);
+                                      return !existing || existing.status === 'rejected';
+                                    }).length > 0
+                                      ? KYC_DOC_TYPES.filter(d => {
+                                          const existing = kycStatus?.documents?.find(doc => doc.doc_type === d.id);
+                                          return !existing || existing.status === 'rejected';
+                                        })
+                                      : KYC_DOC_TYPES
+                                    ).map(d => {
+                                      const isReupload = kycStatus?.documents?.find(doc => doc.doc_type === d.id)?.status === 'rejected';
+                                      return (
+                                        <option key={d.id} value={d.id}>
+                                          {d.label} {isReupload ? '(Re-upload Rejected Doc)' : ''}
+                                        </option>
+                                      );
+                                    })}
                                   </select>
                                 </div>
 
@@ -1934,22 +2415,41 @@ function BookContent() {
 
                       {/* Customer Wallet Deduction Toggle */}
                       {walletBalance > 0 && (
-                        <div className="bg-gradient-to-r from-emerald-50 to-[var(--brand-dark)] border-2 border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center">
-                              <Wallet size={20} />
+                        <div className={`p-4 sm:p-5 rounded-2xl border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                          useWallet 
+                            ? 'bg-emerald-50/80 border-brand shadow-sm' 
+                            : 'bg-white border-emerald-200/90 hover:border-emerald-300'
+                        }`}>
+                          <div className="flex items-center gap-3.5">
+                            <div className="w-11 h-11 rounded-2xl bg-brand text-white flex items-center justify-center shadow-sm shrink-0">
+                              <Wallet size={22} strokeWidth={2.2} />
                             </div>
                             <div>
-                              <p className="text-xs font-black text-ink">UniEx Customer Wallet</p>
-                              <p className="text-[11px] text-gray-600 font-semibold">Available Balance: ₹{walletBalance.toLocaleString('en-IN')}</p>
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm font-black text-ink">UniEx Customer Wallet</p>
+                                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-md">
+                                  ₹{walletBalance.toLocaleString('en-IN')} Available
+                                </span>
+                              </div>
+                              <p className="text-xs text-gray-600 font-semibold mt-0.5">
+                                {useWallet 
+                                  ? `Wallet credits applied (₹${Math.min(walletBalance, totalPrice).toLocaleString('en-IN')} deducted from total)`
+                                  : `Use your pre-funded wallet credits to instantly pay for this shipment`
+                                }
+                              </p>
                             </div>
                           </div>
-                          <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-brand">
+
+                          <label className={`flex items-center gap-2.5 cursor-pointer select-none px-4 py-2.5 rounded-xl text-xs font-black transition-all shrink-0 ${
+                            useWallet 
+                              ? 'bg-brand text-white shadow-md' 
+                              : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-200'
+                          }`}>
                             <input
                               type="checkbox"
                               checked={useWallet}
                               onChange={e => setUseWallet(e.target.checked)}
-                              className="w-5 h-5 rounded text-brand focus:ring-brand border-gray-300"
+                              className="w-4 h-4 rounded text-brand accent-brand focus:ring-brand cursor-pointer"
                             />
                             <span>Use Wallet Credits</span>
                           </label>
@@ -2069,6 +2569,7 @@ function BookContent() {
               walletBalance={walletBalance}
               isRemote={isRemote}
               remoteSurcharge={remoteSurcharge}
+              initialCode={urlPromo}
             />
           </div>
 

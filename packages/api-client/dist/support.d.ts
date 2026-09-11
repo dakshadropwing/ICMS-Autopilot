@@ -12,6 +12,7 @@ export declare const supportApi: {
     }) => Promise<SupportTicket>;
     listTickets: () => Promise<SupportTicket[]>;
     getTicket: (id: number) => Promise<SupportTicket>;
+    trackTicketByNumber: (ticketNumber: string) => Promise<SupportTicket>;
     reply: (id: number, message: string) => Promise<{
         id: number;
         message: string;

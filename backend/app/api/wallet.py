@@ -9,11 +9,19 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user, get_tenant_id
+from app.core.tenant import require_tenant_feature
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import wallet_service, audit_service, payment_service
 
-router = APIRouter(prefix="/wallet", tags=["wallet"])
+# B4: the whole wallet module is a tenant-optional feature. If a tenant disables
+# the "wallet" feature, every wallet route is 403 server-side (default-allow when
+# no feature row exists, so single-feature tenants are unaffected).
+router = APIRouter(
+    prefix="/wallet",
+    tags=["wallet"],
+    dependencies=[Depends(require_tenant_feature("wallet"))],
+)
 
 
 class WalletTransactionOut(BaseModel):
@@ -198,6 +206,30 @@ def pay_with_wallet(
     if shipment.wallet_amount_used >= (shipment.total_price or 0.0):
         shipment.payment_status = "paid"
         shipment.payment_mode = "wallet"
+        if shipment.status in ("payment_pending", "pending"):
+            shipment.status = "booked"
+            from app.models.shipment import TrackingEvent
+            event = TrackingEvent(
+                shipment_id=shipment.id,
+                status="booked",
+                title="Booking Confirmed (Paid via UniEx Wallet)",
+                source="Customer App",
+                location="India",
+                description="Shipment booked and paid with UniEx Wallet. Awaiting pickup scheduled.",
+                timestamp=datetime.datetime.utcnow(),
+            )
+            db.add(event)
+            try:
+                from app.services.notification_service import notification_service
+                notification_service.send_booking_confirmation(
+                    phone=shipment.sender_phone,
+                    booking_number=shipment.booking_number,
+                    courier_name=shipment.courier_name or "TBD",
+                    total_price=shipment.total_price or 0.0,
+                    receiver_country=shipment.receiver_country,
+                )
+            except Exception:
+                pass
 
     db.commit()
     db.refresh(shipment)

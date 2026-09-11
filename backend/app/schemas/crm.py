@@ -466,3 +466,4 @@ class Customer360Response(BaseModel):
     kyc_documents: List[Dict[str, Any]]
     support_tickets: List[Dict[str, Any]]
     timeline: List[Dict[str, Any]]
+    addresses: List[Dict[str, Any]] = []

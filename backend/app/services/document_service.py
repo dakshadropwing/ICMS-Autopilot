@@ -240,17 +240,19 @@ def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(party_table)
 
     # 3. Operational & Financial Table
-    base_f = float(shipment.base_price or 0.0)
-    fuel_f = float(shipment.fuel_surcharge or 0.0)
-    courier_charges = base_f + fuel_f
-
+    total_val = float(shipment.total_price or 0.0)
+    gst_val = float(shipment.gst or 0.0)
     remote_f = float(getattr(shipment, "remote_area_surcharge", 0.0) or 0.0)
     med_f = float(getattr(shipment, "medicine_surcharge", 0.0) or 0.0)
     elec_f = float(getattr(shipment, "electronics_surcharge", 0.0) or 0.0)
     disc_f = float(getattr(shipment, "discount_amount", 0.0) or 0.0)
     other_charge = max(0.0, (remote_f + med_f + elec_f) - disc_f)
-    gst_val = float(shipment.gst or 0.0)
-    total_val = float(shipment.total_price or (courier_charges + other_charge + gst_val))
+
+    if total_val > 0:
+        courier_charges = max(0.0, total_val - gst_val - other_charge)
+    else:
+        courier_charges = float(shipment.base_price or 0.0) + float(shipment.fuel_surcharge or 0.0)
+        total_val = courier_charges + other_charge + gst_val
 
     fin_data = [
         [Paragraph("<b>COURIER<br/>CHARGES</b>", s_small), Paragraph(f"Rs. {courier_charges:,.2f}", s_val_b)],
@@ -271,8 +273,8 @@ def generate_awb_pdf(shipment: Shipment, branding=None) -> bytes:
         ("RIGHTPADDING", (0, 0), (-1, -1), 3),
     ]))
 
-    pickup_date_str = shipment.pickup_date or datetime.datetime.utcnow().strftime("%Y-%m-%d")
-    pickup_time_str = shipment.pickup_slot or "11:00 AM"
+    pickup_date_str = str(shipment.pickup_date or datetime.datetime.utcnow().strftime("%Y-%m-%d"))
+    pickup_time_str = str(shipment.pickup_slot or "11:00 AM").replace("\ufffd", "-").replace("–", "-").replace("—", "-")
 
     act_wt = float(shipment.actual_weight or 1.0)
     chg_wt = float(shipment.chargeable_weight or shipment.actual_weight or 1.0)
@@ -588,20 +590,37 @@ def generate_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(_header_para("Pricing Breakdown", 11, BRAND_DARK, bold=True))
     story.append(Spacer(1, 3 * mm))
 
-    base = float(getattr(shipment, "base_price", 0.0) or 0.0)
-    fuel = float(getattr(shipment, "fuel_surcharge", 0.0) or 0.0)
+    total = float(getattr(shipment, "total_price", 0.0) or 0.0)
+    gst = float(getattr(shipment, "gst", 0.0) or 0.0)
     remote = float(getattr(shipment, "remote_area_surcharge", 0.0) or 0.0)
     med = float(getattr(shipment, "medicine_surcharge", 0.0) or 0.0)
     elec = float(getattr(shipment, "electronics_surcharge", 0.0) or 0.0)
     disc = float(getattr(shipment, "discount_amount", 0.0) or 0.0)
     wallet = float(getattr(shipment, "wallet_amount_used", 0.0) or 0.0)
-    gst = float(getattr(shipment, "gst", 0.0) or 0.0)
-    total = float(getattr(shipment, "total_price", 0.0) or (base + fuel + remote + med + elec + gst - disc - wallet))
+    fuel = float(getattr(shipment, "fuel_surcharge", 0.0) or 0.0)
+
+    if total > 0:
+        # Reconcile taxable gross
+        taxable_gross = max(0.0, total - gst + disc + wallet)
+        surcharges = remote + med + elec
+        if taxable_gross >= surcharges:
+            rem = taxable_gross - surcharges
+            if fuel > 0 and rem > fuel:
+                base = rem - fuel
+            else:
+                base = rem
+                fuel = 0.0
+        else:
+            base = taxable_gross
+    else:
+        base = float(getattr(shipment, "base_price", 0.0) or 0.0)
+        total = base + fuel + remote + med + elec + gst - disc - wallet
 
     pricing_data = [
         ["Base Freight", f"Rs. {base:,.2f}"],
-        ["Fuel Surcharge", f"Rs. {fuel:,.2f}"],
     ]
+    if fuel > 0:
+        pricing_data.append(["Fuel Surcharge", f"Rs. {fuel:,.2f}"])
     if remote > 0:
         pricing_data.append(["Remote Area Surcharge", f"Rs. {remote:,.2f}"])
     if med > 0:

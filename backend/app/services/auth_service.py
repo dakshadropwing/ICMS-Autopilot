@@ -26,6 +26,7 @@ from app.core.security import (
 )
 from app.models.user import User
 from app.services import refresh_service
+from app.services.user_lookup import find_user_by_email
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
 
 logger = logging.getLogger("icms.auth")
@@ -128,13 +129,6 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
     # address stored with different casing could never be logged into again.
     email = req.email.lower().strip()
 
-    existing = db.query(User).filter(User.email == email).first()
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered",
-        )
-
     # Normalise the phone the same way phone-OTP login does, so a registered
     # number is reliably found at sign-in, and enforce phone uniqueness so the
     # same mobile number can never back two accounts.
@@ -150,9 +144,26 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
                     detail="This mobile number is already registered. Please sign in instead.",
                 )
 
+    # B2: strict multi-tenant deployments reject a signup with no resolved
+    # tenant instead of silently placing the customer in the default tenant.
+    if not request_tenant_id and settings.REQUIRE_TENANT_FOR_SIGNUP:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Select your courier organisation before creating an account.",
+        )
     # No tenant context (mobile app / direct API) → fall back to the default
     # tenant so the customer is not locked out of tenant-scoped routes.
     resolved_tenant_id = request_tenant_id or ensure_default_tenant(db)
+
+    # B6: email uniqueness is per-tenant, so the duplicate check must be scoped
+    # to the resolved tenant — the same address may already exist under another
+    # courier without blocking this signup.
+    existing = find_user_by_email(db, email, resolved_tenant_id)
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already registered",
+        )
 
     hashed = get_password_hash(req.password)
     user = User(
@@ -179,6 +190,8 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
         email=user.email,
         full_name=user.full_name,
         role=user.role,
+        tenant_id=user.tenant_id,
+        tenant_slug=(user.tenant.slug if user.tenant else None),
     )
 
 
@@ -209,8 +222,13 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             ),
         )
 
-    # 2. Fetch user (always, so timing is consistent)
-    user = db.query(User).filter(User.email == email).first()
+    # 2. Fetch user (always, so timing is consistent).
+    # B6: scope to the resolved tenant when the request carried one (branded web
+    # portal / tenant-connected app) so a duplicate email in another tenant is
+    # never returned. Header-less clients (request_tenant_id None) fall back to a
+    # global lookup — the pre-B6 behaviour — and the tenant-mismatch guard below
+    # still applies.
+    user = find_user_by_email(db, email, request_tenant_id)
 
     # 3. Verify credentials
     credentials_valid = (
@@ -306,4 +324,6 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
         email=user.email,
         full_name=user.full_name,
         role=user.role,
+        tenant_id=user.tenant_id,
+        tenant_slug=(user.tenant.slug if user.tenant else None),
     )

@@ -15,8 +15,22 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # Prevent MIME-type sniffing
         response.headers["X-Content-Type-Options"] = "nosniff"
 
-        # Block the page from being rendered inside an iframe (clickjacking)
-        response.headers["X-Frame-Options"] = "DENY"
+        # Allow uploaded documents/files and KYC preview to be viewed inside iframes in admin/customer modals
+        is_preview_path = (
+            request.url.path.startswith("/uploads/")
+            or request.url.path.startswith("/api/uploads/")
+            or request.url.path.startswith("/api/kyc/")
+            or (request.url.path.startswith("/api/shipments/") and "/documents" in request.url.path)
+        )
+        if is_preview_path:
+            # Drop X-Frame-Options to allow cross-origin iframe embedding in admin/customer portal
+            if "X-Frame-Options" in response.headers:
+                del response.headers["X-Frame-Options"]
+            response.headers["Content-Security-Policy"] = "frame-ancestors *"
+            response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+            response.headers["Access-Control-Allow-Origin"] = "*"
+        else:
+            response.headers["X-Frame-Options"] = "DENY"
 
         # Legacy XSS filter — modern browsers ignore it but it's harmless
         response.headers["X-XSS-Protection"] = "1; mode=block"
@@ -29,8 +43,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             'geolocation=(), microphone=(), camera=(), payment=*'
         )
 
-        # API responses should never be cached by default
-        if request.url.path.startswith("/api/"):
+        # API responses should never be cached by default (unless static/uploads)
+        if request.url.path.startswith("/api/") and not is_preview_path:
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
             response.headers["Pragma"] = "no-cache"
 

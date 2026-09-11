@@ -9,6 +9,7 @@ export const supportApi = {
     }),
     listTickets: () => request('/api/support/tickets'),
     getTicket: (id) => request(`/api/support/tickets/${id}`),
+    trackTicketByNumber: (ticketNumber) => request(`/api/support/track/${encodeURIComponent(ticketNumber.trim().toUpperCase())}`),
     reply: (id, message) => request(`/api/support/tickets/${id}/reply`, {
         method: 'POST',
         body: JSON.stringify({ message }),

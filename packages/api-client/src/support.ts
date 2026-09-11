@@ -23,6 +23,9 @@ export const supportApi = {
   getTicket: (id: number) =>
     request<SupportTicket>(`/api/support/tickets/${id}`),
 
+  trackTicketByNumber: (ticketNumber: string) =>
+    request<SupportTicket>(`/api/support/track/${encodeURIComponent(ticketNumber.trim().toUpperCase())}`),
+
   reply: (id: number, message: string) =>
     request<{
       id: number;

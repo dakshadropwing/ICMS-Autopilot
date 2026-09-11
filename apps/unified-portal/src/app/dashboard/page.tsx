@@ -17,8 +17,9 @@ import {
   Truck, PackageSearch, RefreshCw, Send, MessageSquare,
   X, Clock, Sparkles, ShieldCheck, MapPin, Plus,
   Trash2, Upload, FileText, CheckCircle, AlertTriangle,
-  Building, Home, Briefcase, FileUp, Loader2,
-  Download, Receipt, FileSpreadsheet, Filter, ExternalLink,
+  Building, Home, Briefcase, FileUp, Loader2, Globe,
+  Download, Receipt, FileSpreadsheet, Filter, ExternalLink, Headphones, User,
+  CreditCard,
 } from 'lucide-react';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
@@ -26,7 +27,7 @@ import { fadeUp, staggerItem, fastStagger, VIEW_ONCE } from '@/lib/motion';
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
 const ACTIVE_STATUSES = [
-  'pending', 'booked', 'confirmed', 'pickup_assigned', 'assigned', 'driver_assigned',
+  'payment_pending', 'pending', 'booked', 'confirmed', 'pickup_assigned', 'assigned', 'driver_assigned',
   'picked_up', 'received_hub', 'weight_verified', 'manifested', 'dispatched', 'in_transit',
   'customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared',
   'out_for_delivery', 'ndr',
@@ -34,85 +35,88 @@ const ACTIVE_STATUSES = [
 
 const JOURNEY_STEPS = [
   { label: 'Booking Confirmed', statuses: ['pending', 'booked', 'confirmed'] },
-  { label: 'Pickup Scheduled',  statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
-  { label: 'Picked Up',         statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
-  { label: 'In Transit',        statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
-  { label: 'Customs Delay',     statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
-  { label: 'Out for Delivery',  statuses: ['out_for_delivery'] },
-  { label: 'Delivered',         statuses: ['delivered'] },
+  { label: 'Pickup Scheduled', statuses: ['pickup_assigned', 'assigned', 'driver_assigned'] },
+  { label: 'Picked Up', statuses: ['picked_up', 'received_hub', 'weight_verified', 'manifested'] },
+  { label: 'In Transit', statuses: ['in_transit', 'dispatched', 'arrived_destination'] },
+  { label: 'Customs Delay', statuses: ['customs_delay', 'customs_issue', 'customs_hold', 'on_hold', 'customs_cleared'] },
+  { label: 'Out for Delivery', statuses: ['out_for_delivery'] },
+  { label: 'Delivered', statuses: ['delivered'] },
 ];
 
 const STATUS_HUMAN: Record<string, string> = {
-  pending:             'Booking Confirmed (Pending)',
-  booked:              'Booking Confirmed',
-  confirmed:           'Booking Confirmed',
-  pickup_assigned:     'Pickup Scheduled',
-  assigned:            'Pickup Scheduled',
-  driver_assigned:     'Pickup Scheduled',
-  picked_up:           'Picked Up',
-  received_hub:        'Picked Up (Hub Ingestion)',
-  weight_verified:     'Picked Up (Weight Verified)',
-  manifested:          'Picked Up (Manifested)',
-  dispatched:          'In Transit (Dispatched)',
-  in_transit:          'In Transit',
+  payment_pending: 'Payment Pending',
+  pending: 'Booking Confirmed (Pending)',
+  booked: 'Booking Confirmed',
+  confirmed: 'Booking Confirmed',
+  pickup_assigned: 'Pickup Scheduled',
+  assigned: 'Pickup Scheduled',
+  driver_assigned: 'Pickup Scheduled',
+  picked_up: 'Picked Up',
+  received_hub: 'Picked Up (Hub Ingestion)',
+  weight_verified: 'Picked Up (Weight Verified)',
+  manifested: 'Picked Up (Manifested)',
+  dispatched: 'In Transit (Dispatched)',
+  in_transit: 'In Transit',
   arrived_destination: 'In Transit (Arrived Dest Hub)',
-  customs_delay:       'Customs Delay',
-  customs_issue:       'Customs Delay',
-  customs_hold:        'Customs Delay',
-  on_hold:             'Customs Delay (On Hold)',
-  customs_cleared:     'Customs Cleared',
-  out_for_delivery:    'Out for Delivery',
-  delivered:           'Delivered ✓',
-  cancelled:           'Shipment Cancelled',
-  ndr:                 'Non-Delivery Report (NDR)',
+  customs_delay: 'Customs Delay',
+  customs_issue: 'Customs Delay',
+  customs_hold: 'Customs Delay',
+  on_hold: 'Customs Delay (On Hold)',
+  customs_cleared: 'Customs Cleared',
+  out_for_delivery: 'Out for Delivery',
+  delivered: 'Delivered ✓',
+  cancelled: 'Shipment Cancelled',
+  ndr: 'Non-Delivery Report (NDR)',
 };
 
 const STATUS_SHORT: Record<string, string> = {
-  pending:          'Pending',
-  booked:           'Booked',
-  confirmed:        'Scheduled',
-  assigned:         'Pickup Assigned',
-  pickup_assigned:  'Pickup Assigned',
-  picked_up:        'Picked Up',
-  received_hub:     'Hub Inward',
-  weight_verified:  'Weight Verified',
-  awb_generated:    'AWB Ready',
+  payment_pending: 'Payment Due',
+  pending: 'Pending',
+  booked: 'Booked',
+  confirmed: 'Scheduled',
+  assigned: 'Pickup Assigned',
+  pickup_assigned: 'Pickup Assigned',
+  picked_up: 'Picked Up',
+  received_hub: 'Hub Inward',
+  weight_verified: 'Weight Verified',
+  awb_generated: 'AWB Ready',
   vendor_allocated: 'Linehaul Allocated',
-  dispatched:       'Dispatched',
-  in_transit:       'In Transit',
-  customs_cleared:  'Customs Cleared',
+  dispatched: 'Dispatched',
+  in_transit: 'In Transit',
+  customs_cleared: 'Customs Cleared',
   out_for_delivery: 'Out for Delivery',
-  delivered:        'Delivered',
-  cancelled:        'Cancelled',
-  on_hold:          'On Hold',
-  ndr:              'NDR Issue',
-  returned:         'Returned',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  on_hold: 'On Hold',
+  ndr: 'NDR Issue',
+  returned: 'Returned',
   return_to_origin: 'RTO',
 };
 
 const STATUS_PILL: Record<string, string> = {
-  pending:             'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  booked:              'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  confirmed:           'bg-emerald-50 text-emerald-700 border border-emerald-200',
-  pickup_assigned:     'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  assigned:            'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  driver_assigned:     'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  picked_up:           'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  received_hub:        'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  weight_verified:     'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  manifested:          'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  dispatched:          'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  in_transit:          'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  payment_pending: 'bg-amber-50 text-amber-900 border border-amber-300 font-bold',
+  pending: 'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  booked: 'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  confirmed: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  pickup_assigned: 'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  assigned: 'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  driver_assigned: 'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  picked_up: 'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  received_hub: 'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  weight_verified: 'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  manifested: 'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  dispatched: 'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  in_transit: 'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   arrived_destination: 'bg-[var(--brand-light)]  text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  customs_delay:       'bg-rose-50    text-rose-700 border border-rose-200',
-  customs_issue:       'bg-rose-50    text-rose-700 border border-rose-200',
-  customs_hold:        'bg-rose-50    text-rose-700 border border-rose-200',
-  on_hold:             'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  customs_cleared:     'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  out_for_delivery:    'bg-[var(--brand-light)]     text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
-  delivered:           'bg-brand-light  text-brand border border-[#C6E6C9]',
-  cancelled:           'bg-red-50     text-red-700 border border-red-200',
-  ndr:                 'bg-rose-50    text-rose-700 border border-rose-200',
+  customs_delay: 'bg-rose-50    text-rose-700 border border-rose-200',
+  customs_issue: 'bg-rose-50    text-rose-700 border border-rose-200',
+  customs_hold: 'bg-rose-50    text-rose-700 border border-rose-200',
+  on_hold: 'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  customs_cleared: 'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  out_for_delivery: 'bg-[var(--brand-light)]     text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
+  delivered: 'bg-brand-light  text-brand border border-[#C6E6C9]',
+  cancelled: 'bg-red-50     text-red-700 border border-red-200',
+  ndr: 'bg-rose-50    text-rose-700 border border-rose-200',
 };
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -161,22 +165,25 @@ function exportShipmentsToCSV(shipments: ShipmentOut[], filename = 'uniex-my-shi
     'Booking Date',
   ];
 
-  const rows = shipments.map(s => [
-    `"${s.booking_number || ''}"`,
-    `"${s.awb_number || ''}"`,
-    `"${STATUS_HUMAN[s.status] || s.status || ''}"`,
-    `"${s.courier_name || ''}"`,
-    `"${s.sender_city || 'India'}"`,
-    `"${s.receiver_country || ''}"`,
-    `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
-    s.chargeable_weight || s.actual_weight || '',
-    s.total_price ?? '',
-    `"${s.currency || 'INR'}"`,
-    `"${s.created_at ? new Date(s.created_at).toLocaleDateString('en-IN') : ''}"`,
-  ]);
+  const rows = shipments.map(s => {
+    const dateStr = s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : '';
+    return [
+      `"${s.booking_number || ''}"`,
+      `"${s.awb_number || ''}"`,
+      `"${STATUS_HUMAN[s.status] || s.status || ''}"`,
+      `"${s.courier_name || ''}"`,
+      `"${s.sender_city || 'India'}"`,
+      `"${s.receiver_country || ''}"`,
+      `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
+      s.chargeable_weight || s.actual_weight || '',
+      s.total_price ?? '',
+      `"${s.currency || 'INR'}"`,
+      `"${dateStr}"`,
+    ];
+  });
 
-  const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
@@ -184,6 +191,7 @@ function exportShipmentsToCSV(shipments: ShipmentOut[], filename = 'uniex-my-shi
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 // ─── Shipment progress bar ─────────────────────────────────────────────────────
@@ -197,6 +205,15 @@ function ShipmentProgress({ status }: { status: string }) {
     );
   }
 
+  if (status === 'payment_pending') {
+    return (
+      <div className="flex items-center gap-2 text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-2xl text-xs font-bold shadow-xs">
+        <Clock size={15} className="text-amber-600 shrink-0 animate-pulse" />
+        <span>Payment Pending — Complete payment to confirm booking and schedule doorstep pickup.</span>
+      </div>
+    );
+  }
+
   const currentIdx = statusToStepIndex(status);
 
   return (
@@ -204,17 +221,16 @@ function ShipmentProgress({ status }: { status: string }) {
       {/* Progress rail */}
       <div className="flex items-center">
         {JOURNEY_STEPS.map((step, i) => {
-          const done    = i < currentIdx;
+          const done = i < currentIdx;
           const current = i === currentIdx;
           return (
             <div key={i} className="flex items-center flex-1 last:flex-none">
               {/* Dot */}
               <div
-                className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                  done    ? 'bg-brand' :
+                className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center transition-all ${done ? 'bg-brand' :
                   current ? 'bg-brand ring-[3px] ring-brand-light' :
-                            'bg-gray-100'
-                }`}
+                    'bg-gray-100'
+                  }`}
               >
                 {done ? (
                   <CheckCircle2 size={12} className="text-white" strokeWidth={3} />
@@ -234,15 +250,14 @@ function ShipmentProgress({ status }: { status: string }) {
       {/* Labels — desktop */}
       <div className="hidden sm:flex mt-2">
         {JOURNEY_STEPS.map((step, i) => {
-          const done    = i < currentIdx;
+          const done = i < currentIdx;
           const current = i === currentIdx;
           return (
             <div key={i} className="flex-1 last:flex-none text-center">
-              <span className={`text-[10px] leading-tight font-medium ${
-                current ? 'text-brand font-semibold' :
-                done    ? 'text-gray-400' :
-                          'text-gray-300'
-              }`}>
+              <span className={`text-[10px] leading-tight font-medium ${current ? 'text-brand font-semibold' :
+                done ? 'text-gray-400' :
+                  'text-gray-300'
+                }`}>
                 {step.label}
               </span>
             </div>
@@ -262,9 +277,10 @@ function ShipmentProgress({ status }: { status: string }) {
 
 function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
   const from = shipment.sender_city ?? 'India';
-  const to   = shipment.receiver_country;
+  const to = shipment.receiver_country;
   const human = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
-  const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600';
+  const pill = STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600';
+  const isPaymentPending = shipment.status === 'payment_pending' || (shipment.payment_mode === 'prepaid_online' && shipment.payment_status === 'pending');
 
   return (
     <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] overflow-hidden">
@@ -296,7 +312,7 @@ function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
       </div>
 
       {/* ETA badge */}
-      {shipment.estimated_days && (
+      {shipment.estimated_days && !isPaymentPending && (
         <div className="px-5 pb-3 flex items-center gap-1.5">
           <Clock size={12} className="text-brand" strokeWidth={2.5} />
           <span className="text-xs text-ink-soft font-medium">
@@ -306,18 +322,28 @@ function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
       )}
 
       {/* Footer */}
-      <div className="border-t border-gray-50 px-5 py-3.5 flex items-center justify-between gap-4">
+      <div className="border-t border-gray-50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-ink-muted font-medium truncate">
           {shipment.awb_number
             ? <>AWB: <span className="font-mono text-ink-soft">{shipment.awb_number}</span></>
-            : <span className="italic">Tracking number not yet assigned</span>}
+            : <span className="italic">{isPaymentPending ? 'Pending payment confirmation' : 'Tracking number not yet assigned'}</span>}
         </p>
-        <Link
-          href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
-          className="shrink-0 inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:text-brand-dark transition-colors"
-        >
-          Track shipment <ArrowRight size={13} strokeWidth={2.5} />
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          {isPaymentPending && (
+            <Link
+              href={`/pay/${shipment.id}`}
+              className="inline-flex items-center gap-1.5 text-xs font-black bg-amber-500 hover:bg-amber-600 text-white px-3.5 py-1.5 rounded-xl shadow-xs transition-all"
+            >
+              Pay Now {shipment.total_price ? `(₹${shipment.total_price.toLocaleString('en-IN')})` : ''}
+            </Link>
+          )}
+          <Link
+            href={`/track?q=${encodeURIComponent(shipment.booking_number)}`}
+            className="shrink-0 inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:text-brand-dark transition-colors"
+          >
+            Track shipment <ArrowRight size={13} strokeWidth={2.5} />
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -326,11 +352,12 @@ function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
 // ─── Recent shipment row ────────────────────────────────────────────────────────
 
 function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
-  const from  = shipment.sender_city ?? 'India';
-  const to    = shipment.receiver_country;
+  const from = shipment.sender_city ?? 'India';
+  const to = shipment.receiver_country;
   const statusLabel = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
-  const pill  = STATUS_PILL[shipment.status]  ?? 'bg-gray-50 text-gray-600 border-gray-200';
+  const pill = STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600 border-gray-200';
   const isCompleted = shipment.status === 'delivered' || shipment.status === 'cancelled';
+  const isPaymentPending = shipment.status === 'payment_pending' || (shipment.payment_mode === 'prepaid_online' && shipment.payment_status === 'pending');
   const price = fmtPrice(shipment.total_price, shipment.currency || 'INR');
 
   const sendAgainParams = new URLSearchParams({
@@ -388,6 +415,16 @@ function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
       </div>
 
       <div className="flex items-center gap-2 shrink-0 self-end sm:self-center pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-50 w-full sm:w-auto justify-end">
+        {isPaymentPending && (
+          <Link
+            href={`/pay/${shipment.id}`}
+            className="inline-flex items-center gap-1 text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 px-3 py-1.5 rounded-xl shadow-xs transition-all"
+            title="Complete pending payment"
+          >
+            <CreditCard size={12} /> Pay Now
+          </Link>
+        )}
+
         <Link
           href={`/receipt?booking=${encodeURIComponent(shipment.booking_number)}`}
           className="inline-flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-brand bg-gray-50 hover:bg-brand-light px-2.5 py-1.5 rounded-xl border border-gray-200 transition-all"
@@ -461,12 +498,14 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
 
           <div className="px-6 py-5 space-y-4">
             {[
-              { icon: '📦', title: 'Book a shipment', desc: 'Get an instant quote and arrange pickup in minutes.' },
-              { icon: '📍', title: 'Track in real time', desc: 'Follow your package from pickup to delivery.' },
-              { icon: '💬', title: 'We\'re here to help', desc: 'WhatsApp or call us — always a real person.' },
+              { icon: <Package size={18} className="text-brand" />, title: 'Book a shipment', desc: 'Get an instant quote and arrange pickup in minutes.' },
+              { icon: <MapPin size={18} className="text-brand" />, title: 'Track in real time', desc: 'Follow your package from pickup to delivery.' },
+              { icon: <MessageSquare size={18} className="text-brand" />, title: 'We\'re here to help', desc: 'WhatsApp or call us — always a real person.' },
             ].map((step, i) => (
               <div key={i} className="flex items-start gap-3">
-                <span className="text-xl shrink-0">{step.icon}</span>
+                <div className="w-8 h-8 rounded-xl bg-brand-light flex items-center justify-center shrink-0">
+                  {step.icon}
+                </div>
                 <div>
                   <p className="text-sm font-bold text-ink">{step.title}</p>
                   <p className="text-xs text-ink-muted mt-0.5 font-medium">{step.desc}</p>
@@ -595,6 +634,7 @@ function KYCSection() {
   const [fileName, setFileName] = useState<string>('');
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [previewDocModal, setPreviewDocModal] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
 
   const loadKYCData = useCallback(() => {
     setLoading(true);
@@ -660,6 +700,21 @@ function KYCSection() {
     { id: 'gst_iec', label: 'GST / IEC Certificate', desc: 'Import Export Code or Business Tax Certificate' },
   ];
 
+  const getLatestDocForType = (typeId: string) => {
+    return docs
+      .filter(d => d.doc_type === typeId || (typeId === 'gst_iec' && d.doc_type === 'gst_certificate'))
+      .sort((a, b) => {
+        const tA = new Date(a.created_at).getTime() || 0;
+        const tB = new Date(b.created_at).getTime() || 0;
+        return tB - tA || (b.id - a.id);
+      })[0];
+  };
+
+  const uploadableDocTypes = DOC_TYPES.filter(dt => {
+    const doc = getLatestDocForType(dt.id);
+    return !doc || doc.status === 'rejected';
+  });
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)]">
@@ -669,54 +724,130 @@ function KYCSection() {
               <ShieldCheck size={24} className="text-brand" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-ink">KYC Verification Hub</h2>
+              <h2 className="text-xl font-bold text-ink">KYC Verification Portal</h2>
               <p className="text-sm text-ink-soft mt-0.5">
                 Mandatory identity & address proof verification for international shipping compliance.
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setShowUploadModal(true)}
-            className="btn-primary shadow-sm shrink-0"
-          >
-            <Upload size={16} /> Upload Document
-          </button>
+          {uploadableDocTypes.length > 0 ? (
+            <button
+              onClick={() => {
+                setSelectedType(uploadableDocTypes[0].id);
+                setShowUploadModal(true);
+              }}
+              className="btn-primary shadow-sm shrink-0 cursor-pointer"
+            >
+              <Upload size={16} /> Upload Document
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs shrink-0">
+              <CheckCircle size={15} className="text-emerald-700" />
+              <span>All Documents Verified / Submitted</span>
+            </div>
+          )}
         </div>
 
         <div className="mt-5">
-          {statusInfo?.all_approved ? (
-            <div className="bg-brand-light border border-brand/20 rounded-2xl p-4 flex items-center gap-3 text-brand">
-              <CheckCircle size={20} className="shrink-0" />
-              <div>
-                <p className="font-bold text-sm">Account Verified ✅</p>
-                <p className="text-xs text-brand/80 font-medium">All submitted KYC documents have been verified and approved.</p>
+          {(() => {
+            const sortedDocs = [...docs].sort((a, b) => {
+              const tA = new Date(a.created_at).getTime() || 0;
+              const tB = new Date(b.created_at).getTime() || 0;
+              return tB - tA || (b.id - a.id);
+            });
+
+            const activeRejectedDocs = DOC_TYPES
+              .map(dt => {
+                const typeDocs = sortedDocs.filter(d => d.doc_type === dt.id || (dt.id === 'gst_iec' && d.doc_type === 'gst_certificate'));
+                return typeDocs[0];
+              })
+              .filter((d): d is KYCDoc => Boolean(d && d.status === 'rejected'));
+
+            if (statusInfo?.all_approved && activeRejectedDocs.length === 0) {
+              return (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center gap-3 text-emerald-800">
+                  <CheckCircle size={20} className="shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="font-bold text-sm">Account Verified ✅</p>
+                    <p className="text-xs text-emerald-700 font-medium">All submitted KYC documents have been verified and approved.</p>
+                  </div>
+                </div>
+              );
+            }
+
+            if (activeRejectedDocs.length > 0) {
+              return (
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-5 text-red-700">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle size={22} className="shrink-0 mt-0.5 text-red-600" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-sm text-red-900">Action Required ⚠️ Document Verification Rejected</p>
+                      <p className="text-xs text-red-700 font-medium mt-1">
+                        {activeRejectedDocs.length === 1
+                          ? 'One submitted document was rejected by our verification team. Please review the admin rejection reason below and re-upload:'
+                          : 'One or more submitted documents were rejected by our verification team. Please review the admin rejection reasons below and re-upload:'}
+                      </p>
+                      <div className="mt-3.5 space-y-2.5">
+                        {activeRejectedDocs.map(d => (
+                          <div key={d.id} className="bg-white border border-red-200 rounded-2xl p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-extrabold uppercase tracking-wider text-red-900 text-[11px] bg-red-100 px-2.5 py-0.5 rounded-md">
+                                  {d.doc_type.replace(/_/g, ' ')}
+                                </span>
+                                {d.file_name && (
+                                  <span className="text-ink-soft truncate max-w-xs text-[11px]">
+                                    ({d.file_name})
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-2 text-red-800 font-medium text-xs leading-relaxed">
+                                <strong className="font-bold text-red-900">Admin Rejection Reason: </strong>
+                                <span className="font-semibold text-red-700">
+                                  {d.rejection_reason?.trim() || 'Document does not meet compliance requirements. Please re-upload a clear copy.'}
+                                </span>
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setSelectedType(d.doc_type === 'gst_certificate' ? 'gst_iec' : d.doc_type);
+                                setShowUploadModal(true);
+                              }}
+                              className="shrink-0 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xs transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+                            >
+                              <Upload size={13} /> Re-upload Document
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            if (docs.length > 0) {
+              return (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3 text-amber-900">
+                  <Clock size={20} className="shrink-0 text-amber-700 animate-pulse" />
+                  <div>
+                    <p className="font-bold text-sm">Under Verification ⏳</p>
+                    <p className="text-xs text-amber-800 font-medium">Your submitted documents are currently being reviewed by our compliance team.</p>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
+                <FileText size={20} className="shrink-0" />
+                <div>
+                  <p className="font-bold text-sm">Verification Pending</p>
+                  <p className="text-xs text-brand font-medium">Upload at least one government ID proof (Aadhaar, Passport, PAN) to enable quick customs clearance.</p>
+                </div>
               </div>
-            </div>
-          ) : docs.some(d => d.status === 'rejected') ? (
-            <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center gap-3 text-red-700">
-              <AlertTriangle size={20} className="shrink-0" />
-              <div>
-                <p className="font-bold text-sm">Action Required ⚠️</p>
-                <p className="text-xs text-red-600 font-medium">One or more submitted documents were rejected. Please review rejection notes below and re-upload.</p>
-              </div>
-            </div>
-          ) : docs.length > 0 ? (
-            <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
-              <Clock size={20} className="shrink-0" />
-              <div>
-                <p className="font-bold text-sm">Under Verification ⏳</p>
-                <p className="text-xs text-[var(--brand-dark)] font-medium">Your submitted documents are currently being reviewed by our compliance team.</p>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-[var(--brand-light)] border border-[var(--brand-tint-border)] rounded-2xl p-4 flex items-center gap-3 text-[var(--brand-dark)]">
-              <FileText size={20} className="shrink-0" />
-              <div>
-                <p className="font-bold text-sm">Verification Pending</p>
-                <p className="text-xs text-[var(--brand-dark)] font-medium">Upload at least one government ID proof (Aadhaar, Passport, PAN) to enable quick customs clearance.</p>
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       </div>
 
@@ -726,97 +857,230 @@ function KYCSection() {
         </div>
       )}
 
+      {/* ── Document Type Grid ────────────────────────────────────────────── */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {DOC_TYPES.map(dt => {
-          const submitted = docs.find(d => d.doc_type === dt.id);
+          const submitted = getLatestDocForType(dt.id);
+          const isApproved = submitted?.status === 'approved';
+          const isPending = submitted?.status === 'pending';
+          const isRejected = submitted?.status === 'rejected';
+
           return (
-            <div key={dt.id} className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
+            <div
+              key={dt.id}
+              className={`bg-white rounded-3xl border p-5 shadow-[var(--shadow-card)] flex flex-col justify-between transition-all ${isApproved
+                ? 'border-emerald-200 bg-emerald-50/10'
+                : isRejected
+                  ? 'border-red-300 ring-2 ring-red-100 bg-red-50/10'
+                  : isPending
+                    ? 'border-amber-200 bg-amber-50/10'
+                    : 'border-gray-100'
+                }`}
+            >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center">
-                    <FileText size={18} className="text-brand" />
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${isApproved
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : isRejected
+                        ? 'bg-red-100 text-red-600'
+                        : isPending
+                          ? 'bg-amber-100 text-amber-700'
+                          : 'bg-gray-50 text-gray-400'
+                      }`}
+                  >
+                    {isApproved ? (
+                      <CheckCircle2 size={19} />
+                    ) : isRejected ? (
+                      <AlertTriangle size={18} />
+                    ) : isPending ? (
+                      <Clock size={18} />
+                    ) : (
+                      <FileText size={18} />
+                    )}
                   </div>
+
                   {submitted ? (
-                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                      submitted.status === 'approved' ? 'bg-brand-light text-brand' :
-                      submitted.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'
-                    }`}>
-                      {submitted.status.toUpperCase()}
+                    <span
+                      className={`text-xs font-bold px-2.5 py-1 rounded-full ${isApproved
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        : isRejected
+                          ? 'bg-red-100 text-red-700 border border-red-200'
+                          : 'bg-amber-100 text-amber-800 border border-amber-200'
+                        }`}
+                    >
+                      {isApproved ? 'VERIFIED ✓' : isPending ? 'UNDER REVIEW ⏳' : 'REJECTED ✕'}
                     </span>
                   ) : (
-                    <span className="text-xs font-medium text-gray-400">Not Uploaded</span>
+                    <span className="text-xs font-medium text-gray-400 bg-gray-50 border border-gray-200 px-2.5 py-0.5 rounded-full">
+                      Not Uploaded
+                    </span>
                   )}
                 </div>
+
                 <h3 className="font-bold text-ink text-base">{dt.label}</h3>
                 <p className="text-xs text-ink-muted mt-1 leading-relaxed">{dt.desc}</p>
-                {submitted?.rejection_reason && (
-                  <p className="mt-3 text-xs text-red-600 bg-red-50 p-2.5 rounded-xl border border-red-100">
-                    <strong>Reason:</strong> {submitted.rejection_reason}
-                  </p>
+
+                {/* Show Admin Rejection Reason on the card */}
+                {isRejected && (
+                  <div className="mt-3 text-xs text-red-800 bg-red-50 p-3.5 rounded-2xl border border-red-200 space-y-1.5">
+                    <div className="font-bold flex items-center gap-1.5 text-red-900">
+                      <AlertTriangle size={15} className="shrink-0 text-red-600" />
+                      <span>Admin Rejection Reason:</span>
+                    </div>
+                    <p className="font-semibold text-red-700 pl-5 break-words leading-relaxed">
+                      {submitted.rejection_reason?.trim() || 'Document does not meet compliance guidelines. Please re-upload a clear, valid copy.'}
+                    </p>
+                  </div>
                 )}
               </div>
-              <button
-                onClick={() => {
-                  setSelectedType(dt.id);
-                  setShowUploadModal(true);
-                }}
-                className="mt-4 w-full py-2.5 bg-[#F9FBF9] hover:bg-brand-light text-brand font-bold text-xs rounded-xl border border-gray-200 transition-colors"
-              >
-                {submitted ? 'Re-upload / Update' : 'Upload Document'}
-              </button>
+
+              {/* Action Area: STRICT ENFORCEMENT
+                  - Verified / Approved: Locked badge (NO upload or reupload)
+                  - Pending Review: Under review badge (NO upload or reupload)
+                  - Rejected: Re-upload Document button
+                  - Not Uploaded: Upload Document button
+              */}
+              <div className="mt-4">
+                {isApproved ? (
+                  <div className="w-full py-2.5 px-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs">
+                    <CheckCircle2 size={15} className="text-emerald-700" />
+                    <span>Document Verified & Locked</span>
+                  </div>
+                ) : isPending ? (
+                  <div className="w-full py-2.5 px-3 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs">
+                    <Clock size={14} className="text-amber-700 animate-pulse" />
+                    <span>Verification in Progress</span>
+                  </div>
+                ) : isRejected ? (
+                  <button
+                    onClick={() => {
+                      setSelectedType(dt.id);
+                      setShowUploadModal(true);
+                    }}
+                    className="w-full py-2.5 font-bold text-xs rounded-xl bg-red-600 hover:bg-red-700 text-white shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload size={14} /> Re-upload Document
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setSelectedType(dt.id);
+                      setShowUploadModal(true);
+                    }}
+                    className="w-full py-2.5 font-bold text-xs rounded-xl bg-[#F9FBF9] hover:bg-brand-light text-brand border border-gray-200 hover:border-brand/40 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload size={14} /> Upload Document
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}
       </div>
 
+      {/* ── Uploaded Documents History ────────────────────────────────────── */}
       {docs.length > 0 && (
         <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)]">
           <h3 className="font-bold text-ink text-base mb-4">Uploaded Documents History</h3>
           <div className="divide-y divide-gray-100">
-            {docs.map(d => (
-              <div key={d.id} className="py-3 flex items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <FileUp size={18} className="text-brand shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink capitalize">{d.doc_type.replace('_', ' ')}</p>
-                    <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2">
-                      <span className="min-w-0 break-all">{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
-                      {d.file_url && (
-                        <button
-                          type="button"
-                          onClick={() => openDocInNewTab(d.file_url, d.file_name || 'KYC_Doc')}
-                          className="shrink-0 text-brand font-bold hover:underline"
-                        >
-                          View File ↗
-                        </button>
-                      )}
-                    </p>
+            {[...docs]
+              .sort((a, b) => {
+                const tA = new Date(a.created_at).getTime() || 0;
+                const tB = new Date(b.created_at).getTime() || 0;
+                return tB - tA || (b.id - a.id);
+              })
+              .map(d => (
+                <div key={d.id} className="py-3.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <FileUp size={18} className={`shrink-0 ${d.status === 'rejected' ? 'text-red-500' : d.status === 'approved' ? 'text-emerald-600' : 'text-amber-500'}`} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-ink capitalize">{d.doc_type.replace(/_/g, ' ')}</p>
+                          {d.is_superseded && (
+                            <span className="text-[10px] font-semibold text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
+                              Superseded
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2.5 mt-0.5">
+                          <span className="min-w-0 break-all">{d.file_name || 'Document'} · {new Date(d.created_at).toLocaleDateString('en-IN')}</span>
+                          {d.file_url && (() => {
+                            const resolved = resolveDocUrl(d.file_url);
+                            const isPdf = Boolean(d.file_url.toLowerCase().includes('.pdf') || d.file_name?.toLowerCase().endsWith('.pdf') || d.mime_type === 'application/pdf');
+                            return (
+                              <span className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewDocModal({ url: resolved, name: d.file_name || `${d.doc_type}_document`, isPdf })}
+                                  className="shrink-0 text-brand font-bold hover:underline cursor-pointer"
+                                >
+                                  Preview File 👁
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openDocInNewTab(d.file_url, d.file_name || 'KYC_Doc')}
+                                  className="shrink-0 text-gray-500 hover:text-black font-semibold hover:underline cursor-pointer text-[11px]"
+                                >
+                                  Open ↗
+                                </button>
+                              </span>
+                            );
+                          })()}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`shrink-0 text-xs font-bold px-3 py-1 rounded-full capitalize ${d.status === 'approved' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
+                      d.status === 'rejected' ? 'bg-red-100 text-red-700 border border-red-200' :
+                        'bg-amber-100 text-amber-800 border border-amber-200'
+                      }`}>
+                      {d.status === 'approved' ? 'Verified ✓' : d.status === 'pending' ? 'Under Review ⏳' : 'Rejected'}
+                    </span>
                   </div>
+                  {d.status === 'rejected' && (
+                    <div className="ml-7 text-xs bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-red-700 flex items-start gap-2">
+                      <AlertTriangle size={14} className="shrink-0 mt-0.5 text-red-600" />
+                      <div className="min-w-0">
+                        <span className="font-bold text-red-900">Admin Rejection Reason: </span>
+                        <span className="font-semibold text-red-800">
+                          {d.rejection_reason?.trim() ? d.rejection_reason : 'Document does not meet verification guidelines. Please re-upload a clear copy.'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <span className={`shrink-0 text-xs font-bold px-3 py-1 rounded-full ${
-                  d.status === 'approved' ? 'bg-brand-light text-brand' :
-                  d.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'
-                }`}>
-                  {d.status}
-                </span>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       )}
 
+      {/* ── Upload Modal ─────────────────────────────────────────────────── */}
       {showUploadModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
           <div className="bg-white rounded-3xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl relative">
             <button
               onClick={() => setShowUploadModal(false)}
               aria-label="Close"
-              className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-gray-400 hover:text-gray-600"
+              className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-gray-400 hover:text-gray-600 cursor-pointer"
             >
               <X size={18} />
             </button>
-            <h3 className="text-lg font-bold text-ink mb-1">Upload KYC Document</h3>
-            <p className="text-xs text-ink-soft mb-5">Select document type and upload a clear photo/PDF copy.</p>
+            <h3 className="text-lg font-bold text-ink mb-1">
+              {getLatestDocForType(selectedType)?.status === 'rejected' ? 'Re-upload KYC Document' : 'Upload KYC Document'}
+            </h3>
+            <p className="text-xs text-ink-soft mb-4">
+              Select document type and upload a clear photo or PDF copy.
+            </p>
+
+            {getLatestDocForType(selectedType)?.status === 'rejected' && (
+              <div className="mb-4 text-xs bg-red-50 border border-red-200 rounded-xl p-3 text-red-800">
+                <span className="font-bold text-red-900 block mb-0.5">Previous Rejection Reason:</span>
+                <span className="font-medium text-red-700">
+                  {getLatestDocForType(selectedType)?.rejection_reason?.trim() || 'Document does not meet compliance requirements. Please upload a clear copy.'}
+                </span>
+              </div>
+            )}
 
             <form onSubmit={handleUploadSubmit} className="space-y-4">
               <div>
@@ -828,9 +1092,14 @@ function KYCSection() {
                   onChange={e => setSelectedType(e.target.value)}
                   className="w-full border-2 border-hairline rounded-2xl px-4 py-3 text-sm font-bold text-ink bg-[#F9FBF9] focus:outline-none focus:border-brand"
                 >
-                  {DOC_TYPES.map(dt => (
-                    <option key={dt.id} value={dt.id}>{dt.label}</option>
-                  ))}
+                  {(uploadableDocTypes.length > 0 ? uploadableDocTypes : DOC_TYPES).map(dt => {
+                    const isReupload = getLatestDocForType(dt.id)?.status === 'rejected';
+                    return (
+                      <option key={dt.id} value={dt.id}>
+                        {dt.label} {isReupload ? '(Re-upload Rejected Doc)' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -850,8 +1119,8 @@ function KYCSection() {
               <div className="pt-2 flex gap-3">
                 <button
                   type="submit"
-                  disabled={uploading || !fileData}
-                  className="flex-1 btn-primary disabled:opacity-50"
+                  disabled={uploading || (!selectedFile && !fileData)}
+                  className="flex-1 btn-primary disabled:opacity-50 cursor-pointer"
                 >
                   {uploading ? <Loader2 size={16} className="animate-spin" /> : 'Submit for Verification'}
                 </button>
@@ -864,6 +1133,63 @@ function KYCSection() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── KYC Document Preview Modal ────────────────────────────────────── */}
+      {previewDocModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-gray-100">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/80">
+              <div className="min-w-0">
+                <h4 className="font-bold text-sm text-ink truncate">{previewDocModal.name}</h4>
+                <p className="text-[11px] text-ink-muted">Uploaded KYC Document Preview</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openDocInNewTab(previewDocModal.url, previewDocModal.name)}
+                  className="p-2 bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  title="Open in new tab"
+                >
+                  <ExternalLink size={13} /> Full Screen
+                </button>
+                <button
+                  onClick={() => setPreviewDocModal(null)}
+                  className="p-1.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-400 hover:text-gray-700 rounded-xl cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 flex-1 overflow-auto bg-gray-100 flex items-center justify-center min-h-[350px]">
+              {previewDocModal.isPdf ? (
+                <iframe
+                  src={`${previewDocModal.url}#view=FitH&toolbar=0`}
+                  title={previewDocModal.name}
+                  className="w-full h-[60vh] rounded-xl bg-white border border-gray-200 shadow-sm"
+                />
+              ) : (
+                <img
+                  src={previewDocModal.url}
+                  alt={previewDocModal.name}
+                  className="max-h-[60vh] max-w-full object-contain rounded-xl shadow-sm"
+                />
+              )}
+            </div>
+
+            <div className="px-6 py-3.5 bg-white border-t border-gray-100 flex items-center justify-between">
+              <span className="text-xs text-gray-500 font-medium truncate max-w-xs">{previewDocModal.name}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewDocModal(null)}
+                className="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-ink font-bold text-xs rounded-xl cursor-pointer"
+              >
+                Close Preview
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1003,37 +1329,63 @@ function AddressesSection() {
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {addresses.map(addr => (
-            <div key={addr.id} className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-brand-light text-brand flex items-center gap-1">
-                    {addr.label?.toLowerCase() === 'home' ? <Home size={12} /> : addr.label?.toLowerCase() === 'office' ? <Briefcase size={12} /> : <Building size={12} />}
-                    {addr.label || 'Address'}
-                  </span>
-                  {addr.is_default && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 bg-[var(--brand-light)] text-[var(--brand-dark)] rounded-md">
-                      Default
+          {addresses.map(addr => {
+            const labelLower = (addr.label || '').toLowerCase();
+            const isOverseas = addr.country && addr.country.toLowerCase() !== 'india';
+            return (
+              <div key={addr.id} className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)] flex flex-col justify-between hover:shadow-md transition-all">
+                <div>
+                  <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                    <span className="text-xs font-bold px-3 py-1 rounded-full bg-brand-light text-brand flex items-center gap-1.5">
+                      {labelLower.includes('home') ? (
+                        <Home size={12} />
+                      ) : labelLower.includes('office') ? (
+                        <Briefcase size={12} />
+                      ) : labelLower.includes('warehouse') || labelLower.includes('hub') ? (
+                        <Building size={12} />
+                      ) : labelLower.includes('receiver') || labelLower.includes('client') ? (
+                        <User size={12} />
+                      ) : isOverseas ? (
+                        <Globe size={12} />
+                      ) : (
+                        <MapPin size={12} />
+                      )}
+                      {addr.label || 'Address'}
                     </span>
-                  )}
+                    <div className="flex items-center gap-1.5">
+                      {isOverseas && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-50 text-emerald-800 rounded-md border border-emerald-200">
+                          {addr.country}
+                        </span>
+                      )}
+                      {addr.is_default && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 bg-[var(--brand-light)] text-[var(--brand-dark)] rounded-md">
+                          Default
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <h4 className="font-bold text-ink text-base">{addr.full_name}</h4>
+                  {addr.phone && <p className="text-xs text-ink-soft mt-0.5 font-medium">📞 {addr.phone}</p>}
+                  <p className="text-xs text-ink-soft mt-2 leading-relaxed">
+                    {addr.address_line1}, {addr.city}{addr.state ? `, ${addr.state}` : ''} {addr.pincode ? `- ${addr.pincode}` : ''}, {addr.country}
+                  </p>
                 </div>
-                <h4 className="font-bold text-ink text-base">{addr.full_name}</h4>
-                {addr.phone && <p className="text-xs text-ink-soft mt-0.5">📞 {addr.phone}</p>}
-                <p className="text-xs text-ink-soft mt-2 leading-relaxed">
-                  {addr.address_line1}, {addr.city}{addr.state ? `, ${addr.state}` : ''} {addr.pincode ? `- ${addr.pincode}` : ''}, {addr.country}
-                </p>
-              </div>
 
-              <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end">
-                <button
-                  onClick={() => handleDelete(addr.id)}
-                  className="text-xs text-red-600 hover:text-red-800 font-semibold flex items-center gap-1 px-2 py-1 hover:bg-red-50 rounded-lg transition-colors"
-                >
-                  <Trash2 size={13} /> Delete
-                </button>
+                <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    Autofill Ready
+                  </span>
+                  <button
+                    onClick={() => handleDelete(addr.id)}
+                    className="text-xs text-red-600 hover:text-red-800 font-semibold flex items-center gap-1 px-2.5 py-1 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={13} /> Delete
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -1361,7 +1713,14 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                href="/profile"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-700 font-bold text-xs sm:text-sm hover:bg-gray-50 hover:border-gray-300 shadow-2xs transition-all"
+              >
+                <User size={15} className="text-emerald-700" />
+                <span>My Profile</span>
+              </Link>
               <Link
                 href="/book"
                 className="btn-primary shadow-sm"
@@ -1376,17 +1735,15 @@ export default function DashboardPage() {
         <div className="flex items-center gap-2 border-b border-gray-200 mb-8 pb-1 overflow-x-auto">
           <button
             onClick={() => setActiveTab('shipments')}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap ${
-              activeTab === 'shipments'
-                ? 'bg-brand text-white shadow-sm'
-                : 'text-ink-soft hover:bg-gray-100 hover:text-ink'
-            }`}
+            className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === 'shipments'
+              ? 'bg-brand text-white shadow-sm'
+              : 'text-ink-soft hover:bg-gray-100 hover:text-ink'
+              }`}
           >
             <Package size={16} /> My Shipments & Archive
             {shipments.length > 0 && (
-              <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${
-                activeTab === 'shipments' ? 'bg-white/20 text-white' : 'bg-gray-100 text-ink-soft'
-              }`}>
+              <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${activeTab === 'shipments' ? 'bg-white/20 text-white' : 'bg-gray-100 text-ink-soft'
+                }`}>
                 {shipments.length}
               </span>
             )}
@@ -1394,22 +1751,20 @@ export default function DashboardPage() {
 
           <button
             onClick={() => setActiveTab('kyc')}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap ${
-              activeTab === 'kyc'
-                ? 'bg-brand text-white shadow-sm'
-                : 'text-ink-soft hover:bg-gray-100 hover:text-ink'
-            }`}
+            className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === 'kyc'
+              ? 'bg-brand text-white shadow-sm'
+              : 'text-ink-soft hover:bg-gray-100 hover:text-ink'
+              }`}
           >
             <ShieldCheck size={16} /> KYC Verification
           </button>
 
           <button
             onClick={() => setActiveTab('addresses')}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap ${
-              activeTab === 'addresses'
-                ? 'bg-brand text-white shadow-sm'
-                : 'text-ink-soft hover:bg-gray-100 hover:text-ink'
-            }`}
+            className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === 'addresses'
+              ? 'bg-brand text-white shadow-sm'
+              : 'text-ink-soft hover:bg-gray-100 hover:text-ink'
+              }`}
           >
             <MapPin size={16} /> Saved Addresses
           </button>
@@ -1513,24 +1868,17 @@ export default function DashboardPage() {
                     <button
                       onClick={() => exportShipmentsToCSV(filteredShipments)}
                       disabled={filteredShipments.length === 0}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-50 hover:bg-brand-light text-ink hover:text-brand border border-gray-200 rounded-xl text-xs font-bold transition-all disabled:opacity-40 disabled:pointer-events-none"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-50 hover:bg-brand-light text-ink hover:text-brand border border-gray-200 rounded-xl text-xs font-bold transition-all disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                       title="Download complete shipment & invoice history as CSV"
                     >
                       <Download size={14} /> Export CSV
                     </button>
 
                     <Link
-                      href="/dashboard/shipments"
-                      className="btn-primary shadow-sm"
-                    >
-                      Full Page Archive <ExternalLink size={13} />
-                    </Link>
-
-                    <Link
                       href="/dashboard/support"
-                      className="btn-secondary shadow-sm"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold transition-all shadow-xs hover:shadow cursor-pointer"
                     >
-                      Live Support <ExternalLink size={13} />
+                      <Headphones size={14} /> Live Support
                     </Link>
                   </div>
                 </div>
@@ -1604,16 +1952,14 @@ export default function DashboardPage() {
                       <button
                         key={chip.value}
                         onClick={() => setStatusFilter(chip.value)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border ${
-                          statusFilter === chip.value
-                            ? 'bg-[#171A17] text-white border-[#171A17]'
-                            : 'bg-white text-ink-soft border-gray-200 hover:border-brand hover:text-brand'
-                        }`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap border ${statusFilter === chip.value
+                          ? 'bg-[#171A17] text-white border-[#171A17]'
+                          : 'bg-white text-ink-soft border-gray-200 hover:border-brand hover:text-brand'
+                          }`}
                       >
                         <span>{chip.label}</span>
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                          statusFilter === chip.value ? 'bg-white/20 text-white' : 'bg-gray-100 text-ink-soft'
-                        }`}>
+                        <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${statusFilter === chip.value ? 'bg-white/20 text-white' : 'bg-gray-100 text-ink-soft'
+                          }`}>
                           {chip.count}
                         </span>
                       </button>
@@ -1676,52 +2022,55 @@ export default function DashboardPage() {
                 {sortedShipments.length > 0 && pageSize > 0 && (
                   <div className="pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <p className="text-xs text-ink-muted font-medium">
-                      Showing <strong className="text-ink">{startIndex + 1}</strong> to{' '}
-                      <strong className="text-ink">{Math.min(startIndex + pageSize, sortedShipments.length)}</strong> of{' '}
-                      <strong className="text-ink">{sortedShipments.length}</strong> shipments
+                      {totalPages <= 1 ? (
+                        <span>Showing all <strong className="text-ink font-semibold">{sortedShipments.length}</strong> {sortedShipments.length === 1 ? 'shipment' : 'shipments'}</span>
+                      ) : (
+                        <span>Showing <strong className="text-ink font-semibold">{startIndex + 1}–{Math.min(startIndex + pageSize, sortedShipments.length)}</strong> of <strong className="text-ink font-semibold">{sortedShipments.length}</strong> shipments</span>
+                      )}
                     </p>
 
-                    <div className="flex items-center gap-1.5 self-center sm:self-auto">
-                      <button
-                        onClick={() => setPage(p => Math.max(1, p - 1))}
-                        disabled={page === 1}
-                        className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
-                        title="Previous page"
-                      >
-                        <ChevronLeft size={16} />
-                      </button>
+                    {totalPages > 1 && (
+                      <div className="flex items-center gap-1.5 self-center sm:self-auto">
+                        <button
+                          onClick={() => setPage(p => Math.max(1, p - 1))}
+                          disabled={page === 1}
+                          className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                          title="Previous page"
+                        >
+                          <ChevronLeft size={16} />
+                        </button>
 
-                      <div className="flex items-center gap-1">
-                        {Array.from({ length: totalPages }, (_, i) => i + 1)
-                          .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-                          .map((p, idx, arr) => (
-                            <React.Fragment key={p}>
-                              {idx > 0 && arr[idx - 1] !== p - 1 && (
-                                <span className="px-1 text-xs text-gray-400">…</span>
-                              )}
-                              <button
-                                onClick={() => setPage(p)}
-                                className={`w-8 h-8 rounded-xl text-xs font-bold transition-all ${
-                                  page === p
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: totalPages }, (_, i) => i + 1)
+                            .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+                            .map((p, idx, arr) => (
+                              <React.Fragment key={p}>
+                                {idx > 0 && arr[idx - 1] !== p - 1 && (
+                                  <span className="px-1 text-xs text-gray-400">…</span>
+                                )}
+                                <button
+                                  onClick={() => setPage(p)}
+                                  className={`w-8 h-8 rounded-xl text-xs font-bold transition-all ${page === p
                                     ? 'bg-brand text-white shadow-sm'
                                     : 'text-ink-soft hover:bg-gray-100'
-                                }`}
-                              >
-                                {p}
-                              </button>
-                            </React.Fragment>
-                          ))}
-                      </div>
+                                    }`}
+                                >
+                                  {p}
+                                </button>
+                              </React.Fragment>
+                            ))}
+                        </div>
 
-                      <button
-                        onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                        disabled={page === totalPages}
-                        className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
-                        title="Next page"
-                      >
-                        <ChevronRight size={16} />
-                      </button>
-                    </div>
+                        <button
+                          onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                          disabled={page === totalPages}
+                          className="p-2 rounded-xl border border-gray-200 text-ink-soft hover:bg-brand-light hover:text-brand disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                          title="Next page"
+                        >
+                          <ChevronRight size={16} />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1766,14 +2115,14 @@ export default function DashboardPage() {
             </a>
 
             <Link
-              href="/faq"
-              className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center"
+              href="/help"
+              className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center cursor-pointer"
               aria-label="Help centre"
             >
-              <div className="w-10 h-10 bg-[var(--brand-light)] rounded-xl flex items-center justify-center group-hover:bg-[var(--brand-light)] transition-colors">
+              <div className="w-10 h-10 bg-[var(--brand-light)] rounded-xl flex items-center justify-center group-hover:bg-[var(--brand-primary)] transition-colors">
                 <HelpCircle size={18} className="text-[var(--brand-dark)] group-hover:text-white transition-colors" strokeWidth={2} />
               </div>
-              <span className="text-xs font-bold text-ink">Help centre</span>
+              <span className="text-xs font-bold text-ink group-hover:text-brand transition-colors">Help centre</span>
             </Link>
           </div>
 

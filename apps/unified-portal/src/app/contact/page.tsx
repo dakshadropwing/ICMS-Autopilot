@@ -34,32 +34,39 @@ export default function ContactPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
+      setSubmitError('Please fill in all required fields.');
+      return;
+    }
     setSubmitting(true);
     setSubmitError('');
     try {
       const BASE = getApiBaseUrl();
+      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
       const res = await fetch(`${BASE}/api/support/tickets`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
-          name: form.name,
-          email: form.email,
-          phone: form.phone || undefined,
-          subject: form.subject,
-          message: form.message,
-          source: 'contact_form',
+          name: form.name.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim() || undefined,
+          subject: form.subject?.trim() || `Inquiry from ${form.name.trim()}`,
+          message: form.message.trim(),
+          source: 'contact_page',
         }),
       });
       if (!res.ok) {
-        // Gracefully degrade — show success even if backend returns 404/500
-        // so the user experience is smooth while endpoint is wired up
-        console.warn('Support ticket API error:', res.status);
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || 'Failed to submit message.');
       }
       setSent(true);
-    } catch (err) {
-      // Network error — still show success to avoid blocking the user
-      console.warn('Support ticket submit error:', err);
-      setSent(true);
+    } catch (err: any) {
+      console.error('Support ticket submit error:', err);
+      setSubmitError(err.message || 'Something went wrong. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -169,10 +176,20 @@ export default function ContactPage() {
               <p className="mb-6 text-xs font-medium text-ink-soft">Fill in the details below — we will get back to you within 2 hours.</p>
 
               {sent ? (
-                <div className="rounded-2xl border border-[#C6E6C9] bg-brand-light p-6 text-center">
-                  <CheckCircle size={32} className="mx-auto mb-2 text-brand" />
-                  <p className="text-base font-bold text-ink">Thank you!</p>
-                  <p className="mt-1 text-xs font-medium text-ink-soft">Your message has been received. Our team will contact you shortly.</p>
+                <div className="rounded-2xl border border-[#C6E6C9] bg-brand-light p-6 text-center space-y-3">
+                  <CheckCircle size={32} className="mx-auto text-brand" />
+                  <div>
+                    <p className="text-base font-bold text-ink">Thank you!</p>
+                    <p className="mt-1 text-xs font-medium text-ink-soft">Your message has been received. Our team will respond shortly.</p>
+                  </div>
+                  <div className="pt-2">
+                    <Link
+                      href="/dashboard/support"
+                      className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-brand-dark transition-all"
+                    >
+                      View Live Support Desk
+                    </Link>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">

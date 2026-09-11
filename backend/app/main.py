@@ -53,6 +53,40 @@ from app.models import (
     User, Shipment, TrackingEvent, Address, KYCDocument,
     SupportTicket, SupportTicketReply, PricingConfig, CountryRateOverride, Coupon
 )  # noqa: F401
+from app.models.live_support import SupportConversation, SupportMessage  # noqa: F401
+from app.models.rbac import Role, Permission, role_permissions  # noqa: F401
+
+# Ensure all tables exist safely
+Base.metadata.create_all(bind=engine)
+
+def _seed_default_coupons():
+    from app.models.coupon import Coupon
+    db = SessionLocal()
+    try:
+        c = db.query(Coupon).filter(Coupon.code == "STUDENT30").first()
+        if not c:
+            c = Coupon(
+                code="STUDENT30",
+                description="Special 30% discount on University & Student Express shipments",
+                discount_type="percentage",
+                discount_value=30.0,
+                min_order_amount=0.0,
+                max_discount_amount=None,
+                is_active=True,
+                tenant_id=1,
+            )
+            db.add(c)
+            db.commit()
+    except Exception as e:
+        db.rollback()
+        logging.getLogger(__name__).warning("Failed to seed default coupons: %s", e)
+    finally:
+        db.close()
+
+try:
+    _seed_default_coupons()
+except Exception:
+    pass
 
 # ---------------------------------------------------------------------------
 # Logging setup
@@ -170,6 +204,7 @@ app.include_router(internal_router_module.router)
 if settings.SERVE_UPLOADS:
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+    app.mount("/api/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="api_uploads")
 
 
 @app.get("/", tags=["health"])

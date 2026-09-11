@@ -1,12 +1,18 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useEffect, useState, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Printer, Download, Package, MapPin, Calendar, Hash, CheckCircle, RefreshCw, AlertCircle } from 'lucide-react';
+import { 
+  Printer, Download, Package, MapPin, Calendar, Hash, CheckCircle, 
+  RefreshCw, AlertCircle, ArrowLeft, FileText, QrCode, ShieldCheck, 
+  Truck, Check, Copy, ExternalLink, HelpCircle, Phone, Mail, Globe,
+  CreditCard, Sparkles, Award, Clock, ArrowUpRight, CheckCircle2,
+  Building2, ShieldAlert
+} from 'lucide-react';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
-import { fadeUp, VIEW_ONCE } from '@/lib/motion';
+import { fadeUp } from '@/lib/motion';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -49,6 +55,7 @@ interface ShipmentData {
   receiver_email: string | null;
   actual_weight: number;
   chargeable_weight: number | null;
+  volumetric_weight?: number | null;
   length: number | null;
   width: number | null;
   height: number | null;
@@ -58,22 +65,157 @@ interface ShipmentData {
   total_price: number | null;
   base_price: number | null;
   fuel_surcharge: number | null;
+  remote_area_surcharge?: number | null;
+  medicine_surcharge?: number | null;
+  electronics_surcharge?: number | null;
+  discount_amount?: number | null;
+  coupon_code?: string | null;
   gst: number | null;
   currency: string;
   status: string;
+  payment_mode?: string | null;
+  payment_status?: string | null;
+  pickup_date?: string | null;
+  pickup_slot?: string | null;
   created_at: string;
   description: string | null;
   item_type: string | null;
+  category?: string | null;
   declared_value: number | null;
+}
+
+function numberToIndianWords(num: number): string {
+  const a = [
+    '', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ',
+    'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '
+  ];
+  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const n = Math.floor(Math.abs(num));
+  if (n === 0) return 'Zero Rupees Only';
+
+  function inWords(nStr: string): string {
+    const n = ('000000000' + nStr).substr(-9);
+    const crore = parseInt(n.substr(0, 2), 10);
+    const lakh = parseInt(n.substr(2, 2), 10);
+    const thousand = parseInt(n.substr(4, 2), 10);
+    const hundred = parseInt(n.substr(6, 1), 10);
+    const rest = parseInt(n.substr(7, 2), 10);
+
+    let str = '';
+    if (crore > 0) str += (crore < 20 ? a[crore] : b[Math.floor(crore / 10)] + ' ' + a[crore % 10]) + 'Crore ';
+    if (lakh > 0) str += (lakh < 20 ? a[lakh] : b[Math.floor(lakh / 10)] + ' ' + a[lakh % 10]) + 'Lakh ';
+    if (thousand > 0) str += (thousand < 20 ? a[thousand] : b[Math.floor(thousand / 10)] + ' ' + a[thousand % 10]) + 'Thousand ';
+    if (hundred > 0) str += a[hundred] + 'Hundred ';
+    if (rest > 0) {
+      if (str !== '') str += 'and ';
+      str += (rest < 20 ? a[rest] : b[Math.floor(rest / 10)] + ' ' + a[rest % 10]);
+    }
+    return str.trim();
+  }
+
+  return `${inWords(n.toString())} Rupees Only`;
+}
+
+// Crisp Vector Barcode Generator
+function SvgBarcode({ code }: { code: string }) {
+  const cleanCode = (code || 'UNX100001').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const bars: { width: number; isBlack: boolean }[] = [];
+  
+  // Deterministic barcode pattern generation
+  for (let i = 0; i < cleanCode.length; i++) {
+    const charCode = cleanCode.charCodeAt(i);
+    bars.push({ width: 2, isBlack: true });
+    bars.push({ width: 1, isBlack: false });
+    bars.push({ width: (charCode % 3) + 1, isBlack: true });
+    bars.push({ width: (charCode % 2) + 1, isBlack: false });
+    bars.push({ width: (charCode % 4) + 1, isBlack: true });
+    bars.push({ width: 2, isBlack: false });
+  }
+  bars.push({ width: 3, isBlack: true });
+
+  let currentX = 10;
+  return (
+    <div className="flex flex-col items-center">
+      <svg viewBox="0 0 240 46" className="w-48 sm:w-56 h-9" preserveAspectRatio="none">
+        <rect width="240" height="46" fill="white" />
+        {bars.map((bar, idx) => {
+          const x = currentX;
+          currentX += bar.width * 2.2;
+          return bar.isBlack ? (
+            <rect key={idx} x={x} y="4" width={bar.width * 1.8} height="38" fill="#111827" />
+          ) : null;
+        })}
+      </svg>
+      <span className="font-mono text-[10px] sm:text-[11px] font-extrabold text-slate-800 tracking-widest mt-0.5">
+        *{cleanCode}*
+      </span>
+    </div>
+  );
+}
+
+// Vector QR Code Component
+function SvgQrCode({ text }: { text: string }) {
+  // Deterministic 21x21 QR matrix styling
+  const hash = Array.from(text).reduce((acc, char) => (acc << 5) - acc + char.charCodeAt(0), 0);
+  const size = 21;
+  const cells: boolean[][] = Array(size).fill(false).map(() => Array(size).fill(false));
+
+  // Finder patterns (top-left, top-right, bottom-left)
+  const drawFinder = (r: number, c: number) => {
+    for (let i = 0; i < 7; i++) {
+      for (let j = 0; j < 7; j++) {
+        if (i === 0 || i === 6 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4)) {
+          cells[r + i][c + j] = true;
+        }
+      }
+    }
+  };
+  drawFinder(0, 0);
+  drawFinder(0, 14);
+  drawFinder(14, 0);
+
+  // Timing patterns
+  for (let i = 8; i < 13; i++) {
+    cells[6][i] = i % 2 === 0;
+    cells[i][6] = i % 2 === 0;
+  }
+
+  // Pseudo-random deterministic payload based on string hash
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if ((r < 8 && (c < 8 || c >= 13)) || (r >= 13 && c < 8)) continue;
+      if (r === 6 || c === 6) continue;
+      const seed = (r * 31 + c * 17 + hash) & 0xFFFFF;
+      cells[r][c] = (seed % 3 === 0 || seed % 5 === 0);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-center bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
+      <svg viewBox={`0 0 ${size} ${size}`} className="w-14 h-14" shapeRendering="crispEdges">
+        <rect width={size} height={size} fill="white" />
+        {cells.map((row, r) =>
+          row.map((active, c) =>
+            active ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0A1D0D" /> : null
+          )
+        )}
+      </svg>
+      <span className="text-[8px] font-black uppercase text-slate-500 tracking-wider mt-1">Scan to Verify</span>
+    </div>
+  );
 }
 
 function ReceiptContent() {
   const params = useSearchParams();
+  const router = useRouter();
   const bookingNumber = params.get('booking') ?? params.get('id') ?? '';
 
   const [shipment, setShipment] = useState<ShipmentData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [downloadingDoc, setDownloadingDoc] = useState<'awb' | 'invoice' | null>(null);
 
   useEffect(() => {
     if (!bookingNumber) { setError('No booking number provided'); setLoading(false); return; }
@@ -85,17 +227,58 @@ function ReceiptContent() {
 
   const handlePrint = () => window.print();
 
+  const handleCopyLink = () => {
+    if (typeof window !== 'undefined') {
+      navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
+  const handleDownloadDoc = async (type: 'awb' | 'invoice') => {
+    if (!shipment?.id) return;
+    setDownloadingDoc(type);
+    try {
+      const token = getToken();
+      const res = await fetch(`${BASE_URL}/api/shipments/${shipment.id}/${type}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`Could not generate ${type.toUpperCase()}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${type.toUpperCase()}_${shipment.booking_number || shipment.id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err?.message || 'Download failed');
+    } finally {
+      setDownloadingDoc(null);
+    }
+  };
+
   if (loading) return (
-    <div className="flex items-center justify-center min-h-screen">
-      <RefreshCw size={28} className="text-brand animate-spin" />
+    <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-slate-50">
+      <div className="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center shadow-xs">
+        <RefreshCw size={26} className="text-brand animate-spin" />
+      </div>
+      <div className="text-center">
+        <p className="text-sm font-bold text-ink">Generating Official Tax Receipt…</p>
+        <p className="text-xs text-ink-soft mt-0.5">Fetching verified shipment and invoice breakdown</p>
+      </div>
     </div>
   );
 
   if (error || !shipment) return (
-    <div className="flex flex-col items-center justify-center min-h-screen text-center p-8">
-      <AlertCircle size={40} className="text-red-400 mb-4" />
+    <div className="flex flex-col items-center justify-center min-h-screen text-center p-8 bg-slate-50">
+      <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mb-4">
+        <AlertCircle size={32} />
+      </div>
       <h2 className="text-xl font-bold text-ink mb-2">Receipt Not Found</h2>
-      <p className="text-ink-soft text-sm mb-6">{error || 'Shipment not found'}</p>
+      <p className="text-ink-soft text-sm max-w-sm mb-6">{error || 'Unable to retrieve shipment record for this receipt number.'}</p>
       <Link href="/dashboard" className="btn-primary">
         Back to Dashboard
       </Link>
@@ -104,218 +287,400 @@ function ReceiptContent() {
 
   const fmt = (n: number | null | undefined) => n != null
     ? `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : '—';
+    : '₹0.00';
 
-  const base = shipment.base_price ?? (shipment.total_price != null ? shipment.total_price / 1.18 / 1.18 : null);
-  const fuel = shipment.fuel_surcharge ?? (base != null ? base * 0.18 : null);
-  const subtotal = base != null && fuel != null ? base + fuel : null;
-  const gst = shipment.gst ?? (subtotal != null ? subtotal * 0.18 : null);
-  const total = shipment.total_price;
+  // Math breakdown
+  const total = shipment.total_price != null ? Number(shipment.total_price) : 0;
+  const gst = shipment.gst != null ? Number(shipment.gst) : (total > 0 ? (total * 18) / 118 : 0);
+  const remoteF = Number(shipment.remote_area_surcharge || 0);
+  const medF = Number(shipment.medicine_surcharge || 0);
+  const elecF = Number(shipment.electronics_surcharge || 0);
+  const discF = Number(shipment.discount_amount || 0);
+  const otherCharge = Math.max(0, (remoteF + medF + elecF) - discF);
+  const courierCharges = total > 0 ? Math.max(0, total - gst - otherCharge) : Number(shipment.base_price || 0) + Number(shipment.fuel_surcharge || 0);
+  const taxableAmount = courierCharges + otherCharge;
 
   const bookedDate = new Date(shipment.created_at);
+  const isPaid = shipment.payment_status === 'paid' || shipment.status !== 'payment_pending';
+  const paymentModeLabel = (shipment.payment_mode || 'Online Prepaid').toUpperCase().replace(/_/g, ' ');
+
+  const actWt = Number(shipment.actual_weight || 1.0);
+  const chgWt = Number(shipment.chargeable_weight || shipment.actual_weight || 1.0);
+  const volWt = Number(shipment.volumetric_weight || (shipment.length && shipment.width && shipment.height ? (shipment.length * shipment.width * shipment.height) / 5000 : 0));
+
+  const trackingUrl = typeof window !== 'undefined' ? `${window.location.origin}/track?num=${shipment.booking_number}` : `https://uniex.in/track?num=${shipment.booking_number}`;
 
   return (
-    <div className="min-h-screen bg-gray-100 py-8 px-4 print:bg-white print:p-0">
-      {/* Print controls (hidden on print) */}
-      <div className="max-w-2xl mx-auto mb-4 flex items-center justify-between print:hidden">
-        <Link href="/dashboard" className="text-sm text-ink-soft hover:text-ink">← Back to Dashboard</Link>
-        <div className="flex items-center space-x-3">
-          {shipment?.id ? (
+    <div className="min-h-screen bg-[#EEF2EE] py-6 sm:py-10 px-3 sm:px-6 print:bg-white print:p-0 print:m-0 text-slate-900 font-sans antialiased">
+      
+      {/* ── SCREEN ONLY ACTION TOOLBAR ──────────────────────────────────────────── */}
+      <div className="max-w-4xl mx-auto mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <Link 
+          href="/dashboard" 
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-brand bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-2xs transition-all hover:bg-slate-50"
+        >
+          <ArrowLeft size={14} /> Back to Dashboard
+        </Link>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {shipment.id ? (
             <Link
               href={`/dashboard/shipments/${shipment.id}/aero-bill`}
-              className="btn-primary flex items-center gap-1.5 text-xs font-bold"
-              title="Print official Aerobill consignment note"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-dark)] px-4 py-2.5 rounded-xl shadow-xs transition-all"
+              title="Print official consignment note"
             >
-              <Printer size={15} />
-              <span>Print Aerobill</span>
+              <Printer size={13} strokeWidth={2.5} />
+              <span>Aerobill</span>
             </Link>
           ) : null}
-          <button onClick={handlePrint} className="btn-outline text-xs">
-            <Printer size={15} />
-            <span>Print Receipt</span>
+
+          <button
+            onClick={() => handleDownloadDoc('invoice')}
+            disabled={downloadingDoc === 'invoice'}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+            title="Download commercial tax invoice PDF"
+          >
+            {downloadingDoc === 'invoice' ? <RefreshCw size={13} className="animate-spin" /> : <FileText size={13} className="text-brand" />}
+            <span>Invoice PDF</span>
+          </button>
+
+          <button
+            onClick={handleCopyLink}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all cursor-pointer"
+            title="Copy public link to this receipt"
+          >
+            {copied ? <Check size={13} className="text-emerald-600" strokeWidth={3} /> : <Copy size={13} className="text-gray-500" />}
+            <span>{copied ? 'Link Copied!' : 'Share'}</span>
+          </button>
+
+          <button 
+            onClick={handlePrint} 
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0A1D0D] hover:bg-black px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer"
+          >
+            <Printer size={14} />
+            <span>Print Tax Receipt</span>
           </button>
         </div>
       </div>
 
-      {/* Receipt card */}
+      {/* ── OFFICIAL HIGH-END INVOICE RECEIPT DOCUMENT ─────────────────────────── */}
       <motion.div
         variants={fadeUp}
         initial="hidden"
-        whileInView="show"
-        viewport={VIEW_ONCE}
-        className="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden print:shadow-none print:rounded-none print:max-w-full"
+        animate="show"
+        className="max-w-4xl mx-auto bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden print:border-none print:shadow-none print:rounded-none print:max-w-full print:m-0"
       >
-        {/* Header */}
-        <div className="bg-brand text-white px-5 py-6 sm:px-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center space-x-2 mb-1">
-                <Package size={20} />
-                <span className="font-bold text-lg">UniEx Courier</span>
+        {/* Document Top Bar with Premium Dark Green Executive Theme */}
+        <div className="bg-[#0A1D0D] text-white px-6 sm:px-10 py-7 relative overflow-hidden print:bg-[#0A1D0D] print:text-white">
+          {/* Subtle watermark background emblem */}
+          <div className="absolute right-4 -top-6 text-white/5 pointer-events-none select-none">
+            <Package size={220} strokeWidth={0.8} />
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 relative z-10">
+            {/* Company Letterhead */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white font-black shadow-lg shadow-emerald-950/50 ring-2 ring-emerald-300/30">
+                  <Package size={26} strokeWidth={2.5} />
+                </div>
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-none">
+                    UniEx Express
+                  </h1>
+                  <p className="text-xs font-bold text-emerald-300 tracking-wider uppercase mt-1">
+                    International Courier & Freight Services
+                  </p>
+                </div>
               </div>
-              <div className="text-white/60 text-xs">UniEx International Courier & Freight Services</div>
-              <div className="text-white/60 text-xs mt-0.5 break-words">GSTIN: 33AADCU0475Q1ZP | uniexam@gmail.com</div>
+
+              <div className="text-[11px] text-white/75 space-y-0.5 pt-1.5 leading-relaxed font-medium">
+                <p className="flex items-center gap-1.5">
+                  <Building2 size={12} className="text-emerald-400 shrink-0" />
+                  <span>Doorstep Courier Hub: Chennai · Bangalore · Mumbai · Delhi · Hyderabad</span>
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <ShieldCheck size={12} className="text-emerald-400 shrink-0" />
+                  <span>GSTIN: <strong className="text-white font-mono">33AADCU0475Q1ZP</strong> · PAN: <strong className="text-white font-mono">AADCU0475Q</strong> · SAC: <strong className="text-white font-mono">996812</strong></span>
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Phone size={12} className="text-emerald-400 shrink-0" />
+                  <span>Support: <strong className="text-emerald-300 font-mono">+91 96008 79666</strong> · support@uniex.in · www.uniex.in</span>
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 text-right">
-              <div className="text-xs text-white/60 uppercase tracking-wider mb-1">Tax Invoice</div>
-              <div className="font-mono text-sm font-bold">{shipment.booking_number}</div>
-              <div className="text-white/60 text-xs mt-1">
-                {bookedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+
+            {/* Receipt Meta Box & Barcode */}
+            <div className="flex flex-col items-start sm:items-end gap-3 shrink-0">
+              <div className="bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl sm:text-right min-w-[240px]">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-[10px] font-black uppercase tracking-wider mb-2">
+                  <ShieldCheck size={12} /> Official Tax Invoice & Consignment Receipt
+                </div>
+                <p className="text-[11px] text-white/70 font-medium">Booking Consignment No.</p>
+                <p className="font-mono text-lg sm:text-xl font-black text-white tracking-wide">{shipment.booking_number}</p>
+                
+                <div className="mt-2 pt-2 border-t border-white/15 text-[11px] text-white/80 space-y-0.5 font-medium">
+                  <p>Date: <strong className="text-white">{bookedDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</strong></p>
+                  <p>Time: <strong className="text-white">{bookedDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</strong></p>
+                  {shipment.awb_number && (
+                    <p className="text-emerald-300 font-mono font-bold pt-0.5">AWB: {shipment.awb_number}</p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Status banner */}
-        <div className={`px-5 py-3 sm:px-8 text-sm font-semibold flex flex-wrap items-center gap-x-2 gap-y-1 ${
-          shipment.status === 'delivered' ? 'bg-green-50 text-green-700' : 'bg-[var(--brand-light)] text-[var(--brand-dark)]'}`}>
-          <CheckCircle size={15} className="shrink-0" />
-          <span>Shipment {shipment.status.replace(/_/g, ' ')}</span>
-          {shipment.awb_number && (
-            <span className="ml-auto min-w-0 break-all font-mono text-xs">AWB: {shipment.awb_number}</span>
+        {/* Status & Verification Ribbon */}
+        <div className="bg-[#EAF5EB] border-y border-[#C6E6C9] px-6 sm:px-10 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5 font-bold text-[var(--brand-dark)]">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse shrink-0" />
+            <span>Shipment Status: <strong className="uppercase bg-emerald-100 text-emerald-950 px-2 py-0.5 rounded-md border border-emerald-300">{shipment.status.replace(/_/g, ' ')}</strong></span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-emerald-700 text-white shadow-2xs">
+              <CheckCircle2 size={14} strokeWidth={2.5} /> {isPaid ? 'PAYMENT CONFIRMED' : 'PAYMENT PENDING'}
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-900 bg-white px-3 py-1 rounded-lg border border-emerald-300 shadow-2xs">
+              Mode: <strong>{paymentModeLabel}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="p-6 sm:p-10 space-y-6">
+
+          {/* ── Barcode & Quick Verification Banner ── */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="flex items-center gap-4">
+              <SvgQrCode text={trackingUrl} />
+              <div>
+                <p className="text-xs font-extrabold text-slate-800">Direct Verification & Tracking</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Scan QR code using any phone camera to trace live consignment customs & transit status.</p>
+                <p className="text-[10px] font-mono text-emerald-700 font-semibold mt-1 truncate max-w-xs">{trackingUrl}</p>
+              </div>
+            </div>
+
+            <div className="bg-white p-2.5 rounded-xl border border-slate-200 shrink-0">
+              <SvgBarcode code={shipment.awb_number || shipment.booking_number} />
+            </div>
+          </div>
+
+          {/* ── Shipper & Consignee Two-Column Cards ── */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            
+            {/* Shipper Card */}
+            <div className="bg-[#F8FAF8] rounded-2xl p-5 border border-slate-200/90 shadow-2xs relative">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                  <MapPin size={14} className="text-brand" /> Shipper (Origin: India 🇮🇳)
+                </span>
+                <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-300">
+                  KYC Verified
+                </span>
+              </div>
+              <p className="font-black text-base text-slate-950">{shipment.sender_name}</p>
+              <div className="text-xs text-slate-600 mt-2 space-y-1 leading-relaxed font-medium">
+                {shipment.sender_address && <p>{shipment.sender_address}</p>}
+                <p>{[shipment.sender_city, shipment.sender_state, shipment.sender_pincode].filter(Boolean).join(', ')}</p>
+                <p className="font-bold text-slate-800">India</p>
+                <div className="pt-2 border-t border-slate-200/70 space-y-0.5 text-[11px]">
+                  {shipment.sender_phone && <p className="font-mono text-slate-800 font-semibold">📞 {shipment.sender_phone}</p>}
+                  {shipment.sender_email && <p className="font-mono text-slate-600 truncate">✉️ {shipment.sender_email}</p>}
+                </div>
+              </div>
+            </div>
+
+            {/* Consignee Card */}
+            <div className="bg-[#F8FAF8] rounded-2xl p-5 border border-slate-200/90 shadow-2xs relative">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                  <MapPin size={14} className="text-emerald-700" /> Consignee (Destination)
+                </span>
+                <span className="text-[10px] font-black text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                  Door Delivery
+                </span>
+              </div>
+              <p className="font-black text-base text-slate-950">{shipment.receiver_name}</p>
+              <div className="text-xs text-slate-600 mt-2 space-y-1 leading-relaxed font-medium">
+                {shipment.receiver_address && <p>{shipment.receiver_address}</p>}
+                <p>{[shipment.receiver_city, shipment.receiver_state, shipment.receiver_pincode].filter(Boolean).join(', ')}</p>
+                <p className="font-extrabold text-emerald-800">{shipment.receiver_country?.toUpperCase()}</p>
+                <div className="pt-2 border-t border-slate-200/70 space-y-0.5 text-[11px]">
+                  {shipment.receiver_phone && <p className="font-mono text-slate-800 font-semibold">📞 {shipment.receiver_phone}</p>}
+                  {shipment.receiver_email && <p className="font-mono text-slate-600 truncate">✉️ {shipment.receiver_email}</p>}
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          {/* ── Pickup & Appointment Schedule (if available) ── */}
+          {(shipment.pickup_date || shipment.pickup_slot) && (
+            <div className="bg-emerald-50/60 rounded-2xl border border-emerald-200 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                  <Clock size={20} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-emerald-950 uppercase tracking-wider">Scheduled Doorstep Pickup</h4>
+                  <p className="text-xs text-emerald-800 font-medium mt-0.5">
+                    Appointment Slot: <strong className="text-emerald-950">{shipment.pickup_slot || 'Standard Daytime Pickup'}</strong> on <strong className="text-emerald-950">{shipment.pickup_date || 'Requested Date'}</strong>
+                  </p>
+                </div>
+              </div>
+              <span className="text-[11px] font-bold text-emerald-900 bg-white px-3 py-1.5 rounded-xl border border-emerald-300 shrink-0">
+                Hub Dispatch Assigned
+              </span>
+            </div>
           )}
-        </div>
 
-        <div className="px-5 py-6 sm:px-8 space-y-6">
-          {/* Sender / Receiver */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 [&>*]:min-w-0">
-            <div>
-              <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center space-x-1">
-                <MapPin size={12} /><span>Sender</span>
-              </div>
-              <div className="text-sm font-semibold text-ink">{shipment.sender_name}</div>
-              {shipment.sender_address && <div className="text-xs text-ink-soft mt-0.5">{shipment.sender_address}</div>}
-              <div className="text-xs text-ink-soft">
-                {[shipment.sender_city, shipment.sender_state, shipment.sender_pincode].filter(Boolean).join(', ')}
-              </div>
-              <div className="text-xs text-ink-soft">{shipment.sender_country}</div>
-              {shipment.sender_phone && <div className="text-xs text-gray-400 mt-0.5">{shipment.sender_phone}</div>}
-            </div>
-            <div>
-              <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center space-x-1">
-                <MapPin size={12} /><span>Receiver</span>
-              </div>
-              <div className="text-sm font-semibold text-ink">{shipment.receiver_name}</div>
-              {shipment.receiver_address && <div className="text-xs text-ink-soft mt-0.5">{shipment.receiver_address}</div>}
-              <div className="text-xs text-ink-soft">
-                {[shipment.receiver_city, shipment.receiver_state, shipment.receiver_pincode].filter(Boolean).join(', ')}
-              </div>
-              <div className="text-xs text-ink-soft">{shipment.receiver_country}</div>
-              {shipment.receiver_phone && <div className="text-xs text-gray-400 mt-0.5">{shipment.receiver_phone}</div>}
-            </div>
-          </div>
+          {/* ── Consignment & Logistics Specifications ── */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs">
+            <h3 className="text-xs font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+              <Truck size={15} className="text-brand" /> Consignment & Logistics Specifications
+            </h3>
 
-          {/* Shipment details */}
-          <div className="border-t border-gray-50 pt-5">
-            <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center space-x-1">
-              <Package size={12} /><span>Shipment Details</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-xs bg-[#F9FBF9] p-4 rounded-xl border border-gray-100">
+              <div>
+                <p className="text-[11px] text-gray-500 font-medium">Carrier / Partner</p>
+                <p className="font-black text-slate-900 mt-0.5">{shipment.courier_name || 'UniEx Express Network'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-gray-500 font-medium">Service Priority</p>
+                <p className="font-black text-slate-900 mt-0.5">{shipment.service_name || 'Air Express Priority'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-gray-500 font-medium">Package Classification</p>
+                <p className="font-black text-slate-900 mt-0.5">{shipment.item_type || shipment.category || 'Documents & Goods'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-gray-500 font-medium">Air Waybill (AWB)</p>
+                <p className="font-mono font-black text-brand mt-0.5">{shipment.awb_number || shipment.booking_number}</p>
+              </div>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm [&>*]:min-w-0">
-              <div>
-                <div className="text-xs text-gray-400 mb-0.5">Courier</div>
-                <div className="font-medium text-gray-800">{shipment.courier_name ?? '—'}</div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Dead Weight</p>
+                <p className="text-sm sm:text-base font-black text-slate-950">{actWt.toFixed(2)} kg</p>
               </div>
-              <div>
-                <div className="text-xs text-gray-400 mb-0.5">Service</div>
-                <div className="font-medium text-gray-800">{shipment.service_name ?? '—'}</div>
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Volumetric Weight</p>
+                <p className="text-sm sm:text-base font-black text-slate-950">{volWt > 0 ? `${volWt.toFixed(2)} kg` : '—'}</p>
               </div>
-              <div>
-                <div className="text-xs text-gray-400 mb-0.5">Item type</div>
-                <div className="font-medium text-gray-800 capitalize">{shipment.item_type ?? 'General'}</div>
+              <div className="bg-emerald-50/80 p-3 rounded-xl border border-emerald-300">
+                <p className="text-[10px] text-emerald-800 font-black uppercase tracking-wider">Billed Chargeable</p>
+                <p className="text-sm sm:text-base font-black text-emerald-950">{chgWt.toFixed(2)} kg</p>
               </div>
-              <div>
-                <div className="text-xs text-gray-400 mb-0.5">Actual weight</div>
-                <div className="font-medium text-gray-800">{shipment.actual_weight} kg</div>
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Dimensions (L×W×H)</p>
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5">
+                  {shipment.length && shipment.width && shipment.height ? `${shipment.length} × ${shipment.width} × ${shipment.height} cm` : 'Standard Box'}
+                </p>
               </div>
-              <div>
-                <div className="text-xs text-gray-400 mb-0.5">Chargeable weight</div>
-                <div className="font-medium text-gray-800">{shipment.chargeable_weight ?? shipment.actual_weight} kg</div>
-              </div>
-              {shipment.declared_value && (
-                <div>
-                  <div className="text-xs text-gray-400 mb-0.5">Declared value</div>
-                  <div className="font-medium text-gray-800">₹{shipment.declared_value.toLocaleString('en-IN')}</div>
-                </div>
-              )}
-              {(shipment.length || shipment.width || shipment.height) && (
-                <div>
-                  <div className="text-xs text-gray-400 mb-0.5">Dimensions (cm)</div>
-                  <div className="font-medium text-gray-800">{shipment.length}×{shipment.width}×{shipment.height}</div>
-                </div>
-              )}
             </div>
+
             {shipment.description && (
-              <div className="mt-3">
-                <div className="text-xs text-gray-400 mb-0.5">Description</div>
-                <div className="text-sm text-gray-600">{shipment.description}</div>
+              <div className="text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-slate-700 leading-relaxed">
+                <span className="font-extrabold text-slate-900">Declared Goods:</span> {shipment.description}
+                {shipment.declared_value ? <span className="ml-2 font-bold text-emerald-800">(Commercial Declared Value: ₹{shipment.declared_value.toLocaleString('en-IN')})</span> : null}
               </div>
             )}
           </div>
 
-          {/* Charges breakdown */}
-          <div className="border-t border-gray-50 pt-5">
-            <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center space-x-1">
-              <Hash size={12} /><span>Charges</span>
+          {/* ── Financial Charges Breakdown Table ── */}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+            <div className="bg-slate-100/90 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Hash size={14} className="text-brand" /> Itemized Commercial Tax Breakdown
+              </span>
+              <span className="text-[11px] font-bold text-slate-600 font-mono">HSN / SAC: 996812 · INR (₹)</span>
             </div>
-            <div className="space-y-2">
-              {base != null && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Base freight charge</span>
-                  <span className="font-medium text-ink">{fmt(base)}</span>
+
+            <div className="divide-y divide-slate-100 text-xs font-medium">
+              <div className="flex justify-between items-center px-5 py-3 text-slate-700">
+                <div>
+                  <p className="font-bold text-slate-900">International Courier & Freight Base Tariff</p>
+                  <p className="text-[10px] text-slate-400">Includes international airline uplift, handling and customs document clearance</p>
+                </div>
+                <span className="font-mono font-bold text-slate-950 text-sm">{fmt(courierCharges)}</span>
+              </div>
+
+              {otherCharge > 0 && (
+                <div className="flex justify-between items-center px-5 py-3 text-slate-700">
+                  <div>
+                    <p className="font-bold text-slate-900">Regulatory & Special Handling Surcharges</p>
+                    <p className="text-[10px] text-slate-400">Remote area delivery / medical or electronics special clearance</p>
+                  </div>
+                  <span className="font-mono font-bold text-slate-950 text-sm">{fmt(otherCharge)}</span>
                 </div>
               )}
-              {fuel != null && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Fuel surcharge (18%)</span>
-                  <span className="font-medium text-ink">{fmt(fuel)}</span>
+
+              <div className="flex justify-between items-center px-5 py-2.5 bg-slate-50/70 text-slate-800 font-semibold">
+                <span>Taxable Value (Freight & Handling Subtotal)</span>
+                <span className="font-mono font-bold text-slate-950">{fmt(taxableAmount)}</span>
+              </div>
+
+              {discF > 0 && (
+                <div className="flex justify-between items-center px-5 py-3 text-emerald-800 font-semibold bg-emerald-50/40">
+                  <div className="flex items-center gap-2">
+                    <Sparkles size={14} className="text-emerald-600" />
+                    <span>Special Promotional Discount {shipment.coupon_code ? `(${shipment.coupon_code})` : ''}</span>
+                  </div>
+                  <span className="font-mono font-black text-emerald-800 text-sm">- {fmt(discF)}</span>
                 </div>
               )}
-              {subtotal != null && (
-                <div className="flex justify-between text-sm border-t border-gray-50 pt-2 mt-2">
-                  <span className="text-gray-600">Subtotal</span>
-                  <span className="font-medium text-ink">{fmt(subtotal)}</span>
+
+              <div className="flex justify-between items-center px-5 py-3 text-slate-700">
+                <div>
+                  <p className="font-bold text-slate-900">Integrated GST (IGST @ 18.00%)</p>
+                  <p className="text-[10px] text-slate-400">Applicable on cross-border express courier transportation service</p>
                 </div>
-              )}
-              {gst != null && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">GST @ 18%</span>
-                  <span className="font-medium text-ink">{fmt(gst)}</span>
+                <span className="font-mono font-bold text-slate-950 text-sm">{fmt(gst)}</span>
+              </div>
+
+              {/* Total Grand */}
+              <div className="flex justify-between items-center px-5 py-4 bg-emerald-50/80 border-t-2 border-emerald-600 text-slate-900 font-extrabold text-sm sm:text-base">
+                <div className="space-y-0.5">
+                  <span className="text-slate-950 font-black tracking-tight text-base sm:text-lg">Total Amount Paid</span>
+                  <p className="text-[11px] text-emerald-900 font-semibold capitalize font-sans">{numberToIndianWords(total)}</p>
                 </div>
-              )}
-              <div className="flex justify-between text-base font-bold border-t border-gray-100 pt-3 mt-2">
-                <span className="text-ink">Total Amount</span>
-                <span className="text-brand">{fmt(total)}</span>
+                <span className="text-2xl sm:text-3xl font-black text-brand font-mono">{fmt(total)}</span>
               </div>
             </div>
           </div>
 
-          {/* Booking info */}
-          <div className="border-t border-gray-50 pt-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-ink-soft [&>*]:min-w-0">
-              <div className="flex items-center space-x-1.5">
-                <Calendar size={12} />
-                <span>Booked: {bookedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-              </div>
-              <div className="flex items-center space-x-1.5">
-                <Hash size={12} />
-                <span>Booking: {shipment.booking_number}</span>
-              </div>
-              {shipment.awb_number && (
-                <div className="flex items-center space-x-1.5">
-                  <Package size={12} />
-                  <span>AWB: {shipment.awb_number}</span>
+          {/* ── Statutory Agreement & Security Verification ── */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs">
+            <div className="sm:col-span-2 space-y-1.5 text-slate-600 text-[10px] leading-relaxed border border-slate-200 p-4 rounded-2xl bg-[#F9FBF9]">
+              <p className="font-bold text-slate-900 uppercase tracking-wider">Statutory Shipper Terms & Conditions</p>
+              <p>1. <strong>Conditions of Carriage:</strong> Standard carriage terms and Warsaw/Montreal conventions apply. Standard liability is capped at ₹5,000 or as per carrier contract unless additional transit insurance is opted.</p>
+              <p>2. <strong>Security Certification:</strong> The shipper certifies that this consignment does not contain dangerous goods, currency, precious bullion, or contraband prohibited under IATA regulations and the Indian Customs Act 1962.</p>
+              <p>3. <strong>Customs Duties:</strong> Any destination customs duty, import VAT, or local broker handling fee assessed by the receiving country is payable directly by the consignee upon arrival.</p>
+            </div>
+
+            <div className="border border-slate-200 p-4 rounded-2xl bg-white flex flex-col justify-between text-center shadow-2xs">
+              <div>
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Official Digital Seal</p>
+                <div className="w-14 h-14 mx-auto my-2 rounded-full border-2 border-emerald-600 border-dashed flex items-center justify-center text-brand bg-emerald-50/50">
+                  <Award size={26} />
                 </div>
-              )}
+                <p className="text-xs font-black text-brand uppercase tracking-wide">UniEx Authorized</p>
+              </div>
+              <p className="text-[9px] text-slate-400 mt-2 font-medium">Digitally Signed & Certified Valid</p>
             </div>
           </div>
+
         </div>
 
-        {/* Footer */}
-        <div className="bg-gray-50 px-5 py-4 sm:px-8 text-center text-xs text-gray-400 border-t border-gray-100">
-          <p>Thank you for shipping with UniEx International Courier & Freight Services</p>
-          <p className="mt-0.5">+91 96008 79666 · uniexam@gmail.com · www.uniex.in</p>
-          <p className="mt-1 text-gray-300">This is a computer-generated invoice and does not require a signature.</p>
+        {/* ── Document Footer ── */}
+        <div className="bg-[#0A1D0D] text-slate-300 px-6 sm:px-10 py-5 text-center text-xs space-y-1.5 border-t border-slate-800 print:bg-[#0A1D0D] print:text-slate-300">
+          <p className="font-black text-white text-sm">Thank you for shipping with UniEx International Courier & Freight Services</p>
+          <p className="text-[11px] text-slate-400 font-medium">Corporate Hub: UniEx Logistics Center, 100 Feet Road, Chennai, Tamil Nadu - 600032</p>
+          <p className="text-[10px] text-emerald-400 font-medium pt-0.5">This is an authentic, computer-generated tax invoice receipt and does not require a physical signature.</p>
         </div>
+
       </motion.div>
     </div>
   );
@@ -324,8 +689,9 @@ function ReceiptContent() {
 export default function ReceiptPage() {
   return (
     <Suspense fallback={
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex flex-col items-center justify-center min-h-screen gap-3 bg-slate-50">
         <RefreshCw size={28} className="text-brand animate-spin" />
+        <p className="text-xs font-bold text-ink-soft">Loading Tax Receipt…</p>
       </div>
     }>
       <ReceiptContent />

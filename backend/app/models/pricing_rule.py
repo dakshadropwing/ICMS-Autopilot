@@ -4,7 +4,7 @@ Allows superadmin/finance to dynamically adjust fuel surcharges, GST %, courier 
 and per-country per-kg base rates without redeploying code.
 """
 import datetime
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, UniqueConstraint
 from app.base_class import Base
 
 
@@ -21,6 +21,11 @@ class PricingConfig(Base):
     __tablename__ = "pricing_configs"
 
     id = Column(Integer, primary_key=True, index=True)
+
+    # Tenant-scoped pricing (B5). NULL = the platform-wide default config that
+    # every tenant falls back to when it has no override row of its own. A
+    # non-NULL row is one tenant's private tuning of the numbers below.
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
 
     # --- Tax -------------------------------------------------------------
     gst_percentage = Column(Float, default=18.0)
@@ -81,9 +86,16 @@ class PricingConfig(Base):
 
 class CountryRateOverride(Base):
     __tablename__ = "country_rate_overrides"
+    # B5: uniqueness is now per-tenant, not global. Two tenants may each define
+    # their own rate for "United States"; NULL tenant_id is the shared default.
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "country_name", name="uq_country_rate_tenant_country"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    country_name = Column(String, unique=True, index=True, nullable=False)
+    # NULL = platform default rate; non-NULL = one tenant's override (B5).
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    country_name = Column(String, index=True, nullable=False)
     per_kg_rate = Column(Float, nullable=False)
     documents_base_rate = Column(Float, default=850.0)
     estimated_days = Column(String, default="3-5 Business Days")

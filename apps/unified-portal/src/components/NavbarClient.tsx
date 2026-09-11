@@ -147,13 +147,22 @@ export default function NavbarClient() {
                 </Link>
               ))}
               {isLoggedIn && !isAdmin && (
-                <Link
-                  href="/dashboard"
-                  aria-current={isActive('/dashboard') ? 'page' : undefined}
-                  className={desktopLinkClass('/dashboard')}
-                >
-                  Dashboard
-                </Link>
+                <>
+                  <Link
+                    href="/dashboard"
+                    aria-current={isActive('/dashboard') && !pathname.startsWith('/dashboard/support') ? 'page' : undefined}
+                    className={desktopLinkClass('/dashboard')}
+                  >
+                    Dashboard
+                  </Link>
+                  <Link
+                    href="/dashboard/support"
+                    aria-current={isActive('/dashboard/support') ? 'page' : undefined}
+                    className={desktopLinkClass('/dashboard/support')}
+                  >
+                    Live Support
+                  </Link>
+                </>
               )}
               {isAdmin && (
                 <Link
@@ -248,13 +257,22 @@ export default function NavbarClient() {
                 </Link>
               ))}
               {isLoggedIn && !isAdmin && (
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMobileOpen(false)}
-                  className={mobileLinkClass('/dashboard')}
-                >
-                  Dashboard
-                </Link>
+                <>
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMobileOpen(false)}
+                    className={mobileLinkClass('/dashboard')}
+                  >
+                    Dashboard
+                  </Link>
+                  <Link
+                    href="/dashboard/support"
+                    onClick={() => setMobileOpen(false)}
+                    className={mobileLinkClass('/dashboard/support')}
+                  >
+                    Live Support
+                  </Link>
+                </>
               )}
               {isAdmin && (
                 <Link
@@ -279,21 +297,32 @@ export default function NavbarClient() {
 
               <div className="mt-2 border-t border-hairline pt-3">
                 {isLoggedIn ? (
-                  <div className="flex items-center justify-between gap-3 px-3 py-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
-                        {user?.full_name?.charAt(0)?.toUpperCase() ?? 'U'}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-ink">
-                          {user?.full_name ?? user?.email}
-                        </p>
-                        <p className="truncate text-xs text-ink-muted">{user?.email}</p>
+                  <div className="px-3 py-2 space-y-2">
+                    <Link
+                      href={isAdmin ? '/admin' : '/profile'}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:bg-emerald-50/50 hover:border-emerald-200 transition-all"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
+                          {user?.full_name?.charAt(0)?.toUpperCase() ??
+                            user?.email?.charAt(0)?.toUpperCase() ??
+                            'U'}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-ink">
+                            {user?.full_name ?? user?.email}
+                          </p>
+                          <p className="truncate text-xs text-brand font-medium">
+                            {isAdmin ? 'Admin Panel' : 'My Profile & Settings'} →
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                      <ChevronRight size={16} className="text-gray-400" />
+                    </Link>
                     <button
                       onClick={handleLogout}
-                      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-red-600"
+                      className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-red-100 bg-red-50/50 px-3 text-xs font-bold text-red-600 hover:bg-red-100/60 transition-colors"
                     >
                       <LogOut size={13} aria-hidden="true" /> Sign out
                     </button>

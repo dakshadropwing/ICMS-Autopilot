@@ -355,6 +355,7 @@ export interface KYCDoc {
   file_name: string | null;
   status: string;
   rejection_reason: string | null;
+  is_superseded?: boolean;
   created_at: string;
 }
 
@@ -362,9 +363,11 @@ export interface KYCDoc {
 export interface SupportTicket {
   id: number;
   ticket_number: string;
-  user_id: number;
+  user_id?: number | null;
   user_email?: string | null;
   user_name?: string | null;
+  user_phone?: string | null;
+  source?: string | null;
   subject: string;
   message: string;
   status: string;
@@ -846,6 +849,7 @@ export interface Customer360Data {
   kyc_documents: any[];
   support_tickets: any[];
   timeline: { timestamp: string; type: string; title: string; description: string }[];
+  addresses?: any[];
 }
 
 // ---- SuperAdmin ----

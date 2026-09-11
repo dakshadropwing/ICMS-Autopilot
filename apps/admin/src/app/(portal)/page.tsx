@@ -1353,27 +1353,32 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       return;
     }
     const headers = ['Booking Number', 'AWB Number', 'Status', 'Sender', 'Sender City', 'Receiver', 'Destination Country', 'Courier', 'Weight (kg)', 'Total Price (INR)', 'Created Date'];
-    const rows = sortedShipments.map(s => [
-      `"${s.booking_number}"`,
-      `"${s.awb_number || ''}"`,
-      `"${s.status}"`,
-      `"${(s.sender_name || '').replace(/"/g, '""')}"`,
-      `"${(s.sender_city || '').replace(/"/g, '""')}"`,
-      `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
-      `"${(s.receiver_country || '').replace(/"/g, '""')}"`,
-      `"${(s.courier_name || '').replace(/"/g, '""')}"`,
-      s.actual_weight || 0,
-      s.total_price || 0,
-      `"${s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : ''}"`
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const rows = sortedShipments.map(s => {
+      const dateStr = s.created_at ? new Date(s.created_at).toISOString().split('T')[0] : '';
+      return [
+        `"${s.booking_number}"`,
+        `"${s.awb_number || ''}"`,
+        `"${s.status}"`,
+        `"${(s.sender_name || '').replace(/"/g, '""')}"`,
+        `"${(s.sender_city || '').replace(/"/g, '""')}"`,
+        `"${(s.receiver_name || '').replace(/"/g, '""')}"`,
+        `"${(s.receiver_country || '').replace(/"/g, '""')}"`,
+        `"${(s.courier_name || '').replace(/"/g, '""')}"`,
+        s.actual_weight || 0,
+        s.total_price || 0,
+        `"${dateStr}"`
+      ];
+    });
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `uniex_shipments_export_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -1675,7 +1680,11 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
           <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3 text-xs text-slate-600 font-medium">
               <span>
-                Showing <b>{startIndex + 1}</b> to <b>{Math.min(startIndex + pageSize, sortedShipments.length)}</b> of <b>{sortedShipments.length}</b> shipments
+                {totalPages <= 1 ? (
+                  <>Showing all <b>{sortedShipments.length}</b> {sortedShipments.length === 1 ? 'shipment' : 'shipments'}</>
+                ) : (
+                  <>Showing <b>{startIndex + 1}–{Math.min(startIndex + pageSize, sortedShipments.length)}</b> of <b>{sortedShipments.length}</b> shipments</>
+                )}
               </span>
               <div className="flex items-center gap-1.5 ml-2">
                 <span className="text-slate-400">Rows per page:</span>
@@ -1692,27 +1701,29 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 transition-all"
-              >
-                <ChevronLeft size={14} /> Previous
-              </button>
+            {totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 transition-all"
+                >
+                  <ChevronLeft size={14} /> Previous
+                </button>
 
-              <span className="px-3 py-1 text-xs font-bold text-gray-700 bg-white border border-gray-200 rounded-lg">
-                Page {page} of {totalPages}
-              </span>
+                <span className="px-3 py-1 text-xs font-bold text-gray-700 bg-white border border-gray-200 rounded-lg">
+                  Page {page} of {totalPages}
+                </span>
 
-              <button
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 transition-all"
-              >
-                Next <ChevronRight size={14} />
-              </button>
-            </div>
+                <button
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 transition-all"
+                >
+                  Next <ChevronRight size={14} />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -2571,8 +2582,9 @@ export function SupportSection() {
                 <tr>
                   <th>Ticket #</th>
                   <th>Customer</th>
+                  <th>Contact Info</th>
                   <th>Subject</th>
-                  <th>Category</th>
+                  <th>Source</th>
                   <th>Priority</th>
                   <th>Status</th>
                   <th>Updated</th>
@@ -2585,12 +2597,23 @@ export function SupportSection() {
                     <td className="cell-mono text-[var(--brand-dark,#1A4A22)]">{t.ticket_number}</td>
                     <td>
                       <div className="font-semibold text-gray-900">{t.user_name || 'Customer'}</div>
-                      <div className="cell-sub">{t.user_email || `#${t.user_id}`}</div>
+                      <div className="cell-sub">{t.user_email || (t.user_id ? `#${t.user_id}` : 'Guest')}</div>
+                    </td>
+                    <td>
+                      {t.user_phone ? (
+                        <div className="text-xs font-medium text-gray-700">{t.user_phone}</div>
+                      ) : (
+                        <span className="text-xs text-gray-400 italic">No phone</span>
+                      )}
                     </td>
                     <td className="font-medium text-gray-800 max-w-xs truncate">{t.subject}</td>
-                    <td className="text-xs uppercase font-bold text-gray-500">{t.category}</td>
                     <td>
-                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' ? 'text-red-600' : t.priority === 'high' ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-600'}`}>
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                        {t.source ? t.source.replace(/_/g, ' ') : 'Contact'}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`text-xs font-bold uppercase ${t.priority === 'urgent' || t.priority === 'critical' ? 'text-red-600 font-black' : t.priority === 'high' ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-600'}`}>
                         {t.priority}
                       </span>
                     </td>
@@ -2622,8 +2645,19 @@ export function SupportSection() {
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div>
-                <div className="text-xs text-gray-400 font-bold uppercase">Customer: {activeTicket.user_email || `#${activeTicket.user_id}`}</div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-gray-400 font-bold uppercase">Customer: {activeTicket.user_name || 'Guest'}</span>
+                  {activeTicket.source && (
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      {activeTicket.source.replace(/_/g, ' ')}
+                    </span>
+                  )}
+                </div>
                 <h4 className="text-base font-bold text-gray-900 mt-0.5">{activeTicket.subject}</h4>
+                <div className="flex items-center gap-4 text-xs text-gray-600 mt-1">
+                  {activeTicket.user_email && <span>Email: <a href={`mailto:${activeTicket.user_email}`} className="text-blue-600 underline font-medium">{activeTicket.user_email}</a></span>}
+                  {activeTicket.user_phone && <span>Phone: <a href={`tel:${activeTicket.user_phone}`} className="text-emerald-700 underline font-medium">{activeTicket.user_phone}</a></span>}
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 <select
@@ -2641,8 +2675,8 @@ export function SupportSection() {
             </div>
 
             <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
-              <div className="text-[10px] font-bold uppercase text-gray-400 mb-1">Customer Inquiry:</div>
-              <p className="text-xs text-gray-800 leading-relaxed">{activeTicket.message}</p>
+              <div className="text-[10px] font-bold uppercase text-gray-400 mb-1">Customer Message / Query:</div>
+              <p className="text-xs text-gray-800 leading-relaxed whitespace-pre-wrap">{activeTicket.message}</p>
             </div>
 
             {/* Reply thread */}
@@ -2676,24 +2710,31 @@ export function SupportSection() {
             )}
 
             {/* Staff Reply Box */}
-            <form onSubmit={handleSendReply} className="pt-3 border-t border-gray-100 flex gap-2">
-              <input
-                type="text"
-                required
-                value={staffReply}
-                onChange={(e) => setStaffReply(e.target.value)}
-                placeholder="Type response to customer…"
-                className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
-              />
-              <button
-                type="submit"
-                disabled={sendingReply || !staffReply.trim()}
-                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
-              >
-                <Send size={14} />
-                <span>{sendingReply ? 'Sending…' : 'Send Reply'}</span>
-              </button>
-            </form>
+            {activeTicket.status === 'closed' ? (
+              <div className="pt-3 border-t border-gray-100 flex items-center justify-between p-3 bg-gray-50 rounded-xl text-xs text-gray-500">
+                <span className="font-medium">This ticket is marked as <strong>Closed</strong>.</span>
+                <span className="text-[11px] text-gray-400">Change status to &quot;Open&quot; or &quot;In Progress&quot; above to send more replies.</span>
+              </div>
+            ) : (
+              <form onSubmit={handleSendReply} className="pt-3 border-t border-gray-100 flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={staffReply}
+                  onChange={(e) => setStaffReply(e.target.value)}
+                  placeholder="Type response to customer…"
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingReply || !staffReply.trim()}
+                  className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  <Send size={14} />
+                  <span>{sendingReply ? 'Sending…' : 'Send Reply'}</span>
+                </button>
+              </form>
+            )}
           </div>
         </Modal>
       )}

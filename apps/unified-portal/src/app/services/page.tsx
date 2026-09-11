@@ -30,27 +30,27 @@ const SERVICES = [
     ],
     highlights: ['DHL Express', 'FedEx Priority', 'UPS Saver', 'Aramex', 'Atlantic Economy'],
     cta: 'Calculate Express Rates',
-    ctaHref: '/#rate-calculator',
+    ctaHref: '/pricing',
   },
   {
     id: 'student',
     Icon: GraduationCap,
-    tag: '50% Student Discount',
-    tagColor: 'bg-[var(--brand-primary)] text-[var(--brand-dark)]',
+    tag: '30% Student Discount',
+    tagColor: 'bg-[var(--brand-primary)] text-white',
     title: 'University & Student Express',
     subtitle: 'Priority document lane for study-abroad students',
-    desc: 'Specially designed for university applicants — send transcripts, I-20 forms, SOPs and admissions packets with up to 50% off standard rates and guaranteed delivery timelines.',
+    desc: 'Specially designed for university applicants — send transcripts, I-20 forms, SOPs and admissions packets with 30% off standard rates using promo code STUDENT30 and guaranteed delivery timelines.',
     image: '/images/travel_baggage_packing.jpg',
     accent: 'from-[var(--brand-primary)] to-[var(--brand-dark)]',
     features: [
-      { icon: Zap,   text: 'Up to 50% discounted rates' },
+      { icon: Zap,   text: 'Flat 30% off with promo STUDENT30' },
       { icon: Clock, text: 'Priority document handling' },
       { icon: Check, text: 'Free WES / university envelope' },
       { icon: Shield,text: 'WhatsApp AWB alerts' },
     ],
     highlights: ['University Transcripts', 'I-20 Forms', 'SOPs & LORs', 'Excess Baggage', 'Study Kits'],
     cta: 'Check Student Rates',
-    ctaHref: '/#rate-calculator',
+    ctaHref: '/book?category=Document%20%26%20Parcels&promo=STUDENT30',
   },
   {
     id: 'customs',
@@ -142,26 +142,9 @@ export default function ServicesPage() {
               Documents, parcels, student shipments, e-commerce, excess baggage, heavy cargo — doorstep pickup, transparent pricing, 220+ countries.
             </motion.p>
 
-            {/* Service navigation chips */}
-            <motion.div variants={staggerItem} className="flex flex-wrap gap-2 mb-8">
-              {[
-                { label: 'Worldwide Express', href: '#express' },
-                { label: 'University Express', href: '#student' },
-                { label: 'E-Commerce & B2B', href: '#customs' },
-                { label: 'Heavy Cargo', href: '#pickup' },
-              ].map(({ label, href }) => (
-                <a
-                  key={label}
-                  href={href}
-                  className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 hover:border-white/40 text-white text-xs font-semibold px-4 py-2 rounded-full transition-all"
-                >
-                  {label}
-                </a>
-              ))}
-            </motion.div>
 
             <motion.div variants={staggerItem} className="flex flex-wrap gap-3">
-              <Link href="/#rate-calculator" className="btn-primary shadow-lg">
+              <Link href="/pricing" className="btn-primary shadow-lg">
                 Get Instant Rates <ArrowRight size={16} strokeWidth={2.5} />
               </Link>
               <Link
@@ -343,7 +326,7 @@ export default function ServicesPage() {
               Get live rates from DHL, FedEx, UPS, Aramex & Atlantic in under 30 seconds — no calls, no waiting.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
-              <Link href="/#rate-calculator" className="btn-primary shadow-xl px-8 py-4 text-base">
+              <Link href="/pricing" className="btn-primary shadow-xl px-8 py-4 text-base">
                 Calculate My Rate <ArrowRight size={18} />
               </Link>
               <Link

@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
         source: "/uploads/:path*",
         destination: `${backendUrl}/uploads/:path*`,
       },
+      {
+        source: "/dashboard/shipments/:id/aero-bill",
+        destination: "/shipments/:id/aero-bill",
+      },
     ];
   },
 

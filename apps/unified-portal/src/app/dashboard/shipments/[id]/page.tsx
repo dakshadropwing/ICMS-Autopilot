@@ -27,6 +27,7 @@ const JOURNEY_STEPS = [
 ];
 
 const STATUS_HUMAN: Record<string, string> = {
+  payment_pending:     'Payment Pending',
   pending:             'Booking Confirmed (Pending)',
   booked:              'Booking Confirmed',
   confirmed:           'Booking Confirmed',
@@ -52,6 +53,7 @@ const STATUS_HUMAN: Record<string, string> = {
 };
 
 const STATUS_PILL: Record<string, string> = {
+  payment_pending:     'bg-amber-50   text-amber-900 border border-amber-300 font-bold',
   pending:             'bg-[var(--brand-light)]   text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   booked:              'bg-[var(--brand-light)]    text-[var(--brand-dark)] border border-[var(--brand-tint-border)]',
   confirmed:           'bg-emerald-50 text-emerald-700 border border-emerald-200',
@@ -104,6 +106,14 @@ function ShipmentProgress({ status }: { status: string }) {
     return (
       <div className="flex items-center gap-2 text-red-500 text-sm font-medium">
         <AlertCircle size={15} /> This shipment was cancelled
+      </div>
+    );
+  }
+  if (status === 'payment_pending') {
+    return (
+      <div className="flex items-center gap-2 text-amber-800 bg-amber-50 border border-amber-200 px-4 py-2.5 rounded-2xl text-xs font-bold">
+        <Clock size={15} className="text-amber-600 shrink-0 animate-pulse" />
+        <span>Payment Pending — Complete payment to confirm booking and schedule doorstep pickup.</span>
       </div>
     );
   }
@@ -392,93 +402,115 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
             initial="hidden"
             animate="show"
           >
+            {(shipment.status === 'payment_pending' || (shipment.payment_mode === 'prepaid_online' && shipment.payment_status === 'pending')) && (
+              <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                    <Clock size={20} className="animate-pulse" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black text-amber-900">Payment Pending for this Booking</h4>
+                    <p className="text-xs text-amber-800 mt-0.5">
+                      Amount Due: <b className="font-extrabold text-amber-950">₹{(shipment.total_price || 0).toLocaleString('en-IN')}</b>. Complete payment to confirm booking and schedule pickup.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href={`/pay/${shipment.id}`}
+                  className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shadow-sm text-center shrink-0 transition-all"
+                >
+                  Complete Payment Now →
+                </Link>
+              </div>
+            )}
+
             {/* ── Header ── */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="px-6 pt-6 pb-4">
-                <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+              <div className="p-5 sm:p-6 space-y-4">
+                {/* Route & Status Row */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-ink font-bold text-xl">
+                    <div className="flex items-center gap-2 text-ink font-bold text-lg sm:text-xl">
                       <span>{shipment.sender_city ?? 'India'}</span>
-                      <ChevronRight size={16} className="text-gray-300" strokeWidth={3} />
+                      <ChevronRight size={16} className="text-gray-300 shrink-0" strokeWidth={3} />
                       <span>{shipment.receiver_country}</span>
                     </div>
-                    <p className="text-sm text-ink-muted font-medium mt-1">
+                    <p className="text-xs sm:text-sm text-ink-muted font-medium mt-0.5">
                       to {shipment.receiver_name}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-sm font-semibold px-3 py-1.5 rounded-full ${pill}`}>
+                  <div className="flex items-center gap-2 self-start sm:self-center">
+                    <span className={`text-xs sm:text-sm font-bold px-3 py-1.5 rounded-full ${pill}`}>
                       {human}
                     </span>
-                    <Link
-                      href={`/dashboard/shipments/${shipment.id}/aero-bill`}
-                      className="flex items-center gap-1.5 text-xs font-bold text-white bg-brand hover:bg-brand-dark px-3 py-1.5 rounded-xl transition-all shadow-sm"
-                      title="View and print official Aerobill consignment note"
-                    >
-                      <Printer size={13} strokeWidth={2.5} /> Print Aerobill
-                    </Link>
-                    <button
-                      onClick={() => handleDownloadDoc('awb')}
-                      className="flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white px-3 py-1.5 rounded-xl transition-all"
-                      title="Download official client AWB PDF"
-                    >
-                      <FileText size={12} strokeWidth={2} /> AWB PDF
-                    </button>
-                    <button
-                      onClick={() => handleDownloadDoc('invoice')}
-                      className="flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white px-3 py-1.5 rounded-xl transition-all"
-                      title="Download commercial invoice PDF"
-                    >
-                      <FileText size={12} strokeWidth={2} /> Invoice PDF
-                    </button>
-                    <button
-                      onClick={() => window.print()}
-                      className="flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white px-3 py-1.5 rounded-xl transition-all"
-                      title="Print receipt"
-                    >
-                      <Printer size={12} strokeWidth={2} /> Receipt
-                    </button>
                   </div>
                 </div>
 
-                {/* Key numbers */}
-                <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm pb-4">
-                  <div>
-                    <p className="text-xs text-ink-muted font-medium">Booking</p>
-                    <p className="font-mono font-bold text-brand">{shipment.booking_number}</p>
+                {/* Actions Toolbar */}
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-gray-50">
+                  <Link
+                    href={`/dashboard/shipments/${shipment.id}/aero-bill`}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-brand hover:bg-brand-dark px-3 py-2 rounded-xl transition-all shadow-xs"
+                    title="View and print official Aerobill consignment note"
+                  >
+                    <Printer size={13} strokeWidth={2.5} /> Print Aerobill
+                  </Link>
+                  <button
+                    onClick={() => handleDownloadDoc('awb')}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white hover:bg-brand-light/30 px-3 py-2 rounded-xl transition-all cursor-pointer"
+                    title="Download official client AWB PDF"
+                  >
+                    <FileText size={12} strokeWidth={2} /> AWB PDF
+                  </button>
+                  <button
+                    onClick={() => handleDownloadDoc('invoice')}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white hover:bg-brand-light/30 px-3 py-2 rounded-xl transition-all cursor-pointer"
+                    title="Download commercial invoice PDF"
+                  >
+                    <FileText size={12} strokeWidth={2} /> Invoice PDF
+                  </button>
+                  <Link
+                    href={`/receipt?booking=${encodeURIComponent(shipment.booking_number)}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white hover:bg-brand-light/30 px-3 py-2 rounded-xl transition-all cursor-pointer"
+                    title="View and print official tax invoice receipt"
+                  >
+                    <Printer size={12} strokeWidth={2} /> Tax Receipt
+                  </Link>
+                </div>
+
+                {/* Key numbers grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 bg-[#F9FBF9] p-3.5 rounded-2xl border border-gray-100 text-xs">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Booking</p>
+                    <p className="font-mono font-bold text-brand text-xs sm:text-sm truncate mt-0.5" title={shipment.booking_number}>{shipment.booking_number}</p>
                   </div>
-                  {shipment.awb_number && (
-                    <div>
-                      <p className="text-xs text-ink-muted font-medium">AWB</p>
-                      <p className="font-mono font-bold text-ink">{shipment.awb_number}</p>
-                    </div>
-                  )}
-                  {shipment.courier_name && (
-                    <div>
-                      <p className="text-xs text-ink-muted font-medium">Courier</p>
-                      <p className="font-semibold text-ink">{shipment.courier_name}</p>
-                    </div>
-                  )}
-                  {price && (
-                    <div>
-                      <p className="text-xs text-ink-muted font-medium">Total</p>
-                      <p className="font-bold text-ink">{price}</p>
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-xs text-ink-muted font-medium">Booked</p>
-                    <p className="font-semibold text-ink">{fmtDate(shipment.created_at)}</p>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">AWB</p>
+                    <p className="font-mono font-bold text-ink text-xs sm:text-sm truncate mt-0.5" title={shipment.awb_number || 'Pending'}>{shipment.awb_number || '—'}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Courier</p>
+                    <p className="font-bold text-ink text-xs sm:text-sm truncate mt-0.5">{shipment.courier_name || 'Standard'}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Total</p>
+                    <p className="font-extrabold text-ink text-xs sm:text-sm truncate mt-0.5">{price || '—'}</p>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 min-w-0">
+                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Booked</p>
+                    <p className="font-semibold text-ink text-xs sm:text-sm truncate mt-0.5">{fmtDate(shipment.created_at)}</p>
                   </div>
                 </div>
 
                 {/* Journey progress */}
-                <div className="border-t border-gray-50 pt-4">
+                <div className="border-t border-gray-50 pt-3">
                   <ShipmentProgress status={shipment.status} />
                 </div>
 
                 {/* ETA */}
                 {shipment.estimated_days && (
-                  <div className="mt-3 flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 pt-1">
                     <Clock size={12} className="text-brand" strokeWidth={2.5} />
                     <span className="text-xs text-ink-soft font-medium">
                       Estimated delivery: <strong className="text-brand">{shipment.estimated_days}</strong>

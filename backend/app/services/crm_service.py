@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 
 from app.models.crm import CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotation
 from app.models.user import User
+from app.models.address import Address
 from app.models.shipment import Shipment
 from app.models.kyc import KYCDocument
 from app.models.support import SupportTicket
@@ -852,6 +853,7 @@ def get_customer_360(tenant_id: int, customer_id: int, db: Session) -> Customer3
         raise HTTPException(status_code=404, detail="Customer not found")
 
     shipments = db.query(Shipment).filter(Shipment.tenant_id == tenant_id, Shipment.customer_id == customer_id).order_by(desc(Shipment.created_at)).all()
+    addresses = db.query(Address).filter(Address.user_id == customer_id).all()
     kyc_docs = db.query(KYCDocument).filter(KYCDocument.user_id == customer_id).all()
     tickets = db.query(SupportTicket).filter(SupportTicket.tenant_id == tenant_id, SupportTicket.user_id == customer_id).all()
     activities = db.query(CRMActivity).filter(CRMActivity.tenant_id == tenant_id, CRMActivity.customer_id == customer_id).order_by(desc(CRMActivity.created_at)).all()
@@ -959,8 +961,13 @@ def get_customer_360(tenant_id: int, customer_id: int, db: Session) -> Customer3
         kyc_documents=[
             {
                 "id": k.id,
-                "document_type": k.document_type,
+                "doc_type": k.doc_type,
+                "document_type": k.doc_type,
+                "file_url": k.file_url,
+                "file_name": k.file_name,
+                "mime_type": k.mime_type,
                 "status": k.status,
+                "rejection_reason": k.rejection_reason,
                 "created_at": k.created_at.isoformat() if k.created_at else None,
             }
             for k in kyc_docs
@@ -974,6 +981,23 @@ def get_customer_360(tenant_id: int, customer_id: int, db: Session) -> Customer3
                 "priority": tk.priority,
             }
             for tk in tickets
+        ],
+        addresses=[
+            {
+                "id": a.id,
+                "label": a.label,
+                "full_name": a.full_name,
+                "phone": a.phone,
+                "address_line1": a.address_line1,
+                "city": a.city,
+                "state": a.state,
+                "pincode": a.pincode,
+                "country": a.country,
+                "is_default": a.is_default,
+                "latitude": a.latitude,
+                "longitude": a.longitude,
+            }
+            for a in addresses
         ],
         timeline=events[:30],
     )

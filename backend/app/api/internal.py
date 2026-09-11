@@ -260,7 +260,8 @@ def internal_invite_tenant_user(tenant_id: int, body: TenantUserInviteIn, db: Se
     allowed_roles = {"admin", "pickup_executive", "customer"}
     if body.role not in allowed_roles:
         raise HTTPException(status_code=422, detail=f"Role must be one of: {allowed_roles}")
-    if db.query(User).filter(User.email == body.email).first():
+    # B6: email is unique per tenant — check within the target tenant only.
+    if db.query(User).filter(User.email == body.email, User.tenant_id == tenant_id).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists")
 
     raw_password = body.password or _secrets.token_urlsafe(12)
@@ -362,7 +363,10 @@ def internal_list_operators(db: Session = Depends(get_db)):
 
 @router.post("/operators/invite", dependencies=[Depends(require_internal_secret)])
 def internal_invite_operator(body: OperatorInviteIn, db: Session = Depends(get_db)):
-    if db.query(User).filter(User.email == body.email).first():
+    # Platform operators are tenant-less (tenant_id NULL). SQL treats NULLs as
+    # distinct in the (tenant_id, email) unique, so global operator-email
+    # uniqueness is enforced here at the application layer (B6).
+    if db.query(User).filter(User.email == body.email, User.tenant_id.is_(None)).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists")
     raw_password = body.password or _secrets.token_urlsafe(16)
     new_op = User(
@@ -599,8 +603,10 @@ def internal_review_kyc(doc_id: int, body: KYCReviewIn, db: Session = Depends(ge
     doc.status = body.status
     doc.reviewed_by_id = actor.id if actor else None
     doc.reviewed_at = datetime.datetime.utcnow()
-    if body.rejection_reason:
+    if body.status == "rejected":
         doc.rejection_reason = body.rejection_reason
+    else:
+        doc.rejection_reason = None
 
     user = db.query(User).filter(User.id == doc.user_id).first()
     _log_audit(db, action=f"kyc_{body.status}", actor=actor, tenant_id=user.tenant_id if user else None,

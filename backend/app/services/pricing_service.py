@@ -35,20 +35,60 @@ logger = logging.getLogger("icms.pricing")
 from app.core.cache import pricing_cache
 
 
-def get_pricing_config(db: Session) -> PricingConfig:
-    """Return the singleton pricing config, creating it with defaults if absent."""
-    cached = pricing_cache.get("pricing_config")
+def get_pricing_config(db: Session, tenant_id: Optional[int] = None) -> PricingConfig:
+    """Return the active pricing config, creating a default if absent.
+
+    B5 (tenant-scoped pricing): prefer the requesting tenant's own config row,
+    then fall back to the platform-wide default (``tenant_id IS NULL``). When no
+    tenant context is supplied (``tenant_id is None``) this behaves exactly as
+    before — the global default — so existing single-tenant pricing is unchanged.
+    """
+    cache_key = "pricing_config:{0}".format(tenant_id if tenant_id is not None else "global")
+    cached = pricing_cache.get(cache_key)
     if cached is not None:
         return db.merge(cached, load=False)
 
-    config = db.query(PricingConfig).first()
+    config = None
+    if tenant_id is not None:
+        config = (
+            db.query(PricingConfig)
+            .filter(PricingConfig.tenant_id == tenant_id)
+            .first()
+        )
     if config is None:
-        config = PricingConfig()
+        # Platform default: the row with no tenant. Fall back to any legacy
+        # single row (pre-B5 deployments store one row with tenant_id NULL).
+        config = (
+            db.query(PricingConfig)
+            .filter(PricingConfig.tenant_id.is_(None))
+            .first()
+        )
+    if config is None:
+        config = PricingConfig()  # tenant_id NULL → the platform default
         db.add(config)
         db.commit()
         db.refresh(config)
-    pricing_cache.set("pricing_config", config, ttl_seconds=600)
+    pricing_cache.set(cache_key, config, ttl_seconds=600)
     return config
+
+
+def _resolve_country_override(
+    db: Session, country: str, tenant_id: Optional[int] = None
+) -> Optional[CountryRateOverride]:
+    """Active country rate override for `country`, tenant-first then global (B5).
+
+    A tenant's own row wins; otherwise the platform default (`tenant_id IS NULL`)
+    applies. With no tenant context this is the pre-B5 behaviour (global only).
+    """
+    base = db.query(CountryRateOverride).filter(
+        CountryRateOverride.country_name.ilike(country),
+        CountryRateOverride.is_active.is_(True),
+    )
+    if tenant_id is not None:
+        tenant_row = base.filter(CountryRateOverride.tenant_id == tenant_id).first()
+        if tenant_row is not None:
+            return tenant_row
+    return base.filter(CountryRateOverride.tenant_id.is_(None)).first()
 
 
 def _f(value, fallback: float) -> float:
@@ -301,7 +341,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     Resolves country through carrier-specific zones, validates postal codes & remote areas,
     and returns quotes for all eligible carriers.
     """
-    config = get_pricing_config(db)
+    config = get_pricing_config(db, getattr(req, "tenant_id", None))
     divisor = _f(config.volumetric_divisor, 5000.0)
     min_chargeable = _f(config.min_chargeable_weight_kg, 0.5)
 
@@ -337,10 +377,8 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     # -----------------------------------------------------------------------
     # 0. Admin CountryRateOverride Check (Highest Priority if active)
     # -----------------------------------------------------------------------
-    override = db.query(CountryRateOverride).filter(
-        CountryRateOverride.country_name.ilike(clean_country),
-        CountryRateOverride.is_active.is_(True),
-    ).first()
+    # B5: prefer this tenant's country override, then the platform default row.
+    override = _resolve_country_override(db, clean_country, getattr(req, "tenant_id", None))
 
     if override:
         base_rate = round(float(override.per_kg_rate) * chargeable, 2)
