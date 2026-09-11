@@ -194,18 +194,18 @@ function OrderSummary({
         {promoDiscount?.valid && (
           <div className="flex justify-between text-brand font-bold">
             <span>Coupon Discount ({promoDiscount.code})</span>
-            <span>-₹{promoDiscount.discount_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            <span>-₹{promoDiscount.discount_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
         )}
         {useWallet && walletDeduction > 0 && (
           <div className="flex justify-between text-[var(--brand-dark)] font-bold bg-[var(--brand-light)] px-2 py-1 rounded-lg">
             <span>UniEx Wallet Credits</span>
-            <span>-₹{walletDeduction.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+            <span>-₹{walletDeduction.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
         )}
         <div className="flex justify-between text-base font-black border-t-2 border-gray-100 pt-3 text-ink">
           <span>NET PAYABLE</span>
-          <span className="text-brand">₹{finalPayable.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+          <span className="text-brand">₹{finalPayable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
       </div>
 
@@ -2525,7 +2525,7 @@ function BookContent() {
                             <>
                               <CheckCircle2 size={20} />
                               <span>
-                                Confirm Booking & Pay ₹{Math.max(0, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) - (useWallet ? Math.min(walletBalance, totalPrice) : 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                                Confirm Booking & Pay ₹{Math.max(0, (promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) - (useWallet ? Math.min(walletBalance, totalPrice) : 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </span>
                             </>
                           )}

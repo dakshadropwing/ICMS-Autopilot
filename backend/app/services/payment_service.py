@@ -13,6 +13,7 @@ Credentials are loaded from env vars:
 If credentials are not set, the service falls back to MOCK mode,
 which auto-approves payments without calling Razorpay (useful for local demo).
 """
+import datetime
 import hashlib
 import hmac
 import logging
@@ -25,8 +26,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
+from app.models.notification import Notification
 from app.models.wallet import WalletTransaction
 from app.services import wallet_service
+from app.services import notification_service
 
 logger = logging.getLogger(__name__)
 
@@ -345,7 +349,6 @@ def verify_and_capture(
             )
             db.add(notif)
             try:
-                from app.services.notification_service import notification_service
                 notification_service.send_booking_confirmation(
                     phone=shipment.sender_phone,
                     booking_number=shipment.booking_number,
@@ -411,7 +414,6 @@ def verify_and_capture(
         )
         db.add(notif)
         try:
-            from app.services.notification_service import notification_service
             notification_service.send_booking_confirmation(
                 phone=shipment.sender_phone,
                 booking_number=shipment.booking_number,

@@ -108,41 +108,40 @@ def _redeem_coupon(db: Session, code: str, subtotal: float):
     return coupon.code, discount
 
 
-def _resolve_pricing(req: ShipmentCreate, db: Session):
+def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
     """Compute the authoritative price for a booking, server-side.
 
     Enforces mandatory postal code validation and calculates volumetric/chargeable
     weights and remote/medicine/electronics surcharges.
+
+    IMPORTANT: We intentionally do NOT fall back to hardcoded postal codes when the
+    customer didn't supply one. The live quote on the book page sends an empty
+    postal code in that case, resolving pricing via country-level zone only.
+    Using a fallback postcode here would match a POSTCODE_PREFIX zone with
+    different slabs — producing a price mismatch vs what the customer saw.
     """
     from app.services.postal_verification_service import verify_postal_code
 
-    pincode = (req.receiver_pincode or "").strip()
-    if not pincode:
-        # Fallback default postal codes for legacy fixtures without explicit ZIP
-        country_lower = (req.receiver_country or "").lower()
-        if "united states" in country_lower or "usa" in country_lower or "us" == country_lower:
-            pincode = "90210"
-        elif "united kingdom" in country_lower or "uk" in country_lower:
-            pincode = "SW1A 1AA"
-        elif "germany" in country_lower:
-            pincode = "10115"
-        elif "australia" in country_lower:
-            pincode = "2000"
-        elif "india" in country_lower:
-            pincode = "600032"
-        else:
-            pincode = "10001"
+    pincode = (req.receiver_pincode or "").strip() or None
 
-    postal_res = verify_postal_code(req.receiver_country, pincode)
-    if req.receiver_pincode and not postal_res.get("is_valid", False):
-        raise HTTPException(
-            status_code=400,
-            detail=postal_res.get("message", "Invalid destination Postal/ZIP code format."),
-        )
+    if pincode:
+        postal_res = verify_postal_code(req.receiver_country, pincode)
+        if not postal_res.get("is_valid", False):
+            raise HTTPException(
+                status_code=400,
+                detail=postal_res.get("message", "Invalid destination Postal/ZIP code format."),
+            )
+
+    # Derive category flags from the category string, matching the frontend
+    # CATEGORIES definition so the server re-price produces the same surcharges
+    # the live quote showed (medicine +₹450, electronics +₹350, etc.)
+    cat_lower = (req.category or "").lower()
+    is_medicine   = "medicine" in cat_lower or "health" in cat_lower or "pharma" in cat_lower
+    is_electronics = "electronic" in cat_lower or "spare" in cat_lower or "circuit" in cat_lower or "battery" in cat_lower
 
     quote = calculate_pricing(PricingRequest(
         destination_country=req.receiver_country,
-        destination_postal_code=pincode,
+        destination_postal_code=pincode or "",
         boxes=req.boxes,
         actual_weight=req.actual_weight,
         length=req.length,
@@ -150,8 +149,16 @@ def _resolve_pricing(req: ShipmentCreate, db: Session):
         height=req.height,
         category=req.category,
         is_commercial=bool(req.category and req.category.lower() == "commercial"),
-        declared_value=req.declared_value or 0.0,
+        is_medicine=is_medicine,
+        is_electronics=is_electronics,
+        # declared_value intentionally omitted here — it drives insurance, which
+        # was not included in the live quote shown to the customer.
+        declared_value=0.0,
+        # Pass customer_id so customer-level pricing rules & discounts are applied,
+        # ensuring the authoritative server price matches the live quote the customer saw.
+        customer_id=customer_id,
     ), db)
+
 
     if not quote.options:
         raise HTTPException(
@@ -200,7 +207,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     # Price, surcharges, and weights are computed server-side — never taken from the client.
     (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
      medicine_surcharge, electronics_surcharge, is_remote, gst,
-     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db)
+     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, customer_id=customer_id)
 
     coupon_code, discount_amount = _redeem_coupon(db, req.coupon_code, total_price)
     if discount_amount:
