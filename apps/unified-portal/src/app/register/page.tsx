@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo, Suspense } from 'react';
+import { useState, useCallback, useMemo, Suspense, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -91,6 +91,36 @@ function RegisterContent() {
   const [showCPw, setShowCPw] = useState(false);
   const [agreed, setAgreed] = useState(false);
 
+  // Restore saved form draft from sessionStorage on mount
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem('uniex_register_draft');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setForm({
+          email: parsed.email || '',
+          password: parsed.password || '',
+          confirm_password: parsed.confirm_password || '',
+          full_name: parsed.full_name || '',
+          phone: parsed.phone || '',
+        });
+        if (typeof parsed.agreed === 'boolean') {
+          setAgreed(parsed.agreed);
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Save form draft to sessionStorage on every change
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        'uniex_register_draft',
+        JSON.stringify({ ...form, agreed })
+      );
+    } catch {}
+  }, [form, agreed]);
+
   const passwordScore = useMemo(() => scorePassword(form.password), [form.password]);
   const passwordsMatch = form.confirm_password
     ? form.password === form.confirm_password
@@ -114,6 +144,9 @@ function RegisterContent() {
       try {
         const { confirm_password: _confirm, ...payload } = form;
         await register(payload);
+        try {
+          sessionStorage.removeItem('uniex_register_draft');
+        } catch {}
         if (redirectUrl && redirectUrl.startsWith('/')) {
           router.push(redirectUrl);
         } else {
@@ -342,11 +375,11 @@ function RegisterContent() {
                 />
                 <span className="text-xs leading-relaxed text-ink-soft">
                   I agree to the{' '}
-                  <Link href="/terms" className="font-semibold text-brand hover:underline">
+                  <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
                     Terms of Service
                   </Link>{' '}
                   and{' '}
-                  <Link href="/privacy" className="font-semibold text-brand hover:underline">
+                  <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
                     Privacy Policy
                   </Link>
                   .
