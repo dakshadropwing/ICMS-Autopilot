@@ -64,6 +64,7 @@ export default function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [savingPwd, setSavingPwd] = useState(false);
   const [pwdSuccess, setPwdSuccess] = useState(false);
   const [pwdError, setPwdError] = useState('');
@@ -83,11 +84,19 @@ export default function ProfilePage() {
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 8) {
+    const cur = currentPassword.trim();
+    const np = newPassword.trim();
+    const cp = confirmPassword.trim();
+
+    if (!cur) {
+      setPwdError('Please enter your current password');
+      return;
+    }
+    if (np.length < 8) {
       setPwdError('New password must be at least 8 characters long');
       return;
     }
-    if (newPassword !== confirmPassword) {
+    if (np !== cp) {
       setPwdError('Passwords do not match');
       return;
     }
@@ -97,13 +106,13 @@ export default function ProfilePage() {
     try {
       await apiFetch('/api/auth/change-password', {
         method: 'POST',
-        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+        body: JSON.stringify({ current_password: cur, new_password: np }),
       });
       setPwdSuccess(true);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setTimeout(() => setPwdSuccess(false), 4000);
+      setTimeout(() => setPwdSuccess(false), 5000);
     } catch (e: unknown) {
       setPwdError(e instanceof Error ? e.message : 'Failed to change password');
     } finally {
@@ -329,9 +338,18 @@ export default function ProfilePage() {
               <form onSubmit={handlePasswordChange} className="space-y-4">
                 {/* Current Password */}
                 <div>
-                  <label htmlFor="profile-current-pw" className="block text-xs font-bold text-gray-700 mb-1.5">
-                    Current Password *
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="profile-current-pw" className="block text-xs font-bold text-gray-700">
+                      Current Password *
+                    </label>
+                    <Link
+                      href="/login?tab=forgot"
+                      target="_blank"
+                      className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
                   <div className="flex items-center border border-gray-200 rounded-xl px-3.5 py-2.5 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-100 bg-[#F8FAF8] transition-all">
                     <Lock size={15} className="text-gray-400 mr-2.5 shrink-0" />
                     <input
@@ -346,7 +364,8 @@ export default function ProfilePage() {
                     <button
                       type="button"
                       onClick={() => setShowCurrent(!showCurrent)}
-                      className="text-gray-400 hover:text-gray-600 ml-2"
+                      className="text-gray-400 hover:text-gray-600 ml-2 cursor-pointer"
+                      title={showCurrent ? 'Hide password' : 'Show password'}
                     >
                       {showCurrent ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
@@ -366,13 +385,14 @@ export default function ProfilePage() {
                       required
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Minimum 8 characters"
+                      placeholder="Minimum 8 characters (with uppercase & number)"
                       className="flex-1 text-xs bg-transparent focus:outline-none text-gray-900 font-medium"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNew(!showNew)}
-                      className="text-gray-400 hover:text-gray-600 ml-2"
+                      className="text-gray-400 hover:text-gray-600 ml-2 cursor-pointer"
+                      title={showNew ? 'Hide password' : 'Show password'}
                     >
                       {showNew ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
@@ -392,13 +412,21 @@ export default function ProfilePage() {
                     <Lock size={15} className="text-gray-400 mr-2.5 shrink-0" />
                     <input
                       id="profile-confirm-pw"
-                      type="password"
+                      type={showConfirm ? 'text' : 'password'}
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repeat new password"
                       className="flex-1 text-xs bg-transparent focus:outline-none text-gray-900 font-medium"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm(!showConfirm)}
+                      className="text-gray-400 hover:text-gray-600 ml-2 cursor-pointer mr-1"
+                      title={showConfirm ? 'Hide password' : 'Show password'}
+                    >
+                      {showConfirm ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
                     {confirmPassword && newPassword && (
                       confirmPassword === newPassword
                         ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
@@ -408,22 +436,22 @@ export default function ProfilePage() {
                 </div>
 
                 {pwdError && (
-                  <div className="flex items-center gap-2 text-red-600 text-xs bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 text-red-600 text-xs bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 animate-shake">
                     <AlertCircle size={15} className="shrink-0" />
                     <span>{pwdError}</span>
                   </div>
                 )}
 
                 {pwdSuccess && (
-                  <div className="flex items-center gap-2 text-emerald-700 text-xs bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5">
-                    <CheckCircle size={15} className="shrink-0" />
-                    <span>Password updated successfully!</span>
+                  <div className="flex items-center gap-2 text-emerald-800 text-xs bg-emerald-50 border border-emerald-300 rounded-xl px-3.5 py-2.5">
+                    <CheckCircle size={15} className="shrink-0 text-emerald-600" />
+                    <span className="font-bold">Password updated successfully!</span>
                   </div>
                 )}
 
                 <button
                   type="submit"
-                  disabled={savingPwd || !currentPassword || !newPassword || !confirmPassword}
+                  disabled={savingPwd || !currentPassword || !newPassword || !confirmPassword || newPassword !== confirmPassword}
                   className="w-full py-3 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:opacity-50 text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
                 >
                   {savingPwd ? <RefreshCw size={15} className="animate-spin" /> : <Lock size={14} />}

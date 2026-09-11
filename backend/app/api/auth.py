@@ -22,12 +22,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.deps import get_db, get_current_user
 from app.core.security import (
     create_access_token,
     validate_password_strength,
     PasswordStrengthError,
+    verify_password,
+    get_password_hash,
 )
 from app.middleware.rate_limiter import limiter
 from app.schemas.auth import (
@@ -47,6 +48,7 @@ from app.services.otp_service import (
 )
 from app.services import refresh_service
 from app.models.user import User
+
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -75,19 +77,9 @@ def register(request: Request, req: RegisterRequest, db: Session = Depends(get_d
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit(settings.AUTH_RATE_LIMIT)
 def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
-    """Authenticate with email + password.
-
-    Rate limit: 10/minute per IP (independent of account lockout).
-    Failed attempts are also counted per-email; after MAX_LOGIN_ATTEMPTS
-    (default 5) the account is locked for LOCKOUT_MINUTES (default 15 min).
-    """
-    # Use the rightmost trusted IP from X-Forwarded-For to resist header
-    # spoofing. Our reverse proxy (Nginx/ALB) appends the real client IP as
-    # the last entry, so we take that. If no proxy header exists, fall back
-    # to the direct connection address.
+    """Authenticate with email + password."""
     _forwarded = request.headers.get("x-forwarded-for", "")
     if _forwarded:
-        # Last entry is appended by our trusted proxy — cannot be forged by client.
         client_ip = _forwarded.split(",")[-1].strip()
     else:
         client_ip = request.client.host if request.client else "unknown"
@@ -143,15 +135,13 @@ def change_password(
         raise HTTPException(status_code=422, detail=str(exc))
 
     # Verify current password
-    if not bcrypt.checkpw(
-        body.current_password.encode(), current_user.hashed_password.encode()
+    if not current_user.hashed_password or not verify_password(
+        body.current_password, current_user.hashed_password
     ):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
 
     # Hash new password with 12 rounds
-    current_user.hashed_password = bcrypt.hashpw(
-        body.new_password.encode(), bcrypt.gensalt(rounds=12)
-    ).decode()
+    current_user.hashed_password = get_password_hash(body.new_password)
     db.commit()
     return None
 
