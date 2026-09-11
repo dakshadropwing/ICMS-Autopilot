@@ -451,7 +451,12 @@ function TrackContent() {
                                   <p className="text-xs font-bold text-[#171A17]">{(evt.status || 'UPDATE').replace(/_/g, ' ').toUpperCase()}</p>
                                   {evt.timestamp && <span className="text-[11px] text-gray-400 font-mono">{fmtDate(evt.timestamp)}</span>}
                                 </div>
-                                {evt.location && <p className="text-xs text-[#2C6E35] font-bold mb-0.5 break-words">📍 Location: {evt.location}</p>}
+                                {evt.location && (
+                                  <p className="text-xs text-[#2C6E35] font-bold mb-0.5 break-words flex items-center gap-1.5">
+                                    <MapPin size={13} className="shrink-0 text-[#2C6E35]" />
+                                    <span>Location: {evt.location}</span>
+                                  </p>
+                                )}
                                 {evt.description && <p className="text-xs text-[#565C56] font-normal break-words">{evt.description}</p>}
                               </div>
                             </div>

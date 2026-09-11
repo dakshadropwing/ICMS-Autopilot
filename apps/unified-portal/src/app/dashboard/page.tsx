@@ -494,12 +494,14 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
 
           <div className="px-6 py-5 space-y-4">
             {[
-              { icon: '📦', title: 'Book a shipment', desc: 'Get an instant quote and arrange pickup in minutes.' },
-              { icon: '📍', title: 'Track in real time', desc: 'Follow your package from pickup to delivery.' },
-              { icon: '💬', title: 'We\'re here to help', desc: 'WhatsApp or call us — always a real person.' },
+              { icon: <Package size={18} className="text-brand" />, title: 'Book a shipment', desc: 'Get an instant quote and arrange pickup in minutes.' },
+              { icon: <MapPin size={18} className="text-brand" />, title: 'Track in real time', desc: 'Follow your package from pickup to delivery.' },
+              { icon: <MessageSquare size={18} className="text-brand" />, title: 'We\'re here to help', desc: 'WhatsApp or call us — always a real person.' },
             ].map((step, i) => (
               <div key={i} className="flex items-start gap-3">
-                <span className="text-xl shrink-0">{step.icon}</span>
+                <div className="w-8 h-8 rounded-xl bg-brand-light flex items-center justify-center shrink-0">
+                  {step.icon}
+                </div>
                 <div>
                   <p className="text-sm font-bold text-ink">{step.title}</p>
                   <p className="text-xs text-ink-muted mt-0.5 font-medium">{step.desc}</p>
