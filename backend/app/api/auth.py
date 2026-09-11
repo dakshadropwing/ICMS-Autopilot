@@ -41,6 +41,7 @@ from app.schemas.auth import (
 )
 from app.schemas.user import UserOut
 from app.services.auth_service import register_user, login_user
+from app.services.user_lookup import find_user_by_email
 from app.services.otp_service import (
     generate_and_store_otp, verify_otp_and_activate,
     generate_and_store_phone_otp, verify_phone_otp_and_get_user,
@@ -102,7 +103,9 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     ):
         from app.models.superadmin import SuperAdminSession
         import datetime as _dt
-        _user = db.query(User).filter(User.email == req.email).first()
+        # B6: emails are unique only per tenant now — resolve by the id the login
+        # already authenticated, not by email (which could match another tenant).
+        _user = db.query(User).filter(User.id == token_response.user_id).first()
         if _user:
             _session = SuperAdminSession(
                 user_id=_user.id,
@@ -164,7 +167,9 @@ def change_password(
 @limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db)):
     """Send a 6-digit OTP to the given email for account verification."""
-    generate_and_store_otp(req.email, db)
+    # B6: resolve the target account within the request's tenant so a shared
+    # address in another tenant is never issued this OTP.
+    generate_and_store_otp(req.email, db, resolve_tenant_from_request(request, db))
     return OTPSendResponse(
         message="If an account exists for that address, an OTP has been sent. Valid for 5 minutes.",
     )
@@ -174,7 +179,7 @@ def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db
 @limiter.limit(settings.AUTH_RATE_LIMIT)
 def otp_verify(request: Request, req: OTPVerifyRequest, db: Session = Depends(get_db)):
     """Verify the OTP and mark the user account as verified."""
-    user = verify_otp_and_activate(req.email, req.otp, db)
+    user = verify_otp_and_activate(req.email, req.otp, db, resolve_tenant_from_request(request, db))
     return OTPVerifyResponse(
         message="Email verified successfully. Your account is now active.",
         is_verified=user.is_verified,
@@ -298,7 +303,9 @@ class ResetPasswordRequest(BaseModel):
 @limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session = Depends(get_db)):
     """Check whether the email is registered and generate/send a reset code if found."""
-    user = db.query(User).filter(User.email == body.email.lower()).first()
+    # B6: scope to the request's tenant so the reset targets the right account.
+    _reset_tid = resolve_tenant_from_request(request, db)
+    user = find_user_by_email(db, body.email.lower(), _reset_tid)
     if not user:
         raise HTTPException(
             status_code=404,
@@ -354,7 +361,8 @@ def reset_password(request: Request, body: ResetPasswordRequest, db: Session = D
     if not otp:
         raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
 
-    user = db.query(User).filter(User.email == body.email.lower()).first()
+    # B6: resolve the account within the request's tenant.
+    user = find_user_by_email(db, body.email.lower(), resolve_tenant_from_request(request, db))
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
 

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
 from app.core.rbac import user_has_permission
+from app.core.tenant import require_tenant_feature
 from app.core.security import decode_access_token
 from app.core.ws_manager import support_manager
 from app.database import SessionLocal
@@ -214,7 +215,15 @@ def _persist_bot_reply(db: Session, conv: SupportConversation, customer: User, c
 # ---------------------------------------------------------------------------
 # REST — conversations
 # ---------------------------------------------------------------------------
-@router.post("/conversations", response_model=ConversationDetail, status_code=201)
+@router.post(
+    "/conversations",
+    response_model=ConversationDetail,
+    status_code=201,
+    # B4: starting a new live chat requires the tenant's `live_support` feature.
+    # Gated here (not router-wide) so the WebSocket auth path is left untouched;
+    # blocking creation is sufficient to disable the feature.
+    dependencies=[Depends(require_tenant_feature("live_support"))],
+)
 async def create_conversation(
     body: ConversationCreate,
     db: Session = Depends(get_db),

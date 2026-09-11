@@ -122,7 +122,7 @@ def upload_kyc(
         if prev.status == "rejected":
             prev.is_superseded = True
 
-    stored = get_storage().save(file, "kyc/{0}".format(current_user.id))
+    stored = get_storage().save(file, "tenant_{0}/kyc/{1}".format(current_user.tenant_id, current_user.id))
 
     parsed_expires = None
     if expires_at:

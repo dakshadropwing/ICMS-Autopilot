@@ -186,6 +186,7 @@ def track_by_booking_number(
     request: Request,
     booking_number: str,
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Public endpoint: status and route for a booking number.
 
@@ -193,8 +194,27 @@ def track_by_booking_number(
     It previously returned the full ShipmentOut, exposing both parties' contact
     details, the declared value, prices and payment identifiers to anyone who
     could guess a booking number.
+
+    Scoped to the tenant resolved from the request (domain/header), exactly like
+    GET /api/tracking/{query}, so one tenant's booking/AWB/invoice/id can never
+    resolve another tenant's shipment.
     """
-    return get_public_tracking(db, booking_number)
+    from app.core.deps import resolve_tenant_from_request
+    tenant_id = resolve_tenant_from_request(request, db)
+    if tenant_id is None and not settings.is_production:
+        host = request.headers.get("host", "").split(":")[0].strip().lower()
+        origin = request.headers.get("origin", "")
+        origin_domain = ""
+        if origin:
+            import urllib.parse
+            origin_domain = (urllib.parse.urlparse(origin).netloc or "").split(":")[0].strip().lower()
+        req_domain = origin_domain or host
+        if not req_domain or req_domain in ("localhost", "127.0.0.1", "testclient", "testserver"):
+            tenant_id = settings.DEFAULT_TENANT_ID
+    if tenant_id is None:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    return get_public_tracking(db, booking_number, tenant_id=tenant_id, current_user=current_user)
 
 
 @router.get("/{shipment_id}", response_model=ShipmentOut)

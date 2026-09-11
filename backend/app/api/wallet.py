@@ -9,11 +9,19 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user, get_tenant_id
+from app.core.tenant import require_tenant_feature
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import wallet_service, audit_service, payment_service
 
-router = APIRouter(prefix="/wallet", tags=["wallet"])
+# B4: the whole wallet module is a tenant-optional feature. If a tenant disables
+# the "wallet" feature, every wallet route is 403 server-side (default-allow when
+# no feature row exists, so single-feature tenants are unaffected).
+router = APIRouter(
+    prefix="/wallet",
+    tags=["wallet"],
+    dependencies=[Depends(require_tenant_feature("wallet"))],
+)
 
 
 class WalletTransactionOut(BaseModel):

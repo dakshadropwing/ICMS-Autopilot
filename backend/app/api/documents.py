@@ -147,7 +147,7 @@ def upload_shipment_document(
     shipment = _get_shipment(shipment_id, current_user, db)
     doc_title = title or doc_type.replace("_", " ").title()
 
-    stored = get_storage().save(file, "shipments/{0}".format(shipment.id))
+    stored = get_storage().save(file, "tenant_{0}/shipments/{1}".format(shipment.tenant_id, shipment.id))
 
     doc = ShipmentDocument(
         shipment_id=shipment.id,
@@ -190,6 +190,13 @@ def review_shipment_document(
     doc = db.query(ShipmentDocument).filter(ShipmentDocument.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
+    # Tenant isolation: a tenant-scoped admin/ops user may only review documents
+    # belonging to their own tenant's shipments. Superadmin may cross tenants.
+    # 404 (not 403) so document existence isn't disclosed across tenants.
+    if current_user.role != "superadmin":
+        parent = db.query(Shipment).filter(Shipment.id == doc.shipment_id).first()
+        if parent is None or parent.tenant_id != current_user.tenant_id:
+            raise HTTPException(status_code=404, detail="Document not found")
     if body.status not in ("verified", "approved", "rejected"):
         raise HTTPException(status_code=400, detail="status must be 'verified', 'approved', or 'rejected'")
 
@@ -231,7 +238,7 @@ def upload_scale_photo(
 ):
     """Upload weight-scale evidence photo captured by rider or hub operator."""
     shipment = _get_shipment(shipment_id, current_user, db)
-    stored = get_storage().save(file, f"shipments/{shipment.id}/photos")
+    stored = get_storage().save(file, f"tenant_{shipment.tenant_id}/shipments/{shipment.id}/photos")
     shipment.scale_photo_url = stored.url
     if scale_weight is not None and scale_weight > 0:
         shipment.verified_scale_weight = scale_weight
@@ -257,7 +264,7 @@ def upload_package_photo(
 ):
     """Upload box/package condition photo captured by rider or hub operator."""
     shipment = _get_shipment(shipment_id, current_user, db)
-    stored = get_storage().save(file, f"shipments/{shipment.id}/photos")
+    stored = get_storage().save(file, f"tenant_{shipment.tenant_id}/shipments/{shipment.id}/photos")
     shipment.package_photo_url = stored.url
     db.commit()
     db.refresh(shipment)

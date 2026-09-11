@@ -129,7 +129,10 @@ def create_ticket(
 
     # If guest provided an email, see if user exists in DB
     if not user_id and sender_email:
-        matched_user = db.query(User).filter(User.email == sender_email).first()
+        # B6: match the guest to a user within this tenant only.
+        matched_user = db.query(User).filter(
+            User.email == sender_email, User.tenant_id == tenant_id
+        ).first()
         if matched_user:
             user_id = matched_user.id
             if not sender_name or sender_name == "Website Visitor":

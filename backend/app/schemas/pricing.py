@@ -14,6 +14,10 @@ class PricingRequest(BaseModel):
     destination_country: str
     destination_postal_code: Optional[str] = None
     customer_id: Optional[int] = None
+    # B5: when set, pricing prefers this tenant's config/rate overrides and
+    # falls back to the platform default. Server-populated from the authenticated
+    # tenant — never trusted from an untrusted client body for isolation.
+    tenant_id: Optional[int] = None
 
     # Multi-box. `boxes` is preferred; the flat single-box fields below are
     # kept so existing callers keep working and are folded into a single box

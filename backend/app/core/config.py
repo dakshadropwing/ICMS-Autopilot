@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # strict domain resolver still returns None; only customer signup/login fall
     # back to this so the customer app is not locked out of tenant-scoped routes.
     DEFAULT_TENANT_ID: int = 1
+    # B2: when True (strict multi-tenant deployments), customer self-registration
+    # is rejected unless the request resolves a tenant (X-Tenant-Slug / mapped
+    # domain) — never silently placed in the default tenant. Off by default so
+    # single-tenant / default-tenant deployments keep working.
+    REQUIRE_TENANT_FOR_SIGNUP: bool = False
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
     # Key for encrypting MFA TOTP secrets at rest (app/core/crypto.py). If unset,

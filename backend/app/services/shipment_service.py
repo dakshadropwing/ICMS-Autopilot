@@ -108,7 +108,7 @@ def _redeem_coupon(db: Session, code: str, subtotal: float):
     return coupon.code, discount
 
 
-def _resolve_pricing(req: ShipmentCreate, db: Session):
+def _resolve_pricing(req: ShipmentCreate, db: Session, tenant_id: int = None):
     """Compute the authoritative price for a booking, server-side.
 
     Enforces mandatory postal code validation and calculates volumetric/chargeable
@@ -141,6 +141,7 @@ def _resolve_pricing(req: ShipmentCreate, db: Session):
         )
 
     quote = calculate_pricing(PricingRequest(
+        tenant_id=tenant_id,  # B5: book at this tenant's rates (falls back to global)
         destination_country=req.receiver_country,
         destination_postal_code=pincode,
         boxes=req.boxes,
@@ -200,7 +201,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     # Price, surcharges, and weights are computed server-side — never taken from the client.
     (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
      medicine_surcharge, electronics_surcharge, is_remote, gst,
-     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db)
+     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, tenant_id)
 
     coupon_code, discount_amount = _redeem_coupon(db, req.coupon_code, total_price)
     if discount_amount:
@@ -673,6 +674,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
             is_elec = (shipment.electronics_surcharge or 0) > 0 or (shipment.category or "").lower() == "electronics"
 
             reprice_req = PricingRequest(
+                tenant_id=getattr(shipment, "tenant_id", None),
                 origin_pincode=shipment.sender_pincode or "600001",
                 destination_country=shipment.receiver_country or "India",
                 destination_postal_code=shipment.receiver_pincode or shipment.destination_pincode,
