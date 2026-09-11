@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
-import WhatsAppButton from '@/components/WhatsAppButton';
+import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import { getApiBaseUrl } from '@/lib/api';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -283,7 +283,7 @@ function TrackContent() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20b558] text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors"
                 >
-                  <MessageCircle size={15} /> WhatsApp Us
+                  <WhatsAppIcon size={16} /> WhatsApp Us
                 </a>
                 <a
                   href="tel:+919600879666"

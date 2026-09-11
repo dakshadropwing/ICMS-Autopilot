@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Mail, Phone, Clock, MapPin, MessageCircle, CheckCircle, Send, ChevronDown, Award, Loader2, Headphones, ArrowRight } from 'lucide-react';
 import Footer from '@/components/Footer';
-import WhatsAppButton from '@/components/WhatsAppButton';
+import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import { staggerContainer, staggerItem, slideRight, fadeUp } from '@/lib/motion';
 import { getApiBaseUrl } from '@/lib/api';
 
@@ -107,7 +107,7 @@ export default function ContactPage() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 rounded-2xl bg-[#25D366] px-6 py-3.5 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#20b558]"
                 >
-                  <MessageCircle size={16} />
+                  <WhatsAppIcon size={16} />
                   Chat on WhatsApp
                 </a>
                 <a

@@ -11,7 +11,7 @@ import {
   Loader2, AlertCircle, Sparkles, MessageCircle
 } from 'lucide-react';
 import Footer from '@/components/Footer';
-import WhatsAppButton from '@/components/WhatsAppButton';
+import WhatsAppButton, { WhatsAppIcon } from '@/components/WhatsAppButton';
 import { getApiBaseUrl } from '@/lib/api';
 
 const HELP_CATEGORIES = [
@@ -279,7 +279,7 @@ export default function HelpCentrePage() {
           <div className="mt-10 bg-white rounded-3xl p-6 sm:p-8 border border-gray-200/80 shadow-xs flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-4 text-left">
               <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                <MessageCircle size={24} className="text-emerald-700" />
+                <WhatsAppIcon size={24} className="text-emerald-700" />
               </div>
               <div>
                 <h3 className="text-base font-extrabold text-gray-900">Need Immediate WhatsApp Support?</h3>
@@ -296,7 +296,7 @@ export default function HelpCentrePage() {
                 rel="noreferrer"
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-black shadow-xs transition-all hover:scale-105"
               >
-                <MessageCircle size={16} /> Chat on WhatsApp
+                <WhatsAppIcon size={16} /> Chat on WhatsApp
               </a>
               <Link
                 href="/contact"

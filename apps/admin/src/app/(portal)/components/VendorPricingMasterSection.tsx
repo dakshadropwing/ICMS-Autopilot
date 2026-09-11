@@ -569,7 +569,7 @@ export default function VendorPricingMasterSection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
           {/* Main Vendor Management Area */}
-          <div className="lg:col-span-8 space-y-6">
+          <div className="lg:col-span-8 xl:col-span-9 space-y-6 min-w-0">
 
             {/* Vendor Header Summary Card */}
             <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -633,7 +633,7 @@ export default function VendorPricingMasterSection() {
 
             {/* Sub-Tab Navigation Bar */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
-              <div className="flex border-b border-gray-100 overflow-x-auto">
+              <div className="flex border-b border-gray-100 overflow-x-auto scrollbar-thin scrollbar-thumb-gray-200">
                 {[
                   { id: 'slabs', label: 'Weight Slabs & Base Tariff', icon: Layers, count: slabs.length },
                   { id: 'zones', label: 'Country & Zone Map', icon: Globe, count: zones.length },
@@ -647,16 +647,16 @@ export default function VendorPricingMasterSection() {
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as any)}
-                      className={`px-5 py-3.5 text-xs font-bold transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap ${
+                      className={`px-4 py-3 text-xs font-bold transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap shrink-0 ${
                         isActive
                           ? 'border-[#1A4A22] text-[#1A4A22] bg-[var(--brand-light,#EAF5EB)]/40'
                           : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                       }`}
                     >
-                      <Icon size={14} />
+                      <Icon size={14} className="shrink-0" />
                       <span>{tab.label}</span>
                       {tab.count !== undefined && (
-                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
                           isActive ? 'bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22]' : 'bg-gray-100 text-gray-600'
                         }`}>
                           {tab.count}
@@ -1152,7 +1152,7 @@ export default function VendorPricingMasterSection() {
           </div>
 
           {/* Side Column: Live Rate Test Bench */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="lg:col-span-4 xl:col-span-3 space-y-6">
             <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-5">
               <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100">
                 <div className="p-2 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] rounded-xl">

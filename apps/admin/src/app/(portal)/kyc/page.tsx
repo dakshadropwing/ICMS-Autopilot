@@ -143,7 +143,7 @@ export default function KYCPage() {
   const [activeTab, setActiveTab] = useState<'verification' | 'updation'>('verification');
   const [docs, setDocs] = useState<KYCDoc[]>([]);
   const [updateRequests, setUpdateRequests] = useState<KYCUpdateRequest[]>([]);
-  const [filter, setFilter] = useState<string>('pending');
+  const [filter, setFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -277,7 +277,7 @@ export default function KYCPage() {
       <div className="flex items-center gap-2 border-b border-gray-200 pb-3">
         <button
           type="button"
-          onClick={() => { setActiveTab('verification'); setFilter('pending'); }}
+          onClick={() => setActiveTab('verification')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'verification'
               ? 'bg-[var(--brand-primary,#2C6E35)] text-white shadow-sm'
@@ -297,7 +297,7 @@ export default function KYCPage() {
 
         <button
           type="button"
-          onClick={() => { setActiveTab('updation'); setFilter('pending'); }}
+          onClick={() => setActiveTab('updation')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'updation'
               ? 'bg-[var(--brand-primary,#2C6E35)] text-white shadow-sm'

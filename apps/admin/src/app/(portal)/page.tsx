@@ -2994,7 +2994,22 @@ export function CouponsAdminSection() {
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || discountValue <= 0) return;
+    if (!code.trim()) {
+      setMsg({ type: 'error', text: 'Coupon code is required.' });
+      return;
+    }
+    if (discountValue <= 0) {
+      setMsg({ type: 'error', text: 'Discount value must be greater than 0.' });
+      return;
+    }
+    if (minOrder < 0) {
+      setMsg({ type: 'error', text: 'Min order cannot be negative.' });
+      return;
+    }
+    if (maxDiscount !== '' && Number(maxDiscount) < 0) {
+      setMsg({ type: 'error', text: 'Max cap cannot be negative.' });
+      return;
+    }
     setCreating(true);
     setMsg(null);
     try {
@@ -3003,13 +3018,15 @@ export function CouponsAdminSection() {
         description,
         discount_type: discountType,
         discount_value: Number(discountValue),
-        min_order_amount: Number(minOrder),
-        max_discount_amount: maxDiscount !== '' ? Number(maxDiscount) : undefined,
+        min_order_amount: Math.max(0, Number(minOrder)),
+        max_discount_amount: maxDiscount !== '' ? Math.max(0, Number(maxDiscount)) : undefined,
       });
       setMsg({ type: 'success', text: `Promo code ${code.toUpperCase()} created successfully!` });
       setShowModal(false);
       setCode('');
       setDescription('');
+      setMinOrder(0);
+      setMaxDiscount('');
       loadCoupons();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'Failed to create coupon.' });
@@ -3190,7 +3207,10 @@ export function CouponsAdminSection() {
                     min="0.01"
                     placeholder={discountType === 'percentage' ? '10' : '250'}
                     value={discountValue}
-                    onChange={e => setDiscountValue(Number(e.target.value))}
+                    onChange={e => {
+                      const val = parseFloat(e.target.value);
+                      setDiscountValue(isNaN(val) ? 0 : Math.max(0, val));
+                    }}
                     className="w-full border-2 border-gray-200 rounded-xl px-4 py-2 text-sm font-mono font-bold"
                     required
                   />
@@ -3202,8 +3222,14 @@ export function CouponsAdminSection() {
                   <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Min Order (₹)</label>
                   <input
                     type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0"
                     value={minOrder}
-                    onChange={e => setMinOrder(Number(e.target.value))}
+                    onChange={e => {
+                      const val = parseFloat(e.target.value);
+                      setMinOrder(isNaN(val) ? 0 : Math.max(0, val));
+                    }}
                     className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
                   />
                 </div>
@@ -3211,9 +3237,18 @@ export function CouponsAdminSection() {
                   <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Max Cap (₹)</label>
                   <input
                     type="number"
+                    min="0"
+                    step="0.01"
                     placeholder="Optional"
                     value={maxDiscount}
-                    onChange={e => setMaxDiscount(e.target.value ? Number(e.target.value) : '')}
+                    onChange={e => {
+                      if (!e.target.value) {
+                        setMaxDiscount('');
+                      } else {
+                        const val = parseFloat(e.target.value);
+                        setMaxDiscount(isNaN(val) ? '' : Math.max(0, val));
+                      }
+                    }}
                     className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold"
                   />
                 </div>

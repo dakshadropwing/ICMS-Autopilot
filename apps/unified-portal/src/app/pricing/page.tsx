@@ -1013,14 +1013,10 @@ export default function PricingPage() {
 
                               <Link
                                 href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}${originPincode ? `&pincode=${encodeURIComponent(originPincode)}` : ''}${destPostal ? `&postal=${encodeURIComponent(destPostal)}` : ''}`}
-                                className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold shadow-md transition-all ${
-                                  isCheapest
-                                    ? 'bg-brand text-white hover:bg-brand-dark'
-                                    : 'bg-[#171A17] text-white hover:bg-black'
-                                }`}
+                                className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-sm font-bold bg-brand text-white hover:bg-brand-dark shadow-md transition-all whitespace-nowrap min-w-0"
                               >
-                                <span>Book with {opt.courier_name}</span>
-                                <ArrowRight size={15} strokeWidth={2.5} />
+                                <span className="truncate">Book with {opt.courier_name}</span>
+                                <ArrowRight size={15} strokeWidth={2.5} className="shrink-0" />
                               </Link>
 
                               <button
@@ -1485,9 +1481,7 @@ export default function PricingPage() {
 
                       <Link
                         href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(form.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(form.category)}&days=${encodeURIComponent(opt.estimated_days)}${originPincode ? `&pincode=${encodeURIComponent(originPincode)}` : ''}${destPostal ? `&postal=${encodeURIComponent(destPostal)}` : ''}`}
-                        className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm ${
-                          isCheapest ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-gray-900 text-white hover:bg-black'
-                        }`}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold bg-brand text-white hover:bg-brand-dark transition-all shadow-sm"
                       >
                         Book {opt.courier_name} <ArrowRight size={13} />
                       </Link>

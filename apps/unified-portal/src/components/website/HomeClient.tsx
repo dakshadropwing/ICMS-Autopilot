@@ -1235,9 +1235,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                       <Link
                         href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(itemType)}`}
-                        className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5"
+                        className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
                       >
-                        Book with {opt.courier_name} <ArrowRight size={14} />
+                        Book with {opt.courier_name} <ArrowRight size={14} className="shrink-0" />
                       </Link>
                     </div>
 
