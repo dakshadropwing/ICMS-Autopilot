@@ -27,6 +27,36 @@ import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
 const API_URL = getApiBaseUrl();
 const DRAFT_STORAGE_KEY = 'uniex_booking_draft_v1';
 
+// Country → ISO 3166-1 alpha-2 code (for Zippopotam postal lookup)
+const COUNTRY_ISO2: Record<string, string> = {
+  'Australia': 'AU', 'Austria': 'AT', 'Bahrain': 'BH', 'Bangladesh': 'BD',
+  'Belgium': 'BE', 'Canada': 'CA', 'Denmark': 'DK', 'Finland': 'FI',
+  'France': 'FR', 'Germany': 'DE', 'Hong Kong': 'HK', 'Indonesia': 'ID',
+  'Ireland': 'IE', 'Italy': 'IT', 'Japan': 'JP', 'Kuwait': 'KW',
+  'Malaysia': 'MY', 'Maldives': 'MV', 'Mauritius': 'MU', 'Nepal': 'NP',
+  'Netherlands': 'NL', 'New Zealand': 'NZ', 'Norway': 'NO', 'Oman': 'OM',
+  'Philippines': 'PH', 'Poland': 'PL', 'Portugal': 'PT', 'Qatar': 'QA',
+  'Saudi Arabia': 'SA', 'Singapore': 'SG', 'South Africa': 'ZA',
+  'South Korea': 'KR', 'Spain': 'ES', 'Sri Lanka': 'LK', 'Sweden': 'SE',
+  'Switzerland': 'CH', 'Thailand': 'TH', 'United Arab Emirates': 'AE',
+  'United Kingdom': 'GB', 'United States': 'US', 'Vietnam': 'VN',
+};
+
+// Country → international dial code
+const COUNTRY_DIAL_CODE: Record<string, string> = {
+  'Australia': '+61', 'Austria': '+43', 'Bahrain': '+973', 'Bangladesh': '+880',
+  'Belgium': '+32', 'Canada': '+1', 'Denmark': '+45', 'Finland': '+358',
+  'France': '+33', 'Germany': '+49', 'Hong Kong': '+852', 'Indonesia': '+62',
+  'Ireland': '+353', 'Italy': '+39', 'Japan': '+81', 'Kuwait': '+965',
+  'Malaysia': '+60', 'Maldives': '+960', 'Mauritius': '+230', 'Nepal': '+977',
+  'Netherlands': '+31', 'New Zealand': '+64', 'Norway': '+47', 'Oman': '+968',
+  'Philippines': '+63', 'Poland': '+48', 'Portugal': '+351', 'Qatar': '+974',
+  'Saudi Arabia': '+966', 'Singapore': '+65', 'South Africa': '+27',
+  'South Korea': '+82', 'Spain': '+34', 'Sri Lanka': '+94', 'Sweden': '+46',
+  'Switzerland': '+41', 'Thailand': '+66', 'United Arab Emirates': '+971',
+  'United Kingdom': '+44', 'United States': '+1', 'Vietnam': '+84',
+};
+
 const TIME_SLOTS = [
   { label: '9 AM – 12 PM', tag: 'Morning' },
   { label: '12 PM – 3 PM', tag: 'Afternoon' },
@@ -401,6 +431,10 @@ function BookContent() {
   const [receiverSavedSuccess, setReceiverSavedSuccess] = useState('');
   const [activeReceiverFillId, setActiveReceiverFillId] = useState<number | null>(null);
 
+  // Receiver postal code auto-lookup state (country-aware)
+  const [receiverPostalLoading, setReceiverPostalLoading] = useState(false);
+  const [receiverPostalMsg, setReceiverPostalMsg] = useState('');
+
   // KYC Verification State
   const [kycStatus, setKycStatus] = useState<{ all_approved: boolean; documents: KYCDoc[] } | null>(null);
   const [loadingKyc, setLoadingKyc] = useState(false);
@@ -697,6 +731,57 @@ function BookContent() {
       return copy;
     });
   };
+
+  // ─── Receiver International Postal Code Auto-Resolution (Country-Aware) ─────
+  const handleReceiverPostalChange = async (rawVal: string) => {
+    const clean = rawVal.toUpperCase().trim();
+    setR('postal_code', clean);
+    setReceiverPostalMsg('');
+    if (clean.length < 3) return; // not enough to look up yet
+
+    const iso2 = COUNTRY_ISO2[destinationCountry];
+    if (!iso2) return; // unknown country, skip lookup
+
+    setReceiverPostalLoading(true);
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(
+        `https://api.zippopotam.us/${iso2.toLowerCase()}/${encodeURIComponent(clean)}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+      if (res.ok) {
+        const data = await res.json();
+        const places: any[] = data.places || [];
+        if (places.length > 0) {
+          const place = places[0];
+          const city = place['place name'] || '';
+          const state = place['state'] || place['state abbreviation'] || '';
+          // Only auto-fill if city/state are blank (don't overwrite user edits)
+          if (city) {
+            setReceiver(prev => ({
+              ...prev,
+              city: prev.city || city,
+              state: prev.state || state,
+            }));
+            setReceiverPostalMsg(`✓ Found: ${city}${state ? ', ' + state : ''}, ${destinationCountry}`);
+            // Clear postal field error
+            setFieldErrors(fe => { const c = { ...fe }; delete c.receiver_postal_code; return c; });
+          }
+        }
+      }
+    } catch {
+      // Network/timeout — silently ignore, user fills city/state manually
+    } finally {
+      setReceiverPostalLoading(false);
+    }
+  };
+
+  // Reset receiver postal msg when country changes
+  useEffect(() => {
+    setReceiverPostalMsg('');
+  }, [destinationCountry]);
 
   // ─── Sender Indian Pincode Auto-Resolution ─────────────────────────────────
   const handleSenderPincodeChange = async (rawVal: string) => {
@@ -1070,10 +1155,18 @@ function BookContent() {
       errors.receiver_full_name = 'Receiver name can only contain letters, spaces, hyphens, and periods.';
     }
 
-    if (!receiver.phone || receiver.phone.trim().length < 7) {
-      errors.receiver_phone = 'Valid international receiver contact number is required (min 7 digits).';
-    } else if (!/^\+?[0-9\s-]{7,16}$/.test(receiver.phone.trim())) {
-      errors.receiver_phone = 'Please enter a valid international phone number format.';
+    // Validate international receiver phone (country dial code + local number)
+    const _dialCode = COUNTRY_DIAL_CODE[destinationCountry] || '';
+    const _phoneClean = (receiver.phone || '').replace(/\s/g, '');
+    const _localPart = _dialCode && _phoneClean.startsWith(_dialCode)
+      ? _phoneClean.slice(_dialCode.length).replace(/[\s\-]/g, '')
+      : _phoneClean.replace(/^\+/, '').replace(/[\s\-]/g, '');
+    if (!_phoneClean || _localPart.length < 5) {
+      errors.receiver_phone = _dialCode
+        ? `Enter the recipient's local phone number after the ${_dialCode} code.`
+        : 'Valid international receiver contact number is required (min 5 digits).';
+    } else if (!/^\+?[\d\s\-]{7,20}$/.test(receiver.phone.trim())) {
+      errors.receiver_phone = 'Please enter a valid phone number (digits and spaces only).';
     }
 
     if (receiver.email && receiver.email.trim()) {
@@ -2005,14 +2098,39 @@ function BookContent() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                          <label className={LABEL}>Receiver International Contact Number *</label>
-                          <input 
-                            required 
-                            value={receiver.phone} 
-                            onChange={e => setR('phone', e.target.value)} 
-                            className={fieldErrors.receiver_phone ? INPUT_ERROR : INPUT_VALID} 
-                            placeholder="e.g. +1 415 555 0199 or +44 20 7946 0912" 
-                          />
+                          <label className={LABEL}>
+                            Recipient Phone Number *
+                            {COUNTRY_DIAL_CODE[destinationCountry] && (
+                              <span className="ml-2 text-brand font-black normal-case">
+                                ({COUNTRY_DIAL_CODE[destinationCountry]})
+                              </span>
+                            )}
+                          </label>
+                          <div className="flex shadow-sm rounded-2xl overflow-hidden">
+                            <span className="border-2 border-r-0 border-hairline bg-brand-light px-4 py-3.5 text-sm rounded-l-2xl text-brand font-black whitespace-nowrap">
+                              {COUNTRY_DIAL_CODE[destinationCountry] || '+??'}
+                            </span>
+                            <input
+                              required
+                              value={(() => {
+                                const dialCode = COUNTRY_DIAL_CODE[destinationCountry] || '';
+                                const stored = receiver.phone || '';
+                                if (dialCode && stored.startsWith(dialCode)) {
+                                  return stored.slice(dialCode.length).trimStart();
+                                }
+                                return stored;
+                              })()}
+                              onChange={e => {
+                                const dialCode = COUNTRY_DIAL_CODE[destinationCountry] || '';
+                                const digits = e.target.value.replace(/[^0-9\s\-]/g, '');
+                                setR('phone', dialCode + digits);
+                              }}
+                              className={`flex-1 border-2 rounded-r-2xl px-4 py-3.5 text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none ${
+                                fieldErrors.receiver_phone ? 'border-red-400 bg-red-50/20 text-red-950 focus:border-red-500' : 'border-hairline focus:ring-4 focus:ring-brand-light focus:border-brand'
+                              }`}
+                              placeholder={destinationCountry === 'United States' || destinationCountry === 'Canada' ? '415 555 0199' : destinationCountry === 'United Kingdom' ? '7911 123456' : 'Local number'}
+                            />
+                          </div>
                           {fieldErrors.receiver_phone && (
                             <p className="text-xs text-red-600 font-bold mt-1.5 flex items-center gap-1">
                               <AlertCircle size={13} /> {fieldErrors.receiver_phone}
@@ -2103,15 +2221,27 @@ function BookContent() {
                         </div>
                         <div>
                           <label className={LABEL}>Postal / ZIP Code *</label>
-                          <input 
-                            required 
-                            value={receiver.postal_code} 
-                            onChange={e => setR('postal_code', e.target.value.toUpperCase())} 
-                            className={fieldErrors.receiver_postal_code ? INPUT_ERROR : INPUT_VALID} 
-                            placeholder="ZIP / Post Code" 
-                          />
+                          <div className="relative">
+                            <input
+                              required
+                              value={receiver.postal_code}
+                              onChange={e => handleReceiverPostalChange(e.target.value)}
+                              className={fieldErrors.receiver_postal_code ? INPUT_ERROR : INPUT_VALID}
+                              placeholder="ZIP / Post Code"
+                            />
+                            {receiverPostalLoading && (
+                              <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <Loader2 size={14} className="animate-spin text-brand" />
+                              </span>
+                            )}
+                          </div>
                           {fieldErrors.receiver_postal_code && (
                             <p className="text-xs text-red-600 font-bold mt-1.5">{fieldErrors.receiver_postal_code}</p>
+                          )}
+                          {receiverPostalMsg && !fieldErrors.receiver_postal_code && (
+                            <p className="text-xs text-brand font-bold mt-1.5 flex items-center gap-1">
+                              <CheckCircle2 size={13} /> {receiverPostalMsg}
+                            </p>
                           )}
                         </div>
                       </div>
