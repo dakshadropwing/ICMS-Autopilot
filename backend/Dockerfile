@@ -1,5 +1,15 @@
 FROM python:3.13-slim
 
+# Force UTF-8 regardless of the container's locale. python:3.13-slim ships no
+# locale data (LANG unset, LC_CTYPE=POSIX), so any library that opens a file
+# without an explicit encoding= falls back to ASCII and can crash on the
+# first non-ASCII byte it reads (hit this via charset_normalizer's internal
+# data file after a dependency resolved to a newer version on a --no-cache
+# rebuild). PYTHONUTF8 makes Python 3.7+'s UTF-8 mode unconditional; LANG is
+# set too since C-library / non-Python tooling reads that, not PYTHONUTF8.
+ENV PYTHONUTF8=1
+ENV LANG=C.UTF-8
+
 WORKDIR /app
 
 # No build-essential needed — all wheels in requirements.txt ship pre-compiled
