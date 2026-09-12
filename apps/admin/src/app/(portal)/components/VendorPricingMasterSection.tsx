@@ -191,7 +191,11 @@ export default function VendorPricingMasterSection() {
   // Add Zone Rule State
   const [newZoneRule, setNewZoneRule] = useState({
     zone: '', percentage_surcharge: '', per_kg_surcharge: '', min_cost: '', margin_percentage: '',
+    margin_flat_inr: '', margin_per_kg_inr: '',
   });
+  const [zoneRuleError, setZoneRuleError] = useState('');
+  const [zoneRuleSuccess, setZoneRuleSuccess] = useState<string | null>(null);
+  const [zoneRuleLoading, setZoneRuleLoading] = useState(false);
 
   // Import State
   const [importing, setImporting] = useState(false);
@@ -1542,30 +1546,201 @@ export default function VendorPricingMasterSection() {
                     <p className="text-xs text-gray-500">Apply custom surcharges or margins for specific high-cost zones.</p>
                   </div>
 
-                  <div className="max-h-56 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white">
+                  <div className="max-h-56 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white shadow-sm">
                     {zoneRules.length > 0 ? (
                       zoneRules.map((zr) => (
-                        <div key={zr.id} className="p-3 text-xs flex items-center justify-between gap-4">
-                          <span className="font-black text-gray-900">Zone {zr.zone}</span>
-                          <div className="text-gray-600 space-x-3 font-semibold">
-                            {zr.percentage_surcharge !== null && <span>Pct Surcharge: {zr.percentage_surcharge}%</span>}
-                            {zr.per_kg_surcharge !== null && <span>Per-KG: ₹{zr.per_kg_surcharge}</span>}
-                            {zr.margin_percentage !== null && <span className="text-[#1A4A22]">Margin: {zr.margin_percentage}%</span>}
+                        <div key={zr.id} className="p-3 text-xs flex items-center justify-between gap-4 hover:bg-gray-50/80 transition-colors">
+                          <span className="font-extrabold text-gray-900 bg-gray-100 px-2.5 py-1 rounded-md">Zone {zr.zone}</span>
+                          <div className="text-gray-600 flex flex-wrap gap-x-4 gap-y-1 font-semibold text-[11px]">
+                            {zr.percentage_surcharge !== null && zr.percentage_surcharge !== undefined && (
+                              <span><span className="text-gray-400">Pct Surcharge:</span> <strong className="text-amber-700">{zr.percentage_surcharge}%</strong></span>
+                            )}
+                            {zr.per_kg_surcharge !== null && zr.per_kg_surcharge !== undefined && (
+                              <span><span className="text-gray-400">Per-KG:</span> <strong className="text-purple-700">₹{zr.per_kg_surcharge}/kg</strong></span>
+                            )}
+                            {zr.min_cost !== null && zr.min_cost !== undefined && (
+                              <span><span className="text-gray-400">Min Cost Gate:</span> <strong className="text-blue-700">₹{zr.min_cost}</strong></span>
+                            )}
+                            {zr.margin_percentage !== null && zr.margin_percentage !== undefined && (
+                              <span><span className="text-gray-400">Margin:</span> <strong className="text-emerald-700">{zr.margin_percentage}%</strong></span>
+                            )}
+                            {zr.margin_flat_inr !== null && zr.margin_flat_inr !== undefined && (
+                              <span><span className="text-gray-400">Flat Margin:</span> <strong className="text-emerald-700">₹{zr.margin_flat_inr}</strong></span>
+                            )}
+                            {zr.margin_per_kg_inr !== null && zr.margin_per_kg_inr !== undefined && (
+                              <span><span className="text-gray-400">Per-KG Margin:</span> <strong className="text-emerald-700">₹{zr.margin_per_kg_inr}/kg</strong></span>
+                            )}
                           </div>
                           <button
                             onClick={async () => {
                               await deliveryPartnersApi.deleteZoneRule(zr.id);
                               loadPartnerTables();
                             }}
-                            className="text-gray-400 hover:text-red-600 p-1"
+                            className="text-gray-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+                            title="Delete zone surcharge rule"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       ))
                     ) : (
                       <div className="p-8 text-center text-gray-400 text-xs">
                         No zone-specific rules configured. Default vendor rubric applies.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Add Zone Rule / Surcharge Form */}
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Plus size={15} className="text-[#1A4A22]" />
+                        <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider">Add Zone Surcharge &amp; Margin Override</h4>
+                      </div>
+                      <span className="text-[10px] text-gray-400">Specific rule takes precedence over default rubric</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Target Zone *</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 1 or USA"
+                          value={newZoneRule.zone}
+                          onChange={(e) => setNewZoneRule({ ...newZoneRule, zone: e.target.value })}
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Pct Surcharge (%)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          placeholder="e.g. 5.0"
+                          value={newZoneRule.percentage_surcharge}
+                          onChange={(e) => setNewZoneRule({ ...newZoneRule, percentage_surcharge: e.target.value })}
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Per-KG Surcharge (₹)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="e.g. 25.0"
+                          value={newZoneRule.per_kg_surcharge}
+                          onChange={(e) => setNewZoneRule({ ...newZoneRule, per_kg_surcharge: e.target.value })}
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Min Cost Gate (₹)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="e.g. 500"
+                          value={newZoneRule.min_cost}
+                          onChange={(e) => setNewZoneRule({ ...newZoneRule, min_cost: e.target.value })}
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Margin Override (%)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          placeholder="e.g. 15.0"
+                          value={newZoneRule.margin_percentage}
+                          onChange={(e) => setNewZoneRule({ ...newZoneRule, margin_percentage: e.target.value })}
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Flat Margin (₹)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="e.g. 100"
+                          value={newZoneRule.margin_flat_inr}
+                          onChange={(e) => setNewZoneRule({ ...newZoneRule, margin_flat_inr: e.target.value })}
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Per-KG Margin (₹)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="e.g. 10"
+                          value={newZoneRule.margin_per_kg_inr}
+                          onChange={(e) => setNewZoneRule({ ...newZoneRule, margin_per_kg_inr: e.target.value })}
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                        />
+                      </div>
+
+                      <div className="flex items-end">
+                        <button
+                          type="button"
+                          disabled={zoneRuleLoading}
+                          onClick={async () => {
+                            setZoneRuleError('');
+                            setZoneRuleSuccess(null);
+                            if (!newZoneRule.zone.trim()) {
+                              setZoneRuleError('Target Zone is required.');
+                              return;
+                            }
+                            setZoneRuleLoading(true);
+                            try {
+                              let cleanZone = newZoneRule.zone.trim();
+                              if (cleanZone.toLowerCase().startsWith('zone ')) {
+                                cleanZone = cleanZone.slice(5).trim();
+                              }
+                              await deliveryPartnersApi.createZoneRule(activePartnerCode, {
+                                zone: cleanZone,
+                                percentage_surcharge: newZoneRule.percentage_surcharge ? parseFloat(newZoneRule.percentage_surcharge) : null,
+                                per_kg_surcharge: newZoneRule.per_kg_surcharge ? parseFloat(newZoneRule.per_kg_surcharge) : null,
+                                min_cost: newZoneRule.min_cost ? parseFloat(newZoneRule.min_cost) : null,
+                                margin_percentage: newZoneRule.margin_percentage ? parseFloat(newZoneRule.margin_percentage) : null,
+                                margin_flat_inr: newZoneRule.margin_flat_inr ? parseFloat(newZoneRule.margin_flat_inr) : null,
+                                margin_per_kg_inr: newZoneRule.margin_per_kg_inr ? parseFloat(newZoneRule.margin_per_kg_inr) : null,
+                              } as any);
+                              setZoneRuleSuccess(`Zone surcharge rule for Zone ${cleanZone} saved!`);
+                              setNewZoneRule({
+                                zone: '', percentage_surcharge: '', per_kg_surcharge: '', min_cost: '', margin_percentage: '',
+                                margin_flat_inr: '', margin_per_kg_inr: '',
+                              });
+                              await loadPartnerTables();
+                            } catch (e: any) {
+                              setZoneRuleError(e?.message || 'Failed to add zone surcharge rule.');
+                            } finally {
+                              setZoneRuleLoading(false);
+                            }
+                          }}
+                          className="w-full px-3 py-2 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
+                        >
+                          {zoneRuleLoading ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                          <span>Add Surcharge Rule</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {zoneRuleError && (
+                      <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 font-semibold flex items-center gap-1.5">
+                        <AlertTriangle size={13} />
+                        <span>{zoneRuleError}</span>
+                      </div>
+                    )}
+
+                    {zoneRuleSuccess && (
+                      <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700 font-semibold flex items-center gap-1.5">
+                        <CheckCircle2 size={13} />
+                        <span>{zoneRuleSuccess}</span>
                       </div>
                     )}
                   </div>
