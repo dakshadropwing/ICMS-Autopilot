@@ -7,7 +7,6 @@ from app.core.deps import get_db, get_current_user, get_current_user_optional, r
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.middleware import limiter
 from app.models.shipment import Shipment
-from app.models.kyc import KYCDocument
 from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
 from app.models.user import User
@@ -103,18 +102,13 @@ def book_shipment(
     current_user: User = Depends(get_current_user),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    # Enforce KYC verification for customer bookings
-    if current_user.role == "customer":
-        approved_kyc = db.query(KYCDocument).filter(
-            KYCDocument.user_id == current_user.id,
-            KYCDocument.status == "approved"
-        ).first()
-        if not approved_kyc and not getattr(current_user, "is_verified", False):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Customs KYC document approval is mandatory before booking an international shipment. Please complete your KYC verification."
-            )
-
+    # KYC approval is no longer a precondition for booking — a customer can
+    # book first and submit/complete KYC afterward. The document is still
+    # reviewable and can be rejected at any time via the admin KYC queue
+    # (app/api/internal.py); rejection just doesn't retroactively block a
+    # booking that already exists. (Customs release itself is gated
+    # separately by app/services/release_service.py, which checks
+    # ShipmentDocument verification, not KYCDocument — unaffected by this.)
     shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:
