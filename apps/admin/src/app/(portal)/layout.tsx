@@ -12,7 +12,7 @@ import {
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
-  Globe, Sliders, Map, LayoutList, LifeBuoy,
+  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -119,6 +119,7 @@ const NAV_CATEGORIES = [
   {
     name: 'Content & System',
     items: [
+      { href: '/blog',     label: 'Blog',              icon: Newspaper },
       { href: '/coupons',  label: 'Coupons',          icon: Tag },
       { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy },
       { href: '/live-support', label: 'Live Support', icon: MessageCircle },

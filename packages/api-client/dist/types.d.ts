@@ -1246,4 +1246,42 @@ export interface LiveConversation {
 export interface LiveConversationDetail extends LiveConversation {
     messages: LiveMessage[];
 }
+export interface BlogPost {
+    id: number;
+    slug: string;
+    title: string;
+    excerpt?: string | null;
+    content: string;
+    cover_image_url?: string | null;
+    author_name?: string | null;
+    category?: string | null;
+    tags?: string | null;
+    is_published: boolean;
+    published_at?: string | null;
+    view_count: number;
+    created_at: string;
+    updated_at: string;
+}
+export interface BlogPostCreate {
+    title: string;
+    slug?: string;
+    excerpt?: string;
+    content: string;
+    cover_image_url?: string;
+    author_name?: string;
+    category?: string;
+    tags?: string;
+    is_published?: boolean;
+}
+export interface BlogPostUpdate {
+    title?: string;
+    slug?: string;
+    excerpt?: string;
+    content?: string;
+    cover_image_url?: string;
+    author_name?: string;
+    category?: string;
+    tags?: string;
+    is_published?: boolean;
+}
 //# sourceMappingURL=types.d.ts.map

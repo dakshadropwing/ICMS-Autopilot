@@ -26,6 +26,7 @@ export { documentsApi } from './documents';
 export { kycApi } from './kyc';
 export { supportApi } from './support';
 export { couponsApi } from './coupons';
+export { blogApi } from './blog';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
 export { superadminApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl } from './superadmin';
@@ -104,6 +105,11 @@ export type {
   CouponValidateResponse,
   Coupon,
   CouponCreate,
+
+  // Blog
+  BlogPost,
+  BlogPostCreate,
+  BlogPostUpdate,
 
   // Pricing Admin
   PricingConfig,

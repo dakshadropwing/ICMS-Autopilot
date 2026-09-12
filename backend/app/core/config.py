@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     ALLOW_SQLITE_FALLBACK: bool = False
     SQLITE_FALLBACK_URL: str = "sqlite:///./icms.db"
 
+    # Optional read-cache (app/core/cache.py). Blank disables caching outright
+    # — every cache_get() call becomes a no-op miss rather than an error, so
+    # leaving this unset is always safe, just slower on cache-eligible reads.
+    REDIS_URL: str = ""
+
     # Tenant a self-service customer is assigned to when the request carries no
     # tenant context (mobile app / direct API, i.e. an unmapped domain). The
     # strict domain resolver still returns None; only customer signup/login fall
