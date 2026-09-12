@@ -168,10 +168,10 @@ def _slabs_for(db: Session, partner_code: str, zone: str, service: Optional[str]
         or_(PartnerRateSlab.effective_to.is_(None), PartnerRateSlab.effective_to >= now),
     )
     if service:
-        q = q.filter(PartnerRateSlab.service.in_([service, ""]))
-    else:
-        q = q.filter(PartnerRateSlab.service == "")
-    return q.order_by(PartnerRateSlab.upto_weight_kg.asc()).all()
+        exact = q.filter(PartnerRateSlab.service == service).order_by(PartnerRateSlab.upto_weight_kg.asc()).all()
+        if exact:
+            return exact
+    return q.filter(PartnerRateSlab.service == "").order_by(PartnerRateSlab.upto_weight_kg.asc()).all()
 
 
 def _resolve_per_kg_slab(slabs: List[PartnerRateSlab], chargeable_weight: float) -> Optional[PartnerRateSlab]:
@@ -319,7 +319,7 @@ def lookup_slab(db: Session, partner_code: str, zone: str, chargeable_weight: fl
 
 def get_vendor_cost(db: Session, partner: Union[DeliveryPartner, str], country: str, chargeable_weight: float,
                      postal_code: Optional[str] = None, is_document: bool = False,
-                     service: Optional[str] = None) -> Optional[Dict]:
+                     service: Optional[str] = None, category: Optional[str] = None) -> Optional[Dict]:
     """Return the vendor base cost (before fuel/GST/margin) for a RATE_CARD partner.
 
     Returns None when the destination/weight isn't covered by any imported
@@ -331,16 +331,16 @@ def get_vendor_cost(db: Session, partner: Union[DeliveryPartner, str], country: 
             partner_obj = DeliveryPartner(code=partner.upper(), name=partner.upper(), pricing_mode="RATE_CARD")
         partner = partner_obj
 
-    category = "DOC" if is_document else "PARCEL"
+    slab_category = category.upper() if category else ("DOC" if is_document else "PARCEL")
     zone_row = resolve_zone(db, partner.code, country, postal_code, service=service)
     if not zone_row:
         return None
 
     resolved_service = zone_row.service or service or partner.default_service or None
     result = lookup_slab(db, partner.code, zone_row.zone, chargeable_weight,
-                          service=resolved_service, category=category)
-    if result is None and category == "DOC":
-        # Not every vendor's card carries a documents table; fall back to parcel.
+                          service=resolved_service, category=slab_category)
+    if result is None and slab_category != "PARCEL":
+        # Fall back to PARCEL if category-specific slab does not exist
         result = lookup_slab(db, partner.code, zone_row.zone, chargeable_weight,
                               service=resolved_service, category="PARCEL")
     if result is None:
@@ -362,7 +362,8 @@ def get_vendor_cost(db: Session, partner: Union[DeliveryPartner, str], country: 
 
 def get_partner_quote(db: Session, partner: Union[DeliveryPartner, str], country: str, chargeable_weight: float,
                        postal_code: Optional[str] = None, is_document: bool = False,
-                       reference_cost: Optional[float] = None, service: Optional[str] = None) -> Optional[Dict]:
+                       reference_cost: Optional[float] = None, service: Optional[str] = None,
+                       category: Optional[str] = None) -> Optional[Dict]:
     """Return {base_cost, rate_per_kg, zone, service, rate_basis} vendor cost for any partner mode."""
     if isinstance(partner, str):
         partner_obj = get_partner(db, partner)
@@ -387,7 +388,7 @@ def get_partner_quote(db: Session, partner: Union[DeliveryPartner, str], country
             "service": service or partner.default_service or "",
             "rate_basis": "DERIVED",
         }
-    return get_vendor_cost(db, partner, country, chargeable_weight, postal_code, is_document, service=service)
+    return get_vendor_cost(db, partner, country, chargeable_weight, postal_code, is_document, service=service, category=category)
 
 
 def compute_pickup_payout(config: PricingConfig, chargeable_weight: float, customer_price: float) -> float:

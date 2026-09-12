@@ -492,6 +492,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
         partner_weight = max(chargeable, partner_min_weight)
         quote = partner_rate_service.get_partner_quote(
             db, partner, clean_country, partner_weight, req.destination_postal_code, is_doc,
+            category=req.category,
         )
         if not quote:
             continue
