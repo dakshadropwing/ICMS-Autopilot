@@ -2400,7 +2400,7 @@ function BookContent() {
 
                               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1">
                                 <span className="min-w-0 text-[11px] text-gray-500 font-medium">
-                                  Need help? <Link href="/kyc" target="_blank" className="font-bold underline text-brand">Visit KYC Dashboard</Link>
+                                  Need help? <Link href="/dashboard" target="_blank" className="font-bold underline text-brand">Visit KYC Dashboard</Link>
                                 </span>
                                 <button
                                   type="submit"
