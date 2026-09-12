@@ -14,15 +14,113 @@ export function validateEmail(email: string, required = false): { valid: boolean
   return { valid: true };
 }
 
-export function validatePhone(phone: string, required = true): { valid: boolean; message?: string } {
+// International calling codes map
+export const COUNTRY_DIAL_CODES: Record<string, string> = {
+  'United States': '+1',
+  'United Kingdom': '+44',
+  'Canada': '+1',
+  'Australia': '+61',
+  'United Arab Emirates': '+971',
+  'Germany': '+49',
+  'Singapore': '+65',
+  'Saudi Arabia': '+966',
+  'France': '+33',
+  'Japan': '+81',
+  'Malaysia': '+60',
+  'New Zealand': '+64',
+  'Netherlands': '+31',
+  'Italy': '+39',
+  'Qatar': '+974',
+  'Kuwait': '+965',
+  'Oman': '+968',
+  'Bahrain': '+973',
+  'Spain': '+34',
+  'Switzerland': '+41',
+  'South Africa': '+27',
+  'Ireland': '+353',
+  'Sweden': '+46',
+  'Belgium': '+32',
+  'Austria': '+43',
+  'Denmark': '+45',
+  'Norway': '+47',
+  'Finland': '+358',
+  'Poland': '+48',
+  'Portugal': '+351',
+  'Philippines': '+63',
+  'Thailand': '+66',
+  'Indonesia': '+62',
+  'Vietnam': '+84',
+  'Hong Kong': '+852',
+  'South Korea': '+82',
+  'Sri Lanka': '+94',
+  'Bangladesh': '+880',
+  'Nepal': '+977',
+  'Maldives': '+960',
+  'Mauritius': '+230',
+  'India': '+91',
+};
+
+export function getCountryDialCode(countryName?: string): string {
+  if (!countryName) return '';
+  const match = Object.keys(COUNTRY_DIAL_CODES).find(
+    k => k.toLowerCase() === countryName.trim().toLowerCase()
+  );
+  return match ? COUNTRY_DIAL_CODES[match] : '';
+}
+
+export function getPhonePlaceholder(countryName?: string): string {
+  const c = (countryName || '').trim().toLowerCase();
+  if (c === 'united states' || c === 'canada' || c === 'us' || c === 'ca') {
+    return '415 555 2671';
+  }
+  if (c === 'united kingdom' || c === 'uk' || c === 'gb') {
+    return '7911 123456';
+  }
+  if (c === 'australia' || c === 'au') {
+    return '412 345 678';
+  }
+  if (c === 'india' || c === 'in') {
+    return '98401 23456';
+  }
+  if (c === 'united arab emirates' || c === 'uae') {
+    return '50 123 4567';
+  }
+  return 'Mobile / phone number';
+}
+
+export function validatePhone(phone: string, required = true, country?: string): { valid: boolean; message?: string } {
   const clean = (phone || '').trim();
   if (!clean) {
     if (required) return { valid: false, message: 'Phone / mobile number is required.' };
     return { valid: true };
   }
 
-  // Remove common separators
+  const c = (country || '').trim().toLowerCase();
   const digitsOnly = clean.replace(/[\s\-()]/g, '');
+
+  // If specific international country provided (not India)
+  if (c && c !== 'india' && c !== 'in') {
+    const dialCode = getCountryDialCode(country);
+    let localPart = digitsOnly;
+    if (dialCode && localPart.startsWith(dialCode)) {
+      localPart = localPart.slice(dialCode.length);
+    } else if (localPart.startsWith('+')) {
+      localPart = localPart.replace(/^\+\d{1,4}/, '');
+    }
+
+    if (localPart.length < 5) {
+      return {
+        valid: false,
+        message: dialCode
+          ? `Enter recipient's phone number for ${country} (${dialCode}).`
+          : 'Please enter a valid international phone number (min 5 digits).'
+      };
+    }
+    if (!/^\+?[\d]{6,15}$/.test(digitsOnly)) {
+      return { valid: false, message: `Please enter a valid phone number for ${country}.` };
+    }
+    return { valid: true };
+  }
 
   // Check if international (+...) or Indian 10-digit
   if (digitsOnly.startsWith('+91')) {

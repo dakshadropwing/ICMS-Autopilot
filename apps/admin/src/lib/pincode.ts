@@ -585,41 +585,103 @@ export function validatePostalCode(postalCode: string, country?: string): { vali
   return { valid: true };
 }
 
+// Country name → ISO 3166-1 alpha-2 code map for postal code lookups
+const COUNTRY_ISO2_MAP: Record<string, string> = {
+  'Australia': 'AU', 'Austria': 'AT', 'Bahrain': 'BH', 'Bangladesh': 'BD',
+  'Belgium': 'BE', 'Canada': 'CA', 'Denmark': 'DK', 'Finland': 'FI',
+  'France': 'FR', 'Germany': 'DE', 'Hong Kong': 'HK', 'India': 'IN',
+  'Indonesia': 'ID', 'Ireland': 'IE', 'Italy': 'IT', 'Japan': 'JP',
+  'Kuwait': 'KW', 'Malaysia': 'MY', 'Maldives': 'MV', 'Mauritius': 'MU',
+  'Nepal': 'NP', 'Netherlands': 'NL', 'New Zealand': 'NZ', 'Norway': 'NO',
+  'Oman': 'OM', 'Philippines': 'PH', 'Poland': 'PL', 'Portugal': 'PT',
+  'Qatar': 'QA', 'Saudi Arabia': 'SA', 'Singapore': 'SG', 'South Africa': 'ZA',
+  'South Korea': 'KR', 'Spain': 'ES', 'Sri Lanka': 'LK', 'Sweden': 'SE',
+  'Switzerland': 'CH', 'Thailand': 'TH', 'United Arab Emirates': 'AE',
+  'United Kingdom': 'GB', 'United States': 'US', 'Vietnam': 'VN',
+};
+
 /**
- * Perform a global reverse-lookup of a postal code using OpenStreetMap's Nominatim API.
- * This will attempt to find the Country, City, and State for a given postal code.
+ * Perform a country-aware postal code lookup.
+ * Primary: api.zippopotam.us/{iso2}/{postal} (scoped to the selected country).
+ * Fallback: Nominatim with countrycodes filter.
+ *
+ * Pass the selected destination country name so results are always scoped
+ * to that country — prevents cross-country false matches (e.g. US ZIP 90210
+ * returning Berehove Raion, Ukraine).
  */
-export async function lookupGlobalPincode(pincode: string): Promise<{
+export async function lookupGlobalPincode(
+  pincode: string,
+  countryName?: string,
+): Promise<{
   valid: boolean;
   country?: string;
   city?: string;
   state?: string;
   message?: string;
 }> {
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(pincode)}&format=json&addressdetails=1`, {
-      headers: {
-        'Accept-Language': 'en-US,en;q=0.9',
-      }
-    });
-    if (!res.ok) return { valid: false, message: 'Service unavailable' };
-    
-    const data = await res.json();
-    if (!data || data.length === 0) {
-      return { valid: false, message: 'Postal code not found' };
-    }
+  const iso2 = countryName ? COUNTRY_ISO2_MAP[countryName] : undefined;
 
-    // Try to find the most populated match or the first one
-    const match = data[0];
-    const address = match.address || {};
-    
+  // ── 1. Zippopotam lookup (fast, country-scoped) ──────────────────────────
+  if (iso2) {
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(
+        `https://api.zippopotam.us/${iso2.toLowerCase()}/${encodeURIComponent(pincode.trim())}`,
+        { signal: controller.signal },
+      );
+      clearTimeout(t);
+      if (res.ok) {
+        const data = await res.json();
+        const places: any[] = data.places || [];
+        if (places.length > 0) {
+          const place = places[0];
+          return {
+            valid: true,
+            country: countryName,
+            city: place['place name'] || undefined,
+            state: place['state'] || place['state abbreviation'] || undefined,
+          };
+        }
+      }
+    } catch {
+      // timeout / network — fall through to Nominatim
+    }
+  }
+
+  // ── 2. Nominatim fallback (with countrycodes filter if iso2 is known) ────
+  try {
+    const params = new URLSearchParams({
+      postalcode: pincode.trim(),
+      format: 'json',
+      addressdetails: '1',
+      limit: '1',
+    });
+    if (iso2) params.set('countrycodes', iso2.toLowerCase());
+
+    const controller = new AbortController();
+    const t2 = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?${params.toString()}`,
+      {
+        headers: { 'Accept-Language': 'en-US,en;q=0.9' },
+        signal: controller.signal,
+      },
+    );
+    clearTimeout(t2);
+    if (!res.ok) return { valid: false, message: 'Service unavailable' };
+
+    const data = await res.json();
+    if (!data || data.length === 0) return { valid: false, message: 'Postal code not found' };
+
+    const address = (data[0].address || {}) as Record<string, string>;
     return {
       valid: true,
-      country: address.country,
+      country: countryName || address.country,
       city: address.city || address.town || address.county || address.village,
       state: address.state,
     };
-  } catch (err: any) {
+  } catch {
     return { valid: false, message: 'Network error checking postal code' };
   }
 }

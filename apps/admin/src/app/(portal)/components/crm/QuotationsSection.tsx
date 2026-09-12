@@ -244,7 +244,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
     const rName = validateFullName(bookForm.receiver_name, 'Receiver Name');
     if (!rName.valid) errors.receiver_name = rName.message!;
 
-    const rPhone = validatePhone(bookForm.receiver_phone, true);
+    const rPhone = validatePhone(bookForm.receiver_phone, true, showAcceptModal?.destination_country);
     if (!rPhone.valid) errors.receiver_phone = rPhone.message!;
 
     const rAddress = validateRequiredText(bookForm.receiver_address, 'Receiver Address', 5);

@@ -149,7 +149,7 @@ export default function ReceiverMasterSection() {
     const nameCheck = validateFullName(formData.full_name, 'Receiver Full Name', true);
     if (!nameCheck.valid) errors.full_name = nameCheck.message!;
 
-    const phoneCheck = validatePhone(formData.phone, true);
+    const phoneCheck = validatePhone(formData.phone, true, formData.country);
     if (!phoneCheck.valid) errors.phone = phoneCheck.message!;
 
     const addrCheck = validateRequiredText(formData.address_line1, 'Address Line 1', 3);

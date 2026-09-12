@@ -21,7 +21,9 @@ import {
   validatePhone,
   validateRequiredText,
   validatePositiveNumber,
-  validatePincode
+  validatePincode,
+  COUNTRY_DIAL_CODES,
+  getPhonePlaceholder
 } from '@/lib/validation';
 import PageIntro from './PageIntro';
 
@@ -160,7 +162,7 @@ function CreateBookingInner() {
     }
   }, [formData.sender_pincode]);
 
-  // Global PIN code auto-lookup effect for receiver
+  // Global PIN code auto-lookup effect for receiver (country-scoped)
   useEffect(() => {
     const pin = formData.receiver_pincode.trim();
     if (pin.length < 3) {
@@ -176,29 +178,30 @@ function CreateBookingInner() {
       setReceiverPincodeError('');
       setReceiverPincodeSuccess('');
 
-      lookupGlobalPincode(pin)
+      // Pass the selected destination country so the lookup is country-scoped
+      lookupGlobalPincode(pin, formData.receiver_country)
         .then(result => {
           if (!active) return;
-          if (result.valid && result.country) {
+          if (result.valid && (result.city || result.state)) {
             setFormData(prev => ({
               ...prev,
-              receiver_country: prev.receiver_country || result.country || '',
               receiver_city: prev.receiver_city || result.city || '',
               receiver_state: prev.receiver_state || result.state || '',
             }));
-            setReceiverPincodeSuccess(`Found: ${result.city || ''}, ${result.country || ''}`);
+            const city = result.city || '';
+            const country = formData.receiver_country || result.country || '';
+            setReceiverPincodeSuccess(`Found: ${city}${city && country ? ', ' : ''}${country}`);
             setReceiverPincodeError('');
             // Clear errors
             setFieldErrors(prev => {
               const next = { ...prev };
               delete next['receiver_pincode'];
-              if (result.country) delete next['receiver_country'];
               if (result.city) delete next['receiver_city'];
               return next;
             });
           } else {
             setReceiverPincodeSuccess('');
-            setReceiverPincodeError(''); 
+            setReceiverPincodeError('');
           }
         })
         .catch(() => {
@@ -213,7 +216,13 @@ function CreateBookingInner() {
       active = false;
       clearTimeout(timeout);
     };
-  }, [formData.receiver_pincode]);
+  }, [formData.receiver_pincode, formData.receiver_country]);
+
+  // Reset postal lookup message when destination country changes
+  useEffect(() => {
+    setReceiverPincodeSuccess('');
+    setReceiverPincodeError('');
+  }, [formData.receiver_country]);
 
   // Step 1: Sender validation
   const validateStep1 = (): boolean => {
@@ -263,7 +272,7 @@ function CreateBookingInner() {
     const nameCheck = validateFullName(formData.receiver_name, 'Receiver Name');
     if (!nameCheck.valid) errors.receiver_name = nameCheck.message!;
 
-    const phoneCheck = validatePhone(formData.receiver_phone, true);
+    const phoneCheck = validatePhone(formData.receiver_phone, true, formData.receiver_country);
     if (!phoneCheck.valid) errors.receiver_phone = phoneCheck.message!;
 
     if (formData.receiver_email.trim()) {
@@ -617,25 +626,24 @@ function CreateBookingInner() {
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Recipient Phone Number *</label>
-                <input 
-                  type="tel" 
-                  placeholder="e.g. +1 415 555 2671" 
-                  required 
-                  value={formData.receiver_phone} 
-                  onChange={e => updateField('receiver_phone', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
-                  }`} 
-                />
-                {fieldErrors.receiver_phone && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_phone}</p>}
-              </div>
-
-              <div>
                 <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Destination Country *</label>
                 <select
                   value={formData.receiver_country}
-                  onChange={e => updateField('receiver_country', e.target.value)}
+                  onChange={e => {
+                    const newCountry = e.target.value;
+                    const oldDial = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
+                    const newDial = COUNTRY_DIAL_CODES[newCountry] || '';
+                    let updatedPhone = formData.receiver_phone;
+                    if (oldDial && updatedPhone.startsWith(oldDial)) {
+                      const localPart = updatedPhone.slice(oldDial.length).trim();
+                      updatedPhone = newDial ? `${newDial} ${localPart}` : localPart;
+                    }
+                    setFormData(prev => ({
+                      ...prev,
+                      receiver_country: newCountry,
+                      receiver_phone: updatedPhone,
+                    }));
+                  }}
                   className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white transition-all ${
                     fieldErrors.receiver_country ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                   }`}
@@ -645,6 +653,44 @@ function CreateBookingInner() {
                   ))}
                 </select>
                 {fieldErrors.receiver_country && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_country}</p>}
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">
+                  Recipient Phone Number *
+                  {COUNTRY_DIAL_CODES[formData.receiver_country] && (
+                    <span className="ml-2 text-emerald-700 font-semibold text-xs">
+                      ({COUNTRY_DIAL_CODES[formData.receiver_country]})
+                    </span>
+                  )}
+                </label>
+                <div className="flex shadow-sm rounded-xl overflow-hidden">
+                  <span className="inline-flex items-center px-3.5 bg-[#EAF5EB] border border-r-0 border-gray-200 text-xs font-black text-[#1A4A22] whitespace-nowrap">
+                    {COUNTRY_DIAL_CODES[formData.receiver_country] || '+??'}
+                  </span>
+                  <input 
+                    type="tel" 
+                    placeholder={getPhonePlaceholder(formData.receiver_country)} 
+                    required 
+                    value={(() => {
+                      const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
+                      const stored = formData.receiver_phone || '';
+                      if (dialCode && stored.startsWith(dialCode)) {
+                        return stored.slice(dialCode.length).trimStart();
+                      }
+                      return stored;
+                    })()} 
+                    onChange={e => {
+                      const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
+                      const digits = e.target.value.replace(/[^0-9\s\-]/g, '');
+                      updateField('receiver_phone', dialCode ? `${dialCode} ${digits}`.trim() : digits);
+                    }} 
+                    className={`flex-1 px-4 py-3 bg-[#F8FAFC] border rounded-r-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                    }`} 
+                  />
+                </div>
+                {fieldErrors.receiver_phone && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_phone}</p>}
               </div>
 
               <div>
