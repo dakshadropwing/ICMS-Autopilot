@@ -119,6 +119,7 @@ services:
     read_only: true
     tmpfs:
       - /run
+      - /tmp
 
   # ── Super Admin backend (port 8100) ─────────────────────────────────────────
   # Separate service + database: tenant provisioning, plans, billing, platform
