@@ -9,10 +9,10 @@ import { getApiBaseUrl } from '@/lib/api';
 import CommandPalette from './components/CommandPalette';
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2, MapPinned,
-  Radar, FileSpreadsheet, Percent, Truck, Receipt, CreditCard, BarChart3,
+  Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
-  Globe, Sliders, Map, LayoutList, LifeBuoy,
+  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -79,7 +79,6 @@ const NAV_CATEGORIES = [
       { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2 },
       { href: '/my-pickups',     label: 'My Pickups',          icon: MapPinned },
       { href: '/tracking',       label: 'Tracking',            icon: Radar },
-      { href: '/ops',            label: 'Ops Console',         icon: Truck },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet },
     ],
   },
@@ -120,6 +119,7 @@ const NAV_CATEGORIES = [
   {
     name: 'Content & System',
     items: [
+      { href: '/blog',     label: 'Blog',              icon: Newspaper },
       { href: '/coupons',  label: 'Coupons',          icon: Tag },
       { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy },
       { href: '/live-support', label: 'Live Support', icon: MessageCircle },

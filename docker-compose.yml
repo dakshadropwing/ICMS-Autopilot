@@ -4,6 +4,8 @@
 #  Services:
 #    postgres            → internal only  (PostgreSQL 16 — operational DB)
 #    postgres-superadmin → internal only  (PostgreSQL 16 — tenant/plan/billing DB)
+#    redis               → internal only  (Redis 7 — optional read-cache; backend
+#                                           degrades to no caching if unreachable)
 #    backend             → port 8000      (FastAPI — shipments/tracking/payments/users)
 #    superadmin-backend  → port 8100      (FastAPI — tenant provisioning, plans,
 #                                           billing, platform integrations, audit)
@@ -35,6 +37,20 @@ services:
       retries: 5
       start_period: 10s
 
+  # ── Redis — optional read-cache (backend/app/core/cache.py) ─────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: uniex_redis
+    restart: unless-stopped
+    volumes:
+      - uniex_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   # ── FastAPI backend ─────────────────────────────────────────────────────────
   backend:
     build:
@@ -46,6 +62,7 @@ services:
       - ./backend/.env
     environment:
       DATABASE_URL: postgresql://uniex:uniex_pass@postgres:5432/uniex
+      REDIS_URL: redis://redis:6379/0
       ENV: production
       ALLOW_SQLITE_FALLBACK: "false"
     volumes:
@@ -54,6 +71,8 @@ services:
       - "8000:8000"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
@@ -187,6 +206,8 @@ volumes:
   uniex_pgdata:
     driver: local
   uniex_superadmin_pgdata:
+    driver: local
+  uniex_redis_data:
     driver: local
   uniex_uploads:
     driver: local

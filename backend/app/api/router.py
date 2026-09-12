@@ -9,6 +9,7 @@ from app.api import wallet
 from app.api import incentives
 from app.api import tenant
 from app.api import cms
+from app.api import blog
 from app.api import media
 from app.api import rbac
 from app.api import live_support
@@ -24,6 +25,7 @@ api_router.include_router(auth.router)
 api_router.include_router(tenant.router)
 api_router.include_router(tenant.public_router)
 api_router.include_router(cms.router)
+api_router.include_router(blog.router)
 api_router.include_router(media.router)
 api_router.include_router(pricing.router)
 api_router.include_router(shipments.router)

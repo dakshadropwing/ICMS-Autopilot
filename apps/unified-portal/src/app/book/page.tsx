@@ -1133,12 +1133,9 @@ function BookContent() {
   const handlePayAndBook = async () => {
     setError('');
 
-    // Strict KYC Enforcement Check
-    const hasApprovedKyc = kycStatus?.all_approved || kycStatus?.documents?.some(d => d.status === 'approved');
-    if (!hasApprovedKyc) {
-      setError('Customs KYC document approval is mandatory before booking an international shipment. Please upload your KYC documents above.');
-      return;
-    }
+    // KYC is no longer required before booking — it can still be submitted
+    // here (and reviewed/rejected by admin at any time), it just doesn't
+    // block checkout anymore.
 
     // UPI ID check if UPI selected
     if (paymentMethod === 'UPI') {
@@ -2264,7 +2261,10 @@ function BookContent() {
                         </div>
                       </div>
 
-                      {/* ── MANDATORY KYC COMPLIANCE GATE ─────────────────────── */}
+                      {/* ── KYC STATUS — informational, not a booking gate. KYC is
+                          no longer required to book; it can be submitted here (or
+                          later) and is still reviewed/approved/rejected by admin
+                          at any time. ─────────────────────────────────────────── */}
                       <div className={`p-6 rounded-3xl border-2 transition-all ${
                         isKycVerified 
                           ? 'bg-emerald-50/60 border-emerald-300' 
@@ -2280,18 +2280,18 @@ function BookContent() {
                             <div>
                               <div className="flex items-center gap-2">
                                 <h3 className="text-base font-black text-ink">
-                                  {isKycVerified ? 'Customs KYC Compliance: Verified' : 'Mandatory Customs KYC Verification Required'}
+                                  {isKycVerified ? 'Customs KYC Compliance: Verified' : 'Customs KYC Verification (Optional)'}
                                 </h3>
                                 <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
-                                  isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white animate-pulse'
+                                  isKycVerified ? 'bg-brand text-white' : 'bg-gray-500 text-white'
                                 }`}>
-                                  {isKycVerified ? 'APPROVED' : 'ACTION REQUIRED'}
+                                  {isKycVerified ? 'APPROVED' : 'RECOMMENDED'}
                                 </span>
                               </div>
                               <p className="text-xs text-gray-600 mt-1 leading-relaxed">
-                                {isKycVerified 
-                                  ? 'Your government identity KYC documentation is approved for international courier customs clearance.' 
-                                  : 'As per DGFT & Indian Customs regulations, customer identity verification is mandatory before booking export shipments.'
+                                {isKycVerified
+                                  ? 'Your government identity KYC documentation is approved for international courier customs clearance.'
+                                  : 'You can book now without completing KYC. It\'s recommended for smoother customs clearance, and can be submitted, approved, or rejected at any time.'
                                 }
                               </p>
                             </div>
@@ -2504,22 +2504,13 @@ function BookContent() {
                       <div>
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting || !isKycVerified}
-                          className={`w-full py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all shadow-xl ${
-                            !isKycVerified 
-                              ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none' 
-                              : 'btn-primary hover:shadow-2xl cursor-pointer'
-                          }`}
+                          disabled={submitting}
+                          className="w-full py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all shadow-xl btn-primary hover:shadow-2xl cursor-pointer"
                         >
                           {submitting ? (
                             <>
                               <Loader2 size={20} className="animate-spin" />
                               <span>Generating AWB & Booking Shipment…</span>
-                            </>
-                          ) : !isKycVerified ? (
-                            <>
-                              <ShieldCheck size={20} />
-                              <span>KYC Verification Required Before Booking</span>
                             </>
                           ) : (
                             <>
@@ -2530,11 +2521,6 @@ function BookContent() {
                             </>
                           )}
                         </button>
-                        {!isKycVerified && (
-                          <p className="text-center text-xs text-[var(--brand-dark)] font-bold mt-2">
-                            ⚠️ Please submit and verify your KYC document above to enable shipment checkout.
-                          </p>
-                        )}
                       </div>
 
                     </div>

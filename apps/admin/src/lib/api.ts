@@ -112,6 +112,7 @@ export {
   kycApi,
   supportApi,
   couponsApi,
+  blogApi,
   pricingAdminApi,
   crmApi,
   superadminApi,

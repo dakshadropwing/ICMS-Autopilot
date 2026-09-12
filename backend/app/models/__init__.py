@@ -34,6 +34,7 @@ from app.models.mfa_backup_code import MFABackupCode
 from app.models.rider_application import RiderApplication
 from app.models.device import DeviceToken
 from app.models.legal_consent import UserPolicyConsent
+from app.models.blog import BlogPost
 
 __all__ = [
     "Tenant",
@@ -99,4 +100,5 @@ __all__ = [
     "CmsPage",
     "CmsSection",
     "MediaAsset",
+    "BlogPost",
 ]
