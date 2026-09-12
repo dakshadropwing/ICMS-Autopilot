@@ -457,7 +457,7 @@ export default function VendorPricingMasterSection() {
     }
     const rawCountry = newZone.match_type === 'COUNTRY' ? newZone.match_value.trim() : newZone.country.trim();
     const canonical = resolveCanonicalCountry(rawCountry);
-    const resolvedCountryName = canonical.name;
+    const resolvedCountryName = canonical ? canonical.name : rawCountry;
 
     setZoneLoading(true);
     try {
@@ -1750,11 +1750,12 @@ export default function VendorPricingMasterSection() {
                                     type="button"
                                     onClick={() => {
                                       const canonical = resolveCanonicalCountry(c.name);
+                                      const destCountry = canonical ? canonical.name : c.name;
                                       setTestForm(prev => {
-                                        const isPcValid = validatePostalCode(canonical.name, prev.destination_postal_code).valid;
+                                        const isPcValid = validatePostalCode(destCountry, prev.destination_postal_code).valid;
                                         return {
                                           ...prev,
-                                          destination_country: canonical.name,
+                                          destination_country: destCountry,
                                           destination_postal_code: isPcValid ? prev.destination_postal_code : '',
                                         };
                                       });

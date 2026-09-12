@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, Check, X, Globe } from 'lucide-react';
+import { Search, ChevronDown, Check, X, Globe, Plus } from 'lucide-react';
 import {
   CANONICAL_COUNTRIES,
   CountryItem,

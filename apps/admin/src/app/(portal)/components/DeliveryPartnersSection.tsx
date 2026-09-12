@@ -302,10 +302,11 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                   if (!newZone.match_value || !newZone.zone) return;
                   const rawCountry = newZone.match_type === 'COUNTRY' ? newZone.match_value.trim() : newZone.country.trim();
                   const canonical = resolveCanonicalCountry(rawCountry);
+                  const canonicalName = canonical ? canonical.name : rawCountry;
                   await deliveryPartnersApi.createZone(partner.code, {
                     match_type: newZone.match_type,
-                    match_value: newZone.match_type === 'COUNTRY' ? canonical.name : newZone.match_value.trim(),
-                    country: canonical.name,
+                    match_value: newZone.match_type === 'COUNTRY' ? canonicalName : newZone.match_value.trim(),
+                    country: canonicalName,
                     zone: newZone.zone.trim(),
                     service: newZone.service?.trim() || undefined,
                   } as any);

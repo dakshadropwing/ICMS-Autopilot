@@ -85,16 +85,12 @@ export default function GlobalConfigPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('icms_token');
-      const res = await fetch(`${getApiBaseUrl()}/api/pricing/config`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error('Failed to load');
-      const data = await res.json();
+      const data = await pricingAdminApi.getConfig();
       setConfig(data);
-      setUpdatedAt(data.updated_at || null);
-    } catch {
-      setMsg({ type: 'error', text: 'Failed to load pricing config.' });
+      setUpdatedAt((data as any)?.updated_at || null);
+    } catch (err) {
+      console.error('Failed to load pricing config:', err);
+      setMsg({ type: 'error', text: 'Failed to load pricing config. Please check your network or login session.' });
     } finally {
       setLoading(false);
     }
@@ -112,16 +108,12 @@ export default function GlobalConfigPage() {
     setSaving(true);
     setMsg(null);
     try {
-      const token = localStorage.getItem('icms_token');
-      await fetch(`${getApiBaseUrl()}/api/pricing/config`, {
-        method: 'PATCH',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(dirty),
-      });
+      await pricingAdminApi.updateConfig(dirty);
       setMsg({ type: 'success', text: 'Pricing config saved successfully.' });
       setDirty({});
       await load();
-    } catch {
+    } catch (err) {
+      console.error('Failed to save pricing config:', err);
       setMsg({ type: 'error', text: 'Failed to save changes.' });
     } finally {
       setSaving(false);

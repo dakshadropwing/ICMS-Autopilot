@@ -225,31 +225,6 @@ class ZoneUpdate(BaseModel):
     is_active: Optional[bool] = None
 
 
-class SlabUpdate(BaseModel):
-    """All fields optional — only supplied ones are changed. Previously an
-    admin had to delete + recreate a slab to correct a mistyped rate, which
-    briefly left that weight bracket with no rate at all."""
-    service: Optional[str] = None
-    category: Optional[str] = None
-    zone: Optional[str] = None
-    from_weight_kg: Optional[float] = None
-    upto_weight_kg: Optional[float] = None
-    rate: Optional[float] = None
-    rate_basis: Optional[str] = None
-    effective_from: Optional[datetime.datetime] = None
-    effective_to: Optional[datetime.datetime] = None
-
-    @model_validator(mode="after")
-    def _check_bounds(self):
-        # Bounds only make sense to check when both sides of a comparison are
-        # actually being set/known — a partial update might only touch `rate`.
-        if self.from_weight_kg is not None and self.from_weight_kg < 0:
-            raise ValueError("from_weight_kg cannot be negative")
-        if self.upto_weight_kg is not None and self.from_weight_kg is not None and self.upto_weight_kg <= self.from_weight_kg:
-            raise ValueError("upto_weight_kg must be greater than from_weight_kg")
-        if self.effective_from and self.effective_to and self.effective_to <= self.effective_from:
-            raise ValueError("effective_to must be after effective_from")
-        return self
 
 
 @router.get("")
@@ -690,7 +665,7 @@ def update_partner_slab(
 @router.put("/slabs/{slab_id}")
 @router.patch("/slabs/{slab_id}")
 def update_slab(
-    slab_id: int, req: SlabUpdate, db: Session = Depends(get_db),
+    slab_id: int, req: SlabUpdate, code: Optional[str] = None, db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF)),
 ):
     return _perform_update_slab(slab_id, req, db, current_user)
@@ -709,7 +684,9 @@ def delete_partner_slab(
 
 
 @router.delete("/slabs/{slab_id}")
-def delete_slab(slab_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))):
+def delete_slab(
+    slab_id: int, code: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))
+):
     slab = db.query(PartnerRateSlab).filter(PartnerRateSlab.id == slab_id).first()
     if not slab:
         raise HTTPException(404, "Slab not found")

@@ -48,18 +48,11 @@ export default function CountryOverridesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('icms_token');
-      const res = await fetch(`${getApiBaseUrl()}/api/pricing/config`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      // Get all overrides (active + inactive)
-      const token2 = localStorage.getItem('icms_token');
-      // Fetch all by toggling; backend /config returns only active ones, so we use it for now
-      setOverrides(data.country_overrides || []);
-    } catch {
-      setMsg({ type: 'error', text: 'Failed to load country overrides.' });
+      const data = await pricingAdminApi.listCountryOverrides({ include_inactive: true });
+      setOverrides(data || []);
+    } catch (err) {
+      console.error('Failed to load country overrides:', err);
+      setMsg({ type: 'error', text: 'Failed to load country overrides. Please check your network or login session.' });
     } finally {
       setLoading(false);
     }

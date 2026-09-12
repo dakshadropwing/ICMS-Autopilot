@@ -233,7 +233,23 @@ export const deliveryPartnersApi = {
       body: JSON.stringify(payload),
     }),
 
-  resolveZone: (params: { code?: string; country: string; postal_code?: string; service?: string }) => {
+  resolveZone: (
+    arg1: string | { code?: string; country: string; postal_code?: string; service?: string },
+    country?: string,
+    postal_code?: string,
+    service?: string
+  ) => {
+    let params: { code?: string; country: string; postal_code?: string; service?: string };
+    if (typeof arg1 === 'string') {
+      params = {
+        code: arg1,
+        country: country || '',
+        postal_code,
+        service,
+      };
+    } else {
+      params = arg1;
+    }
     const code = (params.code || 'DHL').toUpperCase();
     const qs = toQueryString({
       country: params.country,

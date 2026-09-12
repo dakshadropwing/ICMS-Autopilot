@@ -53,16 +53,19 @@ class CountryRateCreate(BaseModel):
     is_active: bool = True
 
 
+_STAFF_ROLES = ("superadmin", "admin", "finance", "operations", "staff")
+
+
 @router.post("/calculate", response_model=PricingResponse)
 def calculate_rate(
     req: PricingRequest,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Quote calculation: If staff (admin, superadmin, finance) is authenticated,
+    """Quote calculation: If staff (admin, superadmin, finance, ops) is authenticated,
     return full internal breakdown (base_rate, fuel_surcharge, margins).
     For public customer quotes, return sanitized final prices without internal costs."""
-    if current_user and current_user.role in ("superadmin", "admin", "finance"):
+    if current_user and current_user.role in _STAFF_ROLES:
         return calculate_pricing(req, db)
     return calculate_pricing_for_customer(req, db)
 
@@ -71,7 +74,7 @@ def calculate_rate(
 def calculate_rate_with_breakdown(
     req: PricingRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     """Staff-only quote: full per-courier cost split — vendor cost, fuel, GST,
     margin, and the pickup-executive payout rule."""
@@ -84,8 +87,9 @@ def calculate_rate_with_breakdown(
 
 @router.get("/config")
 def get_pricing_config(
+    include_inactive: bool = False,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     """Get active pricing configuration (GST %, fuel surcharge %, courier multipliers)."""
     cfg = db.query(PricingConfig).first()
@@ -95,7 +99,11 @@ def get_pricing_config(
         db.commit()
         db.refresh(cfg)
 
-    rates = db.query(CountryRateOverride).filter(CountryRateOverride.is_active == True).all()
+    query = db.query(CountryRateOverride)
+    if not include_inactive:
+        query = query.filter(CountryRateOverride.is_active == True)
+    rates = query.order_by(CountryRateOverride.country_name).all()
+
     fields = [
         "gst_percentage", "gst_mode", "fuel_surcharge_percentage",
         "volumetric_divisor", "min_chargeable_weight_kg",
@@ -115,7 +123,7 @@ def get_pricing_config(
 def update_pricing_config(
     req: PricingConfigUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     """Admin: update global fuel surcharge %, GST %, or courier rate multipliers."""
     cfg = db.query(PricingConfig).first()
@@ -143,11 +151,28 @@ def update_pricing_config(
     return cfg
 
 
+@router.get("/country-overrides")
+def list_country_overrides(
+    include_inactive: bool = True,
+    search: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
+):
+    """Admin: list all custom per-country rate overrides."""
+    query = db.query(CountryRateOverride)
+    if not include_inactive:
+        query = query.filter(CountryRateOverride.is_active == True)
+    if search:
+        query = query.filter(CountryRateOverride.country_name.ilike(f"%{search}%"))
+    return query.order_by(CountryRateOverride.country_name).all()
+
+
 @router.post("/rate-override")
+@router.post("/country-overrides")
 def create_or_update_rate_override(
     req: CountryRateCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     """Admin: add or update custom per-country rate override."""
     c_name = req.country_name.strip()
@@ -167,10 +192,11 @@ def create_or_update_rate_override(
 
 
 @router.delete("/rate-override/{override_id}")
+@router.delete("/country-overrides/{override_id}")
 def delete_rate_override(
     override_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     override = db.query(CountryRateOverride).filter(CountryRateOverride.id == override_id).first()
     if not override:

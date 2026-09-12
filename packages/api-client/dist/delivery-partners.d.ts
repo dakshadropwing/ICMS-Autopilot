@@ -154,12 +154,12 @@ export declare const deliveryPartnersApi: {
         quote: any;
         breakdown: CourierBreakdown[];
     }>;
-    resolveZone: (params: {
+    resolveZone: (arg1: string | {
         code?: string;
         country: string;
         postal_code?: string;
         service?: string;
-    }) => Promise<ZoneResolutionResult>;
+    }, country?: string, postal_code?: string, service?: string) => Promise<ZoneResolutionResult>;
     listLanes: (params?: {
         q?: string;
         limit?: number;

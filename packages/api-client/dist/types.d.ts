@@ -55,6 +55,7 @@ export interface PricingRequest {
 export interface CourierOption {
     courier_name: string;
     carrier_code?: string;
+    courier_code?: string;
     service_name: string;
     estimated_days: string;
     zone?: string;
@@ -69,6 +70,7 @@ export interface CourierOption {
     special_surcharges?: Record<string, number> | any;
     total_before_gst: number;
     gst: number;
+    gst_amount?: number;
     total: number;
     currency: string;
 }

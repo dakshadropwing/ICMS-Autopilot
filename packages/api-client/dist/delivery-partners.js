@@ -80,7 +80,19 @@ export const deliveryPartnersApi = {
         method: 'POST',
         body: JSON.stringify(payload),
     }),
-    resolveZone: (params) => {
+    resolveZone: (arg1, country, postal_code, service) => {
+        let params;
+        if (typeof arg1 === 'string') {
+            params = {
+                code: arg1,
+                country: country || '',
+                postal_code,
+                service,
+            };
+        }
+        else {
+            params = arg1;
+        }
         const code = (params.code || 'DHL').toUpperCase();
         const qs = toQueryString({
             country: params.country,
