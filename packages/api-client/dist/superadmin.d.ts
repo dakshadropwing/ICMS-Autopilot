@@ -1,7 +1,7 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
+import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride } from './types';
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -53,6 +53,14 @@ export declare const superadminApi: {
     createPlan: (data: Partial<SaaSPlan>) => Promise<SaaSPlan>;
     updatePlan: (id: number, data: Partial<SaaSPlan>) => Promise<SaaSPlan>;
     deletePlan: (id: number) => Promise<{
+        success: boolean;
+        message: string;
+        id: number;
+    }>;
+    listPlatformFeatures: () => Promise<PlatformFeatureItem[]>;
+    createPlatformFeature: (data: Partial<PlatformFeatureItem>) => Promise<PlatformFeatureItem>;
+    updatePlatformFeature: (id: number, data: Partial<PlatformFeatureItem>) => Promise<PlatformFeatureItem>;
+    deletePlatformFeature: (id: number) => Promise<{
         success: boolean;
         message: string;
         id: number;
@@ -314,4 +322,15 @@ export declare const liveSupportApi: {
  * caller's JWT as a query param (WebSockets can't send Authorization headers).
  */
 export declare function supportWsUrl(conversationId: number): string;
+export interface LoggableContainer {
+    name: string;
+    status: string;
+    image: string;
+    container_id: string;
+}
+export declare const logsApi: {
+    listContainers: () => Promise<LoggableContainer[]>;
+};
+/** Same query-param-token pattern as supportWsUrl -- see above. */
+export declare function logStreamWsUrl(containerName: string, tail?: number): string;
 //# sourceMappingURL=superadmin.d.ts.map

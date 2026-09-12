@@ -51,10 +51,24 @@ export default function PlansPage() {
   const [deletingPlan, setDeletingPlan] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [togglingPlanId, setTogglingPlanId] = useState<number | null>(null);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(null), 6000);
+  };
+
+  const handleToggleActive = async (plan: SaaSPlan) => {
+    setTogglingPlanId(plan.id);
+    try {
+      const updated = await superadminApi.updatePlan(plan.id, { is_active: !plan.is_active });
+      setPlans(prev => prev.map(p => (p.id === plan.id ? updated : p)));
+      showNotice(`Plan "${plan.name}" is now ${updated.is_active ? 'active' : 'inactive'}.`);
+    } catch (err: unknown) {
+      showNotice(err instanceof Error ? err.message : 'Failed to update plan status');
+    } finally {
+      setTogglingPlanId(null);
+    }
   };
 
   const handleDeletePlan = async (plan: SaaSPlan) => {
@@ -215,8 +229,30 @@ export default function PlansPage() {
             return (
             <div key={p.id} className="panel p-5" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Layers size={18} style={{ color: 'var(--text-3)' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Layers size={18} style={{ color: 'var(--text-3)' }} />
+                  </div>
+                  <button
+                    onClick={() => handleToggleActive(p)}
+                    disabled={togglingPlanId === p.id}
+                    title={p.is_active ? 'Click to deactivate — hides this plan from new signups' : 'Click to activate — makes this plan selectable again'}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 5,
+                      fontSize: 11, fontWeight: 600, letterSpacing: 0.2,
+                      padding: '3px 8px', borderRadius: 99, border: '1px solid',
+                      cursor: togglingPlanId === p.id ? 'default' : 'pointer',
+                      opacity: togglingPlanId === p.id ? 0.6 : 1,
+                      background: p.is_active ? 'var(--success-bg)' : 'var(--surface-subtle)',
+                      borderColor: p.is_active ? 'var(--success-border)' : 'var(--border)',
+                      color: p.is_active ? 'var(--success-text)' : 'var(--text-3)',
+                    }}
+                  >
+                    {togglingPlanId === p.id ? <Loader2 size={10} className="animate-spin" /> : (
+                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
+                    )}
+                    {p.is_active ? 'Active' : 'Inactive'}
+                  </button>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <button onClick={() => handleEditPlan(p)} className="btn btn-ghost btn-sm p-1.5" title="Edit plan"><Edit2 size={13} /></button>
@@ -391,6 +427,18 @@ export default function PlansPage() {
                   <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 6 }}>{featuresError}</div>
                 )}
               </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: 'var(--text-2)' }}>
+                <input
+                  type="checkbox"
+                  checked={form.is_active}
+                  onChange={e => setForm(p => ({ ...p, is_active: e.target.checked }))}
+                  style={{ width: 15, height: 15 }}
+                />
+                Plan is active
+                <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                  — {form.is_active ? 'selectable for new tenants' : 'hidden from new signups; existing tenants unaffected'}
+                </span>
+              </label>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
                 {editingPlan ? (
                   <button

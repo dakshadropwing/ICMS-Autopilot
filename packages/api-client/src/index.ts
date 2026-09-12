@@ -29,8 +29,8 @@ export { couponsApi } from './coupons';
 export { blogApi } from './blog';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
-export { superadminApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl } from './superadmin';
-export type { RbacPermission, RbacRole } from './superadmin';
+export { superadminApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl } from './superadmin';
+export type { RbacPermission, RbacRole, LoggableContainer } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
@@ -149,6 +149,7 @@ export type {
   // SuperAdmin
   TenantInfo,
   SaaSPlan,
+  PlatformFeatureItem,
   GlobalIntegrationItem,
   MasterDataItem,
   PlatformAuditLog,

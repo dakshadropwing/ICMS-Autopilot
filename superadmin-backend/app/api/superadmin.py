@@ -21,6 +21,7 @@ from app.core.security import decode_access_token
 from app.schemas.superadmin import (
     TenantCreate, TenantUpdate, TenantStatusUpdate, TenantOut,
     PlanCreate, PlanUpdate, PlanOut, FeatureFlagUpdate,
+    PlatformFeatureCreate, PlatformFeatureUpdate, PlatformFeatureOut,
     GlobalIntegrationOut, GlobalIntegrationUpdate, IntegrationTestRequest, IntegrationTestResponse,
     GlobalMasterDataCreate, GlobalMasterDataOut,
     SuperAdminDashboardStats, SystemHealthResponse,
@@ -211,6 +212,47 @@ def delete_plan(
     db: Session = Depends(get_db),
 ):
     return superadmin_service.delete_plan(plan_id=plan_id, admin_claims=claims, db=db)
+
+
+# --- Platform Feature Catalog (add/remove the feature keys tenants can be
+# toggled on/off for -- distinct from /tenants/{id}/features, which toggles
+# a specific tenant's flags against this catalog) ---
+@router.get("/platform-features", response_model=List[PlatformFeatureOut])
+def list_platform_features(
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.list_platform_features(db=db)
+
+
+@router.post("/platform-features", response_model=PlatformFeatureOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit(settings.MUTATION_RATE_LIMIT)
+def create_platform_feature(
+    request: Request,
+    feat_in: PlatformFeatureCreate,
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.create_platform_feature(feat_in=feat_in, admin_claims=claims, db=db)
+
+
+@router.patch("/platform-features/{feature_id}", response_model=PlatformFeatureOut)
+def update_platform_feature(
+    feature_id: int,
+    feat_in: PlatformFeatureUpdate,
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.update_platform_feature(feature_id=feature_id, feat_in=feat_in, admin_claims=claims, db=db)
+
+
+@router.delete("/platform-features/{feature_id}")
+def delete_platform_feature(
+    feature_id: int,
+    claims: dict = Depends(get_current_superadmin_claims),
+    db: Session = Depends(get_db),
+):
+    return superadmin_service.delete_platform_feature(feature_id=feature_id, admin_claims=claims, db=db)
 
 
 # --- Integrations (Dynamic Credentials & Tester) ---

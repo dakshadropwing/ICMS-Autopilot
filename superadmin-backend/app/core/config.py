@@ -55,6 +55,15 @@ class Settings(BaseSettings):
 
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # --- Live container log streaming (super-admin "Monitor Logs" page) ---
+    # Points at a `tecnativa/docker-socket-proxy` sidecar, NEVER at the raw
+    # host docker.sock directly -- this service must not hold a credential
+    # that can create/exec/kill containers, only list them and read logs.
+    # Empty string disables the feature entirely (containers list/stream
+    # endpoints respond 503) rather than silently falling back to a
+    # dangerous default.
+    DOCKER_LOG_PROXY_URL: str = ""
+
     # --- CORS ---
     ALLOWED_ORIGINS: Union[List[str], str] = list(_DEFAULT_TRUSTED_ORIGINS)
     CORS_ORIGINS: Optional[str] = None

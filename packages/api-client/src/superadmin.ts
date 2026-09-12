@@ -39,6 +39,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 import type {
   TenantInfo,
   SaaSPlan,
+  PlatformFeatureItem,
   GlobalIntegrationItem,
   MasterDataItem,
   PlatformAuditLog,
@@ -149,6 +150,30 @@ export const superadminApi = {
   deletePlan: (id: number) =>
     request<{ success: boolean; message: string; id: number }>(
       `/api/superadmin/plans/${id}`,
+      { method: 'DELETE' }
+    ),
+
+  // Platform feature catalog -- the set of feature keys tenants can be
+  // toggled on/off for. Distinct from listFeatures/updateFeature above,
+  // which toggle one tenant's flags against this catalog.
+  listPlatformFeatures: () =>
+    request<PlatformFeatureItem[]>('/api/superadmin/platform-features'),
+
+  createPlatformFeature: (data: Partial<PlatformFeatureItem>) =>
+    request<PlatformFeatureItem>('/api/superadmin/platform-features', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updatePlatformFeature: (id: number, data: Partial<PlatformFeatureItem>) =>
+    request<PlatformFeatureItem>(`/api/superadmin/platform-features/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deletePlatformFeature: (id: number) =>
+    request<{ success: boolean; message: string; id: number }>(
+      `/api/superadmin/platform-features/${id}`,
       { method: 'DELETE' }
     ),
 
@@ -560,4 +585,26 @@ export function supportWsUrl(conversationId: number): string {
     token = localStorage.getItem('icms_token') || '';
   }
   return `${wsBase}/api/superadmin/support/ws/${conversationId}?token=${encodeURIComponent(token)}`;
+}
+
+export interface LoggableContainer {
+  name: string;
+  status: string;
+  image: string;
+  container_id: string;
+}
+
+export const logsApi = {
+  listContainers: () => request<LoggableContainer[]>('/api/superadmin/logs/containers'),
+};
+
+/** Same query-param-token pattern as supportWsUrl -- see above. */
+export function logStreamWsUrl(containerName: string, tail: number = 200): string {
+  const httpBase = getSuperadminApiBaseUrl();
+  const wsBase = httpBase.replace(/^http/i, 'ws');
+  let token = '';
+  if (typeof window !== 'undefined') {
+    token = localStorage.getItem('icms_token') || '';
+  }
+  return `${wsBase}/api/superadmin/logs/stream/${encodeURIComponent(containerName)}?token=${encodeURIComponent(token)}&tail=${tail}`;
 }

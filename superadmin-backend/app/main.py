@@ -35,8 +35,8 @@ from app.middleware import (
 # import time -- schema itself is owned by Alembic, see app/database.py).
 from app.models import (  # noqa: F401
     Tenant, TenantDomain, TenantBranding, Plan, TenantSubscription,
-    TenantFeature, GlobalIntegration, TenantIntegrationOverride, GlobalMasterData,
-    AuditLog, Role, Permission, SupportConversation, SupportMessage,
+    TenantFeature, PlatformFeature, GlobalIntegration, TenantIntegrationOverride,
+    GlobalMasterData, AuditLog, Role, Permission, SupportConversation, SupportMessage,
     TenantProvisioningEvent,
 )
 

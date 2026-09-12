@@ -69,6 +69,8 @@ export type {
   Customer360Data,
   TenantInfo,
   SaaSPlan,
+  PlatformFeatureItem,
+  LoggableContainer,
   GlobalIntegrationItem,
   MasterDataItem,
   PlatformAuditLog,
@@ -126,4 +128,6 @@ export {
   incentivesApi,
   NDR_REASONS,
   NDR_ACTIONS,
+  logsApi,
+  logStreamWsUrl,
 } from '@uniex/api-client';

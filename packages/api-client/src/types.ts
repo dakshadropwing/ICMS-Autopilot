@@ -949,6 +949,18 @@ export interface SaaSPlan {
   created_at: string;
 }
 
+export interface PlatformFeatureItem {
+  id: number;
+  key: string;
+  name: string;
+  description?: string | null;
+  category: string;
+  badge?: string | null;
+  default_enabled: boolean;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface GlobalIntegrationItem {
   id: number;
   provider_code: string;

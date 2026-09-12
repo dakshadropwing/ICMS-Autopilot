@@ -152,6 +152,7 @@ class PlanCreate(BaseModel):
     max_shipments_per_month: int = Field(500, ge=0)
     max_customers: int = Field(1000, ge=0)
     features: Optional[str] = "{}"
+    is_active: Optional[bool] = True
 
 
 class PlanUpdate(BaseModel):
@@ -189,6 +190,40 @@ class FeatureFlagUpdate(BaseModel):
         except (ValueError, TypeError):
             raise ValueError("must be valid JSON")
         return v
+
+
+class PlatformFeatureCreate(BaseModel):
+    key: str = Field(..., min_length=2, max_length=64, pattern=r'^[a-z0-9_]+$')
+    name: str = Field(..., min_length=2, max_length=120)
+    description: Optional[str] = Field(None, max_length=500)
+    category: str = Field("general", max_length=40)
+    badge: Optional[str] = Field(None, max_length=30)
+    default_enabled: bool = False
+    is_active: bool = True
+
+
+class PlatformFeatureUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=2, max_length=120)
+    description: Optional[str] = Field(None, max_length=500)
+    category: Optional[str] = Field(None, max_length=40)
+    badge: Optional[str] = Field(None, max_length=30)
+    default_enabled: Optional[bool] = None
+    is_active: Optional[bool] = None
+
+
+class PlatformFeatureOut(BaseModel):
+    id: int
+    key: str
+    name: str
+    description: Optional[str] = None
+    category: str
+    badge: Optional[str] = None
+    default_enabled: bool
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
 
 
 class GlobalIntegrationOut(BaseModel):

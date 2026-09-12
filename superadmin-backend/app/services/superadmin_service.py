@@ -41,7 +41,8 @@ from sqlalchemy import desc, func, or_
 from fastapi import HTTPException
 
 from app.models.tenant import (
-    Tenant, Plan, TenantSubscription, TenantFeature, GlobalIntegration, GlobalMasterData,
+    Tenant, Plan, TenantSubscription, TenantFeature, PlatformFeature,
+    GlobalIntegration, GlobalMasterData,
 )
 from app.models.audit_log import AuditLog
 from app.models.provisioning import (
@@ -751,6 +752,68 @@ def delete_plan(plan_id: int, admin_claims: dict, db: Session) -> dict:
     )
     db.commit()
     return {"success": True, "message": f"Plan '{plan_name}' deleted successfully", "id": plan_id}
+
+
+# ---------------------------------------------------------------------------
+# Platform feature catalog -- the set of feature keys tenants can be toggled
+# on/off for (see TenantFeature). This is the catalog itself, not any one
+# tenant's flags.
+# ---------------------------------------------------------------------------
+def list_platform_features(db: Session) -> List[PlatformFeature]:
+    return db.query(PlatformFeature).order_by(PlatformFeature.category, PlatformFeature.name).all()
+
+
+def create_platform_feature(feat_in, admin_claims: dict, db: Session) -> PlatformFeature:
+    existing = db.query(PlatformFeature).filter(PlatformFeature.key == feat_in.key).first()
+    if existing:
+        raise HTTPException(status_code=409, detail=f"Feature key '{feat_in.key}' already exists")
+    feat = PlatformFeature(**feat_in.dict())
+    db.add(feat)
+    db.commit()
+    db.refresh(feat)
+    _log_audit(
+        db, action="PLATFORM_FEATURE_CREATED", actor=admin_claims,
+        entity_type="platform_feature", entity_id=feat.id,
+        new_val=json.dumps(feat_in.dict()),
+    )
+    db.commit()
+    return feat
+
+
+def update_platform_feature(feature_id: int, feat_in, admin_claims: dict, db: Session) -> PlatformFeature:
+    feat = db.query(PlatformFeature).filter(PlatformFeature.id == feature_id).first()
+    if not feat:
+        raise HTTPException(status_code=404, detail="Feature not found")
+    for k, v in feat_in.dict(exclude_unset=True).items():
+        setattr(feat, k, v)
+    db.commit()
+    db.refresh(feat)
+    _log_audit(
+        db, action="PLATFORM_FEATURE_UPDATED", actor=admin_claims,
+        entity_type="platform_feature", entity_id=feat.id,
+        new_val=json.dumps(feat_in.dict(exclude_unset=True)),
+    )
+    db.commit()
+    return feat
+
+
+def delete_platform_feature(feature_id: int, admin_claims: dict, db: Session) -> dict:
+    feat = db.query(PlatformFeature).filter(PlatformFeature.id == feature_id).first()
+    if not feat:
+        raise HTTPException(status_code=404, detail="Feature not found")
+    key = feat.key
+    # Intentionally NOT touching existing TenantFeature rows for this key --
+    # tenants that already had it configured keep their historical value;
+    # it just drops out of the manageable catalog going forward.
+    db.delete(feat)
+    _log_audit(
+        db, action="PLATFORM_FEATURE_DELETED", actor=admin_claims,
+        entity_type="platform_feature", entity_id=feature_id,
+        old_val=key,
+        reason=f"Feature '{key}' (ID #{feature_id}) removed from platform catalog",
+    )
+    db.commit()
+    return {"success": True, "message": f"Feature '{key}' removed from catalog", "id": feature_id}
 
 
 # --- Feature Flags ---

@@ -75,6 +75,19 @@ export const superadminApi = {
         body: JSON.stringify(data),
     }),
     deletePlan: (id) => request(`/api/superadmin/plans/${id}`, { method: 'DELETE' }),
+    // Platform feature catalog -- the set of feature keys tenants can be
+    // toggled on/off for. Distinct from listFeatures/updateFeature above,
+    // which toggle one tenant's flags against this catalog.
+    listPlatformFeatures: () => request('/api/superadmin/platform-features'),
+    createPlatformFeature: (data) => request('/api/superadmin/platform-features', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updatePlatformFeature: (id, data) => request(`/api/superadmin/platform-features/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    deletePlatformFeature: (id) => request(`/api/superadmin/platform-features/${id}`, { method: 'DELETE' }),
     listIntegrations: () => request('/api/superadmin/integrations'),
     updateIntegration: (providerCode, data) => request(`/api/superadmin/integrations/${providerCode}`, {
         method: 'PATCH',
@@ -229,5 +242,18 @@ export function supportWsUrl(conversationId) {
         token = localStorage.getItem('icms_token') || '';
     }
     return `${wsBase}/api/superadmin/support/ws/${conversationId}?token=${encodeURIComponent(token)}`;
+}
+export const logsApi = {
+    listContainers: () => request('/api/superadmin/logs/containers'),
+};
+/** Same query-param-token pattern as supportWsUrl -- see above. */
+export function logStreamWsUrl(containerName, tail = 200) {
+    const httpBase = getSuperadminApiBaseUrl();
+    const wsBase = httpBase.replace(/^http/i, 'ws');
+    let token = '';
+    if (typeof window !== 'undefined') {
+        token = localStorage.getItem('icms_token') || '';
+    }
+    return `${wsBase}/api/superadmin/logs/stream/${encodeURIComponent(containerName)}?token=${encodeURIComponent(token)}&tail=${tail}`;
 }
 //# sourceMappingURL=superadmin.js.map

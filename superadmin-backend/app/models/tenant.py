@@ -139,6 +139,29 @@ class TenantFeature(Base):
     tenant = relationship("Tenant", back_populates="features")
 
 
+class PlatformFeature(Base):
+    """The catalog of feature keys tenants can be toggled on/off for.
+
+    `TenantFeature.feature_key` is a free-text string with no FK to this
+    table on purpose -- deleting a catalog entry here must never risk
+    cascading into (or being blocked by) a tenant's existing flag rows.
+    This table exists purely so super-admins can define/retire feature
+    keys from the UI instead of them being a hardcoded frontend constant.
+    """
+    __tablename__ = "platform_features"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String, unique=True, nullable=False, index=True)  # e.g. "custom_branding"
+    name = Column(String, nullable=False)  # display label, e.g. "White-Label Branding"
+    description = Column(Text, nullable=True)
+    category = Column(String, default="general", index=True)  # core, carriers, payments, messaging, ...
+    badge = Column(String, nullable=True)  # e.g. "Carrier" -- purely cosmetic
+    default_enabled = Column(Boolean, default=False)  # value new tenants start with
+    is_active = Column(Boolean, default=True, index=True)  # soft-retire without breaking tenant history
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+
+
 class GlobalIntegration(Base):
     __tablename__ = "global_integrations"
 

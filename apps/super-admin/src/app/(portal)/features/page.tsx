@@ -2,67 +2,37 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { superadminApi, TenantInfo } from '@/lib/api';
+import { superadminApi, TenantInfo, PlatformFeatureItem } from '@/lib/api';
 import {
   Sliders, RefreshCw, CheckCircle2, Settings, Search,
   Check, X, Truck, CreditCard, MessageSquare,
-  Layers, AlertCircle, Save, ExternalLink, Loader2
+  Layers, AlertCircle, Save, ExternalLink, Loader2, Plus, Trash2, Edit2,
 } from 'lucide-react';
-import { PageHeader, EmptyState } from '@/components/ui';
+import { PageHeader, EmptyState, ConfirmModal } from '@/components/ui';
 
-interface FeatureCategory {
-  id: string;
-  name: string;
-  icon: React.ElementType;
-  items: { key: string; label: string; description: string; badge?: string }[];
+const CATEGORY_ICON: Record<string, React.ElementType> = {
+  core: Layers,
+  carriers: Truck,
+  payments: CreditCard,
+  messaging: MessageSquare,
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  core: 'Core Platform Modules',
+  carriers: 'Carrier & Linehaul Integrations',
+  payments: 'Payment Gateways & Finance',
+  messaging: 'Messaging & Notifications',
+};
+
+function categoryLabel(id: string): string {
+  return CATEGORY_LABEL[id] || id.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-const CATEGORIES: FeatureCategory[] = [
-  {
-    id: 'core', name: 'Core Platform Modules', icon: Layers,
-    items: [
-      { key: 'crm', label: 'CRM & Sales Pipeline', description: 'Lead tracking, client followups, quotation generator' },
-      { key: 'operations', label: 'Operations & Booking', description: '3-step shipment booking, run sheets, barcode scanner' },
-      { key: 'tracking', label: 'Live Tracking Engine', description: 'Real-time public milestone tracking, AWB tracking widget' },
-      { key: 'invoices', label: 'Invoices & Billing', description: 'Automated customs invoices, GST calculation, commercial docs' },
-      { key: 'reports', label: 'Analytics & Day-End Reports', description: 'P&L reconciliations, gross margin reports, audit logs' },
-      { key: 'ai_agent', label: 'AI Virtual Assistant', description: 'Automated customer support chatbot & rate assistant' },
-      { key: 'custom_branding', label: 'White-Label Branding', description: 'Custom domain, tenant logo on AWBs, custom email headers' },
-      { key: 'developer_webhooks', label: 'Developer Webhooks', description: 'Real-time REST webhooks for external ERP integrations' },
-    ],
-  },
-  {
-    id: 'carriers', name: 'Carrier & Linehaul Integrations', icon: Truck,
-    items: [
-      { key: 'fedex', label: 'FedEx International', description: 'Direct FedEx API rate queries, label generation & pickups', badge: 'Carrier' },
-      { key: 'dhl', label: 'DHL Express Worldwide', description: 'DHL Express API linehaul integration & live checkpoints', badge: 'Carrier' },
-      { key: 'ups', label: 'UPS Worldwide', description: 'UPS rating and automated master AWB dispatch', badge: 'Carrier' },
-      { key: 'aramex', label: 'Aramex Global', description: 'Middle East & worldwide courier gateway integration', badge: 'Carrier' },
-      { key: 'bluedart', label: 'Blue Dart Express', description: 'Domestic & SAARC premium express delivery linehaul', badge: 'Carrier' },
-      { key: 'dtdc', label: 'DTDC International', description: 'Global freight and cross-border packet network', badge: 'Carrier' },
-    ],
-  },
-  {
-    id: 'payments', name: 'Payment Gateways & Finance', icon: CreditCard,
-    items: [
-      { key: 'razorpay', label: 'Razorpay Online Checkout', description: 'UPI, cards, net banking with HMAC-SHA256 signature verification' },
-      { key: 'cash_on_pickup', label: 'Cash on Pickup + OTP', description: '4-digit SMS OTP verification on collection by field staff' },
-    ],
-  },
-  {
-    id: 'messaging', name: 'Messaging & Notifications', icon: MessageSquare,
-    items: [
-      { key: 'whatsapp_api', label: 'Twilio WhatsApp Direct', description: 'Automated milestone updates & PDF invoices sent to WhatsApp' },
-      { key: 'twofactor_sms', label: '2Factor Primary SMS', description: 'High-priority transactional SMS for OTPs & pickup alerts' },
-      { key: 'msg91_sms', label: 'MSG91 SMS Gateway', description: 'Fallback transactional SMS route for booking notifications' },
-    ],
-  },
-];
-
-const ALL_FEATURE_KEYS = CATEGORIES.flatMap(c => c.items.map(i => i.key));
+const EMPTY_FORM = { key: '', name: '', description: '', category: 'core', badge: '', default_enabled: false };
 
 export default function FeaturesPage() {
   const [tenants, setTenants] = useState<TenantInfo[]>([]);
+  const [catalog, setCatalog] = useState<PlatformFeatureItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -76,20 +46,42 @@ export default function FeaturesPage() {
   const [modalConfigText, setModalConfigText] = useState('{}');
   const [configError, setConfigError] = useState<string | null>(null);
 
+  // --- Catalog management state ---
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogForm, setCatalogForm] = useState<typeof EMPTY_FORM | null>(null);
+  const [editingCatalogId, setEditingCatalogId] = useState<number | null>(null);
+  const [catalogFormError, setCatalogFormError] = useState<string | null>(null);
+  const [catalogSaving, setCatalogSaving] = useState(false);
+  const [catalogToDelete, setCatalogToDelete] = useState<PlatformFeatureItem | null>(null);
+  const [catalogDeleting, setCatalogDeleting] = useState(false);
+
+  const activeCatalog = useMemo(() => catalog.filter(f => f.is_active), [catalog]);
+  const allFeatureKeys = useMemo(() => activeCatalog.map(f => f.key), [activeCatalog]);
+  const categories = useMemo(() => {
+    const byCategory: Record<string, PlatformFeatureItem[]> = {};
+    activeCatalog.forEach(f => { (byCategory[f.category] ||= []).push(f); });
+    return Object.entries(byCategory).map(([id, items]) => ({ id, items }));
+  }, [activeCatalog]);
+
   const loadData = async () => {
     setLoading(true);
     try {
-      const tenantList = await superadminApi.listTenants();
+      const [tenantList, catalogList] = await Promise.all([
+        superadminApi.listTenants(),
+        superadminApi.listPlatformFeatures(),
+      ]);
       setTenants(tenantList);
+      setCatalog(catalogList);
       if (tenantList.length > 0 && selectedTenantId === null) setSelectedTenantId(tenantList[0].id);
 
+      const activeKeys = catalogList.filter(f => f.is_active).map(f => f.key);
       const fMap: Record<number, Record<string, { enabled: boolean; config: string }>> = {};
       await Promise.all(
         tenantList.map(async (t) => {
           try {
             const fList = await superadminApi.listFeatures(t.id);
             const tenantFlags: Record<string, { enabled: boolean; config: string }> = {};
-            ALL_FEATURE_KEYS.forEach(k => { tenantFlags[k] = { enabled: false, config: '{}' }; });
+            activeKeys.forEach(k => { tenantFlags[k] = { enabled: false, config: '{}' }; });
             fList.forEach(f => { tenantFlags[f.feature_key] = { enabled: f.is_enabled, config: f.config || '{}' }; });
             fMap[t.id] = tenantFlags;
           } catch { /* ignore per-tenant failure */ }
@@ -186,6 +178,82 @@ export default function FeaturesPage() {
     } finally { setSavingKey(null); }
   };
 
+  // --- Catalog management handlers ---
+  const openAddCatalogForm = () => {
+    setEditingCatalogId(null);
+    setCatalogForm({ ...EMPTY_FORM });
+    setCatalogFormError(null);
+    setCatalogOpen(true);
+  };
+
+  const openEditCatalogForm = (f: PlatformFeatureItem) => {
+    setEditingCatalogId(f.id);
+    setCatalogForm({
+      key: f.key, name: f.name, description: f.description || '',
+      category: f.category, badge: f.badge || '', default_enabled: f.default_enabled,
+    });
+    setCatalogFormError(null);
+    setCatalogOpen(true);
+  };
+
+  const handleSaveCatalogFeature = async () => {
+    if (!catalogForm) return;
+    const key = catalogForm.key.trim().toLowerCase();
+    const name = catalogForm.name.trim();
+    if (!editingCatalogId && !/^[a-z0-9_]{2,64}$/.test(key)) {
+      setCatalogFormError('Key must be 2–64 lowercase letters, numbers, or underscores (e.g. bulk_import)');
+      return;
+    }
+    if (name.length < 2) {
+      setCatalogFormError('Name is required');
+      return;
+    }
+    setCatalogSaving(true);
+    setCatalogFormError(null);
+    try {
+      if (editingCatalogId) {
+        const updated = await superadminApi.updatePlatformFeature(editingCatalogId, {
+          name, description: catalogForm.description.trim() || undefined,
+          category: catalogForm.category.trim() || 'general',
+          badge: catalogForm.badge.trim() || undefined,
+          default_enabled: catalogForm.default_enabled,
+        });
+        setCatalog(prev => prev.map(f => (f.id === updated.id ? updated : f)));
+        showToast(`Updated feature "${updated.name}"`);
+      } else {
+        const created = await superadminApi.createPlatformFeature({
+          key, name, description: catalogForm.description.trim() || undefined,
+          category: catalogForm.category.trim() || 'general',
+          badge: catalogForm.badge.trim() || undefined,
+          default_enabled: catalogForm.default_enabled,
+          is_active: true,
+        });
+        setCatalog(prev => [...prev, created]);
+        showToast(`Added feature "${created.name}" to the catalog`);
+      }
+      setCatalogForm(null);
+      setEditingCatalogId(null);
+    } catch (err: unknown) {
+      setCatalogFormError(err instanceof Error ? err.message : 'Failed to save feature');
+    } finally {
+      setCatalogSaving(false);
+    }
+  };
+
+  const handleDeleteCatalogFeature = async (f: PlatformFeatureItem) => {
+    setCatalogDeleting(true);
+    try {
+      await superadminApi.deletePlatformFeature(f.id);
+      setCatalog(prev => prev.filter(x => x.id !== f.id));
+      setCatalogToDelete(null);
+      showToast(`Removed "${f.name}" from the feature catalog`);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to remove feature');
+    } finally {
+      setCatalogDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Success Toast */}
@@ -196,14 +264,117 @@ export default function FeaturesPage() {
       )}
 
       <PageHeader
-        title="Tenant Feature Flags"
-        subtitle="Enable, disable, and customize specific modules and courier/payment/messaging integrations per tenant"
+        title="Feature Catalog & Flags"
+        subtitle="Define which features exist on the platform, and enable/disable them per tenant"
         actions={
-          <button onClick={loadData} disabled={loading} className="btn btn-secondary">
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh All
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => setCatalogOpen(o => !o)} className="btn btn-secondary">
+              <Settings size={13} />{catalogOpen ? 'Hide Catalog' : 'Manage Catalog'}
+            </button>
+            <button onClick={loadData} disabled={loading} className="btn btn-secondary">
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh All
+            </button>
+          </div>
         }
       />
+
+      {/* --- Feature Catalog management panel --- */}
+      {catalogOpen && (
+        <div className="panel overflow-hidden">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>Feature Catalog</div>
+              <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
+                The set of feature keys tenants can be toggled on/off for. Add a new one here to make it available below — no code changes needed.
+              </div>
+            </div>
+            <button onClick={openAddCatalogForm} className="btn btn-primary btn-sm">
+              <Plus size={13} />Add Feature
+            </button>
+          </div>
+
+          {catalogForm && (
+            <div style={{ padding: 16, borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
+              <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--text-1)', marginBottom: 10 }}>
+                {editingCatalogId ? 'Edit Feature' : 'New Feature'}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Key {editingCatalogId && '(locked)'}</label>
+                  <input
+                    className="input" style={{ fontFamily: 'monospace', opacity: editingCatalogId ? 0.6 : 1 }}
+                    disabled={!!editingCatalogId}
+                    placeholder="bulk_import"
+                    value={catalogForm.key}
+                    onChange={e => setCatalogForm(f => f && ({ ...f, key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') }))}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Display Name</label>
+                  <input className="input" placeholder="Bulk CSV Import" value={catalogForm.name} onChange={e => setCatalogForm(f => f && ({ ...f, name: e.target.value }))} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Category</label>
+                  <input className="input" placeholder="core" value={catalogForm.category} onChange={e => setCatalogForm(f => f && ({ ...f, category: e.target.value }))} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Badge (optional)</label>
+                  <input className="input" placeholder="Carrier" value={catalogForm.badge} onChange={e => setCatalogForm(f => f && ({ ...f, badge: e.target.value }))} />
+                </div>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-2)', display: 'block', marginBottom: 4 }}>Description</label>
+                <input className="input" placeholder="What this feature does, in one sentence" value={catalogForm.description} onChange={e => setCatalogForm(f => f && ({ ...f, description: e.target.value }))} />
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: 'var(--text-2)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={catalogForm.default_enabled} onChange={e => setCatalogForm(f => f && ({ ...f, default_enabled: e.target.checked }))} style={{ width: 15, height: 15 }} />
+                On by default for new tenants
+              </label>
+              {catalogFormError && (
+                <div style={{ fontSize: 12, color: 'var(--error-text)', marginTop: 8 }}>{catalogFormError}</div>
+              )}
+              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                <button onClick={handleSaveCatalogFeature} disabled={catalogSaving} className="btn btn-primary btn-sm">
+                  {catalogSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                  {editingCatalogId ? 'Save Changes' : 'Add to Catalog'}
+                </button>
+                <button onClick={() => { setCatalogForm(null); setEditingCatalogId(null); setCatalogFormError(null); }} className="btn btn-secondary btn-sm">Cancel</button>
+              </div>
+            </div>
+          )}
+
+          <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+            {catalog.length === 0 ? (
+              <div style={{ padding: 24 }}>
+                <EmptyState icon={Sliders} title="No features in the catalog yet" description="Add the first one above." />
+              </div>
+            ) : (
+              catalog.map(f => (
+                <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderBottom: '1px solid var(--border)', opacity: f.is_active ? 1 : 0.5 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--text-1)' }}>{f.name}</span>
+                      <span className="badge badge-neutral" style={{ fontSize: 9 }}>{categoryLabel(f.category)}</span>
+                      {f.badge && <span className="badge badge-info" style={{ fontSize: 9 }}>{f.badge}</span>}
+                      {!f.is_active && <span className="badge badge-error" style={{ fontSize: 9 }}>Retired</span>}
+                    </div>
+                    <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 2 }}>{f.key}</div>
+                  </div>
+                  <button
+                    onClick={() => superadminApi.updatePlatformFeature(f.id, { is_active: !f.is_active }).then(updated => setCatalog(prev => prev.map(x => x.id === updated.id ? updated : x)))}
+                    className="btn btn-ghost btn-sm"
+                    title={f.is_active ? 'Retire (hide from per-tenant toggles below)' : 'Reactivate'}
+                  >
+                    {f.is_active ? 'Retire' : 'Reactivate'}
+                  </button>
+                  <button onClick={() => openEditCatalogForm(f)} className="btn btn-ghost btn-sm p-1.5" title="Edit"><Edit2 size={13} /></button>
+                  <button onClick={() => setCatalogToDelete(f)} className="btn btn-ghost btn-sm p-1.5" style={{ color: 'var(--error-text)' }} title="Delete permanently"><Trash2 size={13} /></button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="panel p-4" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
@@ -262,10 +433,10 @@ export default function FeaturesPage() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => handleBulkToggle(activeTenant.id, ALL_FEATURE_KEYS, true)} className="btn btn-secondary btn-sm" style={{ color: 'var(--success-text)', borderColor: 'var(--success-border)', background: 'var(--success-bg)' }}>
+              <button onClick={() => handleBulkToggle(activeTenant.id, allFeatureKeys, true)} className="btn btn-secondary btn-sm" style={{ color: 'var(--success-text)', borderColor: 'var(--success-border)', background: 'var(--success-bg)' }}>
                 <Check size={12} />Enable All
               </button>
-              <button onClick={() => handleBulkToggle(activeTenant.id, ALL_FEATURE_KEYS, false)} className="btn btn-secondary btn-sm" style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)', background: 'var(--error-bg)' }}>
+              <button onClick={() => handleBulkToggle(activeTenant.id, allFeatureKeys, false)} className="btn btn-secondary btn-sm" style={{ color: 'var(--error-text)', borderColor: 'var(--error-border)', background: 'var(--error-bg)' }}>
                 <X size={12} />Disable All
               </button>
               <Link href={`/tenants/${activeTenant.id}`} className="btn btn-secondary btn-sm">
@@ -275,8 +446,12 @@ export default function FeaturesPage() {
           </div>
 
           {/* Categories */}
-          {CATEGORIES.map(cat => {
-            const CatIcon = cat.icon;
+          {categories.length === 0 ? (
+            <div className="panel">
+              <EmptyState icon={Sliders} title="No features in the catalog" description='Click "Manage Catalog" above to add the first one.' />
+            </div>
+          ) : categories.map(cat => {
+            const CatIcon = CATEGORY_ICON[cat.id] || Sliders;
             const catKeys = cat.items.map(i => i.key);
             const tenantFlags = featuresMap[activeTenant.id] || {};
             const enabledCount = catKeys.filter(k => tenantFlags[k]?.enabled ?? true).length;
@@ -285,7 +460,7 @@ export default function FeaturesPage() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface-subtle)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <CatIcon size={16} style={{ color: 'var(--text-3)' }} />
-                    <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>{cat.name}</span>
+                    <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-1)' }}>{categoryLabel(cat.id)}</span>
                     <span style={{ fontSize: 11, color: 'var(--text-4)', fontFamily: 'monospace' }}>{enabledCount}/{cat.items.length} on</span>
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -304,7 +479,7 @@ export default function FeaturesPage() {
                         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                           <div style={{ flex: 1 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-                              <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-1)' }}>{item.label}</span>
+                              <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-1)' }}>{item.name}</span>
                               {item.badge && <span className="badge badge-info" style={{ fontSize: 9 }}>{item.badge}</span>}
                               {hasCustomConfig && <span className="badge badge-neutral" style={{ fontSize: 9 }}>JSON Configured</span>}
                             </div>
@@ -325,7 +500,7 @@ export default function FeaturesPage() {
                             <span style={{ width: 7, height: 7, borderRadius: '50%', background: isEnabled ? 'var(--success-text)' : 'var(--border-strong)', display: 'inline-block' }} />
                             <span style={{ color: isEnabled ? 'var(--success-text)' : 'var(--text-4)', fontWeight: 600 }}>{isEnabled ? 'Active' : 'Disabled'}</span>
                           </div>
-                          <button onClick={() => openConfigModal(activeTenant.id, activeTenant.company_name, item.key, item.label)} className="btn btn-ghost btn-sm" style={{ fontSize: 11 }}>
+                          <button onClick={() => openConfigModal(activeTenant.id, activeTenant.company_name, item.key, item.name)} className="btn btn-ghost btn-sm" style={{ fontSize: 11 }}>
                             <Settings size={11} />JSON Config
                           </button>
                         </div>
@@ -382,6 +557,18 @@ export default function FeaturesPage() {
           </div>
         </div>
       )}
+
+      {/* Delete Catalog Feature Confirm Modal */}
+      <ConfirmModal
+        open={!!catalogToDelete}
+        title="Remove Feature from Catalog"
+        description={catalogToDelete ? `Permanently remove "${catalogToDelete.name}" (${catalogToDelete.key}) from the platform's feature catalog? Tenants that already had it configured keep their existing value, but it will no longer be manageable from this screen. Consider "Retire" instead if you might want it back.` : ''}
+        confirmLabel="Remove Permanently"
+        confirmVariant="danger"
+        loading={catalogDeleting}
+        onConfirm={() => catalogToDelete && handleDeleteCatalogFeature(catalogToDelete)}
+        onCancel={() => setCatalogToDelete(null)}
+      />
     </div>
   );
 }

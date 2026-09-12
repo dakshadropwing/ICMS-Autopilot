@@ -99,6 +99,27 @@ services:
       retries: 5
       start_period: 10s
 
+  # ── Docker socket proxy (read-only container list + logs only) ─────────────
+  # The ONLY container in this stack that touches the host's docker.sock.
+  # Locked down to just CONTAINERS (list/inspect) + LOGS -- every mutating
+  # verb (POST, exec, build, kill, networks, volumes, swarm, ...) is denied
+  # by default by this image. superadmin-backend talks to it over the
+  # internal compose network, never to the socket directly, so a compromise
+  # of that app can list/read logs but never create or control containers.
+  docker-log-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: uniex_docker_log_proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      LOGS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+
   # ── Super Admin backend (port 8100) ─────────────────────────────────────────
   # Separate service + database: tenant provisioning, plans, billing, platform
   # integrations, audit log, impersonation issuance. Calls back into `backend`
@@ -118,6 +139,9 @@ services:
       MONOLITH_INTERNAL_URL: http://backend:8000
       JWT_SECRET: b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e
       INTERNAL_SERVICE_SECRET: bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb
+      # Read-only container list/logs, via the docker-log-proxy sidecar below --
+      # this service is never handed the raw host docker.sock.
+      DOCKER_LOG_PROXY_URL: http://docker-log-proxy:2375
     ports:
       - "8100:8100"
     depends_on:
@@ -125,6 +149,8 @@ services:
         condition: service_healthy
       backend:
         condition: service_healthy
+      docker-log-proxy:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/api/health')"]
       interval: 30s
