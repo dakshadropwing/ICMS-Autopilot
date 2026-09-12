@@ -43,7 +43,11 @@ def db_session():
     seed_delivery_partners.seed_atlantic(session)
     seed_delivery_partners.seed_derived_partners(session)
 
+    from app.services.pricing_service import invalidate_pricing_cache
+    invalidate_pricing_cache()
+
     yield session
+    invalidate_pricing_cache()
     session.close()
 
 
@@ -110,7 +114,8 @@ def test_worked_example_1_dhl_uk_1kg_doc(db_session):
     assert round(dhl_opt.base_rate) == 3135
     assert dhl_opt.fuel_surcharge == 0.0
     assert round(dhl_opt.gst, 1) == 564.3
-    assert round(dhl_opt.total) == 4062
+    # True margin: 3699.30 / 0.78 * 0.9 = 4268.12 -> 4268
+    assert round(dhl_opt.total) == 4268
 
 
 def test_worked_example_2_dhl_usa_5kg_nondoc(db_session):
@@ -120,9 +125,9 @@ def test_worked_example_2_dhl_usa_5kg_nondoc(db_session):
     Fuel: 0
     COVID: 0
     GST (18%): 1,229.68
-    After GST: 8,061.23
-    Margin (22%): 1,773.47 (Gross: 9,834.70)
-    Discount (10%): 8,851.23 -> ~8,852 INR
+    After GST (Landed Cost): 8,061.23
+    True Commercial Margin (22%): 8,061.23 / (1 - 0.22) = 10,334.91
+    Discount (10%): 10,334.91 * 0.9 = 9,301.42 INR
     """
     req = PricingRequest(
         destination_country="United States",
@@ -137,7 +142,7 @@ def test_worked_example_2_dhl_usa_5kg_nondoc(db_session):
     assert round(dhl_opt.base_rate) == 6832
     assert dhl_opt.fuel_surcharge == 0.0
     assert round(dhl_opt.gst, 1) == 1229.7
-    assert round(dhl_opt.total) == 8851 or round(dhl_opt.total) == 8852
+    assert round(dhl_opt.total) == 9301
 
 
 def test_worked_example_3_atlantic_kenya_8kg(db_session):
@@ -148,9 +153,8 @@ def test_worked_example_3_atlantic_kenya_8kg(db_session):
     AWB Charge: 100
     Subtotal: 2,700
     GST (18%): 486
-    After GST: 3,186
-    Margin (22%): 700.92
-    Gross / Final: 3,886.92 -> ~3,887 INR
+    After GST (Landed Cost): 3,186
+    True Commercial Margin (22%): 3,186 / (1 - 0.22) = 4,084.62 INR
     """
     req = PricingRequest(
         destination_country="Kenya",
@@ -165,7 +169,7 @@ def test_worked_example_3_atlantic_kenya_8kg(db_session):
     assert atl_opt.base_rate == 2600.0
     assert atl_opt.taxable_amount == 2700.0  # 2600 base + 100 AWB
     assert atl_opt.gst == 486.0
-    assert round(atl_opt.total) == 3887
+    assert round(atl_opt.total) == 4085
 
 
 def test_worked_example_4_volumetric_weight(db_session):
@@ -240,8 +244,8 @@ def test_3_percent_margin_floor(db_session):
     assert dhl_safe.requires_ceo_approval is False
     assert dhl_safe.margin_health_badge == "GREEN_SAFE"
 
-    # Excessive discount (e.g. 30% discount): Realized margin drops to ~0.76% (< 3%)
-    req_risky = PricingRequest(destination_country="United Kingdom", actual_weight=2.0, discount_percentage=30.0)
+    # Excessive discount (e.g. 35% discount): Realized margin drops below 3% floor
+    req_risky = PricingRequest(destination_country="United Kingdom", actual_weight=2.0, discount_percentage=35.0)
     res_risky = calculate_pricing(req_risky, db_session)
     dhl_risky = next(o for o in res_risky.options if o.courier_name.startswith("DHL"))
     assert dhl_risky.requires_ceo_approval is True

@@ -56,8 +56,15 @@ class BoxBreakdown(BaseModel):
 
 class CourierOption(BaseModel):
     courier_name: str
+    carrier_code: Optional[str] = None
     service_name: str
     estimated_days: str
+
+    # --- Zone & Route Resolution Context ---
+    zone: Optional[str] = None
+    zone_match_type: Optional[str] = None
+    zone_match_value: Optional[str] = None
+    zone_country: Optional[str] = None
 
     actual_weight: float
     volumetric_weight: float
@@ -90,12 +97,14 @@ class CourierOption(BaseModel):
     taxable_amount: float = 0.0
     total_before_gst: float
     gst: float
+    gst_amount: float = 0.0
     gst_mode: str = "inclusive"
     total: float
     currency: str = "INR"
 
     # --- Margin control ---------------------------------------------------
     gross_margin_amount: float = 0.0
+    margin_amount: float = 0.0
     gross_margin_percentage: float = 0.0
     requires_ceo_approval: bool = False
     margin_health_badge: str = "GREEN_SAFE"

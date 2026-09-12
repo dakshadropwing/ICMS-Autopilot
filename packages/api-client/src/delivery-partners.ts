@@ -4,6 +4,7 @@
  */
 
 import { request } from './core';
+import type { ZoneResolutionResult, ZonePreviewRow } from './types';
 
 /** Builds a query string, dropping undefined/null values instead of
  * stringifying them as the literal "undefined" (URLSearchParams' default
@@ -69,6 +70,11 @@ export interface PartnerRateSlab {
   upto_weight_kg: number;
   rate: number;
   rate_basis: 'FLAT' | 'PER_KG' | 'INCREMENTAL_PER_KG';
+  base_rate?: number | null;
+  base_weight_kg?: number | null;
+  increment_step_kg?: number | null;
+  min_charge?: number | null;
+  min_weight_kg?: number | null;
   source: string | null;
   effective_from: string | null;
   effective_to: string | null;
@@ -94,13 +100,19 @@ export interface ImportResult {
   zones_imported?: number;
   slabs_imported?: number;
   warnings: string[];
+  preview_rows?: ZonePreviewRow[];
   sample_zones?: Partial<PartnerZone>[];
   sample_slabs?: Partial<PartnerRateSlab>[];
 }
 
 export interface CourierBreakdown {
   courier_name: string;
+  carrier_code?: string;
   service_name: string;
+  zone?: string;
+  zone_match_type?: string;
+  zone_match_value?: string;
+  zone_country?: string;
   vendor_cost: number;
   fuel_surcharge: number;
   other_surcharges: number;
@@ -181,6 +193,12 @@ export const deliveryPartnersApi = {
       body: JSON.stringify(data),
     }),
 
+  updateSlab: (code: string, slabId: number, data: Partial<PartnerRateSlab>) =>
+    request<PartnerRateSlab>(`/api/partners/${code}/slabs/${slabId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
   deleteSlab: (slabId: number) =>
     request<{ deleted: boolean }>(`/api/partners/slabs/${slabId}`, { method: 'DELETE' }),
 
@@ -199,6 +217,16 @@ export const deliveryPartnersApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  resolveZone: (params: { code?: string; country: string; postal_code?: string; service?: string }) => {
+    const code = (params.code || 'DHL').toUpperCase();
+    const qs = toQueryString({
+      country: params.country,
+      postal_code: params.postal_code,
+      service: params.service,
+    });
+    return request<ZoneResolutionResult>(`/api/partners/${code}/resolve-zone${qs ? `?${qs}` : ''}`);
+  },
 
   // ── Legacy Lane Rate Management ──────────────────────────────────────────
 

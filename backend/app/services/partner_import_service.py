@@ -772,6 +772,190 @@ def sync_markdown_rate_guide(
     }
 
 
+def parse_zone_mapping_table(content: bytes, filename: str = "") -> Tuple[List[Dict], List[Dict], List[str], List[Dict]]:
+    """Parse CSV, TSV, Markdown, or Excel tables mapping Country + Postcode to Zones.
+    Detects cross-country distinct postcodes vs same-country duplicate conflicts.
+    """
+    import csv
+    warnings: List[str] = []
+    raw_rows: List[Dict] = []
+    
+    # 1. Parse rows into string cells
+    filename_lower = (filename or "").lower()
+    if filename_lower.endswith((".xlsx", ".xls")):
+        try:
+            import openpyxl
+            wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True)
+            ws = wb.active
+            for r in ws.iter_rows(values_only=True):
+                if any(r):
+                    raw_rows.append([str(c).strip() if c is not None else "" for c in r])
+        except Exception as e:
+            warnings.append(f"Excel parse error: {e}")
+    else:
+        text = ""
+        for encoding in ("utf-8", "utf-8-sig", "latin1"):
+            try:
+                text = content.decode(encoding)
+                break
+            except UnicodeDecodeError:
+                continue
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        
+        # Check if markdown table
+        table_lines = [l for l in lines if l.startswith("|") and l.endswith("|")]
+        if len(table_lines) >= 2:
+            for l in table_lines:
+                cols = [c.strip() for c in l.split("|")[1:-1]]
+                if cols and not all(c.startswith("-") or c.startswith(":-") for c in cols):
+                    raw_rows.append(cols)
+        else:
+            sample = "\n".join(lines[:10])
+            delimiter = "\t" if "\t" in sample else (";" if ";" in sample and "," not in sample else ",")
+            reader = csv.reader(lines, delimiter=delimiter)
+            for r in reader:
+                if any(r):
+                    raw_rows.append([c.strip() for c in r])
+
+    if not raw_rows:
+        warnings.append("No data rows found in uploaded file.")
+        return [], [], warnings, []
+
+    # 2. Identify header row
+    header_idx = -1
+    col_map = {"country": -1, "match_type": -1, "postcode": -1, "zone": -1, "service": -1}
+
+    for idx, row in enumerate(raw_rows[:10]):
+        row_lower = [str(c).lower() for c in row]
+        for col_i, h in enumerate(row_lower):
+            if any(k in h for k in ("country", "dest_country", "destination")):
+                col_map["country"] = col_i
+            elif any(k in h for k in ("match_type", "match type", "type")):
+                col_map["match_type"] = col_i
+            elif any(k in h for k in ("postcode", "postal", "prefix", "range", "pincode", "zip")):
+                col_map["postcode"] = col_i
+            elif any(k in h for k in ("zone", "zone_id", "zone_no")):
+                col_map["zone"] = col_i
+            elif any(k in h for k in ("service", "product")):
+                col_map["service"] = col_i
+
+        # If both zone and (country or postcode) are found, consider this the header
+        if col_map["zone"] != -1 and (col_map["country"] != -1 or col_map["postcode"] != -1):
+            header_idx = idx
+            break
+
+    data_rows = raw_rows[header_idx + 1:] if header_idx != -1 else raw_rows
+
+    parsed_entries: List[Dict] = []
+    for r_idx, row in enumerate(data_rows):
+        if not any(row):
+            continue
+        c_val = row[col_map["country"]] if col_map["country"] != -1 and col_map["country"] < len(row) else ""
+        mt_val = row[col_map["match_type"]] if col_map["match_type"] != -1 and col_map["match_type"] < len(row) else ""
+        pc_val = row[col_map["postcode"]] if col_map["postcode"] != -1 and col_map["postcode"] < len(row) else ""
+        z_val = row[col_map["zone"]] if col_map["zone"] != -1 and col_map["zone"] < len(row) else ""
+        s_val = row[col_map["service"]] if col_map["service"] != -1 and col_map["service"] < len(row) else ""
+
+        # Normalize match type
+        mt_upper = mt_val.strip().upper()
+        if "PREFIX" in mt_upper:
+            norm_type = "POSTCODE_PREFIX"
+        elif "RANGE" in mt_upper:
+            norm_type = "POSTCODE_RANGE"
+        elif "COUNTRY" in mt_upper:
+            norm_type = "COUNTRY"
+        elif pc_val:
+            norm_type = "POSTCODE_RANGE" if "-" in pc_val else "POSTCODE_PREFIX"
+        else:
+            norm_type = "COUNTRY"
+
+        match_val = pc_val.strip() if norm_type != "COUNTRY" else (c_val.strip().lower() if c_val else "")
+        zone_str = z_val.strip()
+        if zone_str.lower().startswith("zone "):
+            zone_str = zone_str[5:].strip()
+
+        if not zone_str and not match_val:
+            continue
+
+        parsed_entries.append({
+            "row_index": r_idx + 1,
+            "country": c_val.strip(),
+            "match_type": norm_type,
+            "match_value": match_val,
+            "zone": zone_str,
+            "service": s_val.strip(),
+        })
+
+    # 3. Analyze for Cross-Country collisions vs Same-Country conflicts
+    # Track country occurrences per postcode
+    postcode_to_countries: Dict[str, set] = {}
+    for entry in parsed_entries:
+        if entry["match_type"] != "COUNTRY" and entry["match_value"]:
+            postcode_to_countries.setdefault(entry["match_value"], set()).add(entry["country"].lower())
+
+    # Track zones per (country, match_type, match_value) to catch conflicts
+    scope_to_zones: Dict[Tuple[str, str, str], set] = {}
+    for entry in parsed_entries:
+        key = (entry["country"].lower(), entry["match_type"], entry["match_value"])
+        scope_to_zones.setdefault(key, set()).add(entry["zone"])
+
+    preview_rows: List[Dict] = []
+    zones: List[Dict] = []
+
+    for entry in parsed_entries:
+        country = entry["country"]
+        m_type = entry["match_type"]
+        m_val = entry["match_value"]
+        zone = entry["zone"]
+        svc = entry["service"]
+
+        status = "VALID"
+        status_label = "Valid Mapping"
+        notes = f"Mapped to Zone {zone}"
+
+        if m_type != "COUNTRY" and not country:
+            status = "INVALID_MISSING_COUNTRY"
+            status_label = "Missing Country"
+            notes = "Postcode mappings require destination country scope"
+        else:
+            scope_key = (country.lower(), m_type, m_val)
+            distinct_zones = scope_to_zones.get(scope_key, set())
+            if len(distinct_zones) > 1:
+                status = "DUPLICATE_CONFLICT"
+                status_label = "Duplicate Conflict"
+                notes = f"Conflict: Multiple conflicting zones ({', '.join(sorted(distinct_zones))}) defined for {country or 'Global'} / {m_val}"
+            elif m_type != "COUNTRY" and len(postcode_to_countries.get(m_val, set())) > 1:
+                status = "CROSS_COUNTRY_SAFE"
+                status_label = "Cross-Country Safe"
+                other_countries = [c.title() for c in postcode_to_countries[m_val] if c != country.lower()]
+                notes = f"Shared postcode '{m_val}' safely isolated to {country} (also used in {', '.join(other_countries)})"
+
+        preview_rows.append({
+            "row_index": entry["row_index"],
+            "country": country or "—",
+            "match_type": m_type,
+            "match_value": m_val,
+            "zone": zone,
+            "service": svc or "—",
+            "status": status,
+            "status_label": status_label,
+            "notes": notes,
+            "conflict_detail": notes if status != "VALID" else "",
+        })
+
+        if status in ("VALID", "CROSS_COUNTRY_SAFE") and zone:
+            zones.append({
+                "country": country.title() if country else None,
+                "match_type": m_type,
+                "match_value": m_val.lower() if m_type == "COUNTRY" else m_val,
+                "zone": zone,
+                "service": svc or None,
+                "source": filename or "bulk zone table",
+            })
+
+    return zones, [], warnings, preview_rows
+
+
 PARSERS = {
     "DHL": parse_dhl_workbook,
     "FEDEX": parse_fedex_pdf,
@@ -791,22 +975,30 @@ def stage_import(db: Session, partner_code: str, zones: List[Dict], slabs: List[
     zone_count = slab_count = 0
 
     for z in zones:
-        existing = db.query(PartnerZone).filter(
+        m_type = z.get("match_type", "COUNTRY")
+        c_val = z.get("country")
+        q = db.query(PartnerZone).filter(
             PartnerZone.partner_code == partner_code,
-            PartnerZone.match_type == z.get("match_type", "COUNTRY"),
+            PartnerZone.match_type == m_type,
             PartnerZone.match_value == z["match_value"],
             PartnerZone.service == z.get("service"),
-        ).first()
+        )
+        if c_val:
+            q = q.filter(PartnerZone.country == c_val)
+        else:
+            q = q.filter(PartnerZone.country.is_(None))
+        existing = q.first()
         if existing:
             existing.zone = z["zone"]
+            existing.country = c_val
             existing.source = z.get("source")
             existing.is_active = True
         else:
             db.add(PartnerZone(
                 partner_code=partner_code,
-                match_type=z.get("match_type", "COUNTRY"),
+                match_type=m_type,
                 match_value=z["match_value"],
-                country=z.get("country"),
+                country=c_val,
                 zone=z["zone"],
                 service=z.get("service"),
                 source=z.get("source"),
@@ -814,16 +1006,23 @@ def stage_import(db: Session, partner_code: str, zones: List[Dict], slabs: List[
         zone_count += 1
 
     for s in slabs:
+        from_w = s.get("from_weight_kg", 0.0) or 0.0
         existing = db.query(PartnerRateSlab).filter(
             PartnerRateSlab.partner_code == partner_code,
             PartnerRateSlab.service == s.get("service", ""),
             PartnerRateSlab.category == s.get("category", "PARCEL"),
             PartnerRateSlab.zone == s["zone"],
+            PartnerRateSlab.from_weight_kg == from_w,
             PartnerRateSlab.upto_weight_kg == s["upto_weight_kg"],
         ).first()
         if existing:
             existing.rate = s["rate"]
             existing.rate_basis = s["rate_basis"]
+            existing.base_rate = s.get("base_rate")
+            existing.base_weight_kg = s.get("base_weight_kg")
+            existing.increment_step_kg = s.get("increment_step_kg", 1.0) or 1.0
+            existing.min_charge = s.get("min_charge")
+            existing.min_weight_kg = s.get("min_weight_kg")
             existing.source = s.get("source")
             existing.is_active = True
         else:
@@ -832,9 +1031,15 @@ def stage_import(db: Session, partner_code: str, zones: List[Dict], slabs: List[
                 service=s.get("service", ""),
                 category=s.get("category", "PARCEL"),
                 zone=s["zone"],
+                from_weight_kg=from_w,
                 upto_weight_kg=s["upto_weight_kg"],
                 rate=s["rate"],
                 rate_basis=s["rate_basis"],
+                base_rate=s.get("base_rate"),
+                base_weight_kg=s.get("base_weight_kg"),
+                increment_step_kg=s.get("increment_step_kg", 1.0) or 1.0,
+                min_charge=s.get("min_charge"),
+                min_weight_kg=s.get("min_weight_kg"),
                 source=s.get("source"),
             ))
         slab_count += 1

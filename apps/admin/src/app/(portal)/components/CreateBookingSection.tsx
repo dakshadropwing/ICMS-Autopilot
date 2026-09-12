@@ -349,6 +349,7 @@ function CreateBookingInner() {
     try {
       const res = await pricingApi.calculate({
         destination_country: formData.receiver_country,
+        destination_postal_code: formData.receiver_pincode?.trim() || undefined,
         actual_weight: Number(formData.actual_weight) || 1,
         length: formData.length ? Number(formData.length) : undefined,
         width: formData.width ? Number(formData.width) : undefined,
@@ -920,8 +921,20 @@ function CreateBookingInner() {
                         <div className="font-extrabold text-base text-[#171A17] flex items-center gap-2">
                           {opt.courier_name} 
                           <span className="text-xs font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md">{opt.service_name}</span>
+                          {opt.zone && (
+                            <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
+                              Zone {opt.zone}
+                            </span>
+                          )}
                         </div>
-                        <div className="text-xs font-medium text-gray-500 mt-1">Estimated Transit: <strong className="text-gray-700">{opt.estimated_days}</strong></div>
+                        <div className="text-xs font-medium text-gray-500 mt-1">
+                          Estimated Transit: <strong className="text-gray-700">{opt.estimated_days}</strong>
+                          {opt.zone_match_type && (
+                            <span className="ml-2 text-gray-400">
+                              (via {opt.zone_match_type}{opt.zone_match_value ? ` ${opt.zone_match_value}` : ''})
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="text-right">
                         <div className="font-extrabold text-xl text-[#2C6E35]">₹{opt.total.toFixed(0)}</div>

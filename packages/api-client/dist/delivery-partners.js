@@ -48,6 +48,10 @@ export const deliveryPartnersApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    updateSlab: (code, slabId, data) => request(`/api/partners/${code}/slabs/${slabId}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    }),
     deleteSlab: (slabId) => request(`/api/partners/slabs/${slabId}`, { method: 'DELETE' }),
     importRateCard: (code, file, dryRun) => {
         const form = new FormData();
@@ -62,6 +66,15 @@ export const deliveryPartnersApi = {
         method: 'POST',
         body: JSON.stringify(payload),
     }),
+    resolveZone: (params) => {
+        const code = (params.code || 'DHL').toUpperCase();
+        const qs = toQueryString({
+            country: params.country,
+            postal_code: params.postal_code,
+            service: params.service,
+        });
+        return request(`/api/partners/${code}/resolve-zone${qs ? `?${qs}` : ''}`);
+    },
     // ── Legacy Lane Rate Management ──────────────────────────────────────────
     listLanes: (params) => {
         const qs = params ? toQueryString(params) : '';

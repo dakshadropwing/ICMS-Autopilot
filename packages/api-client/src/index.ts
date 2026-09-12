@@ -67,6 +67,8 @@ export type {
   PricingRequest,
   CourierOption,
   PricingResponse,
+  ZoneResolutionResult,
+  ZonePreviewRow,
 
   // Shipments & Tracking
   ShipmentCreate,

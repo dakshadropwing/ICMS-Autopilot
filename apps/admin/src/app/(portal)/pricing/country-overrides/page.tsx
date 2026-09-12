@@ -8,6 +8,7 @@ import {
   Globe, Plus, Trash2, Search, Loader2, CheckCircle2, AlertTriangle,
   RefreshCw, Edit2, X, Check, ToggleLeft, ToggleRight,
 } from 'lucide-react';
+import SearchableCountrySelect from '../../components/SearchableCountrySelect';
 
 interface Override {
   id: number;
@@ -184,23 +185,22 @@ export default function CountryOverridesPage() {
             </button>
           </div>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-slate-700">Country Name *</span>
-              <input
-                type="text"
-                required
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-slate-700">Country Name *</label>
+              <SearchableCountrySelect
                 value={form.country_name}
-                onChange={e => setForm(p => ({ ...p, country_name: e.target.value }))}
+                onChange={(name) => setForm(p => ({ ...p, country_name: name }))}
                 disabled={!!editItem}
-                placeholder="e.g. United Kingdom"
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all disabled:opacity-60"
+                placeholder="Search country (e.g. United Kingdom, US, UAE)..."
+                showPopularShortcuts={true}
               />
-            </label>
+            </div>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-slate-700">Per kg Rate (₹) *</span>
               <input
                 type="number"
                 step="0.01"
+                min="0"
                 required
                 value={form.per_kg_rate}
                 onChange={e => setForm(p => ({ ...p, per_kg_rate: e.target.value }))}
@@ -213,6 +213,7 @@ export default function CountryOverridesPage() {
               <input
                 type="number"
                 step="0.01"
+                min="0"
                 value={form.documents_base_rate}
                 onChange={e => setForm(p => ({ ...p, documents_base_rate: e.target.value }))}
                 className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 outline-none transition-all"

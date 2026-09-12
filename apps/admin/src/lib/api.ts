@@ -19,6 +19,8 @@ export type {
   PricingRequest,
   CourierOption,
   PricingResponse,
+  ZoneResolutionResult,
+  ZonePreviewRow,
   ShipmentCreate,
   TrackingEvent,
   ShipmentOut,

@@ -9,6 +9,8 @@ import {
   PartnerZoneRule,
   ImportResult,
 } from '@/lib/api';
+import { CANONICAL_COUNTRIES, resolveCanonicalCountry } from '@/lib/countries';
+import SearchableCountrySelect from './SearchableCountrySelect';
 import {
   Truck, Upload, Loader2, RefreshCw, Trash2, Plus, ChevronDown, ChevronRight,
   AlertTriangle, CheckCircle2,
@@ -53,9 +55,10 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
   const [zones, setZones] = useState<PartnerZone[]>([]);
   const [slabs, setSlabs] = useState<PartnerRateSlab[]>([]);
   const [zoneQuery, setZoneQuery] = useState('');
-  const [newZone, setNewZone] = useState({ match_value: '', zone: '', service: '' });
+  const [newZone, setNewZone] = useState({ match_type: 'COUNTRY', match_value: '', country: '', zone: '', service: '' });
   const [newSlab, setNewSlab] = useState({
     zone: '', from_weight_kg: '0', upto_weight_kg: '', rate: '', rate_basis: 'FLAT',
+    base_rate: '', base_weight_kg: '', increment_step_kg: '1.0', min_charge: '', min_weight_kg: '',
     service: '', category: 'PARCEL', effective_from: '', effective_to: '',
   });
   const [slabError, setSlabError] = useState('');
@@ -247,7 +250,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
             <div className="max-h-52 overflow-y-auto border border-gray-100 rounded-lg divide-y divide-gray-50">
               {zones.map((z) => (
                 <div key={z.id} className="flex items-center justify-between px-3 py-1.5 text-xs">
-                  <span className="font-medium text-[#171A17]">{z.match_value}</span>
+                  <span className="font-medium text-[#171A17]">{z.country || z.match_value} {z.match_type !== 'COUNTRY' ? `(${z.match_value})` : ''}</span>
                   <span className="text-[#565C56]">{z.match_type} · {z.service || '—'}</span>
                   <span className="font-bold text-[#171A17]">Zone {z.zone}</span>
                   <button onClick={() => deliveryPartnersApi.deleteZone(z.id).then(loadTables)} className="text-red-500 hover:text-red-700">
@@ -258,18 +261,59 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
               {zones.length === 0 && <div className="p-3 text-xs text-gray-400">No zones yet.</div>}
             </div>
             <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <input placeholder="country/postcode" value={newZone.match_value} onChange={(e) => setNewZone({ ...newZone, match_value: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-36" />
-              <input placeholder="zone" value={newZone.zone} onChange={(e) => setNewZone({ ...newZone, zone: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-20" />
-              <input placeholder="service (optional)" value={newZone.service} onChange={(e) => setNewZone({ ...newZone, service: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-32" />
+              <select
+                value={newZone.match_type}
+                onChange={(e) => setNewZone({ ...newZone, match_type: e.target.value })}
+                className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white"
+              >
+                <option value="COUNTRY">Country</option>
+                <option value="POSTCODE_PREFIX">Postcode Prefix</option>
+                <option value="POSTCODE_RANGE">Postcode Range</option>
+              </select>
+              {newZone.match_type !== 'COUNTRY' && (
+                <div className="w-48">
+                  <SearchableCountrySelect
+                    value={newZone.country}
+                    onChange={(name) => setNewZone({ ...newZone, country: name })}
+                    placeholder="Target Country..."
+                  />
+                </div>
+              )}
+              {newZone.match_type === 'COUNTRY' ? (
+                <div className="w-56">
+                  <SearchableCountrySelect
+                    value={newZone.match_value}
+                    onChange={(name) => setNewZone({ ...newZone, match_value: name })}
+                    placeholder="Select Country..."
+                  />
+                </div>
+              ) : (
+                <input
+                  placeholder="postcode prefix/range"
+                  value={newZone.match_value}
+                  onChange={(e) => setNewZone({ ...newZone, match_value: e.target.value })}
+                  className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-36 font-mono"
+                />
+              )}
+              <input placeholder="zone" value={newZone.zone} onChange={(e) => setNewZone({ ...newZone, zone: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-16" />
+              <input placeholder="service (opt)" value={newZone.service} onChange={(e) => setNewZone({ ...newZone, service: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-28" />
               <button
                 onClick={async () => {
                   if (!newZone.match_value || !newZone.zone) return;
-                  await deliveryPartnersApi.createZone(partner.code, newZone as any);
-                  setNewZone({ match_value: '', zone: '', service: '' });
+                  const rawCountry = newZone.match_type === 'COUNTRY' ? newZone.match_value.trim() : newZone.country.trim();
+                  const canonical = resolveCanonicalCountry(rawCountry);
+                  await deliveryPartnersApi.createZone(partner.code, {
+                    match_type: newZone.match_type,
+                    match_value: newZone.match_type === 'COUNTRY' ? canonical.name : newZone.match_value.trim(),
+                    country: canonical.name,
+                    zone: newZone.zone.trim(),
+                    service: newZone.service?.trim() || undefined,
+                  } as any);
+                  setNewZone({ match_type: 'COUNTRY', match_value: '', country: '', zone: '', service: '' });
                   loadTables();
                   onChange();
                 }}
-                className="px-3 py-1.5 bg-[#171A17] text-white rounded-lg text-xs font-bold flex items-center gap-1"
+                className="px-3 py-1.5 bg-[#171A17] text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
               >
                 <Plus size={13} /> Add
               </button>
@@ -285,7 +329,11 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                   <span className="font-bold text-[#171A17] shrink-0">Zone {s.zone}</span>
                   <span className="text-[#565C56] shrink-0">{s.category} · {s.service || 'any'}</span>
                   <span className="shrink-0">{s.from_weight_kg > 0 ? `${s.from_weight_kg}–` : 'up to '}{s.upto_weight_kg}kg</span>
-                  <span className="font-bold shrink-0">₹{s.rate} {s.rate_basis === 'PER_KG' || s.rate_basis === 'INCREMENTAL_PER_KG' ? '/kg' : ''}</span>
+                  <span className="font-bold shrink-0">
+                    {s.rate_basis === 'FLAT' ? `₹${s.rate}` : s.rate_basis === 'PER_KG' ? `₹${s.rate}/kg` : `+₹${s.rate}/step`}
+                  </span>
+                  <span className="px-1.5 py-0.5 bg-gray-100 rounded text-[9px] font-bold uppercase text-gray-700">{s.rate_basis}</span>
+                  {s.min_charge && <span className="text-[10px] text-amber-700 font-semibold">min ₹{s.min_charge}</span>}
                   {(s.effective_from || s.effective_to) && (
                     <span className="text-[10px] text-[var(--brand-dark,#1A4A22)] font-semibold shrink-0">
                       {s.effective_from ? new Date(s.effective_from).toLocaleDateString() : '…'}
@@ -301,40 +349,60 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
               {slabs.length === 0 && <div className="p-3 text-xs text-gray-400">No slabs yet.</div>}
             </div>
             <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <input placeholder="zone" value={newSlab.zone} onChange={(e) => setNewSlab({ ...newSlab, zone: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-16" />
-              <input placeholder="from kg" title="Lower bound (exclusive), defaults to 0" value={newSlab.from_weight_kg} onChange={(e) => setNewSlab({ ...newSlab, from_weight_kg: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-16" />
-              <input placeholder="up to kg" value={newSlab.upto_weight_kg} onChange={(e) => setNewSlab({ ...newSlab, upto_weight_kg: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-20" />
-              <input placeholder="rate" value={newSlab.rate} onChange={(e) => setNewSlab({ ...newSlab, rate: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-20" />
-              <select value={newSlab.rate_basis} onChange={(e) => setNewSlab({ ...newSlab, rate_basis: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs">
+              <input placeholder="zone *" value={newSlab.zone} onChange={(e) => setNewSlab({ ...newSlab, zone: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-16" />
+              <input type="number" min="0" step="0.1" placeholder="from kg" title="Lower bound (exclusive), defaults to 0" value={newSlab.from_weight_kg} onChange={(e) => setNewSlab({ ...newSlab, from_weight_kg: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-16" />
+              <input type="number" min="0.001" step="0.1" placeholder="up to kg *" value={newSlab.upto_weight_kg} onChange={(e) => setNewSlab({ ...newSlab, upto_weight_kg: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-20" />
+              <input type="number" min="0" step="0.01" placeholder={newSlab.rate_basis === 'FLAT' ? 'rate ₹ *' : newSlab.rate_basis === 'PER_KG' ? '₹/kg *' : '+₹/step *'} value={newSlab.rate} onChange={(e) => setNewSlab({ ...newSlab, rate: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-20" />
+              <select value={newSlab.rate_basis} onChange={(e) => setNewSlab({ ...newSlab, rate_basis: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs font-semibold">
                 <option value="FLAT">FLAT (total)</option>
                 <option value="PER_KG">PER_KG</option>
                 <option value="INCREMENTAL_PER_KG">INCREMENTAL_PER_KG</option>
               </select>
+              {newSlab.rate_basis === 'INCREMENTAL_PER_KG' && (
+                <>
+                  <input type="number" min="0" step="0.01" placeholder="base charge ₹" value={newSlab.base_rate} onChange={(e) => setNewSlab({ ...newSlab, base_rate: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-24" />
+                  <input type="number" min="0" step="0.1" placeholder="base wt kg" value={newSlab.base_weight_kg} onChange={(e) => setNewSlab({ ...newSlab, base_weight_kg: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-20" />
+                  <input type="number" min="0.001" step="0.1" placeholder="step kg (1.0)" value={newSlab.increment_step_kg} onChange={(e) => setNewSlab({ ...newSlab, increment_step_kg: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-20" />
+                </>
+              )}
+              {newSlab.rate_basis === 'PER_KG' && (
+                <input type="number" min="0" step="0.1" placeholder="min wt kg" value={newSlab.min_weight_kg} onChange={(e) => setNewSlab({ ...newSlab, min_weight_kg: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-20" />
+              )}
+              <input type="number" min="0" step="0.01" placeholder="min charge ₹" value={newSlab.min_charge} onChange={(e) => setNewSlab({ ...newSlab, min_charge: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-24" />
               <select value={newSlab.category} onChange={(e) => setNewSlab({ ...newSlab, category: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs">
                 {CATEGORY_OPTIONS.map((c) => (
                   <option key={c.value} value={c.value}>{c.label}</option>
                 ))}
               </select>
               <input placeholder="service (optional)" value={newSlab.service} onChange={(e) => setNewSlab({ ...newSlab, service: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs w-28" />
-              <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-[#565C56]">
-                Effective from
-                <input type="date" value={newSlab.effective_from} onChange={(e) => setNewSlab({ ...newSlab, effective_from: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs" />
-              </label>
-              <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-[#565C56]">
-                Effective to
-                <input type="date" value={newSlab.effective_to} onChange={(e) => setNewSlab({ ...newSlab, effective_to: e.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs" />
-              </label>
               <button
                 onClick={async () => {
                   setSlabError('');
                   const from = parseFloat(newSlab.from_weight_kg || '0');
                   const upto = parseFloat(newSlab.upto_weight_kg);
                   const rate = parseFloat(newSlab.rate);
-                  if (!newSlab.zone || !newSlab.upto_weight_kg || !newSlab.rate) return;
-                  if (upto <= from) { setSlabError('"Up to kg" must be greater than "from kg".'); return; }
-                  if (newSlab.effective_from && newSlab.effective_to && newSlab.effective_to <= newSlab.effective_from) {
-                    setSlabError('"Effective to" must be after "Effective from".'); return;
+                  if (!newSlab.zone || !newSlab.upto_weight_kg || newSlab.rate === '' || isNaN(rate)) return;
+                  if (from < 0 || upto <= 0 || rate < 0) {
+                    setSlabError('Weights and rates cannot be negative.');
+                    return;
                   }
+                  if (newSlab.base_rate !== '' && parseFloat(newSlab.base_rate) < 0) {
+                    setSlabError('Base charge cannot be negative.');
+                    return;
+                  }
+                  if (newSlab.min_charge !== '' && parseFloat(newSlab.min_charge) < 0) {
+                    setSlabError('Min charge cannot be negative.');
+                    return;
+                  }
+                  if (newSlab.min_weight_kg !== '' && parseFloat(newSlab.min_weight_kg) < 0) {
+                    setSlabError('Min weight cannot be negative.');
+                    return;
+                  }
+                  if (newSlab.increment_step_kg !== '' && parseFloat(newSlab.increment_step_kg) <= 0) {
+                    setSlabError('Increment step must be greater than 0.');
+                    return;
+                  }
+                  if (upto <= from) { setSlabError('"Up to kg" must be greater than "from kg".'); return; }
                   try {
                     await deliveryPartnersApi.createSlab(partner.code, {
                       zone: newSlab.zone,
@@ -342,21 +410,30 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                       upto_weight_kg: upto,
                       rate,
                       rate_basis: newSlab.rate_basis,
+                      base_rate: newSlab.base_rate !== '' && !isNaN(parseFloat(newSlab.base_rate)) ? parseFloat(newSlab.base_rate) : null,
+                      base_weight_kg: newSlab.base_weight_kg !== '' && !isNaN(parseFloat(newSlab.base_weight_kg)) ? parseFloat(newSlab.base_weight_kg) : null,
+                      increment_step_kg: newSlab.increment_step_kg !== '' && !isNaN(parseFloat(newSlab.increment_step_kg)) ? parseFloat(newSlab.increment_step_kg) : 1.0,
+                      min_charge: newSlab.min_charge !== '' && !isNaN(parseFloat(newSlab.min_charge)) ? parseFloat(newSlab.min_charge) : null,
+                      min_weight_kg: newSlab.min_weight_kg !== '' && !isNaN(parseFloat(newSlab.min_weight_kg)) ? parseFloat(newSlab.min_weight_kg) : null,
                       service: newSlab.service,
                       category: newSlab.category,
                       effective_from: newSlab.effective_from || undefined,
                       effective_to: newSlab.effective_to || undefined,
                     } as any);
-                    setNewSlab({ zone: '', from_weight_kg: '0', upto_weight_kg: '', rate: '', rate_basis: 'FLAT', service: '', category: 'PARCEL', effective_from: '', effective_to: '' });
+                    setNewSlab({
+                      zone: '', from_weight_kg: '0', upto_weight_kg: '', rate: '', rate_basis: 'FLAT',
+                      base_rate: '', base_weight_kg: '', increment_step_kg: '1.0', min_charge: '', min_weight_kg: '',
+                      service: '', category: 'PARCEL', effective_from: '', effective_to: '',
+                    });
                     loadTables();
                     onChange();
                   } catch (e: any) {
                     setSlabError(e?.message || 'Failed to add rate slab.');
                   }
                 }}
-                className="px-3 py-1.5 bg-[#171A17] text-white rounded-lg text-xs font-bold flex items-center gap-1"
+                className="px-3 py-1.5 bg-[#171A17] text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
               >
-                <Plus size={13} /> Add
+                <Plus size={13} /> Add Slab
               </button>
             </div>
             {slabError && <p className="text-xs text-red-600 font-semibold mt-2">{slabError}</p>}

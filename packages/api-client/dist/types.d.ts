@@ -54,8 +54,13 @@ export interface PricingRequest {
 }
 export interface CourierOption {
     courier_name: string;
+    carrier_code?: string;
     service_name: string;
     estimated_days: string;
+    zone?: string;
+    zone_match_type?: string;
+    zone_match_value?: string;
+    zone_country?: string;
     actual_weight: number;
     volumetric_weight: number;
     chargeable_weight: number;
@@ -66,6 +71,29 @@ export interface CourierOption {
     gst: number;
     total: number;
     currency: string;
+}
+export interface ZoneResolutionResult {
+    partner_code: string;
+    target_partner_code?: string;
+    country: string;
+    postal_code?: string | null;
+    zone: string | null;
+    match_type: 'POSTCODE_PREFIX' | 'POSTCODE_RANGE' | 'COUNTRY' | null;
+    match_value?: string | null;
+    service?: string | null;
+    is_matched: boolean;
+    message: string;
+}
+export interface ZonePreviewRow {
+    row_index: number;
+    country: string;
+    match_type: string;
+    match_value: string;
+    zone: string;
+    service: string;
+    status: 'VALID' | 'CROSS_COUNTRY_SAFE' | 'DUPLICATE_CONFLICT' | 'INVALID_MISSING_COUNTRY';
+    status_label: string;
+    notes: string;
 }
 export interface PricingResponse {
     destination_country: string;

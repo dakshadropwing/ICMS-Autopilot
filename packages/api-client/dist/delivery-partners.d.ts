@@ -2,6 +2,7 @@
  * Delivery-partner rate-card administration: vendor config, manual zone/slab
  * entry, and rule-based rate-sheet import.
  */
+import type { ZoneResolutionResult, ZonePreviewRow } from './types';
 export interface DeliveryPartner {
     id: number;
     code: string;
@@ -52,6 +53,11 @@ export interface PartnerRateSlab {
     upto_weight_kg: number;
     rate: number;
     rate_basis: 'FLAT' | 'PER_KG' | 'INCREMENTAL_PER_KG';
+    base_rate?: number | null;
+    base_weight_kg?: number | null;
+    increment_step_kg?: number | null;
+    min_charge?: number | null;
+    min_weight_kg?: number | null;
     source: string | null;
     effective_from: string | null;
     effective_to: string | null;
@@ -75,12 +81,18 @@ export interface ImportResult {
     zones_imported?: number;
     slabs_imported?: number;
     warnings: string[];
+    preview_rows?: ZonePreviewRow[];
     sample_zones?: Partial<PartnerZone>[];
     sample_slabs?: Partial<PartnerRateSlab>[];
 }
 export interface CourierBreakdown {
     courier_name: string;
+    carrier_code?: string;
     service_name: string;
+    zone?: string;
+    zone_match_type?: string;
+    zone_match_value?: string;
+    zone_country?: string;
     vendor_cost: number;
     fuel_surcharge: number;
     other_surcharges: number;
@@ -132,6 +144,7 @@ export declare const deliveryPartnersApi: {
         rows: PartnerRateSlab[];
     }>;
     createSlab: (code: string, data: Partial<PartnerRateSlab>) => Promise<PartnerRateSlab>;
+    updateSlab: (code: string, slabId: number, data: Partial<PartnerRateSlab>) => Promise<PartnerRateSlab>;
     deleteSlab: (slabId: number) => Promise<{
         deleted: boolean;
     }>;
@@ -140,6 +153,12 @@ export declare const deliveryPartnersApi: {
         quote: any;
         breakdown: CourierBreakdown[];
     }>;
+    resolveZone: (params: {
+        code?: string;
+        country: string;
+        postal_code?: string;
+        service?: string;
+    }) => Promise<ZoneResolutionResult>;
     listLanes: (params?: {
         q?: string;
         limit?: number;

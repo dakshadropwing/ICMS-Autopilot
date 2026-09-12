@@ -138,6 +138,8 @@ def update_pricing_config(
 
     db.commit()
     db.refresh(cfg)
+    from app.services.pricing_service import invalidate_pricing_cache
+    invalidate_pricing_cache()
     return cfg
 
 
