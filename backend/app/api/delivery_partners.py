@@ -76,7 +76,7 @@ class PartnerUpdate(BaseModel):
 
 
 class PartnerZoneRuleCreate(BaseModel):
-    partner_code: str
+    partner_code: Optional[str] = None
     zone: str
     percentage_surcharge: Optional[float] = None
     per_kg_surcharge: Optional[float] = None
@@ -87,8 +87,6 @@ class PartnerZoneRuleCreate(BaseModel):
 
     @model_validator(mode="after")
     def _validate_fields(self):
-        if not self.partner_code or not self.partner_code.strip():
-            raise ValueError("partner_code is required")
         if not self.zone or not self.zone.strip():
             raise ValueError("zone is required")
         _check_num(self.percentage_surcharge, "percentage_surcharge", min_val=0.0, max_val=500.0)

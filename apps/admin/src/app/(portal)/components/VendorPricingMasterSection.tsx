@@ -1702,6 +1702,7 @@ export default function VendorPricingMasterSection() {
                                 cleanZone = cleanZone.slice(5).trim();
                               }
                               await deliveryPartnersApi.createZoneRule(activePartnerCode, {
+                                partner_code: activePartnerCode,
                                 zone: cleanZone,
                                 percentage_surcharge: newZoneRule.percentage_surcharge ? parseFloat(newZoneRule.percentage_surcharge) : null,
                                 per_kg_surcharge: newZoneRule.per_kg_surcharge ? parseFloat(newZoneRule.per_kg_surcharge) : null,
