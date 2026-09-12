@@ -14,7 +14,7 @@ import {
 import {
   Truck, Upload, Loader2, RefreshCw, Trash2, Plus, ChevronDown, ChevronRight,
   AlertTriangle, CheckCircle2, Calculator, Search, Globe, ShieldCheck, Tag,
-  Layers, Percent, DollarSign, Clock, Calendar, Check, SlidersHorizontal, Info, Sparkles
+  Layers, Percent, DollarSign, Clock, Calendar, Check, SlidersHorizontal, Info, Sparkles, X, Pencil
 } from 'lucide-react';
 import PageIntro from './PageIntro';
 import PortalModal from './PortalModal';
@@ -147,6 +147,14 @@ export default function VendorPricingMasterSection() {
   const [slabError, setSlabError] = useState('');
   const [slabSuccess, setSlabSuccess] = useState<string | null>(null);
   const [slabLoading, setSlabLoading] = useState(false);
+
+  // Inline edit state — a slab/zone previously had to be deleted and
+  // re-added to fix a mistyped rate or zone number, briefly leaving that
+  // bracket/destination with no rate at all. This edits in place instead.
+  const [editingSlabId, setEditingSlabId] = useState<number | null>(null);
+  const [editSlabRate, setEditSlabRate] = useState('');
+  const [editingZoneId, setEditingZoneId] = useState<number | null>(null);
+  const [editZoneValue, setEditZoneValue] = useState('');
 
   // Add Zone Rule State
   const [newZoneRule, setNewZoneRule] = useState({
@@ -708,14 +716,52 @@ export default function VendorPricingMasterSection() {
                           </div>
 
                           <div className="flex items-center gap-4">
-                            <div className="text-right">
-                              <span className="text-sm font-black text-[#1A4A22]">
-                                ₹{s.rate}
-                              </span>
-                              <span className="text-[10px] text-gray-500 block font-semibold">
-                                {s.rate_basis === 'PER_KG' || s.rate_basis === 'INCREMENTAL_PER_KG' ? '/ kg' : 'flat tariff'}
-                              </span>
-                            </div>
+                            {editingSlabId === s.id ? (
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  autoFocus
+                                  value={editSlabRate}
+                                  onChange={(e) => setEditSlabRate(e.target.value)}
+                                  onKeyDown={(e) => { if (e.key === 'Escape') setEditingSlabId(null); }}
+                                  className="w-24 px-2 py-1 border border-[#1A4A22]/40 rounded-lg text-xs font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                                />
+                                <button
+                                  onClick={async () => {
+                                    const rate = parseFloat(editSlabRate);
+                                    if (Number.isNaN(rate) || rate <= 0) return;
+                                    await deliveryPartnersApi.updateSlab(s.id, { rate });
+                                    setEditingSlabId(null);
+                                    loadPartnerTables();
+                                  }}
+                                  className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg"
+                                  title="Save rate"
+                                >
+                                  <CheckCircle2 size={14} />
+                                </button>
+                                <button
+                                  onClick={() => setEditingSlabId(null)}
+                                  className="p-1.5 text-gray-400 hover:bg-gray-100 rounded-lg"
+                                  title="Cancel"
+                                >
+                                  <X size={14} />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => { setEditingSlabId(s.id); setEditSlabRate(String(s.rate)); }}
+                                className="text-right group/rate cursor-pointer"
+                                title="Click to edit rate"
+                              >
+                                <span className="text-sm font-black text-[#1A4A22] group-hover/rate:underline">
+                                  ₹{s.rate}
+                                </span>
+                                <span className="text-[10px] text-gray-500 block font-semibold">
+                                  {s.rate_basis === 'PER_KG' || s.rate_basis === 'INCREMENTAL_PER_KG' ? '/ kg' : 'flat tariff'}
+                                </span>
+                              </button>
+                            )}
 
                             <button
                               onClick={async () => {
@@ -934,9 +980,50 @@ export default function VendorPricingMasterSection() {
                           </div>
                           <div className="flex items-center gap-3">
                             <span className="text-gray-500 text-[11px] font-medium">{z.match_type} {z.service ? `· ${z.service}` : ''}</span>
-                            <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
-                              Zone {z.zone}
-                            </span>
+                            {editingZoneId === z.id ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editZoneValue}
+                                  onChange={(e) => setEditZoneValue(e.target.value)}
+                                  onKeyDown={(e) => { if (e.key === 'Escape') setEditingZoneId(null); }}
+                                  className="w-16 px-2 py-0.5 border border-[#1A4A22]/40 rounded-md text-xs font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                                />
+                                <button
+                                  onClick={async () => {
+                                    if (!editZoneValue.trim()) return;
+                                    try {
+                                      await deliveryPartnersApi.updateZone(z.id, { zone: editZoneValue.trim() });
+                                      setEditingZoneId(null);
+                                      await Promise.all([loadPartnerTables(), loadPartners()]);
+                                    } catch (err: any) {
+                                      setZoneError(err?.message || 'Failed to update zone mapping.');
+                                    }
+                                  }}
+                                  className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
+                                  title="Save zone"
+                                >
+                                  <CheckCircle2 size={13} />
+                                </button>
+                                <button
+                                  onClick={() => setEditingZoneId(null)}
+                                  className="p-1 text-gray-400 hover:bg-gray-100 rounded"
+                                  title="Cancel"
+                                >
+                                  <X size={13} />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => { setEditingZoneId(z.id); setEditZoneValue(z.zone); }}
+                                className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)] hover:border-[#1A4A22]/50 inline-flex items-center gap-1 cursor-pointer"
+                                title="Click to edit zone"
+                              >
+                                Zone {z.zone}
+                                <Pencil size={10} className="opacity-50" />
+                              </button>
+                            )}
                             <button
                               onClick={async () => {
                                 try {

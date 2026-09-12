@@ -55,6 +55,24 @@ const ITEM_TYPES = [
   'Medicines & Prescriptions', 'Electronics & Gadgets', 'Excess Baggage', 'Commercial Samples',
 ];
 
+// The booking page (apps/unified-portal/src/app/book/page.tsx) has its own
+// CATEGORIES list with different id strings — passing this page's itemType
+// straight through as `category` used to silently fail to match anything
+// there, so the booking page's "Shipment Type" selector showed no selection
+// and its is_medicine/is_electronics flags were always false for every
+// homepage category. This maps each homepage label to the booking page's
+// closest matching category id so both screens agree on what was picked.
+const ITEM_TYPE_TO_BOOKING_CATEGORY: Record<string, string> = {
+  'Document & Parcels': 'Document & Parcels',
+  'University Express': 'Document & Parcels',
+  'Clothing & Household': 'Apparel & Textiles',
+  'Food Products Express': 'Spices & Foodstuffs',
+  'Medicines & Prescriptions': 'Pharmaceuticals',
+  'Electronics & Gadgets': 'Electronics & Spares',
+  'Excess Baggage': 'Personal Effects',
+  'Commercial Samples': 'Commercial Goods',
+};
+
 /* Carrier chips previously borrowed each carrier's own brand hue (FedEx
    purple, DHL red, UPS amber). On a single-hue palette that reintroduced
    five foreign colours into the busiest part of the page, and the DHL red
@@ -1234,7 +1252,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       </div>
 
                       <Link
-                        href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${opt.chargeable_weight}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(itemType)}`}
+                        href={`/book?courier=${encodeURIComponent(opt.courier_name)}&country=${encodeURIComponent(result.destination_country)}&weight=${encodeURIComponent(weight)}&total=${opt.total}&service=${encodeURIComponent(opt.service_name)}&itemType=${encodeURIComponent(ITEM_TYPE_TO_BOOKING_CATEGORY[itemType] || itemType)}${length ? `&length=${encodeURIComponent(length)}` : ''}${width ? `&width=${encodeURIComponent(width)}` : ''}${height ? `&height=${encodeURIComponent(height)}` : ''}`}
                         className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold px-6 py-2.5 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
                       >
                         Book with {opt.courier_name} <ArrowRight size={14} className="shrink-0" />

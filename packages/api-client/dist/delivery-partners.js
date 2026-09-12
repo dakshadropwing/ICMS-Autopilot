@@ -32,6 +32,10 @@ export const deliveryPartnersApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    updateZone: (zoneId, data) => request(`/api/partners/zones/${zoneId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
     deleteZone: (zoneId) => request(`/api/partners/zones/${zoneId}`, { method: 'DELETE' }),
     listZoneRules: (code) => request(`/api/partners/${code}/zone-rules`),
     createZoneRule: (code, data) => request(`/api/partners/${code}/zone-rules`, {
@@ -46,6 +50,10 @@ export const deliveryPartnersApi = {
     listSlabs: (code, params = {}) => request(`/api/partners/${code}/slabs?${toQueryString(params)}`),
     createSlab: (code, data) => request(`/api/partners/${code}/slabs`, {
         method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    updateSlab: (slabId, data) => request(`/api/partners/slabs/${slabId}`, {
+        method: 'PATCH',
         body: JSON.stringify(data),
     }),
     deleteSlab: (slabId) => request(`/api/partners/slabs/${slabId}`, { method: 'DELETE' }),

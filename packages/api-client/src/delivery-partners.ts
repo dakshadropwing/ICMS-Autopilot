@@ -149,6 +149,12 @@ export const deliveryPartnersApi = {
       body: JSON.stringify(data),
     }),
 
+  updateZone: (zoneId: number, data: Partial<PartnerZone>) =>
+    request<PartnerZone>(`/api/partners/zones/${zoneId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
   deleteZone: (zoneId: number) =>
     request<{ deleted: boolean }>(`/api/partners/zones/${zoneId}`, { method: 'DELETE' }),
 
@@ -178,6 +184,12 @@ export const deliveryPartnersApi = {
   createSlab: (code: string, data: Partial<PartnerRateSlab>) =>
     request<PartnerRateSlab>(`/api/partners/${code}/slabs`, {
       method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateSlab: (slabId: number, data: Partial<PartnerRateSlab>) =>
+    request<PartnerRateSlab>(`/api/partners/slabs/${slabId}`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
