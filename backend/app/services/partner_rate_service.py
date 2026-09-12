@@ -14,7 +14,7 @@ reference RATE_CARD partner's cost for the same shipment.
 """
 import datetime
 import logging
-from typing import Optional, Dict, List
+from typing import Optional, Dict, List, Union
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
