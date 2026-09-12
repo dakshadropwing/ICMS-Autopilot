@@ -31,7 +31,6 @@ const NAV_PAGES: { label: string; href: string; group: string }[] = [
   { label: 'Pickup Console', href: '/pickup-ops', group: 'Operations' },
   { label: 'My Pickups', href: '/my-pickups', group: 'Operations' },
   { label: 'Tracking', href: '/tracking', group: 'Operations' },
-  { label: 'Ops Console', href: '/ops', group: 'Operations' },
   { label: 'Day-End Report', href: '/reports/day-end', group: 'Operations' },
   { label: 'Pricing & Rates', href: '/pricing', group: 'Finance' },
   { label: 'Delivery Partners', href: '/delivery-partners', group: 'Finance' },

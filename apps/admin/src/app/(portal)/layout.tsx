@@ -9,7 +9,7 @@ import { getApiBaseUrl } from '@/lib/api';
 import CommandPalette from './components/CommandPalette';
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2, MapPinned,
-  Radar, FileSpreadsheet, Percent, Truck, Receipt, CreditCard, BarChart3,
+  Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy,
@@ -79,7 +79,6 @@ const NAV_CATEGORIES = [
       { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2 },
       { href: '/my-pickups',     label: 'My Pickups',          icon: MapPinned },
       { href: '/tracking',       label: 'Tracking',            icon: Radar },
-      { href: '/ops',            label: 'Ops Console',         icon: Truck },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet },
     ],
   },
