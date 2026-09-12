@@ -161,6 +161,12 @@ export const deliveryPartnersApi = {
       body: JSON.stringify(data),
     }),
 
+  updateZone: (zoneId: number, data: Partial<PartnerZone>) =>
+    request<PartnerZone>(`/api/partners/zones/${zoneId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
   deleteZone: (zoneId: number) =>
     request<{ deleted: boolean }>(`/api/partners/zones/${zoneId}`, { method: 'DELETE' }),
 
@@ -193,11 +199,20 @@ export const deliveryPartnersApi = {
       body: JSON.stringify(data),
     }),
 
-  updateSlab: (code: string, slabId: number, data: Partial<PartnerRateSlab>) =>
-    request<PartnerRateSlab>(`/api/partners/${code}/slabs/${slabId}`, {
-      method: 'PUT',
+  updateSlab: (arg1: string | number, arg2: number | Partial<PartnerRateSlab>, arg3?: Partial<PartnerRateSlab>) => {
+    if (typeof arg1 === 'string' && typeof arg2 === 'number') {
+      return request<PartnerRateSlab>(`/api/partners/${arg1}/slabs/${arg2}`, {
+        method: 'PUT',
+        body: JSON.stringify(arg3 || {}),
+      });
+    }
+    const slabId = arg1 as number;
+    const data = arg2 as Partial<PartnerRateSlab>;
+    return request<PartnerRateSlab>(`/api/partners/slabs/${slabId}`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
-    }),
+    });
+  },
 
   deleteSlab: (slabId: number) =>
     request<{ deleted: boolean }>(`/api/partners/slabs/${slabId}`, { method: 'DELETE' }),

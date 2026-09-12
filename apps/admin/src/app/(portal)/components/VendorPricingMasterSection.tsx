@@ -184,6 +184,10 @@ export default function VendorPricingMasterSection() {
   const [slabSuccess, setSlabSuccess] = useState<string | null>(null);
   const [slabLoading, setSlabLoading] = useState(false);
 
+  // Inline edit state for zones
+  const [editingZoneId, setEditingZoneId] = useState<number | null>(null);
+  const [editZoneValue, setEditZoneValue] = useState('');
+
   // Add Zone Rule State
   const [newZoneRule, setNewZoneRule] = useState({
     zone: '', percentage_surcharge: '', per_kg_surcharge: '', min_cost: '', margin_percentage: '',
@@ -1345,9 +1349,50 @@ export default function VendorPricingMasterSection() {
                           </div>
                           <div className="flex items-center gap-3">
                             <span className="text-gray-500 text-[11px] font-medium">{z.match_type} {z.service ? `· ${z.service}` : ''}</span>
-                            <span className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)]">
-                              Zone {z.zone}
-                            </span>
+                            {editingZoneId === z.id ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editZoneValue}
+                                  onChange={(e) => setEditZoneValue(e.target.value)}
+                                  onKeyDown={(e) => { if (e.key === 'Escape') setEditingZoneId(null); }}
+                                  className="w-16 px-2 py-0.5 border border-[#1A4A22]/40 rounded-md text-xs font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                                />
+                                <button
+                                  onClick={async () => {
+                                    if (!editZoneValue.trim()) return;
+                                    try {
+                                      await deliveryPartnersApi.updateZone(z.id, { zone: editZoneValue.trim() });
+                                      setEditingZoneId(null);
+                                      await Promise.all([loadPartnerTables(), loadPartners()]);
+                                    } catch (err: any) {
+                                      setZoneError(err?.message || 'Failed to update zone mapping.');
+                                    }
+                                  }}
+                                  className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
+                                  title="Save zone"
+                                >
+                                  <CheckCircle2 size={13} />
+                                </button>
+                                <button
+                                  onClick={() => setEditingZoneId(null)}
+                                  className="p-1 text-gray-400 hover:bg-gray-100 rounded"
+                                  title="Cancel"
+                                >
+                                  <X size={13} />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => { setEditingZoneId(z.id); setEditZoneValue(z.zone); }}
+                                className="px-2.5 py-0.5 bg-[var(--brand-light,#EAF5EB)] text-[#1A4A22] font-extrabold rounded-md border border-[var(--brand-tint-border,#C6E6C9)] hover:border-[#1A4A22]/50 inline-flex items-center gap-1 cursor-pointer"
+                                title="Click to edit zone"
+                              >
+                                Zone {z.zone}
+                                <Pencil size={10} className="opacity-50" />
+                              </button>
+                            )}
                             <button
                               onClick={async () => {
                                 try {

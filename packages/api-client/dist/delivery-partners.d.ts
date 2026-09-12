@@ -126,6 +126,7 @@ export declare const deliveryPartnersApi: {
         rows: PartnerZone[];
     }>;
     createZone: (code: string, data: Partial<PartnerZone>) => Promise<PartnerZone>;
+    updateZone: (zoneId: number, data: Partial<PartnerZone>) => Promise<PartnerZone>;
     deleteZone: (zoneId: number) => Promise<{
         deleted: boolean;
     }>;
@@ -144,7 +145,7 @@ export declare const deliveryPartnersApi: {
         rows: PartnerRateSlab[];
     }>;
     createSlab: (code: string, data: Partial<PartnerRateSlab>) => Promise<PartnerRateSlab>;
-    updateSlab: (code: string, slabId: number, data: Partial<PartnerRateSlab>) => Promise<PartnerRateSlab>;
+    updateSlab: (arg1: string | number, arg2: number | Partial<PartnerRateSlab>, arg3?: Partial<PartnerRateSlab>) => Promise<PartnerRateSlab>;
     deleteSlab: (slabId: number) => Promise<{
         deleted: boolean;
     }>;

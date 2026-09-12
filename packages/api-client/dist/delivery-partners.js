@@ -32,6 +32,10 @@ export const deliveryPartnersApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    updateZone: (zoneId, data) => request(`/api/partners/zones/${zoneId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
     deleteZone: (zoneId) => request(`/api/partners/zones/${zoneId}`, { method: 'DELETE' }),
     listZoneRules: (code) => request(`/api/partners/${code}/zone-rules`),
     createZoneRule: (code, data) => request(`/api/partners/${code}/zone-rules`, {
@@ -48,10 +52,20 @@ export const deliveryPartnersApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
-    updateSlab: (code, slabId, data) => request(`/api/partners/${code}/slabs/${slabId}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-    }),
+    updateSlab: (arg1, arg2, arg3) => {
+        if (typeof arg1 === 'string' && typeof arg2 === 'number') {
+            return request(`/api/partners/${arg1}/slabs/${arg2}`, {
+                method: 'PUT',
+                body: JSON.stringify(arg3 || {}),
+            });
+        }
+        const slabId = arg1;
+        const data = arg2;
+        return request(`/api/partners/slabs/${slabId}`, {
+            method: 'PATCH',
+            body: JSON.stringify(data),
+        });
+    },
     deleteSlab: (slabId) => request(`/api/partners/slabs/${slabId}`, { method: 'DELETE' }),
     importRateCard: (code, file, dryRun) => {
         const form = new FormData();

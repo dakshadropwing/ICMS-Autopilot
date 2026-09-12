@@ -213,6 +213,45 @@ class SlabUpdate(BaseModel):
         return self
 
 
+class ZoneUpdate(BaseModel):
+    """All fields optional — only supplied ones are changed. Previously an
+    admin had to delete + recreate a zone row to fix a typo'd target zone,
+    which briefly left the destination unmapped for that partner."""
+    match_type: Optional[str] = None
+    match_value: Optional[str] = None
+    country: Optional[str] = None
+    zone: Optional[str] = None
+    service: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class SlabUpdate(BaseModel):
+    """All fields optional — only supplied ones are changed. Previously an
+    admin had to delete + recreate a slab to correct a mistyped rate, which
+    briefly left that weight bracket with no rate at all."""
+    service: Optional[str] = None
+    category: Optional[str] = None
+    zone: Optional[str] = None
+    from_weight_kg: Optional[float] = None
+    upto_weight_kg: Optional[float] = None
+    rate: Optional[float] = None
+    rate_basis: Optional[str] = None
+    effective_from: Optional[datetime.datetime] = None
+    effective_to: Optional[datetime.datetime] = None
+
+    @model_validator(mode="after")
+    def _check_bounds(self):
+        # Bounds only make sense to check when both sides of a comparison are
+        # actually being set/known — a partial update might only touch `rate`.
+        if self.from_weight_kg is not None and self.from_weight_kg < 0:
+            raise ValueError("from_weight_kg cannot be negative")
+        if self.upto_weight_kg is not None and self.from_weight_kg is not None and self.upto_weight_kg <= self.from_weight_kg:
+            raise ValueError("upto_weight_kg must be greater than from_weight_kg")
+        if self.effective_from and self.effective_to and self.effective_to <= self.effective_from:
+            raise ValueError("effective_to must be after effective_from")
+        return self
+
+
 @router.get("")
 def list_partners(db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))):
     partners = db.query(DeliveryPartner).order_by(DeliveryPartner.code).all()
@@ -404,6 +443,36 @@ def create_zone(
     return zone
 
 
+@router.patch("/zones/{zone_id}")
+def update_zone(
+    zone_id: int, req: ZoneUpdate, db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    zone = db.query(PartnerZone).filter(PartnerZone.id == zone_id).first()
+    if not zone:
+        raise HTTPException(404, "Zone not found")
+
+    updates = req.model_dump(exclude_unset=True)
+    if "match_value" in updates and updates["match_value"] is not None:
+        updates["match_value"] = updates["match_value"].strip().lower()
+    if "zone" in updates and updates["zone"] is not None:
+        z = updates["zone"].strip()
+        if z.lower().startswith("zone "):
+            z = z[5:].strip()
+        updates["zone"] = z
+
+    old_value = {"match_value": zone.match_value, "zone": zone.zone, "service": zone.service}
+    for field, val in updates.items():
+        setattr(zone, field, val)
+    zone.source = "manual edit"
+
+    audit_service.record(db, action="partner_zone.update", actor=current_user,
+                          entity_type="partner_zone", entity_id=zone.id,
+                          old_value=old_value, new_value=updates, commit=True)
+    db.refresh(zone)
+    return zone
+
+
 @router.delete("/zones/{zone_id}")
 def delete_zone(zone_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))):
     zone = db.query(PartnerZone).filter(PartnerZone.id == zone_id).first()
@@ -584,36 +653,27 @@ def _perform_update_slab(slab_id: int, req: SlabUpdate, db: Session, current_use
     if not slab:
         raise HTTPException(404, "Slab not found")
 
-    if req.service is not None:
-        slab.service = req.service
-    if req.category is not None:
-        slab.category = req.category
-    if req.zone is not None:
-        slab.zone = req.zone
-    if req.from_weight_kg is not None:
-        slab.from_weight_kg = req.from_weight_kg
-    if req.upto_weight_kg is not None:
-        slab.upto_weight_kg = req.upto_weight_kg
-    if req.rate is not None:
-        slab.rate = req.rate
-    if req.rate_basis is not None:
-        slab.rate_basis = req.rate_basis
-    if req.base_rate is not None:
-        slab.base_rate = req.base_rate
-    if req.base_weight_kg is not None:
-        slab.base_weight_kg = req.base_weight_kg
-    if req.increment_step_kg is not None:
-        slab.increment_step_kg = req.increment_step_kg
-    if req.min_charge is not None:
-        slab.min_charge = req.min_charge
-    if req.min_weight_kg is not None:
-        slab.min_weight_kg = req.min_weight_kg
-    if req.effective_from is not None:
-        slab.effective_from = req.effective_from
-    if req.effective_to is not None:
-        slab.effective_to = req.effective_to
+    updates = req.model_dump(exclude_unset=True)
 
-    db.commit()
+    # Bounds check against the POST-update state (mixing existing + incoming
+    # fields), same rule SlabCreate enforces — a partial update ("just
+    # correct the rate") shouldn't be able to end up with an invalid
+    # from/upto pair the create path would have rejected outright.
+    new_from = updates.get("from_weight_kg", slab.from_weight_kg)
+    new_upto = updates.get("upto_weight_kg", slab.upto_weight_kg)
+    if new_from is not None and new_from < 0:
+        raise HTTPException(422, "from_weight_kg cannot be negative")
+    if new_upto is not None and new_from is not None and new_upto <= new_from:
+        raise HTTPException(422, "upto_weight_kg must be greater than from_weight_kg")
+
+    old_value = {"zone": slab.zone, "rate": slab.rate, "upto_weight_kg": slab.upto_weight_kg}
+    for field, val in updates.items():
+        setattr(slab, field, val)
+    slab.source = "manual edit"
+
+    audit_service.record(db, action="partner_rate_slab.update", actor=current_user,
+                          entity_type="partner_rate_slab", entity_id=slab.id,
+                          old_value=old_value, new_value=updates, commit=True)
     db.refresh(slab)
     return slab
 

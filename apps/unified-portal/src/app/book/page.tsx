@@ -355,6 +355,16 @@ function BookContent() {
   const urlTotal = parseFloat(params.get('total') || '') || 0;
   const urlDays = params.get('days') || '';
   const urlItemType = params.get('itemType') || 'Document & Parcels';
+  // Dimensions from the homepage rate calculator, if the visitor entered
+  // them there — without these, this page used to seed actualWeight from
+  // the homepage's already-computed *chargeable* weight (dead weight vs.
+  // volumetric, whichever was higher) with zero dimensions carried over,
+  // so a volumetric-driven homepage quote could never be reproduced here:
+  // the inflated chargeable weight got treated as the literal dead weight,
+  // and the missing dimensions meant it could never recompute back down.
+  const urlLength = parseFloat(params.get('length') || '') || undefined;
+  const urlWidth = parseFloat(params.get('width') || '') || undefined;
+  const urlHeight = parseFloat(params.get('height') || '') || undefined;
   const urlPromo = (params.get('promo') || params.get('coupon') || '').trim();
 
   const [step, setStep] = useState(1);
@@ -371,9 +381,9 @@ function BookContent() {
   const [itemDescription, setItemDescription] = useState('');
   const [declaredValue, setDeclaredValue] = useState<number | ''>('');
   const [actualWeight, setActualWeight] = useState<number>(urlWeight);
-  const [lengthCm, setLengthCm] = useState<number | ''>('');
-  const [widthCm, setWidthCm] = useState<number | ''>('');
-  const [heightCm, setHeightCm] = useState<number | ''>('');
+  const [lengthCm, setLengthCm] = useState<number | ''>(urlLength ?? '');
+  const [widthCm, setWidthCm] = useState<number | ''>(urlWidth ?? '');
+  const [heightCm, setHeightCm] = useState<number | ''>(urlHeight ?? '');
 
   // Step 2: Sender State (Origin India)
   const [sender, setSender] = useState({
@@ -2520,7 +2530,7 @@ function BookContent() {
 
                               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1">
                                 <span className="min-w-0 text-[11px] text-gray-500 font-medium">
-                                  Need help? <Link href="/kyc" target="_blank" className="font-bold underline text-brand">Visit KYC Dashboard</Link>
+                                  Need help? <Link href="/dashboard" target="_blank" className="font-bold underline text-brand">Visit KYC Dashboard</Link>
                                 </span>
                                 <button
                                   type="submit"
