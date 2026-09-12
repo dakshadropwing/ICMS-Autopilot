@@ -73,10 +73,15 @@ def list_loggable_containers() -> List[dict]:
         name = (c.name or "").lstrip("/")
         if name not in ALLOWED_CONTAINERS:
             continue
+        # Deliberately NOT touching `c.image` -- that docker-py property makes
+        # its own extra call to the `/images/{id}/json` endpoint, which the
+        # log-proxy sidecar doesn't allow (it's scoped to CONTAINERS+LOGS
+        # only). The image reference used at `docker run` time is already
+        # present on the container's own inspect payload.
         seen[name] = {
             "name": name,
             "status": c.status,
-            "image": (c.image.tags[0] if c.image and c.image.tags else str(c.image)),
+            "image": c.attrs.get("Config", {}).get("Image", "unknown"),
             "container_id": c.short_id,
         }
     # Preserve a stable, logical order rather than whatever Docker returns.
