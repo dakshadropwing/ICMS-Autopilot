@@ -16,6 +16,7 @@ import { pricingApi, crmApi, CourierOption } from '@/lib/api';
 import { fadeUp, fastStagger, staggerItem, staggerContainer, VIEW_ONCE } from '@/lib/motion';
 import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
 import { lookupIndianPincode, validatePostalCode } from '@/lib/pincode';
+import { isDomesticDestination } from '@/lib/validation';
 
 const RECENT_SEARCHES_KEY = 'uniex_recent_rate_searches_v1';
 
@@ -249,6 +250,7 @@ export default function PricingPage() {
     const weightVal = parseFloat(activeForm.actual_weight);
     const nextFieldErrors: typeof fieldErrors = {};
     if (!destCountry) nextFieldErrors.destination_country = 'Please select or type a destination country.';
+    else if (isDomesticDestination(destCountry)) nextFieldErrors.destination_country = 'UniEx ships internationally only — please choose a destination outside India.';
     if (isNaN(weightVal) || weightVal <= 0) nextFieldErrors.actual_weight = 'Enter a valid positive weight in kg.';
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);

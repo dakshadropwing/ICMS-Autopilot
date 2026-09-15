@@ -38,9 +38,20 @@ export function validateTrackingNumber(raw: string): ValidationResult {
 }
 
 // ── Destination country ──────────────────────────────────────────────────
+// UniEx ships internationally only (pickup is always India) — this holds
+// regardless of source, since the country list itself can come from CMS
+// content (see HomeClient.tsx's `dynamicCountries`) that isn't guaranteed
+// to exclude India the way the hardcoded fallback lists do.
+const DOMESTIC_DESTINATION_ALIASES = new Set(['india', 'in', 'bharat', 'hindustan', 'republic of india']);
+
+export function isDomesticDestination(value: string): boolean {
+  return DOMESTIC_DESTINATION_ALIASES.has(value.trim().toLowerCase());
+}
+
 export function validateCountry(value: string, allowed?: readonly string[]): ValidationResult {
   const v = value.trim();
   if (!v) return 'Select a destination country.';
+  if (isDomesticDestination(v)) return 'UniEx ships internationally only — please choose a destination outside India.';
   // `allowed` is optional so CMS-driven country lists can skip the check.
   if (allowed && allowed.length > 0 && !allowed.includes(v)) {
     return 'Select a destination country from the list.';

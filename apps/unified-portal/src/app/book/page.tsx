@@ -23,6 +23,7 @@ import {
   validateIndianState, validateIndianPhone, validateEmail, validatePostalCode, INVALID_CITY_WORDS
 } from '@/lib/pincode';
 import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
+import { isDomesticDestination } from '@/lib/validation';
 
 const API_URL = getApiBaseUrl();
 const DRAFT_STORAGE_KEY = 'uniex_booking_draft_v1';
@@ -1065,6 +1066,8 @@ function BookContent() {
 
     if (!destinationCountry) {
       errors.destinationCountry = 'Please select a destination country.';
+    } else if (isDomesticDestination(destinationCountry)) {
+      errors.destinationCountry = 'UniEx ships internationally only — please choose a destination outside India.';
     }
     const postalCheck = validatePostalCode(destinationPostal, destinationCountry);
     if (!postalCheck.valid) {

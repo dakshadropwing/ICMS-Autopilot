@@ -2,6 +2,7 @@ from pydantic import BaseModel, field_validator, field_serializer
 from typing import Optional, List, Any, Union
 
 from app.schemas.pricing import BoxDim
+from app.schemas.common import reject_domestic_destination
 from enum import Enum
 import datetime
 import json
@@ -156,6 +157,12 @@ class ShipmentCreate(BaseModel):
     # payment_status is NOT accepted from the client — it was settable to
     # "paid" at booking time. It is owned by the payment flow.
     payment_mode: Optional[str] = "prepaid_online"
+
+    @field_validator("receiver_country")
+    @classmethod
+    def _receiver_must_be_abroad(cls, v: str) -> str:
+        reject_domestic_destination(v)
+        return v
 
 
 class ShipmentOut(BaseModel):

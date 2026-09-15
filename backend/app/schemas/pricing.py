@@ -1,5 +1,7 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
+
+from app.schemas.common import reject_domestic_destination
 
 
 class BoxDim(BaseModel):
@@ -33,6 +35,12 @@ class PricingRequest(BaseModel):
     declared_value: float = 0.0      # Customs value in INR, drives insurance
     discount_percentage: float = 0.0
     coupon_code: Optional[str] = None
+
+    @field_validator("destination_country")
+    @classmethod
+    def _destination_must_be_abroad(cls, v: str) -> str:
+        reject_domestic_destination(v)
+        return v
 
     def resolved_boxes(self) -> List[BoxDim]:
         """Normalise to a list of boxes regardless of which form was sent."""
