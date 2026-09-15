@@ -71,16 +71,93 @@ Functions that fire the `tenant-sync` push: `create_tenant`, `update_tenant`,
 `update_tenant_status`, `extend_subscription`, `change_subscription_plan`,
 `cancel_subscription`, `check_and_lock_expired_tenants`.
 
-## Not implemented in this pass
+## White-label SaaS capabilities
 
-- `GET/DELETE /superadmin/sessions*` -- superadmin session tracking
-  (`SuperAdminSession`) is tied to the monolith's own login flow and `User`
-  table. No internal-endpoint proxy was defined for it, so those routes are
-  simply not exposed here.
-- Dashboard/tenant-list fields that require cross-service aggregation
-  (`total_users`, `total_customers`, `total_shipments`, per-tenant
-  `users_count`/`shipments_count`) are stubbed to `0`. Filling them in would
-  need a batch aggregation endpoint on the monolith (to avoid an N+1 HTTP
-  call per tenant in a list endpoint); out of scope for this pass. See the
-  comments in `app/services/superadmin_service.py` (`get_superadmin_dashboard`,
-  `_tenant_to_dict`).
+All of the following were added in the upgrade pass (Alembic migration `0005_white_label_saas_upgrades`).
+
+### Security
+- **Credential encryption** — `app/core/security.py` provides `encrypt_credentials` / `decrypt_credentials` / `mask_credentials`. All `GlobalIntegration.credentials_json` and `TenantIntegrationOverride.credentials_json` values are now Fernet-encrypted (AES-128-CBC) at rest. Key is derived from the `ENCRYPTION_KEY` env var. Legacy plaintext rows are transparently migrated on first read.
+- **RBAC enforcement** — every one of the 55 superadmin routes uses `require_permission("<code>")`. No route is reachable with just a valid JWT unless the operator role carries the matching permission code (see `app/core/rbac.py`).
+
+### Public API (`app/api/public.py`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/public/branding/{slug}` | Tenant theme (logo, colours, portal name) by slug — no auth |
+| `GET` | `/api/public/branding/{slug}/css` | CSS custom-properties stylesheet for link-based theme injection |
+| `GET` | `/api/public/tenant-by-domain` | Resolve a verified custom domain to tenant info |
+| `GET` | `/api/public/domain-verification-token` | HMAC-SHA256 DNS TXT challenge for a domain |
+| `POST` | `/api/public/domain-verification` | Live DNS lookup + mark `TenantDomain.verified_at` |
+| `POST` | `/api/public/signup/trial` | Self-service trial signup — creates tenant in `trial` status (controlled by `PUBLIC_SIGNUP_ENABLED`) |
+| `POST` | `/api/public/webhooks/razorpay` | Razorpay payment webhook (HMAC-verified) |
+| `GET` | `/api/public/quota/{slug}` | Plan quota info for tenant apps |
+
+### Usage metering (`app/api/usage.py`, `app/models/usage.py`)
+
+| Method | Path | Caller | Notes |
+|---|---|---|---|
+| `POST` | `/internal/usage/increment` | Monolith | Increment shipments / customers / users counter for current month |
+| `GET` | `/internal/usage/check` | Monolith | Pre-action quota check (returns `allowed: bool`) |
+| `GET` | `/api/superadmin/usage` | Superadmin UI | All tenants' usage vs plan limits, filterable by month |
+
+Monthly counters are stored in `TenantUsage` (unique on `tenant_id + month_key + metric`). The monolith authenticates these calls with `X-Internal-Secret`.
+
+### Transactional email (`app/services/email_service.py`)
+
+MSG91 is the primary delivery channel; SMTP is the fallback. Functions:
+
+- `send_welcome_email` — fired on trial signup
+- `send_renewal_reminder` — fired by `trigger_expiration_scan`
+- `send_kyc_status_email` — fired on KYC approve/reject relay
+- `send_tenant_suspended_email` — fired on tenant suspension
+
+Config vars: `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID_INVITE/REMINDER/KYC`, `SMTP_HOST/PORT/USER/PASSWORD/FROM`.
+
+### Outbound lifecycle webhooks (`app/services/webhook_service.py`)
+
+HMAC-SHA256 signed `POST` to `Tenant.webhook_url` (header `X-Uniex-Signature: sha256=<hex>`). 3-retry delivery with exponential back-off. Fires on:
+
+`tenant.created` · `tenant.activated` · `tenant.suspended` · `tenant.cancelled` · `tenant.plan_changed` · `subscription.extended` · `subscription.expired` · `payment.captured` · `domain.verified` · `kyc.approved` · `kyc.rejected`
+
+Config var: `WEBHOOK_SIGNING_SECRET`.
+
+### New environment variables
+
+Add to `.env` alongside the existing vars:
+
+```
+ENCRYPTION_KEY=<any 32+ character random string>
+
+# Email (MSG91 primary)
+MSG91_AUTH_KEY=
+MSG91_TEMPLATE_ID_INVITE=
+MSG91_TEMPLATE_ID_REMINDER=
+MSG91_TEMPLATE_ID_KYC=
+
+# Email (SMTP fallback)
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=noreply@yourplatform.com
+
+# Razorpay
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
+
+# Outbound webhooks
+WEBHOOK_SIGNING_SECRET=<random string>
+
+# Self-service signup
+PUBLIC_SIGNUP_ENABLED=true
+TRIAL_PLAN_CODE=starter
+TRIAL_DURATION_MONTHS=1
+```
+
+### Known stubs / remaining gaps
+
+- **Session management routes** (`GET/DELETE /superadmin/sessions*`) — superadmin session tracking (`SuperAdminSession`) is tied to the monolith's login flow and `User` table. No internal-endpoint proxy was defined; those routes are not exposed here.
+- **Cross-service aggregation fields** — dashboard fields `total_users`, `total_customers`, `total_shipments` are stubbed to `0`. A batch aggregation endpoint on the monolith would close this without N+1 HTTP calls per tenant. See comments in `app/services/superadmin_service.py` (`get_superadmin_dashboard`, `_tenant_to_dict`).
+- **Webhook delivery retries** are in-process (no persistent queue). A transient crash during delivery loses retries. A durable queue (Celery, ARQ, or a `webhook_delivery_log` table) would make this production-grade.
+- **Usage quota enforcement** is advisory — the monolith calls `GET /internal/usage/check` and should block the action, but the superadmin service cannot force the monolith to honour the response. Integration-test coverage across services is recommended before enabling hard limits.

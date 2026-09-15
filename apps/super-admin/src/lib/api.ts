@@ -130,4 +130,6 @@ export {
   NDR_ACTIONS,
   logsApi,
   logStreamWsUrl,
+  usageApi,
+  publicApi,
 } from '@uniex/api-client';

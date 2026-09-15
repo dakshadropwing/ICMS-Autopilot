@@ -37,7 +37,7 @@ from app.models import (  # noqa: F401
     Tenant, TenantDomain, TenantBranding, Plan, TenantSubscription,
     TenantFeature, PlatformFeature, GlobalIntegration, TenantIntegrationOverride,
     GlobalMasterData, AuditLog, Role, Permission, SupportConversation, SupportMessage,
-    TenantProvisioningEvent,
+    TenantProvisioningEvent, TenantUsage,
 )
 
 _log_format = "%(asctime)s  %(levelname)-8s  %(name)s  %(message)s"

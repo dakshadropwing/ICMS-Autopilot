@@ -115,10 +115,12 @@ class TenantUpdate(BaseModel):
     is_active: Optional[bool] = None
     subscription_ends_at: Optional[datetime] = None
     grace_period_days: Optional[int] = None
+    webhook_url: Optional[str] = None
 
 
 class TenantStatusUpdate(BaseModel):
     status: Literal["active", "trial", "suspended", "cancelled", "expired"]
+    reason: Optional[str] = None
 
 
 class TenantOut(TenantBase):
@@ -138,6 +140,7 @@ class TenantOut(TenantBase):
     shipments_count: int = 0
     customers_count: int = 0
     features: Optional[List[Dict[str, Any]]] = None
+    webhook_url: Optional[str] = None
 
     class Config:
         from_attributes = True

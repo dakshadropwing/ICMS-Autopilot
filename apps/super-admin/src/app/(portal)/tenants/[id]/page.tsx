@@ -11,13 +11,13 @@ import {
   Save, Trash2, Plus, ChevronRight,
   User, X, Loader2,
 } from 'lucide-react';
-import { superadminApi, TenantInfo, PlatformAuditLog, TenantUserOut, SaaSPlan, TenantIntegrationOverride } from '@/lib/api';
+import { superadminApi, usageApi, publicApi, TenantInfo, PlatformAuditLog, TenantUserOut, SaaSPlan, TenantIntegrationOverride } from '@/lib/api';
 import { ConfirmModal, ErrorState, EmptyState, SkeletonTable } from '@/components/ui';
 import { isValidEmail, isValidPhone, isValidDomain, isValidHexColor, isValidUrl } from '@/lib/validation';
 
-type Tab = 'overview' | 'subscription' | 'branding' | 'domains' | 'features' | 'users' | 'integrations' | 'activity';
+type Tab = 'overview' | 'subscription' | 'branding' | 'domains' | 'features' | 'users' | 'integrations' | 'webhooks' | 'usage' | 'activity';
 
-const VALID_TABS: Tab[] = ['overview', 'subscription', 'branding', 'domains', 'features', 'users', 'integrations', 'activity'];
+const VALID_TABS: Tab[] = ['overview', 'subscription', 'branding', 'domains', 'features', 'users', 'integrations', 'webhooks', 'usage', 'activity'];
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -27,6 +27,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'features', label: 'Features' },
   { id: 'users', label: 'Users' },
   { id: 'integrations', label: 'Integrations' },
+  { id: 'webhooks', label: 'Webhooks' },
+  { id: 'usage', label: 'Usage' },
   { id: 'activity', label: 'Activity' },
 ];
 
@@ -487,13 +489,16 @@ function BrandingTab({ tenantId }: { tenantId: number }) {
 
 // ── Domains Tab ───────────────────────────────────────────────────────────────
 function DomainsTab({ tenantId }: { tenantId: number }) {
-  const [domains, setDomains] = useState<{ id: number; domain: string; verification_status: string; is_primary: boolean }[]>([]);
+  const [domains, setDomains] = useState<{ id: number; domain: string; is_verified: boolean; ssl_status: string; is_primary: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [newDomain, setNewDomain] = useState('');
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<{ id: number; domain: string } | null>(null);
   const [domainError, setDomainError] = useState('');
+  const [dnsChallenge, setDnsChallenge] = useState<{ domain: string; record_name: string; record_value: string; instructions: string } | null>(null);
+  const [verifying, setVerifying] = useState<string | null>(null);
+  const [verifyResult, setVerifyResult] = useState<{ domain: string; verified: boolean; message: string } | null>(null);
 
   const HOSTNAME_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 
@@ -529,8 +534,25 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
     } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Failed to remove domain'); }
   };
 
-  const statusCls = (s: string) =>
-    s === 'verified' ? 'badge badge-success' : s === 'pending' ? 'badge badge-warning' : 'badge badge-error';
+  const handleGetDnsToken = async (domain: string) => {
+    try {
+      const data = await publicApi.getDomainVerificationToken(tenantId, domain);
+      setDnsChallenge(data);
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Failed to get DNS token'); }
+  };
+
+  const handleVerify = async (domain: string) => {
+    setVerifying(domain); setVerifyResult(null);
+    try {
+      const data = await publicApi.verifyDomain(tenantId, domain);
+      setVerifyResult({ domain, ...data });
+      if (data.verified) load();
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Verification failed'); }
+    finally { setVerifying(null); }
+  };
+
+  const statusCls = (isVerified: boolean, sslStatus: string) =>
+    isVerified ? 'badge badge-success' : sslStatus === 'provisioning' ? 'badge badge-info' : 'badge badge-warning';
 
   return (
     <div className="space-y-4">
@@ -564,16 +586,48 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
           {domains.length === 0 ? (
             <EmptyState icon={Globe} title="No custom domains configured" />
           ) : (
+            <div>
+            {dnsChallenge && (
+              <div className="alert" style={{ margin: '0 0 12px', background: 'var(--surface-subtle)', border: '1px solid var(--border)' }}>
+                <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 12 }}>DNS TXT record to add for {dnsChallenge.domain}</div>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, marginBottom: 4 }}>
+                  <strong>Name:</strong> {dnsChallenge.record_name}
+                </div>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, marginBottom: 8, wordBreak: 'break-all' }}>
+                  <strong>Value:</strong> {dnsChallenge.record_value}
+                </div>
+                <button className="btn btn-secondary btn-sm" onClick={() => setDnsChallenge(null)}>
+                  <X size={12} /> Dismiss
+                </button>
+              </div>
+            )}
+            {verifyResult && (
+              <div className={`alert ${verifyResult.verified ? 'alert-success' : 'alert-error'}`} style={{ marginBottom: 12 }}>
+                {verifyResult.message}
+              </div>
+            )}
             <div style={{ overflowX: 'auto' }}>
               <table className="data-table">
-                <thead><tr><th>Domain</th><th>Status</th><th>Primary</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+                <thead><tr><th>Domain</th><th>Verified</th><th>SSL</th><th>Primary</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
                 <tbody>
                   {domains.map(d => (
                     <tr key={d.id}>
                       <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{d.domain}</td>
-                      <td><span className={statusCls(d.verification_status || 'pending')}>{d.verification_status || 'Pending'}</span></td>
+                      <td><span className={statusCls(d.is_verified, d.ssl_status)}>{d.is_verified ? 'Verified' : 'Pending'}</span></td>
+                      <td style={{ fontSize: 11, color: 'var(--text-3)', textTransform: 'capitalize' }}>{d.ssl_status}</td>
                       <td>{d.is_primary ? <span className="badge badge-info">Primary</span> : <span style={{ color: 'var(--text-4)' }}>—</span>}</td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td style={{ textAlign: 'right', display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                        {!d.is_verified && (
+                          <>
+                            <button onClick={() => handleGetDnsToken(d.domain)} className="btn btn-secondary btn-sm" title="Get DNS challenge">
+                              DNS Token
+                            </button>
+                            <button onClick={() => handleVerify(d.domain)} className="btn btn-secondary btn-sm" disabled={verifying === d.domain}>
+                              {verifying === d.domain ? <Loader2 size={11} className="animate-spin" /> : <CheckCircle2 size={11} />}
+                              Verify
+                            </button>
+                          </>
+                        )}
                         <button onClick={() => setConfirm({ id: d.id, domain: d.domain })} className="btn btn-ghost btn-sm p-1.5" style={{ color: 'var(--error-text)' }}>
                           <Trash2 size={13} />
                         </button>
@@ -582,6 +636,7 @@ function DomainsTab({ tenantId }: { tenantId: number }) {
                   ))}
                 </tbody>
               </table>
+            </div>
             </div>
           )}
         </div>
@@ -1079,6 +1134,132 @@ function IntegrationsTab({ tenantId }: { tenantId: number }) {
   );
 }
 
+// ── Webhooks Tab ──────────────────────────────────────────────────────────────
+function WebhooksTab({ tenant, onRefresh }: { tenant: TenantInfo; onRefresh: () => void }) {
+  const [url, setUrl] = useState(tenant.webhook_url || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const handleSave = async () => {
+    setError(''); setSuccess('');
+    if (url && !isValidUrl(url)) { setError('Please enter a valid HTTPS URL'); return; }
+    setSaving(true);
+    try {
+      await superadminApi.updateTenant(tenant.id, { webhook_url: url || null } as any);
+      setSuccess('Webhook URL saved.');
+      onRefresh();
+    } catch (e: any) { setError(e.message || 'Save failed'); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="panel" style={{ maxWidth: 600 }}>
+      <h3 style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Outbound Lifecycle Webhook</h3>
+      <p style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 16 }}>
+        UniEx will POST signed JSON payloads to this URL on tenant lifecycle events
+        (activated, suspended, plan changed, payment captured, etc.). Each request
+        includes an <code>X-Uniex-Signature: sha256=&lt;hmac&gt;</code> header.
+      </p>
+      {error && <div className="alert alert-error" style={{ marginBottom: 12 }}>{error}</div>}
+      {success && <div className="alert alert-success" style={{ marginBottom: 12 }}>{success}</div>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input
+          className="input"
+          style={{ flex: 1 }}
+          placeholder="https://your-server.com/uniex-webhook"
+          value={url}
+          onChange={e => setUrl(e.target.value)}
+        />
+        <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+          {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+          Save
+        </button>
+        {url && (
+          <button className="btn btn-secondary" onClick={() => { setUrl(''); }} title="Clear webhook URL">
+            <X size={13} />
+          </button>
+        )}
+      </div>
+      <div style={{ marginTop: 20 }}>
+        <h4 style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Events delivered</h4>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {['tenant.activated', 'tenant.suspended', 'tenant.cancelled', 'tenant.plan_changed',
+            'subscription.extended', 'subscription.expired', 'payment.captured',
+            'domain.verified', 'kyc.approved', 'kyc.rejected'].map(e => (
+            <span key={e} style={{ fontSize: 11, fontFamily: 'monospace', background: 'var(--surface-subtle)',
+              padding: '2px 8px', borderRadius: 4, color: 'var(--text-2)' }}>{e}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Usage Tab ─────────────────────────────────────────────────────────────────
+function UsageTab({ tenant }: { tenant: TenantInfo }) {
+  const [usage, setUsage] = useState<{ metric: string; used: number; limit: number }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setLoading(true); setError('');
+    const month = new Date().toISOString().slice(0, 7);
+    usageApi.listAll(month)
+      .then((rows) => {
+        const row = rows?.find((r) => r.tenant_id === tenant.id);
+        if (row) {
+          setUsage([
+            { metric: 'Shipments', used: row.shipments_used, limit: row.shipments_limit },
+            { metric: 'Customers', used: row.customers_used, limit: row.customers_limit },
+            { metric: 'Users', used: row.users_used, limit: row.users_limit },
+          ]);
+        }
+      })
+      .catch((e: any) => setError(e.message || 'Failed to load usage'))
+      .finally(() => setLoading(false));
+  }, [tenant.id]);
+
+  if (loading) return <div style={{ padding: '40px 0', textAlign: 'center' }}><Loader2 size={18} className="animate-spin" style={{ color: 'var(--text-4)' }} /></div>;
+  if (error) return <ErrorState compact message={error} />;
+
+  const month = new Date().toLocaleString('en', { month: 'long', year: 'numeric' });
+  return (
+    <div className="panel" style={{ maxWidth: 500 }}>
+      <h3 style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Plan Quota Usage — {month}</h3>
+      <p style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 16 }}>
+        Usage counters are updated by the monolith in real time via the internal metering API.
+      </p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {usage.map(({ metric, used, limit }) => {
+          const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+          const over = limit > 0 && used > limit;
+          return (
+            <div key={metric}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>{metric}</span>
+                <span style={{ fontSize: 12, color: over ? 'var(--error-text)' : 'var(--text-3)' }}>
+                  {used.toLocaleString()} / {limit > 0 ? limit.toLocaleString() : '∞'}
+                  {over && ' ⚠ Over limit'}
+                </span>
+              </div>
+              {limit > 0 && (
+                <div style={{ height: 6, background: 'var(--surface-subtle)', borderRadius: 3, overflow: 'hidden' }}>
+                  <div style={{
+                    height: '100%', width: `${pct}%`,
+                    background: over ? 'var(--error-border)' : pct > 80 ? '#f59e0b' : 'var(--brand-primary, #1a56db)',
+                    borderRadius: 3, transition: 'width 0.3s',
+                  }} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── Activity Tab ──────────────────────────────────────────────────────────────
 function ActivityTab({ tenantId }: { tenantId: number }) {
   const [logs, setLogs] = useState<PlatformAuditLog[]>([]);
@@ -1398,6 +1579,8 @@ export default function TenantControlCenterPage() {
         {tab === 'features' && <FeaturesTab tenantId={tenantId} />}
         {tab === 'users' && <UsersTab tenantId={tenantId} tenant={tenant} />}
         {tab === 'integrations' && <IntegrationsTab tenantId={tenantId} />}
+        {tab === 'webhooks' && <WebhooksTab tenant={tenant} onRefresh={loadTenant} />}
+        {tab === 'usage' && <UsageTab tenant={tenant} />}
         {tab === 'activity' && <ActivityTab tenantId={tenantId} />}
       </div>
     </div>

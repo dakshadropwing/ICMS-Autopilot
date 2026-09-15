@@ -246,6 +246,23 @@ export function supportWsUrl(conversationId) {
 export const logsApi = {
     listContainers: () => request('/api/superadmin/logs/containers'),
 };
+export const usageApi = {
+    listAll: (month_key) => request(`/api/superadmin/usage${month_key ? `?month_key=${month_key}` : ''}`),
+};
+async function publicRequest(path) {
+    const base = getSuperadminApiBaseUrl();
+    const res = await fetch(`${base}${path}`, { method: 'GET' });
+    if (!res.ok)
+        throw new Error(await res.text());
+    return res.json();
+}
+export const publicApi = {
+    getBranding: (slug) => publicRequest(`/api/public/branding/${slug}`),
+    getDomainVerificationToken: (tenantId, domain) => publicRequest(`/api/public/domain-verification-token?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`),
+    verifyDomain: (tenantId, domain) => fetch(`${getSuperadminApiBaseUrl()}/api/public/domain-verification?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`, { method: 'POST' })
+        .then(r => r.json()),
+    getQuota: (slug) => publicRequest(`/api/public/quota/${slug}`),
+};
 /** Same query-param-token pattern as supportWsUrl -- see above. */
 export function logStreamWsUrl(containerName, tail = 200) {
     const httpBase = getSuperadminApiBaseUrl();

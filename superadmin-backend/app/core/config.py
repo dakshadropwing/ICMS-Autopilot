@@ -118,6 +118,36 @@ class Settings(BaseSettings):
 
         return cleaned
 
+    # --- Credential encryption ---
+    # 32+ char random string used to derive the Fernet key for carrier/payment
+    # API keys stored in credentials_json columns.  Empty string disables
+    # encryption (plaintext JSON fallback — only acceptable for local dev).
+    ENCRYPTION_KEY: str = ""
+
+    # --- Email (MSG91 or SMTP fallback) ---
+    MSG91_AUTH_KEY: str = ""
+    MSG91_TEMPLATE_ID_INVITE: str = ""
+    MSG91_TEMPLATE_ID_REMINDER: str = ""
+    MSG91_TEMPLATE_ID_KYC: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "noreply@uniex.in"
+
+    # --- Self-service signup ---
+    TRIAL_PLAN_CODE: str = "starter"
+    TRIAL_DURATION_MONTHS: int = 1
+    PUBLIC_SIGNUP_ENABLED: bool = True
+
+    # --- Razorpay ---
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+
+    # --- Outbound webhooks (tenant lifecycle events) ---
+    WEBHOOK_SIGNING_SECRET: str = ""
+
     # --- Rate limiting ---
     API_RATE_LIMIT: str = "120/minute"
     MUTATION_RATE_LIMIT: str = "30/minute"

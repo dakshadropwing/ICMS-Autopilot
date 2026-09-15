@@ -23,6 +23,7 @@ from app.models.audit_log import AuditLog
 from app.models.rbac import Role, Permission
 from app.models.live_support import SupportConversation, SupportMessage
 from app.models.provisioning import TenantProvisioningEvent
+from app.models.usage import TenantUsage
 
 __all__ = [
     "TenantProvisioningEvent",
@@ -41,4 +42,5 @@ __all__ = [
     "TenantIntegrationOverride",
     "GlobalMasterData",
     "AuditLog",
+    "TenantUsage",
 ]

@@ -598,6 +598,57 @@ export const logsApi = {
   listContainers: () => request<LoggableContainer[]>('/api/superadmin/logs/containers'),
 };
 
+// ── Usage metering ────────────────────────────────────────────────────────────
+
+export interface TenantUsageRow {
+  tenant_id: number;
+  company_name: string;
+  plan_name: string;
+  month_key: string;
+  shipments_used: number;
+  shipments_limit: number;
+  customers_used: number;
+  customers_limit: number;
+  users_used: number;
+  users_limit: number;
+}
+
+export const usageApi = {
+  listAll: (month_key?: string) =>
+    request<TenantUsageRow[]>(`/api/superadmin/usage${month_key ? `?month_key=${month_key}` : ''}`),
+};
+
+// ── Public branding (no auth) ─────────────────────────────────────────────────
+
+export interface PublicBranding {
+  slug: string;
+  portal_name: string;
+  logo_url: string | null;
+  favicon_url: string | null;
+  primary_color: string;
+  secondary_color: string;
+  theme_css: string | null;
+}
+
+async function publicRequest<T>(path: string): Promise<T> {
+  const base = getSuperadminApiBaseUrl();
+  const res = await fetch(`${base}${path}`, { method: 'GET' });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export const publicApi = {
+  getBranding: (slug: string) => publicRequest<PublicBranding>(`/api/public/branding/${slug}`),
+  getDomainVerificationToken: (tenantId: number, domain: string) =>
+    publicRequest<{ domain: string; record_type: string; record_name: string; record_value: string; instructions: string }>(
+      `/api/public/domain-verification-token?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`
+    ),
+  verifyDomain: (tenantId: number, domain: string) =>
+    fetch(`${getSuperadminApiBaseUrl()}/api/public/domain-verification?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`, { method: 'POST' })
+      .then(r => r.json()),
+  getQuota: (slug: string) => publicRequest<any>(`/api/public/quota/${slug}`),
+};
+
 /** Same query-param-token pattern as supportWsUrl -- see above. */
 export function logStreamWsUrl(containerName: string, tail: number = 200): string {
   const httpBase = getSuperadminApiBaseUrl();

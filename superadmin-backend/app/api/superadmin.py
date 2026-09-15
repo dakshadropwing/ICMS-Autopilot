@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_superadmin_claims
+from app.core.rbac import require_permission
 from app.middleware import limiter
 from app.core.security import decode_access_token
 from app.schemas.superadmin import (
@@ -38,7 +39,7 @@ router = APIRouter(prefix="/superadmin", tags=["Super Admin Platform"])
 # --- Dashboard ---
 @router.get("/dashboard", response_model=SuperAdminDashboardStats)
 def get_dashboard(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.get_superadmin_dashboard(db=db)
@@ -48,7 +49,7 @@ def get_dashboard(
 @router.get("/tenants", response_model=List[TenantOut])
 def list_tenants(
     status: Optional[str] = Query(None),
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_tenants(db=db, status_filter=status)
@@ -59,7 +60,7 @@ def list_tenants(
 def create_tenant(
     request: Request,
     tenant_in: TenantCreate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.create")),
     db: Session = Depends(get_db),
 ):
     t = superadmin_service.create_tenant(tenant_in=tenant_in, admin_claims=claims, db=db)
@@ -76,7 +77,7 @@ def create_tenant(
 @router.get("/tenants/{tenant_id}/provisioning", response_model=schemas.TenantProvisioningOut)
 def get_tenant_provisioning(
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.get_tenant_provisioning(tenant_id=tenant_id, db=db)
@@ -87,7 +88,7 @@ def get_tenant_provisioning(
 def retry_tenant_provisioning(
     request: Request,
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.create")),
     db: Session = Depends(get_db),
 ):
     t = superadmin_service.retry_tenant_provisioning(tenant_id=tenant_id, admin_claims=claims, db=db)
@@ -98,7 +99,7 @@ def retry_tenant_provisioning(
 @router.get("/tenants/{tenant_id}", response_model=TenantOut)
 def get_tenant(
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.view")),
     db: Session = Depends(get_db),
 ):
     t = superadmin_service.get_tenant(tenant_id=tenant_id, db=db)
@@ -112,7 +113,7 @@ def get_tenant(
 def update_tenant(
     tenant_id: int,
     tenant_in: TenantUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.update")),
     db: Session = Depends(get_db),
 ):
     t = superadmin_service.update_tenant(tenant_id=tenant_id, tenant_in=tenant_in, admin_claims=claims, db=db)
@@ -123,7 +124,7 @@ def update_tenant(
 def update_tenant_status(
     tenant_id: int,
     status_in: TenantStatusUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.suspend")),
     db: Session = Depends(get_db),
 ):
     t = superadmin_service.update_tenant_status(tenant_id=tenant_id, status_in=status_in, admin_claims=claims, db=db)
@@ -135,7 +136,7 @@ def update_tenant_status(
 def delete_tenant(
     request: Request,
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.suspend")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.delete_tenant(tenant_id=tenant_id, superadmin_claims=claims, db=db)
@@ -146,7 +147,7 @@ def delete_tenant(
 @router.get("/tenants/{tenant_id}/features")
 def list_features(
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("features.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_tenant_features(tenant_id=tenant_id, db=db)
@@ -156,7 +157,7 @@ def list_features(
 def update_feature(
     tenant_id: int,
     feat_in: FeatureFlagUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("features.manage")),
     db: Session = Depends(get_db),
 ):
     f = superadmin_service.update_tenant_feature(tenant_id=tenant_id, feat_in=feat_in, admin_claims=claims, db=db)
@@ -167,7 +168,7 @@ def update_feature(
 def batch_update_features(
     tenant_id: int,
     flags: List[FeatureFlagUpdate],
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("features.manage")),
     db: Session = Depends(get_db),
 ):
     feats = superadmin_service.batch_update_tenant_features(tenant_id=tenant_id, flags=flags, admin_claims=claims, db=db)
@@ -180,7 +181,7 @@ def batch_update_features(
 # --- Plans (Fully Customizable) ---
 @router.get("/plans", response_model=List[PlanOut])
 def list_plans(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("plans.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_plans(db=db)
@@ -189,7 +190,7 @@ def list_plans(
 @router.post("/plans", response_model=PlanOut, status_code=status.HTTP_201_CREATED)
 def create_plan(
     plan_in: PlanCreate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("plans.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.create_plan(plan_in=plan_in, admin_claims=claims, db=db)
@@ -199,7 +200,7 @@ def create_plan(
 def update_plan(
     plan_id: int,
     plan_in: PlanUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("plans.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.update_plan(plan_id=plan_id, plan_in=plan_in, admin_claims=claims, db=db)
@@ -208,7 +209,7 @@ def update_plan(
 @router.delete("/plans/{plan_id}")
 def delete_plan(
     plan_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("plans.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.delete_plan(plan_id=plan_id, admin_claims=claims, db=db)
@@ -219,7 +220,7 @@ def delete_plan(
 # a specific tenant's flags against this catalog) ---
 @router.get("/platform-features", response_model=List[PlatformFeatureOut])
 def list_platform_features(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("features.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_platform_features(db=db)
@@ -230,7 +231,7 @@ def list_platform_features(
 def create_platform_feature(
     request: Request,
     feat_in: PlatformFeatureCreate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("features.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.create_platform_feature(feat_in=feat_in, admin_claims=claims, db=db)
@@ -240,7 +241,7 @@ def create_platform_feature(
 def update_platform_feature(
     feature_id: int,
     feat_in: PlatformFeatureUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("features.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.update_platform_feature(feature_id=feature_id, feat_in=feat_in, admin_claims=claims, db=db)
@@ -249,7 +250,7 @@ def update_platform_feature(
 @router.delete("/platform-features/{feature_id}")
 def delete_platform_feature(
     feature_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("features.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.delete_platform_feature(feature_id=feature_id, admin_claims=claims, db=db)
@@ -258,7 +259,7 @@ def delete_platform_feature(
 # --- Integrations (Dynamic Credentials & Tester) ---
 @router.get("/integrations", response_model=List[GlobalIntegrationOut])
 def list_integrations(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("integrations.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_global_integrations(db=db)
@@ -268,7 +269,7 @@ def list_integrations(
 def update_integration(
     provider_code: str,
     gi_in: GlobalIntegrationUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("integrations.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.update_global_integration(provider_code=provider_code, gi_in=gi_in, admin_claims=claims, db=db)
@@ -278,7 +279,7 @@ def update_integration(
 def test_integration(
     provider_code: str,
     test_req: IntegrationTestRequest,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("integrations.manage")),
     db: Session = Depends(get_db),
 ):
     test_req.provider_code = provider_code
@@ -288,7 +289,7 @@ def test_integration(
 # --- Subscription Expiration & AI Reminders ---
 @router.get("/expiring-tenants", response_model=List[ExpiringTenantOut])
 def get_expiring_tenants(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.view")),
     db: Session = Depends(get_db),
 ):
     dash = superadmin_service.get_superadmin_dashboard(db=db)
@@ -297,7 +298,7 @@ def get_expiring_tenants(
 
 @router.post("/maintenance/check-expirations")
 def trigger_expiration_scan(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("maintenance.run")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.check_and_lock_expired_tenants(db=db)
@@ -306,7 +307,7 @@ def trigger_expiration_scan(
 @router.post("/reminders/send", response_model=AIReminderResponse)
 def send_reminder(
     req: AIReminderRequest,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("maintenance.run")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.send_ai_tenant_reminder(req=req, admin_claims=claims, db=db)
@@ -316,7 +317,7 @@ def send_reminder(
 @router.get("/master-data", response_model=List[GlobalMasterDataOut])
 def list_master_data(
     category: Optional[str] = Query(None),
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("masterdata.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_global_master_data(db=db, category=category)
@@ -325,7 +326,7 @@ def list_master_data(
 @router.post("/master-data", response_model=GlobalMasterDataOut, status_code=status.HTTP_201_CREATED)
 def create_master_data(
     m_in: GlobalMasterDataCreate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("masterdata.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.create_global_master_data(m_in=m_in, admin_claims=claims, db=db)
@@ -335,7 +336,7 @@ def create_master_data(
 @router.get("/audit-logs")
 def list_audit_logs(
     tenant_id: Optional[int] = Query(None),
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("audit.view")),
     db: Session = Depends(get_db),
 ):
     logs = superadmin_service.list_platform_audit_logs(db=db, tenant_id=tenant_id)
@@ -386,7 +387,7 @@ def get_system_health(
 # --- Operational Maintenance Mode ---
 @router.get("/maintenance")
 def get_maintenance_mode(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("maintenance.run")),
 ):
     return monolith_client.get_maintenance_mode()
 
@@ -394,7 +395,7 @@ def get_maintenance_mode(
 @router.post("/maintenance/toggle")
 def toggle_maintenance_mode(
     payload: Dict[str, Any],
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("maintenance.run")),
     db: Session = Depends(get_db),
 ):
     enabled = payload.get("enabled", False)
@@ -431,7 +432,7 @@ def toggle_maintenance_mode(
 def impersonate_tenant(
     request: Request,
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("tenants.impersonate")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.impersonate_tenant_admin(
@@ -446,7 +447,7 @@ def impersonate_tenant(
 @router.get("/tenants/{tenant_id}/users", response_model=List[schemas.TenantUserOut])
 def list_tenant_users(
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("users.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_tenant_users(tenant_id=tenant_id, db=db)
@@ -456,7 +457,7 @@ def list_tenant_users(
 def invite_tenant_user(
     tenant_id: int,
     user_in: schemas.TenantUserInvite,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("users.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.invite_tenant_user(
@@ -469,7 +470,7 @@ def update_tenant_user(
     tenant_id: int,
     user_id: int,
     user_in: schemas.TenantUserUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("users.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.update_tenant_user(
@@ -481,7 +482,7 @@ def update_tenant_user(
 def deactivate_tenant_user(
     tenant_id: int,
     user_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("users.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.deactivate_tenant_user(
@@ -495,7 +496,7 @@ def deactivate_tenant_user(
 def extend_subscription(
     tenant_id: int,
     extend_in: schemas.SubscriptionExtend,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("subscriptions.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.extend_subscription(
@@ -507,7 +508,7 @@ def extend_subscription(
 def change_subscription_plan(
     tenant_id: int,
     change_in: schemas.SubscriptionChangePlan,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("subscriptions.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.change_subscription_plan(
@@ -519,7 +520,7 @@ def change_subscription_plan(
 def cancel_subscription(
     tenant_id: int,
     cancel_in: schemas.SubscriptionCancel,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("subscriptions.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.cancel_subscription(
@@ -530,7 +531,7 @@ def cancel_subscription(
 @router.get("/tenants/{tenant_id}/subscription", response_model=schemas.SubscriptionOut)
 def get_tenant_subscription(
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("billing.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.get_tenant_subscription(tenant_id=tenant_id, db=db)
@@ -548,7 +549,7 @@ def list_audit_logs_paginated(
     date_to: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("audit.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_audit_logs_paginated(
@@ -563,7 +564,7 @@ def list_audit_logs_paginated(
 @router.get("/tenants/{tenant_id}/kyc", response_model=List[schemas.KYCDocOut])
 def list_tenant_kyc(
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("kyc.review")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_tenant_kyc(tenant_id=tenant_id, db=db)
@@ -573,7 +574,7 @@ def list_tenant_kyc(
 def review_kyc_document(
     doc_id: int,
     review_in: schemas.KYCReviewIn,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("kyc.review")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.review_kyc_document(
@@ -585,7 +586,7 @@ def review_kyc_document(
 
 @router.get("/operators", response_model=List[schemas.OperatorOut])
 def list_operators(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("operators.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_operators(db=db)
@@ -594,7 +595,7 @@ def list_operators(
 @router.post("/operators/invite", status_code=status.HTTP_201_CREATED)
 def invite_operator(
     op_in: schemas.OperatorInvite,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("operators.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.invite_operator(op_in=op_in, admin_claims=claims, db=db)
@@ -604,7 +605,7 @@ def invite_operator(
 def update_operator(
     operator_id: int,
     op_in: schemas.OperatorRoleUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("operators.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.update_operator(
@@ -615,7 +616,7 @@ def update_operator(
 @router.delete("/operators/{operator_id}")
 def delete_operator(
     operator_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("operators.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.delete_operator(
@@ -627,7 +628,7 @@ def delete_operator(
 
 @router.get("/sessions")
 def list_sessions(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("sessions.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_superadmin_sessions(db=db)
@@ -636,7 +637,7 @@ def list_sessions(
 @router.delete("/sessions/{session_id}")
 def revoke_session(
     session_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("sessions.manage")),
     db: Session = Depends(get_db),
 ):
     actor_id = claims.get("sub")
@@ -653,7 +654,7 @@ def revoke_session(
 
 @router.get("/billing/summary", response_model=schemas.BillingSummaryOut)
 def get_billing_summary(
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("billing.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.get_billing_summary(db=db)
@@ -665,7 +666,7 @@ def get_billing_summary(
 def update_master_data(
     item_id: int,
     m_in: schemas.GlobalMasterDataUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("masterdata.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.update_global_master_data(item_id=item_id, m_in=m_in, admin_claims=claims, db=db)
@@ -674,7 +675,7 @@ def update_master_data(
 @router.delete("/master-data/{item_id}")
 def deactivate_master_data(
     item_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("masterdata.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.deactivate_global_master_data(item_id=item_id, admin_claims=claims, db=db)
@@ -685,7 +686,7 @@ def deactivate_master_data(
 @router.get("/tenants/{tenant_id}/integrations")
 def list_tenant_integrations(
     tenant_id: int,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("integrations.view")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.list_tenant_integration_overrides(tenant_id=tenant_id, db=db)
@@ -696,7 +697,7 @@ def update_tenant_integration(
     tenant_id: int,
     provider_code: str,
     update_in: schemas.TenantIntegrationOverrideUpdate,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("integrations.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.upsert_tenant_integration_override(
@@ -709,7 +710,7 @@ def update_tenant_integration(
 def test_tenant_integration(
     tenant_id: int,
     provider_code: str,
-    claims: dict = Depends(get_current_superadmin_claims),
+    claims: dict = Depends(require_permission("integrations.manage")),
     db: Session = Depends(get_db),
 ):
     return superadmin_service.test_tenant_integration(

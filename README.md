@@ -1,8 +1,10 @@
 # UniEx ICMS — International Courier Management System
 
-> **Enterprise-grade, Multi-Tenant Logistics & International Courier Management Platform**  
+> **Enterprise-grade, White-Label SaaS Logistics Platform**  
 > Built for **UniEx International Courier & Freight Services Pvt Ltd, Chennai**.  
 > End-to-end automation covering dynamic protected rate quoting, 4-step online booking, customer digital wallet checkout, mobile SMS OTP authentication, Razorpay gateway, automated AWB & customs commercial invoice generation, 12-stage carrier pipeline, 6-point compliance release gates, mobile-first field executive run sheets, Universal Carrier linehaul integration (DHL, FedEx, UPS, Aramex, DPD, Atlantic), automated background tracking poller, staff incentive commissions, customer KYC compliance, multi-tenant CRM, and automated Day-End P&L margin reconciliation.
+>
+> Now a **full white-label SaaS product**: resellers can onboard independently, apply their own branding (logo, colours, portal name, custom domain), and receive signed lifecycle webhooks — all managed from the Super Admin Control Tower.
 
 ---
 
@@ -121,6 +123,15 @@ flowchart TD
 - **Tenant Impersonation**: One-click temporary scoped authentication for debugging and operator support.
 - **Carrier Health Telemetry**: Live ping and latency monitors for all carrier endpoints and SMS/WhatsApp gateways.
 - **Global Surcharge Matrix**: Configure base rate cards, fuel surcharges, remote area pincode rules, and medicine/electronics tariffs.
+- **White-Label Branding**: Per-tenant logo, portal name, primary/secondary colours, and favicon. Public CSS-vars endpoint (`/api/public/branding/{slug}/css`) for link-based theme injection. Verified custom domains served via `/api/public/tenant-by-domain`.
+- **DNS Domain Verification**: HMAC-SHA256 TXT challenge issued, verified by live `dnspython` lookup, persisted on `TenantDomain.verified_at`.
+- **Self-Service Trial Signup**: Public unauthenticated `POST /api/public/signup/trial` creates a tenant in `trial` status on the starter plan. Controlled via `PUBLIC_SIGNUP_ENABLED` env flag.
+- **Razorpay Payment Webhooks**: HMAC-verified `POST /api/public/webhooks/razorpay`; extends subscription on `payment.captured`, suspends on `payment.failed`. Reads `notes.tenant_id`, `notes.plan_code`, `notes.duration_months`.
+- **Usage Metering & Quota Enforcement**: Monthly counters (shipments, customers, users) per tenant via `TenantUsage` model. Monolith calls `POST /internal/usage/increment` / `GET /internal/usage/check` over shared secret. Superadmin Usage dashboard at `/usage`.
+- **Credential Encryption at Rest**: All `credentials_json` columns (global integrations + tenant overrides) are Fernet-encrypted (AES-128-CBC) via `ENCRYPTION_KEY` env var. Secrets masked in all API responses.
+- **RBAC Enforcement**: Every one of the 55 superadmin routes uses `require_permission("<code>")` — no route is accessible with just a valid JWT unless the operator's role carries the corresponding permission code.
+- **Transactional Email**: MSG91 primary (welcome, renewal reminder, KYC status, suspension) with SMTP fallback.
+- **Outbound Lifecycle Webhooks**: HMAC-signed `POST` to `Tenant.webhook_url` on 11 event types (`tenant.created`, `tenant.activated`, `subscription.extended`, `domain.verified`, etc.) with 3-retry delivery.
 
 ---
 

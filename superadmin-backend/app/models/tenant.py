@@ -35,6 +35,9 @@ class Tenant(Base):
     reminder_sent_at = Column(DateTime, nullable=True)
     is_active = Column(Boolean, default=True)
 
+    # Outbound webhook for lifecycle events (tenant.created, suspended, etc.)
+    webhook_url = Column(String, nullable=True)
+
     # Provisioning state machine -- see create_tenant/retry_tenant_provisioning
     # in app/services/superadmin_service.py.
     # "created" -> "subscription_created" -> "features_configured" ->
@@ -70,6 +73,7 @@ class TenantDomain(Base):
     is_primary = Column(Boolean, default=False)
     is_verified = Column(Boolean, default=False)
     ssl_status = Column(String, default="pending")
+    verified_at = Column(DateTime, nullable=True)
 
     tenant = relationship("Tenant", back_populates="domains")
 

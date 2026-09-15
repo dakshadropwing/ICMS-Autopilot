@@ -61,6 +61,7 @@ from app.schemas.superadmin import (
 )
 from app.services import monolith_client
 from app.core.cache import dashboard_cache, billing_cache
+from app.core.security import encrypt_credentials, decrypt_credentials, mask_credentials
 
 logger = logging.getLogger("superadmin.service")
 
@@ -680,6 +681,32 @@ def update_tenant_status(tenant_id: int, status_in: TenantStatusUpdate, admin_cl
     db.commit()
 
     _notify_monolith_tenant_sync(tenant)
+
+    # Fire lifecycle webhook + email on suspension
+    if status_in.status == "suspended" and tenant.email:
+        try:
+            from app.services.email_service import send_tenant_suspended_email
+            send_tenant_suspended_email(
+                to_email=tenant.email,
+                to_name=tenant.pending_admin_name or tenant.company_name,
+                company_name=tenant.company_name,
+                reason=status_in.reason or "Administrative action",
+            )
+        except Exception:
+            pass
+    if tenant.webhook_url:
+        try:
+            from app.services.webhook_service import fire_tenant_event
+            fire_tenant_event(
+                event=f"tenant.{status_in.status}",
+                tenant_id=tenant.id,
+                data={"old_status": old_status, "new_status": status_in.status,
+                      "reason": getattr(status_in, "reason", None)},
+                webhook_url=tenant.webhook_url,
+            )
+        except Exception:
+            pass
+
     return tenant
 
 
@@ -915,12 +942,7 @@ def update_global_integration(provider_code: str, gi_in: GlobalIntegrationUpdate
 
     update_dict = gi_in.dict(exclude_unset=True)
 
-    creds = {}
-    try:
-        if gi.credentials_json:
-            creds = json.loads(gi.credentials_json)
-    except Exception:
-        creds = {}
+    creds = decrypt_credentials(gi.credentials_json) if gi.credentials_json else {}
 
     for key_field in ["api_key", "api_secret", "account_number", "meter_number", "webhook_secret"]:
         if key_field in update_dict and update_dict[key_field] is not None:
@@ -934,7 +956,7 @@ def update_global_integration(provider_code: str, gi_in: GlobalIntegrationUpdate
             pass
         update_dict.pop("credentials_json")
 
-    gi.credentials_json = json.dumps(creds)
+    gi.credentials_json = encrypt_credentials(creds)
 
     for k, v in update_dict.items():
         setattr(gi, k, v)
@@ -956,12 +978,7 @@ def test_integration_connection(test_req: IntegrationTestRequest, db: Session) -
     provider = test_req.provider_code.lower()
 
     gi = db.query(GlobalIntegration).filter(GlobalIntegration.provider_code == provider).first()
-    stored_creds = {}
-    if gi and gi.credentials_json:
-        try:
-            stored_creds = json.loads(gi.credentials_json)
-        except Exception:
-            pass
+    stored_creds = decrypt_credentials(gi.credentials_json) if (gi and gi.credentials_json) else {}
 
     api_key = test_req.api_key or stored_creds.get("api_key")
     api_secret = test_req.api_secret or stored_creds.get("api_secret")
@@ -1646,11 +1663,8 @@ def list_tenant_integration_overrides(tenant_id: int, db: Session) -> List[dict]
     result = []
     for code, gi in global_ints.items():
         override = overrides.get(code)
-        try:
-            creds = _json.loads(override.credentials_json) if override and override.credentials_json else {}
-        except Exception:
-            creds = {}
-        masked = {k: ("****" + str(v)[-4:] if v else "") for k, v in creds.items()}
+        creds = decrypt_credentials(override.credentials_json) if (override and override.credentials_json) else {}
+        masked = mask_credentials(creds)
         result.append({
             "id": override.id if override else None,
             "tenant_id": tenant_id,
@@ -1699,11 +1713,7 @@ def upsert_tenant_integration_override(
 
     update_dict = update_in.dict(exclude_unset=True)
 
-    creds = {}
-    try:
-        creds = _json.loads(override.credentials_json or "{}")
-    except Exception:
-        pass
+    creds = decrypt_credentials(override.credentials_json or "{}")
 
     for field in ["api_key", "api_secret", "account_number", "webhook_secret"]:
         if field in update_dict and update_dict[field] is not None:
@@ -1711,7 +1721,7 @@ def upsert_tenant_integration_override(
         elif field in update_dict:
             update_dict.pop(field)
 
-    override.credentials_json = _json.dumps(creds)
+    override.credentials_json = encrypt_credentials(creds)
 
     if "is_enabled" in update_dict:
         override.is_enabled = update_dict["is_enabled"]
@@ -1733,7 +1743,7 @@ def upsert_tenant_integration_override(
     )
     db.commit()
 
-    masked = {k: ("****" + str(v)[-4:] if v else "") for k, v in creds.items()}
+    masked = mask_credentials(creds)
     return {
         "success": True,
         "provider_code": provider_code,
@@ -1746,7 +1756,6 @@ def upsert_tenant_integration_override(
 
 def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> dict:
     import time as _time
-    import json as _json
     from app.models.tenant import TenantIntegrationOverride
 
     ensure_global_integrations_seeded(db)
@@ -1756,17 +1765,16 @@ def test_tenant_integration(tenant_id: int, provider_code: str, db: Session) -> 
     ).first()
     gi = db.query(GlobalIntegration).filter(GlobalIntegration.provider_code == provider_code).first()
 
-    creds = {}
+    # decrypt_credentials transparently handles both encrypted ciphertext and
+    # legacy plaintext JSON (see app/core/security.py) -- a raw json.loads
+    # here would silently report "no credentials" for any row written after
+    # ENCRYPTION_KEY was set.
     if override and override.credentials_json:
-        try:
-            creds = _json.loads(override.credentials_json)
-        except Exception:
-            pass
+        creds = decrypt_credentials(override.credentials_json)
     elif gi and gi.credentials_json:
-        try:
-            creds = _json.loads(gi.credentials_json)
-        except Exception:
-            pass
+        creds = decrypt_credentials(gi.credentials_json)
+    else:
+        creds = {}
 
     start = _time.time()
     has_key = bool(creds.get("api_key"))

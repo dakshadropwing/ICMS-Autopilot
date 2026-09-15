@@ -331,6 +331,42 @@ export interface LoggableContainer {
 export declare const logsApi: {
     listContainers: () => Promise<LoggableContainer[]>;
 };
+export interface TenantUsageRow {
+    tenant_id: number;
+    company_name: string;
+    plan_name: string;
+    month_key: string;
+    shipments_used: number;
+    shipments_limit: number;
+    customers_used: number;
+    customers_limit: number;
+    users_used: number;
+    users_limit: number;
+}
+export declare const usageApi: {
+    listAll: (month_key?: string) => Promise<TenantUsageRow[]>;
+};
+export interface PublicBranding {
+    slug: string;
+    portal_name: string;
+    logo_url: string | null;
+    favicon_url: string | null;
+    primary_color: string;
+    secondary_color: string;
+    theme_css: string | null;
+}
+export declare const publicApi: {
+    getBranding: (slug: string) => Promise<PublicBranding>;
+    getDomainVerificationToken: (tenantId: number, domain: string) => Promise<{
+        domain: string;
+        record_type: string;
+        record_name: string;
+        record_value: string;
+        instructions: string;
+    }>;
+    verifyDomain: (tenantId: number, domain: string) => Promise<any>;
+    getQuota: (slug: string) => Promise<any>;
+};
 /** Same query-param-token pattern as supportWsUrl -- see above. */
 export declare function logStreamWsUrl(containerName: string, tail?: number): string;
 //# sourceMappingURL=superadmin.d.ts.map
