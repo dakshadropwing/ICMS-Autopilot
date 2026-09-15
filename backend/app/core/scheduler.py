@@ -31,6 +31,30 @@ def _run_impersonation_purge():
         db.close()
 
 
+def _run_carrier_tracking_poll():
+    """Poll carrier APIs for active shipments and ingest new tracking events.
+
+    The engine itself (poll_active_shipments_batch) was already fully built —
+    it just wasn't wired to run on its own, so tracking updates only flowed
+    when an admin manually hit POST /carriers/tracking/poll-active. Each
+    CarrierShipment carries its own `next_sync_at` (15min on success, up to
+    240min exponential backoff on failure), so calling this every 15 minutes
+    matches the engine's own designed cadence — most ticks will find few or
+    no due candidates rather than re-polling everything.
+    """
+    from app.database import SessionLocal
+    from app.services.carrier_tracking_worker import poll_active_shipments_batch
+    db = SessionLocal()
+    try:
+        result = poll_active_shipments_batch(db, limit=100)
+        if result.get("total_polled", 0) > 0:
+            logger.info("Carrier tracking poll: %s", result)
+    except Exception as exc:
+        logger.error("Carrier tracking poll failed: %s", exc)
+    finally:
+        db.close()
+
+
 def start_scheduler():
     global _scheduler
     if _scheduler is not None:
@@ -43,9 +67,17 @@ def start_scheduler():
         id="impersonation_purge",
         replace_existing=True,
     )
+    # Poll carrier APIs for active shipment tracking updates every 15 minutes
+    _scheduler.add_job(
+        _run_carrier_tracking_poll,
+        IntervalTrigger(minutes=15),
+        id="carrier_tracking_poll",
+        replace_existing=True,
+    )
     _scheduler.start()
     logger.info(
-        "Background scheduler started (impersonation_purge every 30m)"
+        "Background scheduler started (impersonation_purge every 30m, "
+        "carrier_tracking_poll every 15m)"
     )
 
 

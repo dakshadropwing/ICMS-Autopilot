@@ -62,6 +62,7 @@ from app.schemas.superadmin import (
 from app.services import monolith_client
 from app.core.cache import dashboard_cache, billing_cache
 from app.core.security import encrypt_credentials, decrypt_credentials, mask_credentials
+from app.core.config import settings
 
 logger = logging.getLogger("superadmin.service")
 
@@ -1050,6 +1051,66 @@ def check_and_lock_expired_tenants(db: Session) -> Dict[str, Any]:
         "locked_count": locked_count,
         "message": f"Scan completed. Locked {locked_count} expired tenant(s)."
     }
+
+
+def send_scheduled_renewal_reminders(db: Session) -> Dict[str, Any]:
+    """Proactively email tenants at T-7 and T-1 days before subscription
+    expiry, instead of relying on an operator to remember to hit
+    POST /reminders/send manually.
+
+    Guards against duplicate sends on a daily-interval job (see
+    superadmin-backend/app/core/scheduler.py) by requiring the last reminder
+    to be >20h old — since T-7 and T-1 are 6 days apart, this single guard
+    is enough to let both stages fire independently without re-sending the
+    same stage on every tick.
+    """
+    now = datetime.datetime.utcnow()
+    candidates = db.query(Tenant).filter(
+        Tenant.subscription_ends_at != None,
+        Tenant.status.in_(["active", "trial"]),
+    ).all()
+
+    sent = []
+    for t in candidates:
+        days_left = (t.subscription_ends_at - now).days
+        if days_left not in (7, 1):
+            continue
+        if t.reminder_sent_at and (now - t.reminder_sent_at) < datetime.timedelta(hours=20):
+            continue
+
+        to_email = t.email or t.pending_admin_email
+        if not to_email:
+            continue
+
+        try:
+            from app.services.email_service import send_renewal_reminder
+            send_renewal_reminder(
+                to_email=to_email,
+                to_name=t.company_name,
+                company_name=t.company_name,
+                days_left=days_left,
+                renewal_url=f"{settings.FRONTEND_URL}/billing",
+            )
+        except Exception as exc:
+            logger.warning("Renewal reminder email failed for tenant %s: %s", t.id, exc)
+            continue
+
+        t.reminder_sent_at = now
+        db.add(AuditLog(
+            actor_email="system.renewal_reminder",
+            actor_role="system",
+            tenant_id=t.id,
+            action="SUBSCRIPTION_RENEWAL_REMINDER_SENT",
+            entity_type="tenant",
+            entity_id=str(t.id),
+            new_val=json.dumps({"channel": "email", "days_left": days_left, "automated": True}),
+        ))
+        sent.append({"tenant_id": t.id, "company_name": t.company_name, "days_left": days_left})
+
+    if sent:
+        db.commit()
+
+    return {"scanned_at": now.isoformat(), "sent_count": len(sent), "sent": sent}
 
 
 # --- AI Reminder Dispatch ---

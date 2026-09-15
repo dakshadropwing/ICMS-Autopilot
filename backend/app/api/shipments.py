@@ -23,6 +23,7 @@ from app.schemas.shipment import (
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
     create_shipment,
+    validate_customer_receiver_address,
     get_user_shipments,
     get_shipment_by_id,
     get_public_tracking,
@@ -110,6 +111,7 @@ def book_shipment(
     # booking that already exists. (Customs release itself is gated
     # separately by app/services/release_service.py, which checks
     # ShipmentDocument verification, not KYCDocument — unaffected by this.)
+    validate_customer_receiver_address(req)
     shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:

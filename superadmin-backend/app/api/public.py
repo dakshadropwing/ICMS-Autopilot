@@ -415,14 +415,21 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
     body_bytes = await request.body()
     signature = request.headers.get("x-razorpay-signature", "")
 
-    if settings.RAZORPAY_WEBHOOK_SECRET:
-        expected = hmac.new(
-            settings.RAZORPAY_WEBHOOK_SECRET.encode(),
-            body_bytes,
-            hashlib.sha256,
-        ).hexdigest()
-        if not hmac.compare_digest(expected, signature):
-            raise HTTPException(status_code=400, detail="Invalid Razorpay signature")
+    if not settings.RAZORPAY_WEBHOOK_SECRET:
+        # The production boot guard (_guard_production) refuses to start
+        # with Razorpay keys configured but no webhook secret. This is a
+        # second line of defense for non-production environments where that
+        # guard doesn't run — never silently accept an unverifiable webhook.
+        _log.error("Razorpay webhook received but RAZORPAY_WEBHOOK_SECRET is not configured — rejecting.")
+        raise HTTPException(status_code=503, detail="Webhook verification is not configured.")
+
+    expected = hmac.new(
+        settings.RAZORPAY_WEBHOOK_SECRET.encode(),
+        body_bytes,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(status_code=400, detail="Invalid Razorpay signature")
 
     try:
         payload = json.loads(body_bytes)
@@ -437,11 +444,45 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
         notes = entity.get("notes", {})
         tenant_id = notes.get("tenant_id")
         plan_code = notes.get("plan_code")
-        duration_months = int(notes.get("duration_months", 1))
+        razorpay_payment_id = entity.get("id")
 
-        if tenant_id:
+        if tenant_id and razorpay_payment_id:
+            # Replay protection: Razorpay retries webhooks on any non-2xx or
+            # timeout, and the same payment id must never be applied twice.
+            already_processed = (
+                db.query(AuditLog)
+                .filter(
+                    AuditLog.action == "payment_captured",
+                    AuditLog.new_value.like(f'%"razorpay_payment_id": "{razorpay_payment_id}"%'),
+                )
+                .first()
+            )
+            if already_processed:
+                _log.info("Razorpay payment %s already processed — skipping duplicate webhook.", razorpay_payment_id)
+                return {"success": True, "duplicate": True}
+
             tenant = db.query(Tenant).filter(Tenant.id == int(tenant_id)).first()
-            if tenant:
+            plan = db.query(Plan).filter(Plan.code == plan_code).first() if plan_code else None
+
+            if tenant and plan and plan.price_monthly and plan.price_monthly > 0:
+                # Authoritative: derive how many months were actually paid for
+                # from the real amount captured and the plan's real price.
+                # Never trust notes.duration_months — the payer controls it.
+                amount_paid = round(int(entity.get("amount") or 0) / 100.0, 2)
+                duration_months = int(amount_paid // plan.price_monthly)
+                duration_months = max(0, min(duration_months, 36))
+            else:
+                # No matching plan to validate against — this payment cannot
+                # be trusted to extend a subscription. Log and stop here
+                # rather than trusting client-supplied notes.
+                _log.warning(
+                    "Razorpay payment %s for tenant %s references unknown/missing plan_code=%r — "
+                    "not extending subscription.",
+                    razorpay_payment_id, tenant_id, plan_code,
+                )
+                duration_months = 0
+
+            if tenant and duration_months > 0:
                 now = datetime.datetime.utcnow()
                 new_end = (tenant.subscription_ends_at or now) + datetime.timedelta(
                     days=duration_months * 30
@@ -457,7 +498,7 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
                     action="payment_captured",
                     entity_type="tenant_subscription",
                     new_value=json.dumps({
-                        "razorpay_payment_id": entity.get("id"),
+                        "razorpay_payment_id": razorpay_payment_id,
                         "amount": entity.get("amount"),
                         "currency": entity.get("currency"),
                         "plan_code": plan_code,
@@ -468,6 +509,25 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
                 ))
                 db.commit()
                 _log.info("Subscription extended for tenant %s to %s", tenant_id, new_end)
+            elif tenant:
+                # Record the payment even when it doesn't extend anything, so
+                # the replay check above still recognizes this payment id.
+                db.add(AuditLog(
+                    tenant_id=tenant.id,
+                    actor_role="razorpay_webhook",
+                    action="payment_captured",
+                    entity_type="tenant_subscription",
+                    new_value=json.dumps({
+                        "razorpay_payment_id": razorpay_payment_id,
+                        "amount": entity.get("amount"),
+                        "currency": entity.get("currency"),
+                        "plan_code": plan_code,
+                        "duration_months": 0,
+                        "note": "amount did not cover any full month at the plan's price, or plan_code was invalid",
+                    }),
+                    created_at=datetime.datetime.utcnow(),
+                ))
+                db.commit()
 
     elif event in ("subscription.halted", "payment.failed"):
         entity = payload.get("payload", {}).get("payment", {}).get("entity", {})

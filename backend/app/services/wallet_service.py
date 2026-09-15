@@ -16,36 +16,29 @@ from app.models.user import User
 logger = logging.getLogger("icms.wallet")
 
 
-def get_or_create_wallet(db: Session, user_id: int, tenant_id: int) -> WalletAccount:
-    """Retrieve user's wallet account or initialize it with default balance. Tenant-isolated."""
-    wallet = (
+def get_or_create_wallet(db: Session, user_id: int, tenant_id: int, for_update: bool = False) -> WalletAccount:
+    """Retrieve user's wallet account or initialize it with default balance. Tenant-isolated.
+
+    `for_update` locks the wallet row (SELECT ... FOR UPDATE) so concurrent
+    credit/debit calls for the same wallet serialize instead of racing on a
+    stale in-memory balance.
+    """
+    query = (
         db.query(WalletAccount)
         .join(User)
         .filter(WalletAccount.user_id == user_id, User.tenant_id == tenant_id)
-        .first()
     )
+    if for_update:
+        query = query.with_for_update()
+    wallet = query.first()
     if not wallet:
         wallet = WalletAccount(
             user_id=user_id,
-            balance=1500.0,  # Default demo promotional welcome credit
+            balance=0.0,
             currency="INR",
             is_active=True,
         )
         db.add(wallet)
-        db.commit()
-        db.refresh(wallet)
-
-        # Record initial promotional welcome credit
-        tx = WalletTransaction(
-            wallet_id=wallet.id,
-            user_id=user_id,
-            amount=1500.0,
-            transaction_type="bonus",
-            reference_id="WELCOME-BONUS",
-            description="Welcome Promotional Wallet Credit",
-            balance_after=1500.0,
-        )
-        db.add(tx)
         db.commit()
         db.refresh(wallet)
 
@@ -72,9 +65,25 @@ def credit_wallet(
             raise HTTPException(status_code=404, detail="User not found")
         tenant_id = user.tenant_id
 
-    wallet = get_or_create_wallet(db, user_id, tenant_id)
+    wallet = get_or_create_wallet(db, user_id, tenant_id, for_update=True)
     if not wallet.is_active:
         raise HTTPException(status_code=400, detail="Wallet account is suspended.")
+
+    # Re-check idempotency under the row lock: a concurrent request for the
+    # same reference (e.g. a Razorpay order retried) may have committed while
+    # we were waiting for the lock.
+    if reference_id:
+        dup = (
+            db.query(WalletTransaction)
+            .filter(
+                WalletTransaction.user_id == user_id,
+                WalletTransaction.reference_id == reference_id,
+                WalletTransaction.transaction_type == transaction_type,
+            )
+            .first()
+        )
+        if dup:
+            return dup
 
     wallet.balance = round(wallet.balance + amount, 2)
     wallet.updated_at = datetime.datetime.utcnow()
@@ -115,7 +124,7 @@ def debit_wallet(
             raise HTTPException(status_code=404, detail="User not found")
         tenant_id = user.tenant_id
 
-    wallet = get_or_create_wallet(db, user_id, tenant_id)
+    wallet = get_or_create_wallet(db, user_id, tenant_id, for_update=True)
     if not wallet.is_active:
         raise HTTPException(status_code=400, detail="Wallet account is suspended.")
 

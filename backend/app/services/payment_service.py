@@ -31,6 +31,7 @@ from app.models.notification import Notification
 from app.models.wallet import WalletTransaction
 from app.services import wallet_service
 from app.services import notification_service
+from app.services.shipment_service import auto_assign_pickup
 
 logger = logging.getLogger(__name__)
 
@@ -340,6 +341,7 @@ def verify_and_capture(
                 timestamp=datetime.datetime.utcnow(),
             )
             db.add(event)
+            auto_assign_pickup(db, shipment)
             notif = Notification(
                 user_id=shipment.customer_id,
                 title="Booking Confirmed",
@@ -405,6 +407,7 @@ def verify_and_capture(
             timestamp=datetime.datetime.utcnow(),
         )
         db.add(event)
+        auto_assign_pickup(db, shipment)
         notif = Notification(
             user_id=shipment.customer_id,
             title="Booking Confirmed",

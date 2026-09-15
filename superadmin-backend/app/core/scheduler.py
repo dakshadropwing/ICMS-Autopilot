@@ -35,6 +35,21 @@ def _run_expiration_scan():
         db.close()
 
 
+def _run_renewal_reminders():
+    from app.database import SessionLocal
+    from app.services.superadmin_service import send_scheduled_renewal_reminders
+
+    db = SessionLocal()
+    try:
+        result = send_scheduled_renewal_reminders(db)
+        if result.get("sent_count"):
+            logger.info("Renewal reminders sent to %s tenant(s)", result["sent_count"])
+    except Exception as exc:
+        logger.error("Renewal reminder scan failed: %s", exc, exc_info=True)
+    finally:
+        db.close()
+
+
 def start_scheduler():
     global _scheduler
     if _scheduler is not None:
@@ -50,8 +65,20 @@ def start_scheduler():
         replace_existing=True,
         max_instances=1,
     )
+    # Proactive T-7/T-1 renewal reminder emails, once a day -- day-granularity
+    # decision, no need to check more often than that.
+    _scheduler.add_job(
+        _run_renewal_reminders,
+        IntervalTrigger(hours=24),
+        id="subscription_renewal_reminders",
+        replace_existing=True,
+        max_instances=1,
+    )
     _scheduler.start()
-    logger.info("Background scheduler started (tenant_expiration_scan every 15m)")
+    logger.info(
+        "Background scheduler started (tenant_expiration_scan every 15m, "
+        "subscription_renewal_reminders every 24h)"
+    )
 
 
 def stop_scheduler():

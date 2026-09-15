@@ -3,7 +3,7 @@ import json
 import random
 import re
 import string
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from sqlalchemy.orm import Session, selectinload, joinedload
 from fastapi import HTTPException, status
 from app.models.shipment import Shipment
@@ -203,6 +203,93 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
     )
 
 
+def validate_customer_receiver_address(req: ShipmentCreate) -> None:
+    """Enforce a complete, deliverable receiver address for self-service bookings.
+
+    `ShipmentCreate.receiver_*` fields are Optional at the schema level because
+    `crm_service.accept_quotation_and_book` intentionally creates shipments
+    from a partial lead/quote (state/pincode collected later by ops staff).
+    That path calls `create_shipment` directly, bypassing this check. The
+    customer-facing `POST /api/shipments` endpoint calls this first — the
+    frontend already enforces these, but a direct API call must not be able
+    to create an undeliverable international shipment (no address, no
+    postal code, no phone) just because Pydantic alone allowed it through.
+    """
+    errors = []
+    if not req.receiver_address or len(req.receiver_address.strip()) < 5:
+        errors.append("receiver_address (full street address) is required.")
+    if not req.receiver_city or len(req.receiver_city.strip()) < 2:
+        errors.append("receiver_city is required.")
+    if not req.receiver_state or len(req.receiver_state.strip()) < 2:
+        errors.append("receiver_state is required.")
+    if not req.receiver_phone or len((req.receiver_phone or "").strip()) < 5:
+        errors.append("receiver_phone is required.")
+
+    pincode = (req.receiver_pincode or "").strip()
+    if not pincode:
+        errors.append("receiver_pincode is required.")
+    else:
+        from app.services.postal_verification_service import verify_postal_code
+        postal_res = verify_postal_code(req.receiver_country, pincode)
+        if not postal_res.get("is_valid", False):
+            errors.append(postal_res.get("message", "Invalid destination Postal/ZIP code format."))
+
+    if errors:
+        raise HTTPException(status_code=422, detail=" ".join(errors))
+
+
+def auto_assign_pickup(db: Session, shipment: Shipment) -> None:
+    """Auto-assign the least-busy pickup executive the moment a shipment
+    reaches 'booked' status, instead of requiring an ops coordinator to
+    manually click "assign" (mirrors the load-ranking heuristic already
+    exposed at GET /admin/pickup-partners/suggest — same judgment call,
+    just applied automatically). Call this right after setting
+    `shipment.status = "booked"`, before commit.
+
+    Silently no-ops if a rider is already assigned, or if the tenant has no
+    active pickup executive — an ops person can still assign manually then.
+    """
+    if shipment.assigned_rider_id:
+        return
+
+    execs = db.query(User).filter(
+        User.role == "pickup_executive",
+        User.is_active.is_(True),
+    )
+    if shipment.tenant_id is not None:
+        execs = execs.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
+    execs = execs.all()
+    if not execs:
+        return
+
+    open_statuses = ["pickup_assigned", "assigned", "driver_assigned"]
+    load_counts = dict(
+        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+        .filter(
+            Shipment.tenant_id == shipment.tenant_id,
+            Shipment.assigned_rider_id.in_([e.id for e in execs]),
+            Shipment.status.in_(open_statuses),
+        )
+        .group_by(Shipment.assigned_rider_id)
+        .all()
+    )
+    best = min(execs, key=lambda e: (load_counts.get(e.id, 0), e.full_name or "", e.id))
+
+    shipment.assigned_rider_id = best.id
+    shipment.assigned_at = datetime.datetime.utcnow()
+    shipment.status = "pickup_assigned"
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="pickup_assigned",
+        title="Pickup Executive Assigned",
+        source="System (Auto-Assign)",
+        location="India",
+        description=f"Automatically assigned to {best.full_name or best.email} based on current workload.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+
 def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_id: int) -> ShipmentOut:
     # Price, surcharges, and weights are computed server-side — never taken from the client.
     (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
@@ -312,6 +399,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
             timestamp=datetime.datetime.utcnow(),
         )
         db.add(event)
+        auto_assign_pickup(db, shipment)
 
         # In-app notification
         notif = Notification(
