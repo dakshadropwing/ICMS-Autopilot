@@ -493,19 +493,25 @@ function BookContent() {
           if (d.step && [1, 2, 3, 4].includes(d.step)) {
             setStep(d.step);
           }
-          if (d.destinationCountry) setDestinationCountry(d.destinationCountry);
-          if (d.destinationPostal) setDestinationPostal(d.destinationPostal);
-          if (d.category) setCategory(d.category);
+          // A quote handed off via URL (from the homepage rate calculator, or
+          // a "Book with X" link) must win over a stale draft from an earlier,
+          // unrelated visit -- otherwise the page silently shows a different
+          // price/weight than what the visitor just calculated and clicked
+          // through on. Only restore a field from the draft when its URL
+          // counterpart wasn't supplied this time.
+          if (!params.has('country') && d.destinationCountry) setDestinationCountry(d.destinationCountry);
+          if (!params.has('postal') && d.destinationPostal) setDestinationPostal(d.destinationPostal);
+          if (!params.has('itemType') && d.category) setCategory(d.category);
           if (d.itemDescription) setItemDescription(d.itemDescription);
           if (d.declaredValue !== undefined && d.declaredValue !== '') setDeclaredValue(d.declaredValue);
-          if (d.actualWeight) setActualWeight(d.actualWeight);
-          if (d.lengthCm !== undefined && d.lengthCm !== '') setLengthCm(d.lengthCm);
-          if (d.widthCm !== undefined && d.widthCm !== '') setWidthCm(d.widthCm);
-          if (d.heightCm !== undefined && d.heightCm !== '') setHeightCm(d.heightCm);
-          if (d.selectedCourier) setSelectedCourier(d.selectedCourier);
-          if (d.selectedService) setSelectedService(d.selectedService);
-          if (d.totalPrice) setTotalPrice(d.totalPrice);
-          if (d.days) setDays(d.days);
+          if (!params.has('weight') && d.actualWeight) setActualWeight(d.actualWeight);
+          if (!params.has('length') && d.lengthCm !== undefined && d.lengthCm !== '') setLengthCm(d.lengthCm);
+          if (!params.has('width') && d.widthCm !== undefined && d.widthCm !== '') setWidthCm(d.widthCm);
+          if (!params.has('height') && d.heightCm !== undefined && d.heightCm !== '') setHeightCm(d.heightCm);
+          if (!params.has('courier') && d.selectedCourier) setSelectedCourier(d.selectedCourier);
+          if (!params.has('service') && d.selectedService) setSelectedService(d.selectedService);
+          if (!params.has('total') && d.totalPrice) setTotalPrice(d.totalPrice);
+          if (!params.has('days') && d.days) setDays(d.days);
           if (d.sender && typeof d.sender === 'object') {
             setSender(prev => ({ ...prev, ...d.sender }));
             if (d.sender.pincode && d.sender.pincode.length === 6 && d.sender.city) {
