@@ -90,6 +90,27 @@ const CATEGORIES = [
   { id: 'Personal Effects', label: 'Personal & Household Goods', desc: 'Relocation items, books, personal belongings', isMed: false, isElec: false },
 ].sort((a, b) => a.label.localeCompare(b.label));
 
+// The homepage rate calculator and /pricing page each hand off to this page
+// with their own `itemType` id scheme (the homepage already normalises to
+// these exact ids before linking here; /pricing's are short lowercase ids
+// like "electronics"). Pricing itself self-heals via a keyword match on the
+// raw category string server-side either way, but without this the Package
+// Category selector below would land with nothing visually selected -- a
+// shipper who picked "Electronics" on /pricing would see no category card
+// highlighted on arrival here, even though the surcharge was still applied.
+const ITEM_TYPE_ALIASES: Record<string, string> = {
+  documents: 'Document & Parcels',
+  clothing: 'Apparel & Textiles',
+  parcel: 'Personal Effects',
+  electronics: 'Electronics & Spares',
+  other: 'Commercial Goods',
+};
+
+function normalizeItemType(raw: string): string {
+  if (CATEGORIES.some(c => c.id === raw)) return raw;
+  return ITEM_TYPE_ALIASES[raw] || raw;
+}
+
 const KYC_DOC_TYPES = [
   { id: 'aadhaar', label: 'Aadhaar Card (Front & Back)' },
   { id: 'driving_license', label: 'Driving License' },
@@ -354,7 +375,7 @@ function BookContent() {
   const urlWeight = parseFloat(params.get('weight') || '') || 1.0;
   const urlTotal = parseFloat(params.get('total') || '') || 0;
   const urlDays = params.get('days') || '';
-  const urlItemType = params.get('itemType') || 'Document & Parcels';
+  const urlItemType = normalizeItemType(params.get('itemType') || 'Document & Parcels');
   // Dimensions from the homepage rate calculator, if the visitor entered
   // them there — without these, this page used to seed actualWeight from
   // the homepage's already-computed *chargeable* weight (dead weight vs.
