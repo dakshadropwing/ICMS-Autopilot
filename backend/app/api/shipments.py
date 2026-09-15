@@ -32,6 +32,7 @@ from app.services.shipment_service import (
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
 from app.services import notification_service
+from app.services.notification_service import send_branded_shipment_notification
 
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
@@ -335,10 +336,12 @@ def update_shipment_status(
         phone = shipment.sender_phone or getattr(customer, 'phone', None)
         if phone:
             try:
-                notification_service.send_status_update(
-                    phone=phone,
-                    booking_number=shipment.booking_number,
-                    new_status=status_str,
+                send_branded_shipment_notification(
+                    tenant_id=tenant_id,
+                    to_phone=phone,
+                    awb=shipment.booking_number,
+                    event=status_str,
+                    extra={},
                 )
             except Exception:
                 pass
@@ -441,10 +444,12 @@ def add_tracking_event(
             phone = shipment.sender_phone or getattr(customer, "phone", None)
             if phone:
                 try:
-                    notification_service.send_status_update(
-                        phone=phone,
-                        booking_number=shipment.booking_number,
-                        new_status=status_str,
+                    send_branded_shipment_notification(
+                        tenant_id=tenant_id,
+                        to_phone=phone,
+                        awb=shipment.booking_number,
+                        event=status_str,
+                        extra={},
                     )
                 except Exception:
                     pass

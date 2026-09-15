@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
@@ -60,6 +61,7 @@ const FIELD_NAV_CATEGORIES = [
 const NAV_CATEGORIES = [
   {
     name: 'CRM & Sales',
+    feature: 'crm' as const,
     items: [
       { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard },
       { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target },
@@ -84,11 +86,19 @@ const NAV_CATEGORIES = [
   },
   {
     name: 'Finance',
+    feature: 'invoices' as const,
     items: [
       { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard },
       { href: '/invoices',                  label: 'Invoices',                icon: Receipt },
       { href: '/payments',                  label: 'Payments',                icon: CreditCard },
       { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3 },
+    ],
+  },
+  {
+    name: 'Analytics',
+    feature: 'reports' as const,
+    items: [
+      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3 },
     ],
   },
   {
@@ -293,8 +303,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     crm: 'CRM',
   }[user?.role ?? ''] ?? 'Admin';
 
+  const { hasFeature } = useFeatureFlags();
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
-  const navCategories = user && FIELD_STAFF_ROLES.includes(user.role) ? FIELD_NAV_CATEGORIES : NAV_CATEGORIES;
+  const baseNavCategories = user && FIELD_STAFF_ROLES.includes(user.role) ? FIELD_NAV_CATEGORIES : NAV_CATEGORIES;
+  const navCategories = baseNavCategories.filter(cat => !('feature' in cat) || hasFeature((cat as any).feature));
 
   return (
     <div className="flex min-h-screen bg-slate-50/60 font-sans text-slate-900 antialiased">

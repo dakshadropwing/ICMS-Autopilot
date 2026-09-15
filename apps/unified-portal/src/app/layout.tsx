@@ -5,6 +5,7 @@ import NavbarClient from "@/components/NavbarClient";
 import ScrollToTop from "@/components/ScrollToTop";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
+import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
 
 // Body copy: Manrope — a crisp, modern grotesk with excellent readability at
 // small sizes (rate tables, form labels).
@@ -82,11 +83,13 @@ export default function RootLayout({
         style={{ fontFamily: "var(--font-body), 'Manrope', system-ui, sans-serif" }}
       >
         <TenantConfigProvider>
-          <AuthProvider>
-            <ScrollToTop />
-            <NavbarClient />
-            {children}
-          </AuthProvider>
+          <FeatureFlagsProvider>
+            <AuthProvider>
+              <ScrollToTop />
+              <NavbarClient />
+              {children}
+            </AuthProvider>
+          </FeatureFlagsProvider>
         </TenantConfigProvider>
       </body>
     </html>

@@ -168,3 +168,53 @@ def upload_branding_logo(
     db.commit()
     db.refresh(branding)
     return branding
+
+
+# ── Feature flags — public endpoint for tenant frontends ──────────────────────
+
+class FeatureFlagsOut(BaseModel):
+    """Public feature flags for this tenant.
+
+    Tenant frontends call GET /api/public/tenant/features at boot and use this
+    to conditionally render nav items and route segments — no code forks.
+    """
+    crm: bool = True
+    operations: bool = True
+    tracking: bool = True
+    invoices: bool = True
+    reports: bool = True
+    ai_agent: bool = False
+    custom_branding: bool = True
+    whatsapp_api: bool = False
+    developer_webhooks: bool = False
+    wallet: bool = True
+
+
+@public_router.get("/features", response_model=FeatureFlagsOut)
+def get_public_features(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Return feature flags for this tenant's frontend.
+
+    Resolved from request domain / X-Tenant-ID header.
+    Defaults to True for core features when no explicit flag row exists.
+    """
+    from app.models.tenant import TenantFeature
+    tenant_id = resolve_tenant_from_request(request, db)
+    if not tenant_id:
+        if not settings.is_production:
+            tenant_id = getattr(settings, "DEFAULT_TENANT_ID", None)
+        if not tenant_id:
+            raise HTTPException(status_code=404, detail="Tenant not found")
+
+    feature_rows = db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant_id).all()
+    flags: dict = {}
+    for row in feature_rows:
+        flags[row.feature_key] = row.is_enabled
+
+    out = FeatureFlagsOut()
+    for field in FeatureFlagsOut.model_fields:
+        if field in flags:
+            setattr(out, field, flags[field])
+    return out

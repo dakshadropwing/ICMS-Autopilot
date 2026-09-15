@@ -3,6 +3,7 @@ import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
+import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
 import ScrollToTop from "@/components/ScrollToTop";
 
 const inter = Inter({
@@ -28,10 +29,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body className="bg-[#F4F6F8] text-[#171A17] antialiased">
         <TenantConfigProvider>
-          <AuthProvider>
-            <ScrollToTop />
-            {children}
-          </AuthProvider>
+          <FeatureFlagsProvider>
+            <AuthProvider>
+              <ScrollToTop />
+              {children}
+            </AuthProvider>
+          </FeatureFlagsProvider>
         </TenantConfigProvider>
       </body>
     </html>
