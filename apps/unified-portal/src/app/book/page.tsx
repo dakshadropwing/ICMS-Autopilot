@@ -8,7 +8,7 @@ import {
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe, 
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
-  Bookmark, Save, Building, Home, Briefcase
+  Bookmark, Save, Building, Home, Briefcase, X
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -129,19 +129,20 @@ const LABEL = "block text-xs font-semibold text-ink-soft uppercase tracking-wide
 
 // ─── Order Summary Sidebar ─────────────────────────────────────────────────────
 
-function OrderSummary({ 
-  country, courier, itemType, weight, chargeableWeight, total, days, promoDiscount, onApplyPromo, promoError, validatingPromo,
+function OrderSummary({
+  country, courier, itemType, weight, chargeableWeight, total, days, promoDiscount, onApplyPromo, onRemovePromo, promoError, validatingPromo,
   selectedOption, useWallet, walletBalance, isRemote, remoteSurcharge, initialCode
 }: {
-  country: string; 
-  courier: string; 
-  itemType: string; 
+  country: string;
+  courier: string;
+  itemType: string;
   weight: number;
   chargeableWeight: number;
-  total: number; 
+  total: number;
   days: string;
   promoDiscount: CouponValidateResponse | null;
   onApplyPromo: (code: string) => void;
+  onRemovePromo: () => void;
   promoError: string;
   validatingPromo: boolean;
   selectedOption?: CourierOption;
@@ -158,6 +159,11 @@ function OrderSummary({
       setCode(initialCode);
     }
   }, [initialCode]);
+
+  const handleRemove = () => {
+    onRemovePromo();
+    setCode('');
+  };
 
   const grossAfterPromo = promoDiscount?.valid ? promoDiscount.final_amount : total;
   const walletDeduction = useWallet ? Math.min(walletBalance, grossAfterPromo) : 0;
@@ -201,33 +207,44 @@ function OrderSummary({
         </div>
       )}
 
-      {/* Promo Code Input */}
+      {/* Promo Code */}
       <div className="mb-4 pt-1">
-        <form onSubmit={(e) => { e.preventDefault(); onApplyPromo(code); }} className="flex gap-2">
-          <div className="relative flex-1">
-            <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="PROMO CODE (e.g. FIRST50)"
-              value={code}
-              onChange={e => setCode(e.target.value.toUpperCase())}
-              className="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold uppercase focus:border-brand focus:outline-none"
-            />
+        {promoDiscount?.valid ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-brand bg-brand-light px-3.5 py-2.5">
+            <span className="flex items-center gap-1.5 text-xs font-bold text-brand">
+              <Check size={13} strokeWidth={3} /> {promoDiscount.code} applied
+            </span>
+            <button
+              type="button"
+              onClick={handleRemove}
+              className="flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-red-600 cursor-pointer"
+              title="Remove coupon"
+            >
+              <X size={13} /> Remove
+            </button>
           </div>
-          <button
-            type="submit"
-            disabled={validatingPromo || !code.trim()}
-            className="btn-primary disabled:opacity-50 cursor-pointer"
-          >
-            {validatingPromo ? <Loader2 size={14} className="animate-spin" /> : 'Apply'}
-          </button>
-        </form>
-        {promoError && <p className="text-xs text-red-600 font-semibold mt-2">{promoError}</p>}
-        {promoDiscount?.valid && (
-          <p className="text-xs text-brand font-semibold mt-2 flex items-center gap-1">
-            <Check size={12} strokeWidth={3} /> {promoDiscount.message} (-₹{promoDiscount.discount_amount.toLocaleString('en-IN')})
-          </p>
+        ) : (
+          <form onSubmit={(e) => { e.preventDefault(); onApplyPromo(code); }} className="flex gap-2">
+            <div className="relative flex-1">
+              <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="PROMO CODE (e.g. FIRST50)"
+                value={code}
+                onChange={e => setCode(e.target.value.toUpperCase())}
+                className="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-xs font-mono font-bold uppercase focus:border-brand focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={validatingPromo || !code.trim()}
+              className="btn-primary disabled:opacity-50 cursor-pointer"
+            >
+              {validatingPromo ? <Loader2 size={14} className="animate-spin" /> : 'Apply'}
+            </button>
+          </form>
         )}
+        {promoError && <p className="text-xs text-red-600 font-semibold mt-2">{promoError}</p>}
       </div>
 
       {/* Adjustments only — no base/fuel/GST split.
@@ -771,54 +788,79 @@ function BookContent() {
   };
 
   // ─── Receiver International Postal Code Auto-Resolution (Country-Aware) ─────
-  const handleReceiverPostalChange = async (rawVal: string) => {
+  const receiverPostalDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const receiverPostalRequestId = useRef(0);
+
+  const handleReceiverPostalChange = (rawVal: string) => {
     const clean = rawVal.toUpperCase().trim();
     setR('postal_code', clean);
     setReceiverPostalMsg('');
+
+    if (receiverPostalDebounce.current) clearTimeout(receiverPostalDebounce.current);
     if (clean.length < 3) return; // not enough to look up yet
 
     const iso2 = COUNTRY_ISO2[destinationCountry];
     if (!iso2) return; // unknown country, skip lookup
 
-    setReceiverPostalLoading(true);
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
-      const res = await fetch(
-        `https://api.zippopotam.us/${iso2.toLowerCase()}/${encodeURIComponent(clean)}`,
-        { signal: controller.signal }
-      );
-      clearTimeout(timeout);
-      if (res.ok) {
-        const data = await res.json();
-        const places: any[] = data.places || [];
-        if (places.length > 0) {
-          const place = places[0];
-          const city = place['place name'] || '';
-          const state = place['state'] || place['state abbreviation'] || '';
-          // Only auto-fill if city/state are blank (don't overwrite user edits)
-          if (city) {
-            setReceiver(prev => ({
-              ...prev,
-              city: prev.city || city,
-              state: prev.state || state,
-            }));
-            setReceiverPostalMsg(`✓ Found: ${city}${state ? ', ' + state : ''}, ${destinationCountry}`);
-            // Clear postal field error
-            setFieldErrors(fe => { const c = { ...fe }; delete c.receiver_postal_code; return c; });
+    // Debounce so a full postal code typed character-by-character (e.g. a UK
+    // "SW1A 1AA") fires one lookup after the user pauses, not up to six —
+    // one per keystroke past the 3-char minimum, previously.
+    receiverPostalDebounce.current = setTimeout(async () => {
+      const requestId = ++receiverPostalRequestId.current;
+      setReceiverPostalLoading(true);
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch(
+          `https://api.zippopotam.us/${iso2.toLowerCase()}/${encodeURIComponent(clean)}`,
+          { signal: controller.signal }
+        );
+        clearTimeout(timeout);
+        // A newer keystroke already started a fresher lookup — drop this
+        // one rather than let a slow, stale response overwrite it.
+        if (requestId !== receiverPostalRequestId.current) return;
+        if (res.ok) {
+          const data = await res.json();
+          const places: any[] = data.places || [];
+          if (places.length > 0) {
+            const place = places[0];
+            const city = place['place name'] || '';
+            const state = place['state'] || place['state abbreviation'] || '';
+            // Only auto-fill if city/state are blank (don't overwrite user edits)
+            if (city) {
+              setReceiver(prev => ({
+                ...prev,
+                city: prev.city || city,
+                state: prev.state || state,
+              }));
+              setReceiverPostalMsg(`✓ Found: ${city}${state ? ', ' + state : ''}, ${destinationCountry}`);
+              // Clear postal field error
+              setFieldErrors(fe => { const c = { ...fe }; delete c.receiver_postal_code; return c; });
+            }
           }
         }
+      } catch {
+        // Network/timeout — silently ignore, user fills city/state manually
+      } finally {
+        if (requestId === receiverPostalRequestId.current) setReceiverPostalLoading(false);
       }
-    } catch {
-      // Network/timeout — silently ignore, user fills city/state manually
-    } finally {
-      setReceiverPostalLoading(false);
-    }
+    }, 400);
   };
 
-  // Reset receiver postal msg when country changes
+  // Reset receiver postal msg and any city/state/postal already resolved for
+  // the PREVIOUS destination country when it changes. Without this, e.g.
+  // switching from United States to United Kingdom left "Los Angeles, CA"
+  // sitting in the receiver fields — the postal-lookup below only fills in
+  // blank fields (so it never overwrites what looks like a user edit), so
+  // that stale, now-wrong city/state could never self-correct and would
+  // silently reach the booking submission.
+  const prevDestinationCountry = useRef(destinationCountry);
   useEffect(() => {
     setReceiverPostalMsg('');
+    if (prevDestinationCountry.current !== destinationCountry) {
+      prevDestinationCountry.current = destinationCountry;
+      setReceiver(prev => ({ ...prev, city: '', state: '', postal_code: '' }));
+    }
   }, [destinationCountry]);
 
   // ─── Sender Indian Pincode Auto-Resolution ─────────────────────────────────
@@ -1031,6 +1073,11 @@ function BookContent() {
       handleApplyPromo(urlPromo);
     }
   }, [urlPromo, totalPrice]);
+
+  const handleRemovePromo = () => {
+    setPromoDiscount(null);
+    setPromoError('');
+  };
 
   // ─── Inline KYC Document Upload ────────────────────────────────────────────
   const handleInlineKycUpload = async (e: React.FormEvent) => {
@@ -2719,6 +2766,7 @@ function BookContent() {
               days={days}
               promoDiscount={promoDiscount}
               onApplyPromo={handleApplyPromo}
+              onRemovePromo={handleRemovePromo}
               promoError={promoError}
               validatingPromo={validatingPromo}
               useWallet={useWallet}
