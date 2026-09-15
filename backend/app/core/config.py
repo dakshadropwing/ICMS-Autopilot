@@ -77,6 +77,11 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_DAYS: int = 30
 
     FRONTEND_URL: str = "http://localhost:3000"
+    # Admin and super-admin apps' own public URLs — used to build Google
+    # OAuth2 redirect targets (see app/api/auth_google.py) so each app's
+    # sign-in lands back on that same app, not the customer portal.
+    ADMIN_URL: str = "http://localhost:3001"
+    SUPERADMIN_URL: str = "http://localhost:3002"
 
     # --- Internal service-to-service auth (superadmin-backend <-> this monolith) ---
     # Shared secret checked on every /internal/* route. Must match the same-named
@@ -188,10 +193,10 @@ class Settings(BaseSettings):
     # Set this in .env; leave blank to disable webhook endpoint.
     RAZORPAY_WEBHOOK_SECRET: str = ""
 
-    # --- Google OAuth2 (customer portal social login) ---
+    # --- Google OAuth2 (shared by the portal, admin, and super-admin apps) ---
     # From Google Cloud Console → APIs & Services → Credentials. Leave blank
     # to keep the feature disabled (GET /api/auth/google/status reports
-    # enabled: false, and the portal hides the "Sign in with Google" button).
+    # enabled: false, and every app hides its "Sign in with Google" button).
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     # Must exactly match an "Authorized redirect URI" in the Google Cloud

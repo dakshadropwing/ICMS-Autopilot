@@ -78,7 +78,7 @@ function GoogleSSOButton() {
         <div style={{ flex: 1, height: 1, background: 'var(--color-hairline, #e5e7eb)' }} />
       </div>
       <a
-        href={`${getApiBaseUrl()}/api/auth/google/login?tenant_id=1`}
+        href={`${getApiBaseUrl()}/api/auth/google/login?tenant_id=1&app=portal`}
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
           width: '100%', padding: '0.65rem 1rem',
