@@ -188,6 +188,17 @@ class Settings(BaseSettings):
     # Set this in .env; leave blank to disable webhook endpoint.
     RAZORPAY_WEBHOOK_SECRET: str = ""
 
+    # --- Google OAuth2 (customer portal social login) ---
+    # From Google Cloud Console → APIs & Services → Credentials. Leave blank
+    # to keep the feature disabled (GET /api/auth/google/status reports
+    # enabled: false, and the portal hides the "Sign in with Google" button).
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    # Must exactly match an "Authorized redirect URI" in the Google Cloud
+    # Console client — the backend's own public callback URL, e.g.
+    # https://apiuniex.example.com/api/auth/google/callback
+    GOOGLE_REDIRECT_URI: str = ""
+
     # --- Notifications / Twilio / 2Factor ---
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""

@@ -19,6 +19,7 @@ from app.api import riders
 from app.api import devices
 from app.api import legal
 from app.api import version
+from app.api import auth_google
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -67,3 +68,5 @@ api_router.include_router(riders.router)
 api_router.include_router(devices.router)
 api_router.include_router(legal.router)
 api_router.include_router(version.router)
+# Google OAuth2 — customer portal social login
+api_router.include_router(auth_google.router)
