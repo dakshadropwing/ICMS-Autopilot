@@ -73,3 +73,6 @@ next-env.d.ts
 apps/**/next-env.d.ts
 
 archive.tar.gz
+
+# Database backups
+db-backups/
