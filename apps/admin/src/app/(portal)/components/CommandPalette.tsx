@@ -29,7 +29,6 @@ const NAV_PAGES: { label: string; href: string; group: string }[] = [
   { label: 'New Booking', href: '/booking', group: 'Operations' },
   { label: 'Pickup Executives', href: '/pickup-executives', group: 'Operations' },
   { label: 'Pickup Console', href: '/pickup-ops', group: 'Operations' },
-  { label: 'My Pickups', href: '/my-pickups', group: 'Operations' },
   { label: 'Tracking', href: '/tracking', group: 'Operations' },
   { label: 'Day-End Report', href: '/reports/day-end', group: 'Operations' },
   { label: 'Pricing & Rates', href: '/pricing', group: 'Finance' },

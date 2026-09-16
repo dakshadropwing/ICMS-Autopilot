@@ -1269,10 +1269,14 @@ function BookContent() {
 
     if (!receiver.city || receiver.city.trim().length < 2) {
       errors.receiver_city = 'Destination City is required.';
+    } else if (!/^[a-zA-Z\s.'-]{2,60}$/.test(receiver.city.trim())) {
+      errors.receiver_city = 'City can only contain letters, spaces, hyphens, and apostrophes.';
     }
 
     if (!receiver.state || receiver.state.trim().length < 2) {
       errors.receiver_state = 'Destination State / Province is required.';
+    } else if (!/^[a-zA-Z\s.'-]{2,60}$/.test(receiver.state.trim())) {
+      errors.receiver_state = 'State / Province can only contain letters, spaces, hyphens, and apostrophes.';
     }
 
     const receiverPostalCheck = validatePostalCode(receiver.postal_code, destinationCountry);

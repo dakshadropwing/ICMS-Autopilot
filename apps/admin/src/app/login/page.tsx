@@ -81,7 +81,7 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     if (!user) return;
-    if (['admin', 'superadmin', 'operations', 'finance', 'pickup_executive', 'crm'].includes(user.role)) {
+    if (['admin', 'superadmin', 'operations', 'finance', 'crm'].includes(user.role)) {
       router.push('/');
     }
   }, [user, router]);
@@ -93,7 +93,7 @@ export default function AdminLoginPage() {
     try {
       await login(form);
       const profile = await authApi.me();
-      if (['admin', 'superadmin', 'operations', 'finance', 'pickup_executive', 'crm'].includes(profile.role)) {
+      if (['admin', 'superadmin', 'operations', 'finance', 'crm'].includes(profile.role)) {
         router.push('/');
       } else {
         setError('This portal is restricted to authorised staff. Contact your administrator.');

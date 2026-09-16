@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
 import CommandPalette from './components/CommandPalette';
 import {
-  LayoutDashboard, Package, PlusSquare, UserCog, Navigation2, MapPinned,
+  LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
@@ -35,28 +35,10 @@ interface SearchResult {
   url: string;
 }
 
-const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'pickup_executive', 'driver', 'crm'];
-
-// Field staff (pickup executives, drivers) get almost no access to the
-// admin/finance/CRM endpoints the full nav below points at — showing them
-// the whole menu just produces a wall of 403s. They get a small nav of
-// only the pages that actually work for their role.
-const FIELD_STAFF_ROLES = ['pickup_executive', 'driver'];
-
-const FIELD_NAV_CATEGORIES = [
-  {
-    name: 'Field',
-    items: [
-      { href: '/my-pickups', label: 'My Pickups', icon: Navigation2 },
-    ],
-  },
-  {
-    name: 'Support',
-    items: [
-      { href: '/live-support', label: 'Live Support', icon: MessageCircle },
-    ],
-  },
-];
+// Field staff (pickup executives, drivers) no longer use this app — they
+// have their own separate interface. Anyone with those roles is treated
+// like any other unauthorized role below and bounced to '/'.
+const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm'];
 
 const NAV_CATEGORIES = [
   {
@@ -79,7 +61,6 @@ const NAV_CATEGORIES = [
       { href: '/booking',        label: 'New Booking',         icon: PlusSquare },
       { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog },
       { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2 },
-      { href: '/my-pickups',     label: 'My Pickups',          icon: MapPinned },
       { href: '/tracking',       label: 'Tracking',            icon: Radar },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet },
     ],
@@ -277,12 +258,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
     }
     if (user && !ADMIN_PANEL_ROLES.includes(user.role)) { router.replace('/'); }
-    // Field staff can't use the default dashboard (it calls admin/finance
-    // endpoints they're not authorized for) — send them straight to the
-    // page that actually works for their role.
-    if (user && FIELD_STAFF_ROLES.includes(user.role) && pathname === '/') {
-      router.replace('/my-pickups');
-    }
   }, [loading, isLoggedIn, user, router, impersonationPending, pathname]);
 
   const handleExitImpersonation = () => {
@@ -305,8 +280,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const { hasFeature } = useFeatureFlags();
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
-  const baseNavCategories = user && FIELD_STAFF_ROLES.includes(user.role) ? FIELD_NAV_CATEGORIES : NAV_CATEGORIES;
-  const navCategories = baseNavCategories.filter(cat => !('feature' in cat) || hasFeature((cat as any).feature));
+  const navCategories = NAV_CATEGORIES.filter(cat => !('feature' in cat) || hasFeature((cat as any).feature));
 
   return (
     <div className="flex min-h-screen bg-slate-50/60 font-sans text-slate-900 antialiased">

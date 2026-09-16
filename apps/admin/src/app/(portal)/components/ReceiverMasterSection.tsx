@@ -6,6 +6,7 @@ import { Search, Loader2, MapPin, UserCheck, Plus, X, AlertCircle, Trash2, Arrow
 import { validateFullName, validatePhone, validateRequiredText, validatePostalCode } from '@/lib/validation';
 import PageIntro from './PageIntro';
 import PortalModal from './PortalModal';
+import SearchableCountrySelect from './SearchableCountrySelect';
 
 type SortKey = 'full_name' | 'phone' | 'address_line1' | 'city' | 'user_id';
 
@@ -526,17 +527,15 @@ export default function ReceiverMasterSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Destination Country <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    placeholder="e.g. United States, UK, Canada"
+                  <SearchableCountrySelect
+                    label="Destination Country"
+                    required
                     value={formData.country}
-                    onChange={e => {
-                      setFormData(f => ({ ...f, country: e.target.value }));
+                    onChange={(name) => {
+                      setFormData(f => ({ ...f, country: name }));
                       clearFieldError('country');
                       if (formData.postal_code) {
-                        const check = validatePostalCode(formData.postal_code, e.target.value);
+                        const check = validatePostalCode(formData.postal_code, name);
                         if (!check.valid) {
                           setFormErrors(prev => ({ ...prev, postal_code: check.message! }));
                         } else {
@@ -544,18 +543,9 @@ export default function ReceiverMasterSection() {
                         }
                       }
                     }}
-                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
-                      formErrors.country
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
-                    }`}
+                    placeholder="Search & select country..."
+                    error={formErrors.country}
                   />
-                  {formErrors.country && (
-                    <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
-                      <AlertCircle size={12} className="shrink-0" />
-                      <span>{formErrors.country}</span>
-                    </p>
-                  )}
                 </div>
 
                 <div>

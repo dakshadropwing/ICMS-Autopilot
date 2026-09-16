@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { adminApi, addressesApi, SavedAddress } from '@/lib/api';
 import { Search, Loader2, MapPin, Users, Plus, X, AlertCircle, CheckCircle2, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Filter } from 'lucide-react';
 import { validateFullName, validatePhone, validateRequiredText, validatePostalCode } from '@/lib/validation';
-import { lookupPincode } from '@/lib/pincode';
+import { lookupPincode, INDIAN_STATES } from '@/lib/pincode';
 import PageIntro from './PageIntro';
 import PortalModal from './PortalModal';
 
@@ -566,27 +566,14 @@ export default function SenderMasterSection() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 mb-1">
-                    Country <span className="text-red-500">*</span>
+                    Country
                   </label>
                   <input
-                    placeholder="Country"
-                    value={formData.country}
-                    onChange={e => {
-                      setFormData(f => ({ ...f, country: e.target.value }));
-                      clearFieldError('country');
-                    }}
-                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
-                      formErrors.country
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
-                        : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
-                    }`}
+                    value="India"
+                    disabled
+                    title="UniEx pickup is always from India — this is fixed."
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-gray-50 text-gray-500 cursor-not-allowed"
                   />
-                  {formErrors.country && (
-                    <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
-                      <AlertCircle size={12} className="shrink-0" />
-                      <span>{formErrors.country}</span>
-                    </p>
-                  )}
                 </div>
 
                 <div>
@@ -654,19 +641,23 @@ export default function SenderMasterSection() {
                   <label className="block text-xs font-semibold text-gray-600 mb-1">
                     State <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    placeholder="State"
+                  <select
                     value={formData.state}
                     onChange={e => {
                       setFormData(f => ({ ...f, state: e.target.value }));
                       clearFieldError('state');
                     }}
-                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors ${
+                    className={`w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-colors bg-white ${
                       formErrors.state
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-400/20 bg-red-50/20'
                         : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
                     }`}
-                  />
+                  >
+                    <option value="">Select State</option>
+                    {INDIAN_STATES.map(s => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
                   {formErrors.state && (
                     <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
                       <AlertCircle size={12} className="shrink-0" />

@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig } from '@/lib/api';
+import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
   LayoutDashboard,
@@ -497,6 +497,26 @@ function SetAWBModal({
   const [form, setForm] = useState({ awb_number: currentAWB ?? '', courier_name: currentCourier ?? '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [partners, setPartners] = useState<Array<{ id: number; name: string; is_active: boolean }>>([]);
+  const [courierMode, setCourierMode] = useState<'select' | 'custom'>('select');
+
+  useEffect(() => {
+    let mounted = true;
+    deliveryPartnersApi.list()
+      .then((data) => {
+        if (!mounted) return;
+        const active = (data || []).filter(p => p.is_active);
+        setPartners(active);
+        // If the shipment already has a courier that isn't in the active
+        // partner list (a legacy/one-off name), keep it editable as custom
+        // rather than silently dropping it from the field.
+        if (currentCourier && !active.some(p => p.name === currentCourier)) {
+          setCourierMode('custom');
+        }
+      })
+      .catch(() => setCourierMode('custom'));
+    return () => { mounted = false; };
+  }, [currentCourier]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -524,9 +544,31 @@ function SetAWBModal({
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Courier Name</label>
-          <input type="text" value={form.courier_name} onChange={(e) => setForm((f) => ({ ...f, courier_name: e.target.value }))}
-            placeholder="e.g. DHL, FedEx"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+          {courierMode === 'select' ? (
+            <select
+              value={form.courier_name}
+              onChange={(e) => {
+                if (e.target.value === '__custom__') {
+                  setCourierMode('custom');
+                  setForm((f) => ({ ...f, courier_name: '' }));
+                } else {
+                  setForm((f) => ({ ...f, courier_name: e.target.value }));
+                }
+              }}
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]"
+            >
+              <option value="">Select courier partner…</option>
+              {partners.map(p => (
+                <option key={p.id} value={p.name}>{p.name}</option>
+              ))}
+              <option value="__custom__">Other (type manually)…</option>
+            </select>
+          ) : (
+            <input type="text" value={form.courier_name} onChange={(e) => setForm((f) => ({ ...f, courier_name: e.target.value }))}
+              placeholder="e.g. DHL, FedEx"
+              autoFocus
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35]" />
+          )}
         </div>
         {error && <p className="text-red-500 text-sm flex items-center space-x-1"><AlertCircle size={14} /><span>{error}</span></p>}
         <div className="flex space-x-3 pt-1">
