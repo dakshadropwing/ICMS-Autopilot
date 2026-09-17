@@ -17,7 +17,7 @@ from app.schemas.crm import (
     FollowUpCreate, FollowUpUpdate,
     TaskCreate, TaskUpdate,
     ActivityCreate,
-    QuotationCreate, QuotationRequestCreate, QuotationStatusUpdate, QuotationAcceptRequest,
+    QuotationCreate, QuotationRequestCreate, QuotationUpdate, QuotationStatusUpdate, QuotationAcceptRequest,
     CrmDashboardStats, Customer360Response
 )
 from app.schemas.pricing import PricingRequest
@@ -1001,3 +1001,121 @@ def get_customer_360(tenant_id: int, customer_id: int, db: Session) -> Customer3
         ],
         timeline=events[:30],
     )
+
+
+def delete_lead(tenant_id: int, lead_id: int, db: Session) -> bool:
+    lead = db.query(CRMLead).filter(CRMLead.tenant_id == tenant_id, CRMLead.id == lead_id).first()
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    db.delete(lead)
+    db.commit()
+    return True
+
+
+def delete_followup(tenant_id: int, followup_id: int, db: Session) -> bool:
+    f = db.query(CRMFollowUp).filter(CRMFollowUp.tenant_id == tenant_id, CRMFollowUp.id == followup_id).first()
+    if not f:
+        raise HTTPException(status_code=404, detail="Follow-up not found")
+    db.delete(f)
+    db.commit()
+    return True
+
+
+def delete_task(tenant_id: int, task_id: int, db: Session) -> bool:
+    t = db.query(CRMTask).filter(CRMTask.tenant_id == tenant_id, CRMTask.id == task_id).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Task not found")
+    db.delete(t)
+    db.commit()
+    return True
+
+
+def update_crm_quotation(tenant_id: int, quote_id: int, q_in: QuotationUpdate, user_id: int, db: Session) -> CRMQuotation:
+    quote = db.query(CRMQuotation).filter(CRMQuotation.tenant_id == tenant_id, CRMQuotation.id == quote_id).first()
+    if not quote:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+    
+    should_recalc = (
+        (q_in.destination_country is not None and q_in.destination_country != quote.destination_country) or
+        (q_in.actual_weight is not None and q_in.actual_weight != quote.actual_weight) or
+        (q_in.length is not None and q_in.length != quote.length) or
+        (q_in.width is not None and q_in.width != quote.width) or
+        (q_in.height is not None and q_in.height != quote.height) or
+        (q_in.category is not None and q_in.category != quote.category)
+    )
+
+    if q_in.destination_country is not None:
+        quote.destination_country = q_in.destination_country
+    if q_in.actual_weight is not None:
+        quote.actual_weight = q_in.actual_weight
+    if q_in.length is not None:
+        quote.length = q_in.length
+    if q_in.width is not None:
+        quote.width = q_in.width
+    if q_in.height is not None:
+        quote.height = q_in.height
+    if q_in.category is not None:
+        quote.category = q_in.category
+    if q_in.courier_name is not None:
+        quote.courier_name = q_in.courier_name
+    if q_in.service_name is not None:
+        quote.service_name = q_in.service_name
+    if q_in.notes is not None:
+        quote.notes = q_in.notes
+    if q_in.status is not None:
+        quote.status = q_in.status
+    if q_in.discount_amount is not None:
+        quote.discount_amount = max(0.0, q_in.discount_amount)
+
+    if should_recalc:
+        try:
+            p_req = PricingRequest(
+                destination_country=quote.destination_country,
+                actual_weight=quote.actual_weight,
+                length=quote.length,
+                width=quote.width,
+                height=quote.height,
+                category=quote.category,
+            )
+            pricing_res = calculate_pricing(p_req, db)
+            quote.chargeable_weight = pricing_res.chargeable_weight
+            plan_quote = None
+            if quote.courier_name and pricing_res.options:
+                for opt in pricing_res.options:
+                    opt_c = getattr(opt, 'courier_name', None) or getattr(opt, 'courier', None)
+                    if opt_c and opt_c.lower() == quote.courier_name.lower():
+                        plan_quote = opt
+                        break
+            if not plan_quote and pricing_res.options:
+                plan_quote = pricing_res.options[0]
+            if plan_quote:
+                quote.courier_name = getattr(plan_quote, 'courier_name', None) or getattr(plan_quote, 'courier', 'DHL')
+                quote.service_name = getattr(plan_quote, 'service_name', None) or getattr(plan_quote, 'name', 'Express')
+                quote.estimated_days = getattr(plan_quote, 'estimated_days', '3-5 Business Days')
+                quote.base_rate = getattr(plan_quote, 'base_rate', None) or getattr(plan_quote, 'base_price', 0.0)
+                quote.fuel_surcharge = getattr(plan_quote, 'fuel_surcharge', 0.0)
+                quote.gst_amount = getattr(plan_quote, 'gst', 0.0)
+                plan_total = getattr(plan_quote, 'total_price', None) or getattr(plan_quote, 'price', 0.0)
+                quote.final_total = max(0.0, plan_total - (quote.discount_amount or 0.0))
+            else:
+                quote.final_total = max(0.0, (quote.base_rate + quote.fuel_surcharge + quote.gst_amount) - (quote.discount_amount or 0.0))
+        except Exception:
+            subtot = quote.base_rate + quote.fuel_surcharge + quote.gst_amount + quote.insurance_amount
+            quote.final_total = max(0.0, subtot - (quote.discount_amount or 0.0))
+    else:
+        subtot = quote.base_rate + quote.fuel_surcharge + quote.gst_amount + quote.insurance_amount
+        quote.final_total = max(0.0, subtot - (quote.discount_amount or 0.0))
+
+    quote.updated_at = datetime.datetime.utcnow()
+    db.commit()
+    db.refresh(quote)
+    return quote
+
+
+def delete_crm_quotation(tenant_id: int, quote_id: int, db: Session) -> bool:
+    quote = db.query(CRMQuotation).filter(CRMQuotation.tenant_id == tenant_id, CRMQuotation.id == quote_id).first()
+    if not quote:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+    db.delete(quote)
+    db.commit()
+    return True

@@ -1,5 +1,7 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
+
+from app.schemas.common import reject_domestic_destination
 
 
 class BoxDim(BaseModel):
@@ -14,10 +16,6 @@ class PricingRequest(BaseModel):
     destination_country: str
     destination_postal_code: Optional[str] = None
     customer_id: Optional[int] = None
-    # B5: when set, pricing prefers this tenant's config/rate overrides and
-    # falls back to the platform default. Server-populated from the authenticated
-    # tenant — never trusted from an untrusted client body for isolation.
-    tenant_id: Optional[int] = None
 
     # Multi-box. `boxes` is preferred; the flat single-box fields below are
     # kept so existing callers keep working and are folded into a single box
@@ -37,6 +35,12 @@ class PricingRequest(BaseModel):
     declared_value: float = 0.0      # Customs value in INR, drives insurance
     discount_percentage: float = 0.0
     coupon_code: Optional[str] = None
+
+    @field_validator("destination_country")
+    @classmethod
+    def _destination_must_be_abroad(cls, v: str) -> str:
+        reject_domestic_destination(v)
+        return v
 
     def resolved_boxes(self) -> List[BoxDim]:
         """Normalise to a list of boxes regardless of which form was sent."""
@@ -60,8 +64,15 @@ class BoxBreakdown(BaseModel):
 
 class CourierOption(BaseModel):
     courier_name: str
+    carrier_code: Optional[str] = None
     service_name: str
     estimated_days: str
+
+    # --- Zone & Route Resolution Context ---
+    zone: Optional[str] = None
+    zone_match_type: Optional[str] = None
+    zone_match_value: Optional[str] = None
+    zone_country: Optional[str] = None
 
     actual_weight: float
     volumetric_weight: float
@@ -94,12 +105,14 @@ class CourierOption(BaseModel):
     taxable_amount: float = 0.0
     total_before_gst: float
     gst: float
+    gst_amount: float = 0.0
     gst_mode: str = "inclusive"
     total: float
     currency: str = "INR"
 
     # --- Margin control ---------------------------------------------------
     gross_margin_amount: float = 0.0
+    margin_amount: float = 0.0
     gross_margin_percentage: float = 0.0
     requires_ceo_approval: bool = False
     margin_health_badge: str = "GREEN_SAFE"

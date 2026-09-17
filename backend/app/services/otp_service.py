@@ -22,7 +22,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.email_otp import EmailOTP
 from app.models.user import User
-from app.services.user_lookup import find_user_by_email
 
 logger = logging.getLogger("icms.otp")
 
@@ -121,14 +120,10 @@ def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None) ->
 # Email OTP Handlers
 # ---------------------------------------------------------------------------
 
-def generate_and_store_otp(email: str, db: Session, tenant_id: Optional[int] = None) -> None:
-    """Issue an OTP for email verification.
-
-    B6: when a tenant is known the target user is resolved within that tenant so
-    a duplicate address in another tenant is never chosen.
-    """
+def generate_and_store_otp(email: str, db: Session) -> None:
+    """Issue an OTP for email verification."""
     key = _normalize_email(email)
-    user = find_user_by_email(db, key, tenant_id)
+    user = db.query(User).filter(User.email == key).first()
 
     if not user:
         logger.info("OTP requested for unknown address (no-op)")
@@ -151,12 +146,8 @@ def generate_and_store_otp(email: str, db: Session, tenant_id: Optional[int] = N
     _deliver(key, code)
 
 
-def verify_otp_and_activate(email: str, otp: str, db: Session, tenant_id: Optional[int] = None) -> User:
-    """Verify email OTP and activate user account.
-
-    B6: the activated user is resolved within `tenant_id` when supplied, so the
-    correct per-tenant account is verified even if the address is shared.
-    """
+def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
+    """Verify email OTP and activate user account."""
     key = _normalize_email(email)
     now = datetime.datetime.utcnow()
 
@@ -191,7 +182,7 @@ def verify_otp_and_activate(email: str, otp: str, db: Session, tenant_id: Option
         logger.warning("OTP_FAIL email=%s attempt=%d", key, challenge.attempts)
         raise generic_failure
 
-    user = find_user_by_email(db, key, tenant_id)
+    user = db.query(User).filter(User.email == key).first()
     if not user:
         raise generic_failure
 

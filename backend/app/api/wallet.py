@@ -3,25 +3,19 @@ Customer Wallet API.
 
 Provides endpoints for wallet balance, transaction ledger, top-ups, and checkout deductions.
 """
+import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user, get_tenant_id
-from app.core.tenant import require_tenant_feature
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import wallet_service, audit_service, payment_service
+from app.services.shipment_service import auto_assign_pickup
 
-# B4: the whole wallet module is a tenant-optional feature. If a tenant disables
-# the "wallet" feature, every wallet route is 403 server-side (default-allow when
-# no feature row exists, so single-feature tenants are unaffected).
-router = APIRouter(
-    prefix="/wallet",
-    tags=["wallet"],
-    dependencies=[Depends(require_tenant_feature("wallet"))],
-)
+router = APIRouter(prefix="/wallet", tags=["wallet"])
 
 
 class WalletTransactionOut(BaseModel):
@@ -42,11 +36,6 @@ class WalletSummaryOut(BaseModel):
     currency: str
     is_active: bool
     transactions: List[WalletTransactionOut]
-
-
-class TopupIn(BaseModel):
-    amount: float
-    payment_reference: Optional[str] = None
 
 
 class WalletPayIn(BaseModel):
@@ -115,28 +104,6 @@ def get_transactions(
         )
         for t in txs
     ]
-
-
-@router.post("/topup", response_model=WalletSummaryOut)
-def topup_wallet(
-    body: TopupIn,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Add funds to customer wallet (backed by live Razorpay/UPI receipt reference)."""
-    if body.amount <= 0:
-        raise HTTPException(status_code=400, detail="Topup amount must be positive.")
-
-    wallet_service.credit_wallet(
-        db,
-        user_id=current_user.id,
-        amount=body.amount,
-        transaction_type="credit",
-        reference_id=body.payment_reference or "WALLET-TOPUP",
-        description=f"Online Topup of ₹{body.amount:,.2f}",
-        tenant_id=current_user.tenant_id,
-    )
-    return get_wallet_balance(db, current_user)
 
 
 @router.post("/topup/create-order")
@@ -219,6 +186,7 @@ def pay_with_wallet(
                 timestamp=datetime.datetime.utcnow(),
             )
             db.add(event)
+            auto_assign_pickup(db, shipment)
             try:
                 from app.services.notification_service import notification_service
                 notification_service.send_booking_confirmation(

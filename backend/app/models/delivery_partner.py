@@ -163,6 +163,13 @@ class PartnerRateSlab(Base):
     rate = Column(Float, nullable=False)
     rate_basis = Column(String(20), default="FLAT", nullable=False)
 
+    # Configurable pricing parameters per Rate Basis:
+    base_rate = Column(Float, nullable=True)                      # Base/starting flat charge (INR)
+    base_weight_kg = Column(Float, nullable=True)                 # Base weight covered by base_rate (KG)
+    increment_step_kg = Column(Float, nullable=True, default=1.0) # Weight increment step (KG, e.g. 0.5 or 1.0)
+    min_charge = Column(Float, nullable=True)                     # Minimum base cost floor for this slab (INR)
+    min_weight_kg = Column(Float, nullable=True)                  # Minimum chargeable weight floor for this slab (KG)
+
     source = Column(String(120), nullable=True)
     effective_from = Column(DateTime, nullable=True)
     effective_to = Column(DateTime, nullable=True)

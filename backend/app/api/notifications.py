@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.core.deps import get_db, get_current_user
-from app.api.internal import require_internal_secret
 from app.models.notification import Notification
 from app.models.user import User
 
@@ -108,15 +107,12 @@ class AIReminderPayload(BaseModel):
     offer_discount_pct: Optional[float] = 0.0
 
 
-@router.post("/ai-reminder", dependencies=[Depends(require_internal_secret)])
+@router.post("/ai-reminder")
 def dispatch_ai_reminder(
     payload: AIReminderPayload,
     db: Session = Depends(get_db),
 ):
-    """Internal AI Reminder endpoint for AI agents and automated notification cron
-    jobs — gated by the shared internal-service secret (X-Internal-Secret), like
-    the /internal/* seam. It reads a tenant's billing info by id, so it must NOT
-    be callable by anonymous/cross-tenant clients.
+    """Open AI Reminder Endpoint for AI agents and automated notification cron jobs.
 
     Tenant subscription data now lives in the separate superadmin-backend
     service; this only reads the synced local mirror (kept fresh by

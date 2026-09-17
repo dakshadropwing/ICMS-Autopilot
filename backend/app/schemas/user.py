@@ -9,7 +9,6 @@ class UserOut(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
     role: str
-    tenant_id: Optional[int] = None
     is_active: bool
     is_verified: bool
     tracking_alerts: Optional[bool] = True

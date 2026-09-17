@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
-from app.models.tenant import Tenant, TenantDomain, TenantBranding, TenantFeature
+from app.models.tenant import Tenant, TenantDomain, TenantBranding
 from app.models.user import User
 from app.schemas.tenant import (
     TenantDomainCreate, TenantDomainOut,
@@ -31,21 +31,12 @@ class PublicBrandingOut(BaseModel):
 
 class PublicConfigOut(BaseModel):
     tenant_id: int
-    slug: Optional[str] = None
     company_name: str
     email: Optional[str] = None
     phone: Optional[str] = None
-    country: Optional[str] = None
-    currency: str = "INR"
     branding: PublicBrandingOut
-    # Feature keys this tenant has explicitly turned OFF. The backend is
-    # default-allow, so the client should treat anything NOT in this list as
-    # enabled and hide only what's listed here.
-    disabled_features: List[str] = []
     payment_mock_mode: bool
     is_production: bool
-
-    model_config = {"from_attributes": True}
 
 @public_router.get("/config", response_model=PublicConfigOut)
 @router.get("/public/config", response_model=PublicConfigOut)
@@ -66,24 +57,12 @@ def get_public_config(
     if not branding:
         branding = TenantBranding(tenant_id=tenant_id)
 
-    disabled = [
-        f.feature_key
-        for f in db.query(TenantFeature).filter(
-            TenantFeature.tenant_id == tenant_id,
-            TenantFeature.is_enabled.is_(False),
-        ).all()
-    ]
-
     return PublicConfigOut(
         tenant_id=tenant_id,
-        slug=tenant.slug,
         company_name=tenant.company_name,
         email=tenant.email,
         phone=tenant.phone,
-        country=getattr(tenant, "country", None),
-        currency="INR",
         branding=branding,
-        disabled_features=disabled,
         payment_mock_mode=settings.PAYMENT_MOCK_MODE,
         is_production=settings.is_production
     )
@@ -189,3 +168,53 @@ def upload_branding_logo(
     db.commit()
     db.refresh(branding)
     return branding
+
+
+# ── Feature flags — public endpoint for tenant frontends ──────────────────────
+
+class FeatureFlagsOut(BaseModel):
+    """Public feature flags for this tenant.
+
+    Tenant frontends call GET /api/public/tenant/features at boot and use this
+    to conditionally render nav items and route segments — no code forks.
+    """
+    crm: bool = True
+    operations: bool = True
+    tracking: bool = True
+    invoices: bool = True
+    reports: bool = True
+    ai_agent: bool = False
+    custom_branding: bool = True
+    whatsapp_api: bool = False
+    developer_webhooks: bool = False
+    wallet: bool = True
+
+
+@public_router.get("/features", response_model=FeatureFlagsOut)
+def get_public_features(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Return feature flags for this tenant's frontend.
+
+    Resolved from request domain / X-Tenant-ID header.
+    Defaults to True for core features when no explicit flag row exists.
+    """
+    from app.models.tenant import TenantFeature
+    tenant_id = resolve_tenant_from_request(request, db)
+    if not tenant_id:
+        if not settings.is_production:
+            tenant_id = getattr(settings, "DEFAULT_TENANT_ID", None)
+        if not tenant_id:
+            raise HTTPException(status_code=404, detail="Tenant not found")
+
+    feature_rows = db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant_id).all()
+    flags: dict = {}
+    for row in feature_rows:
+        flags[row.feature_key] = row.is_enabled
+
+    out = FeatureFlagsOut()
+    for field in FeatureFlagsOut.model_fields:
+        if field in flags:
+            setattr(out, field, flags[field])
+    return out

@@ -9,6 +9,7 @@ from app.api import wallet
 from app.api import incentives
 from app.api import tenant
 from app.api import cms
+from app.api import blog
 from app.api import media
 from app.api import rbac
 from app.api import live_support
@@ -18,12 +19,14 @@ from app.api import riders
 from app.api import devices
 from app.api import legal
 from app.api import version
+from app.api import auth_google
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(tenant.router)
 api_router.include_router(tenant.public_router)
 api_router.include_router(cms.router)
+api_router.include_router(blog.router)
 api_router.include_router(media.router)
 api_router.include_router(pricing.router)
 api_router.include_router(shipments.router)
@@ -65,3 +68,5 @@ api_router.include_router(riders.router)
 api_router.include_router(devices.router)
 api_router.include_router(legal.router)
 api_router.include_router(version.router)
+# Google OAuth2 — customer portal social login
+api_router.include_router(auth_google.router)

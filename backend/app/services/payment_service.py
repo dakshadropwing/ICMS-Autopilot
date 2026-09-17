@@ -19,18 +19,19 @@ import hmac
 import logging
 import os
 import uuid
-from typing import Optional
 
 import razorpay
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.notification import Notification
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
+from app.models.notification import Notification
 from app.models.wallet import WalletTransaction
 from app.services import wallet_service
+from app.services import notification_service
+from app.services.shipment_service import auto_assign_pickup
 
 logger = logging.getLogger(__name__)
 
@@ -64,11 +65,6 @@ elif not _keys_present:
 
 
 def _client() -> razorpay.Client:
-    if not _keys_present:
-        raise HTTPException(
-            status_code=503,
-            detail="Payment gateway credentials are not configured.",
-        )
     return razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
 
 
@@ -102,11 +98,11 @@ def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int
         raise HTTPException(status_code=404, detail="Shipment not found")
     if shipment.payment_status == "paid":
         raise HTTPException(status_code=400, detail="Shipment already paid")
-    if not shipment.total_price or shipment.total_price <= 0:
-        raise HTTPException(status_code=400, detail="Shipment has no valid price — select a courier first")
+    if not shipment.total_price:
+        raise HTTPException(status_code=400, detail="Shipment has no price — select a courier first")
 
     # Razorpay expects amount in paise (integer)
-    amount_paise = int(round(shipment.total_price * 100))
+    amount_paise = int(shipment.total_price * 100)
 
     if MOCK_MODE:
         mock_order_id = f"mock_order_{uuid.uuid4().hex[:12]}"
@@ -148,10 +144,9 @@ def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int
     except HTTPException:
         raise
     except Exception as e:
-        err_msg = str(e)
-        logger.error("Razorpay order create failed for shipment %s: %s", shipment_id, err_msg)
+        logger.error("Razorpay order create failed for shipment %s: %s", shipment_id, e)
         if not settings.is_production:
-            logger.warning("Falling back to MOCK mode for local development: %s", err_msg)
+            logger.warning("Falling back to MOCK mode for local development: %s", e)
             mock_order_id = f"mock_order_{uuid.uuid4().hex[:12]}"
             shipment.razorpay_order_id = mock_order_id
             db.commit()
@@ -163,11 +158,6 @@ def create_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int
                 "booking_number": shipment.booking_number,
                 "mock": True,
             }
-        if "Authentication failed" in err_msg or "BAD_REQUEST_ERROR" in err_msg:
-            raise HTTPException(
-                status_code=503,
-                detail="Payment gateway authentication failed. Please verify Razorpay API keys in settings.",
-            )
         raise HTTPException(status_code=502, detail="Could not reach the payment gateway. Please try again.")
 
 
@@ -221,10 +211,9 @@ def create_wallet_topup_order(amount: float, db: Session, customer_id: int) -> d
     except HTTPException:
         raise
     except Exception as e:  # pragma: no cover - network/SDK failure path
-        err_msg = str(e)
-        logger.warning("Razorpay wallet-topup order create failed: %s", err_msg)
+        logger.warning("Razorpay wallet-topup order create failed (%s).", e)
         if not settings.is_production:
-            logger.warning("Falling back to MOCK mode for wallet topup in local development: %s", err_msg)
+            logger.warning("Falling back to MOCK mode for wallet topup in local development: %s", e)
             mock_order_id = f"mock_wtopup_{uuid.uuid4().hex[:12]}"
             return {
                 "order_id": mock_order_id,
@@ -233,11 +222,6 @@ def create_wallet_topup_order(amount: float, db: Session, customer_id: int) -> d
                 "key_id": "mock_key",
                 "mock": True,
             }
-        if "Authentication failed" in err_msg or "BAD_REQUEST_ERROR" in err_msg:
-            raise HTTPException(
-                status_code=503,
-                detail="Payment gateway authentication failed. Please verify Razorpay API keys in settings.",
-            )
         raise HTTPException(status_code=502, detail="Could not reach the payment gateway.")
 
 
@@ -273,29 +257,16 @@ def verify_wallet_topup(
     if existing:
         return existing
 
-    is_mock = MOCK_MODE or (
-        not settings.is_production
-        and (
-            razorpay_order_id.startswith("mock_")
-            or (bool(razorpay_payment_id) and razorpay_payment_id.startswith("mock_"))
-        )
-    )
-
-    if is_mock:
+    if MOCK_MODE or (not settings.is_production and razorpay_order_id.startswith("mock_")):
         if amount_hint is None or amount_hint <= 0:
             raise HTTPException(status_code=400, detail="Invalid top-up amount.")
         credit_amount = round(float(amount_hint), 2)
     else:
-        if not RAZORPAY_KEY_SECRET:
-            raise HTTPException(status_code=503, detail="Payment gateway secret is not configured.")
-        if not razorpay_payment_id or not razorpay_signature:
-            raise HTTPException(status_code=400, detail="Missing payment ID or signature.")
-
         # Verify signature: HMAC-SHA256(order_id|payment_id, secret)
         body = f"{razorpay_order_id}|{razorpay_payment_id}"
         expected_sig = hmac.new(
-            RAZORPAY_KEY_SECRET.encode("utf-8"),
-            body.encode("utf-8"),
+            RAZORPAY_KEY_SECRET.encode(),
+            body.encode(),
             hashlib.sha256,
         ).hexdigest()
         if not hmac.compare_digest(expected_sig, razorpay_signature or ""):
@@ -305,7 +276,7 @@ def verify_wallet_topup(
         try:
             order = _client().order.fetch(razorpay_order_id)
         except Exception as e:  # pragma: no cover - network/SDK failure path
-            logger.warning("Razorpay order fetch failed: %s", e)
+            logger.warning("Razorpay order fetch failed (%s).", e)
             raise HTTPException(status_code=502, detail="Could not verify the payment.")
 
         if (order.get("notes") or {}).get("purpose") != "wallet_topup":
@@ -328,79 +299,6 @@ def verify_wallet_topup(
     )
 
 
-# ---------------------------------------------------------------------------
-# Shipment payment capture & verification
-# ---------------------------------------------------------------------------
-
-def capture_shipment_payment(
-    db: Session,
-    shipment: Shipment,
-    payment_id: str,
-    source: str = "Payment Gateway",
-) -> Shipment:
-    """
-    Mark shipment as paid, advance status to 'booked' if pending,
-    record tracking event, notify user, and evaluate release gates.
-    """
-    shipment.payment_status = "paid"
-    shipment.payment_id = payment_id
-
-    if shipment.status in ("payment_pending", "pending"):
-        shipment.status = "booked"
-        now = datetime.datetime.utcnow()
-        event = TrackingEvent(
-            shipment_id=shipment.id,
-            status="booked",
-            title="Booking Confirmed",
-            source=source,
-            location="India",
-            description="Payment received successfully. Shipment booked and awaiting pickup.",
-            timestamp=now,
-        )
-        db.add(event)
-
-        notif = Notification(
-            user_id=shipment.customer_id,
-            title="Booking Confirmed",
-            message=f"Payment received for booking {shipment.booking_number}. Pickup scheduled.",
-            type="shipment",
-            reference_id=shipment.booking_number,
-            created_at=now,
-        )
-        db.add(notif)
-
-        try:
-            from app.services.notification_service import notification_service
-            notification_service.send_booking_confirmation(
-                phone=shipment.sender_phone,
-                booking_number=shipment.booking_number,
-                courier_name=shipment.courier_name or "TBD",
-                total_price=shipment.total_price or 0.0,
-                receiver_country=shipment.receiver_country,
-            )
-        except Exception as notif_err:
-            logger.warning(
-                "Booking confirmation notification failed for %s: %s",
-                shipment.booking_number,
-                notif_err,
-            )
-
-    db.commit()
-    db.refresh(shipment)
-
-    try:
-        from app.services.release_service import evaluate_release_gate
-        evaluate_release_gate(db, shipment)
-    except Exception as gate_err:
-        logger.warning(
-            "Release gate evaluation failed after payment capture for %s: %s",
-            shipment.booking_number,
-            gate_err,
-        )
-
-    return shipment
-
-
 def verify_and_capture(
     razorpay_order_id: str,
     razorpay_payment_id: str,
@@ -416,16 +314,72 @@ def verify_and_capture(
     """
     _require_configured()
 
-    if not razorpay_order_id:
-        raise HTTPException(status_code=400, detail="Missing order ID.")
-
-    is_mock = MOCK_MODE or (
-        not settings.is_production
-        and (
-            razorpay_order_id.startswith("mock_")
-            or (bool(razorpay_payment_id) and razorpay_payment_id.startswith("mock_"))
+    if MOCK_MODE or (not settings.is_production and (razorpay_order_id.startswith("mock_") or razorpay_payment_id.startswith("mock_"))):
+        # In mock mode, trust whatever is sent and mark paid
+        shipment = (
+            db.query(Shipment)
+            .filter(
+                Shipment.razorpay_order_id == razorpay_order_id,
+                Shipment.customer_id == customer_id,
+                Shipment.tenant_id == tenant_id,
+            )
+            .first()
         )
-    )
+        if not shipment:
+            raise HTTPException(status_code=404, detail="Shipment not found for this order")
+        shipment.payment_status = "paid"
+        shipment.payment_id = razorpay_payment_id or "mock_payment"
+        if shipment.status in ("payment_pending", "pending"):
+            shipment.status = "booked"
+            event = TrackingEvent(
+                shipment_id=shipment.id,
+                status="booked",
+                title="Booking Confirmed",
+                source="Payment Gateway",
+                location="India",
+                description="Payment received successfully. Shipment booked and awaiting pickup.",
+                timestamp=datetime.datetime.utcnow(),
+            )
+            db.add(event)
+            auto_assign_pickup(db, shipment)
+            notif = Notification(
+                user_id=shipment.customer_id,
+                title="Booking Confirmed",
+                message=f"Payment received for booking {shipment.booking_number}. Pickup scheduled.",
+                type="shipment",
+                reference_id=shipment.booking_number,
+            )
+            db.add(notif)
+            try:
+                notification_service.send_booking_confirmation(
+                    phone=shipment.sender_phone,
+                    booking_number=shipment.booking_number,
+                    courier_name=shipment.courier_name or "TBD",
+                    total_price=shipment.total_price or 0.0,
+                    receiver_country=shipment.receiver_country,
+                )
+            except Exception:
+                pass
+
+        db.commit()
+        db.refresh(shipment)
+        try:
+            from app.services.release_service import evaluate_release_gate
+            evaluate_release_gate(db, shipment)
+        except Exception as _rg_err:
+            logger.warning("Release gate evaluation failed after mock payment: %s", _rg_err)
+        return shipment
+
+    # Verify signature: HMAC-SHA256(order_id|payment_id, secret)
+    body = f"{razorpay_order_id}|{razorpay_payment_id}"
+    expected_sig = hmac.new(
+        RAZORPAY_KEY_SECRET.encode(),
+        body.encode(),
+        hashlib.sha256,
+    ).hexdigest()
+
+    if not hmac.compare_digest(expected_sig, razorpay_signature):
+        raise HTTPException(status_code=400, detail="Invalid payment signature")
 
     shipment = (
         db.query(Shipment)
@@ -439,37 +393,45 @@ def verify_and_capture(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found for this order")
 
-    # Idempotent: return immediately if already marked paid
-    if shipment.payment_status == "paid":
-        return shipment
-
-    if is_mock:
-        return capture_shipment_payment(
-            db=db,
-            shipment=shipment,
-            payment_id=razorpay_payment_id or "mock_payment",
-            source="Mock Gateway",
+    shipment.payment_status = "paid"
+    shipment.payment_id = razorpay_payment_id
+    if shipment.status in ("payment_pending", "pending"):
+        shipment.status = "booked"
+        event = TrackingEvent(
+            shipment_id=shipment.id,
+            status="booked",
+            title="Booking Confirmed",
+            source="Payment Gateway",
+            location="India",
+            description="Payment received successfully. Shipment booked and awaiting pickup.",
+            timestamp=datetime.datetime.utcnow(),
         )
+        db.add(event)
+        auto_assign_pickup(db, shipment)
+        notif = Notification(
+            user_id=shipment.customer_id,
+            title="Booking Confirmed",
+            message=f"Payment received for booking {shipment.booking_number}. Pickup scheduled.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        )
+        db.add(notif)
+        try:
+            notification_service.send_booking_confirmation(
+                phone=shipment.sender_phone,
+                booking_number=shipment.booking_number,
+                courier_name=shipment.courier_name or "TBD",
+                total_price=shipment.total_price or 0.0,
+                receiver_country=shipment.receiver_country,
+            )
+        except Exception:
+            pass
 
-    # Live signature verification
-    if not RAZORPAY_KEY_SECRET:
-        raise HTTPException(status_code=503, detail="Payment gateway secret is not configured.")
-    if not razorpay_payment_id or not razorpay_signature:
-        raise HTTPException(status_code=400, detail="Missing payment ID or signature.")
-
-    body = f"{razorpay_order_id}|{razorpay_payment_id}"
-    expected_sig = hmac.new(
-        RAZORPAY_KEY_SECRET.encode("utf-8"),
-        body.encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
-
-    if not hmac.compare_digest(expected_sig, razorpay_signature):
-        raise HTTPException(status_code=400, detail="Invalid payment signature")
-
-    return capture_shipment_payment(
-        db=db,
-        shipment=shipment,
-        payment_id=razorpay_payment_id,
-        source="Razorpay Gateway",
-    )
+    db.commit()
+    db.refresh(shipment)
+    try:
+        from app.services.release_service import evaluate_release_gate
+        evaluate_release_gate(db, shipment)
+    except Exception as _rg_err:
+        logger.warning("Release gate evaluation failed after live payment: %s", _rg_err)
+    return shipment

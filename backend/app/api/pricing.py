@@ -13,7 +13,6 @@ from app.services.pricing_service import (
 from app.models.pricing_rule import PricingConfig, CountryRateOverride
 from app.models.user import User
 from app.services import audit_service
-from app.core.cache import pricing_cache
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
 
@@ -52,9 +51,9 @@ class CountryRateCreate(BaseModel):
     documents_base_rate: float = 850.0
     estimated_days: str = "3-5 Business Days"
     is_active: bool = True
-    # B5: superadmin may target a specific tenant's rate card; NULL (default) is
-    # the platform-wide rate every tenant inherits unless it has its own row.
-    tenant_id: Optional[int] = None
+
+
+_STAFF_ROLES = ("superadmin", "admin", "finance", "operations", "staff")
 
 
 @router.post("/calculate", response_model=PricingResponse)
@@ -63,10 +62,11 @@ def calculate_rate(
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Customer-facing quote: final price only — no margin/cost breakdown."""
-    # B5: quote at the authenticated tenant's rates. Never trust a body-supplied
-    # tenant_id (cross-tenant price probing); unauthenticated → global default.
-    req.tenant_id = current_user.tenant_id if current_user else None
+    """Quote calculation: If staff (admin, superadmin, finance, ops) is authenticated,
+    return full internal breakdown (base_rate, fuel_surcharge, margins).
+    For public customer quotes, return sanitized final prices without internal costs."""
+    if current_user and current_user.role in _STAFF_ROLES:
+        return calculate_pricing(req, db)
     return calculate_pricing_for_customer(req, db)
 
 
@@ -74,13 +74,10 @@ def calculate_rate(
 def calculate_rate_with_breakdown(
     req: PricingRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     """Staff-only quote: full per-courier cost split — vendor cost, fuel, GST,
     margin, and the pickup-executive payout rule."""
-    # B5: staff breakdown reflects the acting tenant's rate card. Superadmin
-    # without a tenant → global default.
-    req.tenant_id = current_user.tenant_id
     response = calculate_pricing(req, db)
     return {
         "quote": response,
@@ -90,23 +87,23 @@ def calculate_rate_with_breakdown(
 
 @router.get("/config")
 def get_pricing_config(
+    include_inactive: bool = False,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     """Get active pricing configuration (GST %, fuel surcharge %, courier multipliers)."""
-    # B5: these admin endpoints manage the platform-wide default (tenant_id NULL).
-    # Per-tenant overrides are resolved at quote time (prefer-tenant-then-global).
-    cfg = db.query(PricingConfig).filter(PricingConfig.tenant_id.is_(None)).first()
+    cfg = db.query(PricingConfig).first()
     if not cfg:
         cfg = PricingConfig()
         db.add(cfg)
         db.commit()
         db.refresh(cfg)
 
-    rates = db.query(CountryRateOverride).filter(
-        CountryRateOverride.tenant_id.is_(None),
-        CountryRateOverride.is_active == True,
-    ).all()
+    query = db.query(CountryRateOverride)
+    if not include_inactive:
+        query = query.filter(CountryRateOverride.is_active == True)
+    rates = query.order_by(CountryRateOverride.country_name).all()
+
     fields = [
         "gst_percentage", "gst_mode", "fuel_surcharge_percentage",
         "volumetric_divisor", "min_chargeable_weight_kg",
@@ -126,10 +123,10 @@ def get_pricing_config(
 def update_pricing_config(
     req: PricingConfigUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     """Admin: update global fuel surcharge %, GST %, or courier rate multipliers."""
-    cfg = db.query(PricingConfig).filter(PricingConfig.tenant_id.is_(None)).first()
+    cfg = db.query(PricingConfig).first()
     if not cfg:
         cfg = PricingConfig()
         db.add(cfg)
@@ -149,33 +146,39 @@ def update_pricing_config(
 
     db.commit()
     db.refresh(cfg)
-    pricing_cache.clear()  # config change must be visible immediately
+    from app.services.pricing_service import invalidate_pricing_cache
+    invalidate_pricing_cache()
     return cfg
 
 
+@router.get("/country-overrides")
+def list_country_overrides(
+    include_inactive: bool = True,
+    search: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
+):
+    """Admin: list all custom per-country rate overrides."""
+    query = db.query(CountryRateOverride)
+    if not include_inactive:
+        query = query.filter(CountryRateOverride.is_active == True)
+    if search:
+        query = query.filter(CountryRateOverride.country_name.ilike(f"%{search}%"))
+    return query.order_by(CountryRateOverride.country_name).all()
+
+
 @router.post("/rate-override")
+@router.post("/country-overrides")
 def create_or_update_rate_override(
     req: CountryRateCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
-    """Admin: add or update custom per-country rate override.
-
-    B5: a superadmin may pass `tenant_id` to seed a specific tenant's rate card;
-    otherwise the row is the platform default (`tenant_id` NULL). Lookup is
-    scoped to that same tenant so a tenant override never collides with global.
-    """
+    """Admin: add or update custom per-country rate override."""
     c_name = req.country_name.strip()
-    # Only a superadmin may target another tenant's rate card.
-    scope_tid = req.tenant_id if current_user.role == "superadmin" else None
-    q = db.query(CountryRateOverride).filter(CountryRateOverride.country_name.ilike(c_name))
-    if scope_tid is None:
-        q = q.filter(CountryRateOverride.tenant_id.is_(None))
-    else:
-        q = q.filter(CountryRateOverride.tenant_id == scope_tid)
-    override = q.first()
+    override = db.query(CountryRateOverride).filter(CountryRateOverride.country_name.ilike(c_name)).first()
     if not override:
-        override = CountryRateOverride(country_name=c_name, tenant_id=scope_tid)
+        override = CountryRateOverride(country_name=c_name)
         db.add(override)
 
     override.per_kg_rate = req.per_kg_rate
@@ -185,22 +188,21 @@ def create_or_update_rate_override(
 
     db.commit()
     db.refresh(override)
-    pricing_cache.clear()  # rate change must be visible immediately
     return override
 
 
 @router.delete("/rate-override/{override_id}")
+@router.delete("/country-overrides/{override_id}")
 def delete_rate_override(
     override_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
     override = db.query(CountryRateOverride).filter(CountryRateOverride.id == override_id).first()
     if not override:
         raise HTTPException(status_code=404, detail="Rate override not found")
     db.delete(override)
     db.commit()
-    pricing_cache.clear()
     return {"message": "Rate override deleted successfully"}
 
 

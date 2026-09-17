@@ -53,16 +53,16 @@ class Settings(BaseSettings):
     ALLOW_SQLITE_FALLBACK: bool = False
     SQLITE_FALLBACK_URL: str = "sqlite:///./icms.db"
 
+    # Optional read-cache (app/core/cache.py). Blank disables caching outright
+    # — every cache_get() call becomes a no-op miss rather than an error, so
+    # leaving this unset is always safe, just slower on cache-eligible reads.
+    REDIS_URL: str = ""
+
     # Tenant a self-service customer is assigned to when the request carries no
     # tenant context (mobile app / direct API, i.e. an unmapped domain). The
     # strict domain resolver still returns None; only customer signup/login fall
     # back to this so the customer app is not locked out of tenant-scoped routes.
     DEFAULT_TENANT_ID: int = 1
-    # B2: when True (strict multi-tenant deployments), customer self-registration
-    # is rejected unless the request resolves a tenant (X-Tenant-Slug / mapped
-    # domain) — never silently placed in the default tenant. Off by default so
-    # single-tenant / default-tenant deployments keep working.
-    REQUIRE_TENANT_FOR_SIGNUP: bool = False
     JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
     JWT_ALGORITHM: str = "HS256"
     # Key for encrypting MFA TOTP secrets at rest (app/core/crypto.py). If unset,
@@ -77,6 +77,11 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_DAYS: int = 30
 
     FRONTEND_URL: str = "http://localhost:3000"
+    # Admin and super-admin apps' own public URLs — used to build Google
+    # OAuth2 redirect targets (see app/api/auth_google.py) so each app's
+    # sign-in lands back on that same app, not the customer portal.
+    ADMIN_URL: str = "http://localhost:3001"
+    SUPERADMIN_URL: str = "http://localhost:3002"
 
     # --- Internal service-to-service auth (superadmin-backend <-> this monolith) ---
     # Shared secret checked on every /internal/* route. Must match the same-named
@@ -187,6 +192,17 @@ class Settings(BaseSettings):
     # Webhook secret from Razorpay dashboard — required for /api/payments/webhook.
     # Set this in .env; leave blank to disable webhook endpoint.
     RAZORPAY_WEBHOOK_SECRET: str = ""
+
+    # --- Google OAuth2 (shared by the portal, admin, and super-admin apps) ---
+    # From Google Cloud Console → APIs & Services → Credentials. Leave blank
+    # to keep the feature disabled (GET /api/auth/google/status reports
+    # enabled: false, and every app hides its "Sign in with Google" button).
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    # Must exactly match an "Authorized redirect URI" in the Google Cloud
+    # Console client — the backend's own public callback URL, e.g.
+    # https://apiuniex.example.com/api/auth/google/callback
+    GOOGLE_REDIRECT_URI: str = ""
 
     # --- Notifications / Twilio / 2Factor ---
     TWILIO_ACCOUNT_SID: str = ""

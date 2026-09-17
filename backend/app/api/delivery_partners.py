@@ -2,25 +2,38 @@
 rule-based file import, and legacy lane-rate management.
 """
 import datetime
+import math
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel, model_validator
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, require_role
+from app.core.deps import get_db, require_role, get_current_user_optional
 from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab, PartnerZoneRule
 from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
 from app.models.user import User
-from app.services import audit_service
+from app.services import audit_service, partner_rate_service
 from app.services.partner_import_service import (
     PARSERS, stage_import, verify_sample_quotes, validate_parsed_data,
+    sync_markdown_rate_guide, parse_zone_mapping_table,
 )
 from app.services.pricing_service import get_pricing_config
 
 router = APIRouter(prefix="/partners", tags=["delivery-partners"])
 
 _STAFF = ("superadmin", "admin", "finance")
+
+
+def _check_num(v: Optional[float], name: str, min_val: Optional[float] = 0.0, max_val: Optional[float] = None) -> Optional[float]:
+    if v is not None:
+        if math.isnan(v) or math.isinf(v):
+            raise ValueError(f"{name} cannot be NaN or Infinity")
+        if min_val is not None and v < min_val:
+            raise ValueError(f"{name} cannot be less than {min_val}")
+        if max_val is not None and v > max_val:
+            raise ValueError(f"{name} cannot exceed {max_val}")
+    return v
 
 
 class PartnerUpdate(BaseModel):
@@ -43,9 +56,27 @@ class PartnerUpdate(BaseModel):
     estimated_days: Optional[str] = None
     default_service: Optional[str] = None
 
+    @model_validator(mode="after")
+    def _validate_fields(self):
+        if self.pricing_mode and self.pricing_mode not in ("RATE_CARD", "DERIVED", "LEGACY_ZONE"):
+            raise ValueError(f"Invalid pricing_mode: {self.pricing_mode}")
+        _check_num(self.derived_multiplier, "derived_multiplier", min_val=0.001)
+        _check_num(self.fuel_percentage, "fuel_percentage", min_val=0.0, max_val=500.0)
+        _check_num(self.gst_percentage, "gst_percentage", min_val=0.0, max_val=100.0)
+        _check_num(self.awb_fee, "awb_fee", min_val=0.0)
+        _check_num(self.covid_surcharge, "covid_surcharge", min_val=0.0)
+        _check_num(self.percentage_surcharge, "percentage_surcharge", min_val=0.0, max_val=500.0)
+        _check_num(self.per_kg_surcharge, "per_kg_surcharge", min_val=0.0)
+        _check_num(self.margin_percentage, "margin_percentage", min_val=0.0, max_val=99.99)
+        _check_num(self.margin_flat_inr, "margin_flat_inr", min_val=0.0)
+        _check_num(self.margin_per_kg_inr, "margin_per_kg_inr", min_val=0.0)
+        _check_num(self.min_chargeable_weight_kg, "min_chargeable_weight_kg", min_val=0.0)
+        _check_num(self.min_cost, "min_cost", min_val=0.0)
+        return self
+
 
 class PartnerZoneRuleCreate(BaseModel):
-    partner_code: str
+    partner_code: Optional[str] = None
     zone: str
     percentage_surcharge: Optional[float] = None
     per_kg_surcharge: Optional[float] = None
@@ -53,6 +84,19 @@ class PartnerZoneRuleCreate(BaseModel):
     margin_percentage: Optional[float] = None
     margin_flat_inr: Optional[float] = None
     margin_per_kg_inr: Optional[float] = None
+
+    @model_validator(mode="after")
+    def _validate_fields(self):
+        if not self.zone or not self.zone.strip():
+            raise ValueError("zone is required")
+        _check_num(self.percentage_surcharge, "percentage_surcharge", min_val=0.0, max_val=500.0)
+        _check_num(self.per_kg_surcharge, "per_kg_surcharge", min_val=0.0)
+        _check_num(self.min_cost, "min_cost", min_val=0.0)
+        _check_num(self.margin_percentage, "margin_percentage", min_val=0.0, max_val=99.99)
+        _check_num(self.margin_flat_inr, "margin_flat_inr", min_val=0.0)
+        _check_num(self.margin_per_kg_inr, "margin_per_kg_inr", min_val=0.0)
+        return self
+
 
 class PartnerZoneRuleUpdate(BaseModel):
     percentage_surcharge: Optional[float] = None
@@ -62,6 +106,16 @@ class PartnerZoneRuleUpdate(BaseModel):
     margin_flat_inr: Optional[float] = None
     margin_per_kg_inr: Optional[float] = None
 
+    @model_validator(mode="after")
+    def _validate_fields(self):
+        _check_num(self.percentage_surcharge, "percentage_surcharge", min_val=0.0, max_val=500.0)
+        _check_num(self.per_kg_surcharge, "per_kg_surcharge", min_val=0.0)
+        _check_num(self.min_cost, "min_cost", min_val=0.0)
+        _check_num(self.margin_percentage, "margin_percentage", min_val=0.0, max_val=99.99)
+        _check_num(self.margin_flat_inr, "margin_flat_inr", min_val=0.0)
+        _check_num(self.margin_per_kg_inr, "margin_per_kg_inr", min_val=0.0)
+        return self
+
 
 class ZoneCreate(BaseModel):
     match_type: str = "COUNTRY"
@@ -69,6 +123,18 @@ class ZoneCreate(BaseModel):
     country: Optional[str] = None
     zone: str
     service: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _validate_fields(self):
+        if self.match_type not in ("COUNTRY", "POSTCODE_PREFIX", "POSTCODE_RANGE"):
+            raise ValueError(f"Invalid match_type: {self.match_type}")
+        if not self.match_value or not self.match_value.strip():
+            raise ValueError("match_value cannot be empty")
+        if not self.zone or not self.zone.strip():
+            raise ValueError("zone cannot be empty")
+        if self.match_type in ("POSTCODE_PREFIX", "POSTCODE_RANGE") and (not self.country or not self.country.strip()):
+            raise ValueError("country is required when match_type is POSTCODE_PREFIX or POSTCODE_RANGE")
+        return self
 
 
 class SlabCreate(BaseModel):
@@ -79,18 +145,84 @@ class SlabCreate(BaseModel):
     upto_weight_kg: float
     rate: float
     rate_basis: str = "FLAT"
+    base_rate: Optional[float] = None
+    base_weight_kg: Optional[float] = None
+    increment_step_kg: Optional[float] = 1.0
+    min_charge: Optional[float] = None
+    min_weight_kg: Optional[float] = None
     effective_from: Optional[datetime.datetime] = None
     effective_to: Optional[datetime.datetime] = None
 
     @model_validator(mode="after")
     def _check_bounds(self):
-        if self.from_weight_kg < 0:
-            raise ValueError("from_weight_kg cannot be negative")
+        _check_num(self.from_weight_kg, "from_weight_kg", min_val=0.0)
+        _check_num(self.upto_weight_kg, "upto_weight_kg", min_val=0.0001)
+        _check_num(self.rate, "rate", min_val=0.0)
+        _check_num(self.base_rate, "base_rate", min_val=0.0)
+        _check_num(self.base_weight_kg, "base_weight_kg", min_val=0.0)
+        _check_num(self.increment_step_kg, "increment_step_kg", min_val=0.0001)
+        _check_num(self.min_charge, "min_charge", min_val=0.0)
+        _check_num(self.min_weight_kg, "min_weight_kg", min_val=0.0)
+        if self.rate_basis not in ("FLAT", "PER_KG", "INCREMENTAL_PER_KG"):
+            raise ValueError(f"Invalid rate_basis: {self.rate_basis}")
+        if not self.zone or not self.zone.strip():
+            raise ValueError("zone cannot be empty")
         if self.upto_weight_kg <= self.from_weight_kg:
+            raise ValueError("upto_weight_kg must be greater than from_weight_kg")
+        if self.base_weight_kg is not None and self.base_weight_kg > self.upto_weight_kg:
+            raise ValueError("base_weight_kg cannot exceed upto_weight_kg")
+        if self.effective_from and self.effective_to and self.effective_to <= self.effective_from:
+            raise ValueError("effective_to must be after effective_from")
+        return self
+
+
+class SlabUpdate(BaseModel):
+    service: Optional[str] = None
+    category: Optional[str] = None
+    zone: Optional[str] = None
+    from_weight_kg: Optional[float] = None
+    upto_weight_kg: Optional[float] = None
+    rate: Optional[float] = None
+    rate_basis: Optional[str] = None
+    base_rate: Optional[float] = None
+    base_weight_kg: Optional[float] = None
+    increment_step_kg: Optional[float] = None
+    min_charge: Optional[float] = None
+    min_weight_kg: Optional[float] = None
+    effective_from: Optional[datetime.datetime] = None
+    effective_to: Optional[datetime.datetime] = None
+
+    @model_validator(mode="after")
+    def _check_bounds(self):
+        _check_num(self.from_weight_kg, "from_weight_kg", min_val=0.0)
+        _check_num(self.upto_weight_kg, "upto_weight_kg", min_val=0.0001)
+        _check_num(self.rate, "rate", min_val=0.0)
+        _check_num(self.base_rate, "base_rate", min_val=0.0)
+        _check_num(self.base_weight_kg, "base_weight_kg", min_val=0.0)
+        _check_num(self.increment_step_kg, "increment_step_kg", min_val=0.0001)
+        _check_num(self.min_charge, "min_charge", min_val=0.0)
+        _check_num(self.min_weight_kg, "min_weight_kg", min_val=0.0)
+        if self.rate_basis is not None and self.rate_basis not in ("FLAT", "PER_KG", "INCREMENTAL_PER_KG"):
+            raise ValueError(f"Invalid rate_basis: {self.rate_basis}")
+        if self.from_weight_kg is not None and self.upto_weight_kg is not None and self.upto_weight_kg <= self.from_weight_kg:
             raise ValueError("upto_weight_kg must be greater than from_weight_kg")
         if self.effective_from and self.effective_to and self.effective_to <= self.effective_from:
             raise ValueError("effective_to must be after effective_from")
         return self
+
+
+class ZoneUpdate(BaseModel):
+    """All fields optional — only supplied ones are changed. Previously an
+    admin had to delete + recreate a zone row to fix a typo'd target zone,
+    which briefly left the destination unmapped for that partner."""
+    match_type: Optional[str] = None
+    match_value: Optional[str] = None
+    country: Optional[str] = None
+    zone: Optional[str] = None
+    service: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
 
 
 @router.get("")
@@ -198,10 +330,12 @@ def delete_partner(
     partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
     if not partner:
         raise HTTPException(404, "Partner not found")
-    
-    # Optional: We could check if shipments are linked to this partner before deleting.
-    # For now, we will allow deletion (which might cascade or leave orphans if not properly foreign-keyed).
-    # Assuming standard soft-delete isn't implemented on DeliveryPartner, we hard delete.
+
+    # Clean up associated child records to prevent orphaned rates and zones
+    db.query(PartnerRateSlab).filter(PartnerRateSlab.partner_code == partner.code).delete()
+    db.query(PartnerZone).filter(PartnerZone.partner_code == partner.code).delete()
+    db.query(PartnerZoneRule).filter(PartnerZoneRule.partner_code == partner.code).delete()
+
     db.delete(partner)
     audit_service.record(db, action="delivery_partner.delete", actor=current_user,
                           entity_type="delivery_partner", entity_id=partner.id,
@@ -228,13 +362,86 @@ def create_zone(
     code: str, req: ZoneCreate, db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF)),
 ):
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
+    if not partner:
+        raise HTTPException(404, f"Partner '{code}' not found")
+
+    match_type = (req.match_type or "COUNTRY").strip()
+    match_val = req.match_value.strip().lower()
+    zone_str = req.zone.strip()
+    if zone_str.lower().startswith("zone "):
+        zone_str = zone_str[5:].strip()
+
+    country_val = req.country.strip() if req.country else (
+        req.match_value.strip().title() if match_type == "COUNTRY" else None
+    )
+    svc = req.service.strip() if req.service else None
+
+    # Upsert if existing mapping exists for this partner + country + match_type + match_value + service
+    filter_args = [
+        PartnerZone.partner_code == code.upper(),
+        PartnerZone.match_type == match_type,
+        PartnerZone.match_value == match_val,
+        PartnerZone.service == svc,
+    ]
+    if country_val:
+        filter_args.append(PartnerZone.country == country_val)
+    else:
+        filter_args.append(PartnerZone.country.is_(None))
+
+    existing = db.query(PartnerZone).filter(*filter_args).first()
+
+    if existing:
+        existing.zone = zone_str
+        existing.country = country_val
+        existing.is_active = True
+        existing.source = "manual entry"
+        db.commit()
+        db.refresh(existing)
+        return existing
+
     zone = PartnerZone(
-        partner_code=code.upper(), match_type=req.match_type,
-        match_value=req.match_value.strip().lower(), country=req.country,
-        zone=req.zone, service=req.service, source="manual entry",
+        partner_code=code.upper(),
+        match_type=match_type,
+        match_value=match_val,
+        country=country_val,
+        zone=zone_str,
+        service=svc,
+        source="manual entry",
+        is_active=True,
     )
     db.add(zone)
     db.commit()
+    db.refresh(zone)
+    return zone
+
+
+@router.patch("/zones/{zone_id}")
+def update_zone(
+    zone_id: int, req: ZoneUpdate, db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    zone = db.query(PartnerZone).filter(PartnerZone.id == zone_id).first()
+    if not zone:
+        raise HTTPException(404, "Zone not found")
+
+    updates = req.model_dump(exclude_unset=True)
+    if "match_value" in updates and updates["match_value"] is not None:
+        updates["match_value"] = updates["match_value"].strip().lower()
+    if "zone" in updates and updates["zone"] is not None:
+        z = updates["zone"].strip()
+        if z.lower().startswith("zone "):
+            z = z[5:].strip()
+        updates["zone"] = z
+
+    old_value = {"match_value": zone.match_value, "zone": zone.zone, "service": zone.service}
+    for field, val in updates.items():
+        setattr(zone, field, val)
+    zone.source = "manual edit"
+
+    audit_service.record(db, action="partner_zone.update", actor=current_user,
+                          entity_type="partner_zone", entity_id=zone.id,
+                          old_value=old_value, new_value=updates, commit=True)
     db.refresh(zone)
     return zone
 
@@ -247,6 +454,107 @@ def delete_zone(zone_id: int, db: Session = Depends(get_db), current_user: User 
     db.delete(zone)
     db.commit()
     return {"deleted": True}
+
+
+class ResolveZoneRequest(BaseModel):
+    country: str
+    postal_code: Optional[str] = None
+    partner_code: Optional[str] = None
+    service: Optional[str] = None
+
+
+@router.get("/{code}/resolve-zone")
+def resolve_partner_zone(
+    code: str,
+    country: Optional[str] = "",
+    postal_code: Optional[str] = None,
+    service: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Reactive Zone Resolution endpoint for frontend UI.
+    Resolves country + optional postal code -> zone for this specific partner/vendor.
+    Enforces country-scoped matching (postcodes never leak across countries).
+    """
+    code_upper = code.upper()
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code_upper).first()
+    if not partner:
+        raise HTTPException(404, f"Partner '{code}' not found")
+
+    target_code = (
+        partner.derived_reference.upper()
+        if partner.pricing_mode == "DERIVED" and partner.derived_reference
+        else code_upper
+    )
+
+    clean_country = (country or "").strip()
+    clean_postal = (postal_code or "").strip() if postal_code else None
+
+    if not clean_country:
+        return {
+            "partner_code": code_upper,
+            "target_partner_code": target_code,
+            "country": "",
+            "postal_code": clean_postal,
+            "zone": None,
+            "match_type": None,
+            "match_value": None,
+            "is_matched": False,
+            "message": "Please select a destination country",
+        }
+
+    zone_row = partner_rate_service.resolve_zone(
+        db, target_code, country=clean_country, postal_code=clean_postal, service=service
+    )
+    if not zone_row:
+        return {
+            "partner_code": code_upper,
+            "target_partner_code": target_code,
+            "country": clean_country,
+            "postal_code": clean_postal,
+            "zone": None,
+            "match_type": None,
+            "match_value": None,
+            "is_matched": False,
+            "message": f"No matching zone found for {clean_country}" + (f" / {clean_postal}" if clean_postal else ""),
+        }
+
+    match_desc = "country fallback"
+    if zone_row.match_type == "POSTCODE_PREFIX":
+        match_desc = f"postcode prefix '{zone_row.match_value}'"
+    elif zone_row.match_type == "POSTCODE_RANGE":
+        match_desc = f"postcode range '{zone_row.match_value}'"
+
+    return {
+        "partner_code": code_upper,
+        "target_partner_code": target_code,
+        "country": clean_country,
+        "postal_code": clean_postal,
+        "zone": zone_row.zone,
+        "match_type": zone_row.match_type,
+        "match_value": zone_row.match_value,
+        "service": zone_row.service,
+        "is_matched": True,
+        "message": f"Zone {zone_row.zone} — matched by {match_desc}",
+    }
+
+
+@router.post("/resolve-zone")
+def resolve_zone_multi(
+    req: ResolveZoneRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """POST wrapper for reactive zone resolution."""
+    code = (req.partner_code or "DHL").upper()
+    return resolve_partner_zone(
+        code=code,
+        country=req.country,
+        postal_code=req.postal_code,
+        service=req.service,
+        db=db,
+        current_user=current_user,
+    )
 
 
 @router.get("/{code}/slabs")
@@ -267,10 +575,44 @@ def create_slab(
     code: str, req: SlabCreate, db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF)),
 ):
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code.upper()).first()
+    if not partner:
+        raise HTTPException(404, f"Partner '{code}' not found")
+
+    # Check for exact duplicate
+    existing_exact = db.query(PartnerRateSlab).filter(
+        PartnerRateSlab.partner_code == code.upper(),
+        PartnerRateSlab.zone == req.zone,
+        PartnerRateSlab.category == req.category,
+        PartnerRateSlab.service == req.service,
+        PartnerRateSlab.from_weight_kg == req.from_weight_kg,
+        PartnerRateSlab.upto_weight_kg == req.upto_weight_kg,
+        PartnerRateSlab.is_active.is_(True),
+    ).first()
+    if existing_exact:
+        raise HTTPException(400, "A slab with this exact weight range already exists for this zone and category")
+
+    # Check for overlapping slabs within the same partner, zone, category, and service
+    existing_overlapping = db.query(PartnerRateSlab).filter(
+        PartnerRateSlab.partner_code == code.upper(),
+        PartnerRateSlab.zone == req.zone,
+        PartnerRateSlab.category == req.category,
+        PartnerRateSlab.service == req.service,
+        PartnerRateSlab.is_active.is_(True),
+        PartnerRateSlab.from_weight_kg < req.upto_weight_kg,
+        PartnerRateSlab.upto_weight_kg > req.from_weight_kg,
+    ).first()
+    if existing_overlapping:
+        raise HTTPException(400, f"Slab ({req.from_weight_kg}-{req.upto_weight_kg}kg) overlaps with existing slab ({existing_overlapping.from_weight_kg}-{existing_overlapping.upto_weight_kg}kg)")
+
     slab = PartnerRateSlab(
         partner_code=code.upper(), service=req.service, category=req.category,
         zone=req.zone, from_weight_kg=req.from_weight_kg, upto_weight_kg=req.upto_weight_kg,
-        rate=req.rate, rate_basis=req.rate_basis, source="manual entry",
+        rate=req.rate, rate_basis=req.rate_basis,
+        base_rate=req.base_rate, base_weight_kg=req.base_weight_kg,
+        increment_step_kg=req.increment_step_kg or 1.0,
+        min_charge=req.min_charge, min_weight_kg=req.min_weight_kg,
+        source="manual entry",
         effective_from=req.effective_from, effective_to=req.effective_to,
     )
     db.add(slab)
@@ -279,8 +621,70 @@ def create_slab(
     return slab
 
 
+def _perform_update_slab(slab_id: int, req: SlabUpdate, db: Session, current_user: User) -> PartnerRateSlab:
+    slab = db.query(PartnerRateSlab).filter(PartnerRateSlab.id == slab_id).first()
+    if not slab:
+        raise HTTPException(404, "Slab not found")
+
+    updates = req.model_dump(exclude_unset=True)
+
+    # Bounds check against the POST-update state (mixing existing + incoming
+    # fields), same rule SlabCreate enforces — a partial update ("just
+    # correct the rate") shouldn't be able to end up with an invalid
+    # from/upto pair the create path would have rejected outright.
+    new_from = updates.get("from_weight_kg", slab.from_weight_kg)
+    new_upto = updates.get("upto_weight_kg", slab.upto_weight_kg)
+    if new_from is not None and new_from < 0:
+        raise HTTPException(422, "from_weight_kg cannot be negative")
+    if new_upto is not None and new_from is not None and new_upto <= new_from:
+        raise HTTPException(422, "upto_weight_kg must be greater than from_weight_kg")
+
+    old_value = {"zone": slab.zone, "rate": slab.rate, "upto_weight_kg": slab.upto_weight_kg}
+    for field, val in updates.items():
+        setattr(slab, field, val)
+    slab.source = "manual edit"
+
+    audit_service.record(db, action="partner_rate_slab.update", actor=current_user,
+                          entity_type="partner_rate_slab", entity_id=slab.id,
+                          old_value=old_value, new_value=updates, commit=True)
+    db.refresh(slab)
+    return slab
+
+
+@router.put("/{code}/slabs/{slab_id}")
+@router.patch("/{code}/slabs/{slab_id}")
+def update_partner_slab(
+    code: str, slab_id: int, req: SlabUpdate, db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    return _perform_update_slab(slab_id, req, db, current_user)
+
+
+@router.put("/slabs/{slab_id}")
+@router.patch("/slabs/{slab_id}")
+def update_slab(
+    slab_id: int, req: SlabUpdate, code: Optional[str] = None, db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    return _perform_update_slab(slab_id, req, db, current_user)
+
+
+@router.delete("/{code}/slabs/{slab_id}")
+def delete_partner_slab(
+    code: str, slab_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))
+):
+    slab = db.query(PartnerRateSlab).filter(PartnerRateSlab.id == slab_id).first()
+    if not slab:
+        raise HTTPException(404, "Slab not found")
+    db.delete(slab)
+    db.commit()
+    return {"deleted": True}
+
+
 @router.delete("/slabs/{slab_id}")
-def delete_slab(slab_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))):
+def delete_slab(
+    slab_id: int, code: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(require_role(*_STAFF))
+):
     slab = db.query(PartnerRateSlab).filter(PartnerRateSlab.id == slab_id).first()
     if not slab:
         raise HTTPException(404, "Slab not found")
@@ -302,6 +706,21 @@ def create_zone_rule(
     code: str, req: PartnerZoneRuleCreate, db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF)),
 ):
+    existing = db.query(PartnerZoneRule).filter(
+        PartnerZoneRule.partner_code == code.upper(),
+        PartnerZoneRule.zone == req.zone,
+    ).first()
+    if existing:
+        existing.percentage_surcharge = req.percentage_surcharge
+        existing.per_kg_surcharge = req.per_kg_surcharge
+        existing.min_cost = req.min_cost
+        existing.margin_percentage = req.margin_percentage
+        existing.margin_flat_inr = req.margin_flat_inr
+        existing.margin_per_kg_inr = req.margin_per_kg_inr
+        db.commit()
+        db.refresh(existing)
+        return existing
+
     rule = PartnerZoneRule(
         partner_code=code.upper(), zone=req.zone,
         percentage_surcharge=req.percentage_surcharge,
@@ -363,20 +782,62 @@ def import_rate_card(
     only after the same verification has run.
     """
     code_upper = code.upper()
-    parser = PARSERS.get(code_upper)
-    if not parser:
-        raise HTTPException(400, f"No import rule for partner '{code}'. Supported: {list(PARSERS)}")
-
+    filename_lower = (file.filename or "").lower()
     content = file.file.read()
-    try:
-        zones, slabs, warnings = parser(content)
-    except Exception as exc:
-        raise HTTPException(422, f"Could not parse file: {exc}")
+
+    preview_rows: List[dict] = []
+    # If the file is a Markdown rate guide (.md / .markdown / ALL target / begins with #)
+    is_markdown = (
+        filename_lower.endswith((".md", ".markdown"))
+        or code_upper in ("ALL", "MASTER")
+        or content[:200].lstrip().startswith(b"# ")
+    )
+    if is_markdown:
+        get_pricing_config(db)
+        result = sync_markdown_rate_guide(db, content, target_partner=code_upper, dry_run=dry_run)
+        if not dry_run:
+            audit_service.record(
+                db, action="delivery_partner.import_master_guide", actor=current_user,
+                entity_type="delivery_partner", entity_id=None,
+                new_value={"partner_code": code_upper, "filename": file.filename, **result},
+            )
+        return result
+
+    # Check if tabular zone mapping (CSV, TSV, or generic sheet)
+    is_tabular = filename_lower.endswith((".csv", ".tsv")) or code_upper not in PARSERS
+    if is_tabular:
+        zones, slabs, warnings, preview_rows = parse_zone_mapping_table(content, file.filename or "")
+    else:
+        parser = PARSERS.get(code_upper)
+        try:
+            zones, slabs, warnings = parser(content)
+        except Exception as exc:
+            # Fallback to tabular parser
+            try:
+                zones, slabs, warnings, preview_rows = parse_zone_mapping_table(content, file.filename or "")
+            except Exception:
+                raise HTTPException(422, f"Could not parse file: {exc}")
 
     if not zones and not slabs:
         raise HTTPException(422, "Nothing recognisable in this file — check it's the right vendor's sheet.")
 
     warnings = list(warnings) + validate_parsed_data(zones, slabs)
+
+    if not preview_rows and zones:
+        preview_rows = [
+            {
+                "row_index": i + 1,
+                "country": z.get("country") or z.get("match_value", "").title(),
+                "match_type": z.get("match_type", "COUNTRY"),
+                "match_value": z.get("match_value", ""),
+                "zone": z.get("zone", ""),
+                "service": z.get("service") or "—",
+                "status": "VALID",
+                "status_label": "Valid Mapping",
+                "notes": f"Mapped to Zone {z.get('zone', '')}",
+            }
+            for i, z in enumerate(zones[:100])
+        ]
 
     # Bootstrap the global pricing config OUTSIDE the staged-import
     # transaction: get_pricing_config() commits when creating its default row
@@ -396,7 +857,8 @@ def import_rate_card(
     if dry_run:
         return {
             "dry_run": True, "zones_found": len(zones), "slabs_found": len(slabs),
-            "warnings": warnings, "sample_zones": zones[:10], "sample_slabs": slabs[:10],
+            "warnings": warnings, "preview_rows": preview_rows,
+            "sample_zones": zones[:10], "sample_slabs": slabs[:10],
             "sample_quotes": sample_quotes,
         }
 
@@ -406,7 +868,7 @@ def import_rate_card(
         new_value={"partner_code": code_upper, "filename": file.filename, **staged},
     )
     db.commit()
-    return {"dry_run": False, "warnings": warnings, "sample_quotes": sample_quotes, **staged}
+    return {"dry_run": False, "warnings": warnings, "preview_rows": preview_rows, "sample_quotes": sample_quotes, **staged}
 
 
 # ---------------------------------------------------------------------------
@@ -649,3 +1111,81 @@ def delete_lane_slab(
     db.delete(slab)
     db.commit()
     return {"deleted": True}
+
+
+class ZoneResolveRequest(BaseModel):
+    country: str
+    postal_code: Optional[str] = None
+    service: Optional[str] = None
+
+
+@router.get("/{code}/resolve-zone")
+def resolve_partner_zone(
+    code: str,
+    country: str,
+    postal_code: Optional[str] = None,
+    service: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """
+    Reactive endpoint to resolve the applicable zone for a given partner + destination country + optional postal code.
+    Returns matched zone, match_type, match_value, and resolved canonical country.
+    """
+    from app.services.partner_rate_service import resolve_zone
+
+    code_upper = code.upper()
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == code_upper).first()
+    if not partner:
+        raise HTTPException(404, f"Delivery partner '{code}' not found")
+
+    target_code = partner.derived_reference if partner.pricing_mode == "DERIVED" and partner.derived_reference else code_upper
+
+    matched_zone = resolve_zone(db, target_code, country=country, postal_code=postal_code, service=service)
+    if matched_zone:
+        return {
+            "partner_code": code_upper,
+            "zone": str(matched_zone.zone),
+            "match_type": matched_zone.match_type,
+            "match_value": matched_zone.match_value,
+            "country": matched_zone.country or country,
+        }
+
+    return {
+        "partner_code": code_upper,
+        "zone": None,
+        "match_type": None,
+        "match_value": None,
+        "country": country,
+    }
+
+
+@router.post("/resolve-zone")
+def resolve_multi_partner_zone(
+    country: str = "",
+    postal_code: Optional[str] = None,
+    service: Optional[str] = None,
+    req: Optional[ZoneResolveRequest] = None,
+    db: Session = Depends(get_db),
+):
+    """
+    Resolves destination zone across all active delivery partners for given country + postal code.
+    """
+    target_country = req.country if req and req.country else country
+    target_pc = req.postal_code if req and req.postal_code else postal_code
+    target_svc = req.service if req and req.service else service
+
+    if not target_country:
+        raise HTTPException(400, "Destination country is required")
+
+    partners = db.query(DeliveryPartner).filter(DeliveryPartner.is_active == True).all()
+    results = {}
+    for p in partners:
+        results[p.code] = resolve_partner_zone(
+            p.code,
+            country=target_country,
+            postal_code=target_pc,
+            service=target_svc,
+            db=db,
+        )
+    return results
+

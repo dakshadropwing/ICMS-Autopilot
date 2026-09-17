@@ -1,4 +1,3 @@
-import datetime
 from typing import Optional
 from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -97,39 +96,7 @@ def require_role(*roles: str):
     return checker
 
 
-def _assert_tenant_active(db: Session, tenant_id: int) -> None:
-    """B3 — subscription enforcement on tenant-scoped data routes.
-
-    Blocks requests from a tenant whose subscription is inactive
-    (suspended / cancelled, or expired past its grace period). Active / trial /
-    pending tenants pass. Superadmin is exempt (checked by the caller). This is
-    the single request-time gate that stops an already-issued JWT from working
-    after a tenant is locked — enforcement previously only ran at login/CRM.
-    """
-    from app.models.tenant import Tenant
-    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
-    if tenant is None:
-        return
-    now = datetime.datetime.utcnow()
-    # Lazily flip an over-grace subscription to expired (mirrors get_current_tenant).
-    if tenant.subscription_ends_at and tenant.status not in ("suspended", "cancelled", "expired"):
-        grace = tenant.grace_period_days or 3
-        if now > tenant.subscription_ends_at + datetime.timedelta(days=grace):
-            tenant.status = "expired"
-            tenant.is_active = False
-            db.commit()
-    if tenant.status in ("suspended", "expired", "cancelled"):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Your organisation's subscription is inactive. "
-                   "Please contact your administrator to restore access.",
-        )
-
-
-def get_tenant_id(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> int:
+def get_tenant_id(current_user: User = Depends(get_current_user)) -> int:
     """Resolve tenant_id for the authenticated user.
 
     Superadmins have no enforced tenant boundary here — they use the
@@ -154,7 +121,6 @@ def get_tenant_id(
             detail="User account is not associated with a tenant organisation. "
                    "Contact your administrator.",
         )
-    _assert_tenant_active(db, current_user.tenant_id)
     return current_user.tenant_id
 
 

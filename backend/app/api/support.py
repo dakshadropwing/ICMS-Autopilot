@@ -129,10 +129,7 @@ def create_ticket(
 
     # If guest provided an email, see if user exists in DB
     if not user_id and sender_email:
-        # B6: match the guest to a user within this tenant only.
-        matched_user = db.query(User).filter(
-            User.email == sender_email, User.tenant_id == tenant_id
-        ).first()
+        matched_user = db.query(User).filter(User.email == sender_email).first()
         if matched_user:
             user_id = matched_user.id
             if not sender_name or sender_name == "Website Visitor":
@@ -294,6 +291,12 @@ def add_reply(
     if current_user:
         is_staff = (current_user.role in ("superadmin", "admin", "pickup_executive", "hub_manager", "operations", "crm") and current_user.id != ticket.user_id)
 
+    if not is_staff and ticket.status in ("resolved", "closed"):
+        raise HTTPException(
+            status_code=400,
+            detail="This support ticket has been closed. Please create a new ticket for further assistance.",
+        )
+
     reply = SupportTicketReply(
         ticket_id=ticket_id,
         user_id=current_user.id if current_user else (ticket.user_id or 1),
@@ -305,10 +308,6 @@ def add_reply(
         if ticket.first_response_at is None:
             ticket.first_response_at = datetime.datetime.utcnow()
         if ticket.status == "open":
-            ticket.status = TicketStatus.IN_PROGRESS.value
-    else:
-        # Customer replied — reopen if resolved/closed so admin desk sees it
-        if ticket.status in ("resolved", "closed", "waiting_customer"):
             ticket.status = TicketStatus.IN_PROGRESS.value
 
     # If staff replied, notify the customer in-app if registered

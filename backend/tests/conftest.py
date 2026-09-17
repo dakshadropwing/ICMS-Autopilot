@@ -22,13 +22,13 @@ _TMP = tempfile.mkdtemp(prefix="uniex-tests-")
 # (and to supply credentials that differ from the default below).
 _TEST_DB_URL = os.environ.get(
     "TEST_DATABASE_URL",
-    "postgresql://uniex:postgres@localhost:5432/uniex_test",
+    os.environ.get("DATABASE_URL", "sqlite:///./test_icms.db"),
 )
 
 os.environ.update({
     "ENV": "development",
     "DATABASE_URL": _TEST_DB_URL,
-    "ALLOW_SQLITE_FALLBACK": "false",
+    "ALLOW_SQLITE_FALLBACK": os.environ.get("ALLOW_SQLITE_FALLBACK", "true"),
     "ALLOW_DEV_OTP": "true",
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
     "UPLOAD_DIR": os.path.join(_TMP, "uploads"),
@@ -43,6 +43,9 @@ os.environ.update({
 })
 
 from app.core.config import settings
+if os.environ.get("ALLOW_SQLITE_FALLBACK", "").lower() in ("true", "1"):
+    settings.ALLOW_SQLITE_FALLBACK = True
+    settings.DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite:///./icms.db")
 settings.ALLOW_DEV_OTP = True
 settings.OTP_DEBUG_LOG = True
 settings.PAYMENT_MOCK_MODE = True
@@ -196,14 +199,14 @@ def make_user(client):
             from app.database import engine
             with engine.begin() as conn:
                 conn.execute(
-                    text("UPDATE users SET role=:r, is_verified=1 WHERE email=:e"),
+                    text("UPDATE users SET role=:r, is_verified=true WHERE email=:e"),
                     {"r": role, "e": address.lower()},
                 )
         else:
             from app.database import engine
             with engine.begin() as conn:
                 conn.execute(
-                    text("UPDATE users SET is_verified=1 WHERE email=:e"),
+                    text("UPDATE users SET is_verified=true WHERE email=:e"),
                     {"e": address.lower()},
                 )
         return {

@@ -35,60 +35,24 @@ logger = logging.getLogger("icms.pricing")
 from app.core.cache import pricing_cache
 
 
-def get_pricing_config(db: Session, tenant_id: Optional[int] = None) -> PricingConfig:
-    """Return the active pricing config, creating a default if absent.
+def invalidate_pricing_cache():
+    pricing_cache.clear()
 
-    B5 (tenant-scoped pricing): prefer the requesting tenant's own config row,
-    then fall back to the platform-wide default (``tenant_id IS NULL``). When no
-    tenant context is supplied (``tenant_id is None``) this behaves exactly as
-    before — the global default — so existing single-tenant pricing is unchanged.
-    """
-    cache_key = "pricing_config:{0}".format(tenant_id if tenant_id is not None else "global")
-    cached = pricing_cache.get(cache_key)
+
+def get_pricing_config(db: Session) -> PricingConfig:
+    """Return the singleton pricing config, creating it with defaults if absent."""
+    cached = pricing_cache.get("pricing_config")
     if cached is not None:
         return db.merge(cached, load=False)
 
-    config = None
-    if tenant_id is not None:
-        config = (
-            db.query(PricingConfig)
-            .filter(PricingConfig.tenant_id == tenant_id)
-            .first()
-        )
+    config = db.query(PricingConfig).first()
     if config is None:
-        # Platform default: the row with no tenant. Fall back to any legacy
-        # single row (pre-B5 deployments store one row with tenant_id NULL).
-        config = (
-            db.query(PricingConfig)
-            .filter(PricingConfig.tenant_id.is_(None))
-            .first()
-        )
-    if config is None:
-        config = PricingConfig()  # tenant_id NULL → the platform default
+        config = PricingConfig()
         db.add(config)
         db.commit()
         db.refresh(config)
-    pricing_cache.set(cache_key, config, ttl_seconds=600)
+    pricing_cache.set("pricing_config", config, ttl_seconds=600)
     return config
-
-
-def _resolve_country_override(
-    db: Session, country: str, tenant_id: Optional[int] = None
-) -> Optional[CountryRateOverride]:
-    """Active country rate override for `country`, tenant-first then global (B5).
-
-    A tenant's own row wins; otherwise the platform default (`tenant_id IS NULL`)
-    applies. With no tenant context this is the pre-B5 behaviour (global only).
-    """
-    base = db.query(CountryRateOverride).filter(
-        CountryRateOverride.country_name.ilike(country),
-        CountryRateOverride.is_active.is_(True),
-    )
-    if tenant_id is not None:
-        tenant_row = base.filter(CountryRateOverride.tenant_id == tenant_id).first()
-        if tenant_row is not None:
-            return tenant_row
-    return base.filter(CountryRateOverride.tenant_id.is_(None)).first()
 
 
 def _f(value, fallback: float) -> float:
@@ -228,6 +192,11 @@ def calculate_courier_bill(
     percentage_surcharge: float = 0.0,
     per_kg_surcharge: float = 0.0,
     min_cost: float = 0.0,
+    carrier_code: Optional[str] = None,
+    zone: Optional[str] = None,
+    zone_match_type: Optional[str] = None,
+    zone_match_value: Optional[str] = None,
+    zone_country: Optional[str] = None,
 ) -> CourierOption:
     """
     Applies the 4-Step Formula from RATE_CALCULATION_GUIDE.md:
@@ -245,9 +214,7 @@ def calculate_courier_bill(
     subtotal_1 = effective_base_rate + fuel_surcharge
 
     # Step B: Emergency / COVID Surcharge & Add-ons
-    covid_surcharge = 0.0
-    if covid_base > 0:
-        covid_surcharge = round(covid_base + ((covid_base / 100.0) * fuel_percent), 2)
+    covid_surcharge = round(covid_base, 2) if covid_base > 0 else 0.0
 
     # Criteria Surcharges (Percentage Surcharge & Per-KG Surcharge)
     pct_surcharge_val = round((effective_base_rate / 100.0) * percentage_surcharge, 2) if percentage_surcharge > 0 else 0.0
@@ -280,8 +247,15 @@ def calculate_courier_bill(
     subtotal_3 = round(subtotal_2 + gst_amount, 2)
 
     # Step D: Profit Margin & Discounts
+    # Formally: Final Price = Total Landed Cost / (1 - Margin %)
     margin_percent = _f(margin_percent_override, _f(config.margin_percentage, 22.0))
-    gross_rate = round(subtotal_3 * (1.0 + margin_percent / 100.0), 2)
+    if margin_percent >= 100.0:
+        margin_divisor = 0.0001
+    elif margin_percent <= 0.0:
+        margin_divisor = 1.0
+    else:
+        margin_divisor = 1.0 - (margin_percent / 100.0)
+    gross_rate = round(subtotal_3 / margin_divisor, 2)
 
     discount_percent = float(max(req.discount_percentage, 0.0))
     customer_rate = round(gross_rate * (1.0 - discount_percent / 100.0), 2)
@@ -298,14 +272,19 @@ def calculate_courier_bill(
 
     return CourierOption(
         courier_name=courier_name,
+        carrier_code=carrier_code,
         service_name=service_name,
         estimated_days=estimated_days,
+        zone=zone,
+        zone_match_type=zone_match_type,
+        zone_match_value=zone_match_value,
+        zone_country=zone_country,
         actual_weight=actual_weight,
         volumetric_weight=volumetric_weight,
         chargeable_weight=chargeable_weight,
         integration_mode=integration_mode,
         rate_per_kg=round(rate_per_kg, 2),
-        base_rate=round(base_rate, 2),
+        base_rate=round(effective_base_rate, 2),
         fuel_surcharge=round(fuel_surcharge, 2),
         protected_price=round(gross_rate, 2),
         selected_formula_winner=1,
@@ -321,10 +300,12 @@ def calculate_courier_bill(
         taxable_amount=subtotal_2,
         total_before_gst=subtotal_2,
         gst=gst_amount,
+        gst_amount=gst_amount,
         gst_mode="exclusive",
         total=customer_rate,
         currency="INR",
         gross_margin_amount=margin_amount,
+        margin_amount=margin_amount,
         gross_margin_percentage=margin_pct,
         requires_ceo_approval=needs_approval,
         margin_health_badge="RED_MARGIN_RISK" if needs_approval else "GREEN_SAFE",
@@ -341,7 +322,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     Resolves country through carrier-specific zones, validates postal codes & remote areas,
     and returns quotes for all eligible carriers.
     """
-    config = get_pricing_config(db, getattr(req, "tenant_id", None))
+    config = get_pricing_config(db)
     divisor = _f(config.volumetric_divisor, 5000.0)
     min_chargeable = _f(config.min_chargeable_weight_kg, 0.5)
 
@@ -377,8 +358,10 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
     # -----------------------------------------------------------------------
     # 0. Admin CountryRateOverride Check (Highest Priority if active)
     # -----------------------------------------------------------------------
-    # B5: prefer this tenant's country override, then the platform default row.
-    override = _resolve_country_override(db, clean_country, getattr(req, "tenant_id", None))
+    override = db.query(CountryRateOverride).filter(
+        CountryRateOverride.country_name.ilike(clean_country),
+        CountryRateOverride.is_active.is_(True),
+    ).first()
 
     if override:
         base_rate = round(float(override.per_kg_rate) * chargeable, 2)
@@ -479,6 +462,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
 
         return calculate_courier_bill(
             courier_name=getattr(partner, "name", "Courier"),
+            carrier_code=partner.code,
             service_name=quote.get("service") or getattr(partner, "default_service", None) or getattr(partner, "name", "Courier"),
             estimated_days=getattr(partner, "estimated_days", None) or "3-6 Business Days",
             base_rate=quote["base_cost"],
@@ -497,11 +481,18 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             percentage_surcharge=pct_surcharge,
             per_kg_surcharge=pkg_surcharge,
             min_cost=min_cost,
+            zone=quote.get("zone"),
+            zone_match_type=quote.get("zone_match_type"),
+            zone_match_value=quote.get("zone_match_value"),
+            zone_country=quote.get("zone_country"),
         )
 
     for partner in rate_card_partners:
+        partner_min_weight = _f(getattr(partner, "min_chargeable_weight_kg", None), 0.0)
+        partner_weight = max(chargeable, partner_min_weight)
         quote = partner_rate_service.get_partner_quote(
-            db, partner, clean_country, chargeable, req.destination_postal_code, is_doc,
+            db, partner, clean_country, partner_weight, req.destination_postal_code, is_doc,
+            category=req.category,
         )
         if not quote:
             continue
@@ -512,8 +503,10 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
         ref_cost = reference_costs.get(partner.derived_reference)
         if ref_cost is None:
             continue
+        partner_min_weight = _f(getattr(partner, "min_chargeable_weight_kg", None), 0.0)
+        partner_weight = max(chargeable, partner_min_weight)
         quote = partner_rate_service.get_partner_quote(
-            db, partner, clean_country, chargeable, req.destination_postal_code, is_doc,
+            db, partner, clean_country, partner_weight, req.destination_postal_code, is_doc,
             reference_cost=ref_cost,
         )
         if not quote:
@@ -552,6 +545,10 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
 
     options.sort(key=lambda o: (o.requires_ceo_approval, o.total))
     response.options = options
+    for opt in options:
+        if opt.zone:
+            response.zone = f"Zone {opt.zone}"
+            break
 
     return response
 
@@ -618,7 +615,12 @@ def build_admin_breakdown(response: PricingResponse, db: Session) -> List[dict]:
         )
         rows.append({
             "courier_name": option.courier_name,
+            "carrier_code": option.carrier_code,
             "service_name": option.service_name,
+            "zone": option.zone,
+            "zone_match_type": option.zone_match_type,
+            "zone_match_value": option.zone_match_value,
+            "zone_country": option.zone_country,
             "vendor_cost": option.base_rate,
             "fuel_surcharge": option.fuel_surcharge,
             "other_surcharges": option.surcharges,

@@ -260,8 +260,7 @@ def internal_invite_tenant_user(tenant_id: int, body: TenantUserInviteIn, db: Se
     allowed_roles = {"admin", "pickup_executive", "customer"}
     if body.role not in allowed_roles:
         raise HTTPException(status_code=422, detail=f"Role must be one of: {allowed_roles}")
-    # B6: email is unique per tenant — check within the target tenant only.
-    if db.query(User).filter(User.email == body.email, User.tenant_id == tenant_id).first():
+    if db.query(User).filter(User.email == body.email).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists")
 
     raw_password = body.password or _secrets.token_urlsafe(12)
@@ -363,10 +362,7 @@ def internal_list_operators(db: Session = Depends(get_db)):
 
 @router.post("/operators/invite", dependencies=[Depends(require_internal_secret)])
 def internal_invite_operator(body: OperatorInviteIn, db: Session = Depends(get_db)):
-    # Platform operators are tenant-less (tenant_id NULL). SQL treats NULLs as
-    # distinct in the (tenant_id, email) unique, so global operator-email
-    # uniqueness is enforced here at the application layer (B6).
-    if db.query(User).filter(User.email == body.email, User.tenant_id.is_(None)).first():
+    if db.query(User).filter(User.email == body.email).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists")
     raw_password = body.password or _secrets.token_urlsafe(16)
     new_op = User(

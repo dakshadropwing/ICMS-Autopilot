@@ -1,5 +1,5 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Index, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Index
 from sqlalchemy.orm import relationship
 from app.base_class import Base
 
@@ -8,16 +8,11 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         Index("ix_users_tenant_role_active", "tenant_id", "role", "is_active"),
-        # B6: email is unique *per tenant*, not globally, so the same person can
-        # be a customer of multiple couriers. (Platform superadmins have
-        # tenant_id NULL; SQL treats NULLs as distinct, so their global
-        # uniqueness is enforced at the application layer in internal.py.)
-        UniqueConstraint("tenant_id", "email", name="uq_users_tenant_email"),
     )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
-    email = Column(String, index=True, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     full_name = Column(String, nullable=True)
     phone = Column(String, nullable=True)

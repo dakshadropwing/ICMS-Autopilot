@@ -1,7 +1,8 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, field_serializer
 from typing import Optional, List, Any, Union
 
 from app.schemas.pricing import BoxDim
+from app.schemas.common import reject_domestic_destination
 from enum import Enum
 import datetime
 import json
@@ -13,30 +14,35 @@ class ShipmentStatus(str, Enum):
     booked = "booked"
     pickup_assigned = "pickup_assigned"
     picked_up = "picked_up"
-    received_hub = "received_hub"
+    hub_received = "hub_received"
     weight_verified = "weight_verified"
-    awb_generated = "awb_generated"
-    vendor_allocated = "vendor_allocated"
-    manifested = "manifested"
-    dispatched = "dispatched"
+    docs_verified = "docs_verified"
+    awb_assigned = "awb_assigned"
+    carrier_handed_over = "carrier_handed_over"
     in_transit = "in_transit"
-    arrived_destination = "arrived_destination"
     customs_cleared = "customs_cleared"
     out_for_delivery = "out_for_delivery"
     delivered = "delivered"
-    ndr = "ndr"
-    return_to_origin = "return_to_origin"
-    on_hold = "on_hold"
-    cancelled = "cancelled"
-
-    # Backward compatibility aliases
-    pending = "pending"
-    confirmed = "confirmed"
-    assigned = "assigned"
+    undelivered_attempted = "undelivered_attempted"
+    rto_initiated = "rto_initiated"
     returned = "returned"
+    cancelled = "cancelled"
+    held_customs = "held_customs"
+
+    # Backward-compatible aliases accepted on write
+    pickupAssigned = "pickup_assigned"
+    outForDelivery = "out_for_delivery"
+    assigned = "pickup_assigned"
+    in_review = "docs_verified"
+    received_hub = "hub_received"
+    awb_generated = "awb_assigned"
+    vendor_allocated = "carrier_handed_over"
+    customs_in_transit = "in_transit"
+    exception = "held_customs"
+    return_to_origin = "returned"
 
     @classmethod
-    def _missing_(cls, value: object):
+    def _missing_(cls, value):
         # Support camelCase inputs like 'pickupAssigned' or 'outForDelivery'
         if isinstance(value, str):
             if value == "assigned":
@@ -58,6 +64,14 @@ class TrackingEventOut(BaseModel):
     location: Optional[str] = None
     description: Optional[str] = None
     timestamp: datetime.datetime
+
+    @field_serializer("timestamp", check_fields=False)
+    def serialize_timestamp(self, dt: Optional[datetime.datetime], _info):
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.isoformat()
 
     model_config = {"from_attributes": True}
 
@@ -143,6 +157,12 @@ class ShipmentCreate(BaseModel):
     # payment_status is NOT accepted from the client — it was settable to
     # "paid" at booking time. It is owned by the payment flow.
     payment_mode: Optional[str] = "prepaid_online"
+
+    @field_validator("receiver_country")
+    @classmethod
+    def _receiver_must_be_abroad(cls, v: str) -> str:
+        reject_domestic_destination(v)
+        return v
 
 
 class ShipmentOut(BaseModel):
@@ -238,6 +258,14 @@ class ShipmentOut(BaseModel):
 
     tracking_events: List[TrackingEventOut] = []
 
+    @field_serializer("created_at", "updated_at", "pickup_verified_at", check_fields=False)
+    def serialize_shipment_dt(self, dt: Optional[datetime.datetime], _info):
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.isoformat()
+
     model_config = {"from_attributes": True}
 
 
@@ -246,6 +274,14 @@ class ShipmentAdminOut(ShipmentOut):
     assigned_rider_id: Optional[int] = None
     assigned_at: Optional[datetime.datetime] = None
     assigned_rider_name: Optional[str] = None
+
+    @field_serializer("assigned_at", check_fields=False)
+    def serialize_assigned_dt(self, dt: Optional[datetime.datetime], _info):
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.isoformat()
 
 
 class BoxDimensionIn(BaseModel):

@@ -3,7 +3,7 @@ import json
 import random
 import re
 import string
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from sqlalchemy.orm import Session, selectinload, joinedload
 from fastapi import HTTPException, status
 from app.models.shipment import Shipment
@@ -108,42 +108,40 @@ def _redeem_coupon(db: Session, code: str, subtotal: float):
     return coupon.code, discount
 
 
-def _resolve_pricing(req: ShipmentCreate, db: Session, tenant_id: int = None):
+def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
     """Compute the authoritative price for a booking, server-side.
 
     Enforces mandatory postal code validation and calculates volumetric/chargeable
     weights and remote/medicine/electronics surcharges.
+
+    IMPORTANT: We intentionally do NOT fall back to hardcoded postal codes when the
+    customer didn't supply one. The live quote on the book page sends an empty
+    postal code in that case, resolving pricing via country-level zone only.
+    Using a fallback postcode here would match a POSTCODE_PREFIX zone with
+    different slabs — producing a price mismatch vs what the customer saw.
     """
     from app.services.postal_verification_service import verify_postal_code
 
-    pincode = (req.receiver_pincode or "").strip()
-    if not pincode:
-        # Fallback default postal codes for legacy fixtures without explicit ZIP
-        country_lower = (req.receiver_country or "").lower()
-        if "united states" in country_lower or "usa" in country_lower or "us" == country_lower:
-            pincode = "90210"
-        elif "united kingdom" in country_lower or "uk" in country_lower:
-            pincode = "SW1A 1AA"
-        elif "germany" in country_lower:
-            pincode = "10115"
-        elif "australia" in country_lower:
-            pincode = "2000"
-        elif "india" in country_lower:
-            pincode = "600032"
-        else:
-            pincode = "10001"
+    pincode = (req.receiver_pincode or "").strip() or None
 
-    postal_res = verify_postal_code(req.receiver_country, pincode)
-    if req.receiver_pincode and not postal_res.get("is_valid", False):
-        raise HTTPException(
-            status_code=400,
-            detail=postal_res.get("message", "Invalid destination Postal/ZIP code format."),
-        )
+    if pincode:
+        postal_res = verify_postal_code(req.receiver_country, pincode)
+        if not postal_res.get("is_valid", False):
+            raise HTTPException(
+                status_code=400,
+                detail=postal_res.get("message", "Invalid destination Postal/ZIP code format."),
+            )
+
+    # Derive category flags from the category string, matching the frontend
+    # CATEGORIES definition so the server re-price produces the same surcharges
+    # the live quote showed (medicine +₹450, electronics +₹350, etc.)
+    cat_lower = (req.category or "").lower()
+    is_medicine   = "medicine" in cat_lower or "health" in cat_lower or "pharma" in cat_lower
+    is_electronics = "electronic" in cat_lower or "spare" in cat_lower or "circuit" in cat_lower or "battery" in cat_lower
 
     quote = calculate_pricing(PricingRequest(
-        tenant_id=tenant_id,  # B5: book at this tenant's rates (falls back to global)
         destination_country=req.receiver_country,
-        destination_postal_code=pincode,
+        destination_postal_code=pincode or "",
         boxes=req.boxes,
         actual_weight=req.actual_weight,
         length=req.length,
@@ -151,8 +149,16 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, tenant_id: int = None):
         height=req.height,
         category=req.category,
         is_commercial=bool(req.category and req.category.lower() == "commercial"),
-        declared_value=req.declared_value or 0.0,
+        is_medicine=is_medicine,
+        is_electronics=is_electronics,
+        # declared_value intentionally omitted here — it drives insurance, which
+        # was not included in the live quote shown to the customer.
+        declared_value=0.0,
+        # Pass customer_id so customer-level pricing rules & discounts are applied,
+        # ensuring the authoritative server price matches the live quote the customer saw.
+        customer_id=customer_id,
     ), db)
+
 
     if not quote.options:
         raise HTTPException(
@@ -197,11 +203,98 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, tenant_id: int = None):
     )
 
 
+def validate_customer_receiver_address(req: ShipmentCreate) -> None:
+    """Enforce a complete, deliverable receiver address for self-service bookings.
+
+    `ShipmentCreate.receiver_*` fields are Optional at the schema level because
+    `crm_service.accept_quotation_and_book` intentionally creates shipments
+    from a partial lead/quote (state/pincode collected later by ops staff).
+    That path calls `create_shipment` directly, bypassing this check. The
+    customer-facing `POST /api/shipments` endpoint calls this first — the
+    frontend already enforces these, but a direct API call must not be able
+    to create an undeliverable international shipment (no address, no
+    postal code, no phone) just because Pydantic alone allowed it through.
+    """
+    errors = []
+    if not req.receiver_address or len(req.receiver_address.strip()) < 5:
+        errors.append("receiver_address (full street address) is required.")
+    if not req.receiver_city or len(req.receiver_city.strip()) < 2:
+        errors.append("receiver_city is required.")
+    if not req.receiver_state or len(req.receiver_state.strip()) < 2:
+        errors.append("receiver_state is required.")
+    if not req.receiver_phone or len((req.receiver_phone or "").strip()) < 5:
+        errors.append("receiver_phone is required.")
+
+    pincode = (req.receiver_pincode or "").strip()
+    if not pincode:
+        errors.append("receiver_pincode is required.")
+    else:
+        from app.services.postal_verification_service import verify_postal_code
+        postal_res = verify_postal_code(req.receiver_country, pincode)
+        if not postal_res.get("is_valid", False):
+            errors.append(postal_res.get("message", "Invalid destination Postal/ZIP code format."))
+
+    if errors:
+        raise HTTPException(status_code=422, detail=" ".join(errors))
+
+
+def auto_assign_pickup(db: Session, shipment: Shipment) -> None:
+    """Auto-assign the least-busy pickup executive the moment a shipment
+    reaches 'booked' status, instead of requiring an ops coordinator to
+    manually click "assign" (mirrors the load-ranking heuristic already
+    exposed at GET /admin/pickup-partners/suggest — same judgment call,
+    just applied automatically). Call this right after setting
+    `shipment.status = "booked"`, before commit.
+
+    Silently no-ops if a rider is already assigned, or if the tenant has no
+    active pickup executive — an ops person can still assign manually then.
+    """
+    if shipment.assigned_rider_id:
+        return
+
+    execs = db.query(User).filter(
+        User.role == "pickup_executive",
+        User.is_active.is_(True),
+    )
+    if shipment.tenant_id is not None:
+        execs = execs.filter((User.tenant_id == shipment.tenant_id) | (User.tenant_id.is_(None)))
+    execs = execs.all()
+    if not execs:
+        return
+
+    open_statuses = ["pickup_assigned", "assigned", "driver_assigned"]
+    load_counts = dict(
+        db.query(Shipment.assigned_rider_id, func.count(Shipment.id))
+        .filter(
+            Shipment.tenant_id == shipment.tenant_id,
+            Shipment.assigned_rider_id.in_([e.id for e in execs]),
+            Shipment.status.in_(open_statuses),
+        )
+        .group_by(Shipment.assigned_rider_id)
+        .all()
+    )
+    best = min(execs, key=lambda e: (load_counts.get(e.id, 0), e.full_name or "", e.id))
+
+    shipment.assigned_rider_id = best.id
+    shipment.assigned_at = datetime.datetime.utcnow()
+    shipment.status = "pickup_assigned"
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status="pickup_assigned",
+        title="Pickup Executive Assigned",
+        source="System (Auto-Assign)",
+        location="India",
+        description=f"Automatically assigned to {best.full_name or best.email} based on current workload.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+
 def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_id: int) -> ShipmentOut:
     # Price, surcharges, and weights are computed server-side — never taken from the client.
     (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
      medicine_surcharge, electronics_surcharge, is_remote, gst,
-     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, tenant_id)
+     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, customer_id=customer_id)
 
     coupon_code, discount_amount = _redeem_coupon(db, req.coupon_code, total_price)
     if discount_amount:
@@ -306,6 +399,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
             timestamp=datetime.datetime.utcnow(),
         )
         db.add(event)
+        auto_assign_pickup(db, shipment)
 
         # In-app notification
         notif = Notification(
@@ -674,7 +768,6 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
             is_elec = (shipment.electronics_surcharge or 0) > 0 or (shipment.category or "").lower() == "electronics"
 
             reprice_req = PricingRequest(
-                tenant_id=getattr(shipment, "tenant_id", None),
                 origin_pincode=shipment.sender_pincode or "600001",
                 destination_country=shipment.receiver_country or "India",
                 destination_postal_code=shipment.receiver_pincode or shipment.destination_pincode,

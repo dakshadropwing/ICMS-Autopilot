@@ -6,6 +6,7 @@ POST /api/payments/verify        — verifies payment signature and marks paid
 POST /api/payments/webhook       — Razorpay server-side webhook (async capture)
 GET  /api/payments/{shipment_id} — returns payment status for a shipment
 """
+import datetime
 import hashlib
 import hmac
 import logging
@@ -20,6 +21,7 @@ from app.core.deps import get_db, get_current_user
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.models.user import User
 from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
 from app.services import payment_service, notification_service
 from app.services.email_service import send_payment_confirmation as send_payment_email
 
@@ -180,16 +182,30 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
             shipment = q.first()
 
             if shipment:
-                payment_service.capture_shipment_payment(
-                    db=db,
-                    shipment=shipment,
-                    payment_id=payment_id,
-                    source="Razorpay Webhook",
-                )
+                shipment.payment_status = "paid"
+                shipment.payment_id = payment_id
+                if shipment.status in ("payment_pending", "pending"):
+                    shipment.status = "booked"
+                    event = TrackingEvent(
+                        shipment_id=shipment.id,
+                        status="booked",
+                        title="Booking Confirmed",
+                        source="Payment Gateway",
+                        location="India",
+                        description="Payment captured via Razorpay. Shipment booked and awaiting pickup.",
+                        timestamp=datetime.datetime.utcnow(),
+                    )
+                    db.add(event)
+                db.commit()
                 logger.info(
                     "Webhook: marked shipment %s (order %s) as paid via payment %s",
                     shipment.booking_number, order_id, payment_id,
                 )
+                try:
+                    from app.services.release_service import evaluate_release_gate
+                    evaluate_release_gate(db, shipment)
+                except Exception as gate_err:
+                    logger.warning("Release gate evaluation failed in webhook: %s", gate_err)
                 try:
                     notification_service.send_payment_confirmation(
                         phone=shipment.sender_phone,

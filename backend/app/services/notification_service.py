@@ -623,3 +623,112 @@ def send_status_update(
         f"{' Location: ' + location if location else ''} Track at uniex.in/track/{booking_number}"
     )
     return send_multichannel_notification(phone, message, sms_message)
+
+
+# ── Tenant-branded notification wrapper ───────────────────────────────────────
+
+def _get_tenant_branding(tenant_id: int) -> dict:
+    """Fetch tenant branding fields for use in notification templates.
+
+    Returns dict with keys: company_name, logo_url, primary_color, portal_name.
+    Falls back to sensible defaults so notifications still send even if branding
+    is unconfigured.
+    """
+    try:
+        from app.database import SessionLocal
+        from app.models.tenant import Tenant, TenantBranding
+        db = SessionLocal()
+        try:
+            tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+            branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+            return {
+                "company_name": tenant.company_name if tenant else "UniEx",
+                "logo_url": branding.logo_url if branding else None,
+                "primary_color": branding.primary_color if branding else "#1a56db",
+                "portal_name": branding.white_label_portal_name if branding else "UniEx Portal",
+            }
+        finally:
+            db.close()
+    except Exception:
+        return {"company_name": "UniEx", "logo_url": None, "primary_color": "#1a56db", "portal_name": "UniEx Portal"}
+
+
+def _render_branded_sms(template: str, tenant_id: int, **kwargs) -> str:
+    """Substitute {company_name} and other branding tokens in an SMS template."""
+    branding = _get_tenant_branding(tenant_id)
+    return template.format(company_name=branding["company_name"], **kwargs)
+
+
+def send_branded_shipment_notification(
+    tenant_id: int,
+    to_phone: str,
+    awb: str,
+    event: str,
+    extra: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Send a tenant-branded shipment status SMS/WhatsApp notification.
+
+    Templates reference {company_name} so recipients see "SkyShip" or "ABC Express"
+    rather than a generic "UniEx" sender.
+
+    Args:
+        tenant_id: determines which branding to apply.
+        to_phone: customer phone (E.164 or local format).
+        awb: shipment AWB number.
+        event: one of 'booked', 'picked_up', 'in_transit', 'out_for_delivery',
+               'delivered', 'delivery_failed', 'returned'.
+        extra: optional extra context (rider_name, estimated_date, etc.)
+    """
+    TEMPLATES = {
+        "booked": "Your shipment {awb} has been booked with {company_name}. Track it at {portal_name}.",
+        "picked_up": "{company_name}: Shipment {awb} has been picked up and is on its way.",
+        "in_transit": "{company_name}: Shipment {awb} is in transit. Expected delivery: {estimated_date}.",
+        "out_for_delivery": "{company_name}: Your shipment {awb} is out for delivery today. Rider: {rider_name}.",
+        "delivered": "{company_name}: Shipment {awb} has been delivered. Thank you for using {portal_name}!",
+        "delivery_failed": "{company_name}: Delivery attempt for {awb} was unsuccessful. Reason: {reason}. We'll retry tomorrow.",
+        "returned": "{company_name}: Shipment {awb} is being returned to sender. Contact support for details.",
+    }
+
+    template = TEMPLATES.get(event, "{company_name}: Update for shipment {awb}.")
+    branding = _get_tenant_branding(tenant_id)
+    ctx = {
+        "company_name": branding["company_name"],
+        "portal_name": branding["portal_name"],
+        "awb": awb,
+        "estimated_date": "TBD",
+        "rider_name": "our rider",
+        "reason": "recipient not available",
+        **(extra or {}),
+    }
+
+    try:
+        message = template.format(**ctx)
+    except KeyError:
+        message = f"{branding['company_name']}: Update for shipment {awb}."
+
+    phone = normalize_phone_e164(to_phone)
+    if not phone:
+        logger.warning("send_branded_shipment_notification: invalid phone %s", to_phone)
+        return
+
+    _run_in_background(_send_branded_notification, phone, message)
+
+
+def _send_branded_notification(phone: str, message: str) -> None:
+    """Send via WhatsApp if configured, else SMS, else log."""
+    if is_whatsapp_configured():
+        try:
+            from app.services.notification_service import send_twilio_whatsapp
+            send_twilio_whatsapp(phone, message)
+            return
+        except Exception as exc:
+            logger.warning("WhatsApp delivery failed, falling back to SMS: %s", exc)
+
+    if is_sms_configured():
+        try:
+            send_twilio_sms(phone, message)
+            return
+        except Exception as exc:
+            logger.warning("SMS delivery failed: %s", exc)
+
+    logger.info("STUB branded notification to %s: %s", phone, message)

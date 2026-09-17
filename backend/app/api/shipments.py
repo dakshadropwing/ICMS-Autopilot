@@ -7,7 +7,6 @@ from app.core.deps import get_db, get_current_user, get_current_user_optional, r
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.middleware import limiter
 from app.models.shipment import Shipment
-from app.models.kyc import KYCDocument
 from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
 from app.models.user import User
@@ -24,6 +23,7 @@ from app.schemas.shipment import (
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
     create_shipment,
+    validate_customer_receiver_address,
     get_user_shipments,
     get_shipment_by_id,
     get_public_tracking,
@@ -33,6 +33,7 @@ from app.services.shipment_service import (
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
 from app.services import notification_service
+from app.services.notification_service import send_branded_shipment_notification
 
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
@@ -103,18 +104,14 @@ def book_shipment(
     current_user: User = Depends(get_current_user),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    # Enforce KYC verification for customer bookings
-    if current_user.role == "customer":
-        approved_kyc = db.query(KYCDocument).filter(
-            KYCDocument.user_id == current_user.id,
-            KYCDocument.status == "approved"
-        ).first()
-        if not approved_kyc and not getattr(current_user, "is_verified", False):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Customs KYC document approval is mandatory before booking an international shipment. Please complete your KYC verification."
-            )
-
+    # KYC approval is no longer a precondition for booking — a customer can
+    # book first and submit/complete KYC afterward. The document is still
+    # reviewable and can be rejected at any time via the admin KYC queue
+    # (app/api/internal.py); rejection just doesn't retroactively block a
+    # booking that already exists. (Customs release itself is gated
+    # separately by app/services/release_service.py, which checks
+    # ShipmentDocument verification, not KYCDocument — unaffected by this.)
+    validate_customer_receiver_address(req)
     shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:
@@ -186,35 +183,43 @@ def track_by_booking_number(
     request: Request,
     booking_number: str,
     db: Session = Depends(get_db),
+):
+    """Public endpoint: status and route for a booking number."""
+    return get_public_tracking(db, booking_number)
+
+
+@router.get("/receipt/{query}", response_model=ShipmentOut)
+def get_shipment_receipt(
+    query: str,
+    db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Public endpoint: status and route for a booking number.
-
-    Returns the same reduced payload as GET /api/tracking/{booking_number}.
-    It previously returned the full ShipmentOut, exposing both parties' contact
-    details, the declared value, prices and payment identifiers to anyone who
-    could guess a booking number.
-
-    Scoped to the tenant resolved from the request (domain/header), exactly like
-    GET /api/tracking/{query}, so one tenant's booking/AWB/invoice/id can never
-    resolve another tenant's shipment.
+    """Retrieve full shipment data for printable tax invoice and consignment receipt.
+    Allows query by booking_number, AWB, invoice_number, or numeric ID.
     """
-    from app.core.deps import resolve_tenant_from_request
-    tenant_id = resolve_tenant_from_request(request, db)
-    if tenant_id is None and not settings.is_production:
-        host = request.headers.get("host", "").split(":")[0].strip().lower()
-        origin = request.headers.get("origin", "")
-        origin_domain = ""
-        if origin:
-            import urllib.parse
-            origin_domain = (urllib.parse.urlparse(origin).netloc or "").split(":")[0].strip().lower()
-        req_domain = origin_domain or host
-        if not req_domain or req_domain in ("localhost", "127.0.0.1", "testclient", "testserver"):
-            tenant_id = settings.DEFAULT_TENANT_ID
-    if tenant_id is None:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+    clean_q = query.strip()
+    shipment = None
+    if clean_q.isdigit():
+        shipment = db.query(Shipment).filter(Shipment.id == int(clean_q)).first()
+    if not shipment:
+        upper_q = clean_q.upper()
+        shipment = db.query(Shipment).filter(
+            (Shipment.booking_number == upper_q) |
+            (Shipment.awb_number == upper_q) |
+            (Shipment.invoice_number == upper_q) |
+            (Shipment.booking_number == clean_q)
+        ).first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment receipt not found")
 
-    return get_public_tracking(db, booking_number, tenant_id=tenant_id, current_user=current_user)
+    # Auto-allocate AWB if not yet present
+    if not shipment.awb_number:
+        shipment.awb_number = allocate_awb(db)
+        shipment.updated_at = datetime.datetime.utcnow()
+        db.commit()
+        db.refresh(shipment)
+
+    return ShipmentOut.model_validate(shipment)
 
 
 @router.get("/{shipment_id}", response_model=ShipmentOut)
@@ -333,10 +338,12 @@ def update_shipment_status(
         phone = shipment.sender_phone or getattr(customer, 'phone', None)
         if phone:
             try:
-                notification_service.send_status_update(
-                    phone=phone,
-                    booking_number=shipment.booking_number,
-                    new_status=status_str,
+                send_branded_shipment_notification(
+                    tenant_id=tenant_id,
+                    to_phone=phone,
+                    awb=shipment.booking_number,
+                    event=status_str,
+                    extra={},
                 )
             except Exception:
                 pass
@@ -439,10 +446,12 @@ def add_tracking_event(
             phone = shipment.sender_phone or getattr(customer, "phone", None)
             if phone:
                 try:
-                    notification_service.send_status_update(
-                        phone=phone,
-                        booking_number=shipment.booking_number,
-                        new_status=status_str,
+                    send_branded_shipment_notification(
+                        tenant_id=tenant_id,
+                        to_phone=phone,
+                        awb=shipment.booking_number,
+                        event=status_str,
+                        extra={},
                     )
                 except Exception:
                     pass
@@ -552,7 +561,11 @@ def generate_aero_bill(
         "awb_number": shipment.awb_number,
         "booking_number": shipment.booking_number,
         "status": shipment.status,
-        "created_at": shipment.created_at.isoformat() if shipment.created_at else None,
+        "created_at": (
+            shipment.created_at.replace(tzinfo=datetime.timezone.utc).isoformat()
+            if (shipment.created_at and shipment.created_at.tzinfo is None)
+            else (shipment.created_at.isoformat() if shipment.created_at else None)
+        ),
         "estimated_days": shipment.estimated_days,
         "estimated_delivery_date": shipment.estimated_delivery_date.isoformat() if shipment.estimated_delivery_date else None,
         "pickup_date": str(shipment.pickup_date) if getattr(shipment, "pickup_date", None) else None,

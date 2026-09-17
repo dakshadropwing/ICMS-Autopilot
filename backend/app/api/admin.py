@@ -446,8 +446,7 @@ def create_staff_user(
     # Normalise to match login_user()'s lookup, which lowercases.
     email = body.email.lower().strip()
 
-    # B6: email is unique per tenant — only reject if it exists in *this* tenant.
-    existing = db.query(User).filter(User.email == email, User.tenant_id == tenant_id).first()
+    existing = db.query(User).filter(User.email == email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
 

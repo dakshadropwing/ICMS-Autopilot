@@ -3,11 +3,11 @@ Rider Application & Onboarding Router (BE2).
 """
 import datetime
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role, resolve_tenant_from_request
+from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role
 from app.models.user import User
 from app.models.rider_application import RiderApplication
 from app.services import audit_service
@@ -35,22 +35,15 @@ class RiderApplicationReview(BaseModel):
 @router.post("/applications", status_code=201)
 def submit_rider_application(
     req: RiderApplicationSubmit,
-    request: Request,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Submit a new rider hiring application."""
     user_id = current_user.id if current_user else None
-
+    
     # If unauthenticated, check if user exists by email or create
     if not user_id:
-        # B6: emails are unique per tenant — resolve the applicant within the
-        # tenant they applied through so we match/create the right account.
-        applicant_tid = resolve_tenant_from_request(request, db)
-        existing_user = db.query(User).filter(User.email == req.email.lower())
-        if applicant_tid is not None:
-            existing_user = existing_user.filter(User.tenant_id == applicant_tid)
-        existing_user = existing_user.first()
+        existing_user = db.query(User).filter(User.email == req.email.lower()).first()
         if existing_user:
             user_id = existing_user.id
         else:
@@ -58,7 +51,6 @@ def submit_rider_application(
             from app.core.security import get_password_hash
             new_user = User(
                 email=req.email.lower(),
-                tenant_id=applicant_tid,
                 hashed_password=get_password_hash("RiderAppTemp123!"),
                 full_name=req.full_name,
                 phone=req.phone,

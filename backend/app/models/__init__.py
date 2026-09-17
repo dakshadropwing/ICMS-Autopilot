@@ -5,7 +5,7 @@ from app.models.crm import CRMLead, CRMFollowUp, CRMTask, CRMActivity, CRMQuotat
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.address import Address
-from app.models.kyc import KYCDocument
+from app.models.kyc import KYCDocument, KYCUpdateRequest
 from app.models.shipment_document import ShipmentDocument
 from app.models.support import SupportTicket, SupportTicketReply
 from app.models.cms import CmsPage, CmsSection
@@ -34,6 +34,7 @@ from app.models.mfa_backup_code import MFABackupCode
 from app.models.rider_application import RiderApplication
 from app.models.device import DeviceToken
 from app.models.legal_consent import UserPolicyConsent
+from app.models.blog import BlogPost
 
 __all__ = [
     "Tenant",
@@ -55,6 +56,7 @@ __all__ = [
     "TrackingEvent",
     "Address",
     "KYCDocument",
+    "KYCUpdateRequest",
     "ShipmentDocument",
     "SupportTicket",
     "SupportTicketReply",
@@ -98,4 +100,5 @@ __all__ = [
     "CmsPage",
     "CmsSection",
     "MediaAsset",
+    "BlogPost",
 ]
