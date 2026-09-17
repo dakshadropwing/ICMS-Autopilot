@@ -13,6 +13,7 @@ from app.services.pricing_service import (
 from app.models.pricing_rule import PricingConfig, CountryRateOverride
 from app.models.user import User
 from app.services import audit_service
+from app.core.carrier_data import get_supported_countries
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
 
@@ -83,6 +84,19 @@ def calculate_rate_with_breakdown(
         "quote": response,
         "breakdown": build_admin_breakdown(response, db),
     }
+
+
+@router.get("/countries")
+def list_supported_countries():
+    """Public: the full catalogue of internationally serviceable destinations.
+
+    Returns every country the rate engine can quote (derived from the DHL zone
+    database), so the customer app's destination picker stays in lockstep with
+    the backend instead of a hardcoded lane list. Each item is
+    ``{"name", "code", "zone"}``.
+    """
+    countries = get_supported_countries()
+    return {"count": len(countries), "countries": countries}
 
 
 @router.get("/config")
