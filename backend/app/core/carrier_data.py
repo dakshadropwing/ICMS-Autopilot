@@ -99,6 +99,48 @@ def _init_dhl_zones():
 _init_dhl_zones()
 
 
+# Friendlier customer-facing names for a few awkward DHL sheet labels. Each
+# target has been verified to resolve back to the SAME zone via get_dhl_zone,
+# so pricing stays correct when the app echoes the name as destination_country.
+_DISPLAY_NAME_OVERRIDES: Dict[str, str] = {
+    "USA": "United States",
+    "Moldova, Rep. Of": "Moldova",
+    "Russian Federation": "Russia",
+    "Macau SAR China": "Macau",
+    "Hong Kong SAR China": "Hong Kong",
+}
+
+
+def get_supported_countries() -> List[Dict[str, object]]:
+    """Return the full catalogue of internationally serviceable destinations.
+
+    Derived from ``DHL_COUNTRIES_RAW`` (the authoritative zone database), one
+    entry per country: ``{"name": str, "code": str, "zone": int}``. The name is
+    the DHL sheet name with the trailing ISO code stripped; the code is the ISO
+    alpha-2 (upper-case). Sorted alphabetically by name. This is the single
+    source of truth consumed by the customer app's destination picker.
+    """
+    out: List[Dict[str, object]] = []
+    seen_codes: set = set()
+    for raw_name, zone in DHL_COUNTRIES_RAW.items():
+        m = re.match(r"^(.+?)\s*\(([A-Za-z]{2,3})\)$", raw_name.strip())
+        if m:
+            name = m.group(1).strip()
+            code = m.group(2).strip().upper()
+        else:
+            name = raw_name.strip()
+            code = ""
+        name = _DISPLAY_NAME_OVERRIDES.get(name, name)
+        # De-duplicate on ISO code so each country appears once.
+        key = code or name.lower()
+        if key in seen_codes:
+            continue
+        seen_codes.add(key)
+        out.append({"name": name, "code": code, "zone": int(zone)})
+    out.sort(key=lambda c: str(c["name"]))
+    return out
+
+
 def get_dhl_zone(country: str) -> Optional[int]:
     """Resolve destination country name or ISO code to DHL Zone (1..14). Returns None if unsupported."""
     if not country:

@@ -6,6 +6,7 @@ POST /api/payments/verify        — verifies payment signature and marks paid
 POST /api/payments/webhook       — Razorpay server-side webhook (async capture)
 GET  /api/payments/{shipment_id} — returns payment status for a shipment
 """
+import datetime
 import hashlib
 import hmac
 import logging
@@ -20,6 +21,7 @@ from app.core.deps import get_db, get_current_user
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.models.user import User
 from app.models.shipment import Shipment
+from app.models.tracking import TrackingEvent
 from app.services import payment_service, notification_service
 from app.services.email_service import send_payment_confirmation as send_payment_email
 
@@ -184,7 +186,6 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
                 shipment.payment_id = payment_id
                 if shipment.status in ("payment_pending", "pending"):
                     shipment.status = "booked"
-                    from app.models.shipment import TrackingEvent
                     event = TrackingEvent(
                         shipment_id=shipment.id,
                         status="booked",
