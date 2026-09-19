@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { superadminApi, AuditLogPage } from '@/lib/api';
 import { RefreshCw, Search, X, ChevronRight, Eye, ChevronLeft } from 'lucide-react';
 import { PageHeader, ErrorState, SkeletonTable } from '@/components/ui';
+import { auditCellText, prettyJson } from '@/lib/audit-format';
 
 type AuditLog = AuditLogPage['items'][number];
 
@@ -81,13 +82,13 @@ export default function AuditLogsPage() {
               {detail.old_value && (
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 12 }}>
                   <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>Previous Value</div>
-                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 6, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>{detail.old_value}</pre>
+                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 6, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>{prettyJson(detail.old_value)}</pre>
                 </div>
               )}
               {detail.new_value && (
                 <div>
                   <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-4)', marginBottom: 4 }}>New Value</div>
-                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 6, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>{detail.new_value}</pre>
+                  <pre style={{ fontSize: 11, color: 'var(--text-2)', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 6, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>{prettyJson(detail.new_value)}</pre>
                 </div>
               )}
               {detail.tenant_id && (
@@ -158,7 +159,7 @@ export default function AuditLogsPage() {
                       }
                     </td>
                     <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>
-                      {log.reason || log.new_value || '—'}
+                      {auditCellText(log.reason, log.new_value)}
                     </td>
                     <td style={{ textAlign: 'right' }} onClick={e => { e.stopPropagation(); setDetail(log); }}>
                       <button className="btn btn-ghost btn-sm p-1.5"><Eye size={13} /></button>

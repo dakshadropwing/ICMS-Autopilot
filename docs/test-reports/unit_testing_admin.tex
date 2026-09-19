@@ -1,0 +1,80 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{warnamber}{HTML}{B26A00}
+\definecolor{codegray}{HTML}{F5F5F5}
+
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Admin Console Unit Testing}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{warnred}{\textbf{FAIL}}}
+\newcommand{\gap}{\textcolor{warnamber}{\textbf{GAP}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Admin Console Unit Testing Report\\[0.2em]\normalsize \texttt{apps/admin}}
+\author{No unit-test framework configured --- honest assessment}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+\textbf{Finding: \gap.} \texttt{apps/admin} has no unit-testing framework configured --- no Jest, no Vitest, no React Testing Library, and no \texttt{test} script in \texttt{package.json}. This report documents that gap honestly rather than fabricating unit-test results, and describes what verification was substituted for this cycle's changes.
+
+\section{Verification Confirming the Gap}
+\begin{lstlisting}
+$ grep -i "test" apps/admin/package.json
+(no output)
+$ grep "jest\|vitest\|playwright" apps/admin/package.json
+(no output)
+\end{lstlisting}
+The \texttt{scripts} block contains only \texttt{dev}, \texttt{build}, and \texttt{start} --- no test runner is wired in at all.
+
+\section{What Substituted for Unit Testing This Cycle}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Change} & \textbf{Verification method used} \\
+\midrule
+Field-staff role/redirect removal & Static dead-reference sweep (\texttt{grep}), manual dependency tracing \\
+Dropdown field conversions & TypeScript compilation (\texttt{tsc --noEmit}), post-deploy manual check \\
+AWB courier select & TypeScript compilation, manual review of the fallback path \\
+\bottomrule
+\end{tabular}
+\end{center}
+TypeScript compilation catches type errors but not logic errors, rendering bugs, or behavioral regressions --- it is a floor, not a substitute for real unit tests. Full functional confidence for this app's changes rests on the Admin Testing Documentation's manual/deployment verification (TC-A01 -- TC-A10), not on any unit-level automated check.
+
+\section{Type-Check Result}
+\begin{lstlisting}
+$ pnpm --filter @uniex/admin-app exec tsc --noEmit
+(0 errors)
+\end{lstlisting}
+Confirmed clean after clearing a stale \texttt{.next} cache that initially produced one false-positive error referencing the just-deleted \texttt{my-pickups} page.
+
+\section{Recommendation}
+Add Vitest + React Testing Library (consistent with the Next.js 16 toolchain already in use) with, at minimum, component-level tests for the four modified components this cycle (\texttt{ReceiverMasterSection}, \texttt{SenderMasterSection}, \texttt{CommandPalette}, the layout's role-gating logic) before further changes are made to this area, so future regressions are caught before manual/deploy-stage verification rather than only at that late stage.
+
+\end{document}

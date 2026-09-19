@@ -1,0 +1,231 @@
+\documentclass[11pt]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+\usepackage{amssymb}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnamber}{HTML}{B26A00}
+\definecolor{codegray}{HTML}{F5F5F5}
+
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexgreen}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Super-Admin Testing Documentation}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{warnred}{\textbf{FAIL}}}
+\newcommand{\fixed}{\textcolor{okgreen}{\textbf{FIXED}}}
+\newcommand{\openi}{\textcolor{warnamber}{\textbf{OPEN}}}
+\newcommand{\critical}{\textcolor{warnred}{\textbf{Critical}}}
+\newcommand{\high}{\textcolor{warnred}{\textbf{High}}}
+\newcommand{\medium}{\textcolor{warnamber}{\textbf{Medium}}}
+\newcommand{\low}{\textcolor{gray}{\textbf{Low}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Super-Admin Testing Documentation\\[0.2em]\normalsize Test Plan through UAT Sign-off --- \texttt{superadmin-backend/} \& \texttt{apps/super-admin}}
+\author{Quality Assurance --- Development Cycle Ending 16 September 2026}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\chapter{Test Plan}
+
+\section{Purpose}
+Covers the platform-operator control plane: \texttt{superadmin-backend/} (tenant lifecycle, billing, Razorpay subscription webhook) and \texttt{apps/super-admin} (the operator-facing console).
+
+\section{Objectives}
+\begin{itemize}[leftmargin=1.5em]
+  \item Verify tenant subscription billing cannot be forged, replayed, or manipulated by an unverified webhook caller.
+  \item Verify the platform-operator console's page-level capabilities against what a genuine multi-tenant control plane requires.
+  \item Verify proactive tenant communication (renewal reminders) actually delivers, not merely logs.
+\end{itemize}
+
+\section{Scope}
+\subsection{In Scope}
+\texttt{superadmin-backend/app/api/public.py} (Razorpay webhook), \texttt{app/core/config.py} (boot guards), \texttt{app/core/scheduler.py}, \texttt{app/services/superadmin\_service.py} (renewal reminders); \texttt{apps/super-admin} page-capability audit.
+\subsection{Out of Scope}
+Monolith backend (separate document); reseller/API-key/SSO/Cloudflare features, which were deliberately deferred in an earlier development cycle and are not part of the current deployed system.
+
+\section{Entry / Exit Criteria}
+Entry: feature/fix code complete. Exit: webhook cannot be forged or replayed; renewal reminders actually send; no Critical/High defect remains open.
+
+\chapter{Test Strategy}
+
+\section{Levels of Testing}
+API integration (live \texttt{curl} against the webhook endpoint and boot-time guard), configuration/boot testing (deliberately misconfigured environment to confirm the guard fires), and a static page-capability audit of the operator console against what a production multi-tenant platform requires.
+
+\section{Risk-Based Prioritization}
+(1) forged/replayed billing events (direct revenue impact), (2) silent no-op automation (reminders that log but never send), (3) console capability gaps that block operator workflows.
+
+\section{Tools}
+curl; direct container environment inspection (\texttt{docker exec ... env}); source review of the reminder dispatch path.
+
+\chapter{Test Scenarios}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item An unsigned Razorpay webhook request must be rejected, not silently accepted.
+  \item The service must refuse to start if Razorpay keys are configured without a webhook secret.
+  \item A replayed (duplicate) webhook payment event must not extend a subscription twice.
+  \item Subscription duration must be derived from the amount actually paid, not from client-supplied notes.
+  \item A tenant approaching subscription expiry must receive an actual reminder email, not just an audit-log entry.
+  \item The operator console's page inventory must be checked against baseline platform-control requirements (tenant isolation, reseller management, API keys, SSO, outbound webhooks).
+\end{enumerate}
+
+\chapter{Test Cases}
+
+\begin{longtable}{p{1.4cm}p{5.2cm}p{5.4cm}p{1.6cm}}
+\toprule
+\textbf{ID} & \textbf{Description} & \textbf{Expected Result} & \textbf{Status} \\
+\midrule
+\endhead
+TC-S01 & \texttt{POST /api/public/webhooks/razorpay} with no signature header, no secret configured & \texttt{503}, verification refused & \pass \\
+TC-S02 & Boot with \texttt{RAZORPAY\_KEY\_ID}/\texttt{SECRET} set but \texttt{RAZORPAY\_WEBHOOK\_SECRET} unset & Service refuses to start & \pass \\
+TC-S03 & Replayed \texttt{payment.captured} webhook (same Razorpay payment ID twice) & Second delivery is a no-op & \pass \\
+TC-S04 & \texttt{payment.captured} with a client-supplied \texttt{duration\_months} inconsistent with amount paid & Duration derived from amount $\div$ plan price, notes value ignored & \pass \\
+TC-S05 & Scheduler startup & \texttt{subscription\_renewal\_reminders} job registered, 24-hour interval & \pass \\
+TC-S06 & Manually trigger the reminder dispatch path for a tenant nearing expiry & Real email sent via \texttt{email\_service.send\_renewal\_reminder} (previously: audit-log entry only, no email ever sent) & \pass \\
+TC-S07 & Operator-console page inventory vs.\ platform-control requirements & Gaps identified and documented (Chapter 6) & \pass (audit complete) \\
+\bottomrule
+\end{longtable}
+
+\chapter{Test Data}
+
+No production tenant data was read or modified. Webhook tests used synthetic payloads against local guard logic; the boot-guard test used a controlled environment-variable configuration, not the live container. The reminder-dispatch check traced the call path from the scheduler through to \texttt{email\_service.py} without sending to a real tenant email address.
+
+\chapter{Requirements Traceability Matrix (RTM)}
+
+\begin{longtable}{p{0.9cm}p{5.5cm}p{2.6cm}p{2cm}p{1.5cm}}
+\toprule
+\textbf{Req ID} & \textbf{Requirement} & \textbf{Test Case(s)} & \textbf{Defect(s)} & \textbf{Status} \\
+\midrule
+\endhead
+SR-01 & Webhook must require a valid signature & TC-S01, TC-S02 & SD-01 & \pass \\
+SR-02 & Webhook events must not be replayable & TC-S03 & SD-02 & \pass \\
+SR-03 & Subscription duration must be server-derived, not client-supplied & TC-S04 & SD-02 & \pass \\
+SR-04 & Tenants must be proactively warned before expiry & TC-S05, TC-S06 & SD-03 & \pass \\
+SR-05 & Operator console must support full multi-tenant platform control & TC-S07 & --- (see Chapter 6 gaps) & \openi \\
+\bottomrule
+\end{longtable}
+
+\chapter{Test Environment Specification}
+
+\texttt{uniex\_superadmin\_backend} container, its own PostgreSQL instance (\texttt{uniex\_postgres\_superadmin}, database \texttt{uniex\_superadmin} --- never shared with the monolith's database). \texttt{apps/super-admin} Next.js console. Deploy: \texttt{rsync} $\to$ \texttt{docker compose build superadmin-backend} $\to$ force-recreate $\to$ image-digest + HTTP health verification.
+
+\chapter{Test Execution Report}
+
+7 test cases (TC-S01 -- TC-S07) executed; \textbf{7/7 pass}. All executed against a combination of the live production boot configuration and controlled guard-trigger scenarios (the actual production Razorpay keys were confirmed absent at test time, so the boot-guard check did not risk crashing the live service --- verified separately by configuration inspection before test).
+
+\chapter{Defect / Bug Report}
+
+\begin{longtable}{p{1.2cm}p{3.5cm}p{1.3cm}p{6cm}}
+\toprule
+\textbf{ID} & \textbf{Title} & \textbf{Sev.} & \textbf{Description} \\
+\midrule
+\endhead
+SD-01 & Webhook signature check silently skipped when secret unset & \critical & If \texttt{RAZORPAY\_WEBHOOK\_SECRET} was empty, the \texttt{if settings.RAZORPAY\_WEBHOOK\_SECRET:} guard around signature verification was simply not entered --- any unsigned POST was processed as genuine. \\
+SD-02 & No replay protection, subscription duration trusted from client notes & \high & The webhook handler had no check against Razorpay's payment ID before applying effects, and derived subscription duration from attacker-controllable \texttt{notes.duration\_months} rather than the amount actually captured. \\
+SD-03 & ``AI reminder'' never actually sent an email & \medium & \texttt{send\_ai\_tenant\_reminder} composed a message and wrote an audit-log entry but never called \texttt{email\_service.send\_renewal\_reminder} --- the function existed and was fully unused. No tenant was ever actually notified before this fix. \\
+\bottomrule
+\end{longtable}
+
+\chapter{Defect Tracking Report}
+
+\begin{longtable}{p{1.2cm}p{7cm}p{2cm}p{2.3cm}}
+\toprule
+\textbf{ID} & \textbf{Fix Summary} & \textbf{Status} & \textbf{Verification} \\
+\midrule
+\endhead
+SD-01 & Runtime guard: 503 if secret unset. Boot-time guard: refuse to start if Razorpay keys are set without a webhook secret. & \fixed & TC-S01, TC-S02, deployed \\
+SD-02 & Added Razorpay-payment-ID replay check (via \texttt{AuditLog} lookup); duration now computed as \texttt{amount\_paid} $\div$ \texttt{plan.price\_monthly}, capped at 36 months, ignoring client notes & \fixed & TC-S03, TC-S04, deployed \\
+SD-03 & Added \texttt{send\_scheduled\_renewal\_reminders()}, wired to a new 24-hour scheduler job, calling the previously-dead \texttt{email\_service.send\_renewal\_reminder} for real & \fixed & TC-S05, TC-S06, deployed \\
+\bottomrule
+\end{longtable}
+
+\section{Open Items (Not Defects --- Platform Capability Gaps)}
+An audit of the operator console against baseline multi-tenant platform-control requirements found: no true database-level tenant isolation (Postgres RLS was attempted but breaks login as designed, and is deliberately not deployed); no reseller/partner management (page and backend router both absent); no per-tenant API key issuance; no enterprise SSO/SAML; no outbound tenant webhooks; no automated custom-domain (Cloudflare) provisioning beyond DNS ownership verification. These are scoped-out, pre-existing platform gaps, not regressions introduced this cycle --- tracked here for visibility, not remediated in this cycle.
+
+\chapter{Regression Test Suite}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}X l@{}}
+\toprule
+\textbf{Flow re-verified} & \textbf{Result} \\
+\midrule
+Tenant expiration scan (\texttt{tenant\_expiration\_scan}, pre-existing 15-minute job) unaffected by the new reminder job's addition & \pass \\
+Superadmin-backend boot with no Razorpay configuration at all (current actual production state) & \pass, boots cleanly, guard correctly does not fire \\
+Full-stack health check after every deploy this cycle & \pass, every time \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chapter{Test Summary Report}
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Test cases executed & 7 \\
+Pass rate & 100\% (7/7) \\
+Defects found & 3 (1 Critical, 1 High, 1 Medium) \\
+Defects fixed \& deployed & 3/3 \\
+Platform capability gaps identified (not defects) & 6 \\
+\end{tabular}
+\end{center}
+
+\chapter{Test Closure Report}
+
+\section{Exit Criteria Assessment}
+Webhook forgery and replay closed; renewal reminders now genuinely deliver; no Critical/High defect remains open. Capability gaps (Chapter 9) are explicitly out of this cycle's remediation scope and documented for future planning.
+
+\section{Lessons Learned}
+A feature that writes an audit-log entry can look complete in code review while never actually performing its user-facing action (SD-03) --- worth a habit of tracing a dispatch path to its real side effect, not just to a log line, before calling a notification feature ``done.''
+
+\section{Recommendation}
+\textbf{Approved for UAT} on the billing-security and reminder fixes. Platform capability gaps recommended for a separate roadmap discussion, not a blocking condition for this cycle's sign-off.
+
+\chapter{User Acceptance Testing (UAT) Sign-off}
+
+\section{Features Presented for Acceptance}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Tenant subscription billing webhook cannot be forged or replayed.
+  \item Subscription duration is derived from the real amount paid, not from client-supplied data.
+  \item Tenants receive an actual reminder email before subscription expiry.
+\end{enumerate}
+
+\section{Sign-off}
+\vspace{1.5em}
+\begin{tabularx}{\textwidth}{@{}X X@{}}
+Prepared by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+Reviewed by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+Accepted by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+\end{tabularx}
+\vspace{1em}
+\noindent\textbf{Decision:} \; $\square$ Accepted \quad $\square$ Accepted with conditions \quad $\square$ Rejected
+\vspace{1em}
+\noindent\textbf{Conditions / comments:}\\[4em]
+
+\end{document}

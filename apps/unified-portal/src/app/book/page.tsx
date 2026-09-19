@@ -22,7 +22,7 @@ import {
   lookupIndianPincode, INDIAN_STATES, validateIndianCity,
   validateIndianState, validateIndianPhone, validateEmail, validatePostalCode, INVALID_CITY_WORDS
 } from '@/lib/pincode';
-import { RECOMMENDED_COUNTRIES } from '@/lib/countries';
+import { RECOMMENDED_COUNTRIES, COUNTRY_NAMES } from '@/lib/countries';
 import { isDomesticDestination } from '@/lib/validation';
 
 const API_URL = getApiBaseUrl();
@@ -68,15 +68,7 @@ const TIME_SLOTS = [
 // portal-wide "recommended" shortlist, so it's kept as its own alphabetical
 // list rather than narrowed to the shared one (that would silently drop
 // valid booking destinations like Vietnam or Ireland).
-const BOOKING_COUNTRIES = [
-  'Australia', 'Austria', 'Bahrain', 'Bangladesh', 'Belgium', 'Canada', 'Denmark',
-  'Finland', 'France', 'Germany', 'Hong Kong', 'Indonesia', 'Ireland', 'Italy',
-  'Japan', 'Kuwait', 'Malaysia', 'Maldives', 'Mauritius', 'Nepal', 'Netherlands',
-  'New Zealand', 'Norway', 'Oman', 'Philippines', 'Poland', 'Portugal', 'Qatar',
-  'Saudi Arabia', 'Singapore', 'South Africa', 'South Korea', 'Spain', 'Sri Lanka',
-  'Sweden', 'Switzerland', 'Thailand', 'United Arab Emirates', 'United Kingdom',
-  'United States', 'Vietnam',
-].sort((a, b) => a.localeCompare(b));
+const BOOKING_COUNTRIES = COUNTRY_NAMES;
 
 // Alphabetical by label, so a shipper scanning the dropdown for their item
 // type finds it by name rather than by scrolling every option.

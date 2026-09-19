@@ -1,0 +1,183 @@
+\documentclass[11pt]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{codegray}{HTML}{F5F5F5}
+\definecolor{getcolor}{HTML}{2E7D32}
+\definecolor{postcolor}{HTML}{1565C0}
+\definecolor{patchcolor}{HTML}{B26A00}
+\definecolor{deletecolor}{HTML}{B3261E}
+
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexgreen}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Backend API Reference}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+
+\newcommand{\GET}{\textcolor{getcolor}{\textbf{GET}}}
+\newcommand{\POST}{\textcolor{postcolor}{\textbf{POST}}}
+\newcommand{\PATCH}{\textcolor{patchcolor}{\textbf{PATCH}}}
+\newcommand{\DELETE}{\textcolor{deletecolor}{\textbf{DELETE}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Backend API Reference\\[0.2em]\normalsize Monolith API --- \texttt{backend/app/api/}}
+\author{Generated from source, 33 route modules, 297 endpoints}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\chapter{Overview}
+
+\section{Base URL}
+Production: \texttt{https://uniex.santhoshv.xyz/api}. All routes below are relative to this prefix unless stated otherwise.
+
+\section{Authentication}
+Bearer JWT via \texttt{Authorization: Bearer <token>}, issued by \texttt{POST /api/auth/login}. Tenant is resolved from the JWT's \texttt{tenant\_id} claim (authenticated routes) or from the request's Host header / \texttt{X-Tenant-ID} (public routes) --- never defaulted silently.
+
+\section{Route Module Summary}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Module} & \textbf{Endpoints} \\
+\midrule
+delivery\_partners.py & 37 \\
+crm.py & 28 \\
+auth.py & 20 \\
+admin.py & 20 \\
+internal.py (service-to-service only, see \S 2.6) & 19 \\
+fulfilment.py & 14 \\
+shipments.py & 12 \\
+kyc.py & 12 \\
+carriers.py & 12 \\
+pricing.py & 9 \\
+cms.py & 9 \\
+documents.py & 8 \\
+tenant.py & 7 \\
+support.py & 7 \\
+rbac.py & 7 \\
+live\_support.py & 7 \\
+users.py & 6 \\
+blog.py & 6 \\
+wallet.py & 5 \\
+field.py & 5 \\
+coupons.py & 5 \\
+riders.py, payments.py, operations.py, notifications.py & 4 each \\
+media.py, incentives.py, auth\_google.py & 3 each \\
+tracking.py, legal.py, devices.py & 2 each \\
+version.py, search.py, finance.py & 1 each \\
+\midrule
+\textbf{Total} & \textbf{297} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Wallet API (\texttt{/api/wallet})}
+
+\section{\GET\ /balance}
+Returns the authenticated customer's wallet balance and last 30 transactions. Lazily creates a wallet at INR 0 on first access (no bonus credit --- see Backend Defect Report BD-03).
+
+\section{\GET\ /transactions}
+\textit{Query:} \texttt{limit} (default 50). Full transaction ledger for the authenticated customer.
+
+\section{\POST\ /topup/create-order}
+\textit{Body:} \texttt{\{amount\}}. Creates a Razorpay order server-side; returns \texttt{order\_id}, \texttt{key\_id}, \texttt{mock} (false in production with valid credentials).
+
+\section{\POST\ /topup/verify}
+\textit{Body:} \texttt{\{razorpay\_order\_id, razorpay\_payment\_id, razorpay\_signature, amount\}}. Verifies the HMAC-SHA256 signature, fetches the authoritative amount from Razorpay's own API (never trusts the client), and credits the wallet idempotently --- a row-level lock plus a partial-unique database index both guard against double-credit on concurrent confirmation of the same order.
+
+\section{\POST\ /pay}
+\textit{Body:} \texttt{\{shipment\_id, amount\}}. Applies wallet credit to a shipment's balance; tenant- and customer-scoped (a customer may only pay for their own shipment). Auto-assigns a pickup rider if this payment completes the shipment's total.
+
+\chapter{Shipments API (\texttt{/api/shipments})}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Purpose} \\
+\midrule
+\POST & \texttt{/} & Book a shipment. Price/courier computed server-side; receiver address validated complete (customer-facing only). \\
+\GET & \texttt{/} & List the authenticated customer's shipments. \\
+\GET & \texttt{/my-shipments} & Alias of the above. \\
+\GET & \texttt{/track/\{booking\_number\}} & Public tracking --- no PII or pricing exposed. \\
+\GET & \texttt{/receipt/\{query\}} & Receipt lookup by booking number or AWB. \\
+\GET & \texttt{/\{shipment\_id\}} & Shipment detail, tenant-scoped. \\
+\PATCH & \texttt{/\{shipment\_id\}/measurements} & Staff-recorded actual/verified weight. \\
+\PATCH & \texttt{/\{shipment\_id\}/status} & Staff status transition; auto-fires customer notification. \\
+\POST & \texttt{/\{shipment\_id\}/tracking} & Append a manual tracking event. \\
+\PATCH & \texttt{/\{shipment\_id\}/awb} & Set/update AWB number and courier name. \\
+\GET/\POST & \texttt{/\{shipment\_id\}/generate-aero-bill} & Customs air waybill document. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Server-side receiver-address validation} (customer-facing \texttt{POST /} only): \texttt{receiver\_address}, \texttt{receiver\_city}, \texttt{receiver\_state}, \texttt{receiver\_phone}, \texttt{receiver\_pincode} are all required and format-checked against the destination country; \texttt{receiver\_country} rejects India (domestic) via \texttt{reject\_domestic\_destination}. See Backend Defect Report BD-06.
+
+\chapter{KYC API (\texttt{/api/kyc})}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Purpose} \\
+\midrule
+\POST & \texttt{/upload} & Customer uploads a KYC document. \\
+\GET & \texttt{/} & List own documents. \\
+\GET & \texttt{/status} & Current KYC approval status. \\
+\POST & \texttt{/update-request} & Request re-verification of an already-submitted document. \\
+\GET & \texttt{/update-requests} & List own re-verification requests. \\
+\GET & \texttt{/admin/pending} & Staff: documents awaiting review. \\
+\GET & \texttt{/admin/all} & Staff: all documents. \\
+\PATCH & \texttt{/admin/\{doc\_id\}} & Staff: approve/reject a document. \\
+\GET & \texttt{/admin/update-requests} & Staff: pending re-verification queue. \\
+\PATCH & \texttt{/admin/update-requests/\{request\_id\}} & Staff: resolve a re-verification request. \\
+\GET & \texttt{/view/\{doc\_id\}} & Preview a document (loosened frame policy). \\
+\GET & \texttt{/file/\{file\_path\}} & Raw file retrieval. \\
+\bottomrule
+\end{tabular}
+\end{center}
+Every route under this prefix passes through \texttt{SecurityHeadersMiddleware}'s ``preview'' branch (relaxed \texttt{X-Frame-Options}/CSP for embedded document viewing) --- see Backend Defect Report BD-04 for a crash this branch previously caused on every request here.
+
+\chapter{Payments API (\texttt{/api/payments})}
+Razorpay order creation and signature verification for shipment checkout (parallel to the wallet top-up flow, Chapter 2), using the same \texttt{hmac.compare\_digest} signature check and authoritative server-side amount lookup. Mock mode is refused outright if the process is started with \texttt{ENV=production} and no Razorpay keys configured.
+
+\chapter{Automated Background Jobs (not HTTP endpoints)}
+
+Registered in \texttt{app/core/scheduler.py}, running inside the same process:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Job} & \textbf{Interval} & \textbf{Purpose} \\
+\midrule
+\texttt{impersonation\_purge} & 30 min & Deletes expired impersonation codes. \\
+\texttt{carrier\_tracking\_poll} & 15 min & Polls carrier APIs for active shipments, ingests new tracking events, auto-advances status. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Internal Service-to-Service API (\texttt{/internal})}
+Authenticated by a shared \texttt{X-Internal-Secret} header (timing-safe comparison), never by JWT --- used exclusively by \texttt{superadmin-backend} to read/write tenant users, operators, and KYC data it does not own a database table for. Not reachable by any frontend application.
+
+\chapter{Other Route Modules (Summary)}
+\texttt{auth.py} (login/register/OTP/MFA/password reset), \texttt{admin.py} (staff shipment/pickup-partner management, including the auto-assignment suggestion heuristic), \texttt{crm.py} (leads/pipeline/quotations), \texttt{delivery\_partners.py} (carrier rate cards, zones, slabs), \texttt{pricing.py} (rate calculator, config), \texttt{fulfilment.py} (cash handover, run sheets), \texttt{carriers.py} (carrier registry, tracking sync), \texttt{tenant.py} (tenant config read for this monolith's own tenant-scoped rendering), \texttt{cms.py}/\texttt{blog.py}/\texttt{media.py} (content management), \texttt{coupons.py}, \texttt{notifications.py}, \texttt{support.py}, \texttt{rbac.py}, \texttt{live\_support.py}, \texttt{field.py} (pickup OTP, cash-on-delivery), \texttt{riders.py}, \texttt{devices.py} (push token registration), \texttt{legal.py}, \texttt{version.py}, \texttt{search.py}, \texttt{finance.py}, \texttt{incentives.py}, \texttt{auth\_google.py} (Google OAuth2, shared by all three frontend apps), \texttt{tracking.py}, \texttt{operations.py}, \texttt{users.py}.
+
+\end{document}

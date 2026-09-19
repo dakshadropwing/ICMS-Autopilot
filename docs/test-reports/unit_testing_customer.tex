@@ -1,0 +1,83 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{warnamber}{HTML}{B26A00}
+\definecolor{codegray}{HTML}{F5F5F5}
+
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Customer Portal Unit Testing}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{warnred}{\textbf{FAIL}}}
+\newcommand{\gap}{\textcolor{warnamber}{\textbf{GAP}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Customer Portal Unit Testing Report\\[0.2em]\normalsize \texttt{apps/unified-portal}}
+\author{No unit-test framework configured --- honest assessment}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+\textbf{Finding: \gap.} \texttt{apps/unified-portal} has no unit-testing framework configured, matching the situation in \texttt{apps/admin} (see the companion Admin Console Unit Testing Report). This is documented honestly rather than papered over with fabricated results.
+
+\section{Verification Confirming the Gap}
+\begin{lstlisting}
+$ grep -i "test" apps/unified-portal/package.json
+(no output)
+$ grep "jest\|vitest\|playwright" apps/unified-portal/package.json
+(no output)
+\end{lstlisting}
+
+\section{What Substituted for Unit Testing This Cycle}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Change} & \textbf{Verification method used} \\
+\midrule
+Receiver city/state regex + blocklist validation & TypeScript compilation; live browser E2E (rejecting \texttt{"12"}) \\
+Country-switch stale-data clearing & Live browser E2E only --- this class of bug (rendered UI state) is not detectable by type-checking at all \\
+Merge-conflict re-fix (restoring regressed validation) & \texttt{git diff} review, then re-run of the same E2E checks \\
+\texttt{countries.ts} addition & TypeScript compilation \\
+\bottomrule
+\end{tabular}
+\end{center}
+The country-switch defect (Customer Portal Testing Documentation, CD-02) is a concrete illustration of this gap's real cost: it is a rendered-state bug invisible to a type checker and would have been invisible to a typical component unit test too (which would need to simulate a full multi-step form interaction, closer to an integration test than a unit test) --- only end-to-end browser verification against the actual running application caught and confirmed the fix.
+
+\section{Type-Check Result}
+\begin{lstlisting}
+$ pnpm --filter frontend exec tsc --noEmit
+src/app/receipt/page.tsx(304,35): error TS2339: Property 'wallet_amount_used'
+  does not exist on type 'ShipmentData'.
+(1 pre-existing error, unrelated to this cycle's changes; present before
+ and after)
+\end{lstlisting}
+This pre-existing type error (a frontend type definition missing a field the backend actually returns) was found in the course of this cycle's verification but was not introduced by it and was left for separate remediation, to avoid unscoped changes.
+
+\section{Recommendation}
+Add Vitest + React Testing Library for pure logic (the validation functions in \texttt{lib/pincode.ts}/\texttt{validation.ts} are ideal, dependency-free unit-test candidates), and consider Playwright for the multi-step booking-flow class of bug that unit tests structurally cannot catch --- the actual defect this cycle centered on (CD-02) was exactly this kind of cross-step state bug. Separately, fix the pre-existing \texttt{ShipmentData} type gap noted above.
+
+\end{document}

@@ -1,0 +1,100 @@
+\documentclass[11pt]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{codegray}{HTML}{F5F5F5}
+\definecolor{getcolor}{HTML}{2E7D32}
+\definecolor{postcolor}{HTML}{1565C0}
+\definecolor{patchcolor}{HTML}{B26A00}
+
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexgreen}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Admin Console API Reference}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+
+\newcommand{\GET}{\textcolor{getcolor}{\textbf{GET}}}
+\newcommand{\POST}{\textcolor{postcolor}{\textbf{POST}}}
+\newcommand{\PATCH}{\textcolor{patchcolor}{\textbf{PATCH}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Admin Console API Reference\\[0.2em]\normalsize APIs Consumed by \texttt{apps/admin}}
+\author{Generated from \texttt{packages/api-client/src/}}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\chapter{Overview}
+
+\section{Purpose}
+\texttt{apps/admin} does not own or expose any API of its own --- it is a consumer of the backend monolith's API (Chapter 2 of the Backend API Reference), reached through the shared \texttt{@uniex/api-client} package rather than ad hoc \texttt{fetch} calls scattered through components. This document catalogs which backend capabilities the admin console actually uses, as a consumer-side reference distinct from the backend's own endpoint documentation.
+
+\section{Client Architecture}
+All calls go through \texttt{apiFetch()} (adds the \texttt{Authorization} header and base URL) via typed wrapper modules in \texttt{packages/api-client/src/}, each corresponding to one backend concern.
+
+\chapter{Consumed Modules}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Client module} & \textbf{Backend concern} \\
+\midrule
+\texttt{crm.ts} & Leads, pipeline, quotations, follow-ups \\
+\texttt{delivery-partners.ts} & Carrier rate cards, zones, slabs, vendor pricing \\
+\texttt{field.ts} & Pickup run sheets, field-staff summaries \\
+\texttt{finance.ts} & Invoices, payment records, financial reports \\
+\texttt{incentives.ts} & Staff incentive/commission rules \\
+\texttt{kyc.ts} (admin routes) & Document review queue, approve/reject \\
+\texttt{live-support.ts} & Operator-side chat \\
+\texttt{pricing-admin.ts} & Rate calculator configuration, country overrides \\
+\texttt{shipments.ts} (admin routes) & Staff shipment list/detail, AWB assignment, pickup assignment \\
+\texttt{coupons.ts} & Coupon CRUD \\
+\texttt{auth.ts} & Login, MFA, password reset \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chapter{Endpoints Touched This Cycle}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Consumer} \\
+\midrule
+\PATCH & \texttt{/api/shipments/\{id\}/awb} & \texttt{SetAWBModal} --- now select-driven, courier list from \\
+ & & \GET~\texttt{/api/delivery-partners} \\
+\GET & \texttt{/api/delivery-partners} & Populates the AWB courier-name select \\
+\GET & \texttt{/api/admin/pickup-partners} & \texttt{AssignPickupModal}'s rider select (pre-existing pattern reused as the model for the AWB fix) \\
+\PATCH & \texttt{/api/admin/shipments/\{id\}/assign-pickup} & Manual pickup assignment (still available; auto-assignment on booking confirmation is additive, not a replacement) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Authentication \& Access Control}
+Login (\texttt{POST /api/auth/login}) is shared with the customer portal and super-admin console via the same endpoint; role returned in the JWT determines admin-console access. As of this cycle, \texttt{pickup\_executive} and \texttt{driver} roles are excluded from this app's allowed-role list at both the login page and the post-login layout guard --- previously they were admitted and redirected to a now-removed page (see Admin Testing Documentation, Defect AD-01).
+
+\chapter{Not Consumed by This App}
+\texttt{superadmin.ts} (super-admin console only); \texttt{payments.ts} customer-checkout routes (customer portal only); any \texttt{/internal/*} route (service-to-service only, unreachable from any frontend).
+
+\end{document}

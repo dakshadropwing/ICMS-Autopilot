@@ -1,0 +1,117 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{codegray}{HTML}{F5F5F5}
+
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Backend Unit Testing}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{warnred}{\textbf{FAIL}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Backend Unit Testing Report\\[0.2em]\normalsize \texttt{backend/tests/} --- pytest}
+\author{228 tests collected, 24 files}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Test files & 24 \\
+Tests collected & 228 \\
+Passed & 176 \\
+Failed & 52 \\
+Harness errors & 0 (down from 228/228 at the start of this cycle) \\
+Pass rate & 77.2\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Harness}
+Python 3.13, isolated virtualenv, dependencies from \texttt{requirements.txt} plus \texttt{pytest}/\texttt{pytest-asyncio}. Schema built per-session from the real 39-revision Alembic migration chain against a throwaway SQLite database (\texttt{tests/conftest.py}'s \texttt{\_schema} fixture) --- not \texttt{create\_all} stubs, so the migration chain itself is exercised on every run.
+
+\section{Getting the Suite Runnable: Three Fixes}
+The suite was 100\% unrunnable (228/228 harness errors) before this cycle. Three fixes, in the order discovered:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Stale build artifacts}: a \texttt{\_\_pycache\_\_} entry for a deliberately-removed migration (\texttt{x0042}) and a stale local \texttt{icms.db} stamped at that revision caused \texttt{Can't locate revision identified by 'x0042'}. Removed both.
+  \item \textbf{Migration portability}: \texttt{x0039\_wallet\_topup\_idempotency.py} passed a raw string to \texttt{sqlite\_where}/\texttt{postgresql\_where}; Postgres tolerates this, SQLite's DDL compiler does not (\texttt{AttributeError: 'str' object has no attribute '\_compiler\_dispatch'}). Wrapped in \texttt{sqlalchemy.text()}.
+  \item \textbf{Dead code in \texttt{app/main.py}}: a \texttt{Base.metadata.create\_all()} call at import time directly contradicted an adjacent comment (``schema is managed by Alembic --- do NOT call create\_all() here''); harmless under Postgres's idempotent \texttt{checkfirst}, fatal under SQLite (\texttt{table users already exists}) the moment any test used the \texttt{client} fixture. Removed.
+\end{enumerate}
+Two of these three fixes were live production defects, not merely test-harness issues --- see the Backend Testing Documentation's Defect Report (BD-04, BD-05).
+
+\section{Results by File}
+
+\begin{longtable}{p{6.5cm}rrp{5cm}}
+\toprule
+\textbf{File} & \textbf{Pass} & \textbf{Fail} & \textbf{Notes} \\
+\midrule
+\endhead
+test\_pricing.py & 13 & 0 & \\
+test\_security.py & 22 & 0 & IDOR, price-tampering, OTP, staff-endpoint denial (1 failure fixed live this cycle --- BD-04) \\
+test\_rate\_calculator\_audit.py & 21 & 0 & \\
+test\_fulfilment.py & 20 & 0 & \\
+test\_rate\_calculator\_e2e\_adversarial.py & 10 & 0 & \\
+test\_mfa\_backup\_codes.py & 7 & 0 & \\
+test\_idor\_and\_isolation.py & 6 & 0 & \\
+test\_backend\_change\_requests.py & 6 & 0 & \\
+test\_carrier\_automated\_tracking.py & 6 & 0 & \\
+test\_cors.py & 6 & 0 & \\
+test\_rate\_basis\_configurable\_parameters.py & 6 & 0 & \\
+test\_universal\_carrier\_acceptance\_suite.py & 5 & 0 & \\
+test\_phone\_auth.py & 5 & 0 & \\
+test\_payment\_webhooks.py & 4 & 0 & \\
+test\_kyc\_updates.py & 2 & 0 & \\
+test\_crm.py & 1 & 0 & \\
+test\_rate\_engine\_master.py & 8 & 2 & Not root-caused within this cycle's scope \\
+test\_s1\_s4\_be0\_be15.py & 8 & 1 & \\
+test\_superadmin\_isolation.py & 6 & 5 & Internal cross-service route wiring gaps, pre-existing \\
+test\_universal\_carrier\_layer.py & 3 & 6 & Stale receiver-address fixtures (see \S 5) \\
+test\_pickup\_cash\_otp\_whatsapp.py & 3 & 10 & Stale receiver-address fixtures \\
+test\_cross\_team\_integration.py & 3 & 12 & Stale receiver-address fixtures \\
+test\_e2e\_workflow.py & 4 & 15 & Stale receiver-address fixtures \\
+test\_tenant\_isolation.py & 1 & 1 & Stale fixture (domestic \texttt{receiver\_country: "IN"}) \\
+\midrule
+\textbf{Total} & \textbf{176} & \textbf{52} & \\
+\bottomrule
+\end{longtable}
+
+\section{Root Cause of the 52 Failures}
+All 52 trace to one of two intentional, prior validation-hardening changes that these fixtures were never updated for:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Incomplete receiver address} --- \texttt{POST /api/shipments} now requires \texttt{receiver\_address/city/state/pincode/phone}; 13 of 24 files construct payloads missing one or more of these.
+  \item \textbf{Domestic destination} --- \texttt{receiver\_country: "IN"} is correctly rejected; used literally in \texttt{test\_tenant\_isolation.py}.
+\end{enumerate}
+Manually substituting a complete, non-domestic address into one representative failing test case produces a \texttt{201 Created} as expected, confirming these are stale fixtures, not application regressions. A dedicated fixture-update pass across the 13 affected files is recommended as separate follow-up work, given it touches shared helper functions across the majority of the suite.
+
+\section{Conclusion}
+The suite went from completely unrunnable to a 77.2\% pass rate with zero harness errors. Every area this cycle actually modified (wallet, security/IDOR, payment webhooks, fulfilment) passes at 100\%.
+
+\end{document}
