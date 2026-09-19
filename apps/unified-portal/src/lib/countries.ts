@@ -298,14 +298,38 @@ const ALL_COUNTRIES: CountryInfo[] = [
   { name: 'Zimbabwe', code: 'ZW', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
 ];
 
-export const COUNTRIES: CountryInfo[] = [...ALL_COUNTRIES].sort((a, b) =>
-  a.name.localeCompare(b.name),
+// Deduplicate by normalized lowercase country name, giving preference to recommended/custom-flag entries.
+// Also filter out pseudo-locales and non-country entities.
+const EXCLUDED_CODES = new Set(['XA', 'XB', 'QO', 'UN', 'EU', 'EZ', 'AN', 'BU', 'CS', 'DY', 'HV', 'NH', 'RH', 'SU', 'TP', 'VD', 'YD', 'YU', 'ZR']);
+
+const uniqueCountryMap = new Map<string, CountryInfo>();
+
+for (const item of ALL_COUNTRIES) {
+  if (EXCLUDED_CODES.has(item.code)) {
+    continue;
+  }
+  const normName = item.name.trim().toLowerCase();
+  const existing = uniqueCountryMap.get(normName);
+  if (!existing) {
+    uniqueCountryMap.set(normName, item);
+  } else {
+    // Prefer recommended items or items with specific flags
+    if ((!existing.recommended && item.recommended) || (existing.flag === '🌐' && item.flag !== '🌐')) {
+      uniqueCountryMap.set(normName, item);
+    }
+  }
+}
+
+export const COUNTRIES: CountryInfo[] = Array.from(uniqueCountryMap.values()).sort((a, b) =>
+  a.name.localeCompare(b.name)
 );
 
 export const REGIONS = ['All', 'Americas', 'Europe', 'Asia Pacific', 'Middle East', 'Africa'] as const;
 
-/** Plain, alphabetically-sorted names — for a `<select>` or a plain list. */
-export const COUNTRY_NAMES: string[] = COUNTRIES.map((c) => c.name);
+/** Plain, alphabetically-sorted, guaranteed UNIQUE names — for a `<select>` or a plain list. */
+export const COUNTRY_NAMES: string[] = Array.from(new Set(COUNTRIES.map((c) => c.name)));
 
 /** The pinned quick-pick shortcuts, alphabetically ordered among themselves. */
-export const RECOMMENDED_COUNTRIES: string[] = COUNTRIES.filter((c) => c.recommended).map((c) => c.name);
+export const RECOMMENDED_COUNTRIES: string[] = Array.from(
+  new Set(COUNTRIES.filter((c) => c.recommended).map((c) => c.name))
+);

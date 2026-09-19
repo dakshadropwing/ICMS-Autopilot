@@ -114,34 +114,43 @@ export default function CrmDashboardSection({
           </div>
         </div>
 
-        <div className="stat-card stat-card--amber cursor-pointer" onClick={() => onNavigate('leads')}>
+        <div className="stat-card stat-card--amber cursor-pointer transition-all hover:scale-[1.02] hover:border-amber-300" onClick={() => onNavigate('leads?stage=Qualified')} title="Filter qualified leads">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Qualified</span>
             <div className="p-2 bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] rounded-xl shadow-xs"><TrendingUp size={16} /></div>
           </div>
           <div className="text-2xl font-black text-slate-900">{stats?.qualified_leads || 0}</div>
-          <div className="text-xs text-[var(--brand-dark,#1A4A22)] font-semibold mt-1">High Intent</div>
+          <div className="text-xs text-[var(--brand-dark,#1A4A22)] font-semibold mt-1 flex items-center justify-between">
+            <span>High Intent</span>
+            <span className="text-[10px] text-slate-400 font-normal">↳ filter</span>
+          </div>
         </div>
 
-        <div className="stat-card stat-card--emerald cursor-pointer" onClick={() => onNavigate('leads')}>
+        <div className="stat-card stat-card--emerald cursor-pointer transition-all hover:scale-[1.02] hover:border-emerald-300" onClick={() => onNavigate('leads?stage=Won')} title="Filter won / converted leads">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Won / Converted</span>
             <div className="p-2 bg-emerald-100/80 text-emerald-600 rounded-xl shadow-xs"><CheckCircle2 size={16} /></div>
           </div>
           <div className="text-2xl font-black text-slate-900">{stats?.converted_leads || 0}</div>
-          <div className="text-xs text-emerald-600 font-semibold mt-1">{stats?.conversion_rate_pct}% Conversion</div>
+          <div className="text-xs text-emerald-600 font-semibold mt-1 flex items-center justify-between">
+            <span>{stats?.conversion_rate_pct}% Conversion</span>
+            <span className="text-[10px] text-slate-400 font-normal">↳ filter</span>
+          </div>
         </div>
 
-        <div className="stat-card stat-card--rose cursor-pointer" onClick={() => onNavigate('followups')}>
+        <div className="stat-card stat-card--rose cursor-pointer transition-all hover:scale-[1.02] hover:border-rose-300" onClick={() => onNavigate('followups')} title="View follow-ups">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Follow-ups</span>
             <div className="p-2 bg-rose-100/80 text-rose-600 rounded-xl shadow-xs"><Clock size={16} /></div>
           </div>
           <div className="text-2xl font-black text-slate-900">{stats?.followups_today || 0}</div>
-          <div className="text-xs text-rose-600 font-semibold mt-1">{stats?.overdue_followups || 0} Overdue</div>
+          <div className="text-xs text-rose-600 font-semibold mt-1 flex items-center justify-between">
+            <span>{stats?.overdue_followups || 0} Overdue</span>
+            <span className="text-[10px] text-slate-400 font-normal">↳ view</span>
+          </div>
         </div>
 
-        <div className="stat-card stat-card--sky cursor-pointer" onClick={() => onNavigate('pipeline')}>
+        <div className="stat-card stat-card--sky cursor-pointer transition-all hover:scale-[1.02] hover:border-sky-300" onClick={() => onNavigate('pipeline')} title="View sales pipeline Kanban">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Pipeline Value</span>
             <div className="p-2 bg-[var(--brand-light,#EAF5EB)]/80 text-[var(--brand-dark,#1A4A22)] rounded-xl shadow-xs"><DollarSign size={16} /></div>
@@ -166,9 +175,18 @@ export default function CrmDashboardSection({
               stats.leads_by_stage.map((stg) => {
                 const pct = stats.total_leads > 0 ? Math.round((stg.count / stats.total_leads) * 100) : 0;
                 return (
-                  <div key={stg.stage}>
-                    <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                      <span>{stg.stage}</span>
+                  <button
+                    key={stg.stage}
+                    type="button"
+                    onClick={() => onNavigate(`leads?stage=${encodeURIComponent(stg.stage)}`)}
+                    className="w-full text-left p-1.5 -mx-1.5 rounded-xl hover:bg-slate-50 transition-colors group cursor-pointer"
+                    title={`Filter leads in "${stg.stage}" stage`}
+                  >
+                    <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1 group-hover:text-[var(--brand-dark,#1A4A22)]">
+                      <span className="flex items-center gap-1.5">
+                        <span>{stg.stage}</span>
+                        <span className="text-[10px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">↳ filter</span>
+                      </span>
                       <span className="text-slate-500">{stg.count} leads ({pct}%)</span>
                     </div>
                     <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -177,7 +195,7 @@ export default function CrmDashboardSection({
                         style={{ width: `${Math.max(5, pct)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
                 );
               })
             ) : (
@@ -195,15 +213,22 @@ export default function CrmDashboardSection({
           <div className="space-y-2.5">
             {stats?.leads_by_source && stats.leads_by_source.length > 0 ? (
               stats.leads_by_source.map((src) => (
-                <div key={src.source} className="flex items-center justify-between p-3 bg-slate-50/80 rounded-xl hover:bg-[var(--brand-light,#EAF5EB)]/40 border border-slate-100 transition-all">
+                <button
+                  key={src.source}
+                  type="button"
+                  onClick={() => onNavigate(`leads?source=${encodeURIComponent(src.source)}`)}
+                  className="w-full flex items-center justify-between p-3 bg-slate-50/80 rounded-xl hover:bg-[var(--brand-light,#EAF5EB)]/60 border border-slate-100 transition-all text-left cursor-pointer group"
+                  title={`Filter leads from "${src.source}"`}
+                >
                   <div className="flex items-center space-x-3">
                     <div className="w-2.5 h-2.5 rounded-full bg-[var(--brand-primary,#2C6E35)] shadow-xs" />
-                    <span className="text-sm font-bold text-slate-800">{src.source}</span>
+                    <span className="text-sm font-bold text-slate-800 group-hover:text-[var(--brand-dark,#1A4A22)]">{src.source}</span>
+                    <span className="text-[10px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">↳ filter</span>
                   </div>
                   <span className="text-xs font-extrabold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs">
                     {src.count}
                   </span>
-                </div>
+                </button>
               ))
             ) : (
               <div className="text-center py-8 text-slate-400 text-sm font-medium">No source records yet.</div>

@@ -20,6 +20,7 @@ export default function FinanceDashboardSection() {
   const [data, setData] = useState<FinanceDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<'all' | 'pending' | 'paid'>('all');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -56,18 +57,38 @@ export default function FinanceDashboardSection() {
     );
   }
 
+  const filteredInvoices = data.recent_invoices.filter(inv => {
+    if (invoiceStatusFilter === 'all') return true;
+    if (invoiceStatusFilter === 'pending') return inv.status === 'pending' || inv.status === 'unpaid';
+    if (invoiceStatusFilter === 'paid') return inv.status === 'paid';
+    return true;
+  });
+
   return (
     <div className="max-w-[1400px] mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <PageIntro
         icon={LayoutDashboard}
         title="Finance Overview"
-        description="High-level financial KPIs, recent transactions, and partner margin alerts."
+        description="High-level financial KPIs, recent transactions, and partner margin alerts. Click KPI cards to filter transactions."
         stat="Real-time"
       />
 
       {/* KPI Stats Row */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="stat-card stat-card--emerald">
+        <button
+          type="button"
+          onClick={() => setInvoiceStatusFilter(prev => prev === 'paid' ? 'all' : 'paid')}
+          className={`stat-card stat-card--emerald text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
+            invoiceStatusFilter === 'paid'
+              ? 'ring-2 ring-emerald-600 shadow-md bg-emerald-50/60 border-emerald-500'
+              : 'hover:border-slate-300'
+          }`}
+        >
+          {invoiceStatusFilter === 'paid' && (
+            <div className="absolute top-3 right-3 bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-xs">
+              Filtered
+            </div>
+          )}
           <div className="flex items-center gap-4 mb-4">
             <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl">
               <DollarSign size={20} />
@@ -77,10 +98,26 @@ export default function FinanceDashboardSection() {
               <h3 className="text-2xl font-black text-slate-900">₹{data.total_revenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
             </div>
           </div>
-          <p className="text-xs text-slate-500 font-medium">From delivered & transit shipments</p>
-        </div>
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>From delivered & transit shipments</span>
+            <span className="text-[10px] text-slate-400">↳ filter paid</span>
+          </div>
+        </button>
 
-        <div className="stat-card stat-card--amber">
+        <button
+          type="button"
+          onClick={() => setInvoiceStatusFilter(prev => prev === 'pending' ? 'all' : 'pending')}
+          className={`stat-card stat-card--amber text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
+            invoiceStatusFilter === 'pending'
+              ? 'ring-2 ring-amber-500 shadow-md bg-amber-50/60 border-amber-500'
+              : 'hover:border-slate-300'
+          }`}
+        >
+          {invoiceStatusFilter === 'pending' && (
+            <div className="absolute top-3 right-3 bg-amber-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-xs">
+              Filtered
+            </div>
+          )}
           <div className="flex items-center gap-4 mb-4">
             <div className="p-3 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-xl">
               <Clock size={20} />
@@ -90,8 +127,11 @@ export default function FinanceDashboardSection() {
               <h3 className="text-2xl font-black text-slate-900">₹{data.pending_receivables.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
             </div>
           </div>
-          <p className="text-xs text-slate-500 font-medium">Unpaid invoices & pending cash</p>
-        </div>
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Unpaid invoices & pending cash</span>
+            <span className="text-[10px] text-slate-400">↳ filter pending</span>
+          </div>
+        </button>
 
         <div className="stat-card stat-card--indigo">
           <div className="flex items-center gap-4 mb-4">
@@ -126,18 +166,39 @@ export default function FinanceDashboardSection() {
         {/* Left Column: Invoices & Alerts */}
         <div className="lg:col-span-2 space-y-6">
           <div className="card p-6 border border-slate-100">
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
               <div className="flex items-center gap-2 text-slate-800">
                 <Receipt className="w-5 h-5 text-[var(--brand-dark,#1A4A22)]" />
                 <h2 className="text-sm font-black uppercase tracking-wide">Recent Invoices</h2>
+                {invoiceStatusFilter !== 'all' && (
+                  <span className="ml-2 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary,#2C6E35)] text-white text-[11px] font-bold flex items-center gap-1">
+                    <span>{invoiceStatusFilter.toUpperCase()}</span>
+                    <button onClick={() => setInvoiceStatusFilter('all')} className="hover:opacity-80">✕</button>
+                  </span>
+                )}
               </div>
-              <Link href="/invoices" className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors">
-                View All →
-              </Link>
+              <div className="flex items-center gap-3">
+                {invoiceStatusFilter !== 'all' && (
+                  <button
+                    onClick={() => setInvoiceStatusFilter('all')}
+                    className="text-xs font-semibold text-rose-600 hover:text-rose-700 underline"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+                <Link href="/invoices" className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors">
+                  View All →
+                </Link>
+              </div>
             </div>
             
-            {data.recent_invoices.length === 0 ? (
-              <p className="text-sm text-slate-500 italic">No recent invoices found.</p>
+            {filteredInvoices.length === 0 ? (
+              <p className="text-sm text-slate-500 italic py-4 text-center">
+                No invoices match the selected filter.
+                <button onClick={() => setInvoiceStatusFilter('all')} className="ml-2 text-xs text-[var(--brand-dark,#1A4A22)] font-bold underline">
+                  Show All
+                </button>
+              </p>
             ) : (
               <div className="table-card overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -150,7 +211,7 @@ export default function FinanceDashboardSection() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
-                    {data.recent_invoices.map((inv) => (
+                    {filteredInvoices.map((inv) => (
                       <tr key={inv.id} className="hover:bg-slate-50/50 transition-colors">
                         <td className="px-4 py-3 font-mono font-medium text-slate-700">{inv.invoice_number}</td>
                         <td className="px-4 py-3 font-semibold text-slate-900">{inv.customer_name}</td>

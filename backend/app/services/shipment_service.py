@@ -658,10 +658,19 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
         except Exception:
             pass
 
-    events = sorted(
+    raw_events = sorted(
         shipment.tracking_events or [],
         key=lambda e: (e.timestamp or datetime.datetime.min, e.id),
     )
+    events = []
+    for e in raw_events:
+        if events:
+            last = events[-1]
+            if last.status == e.status and (last.title == e.title or last.description == e.description):
+                time_diff = abs((e.timestamp - last.timestamp).total_seconds()) if (e.timestamp and last.timestamp) else 0
+                if time_diff < 180:
+                    continue
+        events.append(e)
     if not events:
         events = [
             TrackingEvent(

@@ -92,6 +92,14 @@ export default function AeroBillPage() {
     }
   };
 
+  const handleBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1 && document.referrer) {
+      router.back();
+    } else {
+      router.push('/shipments');
+    }
+  };
+
   /* ── Loading / Error states ────────────────────────────────────── */
   if (loading) {
     return (
@@ -117,7 +125,7 @@ export default function AeroBillPage() {
           <p className="text-sm font-semibold text-slate-900 mb-1">Failed to generate Aero Bill</p>
           <p className="text-xs text-slate-500 leading-relaxed">{error}</p>
         </div>
-        <button onClick={() => router.back()} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer">
+        <button onClick={handleBack} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 cursor-pointer">
           <ArrowLeft size={14} /> Go back
         </button>
       </div>
@@ -202,7 +210,7 @@ export default function AeroBillPage() {
       {/* Screen-only toolbar */}
       <div className="print:hidden mb-6 flex items-center gap-3 flex-wrap">
         <button
-          onClick={() => router.back()}
+          onClick={handleBack}
           className="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
         >
           <ArrowLeft size={14} /> Back

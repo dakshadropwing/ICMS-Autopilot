@@ -124,6 +124,7 @@ export {
   incentivesApi,
   deliveryPartnersApi,
   financeApi,
+  vendorBillsApi,
   NDR_REASONS,
   NDR_ACTIONS,
 } from '@uniex/api-client';
@@ -140,4 +141,13 @@ export type {
   LaneRateRow,
   AeroBillData,
   FinanceDashboard,
+  VendorBill,
+  VendorBillCreate,
+  VendorBillUpdate,
+  VendorBillPayment,
+  VendorBillPaymentCreate,
+  VendorBillSummary,
+  VendorSummaryItem,
+  VendorBillListResponse,
+  VendorBillListParams,
 } from '@uniex/api-client';

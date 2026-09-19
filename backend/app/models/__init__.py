@@ -35,6 +35,7 @@ from app.models.rider_application import RiderApplication
 from app.models.device import DeviceToken
 from app.models.legal_consent import UserPolicyConsent
 from app.models.blog import BlogPost
+from app.models.vendor_bill import VendorBill, VendorBillPayment
 
 __all__ = [
     "Tenant",
@@ -101,4 +102,6 @@ __all__ = [
     "CmsSection",
     "MediaAsset",
     "BlogPost",
+    "VendorBill",
+    "VendorBillPayment",
 ]

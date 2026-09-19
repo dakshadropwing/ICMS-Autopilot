@@ -329,10 +329,24 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   const pill  = shipment ? (STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600') : '';
   const price = shipment ? fmtPrice(shipment.total_price, shipment.currency) : null;
 
-  const handleDownloadDoc = async (type: 'awb' | 'invoice') => {
+  const handleDownloadDoc = async (type: 'awb' | 'invoice' | 'proforma' | 'kyc' | 'all') => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-      const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/${type}`, {
+      let endpoint = `/api/shipments/${shipmentId}/${type}`;
+      let filename = `${type.toUpperCase()}_${shipment?.booking_number || shipmentId}.pdf`;
+
+      if (type === 'proforma') {
+        endpoint = `/api/shipments/${shipmentId}/proforma-invoice`;
+        filename = `Performa_Invoice_${shipment?.booking_number || shipmentId}.pdf`;
+      } else if (type === 'kyc') {
+        endpoint = `/api/shipments/${shipmentId}/kyc`;
+        filename = `KYC_Verified_Docs_${shipment?.booking_number || shipmentId}.pdf`;
+      } else if (type === 'all') {
+        endpoint = `/api/shipments/${shipmentId}/all-documents`;
+        filename = `Complete_Shipment_Pack_${shipment?.booking_number || shipmentId}.pdf`;
+      }
+
+      const res = await fetch(`${getApiBaseUrl()}${endpoint}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error(`Could not generate ${type.toUpperCase()}`);
@@ -340,7 +354,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${type.toUpperCase()}_${shipment?.booking_number || shipmentId}.pdf`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -468,6 +482,13 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                     title="View and print official Aerobill consignment note"
                   >
                     <Printer size={13} strokeWidth={2.5} /> Print Aerobill
+                  </Link>
+                  <Link
+                    href={`/dashboard/shipments/${shipment.id}/proforma-invoice`}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-3 py-2 rounded-xl transition-all shadow-xs"
+                    title="View and print official Performa Invoice matching 91318522 customs format"
+                  >
+                    <FileText size={13} strokeWidth={2.5} /> Performa Invoice
                   </Link>
                   <button
                     onClick={() => handleDownloadDoc('awb')}

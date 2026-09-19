@@ -239,12 +239,26 @@ function ReceiptContent() {
     }
   };
 
-  const handleDownloadDoc = async (type: 'awb' | 'invoice') => {
+  const handleDownloadDoc = async (type: 'awb' | 'invoice' | 'proforma' | 'kyc' | 'all') => {
     if (!shipment?.id) return;
-    setDownloadingDoc(type);
+    setDownloadingDoc(type === 'awb' || type === 'invoice' ? type : 'invoice');
     try {
       const token = getToken();
-      const res = await fetch(`${BASE_URL}/api/shipments/${shipment.id}/${type}`, {
+      let endpoint = `/api/shipments/${shipment.id}/${type}`;
+      let filename = `${type.toUpperCase()}_${shipment.booking_number || shipment.id}.pdf`;
+
+      if (type === 'proforma') {
+        endpoint = `/api/shipments/${shipment.id}/proforma-invoice`;
+        filename = `Performa_Invoice_${shipment.booking_number || shipment.id}.pdf`;
+      } else if (type === 'kyc') {
+        endpoint = `/api/shipments/${shipment.id}/kyc`;
+        filename = `KYC_Verified_Docs_${shipment.booking_number || shipment.id}.pdf`;
+      } else if (type === 'all') {
+        endpoint = `/api/shipments/${shipment.id}/all-documents`;
+        filename = `Complete_Shipment_Pack_${shipment.booking_number || shipment.id}.pdf`;
+      }
+
+      const res = await fetch(`${BASE_URL}${endpoint}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error(`Could not generate ${type.toUpperCase()}`);
@@ -252,7 +266,7 @@ function ReceiptContent() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${type.toUpperCase()}_${shipment.booking_number || shipment.id}.pdf`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -352,15 +366,34 @@ function ReceiptContent() {
 
         <div className="flex flex-wrap items-center gap-2">
           {shipment.id ? (
+            <>
+              <Link
+                href={`/dashboard/shipments/${shipment.id}/aero-bill`}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-dark)] px-4 py-2.5 rounded-xl shadow-xs transition-all"
+                title="Print official consignment note"
+              >
+                <Printer size={13} strokeWidth={2.5} />
+                <span>Aerobill</span>
+              </Link>
+              <Link
+                href={`/proforma-invoice?booking=${encodeURIComponent(shipment.booking_number)}`}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
+                title="View and print official Performa Invoice matching 91318522 customs format"
+              >
+                <FileText size={13} className="text-emerald-700" />
+                <span>Performa Invoice</span>
+              </Link>
+            </>
+          ) : (
             <Link
-              href={`/dashboard/shipments/${shipment.id}/aero-bill`}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-dark)] px-4 py-2.5 rounded-xl shadow-xs transition-all"
-              title="Print official consignment note"
+              href={`/proforma-invoice?booking=${encodeURIComponent(shipment.booking_number)}`}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-2xs transition-all"
+              title="View and print official Performa Invoice"
             >
-              <Printer size={13} strokeWidth={2.5} />
-              <span>Aerobill</span>
+              <FileText size={13} className="text-emerald-700" />
+              <span>Performa Invoice</span>
             </Link>
-          ) : null}
+          )}
 
           <button
             onClick={() => handleDownloadDoc('invoice')}

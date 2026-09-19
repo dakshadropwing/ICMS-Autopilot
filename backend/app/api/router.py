@@ -20,6 +20,7 @@ from app.api import devices
 from app.api import legal
 from app.api import version
 from app.api import auth_google
+from app.api import vendor_bills
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -70,3 +71,5 @@ api_router.include_router(legal.router)
 api_router.include_router(version.router)
 # Google OAuth2 — customer portal social login
 api_router.include_router(auth_google.router)
+# Vendor Bill Management — Third-party dealer billings & payment tracking
+api_router.include_router(vendor_bills.router)

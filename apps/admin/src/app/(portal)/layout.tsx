@@ -13,7 +13,7 @@ import {
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
-  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper,
+  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -72,6 +72,7 @@ const NAV_CATEGORIES = [
       { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard },
       { href: '/invoices',                  label: 'Invoices',                icon: Receipt },
       { href: '/payments',                  label: 'Payments',                icon: CreditCard },
+      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark },
       { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3 },
     ],
   },

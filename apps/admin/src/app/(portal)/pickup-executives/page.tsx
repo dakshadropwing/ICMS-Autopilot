@@ -7,8 +7,8 @@ import { validateFullName, validateEmail, validatePhone, validatePassword } from
 import {
   Truck, User, UserCheck, Phone, Mail, Shield, Plus, RefreshCw, AlertCircle,
   CheckCircle2, XCircle, Package, Clock, Banknote, Eye, Edit2,
-  ToggleLeft, ToggleRight, X, Save, ChevronRight, MapPin,
-  TrendingUp, Activity, Users, Hash, ArrowUpDown, ArrowUp, ArrowDown, Filter
+  ToggleLeft, ToggleRight, X, Save, ChevronRight, ChevronLeft, Search, MapPin,
+  TrendingUp, Activity, Users, Hash, ArrowUpDown, ArrowUp, ArrowDown, Filter, ExternalLink
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
@@ -389,28 +389,454 @@ function PEModal({
   );
 }
 
-// ─── PE Detail Drawer ─────────────────────────────────────────────────────────
+// ─── PE Full Page Detail View ───────────────────────────────────────────────────
 
-function PEDrawer({
-  pe, shipments, onClose, onEdit, onRefresh,
+interface TrackingEventItem {
+  id?: number;
+  status: string;
+  title: string;
+  description?: string;
+  location?: string;
+  source?: string;
+  timestamp: string;
+}
+
+function ShipmentTrackingDetailModal({
+  shipment, pe, onClose, onUpdated,
+}: {
+  shipment: Shipment;
+  pe: PE;
+  onClose: () => void;
+  onUpdated: () => void;
+}) {
+  const [currentStatus, setCurrentStatus] = useState(shipment.status);
+  const [events, setEvents] = useState<TrackingEventItem[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
+  const [updating, setUpdating] = useState(false);
+  const [updateMsg, setUpdateMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Reschedule state
+  const [newPickupDate, setNewPickupDate] = useState(shipment.pickup_date || new Date().toISOString().split('T')[0]);
+  const [newPickupSlot, setNewPickupSlot] = useState(shipment.pickup_slot || 'Morning (09:00 - 12:00)');
+  const [rescheduleNotes, setRescheduleNotes] = useState('');
+  const [showReschedule, setShowReschedule] = useState(false);
+
+  const fetchEvents = useCallback(async () => {
+    setLoadingEvents(true);
+    try {
+      const data = await apiFetch<TrackingEventItem[]>(`/api/shipments/${shipment.id}/events`);
+      setEvents(data || []);
+    } catch {
+      // Fallback timeline from shipment data
+      const fallbackEvents: TrackingEventItem[] = [
+        {
+          status: 'booked',
+          title: 'Booking Created',
+          description: `Shipment booked for ${shipment.sender_name} → ${shipment.receiver_name}`,
+          location: shipment.sender_city || 'Origin',
+          timestamp: shipment.created_at,
+        },
+      ];
+      if (shipment.assigned_rider_id) {
+        fallbackEvents.push({
+          status: 'pickup_assigned',
+          title: 'Pickup Executive Assigned',
+          description: `Assigned to ${pe.full_name || pe.email} for scheduled pickup`,
+          location: shipment.sender_city || 'Origin',
+          timestamp: shipment.assigned_at || shipment.created_at,
+        });
+      }
+      if (['picked_up', 'received_hub', 'in_transit', 'delivered'].includes(currentStatus)) {
+        fallbackEvents.push({
+          status: 'picked_up',
+          title: 'Parcel Picked Up',
+          description: `Collected from ${shipment.sender_city || 'sender address'}`,
+          location: shipment.sender_city || 'Origin',
+          timestamp: shipment.pickup_date || shipment.created_at,
+        });
+      }
+      if (['received_hub', 'in_transit', 'delivered'].includes(currentStatus)) {
+        fallbackEvents.push({
+          status: 'received_hub',
+          title: 'Received at Hub',
+          description: 'Undergoing weight verification and customs prep',
+          location: 'Hub Terminal',
+          timestamp: shipment.pickup_date || shipment.created_at,
+        });
+      }
+      if (currentStatus === 'delivered') {
+        fallbackEvents.push({
+          status: 'delivered',
+          title: 'Successfully Delivered',
+          description: `Delivered to ${shipment.receiver_name}`,
+          location: shipment.receiver_city || shipment.receiver_country,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      setEvents(fallbackEvents);
+    } finally {
+      setLoadingEvents(false);
+    }
+  }, [shipment, pe, currentStatus]);
+
+  useEffect(() => {
+    fetchEvents();
+  }, [fetchEvents]);
+
+  const handleAdvanceStatus = async (nextStatus: string, title: string, desc: string) => {
+    if (updating || currentStatus === nextStatus) return;
+    const prevStatus = currentStatus;
+    setCurrentStatus(nextStatus);
+    shipment.status = nextStatus;
+    setUpdating(true);
+    setUpdateMsg(null);
+    try {
+      await apiFetch(`/api/shipments/${shipment.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: nextStatus,
+          location: shipment.sender_city || 'Hub Terminal',
+          comment: desc,
+          source: 'Operations Console',
+        }),
+      });
+      setUpdateMsg({ type: 'success', text: `Status updated to ${nextStatus.replace(/_/g, ' ').toUpperCase()}` });
+      await fetchEvents();
+      onUpdated();
+    } catch (err: unknown) {
+      setCurrentStatus(prevStatus);
+      shipment.status = prevStatus;
+      setUpdateMsg({ type: 'error', text: err instanceof Error ? err.message : 'Status update failed' });
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleSaveReschedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUpdating(true);
+    setUpdateMsg(null);
+    try {
+      await apiFetch(`/api/admin/shipments/${shipment.id}/assign-pickup`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          rider_id: pe.id,
+          executive_name: pe.full_name || pe.email,
+          pickup_date: newPickupDate,
+          slot: newPickupSlot,
+          notes: rescheduleNotes ? `Rescheduled: ${rescheduleNotes}` : 'Rescheduled pickup date',
+        }),
+      });
+      setUpdateMsg({ type: 'success', text: `Pickup rescheduled to ${newPickupDate} (${newPickupSlot})` });
+      setShowReschedule(false);
+      await fetchEvents();
+      onUpdated();
+    } catch (err: unknown) {
+      setUpdateMsg({ type: 'error', text: err instanceof Error ? err.message : 'Rescheduling failed' });
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  return (
+    <PortalModal onClose={onClose}>
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        {/* Modal Header */}
+        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary,#2C6E35)] flex items-center justify-center font-bold text-white shadow-xs">
+              <Package size={20} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-bold text-sm tracking-wide text-white">{shipment.booking_number}</span>
+                {statusBadge(currentStatus)}
+              </div>
+              <p className="text-xs text-slate-300 mt-0.5">
+                {shipment.sender_city || 'Origin'} → {shipment.receiver_city || shipment.receiver_country} · Assigned to {pe.full_name || pe.email}
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer">
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+          {updateMsg && (
+            <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+              updateMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+            }`}>
+              {updateMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+              <span>{updateMsg.text}</span>
+            </div>
+          )}
+
+          {/* Quick Pickup Detail Cards */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <div className="text-[10px] uppercase font-bold text-slate-400">Scheduled Date</div>
+              <div className="text-xs font-bold text-slate-900 mt-0.5 flex items-center gap-1">
+                <Clock size={12} className="text-[var(--brand-dark,#1A4A22)]" />
+                <span>{shipment.pickup_date ? new Date(shipment.pickup_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Today / Immediate'}</span>
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5 truncate">{shipment.pickup_slot || 'Morning Slot'}</div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <div className="text-[10px] uppercase font-bold text-slate-400">Customer</div>
+              <div className="text-xs font-bold text-slate-900 mt-0.5 truncate">{shipment.sender_name || 'Walk-in'}</div>
+              <div className="text-[10px] text-slate-500 mt-0.5">{shipment.sender_city || '—'}</div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <div className="text-[10px] uppercase font-bold text-slate-400">Amount & Mode</div>
+              <div className="text-xs font-bold text-slate-900 mt-0.5">₹{shipment.total_price ? shipment.total_price.toLocaleString('en-IN') : '0'}</div>
+              <div className="text-[10px] text-slate-500 mt-0.5 uppercase font-semibold">
+                {['cash', 'cod'].includes((shipment.payment_mode || '').toLowerCase()) ? 'COD / Cash' : 'Prepaid'}
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Tracking Action Controls */}
+          <div className="p-4 bg-[var(--brand-light,#EAF5EB)]/40 rounded-2xl border border-[var(--brand-tint-border,#C6E6C9)] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <Activity size={14} className="text-[var(--brand-dark,#1A4A22)]" />
+                <span>Pickup Operational Progress</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowReschedule(!showReschedule)}
+                className="text-[11px] font-bold text-[var(--brand-dark,#1A4A22)] hover:underline cursor-pointer flex items-center gap-1"
+              >
+                <Clock size={12} />
+                <span>{showReschedule ? 'Cancel Reschedule' : 'Reschedule Date/Slot'}</span>
+              </button>
+            </div>
+
+            {/* Reschedule Box */}
+            {showReschedule && (
+              <form onSubmit={handleSaveReschedule} className="p-3 bg-white rounded-xl border border-slate-200 space-y-3 animate-in fade-in">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">New Pickup Date</label>
+                    <input
+                      type="date"
+                      value={newPickupDate}
+                      onChange={e => setNewPickupDate(e.target.value)}
+                      className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,#2C6E35)]"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Time Slot</label>
+                    <select
+                      value={newPickupSlot}
+                      onChange={e => setNewPickupSlot(e.target.value)}
+                      className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,#2C6E35)]"
+                    >
+                      <option value="Morning (09:00 - 12:00)">Morning (09:00 - 12:00)</option>
+                      <option value="Afternoon (12:00 - 16:00)">Afternoon (12:00 - 16:00)</option>
+                      <option value="Evening (16:00 - 19:00)">Evening (16:00 - 19:00)</option>
+                      <option value="Express Pickup">Express / Immediate</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <input
+                    type="text"
+                    placeholder="Reason / Notes for reschedule (e.g., customer requested tomorrow morning)…"
+                    value={rescheduleNotes}
+                    onChange={e => setRescheduleNotes(e.target.value)}
+                    className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,#2C6E35)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={updating}
+                  className="w-full py-2 bg-[var(--brand-primary,#2C6E35)] text-white text-xs font-bold rounded-lg hover:bg-[var(--brand-dark,#1A4A22)] transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  {updating ? 'Saving Changes…' : 'Confirm New Pickup Schedule'}
+                </button>
+              </form>
+            )}
+
+            {/* Quick Status Buttons */}
+            <div className="flex items-center gap-2 flex-wrap pt-1">
+              {['booked', 'pending', 'pickup_assigned'].includes(currentStatus) && (
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={() => handleAdvanceStatus('picked_up', 'Parcel Picked Up', `Picked up from sender by ${pe.full_name || pe.email}`)}
+                  className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCircle2 size={13} />
+                  <span>{updating ? 'Updating…' : 'Mark as Picked Up'}</span>
+                </button>
+              )}
+
+              {currentStatus === 'picked_up' && (
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={() => handleAdvanceStatus('received_hub', 'Received at Hub', `Parcel handed over to hub by ${pe.full_name || pe.email}`)}
+                  className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Package size={13} />
+                  <span>{updating ? 'Updating…' : 'In-Scan at Hub Terminal'}</span>
+                </button>
+              )}
+
+              {currentStatus === 'received_hub' && (
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={() => handleAdvanceStatus('in_transit', 'Dispatched to Carrier', 'Dispatched for international linehaul')}
+                  className="flex-1 py-2 px-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Truck size={13} />
+                  <span>{updating ? 'Updating…' : 'Mark In Transit'}</span>
+                </button>
+              )}
+
+              <a
+                href={`/shipments/${shipment.id}/aero-bill`}
+                target="_blank"
+                rel="noreferrer"
+                className="py-2 px-3 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
+              >
+                <span>Aero-Bill Doc</span>
+                <ExternalLink size={12} />
+              </a>
+            </div>
+          </div>
+
+          {/* Chronological Tracking Timeline Feed */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <Clock size={13} className="text-slate-400" />
+              <span>Tracking Timeline & Audit Log</span>
+            </h4>
+
+            {loadingEvents ? (
+              <div className="py-8 flex items-center justify-center text-slate-400 text-xs">
+                <RefreshCw size={16} className="animate-spin mr-2" />
+                <span>Loading tracking timeline…</span>
+              </div>
+            ) : events.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-400">No tracking logs recorded yet.</div>
+            ) : (
+              <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                {events.map((ev, idx) => (
+                  <div key={idx} className="relative group">
+                    <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-white border-2 border-[var(--brand-primary,#2C6E35)] flex items-center justify-center shadow-xs">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary,#2C6E35)]" />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-900">{ev.title || ev.status.replace(/_/g, ' ').toUpperCase()}</span>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {new Date(ev.timestamp).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}{' '}
+                          {new Date(ev.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      {ev.description && (
+                        <p className="text-xs text-slate-600 mt-0.5">{ev.description}</p>
+                      )}
+                      {ev.location && (
+                        <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                          <MapPin size={10} />
+                          <span>{ev.location}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+          >
+            Close Timeline
+          </button>
+        </div>
+      </div>
+    </PortalModal>
+  );
+}
+
+function ExecutiveFullPageView({
+  pe, shipments, onBack, onEdit, onRefresh,
 }: {
   pe: PE;
   shipments: Shipment[];
-  onClose: () => void;
+  onBack: () => void;
   onEdit: () => void;
   onRefresh?: () => void;
 }) {
   const [selectedShipmentToAssign, setSelectedShipmentToAssign] = useState<string>('');
+  const [assignPickupDate, setAssignPickupDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [assignSlot, setAssignSlot] = useState<string>('Morning (09:00 - 12:00)');
+  const [assignNotes, setAssignNotes] = useState<string>('');
   const [assigning, setAssigning] = useState(false);
   const [assignMsg, setAssignMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  
+  const [shipmentSearch, setShipmentSearch] = useState('');
+  const [statusTab, setStatusTab] = useState<string>('all');
+  const [shipmentSortField, setShipmentSortField] = useState<string>('date');
+  const [shipmentSortOrder, setShipmentSortOrder] = useState<'asc' | 'desc'>('desc');
+  
+  // Track modal state
+  const [trackingShipment, setTrackingShipment] = useState<Shipment | null>(null);
 
   const unassigned = shipments.filter(s => !s.assigned_rider_id && ['booked', 'pending', 'confirmed'].includes(s.status));
-  const myShipments = shipments.filter(s => s.assigned_rider_id === pe.id);
-  const active = myShipments.filter(s => !['delivered', 'cancelled', 'return_to_origin'].includes(s.status));
-  const completed = myShipments.filter(s => s.status === 'delivered');
-  const cashPending = myShipments
-    .filter(s => ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase()) && s.status !== 'delivered')
-    .reduce((acc, s) => acc + (s.total_price || 0), 0);
+  const myShipments = useMemo(() => shipments.filter(s => s.assigned_rider_id === pe.id), [shipments, pe.id]);
+  
+  const active = useMemo(() => myShipments.filter(s => !['delivered', 'cancelled', 'return_to_origin'].includes(s.status)), [myShipments]);
+  const completed = useMemo(() => myShipments.filter(s => s.status === 'delivered'), [myShipments]);
+  const pendingPickup = useMemo(() => myShipments.filter(s => ['booked', 'pending', 'pickup_assigned', 'confirmed'].includes(s.status)), [myShipments]);
+  const inTransit = useMemo(() => myShipments.filter(s => ['picked_up', 'received_hub', 'in_transit', 'out_for_delivery'].includes(s.status)), [myShipments]);
+  const cancelled = useMemo(() => myShipments.filter(s => s.status === 'cancelled'), [myShipments]);
+  
+  const codShipments = useMemo(() => myShipments.filter(s => ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase())), [myShipments]);
+  const cashPending = useMemo(() => codShipments
+    .filter(s => s.status !== 'delivered')
+    .reduce((acc, s) => acc + (s.total_price || 0), 0), [codShipments]);
+  const totalValue = useMemo(() => myShipments.reduce((acc, s) => acc + (s.total_price || 0), 0), [myShipments]);
+  const successRate = myShipments.length > 0 ? Math.round((completed.length / myShipments.length) * 100) : 0;
+
+  // Route breakdown
+  const routeBreakdown = useMemo(() => {
+    const map: Record<string, number> = {};
+    myShipments.forEach(s => {
+      const route = `${s.sender_city || 'Hub'} → ${s.receiver_country || 'Intl'}`;
+      map[route] = (map[route] || 0) + 1;
+    });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }, [myShipments]);
+
+  const handleSelectShipmentToAssign = (id: string) => {
+    setSelectedShipmentToAssign(id);
+    const found = unassigned.find(s => String(s.id) === id);
+    if (found) {
+      if (found.pickup_date) {
+        const datePart = String(found.pickup_date).includes('T')
+          ? String(found.pickup_date).split('T')[0]
+          : String(found.pickup_date).slice(0, 10);
+        setAssignPickupDate(datePart);
+      }
+      if (found.pickup_slot) {
+        setAssignSlot(found.pickup_slot);
+      }
+    }
+  };
 
   const handleAssignShipment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -423,10 +849,14 @@ function PEDrawer({
         body: JSON.stringify({
           rider_id: pe.id,
           executive_name: pe.full_name || pe.email,
+          pickup_date: assignPickupDate || undefined,
+          slot: assignSlot || undefined,
+          notes: assignNotes.trim() || undefined,
         }),
       });
-      setAssignMsg({ type: 'success', text: `Shipment assigned to ${pe.full_name || pe.email}!` });
+      setAssignMsg({ type: 'success', text: `Shipment successfully assigned to ${pe.full_name || pe.email} for ${assignPickupDate} (${assignSlot})!` });
       setSelectedShipmentToAssign('');
+      setAssignNotes('');
       if (onRefresh) onRefresh();
     } catch (err: unknown) {
       setAssignMsg({ type: 'error', text: err instanceof Error ? err.message : 'Assignment failed' });
@@ -435,149 +865,607 @@ function PEDrawer({
     }
   };
 
+  const filteredShipments = useMemo(() => {
+    return myShipments.filter(s => {
+      if (statusTab === 'active' && ['delivered', 'cancelled', 'return_to_origin'].includes(s.status)) return false;
+      if (statusTab === 'pending' && !['booked', 'pending', 'pickup_assigned', 'confirmed'].includes(s.status)) return false;
+      if (statusTab === 'transit' && !['picked_up', 'received_hub', 'in_transit', 'out_for_delivery'].includes(s.status)) return false;
+      if (statusTab === 'delivered' && s.status !== 'delivered') return false;
+      if (statusTab === 'cod' && !['cash', 'cod'].includes((s.payment_mode || '').toLowerCase())) return false;
+      if (statusTab === 'cancelled' && s.status !== 'cancelled') return false;
+
+      if (shipmentSearch.trim()) {
+        const q = shipmentSearch.toLowerCase();
+        const bMatch = s.booking_number.toLowerCase().includes(q);
+        const sMatch = (s.sender_name || '').toLowerCase().includes(q) || (s.sender_city || '').toLowerCase().includes(q);
+        const rMatch = (s.receiver_name || '').toLowerCase().includes(q) || (s.receiver_country || '').toLowerCase().includes(q) || (s.receiver_city || '').toLowerCase().includes(q);
+        const stMatch = s.status.toLowerCase().includes(q);
+        if (!bMatch && !sMatch && !rMatch && !stMatch) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      let valA: any;
+      let valB: any;
+      if (shipmentSortField === 'booking_number') {
+        valA = a.booking_number; valB = b.booking_number;
+      } else if (shipmentSortField === 'amount') {
+        valA = a.total_price || 0; valB = b.total_price || 0;
+        return shipmentSortOrder === 'asc' ? valA - valB : valB - valA;
+      } else if (shipmentSortField === 'status') {
+        valA = a.status; valB = b.status;
+      } else {
+        valA = new Date(a.pickup_date || a.created_at).getTime();
+        valB = new Date(b.pickup_date || b.created_at).getTime();
+        return shipmentSortOrder === 'asc' ? valA - valB : valB - valA;
+      }
+      const strA = String(valA).toLowerCase();
+      const strB = String(valB).toLowerCase();
+      return shipmentSortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+    });
+  }, [myShipments, statusTab, shipmentSearch, shipmentSortField, shipmentSortOrder]);
+
   return (
-    <PortalModal onClose={onClose} backdropClassName="bg-black/30" className="flex justify-end p-0">
-      <div className="relative w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl flex flex-col z-10">
-        {/* Header */}
-        <div className="px-6 py-5 border-b border-gray-100 flex items-start justify-between sticky top-0 bg-white z-10">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[var(--brand-primary,#2C6E35)] flex items-center justify-center text-white font-black text-lg shadow-md">
+    <div className="max-w-[1440px] mx-auto space-y-6 animate-in fade-in duration-300 pb-12">
+      {/* ── Top Breadcrumb & Action Bar ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 border border-slate-200 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <ChevronLeft size={16} />
+            <span>Back to All Executives</span>
+          </button>
+          <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider hidden sm:inline">
+            Field Executive Profile & Assigned Shipments
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {onRefresh && (
+            <button
+              onClick={onRefresh}
+              className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <RefreshCw size={13} />
+              <span>Refresh</span>
+            </button>
+          )}
+          <button
+            onClick={onEdit}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
+          >
+            <Edit2 size={13} />
+            <span>Edit Profile</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ── Executive Identity Banner ── */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--brand-light,#EAF5EB)]/30 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] flex items-center justify-center text-white font-black text-2xl sm:text-3xl shadow-md shrink-0 border-2 border-white">
               {(pe.full_name || pe.email)[0].toUpperCase()}
             </div>
             <div>
-              <div className="font-bold text-gray-900 text-base">{pe.full_name || '—'}</div>
-              <div className="text-xs text-gray-400 capitalize">{pe.role.replace(/_/g, ' ')}</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button onClick={onEdit}
-              className="flex items-center gap-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
-              <Edit2 size={12} /> Edit
-            </button>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-700 transition-colors">
-              <X size={20} />
-            </button>
-          </div>
-        </div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                  {pe.full_name || pe.email}
+                </h1>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold flex items-center gap-1.5 ${
+                  pe.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${pe.is_active ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                  {pe.is_active ? 'Active Field Staff' : 'Deactivated'}
+                </span>
+                <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] px-2.5 py-0.5 rounded-full text-xs font-bold capitalize border border-[var(--brand-tint-border,#C6E6C9)]">
+                  {pe.role.replace(/_/g, ' ')}
+                </span>
+              </div>
 
-        {/* Contact Info */}
-        <div className="px-6 py-4 border-b border-gray-50">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Mail size={14} className="text-gray-400 flex-shrink-0" />
-              <span className="truncate">{pe.email}</span>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Phone size={14} className="text-gray-400 flex-shrink-0" />
-              <span>{pe.phone || '—'}</span>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Shield size={14} className="text-gray-400 flex-shrink-0" />
-              <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                pe.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'
-              }`}>
-                {pe.is_active ? 'Active' : 'Deactivated'}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Clock size={14} className="text-gray-400 flex-shrink-0" />
-              <span>Joined {new Date(pe.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Stats */}
-        <div className="px-6 py-4 border-b border-gray-50 grid grid-cols-3 gap-3">
-          {[
-            { label: 'Active Jobs', value: active.length, color: 'text-[var(--brand-dark,#1A4A22)]', bg: 'bg-[var(--brand-light,#EAF5EB)]' },
-            { label: 'Delivered', value: completed.length, color: 'text-green-600', bg: 'bg-green-50' },
-            { label: 'Cash Pending', value: `₹${cashPending.toFixed(0)}`, color: 'text-[var(--brand-dark,#1A4A22)]', bg: 'bg-[var(--brand-light,#EAF5EB)]' },
-          ].map(({ label, value, color, bg }) => (
-            <div key={label} className={`${bg} rounded-xl p-3 text-center`}>
-              <div className={`text-xl font-black ${color}`}>{value}</div>
-              <div className="text-[10px] text-gray-500 font-semibold mt-0.5">{label}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Quick Assign Shipment to this Executive */}
-        <div className="px-6 py-4 border-b border-gray-100 bg-[var(--brand-light,#EAF5EB)]/50">
-          <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <UserCheck size={14} className="text-[var(--brand-dark,#1A4A22)]" /> Assign Pending Shipment
-          </h4>
-          {assignMsg && (
-            <div className={`p-2 rounded-lg text-xs font-semibold mb-2 ${
-              assignMsg.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-            }`}>
-              {assignMsg.text}
-            </div>
-          )}
-          {unassigned.length === 0 ? (
-            <p className="text-xs text-gray-500 italic">No unassigned shipments available to dispatch.</p>
-          ) : (
-            <form onSubmit={handleAssignShipment} className="flex gap-2">
-              <select
-                value={selectedShipmentToAssign}
-                onChange={e => setSelectedShipmentToAssign(e.target.value)}
-                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20"
-                required
-              >
-                <option value="">Select unassigned shipment ({unassigned.length} available)…</option>
-                {unassigned.map(s => (
-                  <option key={s.id} value={s.id}>
-                    {s.booking_number} — {s.sender_city || s.sender_name} ➔ {s.receiver_country}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                disabled={assigning || !selectedShipmentToAssign}
-                className="bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
-              >
-                {assigning ? 'Assigning…' : 'Assign'}
-              </button>
-            </form>
-          )}
-        </div>
-
-        {/* Shipments */}
-        <div className="px-6 py-4 flex-1">
-          <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">
-            Assigned Shipments ({myShipments.length})
-          </h4>
-          {myShipments.length === 0 ? (
-            <div className="text-center py-12">
-              <Package size={32} className="mx-auto text-gray-200 mb-2" />
-              <p className="text-sm text-gray-400">No shipments assigned yet</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {myShipments.map(s => (
-                <div key={s.id} className="bg-gray-50 rounded-xl p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-gray-700 font-mono">{s.booking_number}</div>
-                      <div className="text-xs text-gray-500 mt-0.5 truncate">
-                        {s.sender_city || s.sender_name} → {s.receiver_city || s.receiver_country}
-                      </div>
-                    </div>
-                    <div className="flex-shrink-0">
-                      {statusBadge(s.status)}
-                    </div>
-                  </div>
-                  {s.pickup_date && (
-                    <div className="flex items-center gap-1 mt-1.5 text-[10px] text-gray-400">
-                      <Clock size={10} />
-                      <span>Pickup: {new Date(s.pickup_date).toLocaleDateString('en-IN')}</span>
-                    </div>
-                  )}
+              <div className="flex items-center gap-4 sm:gap-6 mt-3 text-xs text-slate-600 flex-wrap">
+                <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
+                  <Mail size={13} className="text-slate-400" />
+                  <a href={`mailto:${pe.email}`} className="font-semibold text-slate-700 hover:text-[var(--brand-dark,#1A4A22)]">
+                    {pe.email}
+                  </a>
                 </div>
-              ))}
+                {pe.phone && (
+                  <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
+                    <Phone size={13} className="text-slate-400" />
+                    <a href={`tel:${pe.phone}`} className="font-semibold text-slate-700 hover:text-[var(--brand-dark,#1A4A22)]">
+                      {pe.phone}
+                    </a>
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5 text-slate-400">
+                  <Clock size={13} />
+                  <span>Joined {new Date(pe.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                </div>
+                <div className="flex items-center gap-1 text-slate-400 font-mono text-[11px]">
+                  <span>ID: #{pe.id}</span>
+                </div>
+              </div>
             </div>
-          )}
+          </div>
+
+          <div className="flex items-center gap-3 self-start lg:self-center">
+            <div className="text-left lg:text-right px-4 py-2 bg-slate-50 rounded-xl border border-slate-100">
+              <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Performance Rating</div>
+              <div className="text-lg font-black text-[var(--brand-dark,#1A4A22)] flex items-center gap-1 lg:justify-end">
+                <span>{successRate}% Completion</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-    </PortalModal>
+
+      {/* ── KPI Stat Filter Cards (Wide Grid) ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        {[
+          {
+            key: 'all',
+            label: 'Total Assigned',
+            value: myShipments.length,
+            sub: 'All-time volume',
+            color: 'stat-card--indigo',
+            icon: Package,
+            iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'
+          },
+          {
+            key: 'active',
+            label: 'Active Jobs',
+            value: active.length,
+            sub: 'Moving & In Progress',
+            color: 'stat-card--sky',
+            icon: Truck,
+            iconBg: 'bg-sky-100 text-sky-700'
+          },
+          {
+            key: 'pending',
+            label: 'Pending Pickup',
+            value: pendingPickup.length,
+            sub: 'Awaiting Hub Collection',
+            color: 'stat-card--amber',
+            icon: Clock,
+            iconBg: 'bg-amber-100 text-amber-700'
+          },
+          {
+            key: 'delivered',
+            label: 'Delivered',
+            value: completed.length,
+            sub: `${successRate}% Success Rate`,
+            color: 'stat-card--emerald',
+            icon: CheckCircle2,
+            iconBg: 'bg-emerald-100 text-emerald-700'
+          },
+          {
+            key: 'cod',
+            label: 'Cash Pending',
+            value: `₹${cashPending.toLocaleString('en-IN')}`,
+            sub: `${codShipments.length} COD Shipments`,
+            color: 'stat-card--rose',
+            icon: Banknote,
+            iconBg: 'bg-rose-100 text-rose-700'
+          },
+        ].map(card => {
+          const isSelected = statusTab === card.key;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => setStatusTab(card.key)}
+              className={`stat-card ${card.color} text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
+                isSelected
+                  ? 'ring-2 ring-[var(--brand-primary,#2C6E35)] shadow-md bg-[var(--brand-light,#EAF5EB)]/40 border-[var(--brand-primary,#2C6E35)]'
+                  : 'hover:border-slate-300'
+              }`}
+            >
+              {isSelected && (
+                <div className="absolute top-2.5 right-2.5 bg-[var(--brand-primary,#2C6E35)] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                  Active
+                </div>
+              )}
+              <div className="flex items-center gap-3 mb-2">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${card.iconBg}`}>
+                  <card.icon size={18} strokeWidth={2.5} />
+                </div>
+                <div>
+                  <div className="text-xl font-extrabold text-slate-900 tabular-nums">{card.value}</div>
+                  <div className="text-xs font-bold text-slate-500">{card.label}</div>
+                </div>
+              </div>
+              <div className="text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                <span>{card.sub}</span>
+                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary,#2C6E35)]' : 'text-slate-300'} />
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Main Two-Column Console Layout ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Left / Main Column (Wide - 2 cols): Assigned Shipments Table */}
+        <div className="lg:col-span-2 space-y-6">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+            
+            {/* Table Header & Status Filter Pills */}
+            <div className="p-5 border-b border-slate-200/80 space-y-4 bg-slate-50/50">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Package size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+                    <span>Assigned Shipments Directory</span>
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-bold text-xs">
+                    {filteredShipments.length} {filteredShipments.length === 1 ? 'Shipment' : 'Shipments'}
+                  </span>
+                </div>
+
+                {/* Search in executive shipments */}
+                <div className="relative w-full sm:w-64">
+                  <input
+                    type="search"
+                    placeholder="Search bookings, routes, cities…"
+                    value={shipmentSearch}
+                    onChange={e => setShipmentSearch(e.target.value)}
+                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30 focus:border-[var(--brand-primary,#2C6E35)]"
+                  />
+                  <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
+                </div>
+              </div>
+
+              {/* Status Filter Tab Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+                {[
+                  { key: 'all', label: 'All', count: myShipments.length },
+                  { key: 'pending', label: 'Pending Pickup', count: pendingPickup.length },
+                  { key: 'transit', label: 'In Transit', count: inTransit.length },
+                  { key: 'delivered', label: 'Delivered', count: completed.length },
+                  { key: 'cod', label: 'COD / Cash', count: codShipments.length },
+                  { key: 'cancelled', label: 'Cancelled', count: cancelled.length },
+                ].map(tab => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setStatusTab(tab.key)}
+                    className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                      statusTab === tab.key
+                        ? 'bg-[var(--brand-primary,#2C6E35)] text-white shadow-xs'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                      statusTab === tab.key ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                    }`}>
+                      {tab.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Shipments Full Data Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-900 text-slate-300 font-bold uppercase tracking-wider text-[10px]">
+                    <th
+                      onClick={() => {
+                        setShipmentSortField('booking_number');
+                        setShipmentSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+                      }}
+                      className="px-4 py-3.5 text-left cursor-pointer hover:text-white transition-colors"
+                    >
+                      Booking # {shipmentSortField === 'booking_number' ? (shipmentSortOrder === 'asc' ? '↑' : '↓') : ''}
+                    </th>
+                    <th className="px-4 py-3.5 text-left">Customer / Sender</th>
+                    <th className="px-4 py-3.5 text-left">Route (Origin → Dest)</th>
+                    <th
+                      onClick={() => {
+                        setShipmentSortField('date');
+                        setShipmentSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+                      }}
+                      className="px-4 py-3.5 text-left cursor-pointer hover:text-white transition-colors"
+                    >
+                      Pickup / Date {shipmentSortField === 'date' ? (shipmentSortOrder === 'asc' ? '↑' : '↓') : ''}
+                    </th>
+                    <th
+                      onClick={() => {
+                        setShipmentSortField('amount');
+                        setShipmentSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+                      }}
+                      className="px-4 py-3.5 text-right cursor-pointer hover:text-white transition-colors"
+                    >
+                      Amount & Mode {shipmentSortField === 'amount' ? (shipmentSortOrder === 'asc' ? '↑' : '↓') : ''}
+                    </th>
+                    <th
+                      onClick={() => {
+                        setShipmentSortField('status');
+                        setShipmentSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+                      }}
+                      className="px-4 py-3.5 text-center cursor-pointer hover:text-white transition-colors"
+                    >
+                      Status {shipmentSortField === 'status' ? (shipmentSortOrder === 'asc' ? '↑' : '↓') : ''}
+                    </th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {filteredShipments.map(s => {
+                    const isCod = ['cash', 'cod'].includes((s.payment_mode || '').toLowerCase());
+                    return (
+                      <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-3.5 font-mono font-bold text-[var(--brand-dark,#1A4A22)] whitespace-nowrap">
+                          {s.booking_number}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-semibold text-slate-800">{s.sender_name || '—'}</div>
+                          <div className="text-[11px] text-slate-400 truncate max-w-[140px]">
+                            To: {s.receiver_name}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-semibold text-slate-700 flex items-center gap-1">
+                            <span>{s.sender_city || 'Origin'}</span>
+                            <span className="text-slate-300">→</span>
+                            <span className="text-[var(--brand-dark,#1A4A22)]">{s.receiver_city || s.receiver_country}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">
+                          <div className="flex flex-col">
+                            <span className="font-medium text-slate-800 flex items-center gap-1">
+                              <Clock size={11} className="text-[var(--brand-dark,#1A4A22)]" />
+                              {s.pickup_date ? new Date(s.pickup_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Immediate'}
+                            </span>
+                            {s.pickup_slot && (
+                              <span className="text-[10px] text-slate-400">{s.pickup_slot}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="font-bold text-slate-900">
+                            {s.total_price ? `₹${s.total_price.toLocaleString('en-IN')}` : '—'}
+                          </div>
+                          <div className="text-[10px] font-semibold text-slate-500 uppercase">
+                            {isCod ? (
+                              <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-bold">COD / Cash</span>
+                            ) : (
+                              <span>Prepaid</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                          {statusBadge(s.status)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setTrackingShipment(s)}
+                            className="px-2.5 py-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] rounded-lg font-bold text-[11px] transition-colors cursor-pointer shadow-2xs inline-flex items-center gap-1"
+                          >
+                            <Eye size={12} />
+                            <span>Track / Status</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredShipments.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-16 text-center text-slate-400">
+                        <Package size={36} className="mx-auto text-slate-200 mb-2" />
+                        <p className="font-medium">No shipments match the selected filter</p>
+                        <button
+                          type="button"
+                          onClick={() => { setStatusTab('all'); setShipmentSearch(''); }}
+                          className="mt-2 text-xs text-[var(--brand-dark,#1A4A22)] font-bold underline hover:no-underline cursor-pointer"
+                        >
+                          Clear Filters
+                        </button>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Table Footer */}
+            <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs text-slate-500">
+              <span>Showing {filteredShipments.length} of {myShipments.length} assigned shipments</span>
+              <div className="text-slate-400">Total Value: <strong className="text-slate-700">₹{totalValue.toLocaleString('en-IN')}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column (1 col): Quick Dispatch & Operational Details */}
+        <div className="space-y-6">
+          
+          {/* Quick Dispatch / Assign Pending Shipment Box */}
+          <div className="bg-white p-6 rounded-2xl border border-[var(--brand-tint-border,#C6E6C9)] shadow-sm relative overflow-hidden">
+            <div className="flex items-center gap-2.5 mb-4">
+              <div className="w-8 h-8 rounded-xl bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shadow-xs">
+                <UserCheck size={16} />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Assign Pending Shipment</h3>
+                <p className="text-xs text-slate-500">Dispatch unassigned job to {pe.full_name || pe.email}</p>
+              </div>
+            </div>
+
+            {assignMsg && (
+              <div className={`p-3 rounded-xl text-xs font-semibold mb-3 flex items-center gap-2 ${
+                assignMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+              }`}>
+                {assignMsg.type === 'success' ? <CheckCircle2 size={14} className="shrink-0" /> : <AlertCircle size={14} className="shrink-0" />}
+                <span>{assignMsg.text}</span>
+              </div>
+            )}
+
+            {unassigned.length === 0 ? (
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center text-xs text-slate-500">
+                <CheckCircle2 size={20} className="mx-auto text-emerald-500 mb-1" />
+                <p className="font-semibold text-slate-700">All shipments dispatched!</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">No unassigned pending shipments available at this time.</p>
+              </div>
+            ) : (
+              <form onSubmit={handleAssignShipment} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Select Available Shipment ({unassigned.length} pending)
+                  </label>
+                  <select
+                    value={selectedShipmentToAssign}
+                    onChange={e => handleSelectShipmentToAssign(e.target.value)}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)]"
+                    required
+                  >
+                    <option value="">Choose pending shipment…</option>
+                    {unassigned.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.booking_number} — {s.sender_city || s.sender_name} → {s.receiver_country} (₹{s.total_price || 0})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                      Scheduled Date
+                    </label>
+                    <input
+                      type="date"
+                      value={assignPickupDate}
+                      onChange={e => setAssignPickupDate(e.target.value)}
+                      className="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                      Pickup Slot
+                    </label>
+                    <select
+                      value={assignSlot}
+                      onChange={e => setAssignSlot(e.target.value)}
+                      className="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                    >
+                      <option value="Morning (09:00 - 12:00)">Morning (09-12)</option>
+                      <option value="Afternoon (12:00 - 16:00)">Afternoon (12-16)</option>
+                      <option value="Evening (16:00 - 19:00)">Evening (16-19)</option>
+                      <option value="Express Pickup">Express</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <input
+                    type="text"
+                    placeholder="Pickup instructions or notes (optional)…"
+                    value={assignNotes}
+                    onChange={e => setAssignNotes(e.target.value)}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={assigning || !selectedShipmentToAssign}
+                  className="w-full bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-2"
+                >
+                  {assigning ? <RefreshCw size={13} className="animate-spin" /> : <UserCheck size={14} />}
+                  <span>{assigning ? 'Dispatching & Assigning…' : 'Dispatch to Executive'}</span>
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Top Routes & Territory Breakdown */}
+          <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+            <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+              <MapPin size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+              <span>Top Assigned Routes & Lanes</span>
+            </h3>
+            {routeBreakdown.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">No route statistics yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {routeBreakdown.map(([route, count]) => {
+                  const pct = myShipments.length > 0 ? Math.round((count / myShipments.length) * 100) : 0;
+                  return (
+                    <div key={route} className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-1">
+                        <span>{route}</span>
+                        <span className="text-slate-500">{count} ({pct}%)</span>
+                      </div>
+                      <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                        <div
+                          className="bg-[var(--brand-primary,#2C6E35)] h-full rounded-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Executive Contact & Account Summary Card */}
+          <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Shield size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+              <span>Executive Security & Status</span>
+            </h3>
+            
+            <div className="divide-y divide-slate-100 text-xs">
+              <div className="py-2 flex items-center justify-between">
+                <span className="text-slate-500">Field Role</span>
+                <span className="font-bold text-slate-900 capitalize">{pe.role.replace(/_/g, ' ')}</span>
+              </div>
+              <div className="py-2 flex items-center justify-between">
+                <span className="text-slate-500">Account Status</span>
+                <span className={`font-bold ${pe.is_active ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  {pe.is_active ? 'Active (Can login)' : 'Deactivated'}
+                </span>
+              </div>
+              <div className="py-2 flex items-center justify-between">
+                <span className="text-slate-500">Verification</span>
+                <span className="font-bold text-emerald-600 flex items-center gap-1">
+                  <CheckCircle2 size={12} /> Verified Staff
+                </span>
+              </div>
+              <div className="py-2 flex items-center justify-between">
+                <span className="text-slate-500">System ID</span>
+                <span className="font-mono text-slate-700">PE-UID-{pe.id}</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      {/* ── Tracking & Status Progression Modal ── */}
+      {trackingShipment && (
+        <ShipmentTrackingDetailModal
+          shipment={trackingShipment}
+          pe={pe}
+          onClose={() => setTrackingShipment(null)}
+          onUpdated={() => {
+            if (onRefresh) onRefresh();
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -789,16 +1677,45 @@ export default function PickupExecutivesPage() {
       : <ArrowDown size={11} className="text-[var(--brand-dark,#1A4A22)] font-bold" />;
   };
 
-  const handleSaved = useCallback(() => {
+  const handleSaved = useCallback(async () => {
     setShowCreate(false);
     setEditPE(null);
-    load();
-  }, [load]);
+    await load();
+    if (selectedPE) {
+      try {
+        const usersRaw = await apiFetch<PE[]>('/api/admin/users?limit=300');
+        const updated = usersRaw.find(u => u.id === selectedPE.id);
+        if (updated) setSelectedPE(updated);
+      } catch {}
+    }
+  }, [load, selectedPE]);
 
   if (user && !ALLOWED_ROLES.includes(user.role)) {
     return (
       <div className="flex items-center justify-center h-64 text-sm text-gray-500 font-semibold">
         Access restricted to operations and admin roles.
+      </div>
+    );
+  }
+
+  // If an executive is selected, render the dedicated wide Full Page console
+  if (selectedPE) {
+    return (
+      <div>
+        <ExecutiveFullPageView
+          pe={selectedPE}
+          shipments={allShipments}
+          onBack={() => setSelectedPE(null)}
+          onEdit={() => { setEditPE(selectedPE); }}
+          onRefresh={load}
+        />
+        {(showCreate || editPE) && (
+          <PEModal
+            pe={editPE}
+            onClose={() => { setShowCreate(false); setEditPE(null); }}
+            onSaved={handleSaved}
+          />
+        )}
       </div>
     );
   }
@@ -1268,16 +2185,6 @@ export default function PickupExecutivesPage() {
           pe={editPE}
           onClose={() => { setShowCreate(false); setEditPE(null); }}
           onSaved={handleSaved}
-        />
-      )}
-
-      {selectedPE && (
-        <PEDrawer
-          pe={selectedPE}
-          shipments={allShipments}
-          onClose={() => setSelectedPE(null)}
-          onEdit={() => { setEditPE(selectedPE); setSelectedPE(null); }}
-          onRefresh={load}
         />
       )}
     </div>

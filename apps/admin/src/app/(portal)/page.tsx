@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi } from '@/lib/api';
+import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi, documentsApi } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
   LayoutDashboard,
@@ -51,6 +51,9 @@ import {
   Download,
   ChevronLeft,
   ChevronRight,
+  Printer,
+  FileArchive,
+  Layers,
 } from 'lucide-react';
 import DashboardSection from './components/DashboardSection';
 import PageIntro from './components/PageIntro';
@@ -1169,23 +1172,166 @@ function EditStaffModal({
 // ─── Shipment Row ─────────────────────────────────────────────────────────────
 
 function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefresh: () => void }) {
-  const [selectedStatus, setSelectedStatus] = useState(shipment.status);
-  const [savingStatus, setSavingStatus] = useState(false);
-  const [statusError, setStatusError] = useState('');
   const [showTracking, setShowTracking] = useState(false);
   const [showAWB, setShowAWB] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
+  const [showPrintMenu, setShowPrintMenu] = useState(false);
+  const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
+  const printMenuRef = useRef<HTMLDivElement>(null);
 
-  const handleStatusSave = async () => {
-    if (selectedStatus === shipment.status) return;
-    setSavingStatus(true); setStatusError('');
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (printMenuRef.current && !printMenuRef.current.contains(event.target as Node)) {
+        setShowPrintMenu(false);
+      }
+    }
+    if (showPrintMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showPrintMenu]);
+
+  const getStatusBadgeColor = (st: string) => {
+    switch (st?.toLowerCase()) {
+      case 'delivered':
+        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+      case 'in_transit':
+      case 'dispatched':
+      case 'manifested':
+        return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'picked_up':
+      case 'received_hub':
+      case 'weight_verified':
+        return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+      case 'pickup_assigned':
+      case 'assigned':
+        return 'bg-amber-100 text-amber-800 border-amber-200';
+      case 'booked':
+      case 'pending':
+        return 'bg-slate-100 text-slate-700 border-slate-200';
+      case 'cancelled':
+      case 'return_to_origin':
+      case 'ndr':
+        return 'bg-rose-100 text-rose-800 border-rose-200';
+      default:
+        return 'bg-gray-100 text-gray-700 border-gray-200';
+    }
+  };
+
+  const downloadFileFromUrl = async (url: string, filename: string) => {
+    if (url.startsWith('data:')) {
+      try {
+        const parts = url.split(';base64,');
+        const contentType = parts[0].split(':')[1];
+        const raw = window.atob(parts[1]);
+        const uInt8Array = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) uInt8Array[i] = raw.charCodeAt(i);
+        const blob = new Blob([uInt8Array], { type: contentType });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(blobUrl);
+        return;
+      } catch (e) {
+        console.error('Error downloading data URL', e);
+      }
+    }
+    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const fullUrl = url.startsWith('http') ? url : `${getApiBaseUrl()}${url.startsWith('/') ? '' : '/'}${url}`;
+    const res = await fetch(fullUrl, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to download (${res.status})`);
+    }
+    const blob = await res.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(blobUrl);
+  };
+
+  const handleDownloadAwb = async () => {
+    setDownloadingDoc('awb');
     try {
-      await apiFetch(`/api/shipments/${shipment.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: selectedStatus }) });
-      onRefresh();
-    } catch (e: unknown) {
-      setStatusError(e instanceof Error ? e.message : 'Failed');
-      setSelectedStatus(shipment.status);
-    } finally { setSavingStatus(false); }
+      await downloadFileFromUrl(
+        `/api/shipments/${shipment.id}/awb?booking_number=${encodeURIComponent(shipment.booking_number)}`,
+        `AWB_AeroBill_${shipment.booking_number}.pdf`
+      );
+    } catch (err: any) {
+      alert('Could not download AWB Aero-Bill: ' + (err.message || 'Error'));
+    } finally {
+      setDownloadingDoc(null);
+      setShowPrintMenu(false);
+    }
+  };
+
+  const handleDownloadInvoice = async (docType: 'tax' | 'commercial' | 'proforma' | 'packing_list') => {
+    setDownloadingDoc(docType);
+    const prefixMap = {
+      tax: 'Tax_Invoice',
+      commercial: 'Commercial_Invoice',
+      proforma: 'Performa_Invoice',
+      packing_list: 'Packing_List',
+    };
+    const prefix = prefixMap[docType] || 'Invoice';
+    try {
+      const endpoint = docType === 'proforma'
+        ? `/api/shipments/${shipment.id}/proforma-invoice?booking_number=${encodeURIComponent(shipment.booking_number)}`
+        : `/api/shipments/${shipment.id}/invoice?type=${docType}&booking_number=${encodeURIComponent(shipment.booking_number)}`;
+
+      await downloadFileFromUrl(
+        endpoint,
+        `${prefix}_${shipment.booking_number}.pdf`
+      );
+    } catch (err: any) {
+      alert(`Could not download ${prefix.replace(/_/g, ' ')}: ` + (err.message || 'Error'));
+    } finally {
+      setDownloadingDoc(null);
+      setShowPrintMenu(false);
+    }
+  };
+
+  const handleDownloadKYC = async () => {
+    setDownloadingDoc('kyc');
+    try {
+      // Download single multi-page PDF containing all verified KYC documents for the customer
+      await downloadFileFromUrl(
+        `/api/shipments/${shipment.id}/kyc?booking_number=${encodeURIComponent(shipment.booking_number)}`,
+        `KYC_Verified_Documents_${shipment.booking_number}.pdf`
+      );
+    } catch (err: any) {
+      alert('Failed to retrieve KYC documents: ' + (err.message || 'Error'));
+    } finally {
+      setDownloadingDoc(null);
+      setShowPrintMenu(false);
+    }
+  };
+
+  const handleDownloadAllDocuments = async () => {
+    setDownloadingDoc('all');
+    try {
+      // Single unified multi-page PDF pack containing AWB + Invoice + All Customer KYC Docs
+      await downloadFileFromUrl(
+        `/api/shipments/${shipment.id}/all-documents?booking_number=${encodeURIComponent(shipment.booking_number)}`,
+        `Complete_Shipment_Pack_${shipment.booking_number}.pdf`
+      );
+    } catch (err: any) {
+      alert('Error downloading complete document pack: ' + (err.message || 'Error'));
+    } finally {
+      setDownloadingDoc(null);
+      setShowPrintMenu(false);
+    }
   };
 
   return (
@@ -1209,30 +1355,12 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
         <td className="px-4 py-3 text-xs font-semibold text-gray-900">
           {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
         </td>
-        <td className="px-4 py-3">
-          <div className="flex items-center space-x-1.5">
-            <div className="relative">
-              <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}
-                className="text-xs border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30">
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            </div>
-            {selectedStatus !== shipment.status && (
-              <button onClick={handleStatusSave} disabled={savingStatus}
-                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 flex items-center space-x-1">
-                {savingStatus ? <RefreshCw size={10} className="animate-spin" /> : <Save size={10} />}
-                <span>Save</span>
-              </button>
-            )}
-          </div>
-          {statusError && <p className="text-red-500 text-xs mt-1">{statusError}</p>}
+        <td className="px-4 py-3 whitespace-nowrap">
+          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${getStatusBadgeColor(shipment.status)}`}>
+            {shipment.status.replace(/_/g, ' ')}
+          </span>
         </td>
-        <td className="px-4 py-3">
+        <td className="px-4 py-3 whitespace-nowrap">
           <div className="flex items-center space-x-1.5">
             <button 
               onClick={() => setShowDetail(true)}
@@ -1242,13 +1370,116 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               <FileText size={12} /><span>Details</span>
             </button>
             <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium">
+              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium cursor-pointer"
+              title="Add Tracking Event & Update Status"
+            >
               <Plus size={11} /><span>Track</span>
             </button>
             <button onClick={() => setShowAWB(true)}
-              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium">
+              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium cursor-pointer"
+              title="Update AWB / Courier"
+            >
               <TrendingUp size={11} /><span>AWB</span>
             </button>
+
+            {/* Print Dropdown Menu */}
+            <div className="relative inline-block" ref={printMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowPrintMenu(prev => !prev)}
+                className="flex items-center space-x-1 text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-lg transition-all font-bold shadow-2xs cursor-pointer"
+                title="Print & Download Shipment Documents"
+              >
+                {downloadingDoc ? (
+                  <RefreshCw size={11} className="animate-spin text-[#2C6E35]" />
+                ) : (
+                  <Printer size={11} className="text-slate-600" />
+                )}
+                <span>Print</span>
+                <ChevronDown size={10} className={`text-slate-400 transition-transform ${showPrintMenu ? 'rotate-180' : ''}`} />
+              </button>
+
+              {showPrintMenu && (
+                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-3 py-1.5 border-b border-slate-100 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                    Shipment Documents
+                  </div>
+                  
+                  {/* 1. All Documents Combined */}
+                  <button
+                    type="button"
+                    onClick={handleDownloadAllDocuments}
+                    className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-emerald-950 font-black flex items-center justify-between transition-colors border-b border-slate-100 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Layers size={13} className="text-[#2C6E35]" />
+                      <span>All Documents (Combined)</span>
+                    </div>
+                    <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">PDF Pack</span>
+                  </button>
+
+                  {/* 2. AWB / Aero-Bill */}
+                  <button
+                    type="button"
+                    onClick={handleDownloadAwb}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
+                  >
+                    <FileText size={13} className="text-slate-500" />
+                    <span>Aero-Bill / AWB Shipping Label</span>
+                  </button>
+
+                  {/* 3. Tax Invoice */}
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadInvoice('tax')}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
+                  >
+                    <DollarSign size={13} className="text-slate-500" />
+                    <span>Tax Invoice / Customer Invoice</span>
+                  </button>
+
+                  {/* 4. Commercial Invoice */}
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadInvoice('commercial')}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
+                  >
+                    <FileArchive size={13} className="text-slate-500" />
+                    <span>Commercial Invoice (Export)</span>
+                  </button>
+
+                  {/* 5. Proforma Invoice */}
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadInvoice('proforma')}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
+                  >
+                    <FileText size={13} className="text-slate-500" />
+                    <span>Proforma Invoice</span>
+                  </button>
+
+                  {/* 6. Packing List */}
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadInvoice('packing_list')}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
+                  >
+                    <Package size={13} className="text-slate-500" />
+                    <span>Packing List / Declaration</span>
+                  </button>
+
+                  {/* 7. KYC Documents */}
+                  <button
+                    type="button"
+                    onClick={handleDownloadKYC}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold border-t border-slate-100 text-indigo-900 cursor-pointer"
+                  >
+                    <ShieldCheck size={13} className="text-indigo-600" />
+                    <span>Customer KYC Document</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
           {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}
           {showAWB && <SetAWBModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} currentAWB={shipment.awb_number} currentCourier={shipment.courier_name} onClose={() => setShowAWB(false)} onDone={onRefresh} />}
@@ -1777,21 +2008,30 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
 
 export function ReportsSection() {
   const [period, setPeriod] = useState('30d');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [isCustomRange, setIsCustomRange] = useState(false);
+  const [orderSearch, setOrderSearch] = useState('');
+
   const [overview, setOverview] = useState<ReportsOverview | null>(null);
-  const [shipmentReport, setShipmentReport] = useState<ReportsShipments | null>(null);
+  const [shipmentReport, setShipmentReport] = useState<(ReportsShipments & { orders?: any[]; total_count?: number; total_revenue?: number }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
     setLoading(true); setError('');
+    const query = isCustomRange && fromDate && toDate
+      ? `from_date=${fromDate}&to_date=${toDate}`
+      : `period=${period}`;
+
     Promise.all([
       apiFetch<ReportsOverview>('/api/admin/reports/overview'),
-      apiFetch<ReportsShipments>(`/api/admin/reports/shipments?period=${period}`),
+      apiFetch<ReportsShipments & { orders?: any[]; total_count?: number; total_revenue?: number }>(`/api/admin/reports/shipments?${query}`),
     ])
       .then(([ov, sr]) => { setOverview(ov); setShipmentReport(sr); })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [period]);
+  }, [period, fromDate, toDate, isCustomRange]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -1804,30 +2044,106 @@ export function ReportsSection() {
     { value: 'all', label: 'All time' },
   ];
 
+  const filteredOrders = (shipmentReport?.orders || []).filter(o => {
+    if (!orderSearch.trim()) return true;
+    const q = orderSearch.toLowerCase();
+    return (
+      (o.booking_number || '').toLowerCase().includes(q) ||
+      (o.sender_name || '').toLowerCase().includes(q) ||
+      (o.sender_city || '').toLowerCase().includes(q) ||
+      (o.receiver_name || '').toLowerCase().includes(q) ||
+      (o.receiver_country || '').toLowerCase().includes(q) ||
+      (o.courier_name || '').toLowerCase().includes(q) ||
+      (o.status || '').toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="space-y-5">
       <PageIntro
         icon={BarChart3}
         title="Financial Reports"
         description="Revenue, shipment volume, and performance trends"
-        stat={overview ? `${fmtCurr(overview.total_revenue)} revenue` : undefined}
+        stat={overview ? `${fmtCurr(overview.total_revenue)} all-time revenue` : undefined}
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* ── Left Side Date Range Filter (From / To) ── */}
+            <div className="flex items-center gap-1.5 bg-white border border-slate-200/90 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
+              <Calendar size={14} className="text-slate-400 shrink-0" />
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">From</span>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => {
+                    setFromDate(e.target.value);
+                    if (e.target.value && toDate) setIsCustomRange(true);
+                  }}
+                  className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                />
+              </div>
+              <span className="text-slate-300 font-bold">→</span>
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">To</span>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => {
+                    setToDate(e.target.value);
+                    if (fromDate && e.target.value) setIsCustomRange(true);
+                  }}
+                  className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                />
+              </div>
+              {fromDate && toDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCustomRange(true);
+                    load();
+                  }}
+                  className="ml-1 px-2.5 py-1 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
+                >
+                  Apply Range
+                </button>
+              )}
+              {(fromDate || toDate || isCustomRange) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromDate('');
+                    setToDate('');
+                    setIsCustomRange(false);
+                    setPeriod('30d');
+                  }}
+                  className="text-xs text-slate-400 hover:text-slate-600 font-bold px-1.5 py-0.5 rounded hover:bg-slate-100 transition-colors"
+                  title="Clear custom range"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {/* ── Preset Period Seg Control ── */}
             <div className="seg-control">
               {periods.map(p => (
                 <button
                   key={p.value}
-                  onClick={() => setPeriod(p.value)}
-                  className={`seg-control__item ${period === p.value ? 'seg-control__item--active' : ''}`}
+                  onClick={() => {
+                    setIsCustomRange(false);
+                    setPeriod(p.value);
+                  }}
+                  className={`seg-control__item ${!isCustomRange && period === p.value ? 'seg-control__item--active' : ''}`}
                 >
                   {p.label}
                 </button>
               ))}
             </div>
+
             <button onClick={load} className="btn-outline">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
-          </>
+          </div>
         }
       />
 
@@ -1842,23 +2158,49 @@ export function ReportsSection() {
           <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
         </div>
       ) : (
-        <div className="space-y-5">
-          {/* Revenue KPIs */}
-          {overview && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { label: 'Total Revenue',   value: fmtCurr(overview.total_revenue),   tint: 'stat-card--indigo' },
-                { label: 'Monthly Revenue',  value: fmtCurr(overview.monthly_revenue), tint: 'stat-card--emerald' },
-                { label: 'Total Shipments',  value: overview.total_shipments,          tint: 'stat-card--sky' },
-                { label: 'Monthly Shipments',value: overview.monthly_shipments,        tint: 'stat-card--amber' },
-              ].map((c, i) => (
-                <div key={c.label} className={`stat-card ${c.tint}`} style={{ animationDelay: `${i * 60}ms` }}>
-                  <div className="text-xs font-medium text-gray-500 mb-1">{c.label}</div>
-                  <div className="text-2xl font-extrabold text-gray-900 tabular-nums">{c.value}</div>
-                </div>
-              ))}
+        <div className="space-y-6">
+          {/* Revenue KPIs for Selected Date Range / Period */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="stat-card stat-card--emerald">
+              <div className="text-xs font-medium text-slate-500 mb-1">
+                {isCustomRange ? 'Selected Range Revenue' : `${period.toUpperCase()} Period Revenue`}
+              </div>
+              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                {shipmentReport?.total_revenue != null ? fmtCurr(shipmentReport.total_revenue) : (overview ? fmtCurr(overview.total_revenue) : '₹0')}
+              </div>
+              <div className="text-[11px] text-emerald-700 font-semibold mt-1">
+                {isCustomRange ? `${fromDate} to ${toDate}` : `${period} active window`}
+              </div>
             </div>
-          )}
+
+            <div className="stat-card stat-card--sky">
+              <div className="text-xs font-medium text-slate-500 mb-1">Orders / Shipments</div>
+              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                {shipmentReport?.total_count != null ? shipmentReport.total_count : (overview?.total_shipments || 0)}
+              </div>
+              <div className="text-[11px] text-sky-700 font-semibold mt-1">Booked in selected timeframe</div>
+            </div>
+
+            <div className="stat-card stat-card--indigo">
+              <div className="text-xs font-medium text-slate-500 mb-1">All-Time Gross Volume</div>
+              <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                {overview ? fmtCurr(overview.total_revenue) : '₹0'}
+              </div>
+              <div className="text-[11px] text-indigo-700 font-semibold mt-1">
+                {overview?.total_shipments || 0} total shipments network-wide
+              </div>
+            </div>
+
+            <div className="stat-card stat-card--amber">
+              <div className="text-xs font-medium text-slate-500 mb-1">Top Active Destination</div>
+              <div className="text-2xl font-extrabold text-slate-900 truncate">
+                {shipmentReport?.by_country?.[0]?.country || 'United States'}
+              </div>
+              <div className="text-[11px] text-amber-700 font-semibold mt-1">
+                {shipmentReport?.by_country?.[0]?.count || 0} shipments ({fmtCurr(shipmentReport?.by_country?.[0]?.revenue || 0)})
+              </div>
+            </div>
+          </div>
 
           {/* Country and Courier tables */}
           {shipmentReport && (
@@ -1867,11 +2209,11 @@ export function ReportsSection() {
               <div className="table-card">
                 <div className="table-card__toolbar">
                   <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Globe size={15} className="text-[var(--brand-dark,#1A4A22)]" /> By Destination
+                    <Globe size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Revenue By Destination
                   </h3>
                 </div>
                 {shipmentReport.by_country.length === 0 ? (
-                  <div className="p-6 text-center text-gray-400 text-sm">No data for this period</div>
+                  <div className="p-6 text-center text-gray-400 text-sm">No shipments in this selected date range</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="data-table">
@@ -1900,11 +2242,11 @@ export function ReportsSection() {
               <div className="table-card">
                 <div className="table-card__toolbar">
                   <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                    <Truck size={15} className="text-[var(--brand-dark,#1A4A22)]" /> By Courier
+                    <Truck size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Revenue By Carrier / Courier
                   </h3>
                 </div>
                 {shipmentReport.by_courier.length === 0 ? (
-                  <div className="p-6 text-center text-gray-400 text-sm">No data for this period</div>
+                  <div className="p-6 text-center text-gray-400 text-sm">No carrier activity in this selected date range</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="data-table">
@@ -1936,7 +2278,7 @@ export function ReportsSection() {
             <div className="table-card">
               <div className="table-card__toolbar">
                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-                  <BarChart3 size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Status Breakdown
+                  <BarChart3 size={15} className="text-[var(--brand-dark,#1A4A22)]" /> Status Breakdown in Range
                 </h3>
               </div>
               <div className="p-4">
@@ -1948,6 +2290,73 @@ export function ReportsSection() {
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Orders & Transactions in Selected Date Range ── */}
+          {shipmentReport?.orders && shipmentReport.orders.length > 0 && (
+            <div className="table-card">
+              <div className="table-card__toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Package size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Orders in Selected Date Range ({filteredOrders.length})
+                  </h3>
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <input
+                    type="search"
+                    placeholder="Search booking #, sender, country…"
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(e.target.value)}
+                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30 focus:border-[var(--brand-primary,#2C6E35)]"
+                  />
+                  <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Booking #</th>
+                      <th>Sender / Origin</th>
+                      <th>Consignee / Destination</th>
+                      <th>Courier</th>
+                      <th>Booking Date</th>
+                      <th className="text-right">Amount</th>
+                      <th className="text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredOrders.map((o) => (
+                      <tr key={o.id}>
+                        <td className="font-mono font-bold text-[var(--brand-dark,#1A4A22)]">{o.booking_number}</td>
+                        <td>
+                          <div className="font-semibold text-slate-800">{o.sender_name}</div>
+                          <div className="text-[11px] text-slate-400">{o.sender_city || 'Origin'}</div>
+                        </td>
+                        <td>
+                          <div className="font-semibold text-slate-800">{o.receiver_name}</div>
+                          <div className="text-[11px] text-slate-400">{o.receiver_country}</div>
+                        </td>
+                        <td className="text-slate-600 font-medium">{o.courier_name || 'Standard'}</td>
+                        <td className="text-slate-500 whitespace-nowrap text-xs">
+                          {o.created_at ? new Date(o.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                        </td>
+                        <td className="cell-num font-bold text-slate-900">
+                          {o.total_price ? fmtCurr(o.total_price) : '₹0'}
+                        </td>
+                        <td className="text-center">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]">
+                            {(o.status || '').replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}

@@ -977,7 +977,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           </optgroup>
                         )}
                         <optgroup label="All destinations (A–Z)">
-                          {otherCountries.map((c: string) => <option key={c} value={c}>{c}</option>)}
+                          {otherCountries.map((c: string) => <option key={`all-${c}`} value={c}>{c}</option>)}
                         </optgroup>
                       </select>
                       <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA39C] pointer-events-none" />

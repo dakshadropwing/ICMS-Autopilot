@@ -178,8 +178,12 @@ export default function PaymentPage() {
   );
 
   if (status === 'success') return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-[var(--brand-dark)] flex items-center justify-center">
-      <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-8 sm:p-12 text-center shadow-2xl max-w-md w-full mx-4">
+    <div
+      className="min-h-screen relative flex items-center justify-center py-12 px-4 bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: "url('/images/payment_bg_logistics.jpg')" }}
+    >
+      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-900/85 to-slate-950/90 backdrop-blur-[2px]" />
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="relative z-10 bg-white rounded-3xl p-8 sm:p-12 text-center shadow-2xl max-w-md w-full mx-4 border border-white/20">
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
           <CheckCircle className="w-10 h-10 text-green-600" />
         </div>
@@ -190,8 +194,12 @@ export default function PaymentPage() {
   );
 
   if (status === 'failed') return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-[var(--brand-dark)] flex items-center justify-center">
-      <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl p-8 sm:p-12 text-center shadow-2xl max-w-md w-full mx-4">
+    <div
+      className="min-h-screen relative flex items-center justify-center py-12 px-4 bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: "url('/images/payment_bg_logistics.jpg')" }}
+    >
+      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-900/85 to-slate-950/90 backdrop-blur-[2px]" />
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="relative z-10 bg-white rounded-3xl p-8 sm:p-12 text-center shadow-2xl max-w-md w-full mx-4 border border-white/20">
         <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-6">
           <XCircle className="w-10 h-10 text-red-600" />
         </div>
@@ -208,10 +216,16 @@ export default function PaymentPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center py-12 px-4">
-      <div className="w-full max-w-lg">
+    <div
+      className="min-h-screen relative flex items-center justify-center py-12 px-4 bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: "url('/images/payment_bg_logistics.jpg')" }}
+    >
+      {/* Dark gradient backdrop overlay for high contrast and rich atmosphere */}
+      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-900/85 to-slate-950/90 backdrop-blur-[2px]" />
+
+      <div className="relative z-10 w-full max-w-lg">
         {/* Card */}
-        <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white rounded-3xl shadow-2xl overflow-hidden">
+        <motion.div variants={fadeUp} initial="hidden" animate="show" className="bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl overflow-hidden border border-white/20">
           {/* Header */}
           <div className="bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] px-8 py-6 text-white">
             <div className="flex items-center gap-3 mb-2">
@@ -262,7 +276,7 @@ export default function PaymentPage() {
             <button
               onClick={handlePay}
               disabled={paying || !shipment}
-              className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-bold py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-blue-500/30"
+              className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-bold py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-emerald-900/30 cursor-pointer"
             >
               {paying ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Processing...</>
@@ -281,7 +295,7 @@ export default function PaymentPage() {
         </motion.div>
 
         {/* Back link */}
-        <p className="text-center mt-4 text-slate-400 text-sm">
+        <p className="text-center mt-4 text-slate-300 text-sm font-medium">
           <a href="/dashboard" className="hover:text-white transition">← Back to Dashboard</a>
         </p>
       </div>
