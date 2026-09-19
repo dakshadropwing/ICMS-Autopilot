@@ -29,6 +29,7 @@ export interface DeliveryPartner {
   gst_percentage: number | null;
   awb_fee: number;
   covid_surcharge: number;
+  emergency_surcharge?: number;
   percentage_surcharge: number | null;
   per_kg_surcharge: number | null;
   margin_percentage: number | null;

@@ -83,13 +83,9 @@ const NAV_CATEGORIES = [
     ],
   },
   {
-    name: 'Rate Calculator',
+    name: 'Pricing',
     items: [
-      { href: '/pricing',                   label: 'Rate Calculator / Vendors', icon: Percent },
-      { href: '/pricing/global-config',     label: 'Global Config',           icon: Sliders },
-      { href: '/pricing/country-overrides', label: 'Country Overrides',       icon: Globe },
-      { href: '/pricing/customer-rules',    label: 'Customer Rules',          icon: LayoutList },
-      { href: '/pricing/lane-rates',        label: 'Lane Rates (Legacy)',      icon: Map },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent },
     ],
   },
   {
@@ -122,6 +118,7 @@ const NAV_CATEGORIES = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, isLoggedIn, logout, applyToken } = useAuth();
   const { config } = useTenantConfig();
+  const { hasFeature } = useFeatureFlags();
   const router = useRouter();
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
@@ -278,7 +275,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     crm: 'CRM',
   }[user?.role ?? ''] ?? 'Admin';
 
-  const { hasFeature } = useFeatureFlags();
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
   const navCategories = NAV_CATEGORIES.filter(cat => !('feature' in cat) || hasFeature((cat as any).feature));
 
