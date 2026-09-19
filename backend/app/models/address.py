@@ -19,6 +19,7 @@ class Address(Base):
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)
     is_default = Column(Boolean, default=False)
+    address_type = Column(String, nullable=True, default="sender")  # 'sender' | 'receiver'
 
     user = relationship("User", back_populates="addresses")
 

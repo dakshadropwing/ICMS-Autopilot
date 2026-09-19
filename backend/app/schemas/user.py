@@ -50,6 +50,7 @@ class AddressCreate(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     is_default: bool = False
+    address_type: Optional[str] = "sender"  # 'sender' | 'receiver'
 
 
 class AddressUpdate(BaseModel):
@@ -64,6 +65,7 @@ class AddressUpdate(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     is_default: Optional[bool] = None
+    address_type: Optional[str] = None
 
 
 class AddressOut(AddressCreate):

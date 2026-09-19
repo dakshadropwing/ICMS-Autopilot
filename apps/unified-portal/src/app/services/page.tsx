@@ -139,7 +139,7 @@ export default function ServicesPage() {
 
             <motion.h1 variants={staggerItem} className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] tracking-tight mb-5">
               International Shipping,<br />
-              <span className="text-emerald-300">Built Around Your Needs.</span>
+              <span className="text-[var(--accent-gold)]">Built Around Your Needs.</span>
             </motion.h1>
 
             <motion.p variants={staggerItem} className="text-emerald-100/80 text-base sm:text-lg leading-relaxed mb-7 max-w-xl">
