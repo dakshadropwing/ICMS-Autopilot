@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, type FormEvent } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -1577,14 +1577,17 @@ function KYCSection() {
 
 // ─── Saved Address Book Section ───────────────────────────────────────────────
 
+// ─── Saved Address Book Section ───────────────────────────────────────────────
+
 function AddressesSection() {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [filterType, setFilterType] = useState<'all' | 'sender' | 'receiver'>('all');
 
-  const [form, setForm] = useState<SavedAddressCreate>({
+  const [form, setForm] = useState<SavedAddressCreate & { address_type?: 'sender' | 'receiver' }>({
     label: 'Home',
     full_name: '',
     phone: '',
@@ -1594,6 +1597,7 @@ function AddressesSection() {
     pincode: '',
     country: 'India',
     is_default: false,
+    address_type: 'sender',
   });
 
   const loadAddresses = useCallback(() => {
@@ -1607,6 +1611,20 @@ function AddressesSection() {
   useEffect(() => {
     loadAddresses();
   }, [loadAddresses]);
+
+  const senderAddresses = useMemo(() => {
+    return addresses.filter(a => (a as any).address_type === 'sender' || (!(a as any).address_type && (a.country || '').toLowerCase() === 'india'));
+  }, [addresses]);
+
+  const receiverAddresses = useMemo(() => {
+    return addresses.filter(a => (a as any).address_type === 'receiver' || (!(a as any).address_type && (a.country || '').toLowerCase() !== 'india'));
+  }, [addresses]);
+
+  const displayedAddresses = useMemo(() => {
+    if (filterType === 'sender') return senderAddresses;
+    if (filterType === 'receiver') return receiverAddresses;
+    return addresses;
+  }, [filterType, senderAddresses, receiverAddresses, addresses]);
 
   const handleAddSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -1628,8 +1646,8 @@ function AddressesSection() {
     setSubmitting(true);
     setMsg(null);
     try {
-      await addressesApi.create(form);
-      setMsg({ type: 'success', text: 'Address saved successfully!' });
+      await addressesApi.create(form as any);
+      setMsg({ type: 'success', text: `${form.address_type === 'receiver' ? 'Receiver' : 'Sender'} address saved successfully!` });
       setShowAddModal(false);
       setForm({
         label: 'Home',
@@ -1641,6 +1659,7 @@ function AddressesSection() {
         pincode: '',
         country: 'India',
         is_default: false,
+        address_type: 'sender',
       });
       loadAddresses();
     } catch (err: any) {
@@ -1661,6 +1680,22 @@ function AddressesSection() {
     }
   };
 
+  const openAddModalWithType = (type: 'sender' | 'receiver') => {
+    setForm({
+      label: type === 'sender' ? 'Home' : 'Recipient',
+      full_name: '',
+      phone: '',
+      address_line1: '',
+      city: '',
+      state: '',
+      pincode: '',
+      country: type === 'sender' ? 'India' : 'United States',
+      is_default: false,
+      address_type: type,
+    });
+    setShowAddModal(true);
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1671,15 +1706,60 @@ function AddressesSection() {
           <div>
             <h2 className="text-xl font-bold text-ink">Saved Addresses</h2>
             <p className="text-sm text-ink-soft mt-0.5">
-              Manage your frequent sender and receiver pickup/delivery addresses for 1-click booking autofill.
+              Organize your frequent pickup (Sender) and international delivery (Receiver) addresses for 1-click booking autofill.
             </p>
           </div>
         </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => openAddModalWithType('sender')}
+            className="btn-secondary text-xs px-3.5 py-2.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5"
+          >
+            <Plus size={15} /> Add Sender
+          </button>
+          <button
+            onClick={() => openAddModalWithType('receiver')}
+            className="btn-primary text-xs px-3.5 py-2.5 shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5"
+          >
+            <Plus size={15} /> Add Receiver
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
         <button
-          onClick={() => setShowAddModal(true)}
-          className="btn-primary shadow-sm shrink-0"
+          type="button"
+          onClick={() => setFilterType('all')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            filterType === 'all'
+              ? 'bg-ink text-white shadow-sm'
+              : 'bg-white text-ink-soft hover:bg-gray-50 border border-gray-200'
+          }`}
         >
-          <Plus size={16} /> Add Address
+          All Addresses ({addresses.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilterType('sender')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            filterType === 'sender'
+              ? 'bg-brand text-white shadow-sm'
+              : 'bg-white text-ink-soft hover:bg-gray-50 border border-gray-200'
+          }`}
+        >
+          <User size={13} /> Saved Sender Addresses ({senderAddresses.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilterType('receiver')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            filterType === 'receiver'
+              ? 'bg-blue-700 text-white shadow-sm'
+              : 'bg-white text-ink-soft hover:bg-gray-50 border border-gray-200'
+          }`}
+        >
+          <Globe size={13} /> Saved Receiver Addresses ({receiverAddresses.length})
         </button>
       </div>
 
@@ -1691,48 +1771,61 @@ function AddressesSection() {
 
       {loading ? (
         <div className="p-8 text-center text-ink-muted">Loading saved addresses...</div>
-      ) : addresses.length === 0 ? (
+      ) : displayedAddresses.length === 0 ? (
         <div className="bg-white rounded-3xl border border-gray-100 p-10 text-center">
           <MapPin size={32} className="mx-auto text-gray-300 mb-3" />
-          <h3 className="font-bold text-ink text-base">No saved addresses yet</h3>
+          <h3 className="font-bold text-ink text-base">
+            {filterType === 'sender' ? 'No saved sender addresses' : filterType === 'receiver' ? 'No saved receiver addresses' : 'No saved addresses yet'}
+          </h3>
           <p className="text-xs text-ink-muted mt-1 max-w-sm mx-auto">
-            Save your home or office address to automatically autofill booking forms when creating shipments.
+            {filterType === 'sender'
+              ? 'Save your pickup locations in India for quick 1-click doorstep collection.'
+              : filterType === 'receiver'
+              ? 'Save international consignee and delivery addresses to speed up foreign bookings.'
+              : 'Save your home, office, or client address to automatically autofill booking forms.'}
           </p>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="mt-4 btn-primary"
-          >
-            Add your first address
-          </button>
+          <div className="mt-4 flex justify-center gap-2">
+            <button
+              onClick={() => openAddModalWithType(filterType === 'receiver' ? 'receiver' : 'sender')}
+              className="btn-primary text-xs"
+            >
+              Add {filterType === 'receiver' ? 'Receiver Address' : 'Sender Address'}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {addresses.map(addr => {
+          {displayedAddresses.map((addr: SavedAddress) => {
+            const isReceiver = (addr as any).address_type === 'receiver' || (!(addr as any).address_type && addr.country && addr.country.toLowerCase() !== 'india');
             const labelLower = (addr.label || '').toLowerCase();
             const isOverseas = addr.country && addr.country.toLowerCase() !== 'india';
             return (
               <div key={addr.id} className="bg-white rounded-3xl border border-gray-100 p-5 shadow-[var(--shadow-card)] flex flex-col justify-between hover:shadow-md transition-all">
                 <div>
                   <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-                    <span className="text-xs font-bold px-3 py-1 rounded-full bg-brand-light text-brand flex items-center gap-1.5">
-                      {labelLower.includes('home') ? (
-                        <Home size={12} />
-                      ) : labelLower.includes('office') ? (
-                        <Briefcase size={12} />
-                      ) : labelLower.includes('warehouse') || labelLower.includes('hub') ? (
-                        <Building size={12} />
-                      ) : labelLower.includes('receiver') || labelLower.includes('client') ? (
-                        <User size={12} />
-                      ) : isOverseas ? (
-                        <Globe size={12} />
-                      ) : (
-                        <MapPin size={12} />
-                      )}
-                      {addr.label || 'Address'}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-md uppercase tracking-wider ${
+                        isReceiver ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      }`}>
+                        {isReceiver ? '🎯 Receiver / Delivery' : '📦 Sender / Pickup'}
+                      </span>
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-gray-100 text-ink-soft flex items-center gap-1">
+                        {labelLower.includes('home') ? (
+                          <Home size={11} />
+                        ) : labelLower.includes('office') ? (
+                          <Briefcase size={11} />
+                        ) : labelLower.includes('warehouse') || labelLower.includes('hub') ? (
+                          <Building size={11} />
+                        ) : (
+                          <MapPin size={11} />
+                        )}
+                        {addr.label || 'Address'}
+                      </span>
+                    </div>
+
                     <div className="flex items-center gap-1.5">
                       {isOverseas && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-50 text-emerald-800 rounded-md border border-emerald-200">
+                        <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-800 rounded-md border border-blue-200">
                           {addr.country}
                         </span>
                       )}
@@ -1751,7 +1844,7 @@ function AddressesSection() {
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
                     Autofill Ready
                   </span>
                   <button
@@ -1777,15 +1870,43 @@ function AddressesSection() {
             >
               <X size={18} />
             </button>
-            <h3 className="text-lg font-bold text-ink mb-1">Add New Address</h3>
-            <p className="text-xs text-ink-soft mb-5">Save address details for 1-click booking autofill.</p>
+            <h3 className="text-lg font-bold text-ink mb-1">
+              Add New {form.address_type === 'receiver' ? 'Receiver Address (Delivery)' : 'Sender Address (Pickup)'}
+            </h3>
+            <p className="text-xs text-ink-soft mb-4">Save address details for 1-click booking autofill.</p>
+
+            {/* Address Type Toggle */}
+            <div className="grid grid-cols-2 gap-2 p-1.5 bg-gray-100 rounded-2xl mb-4">
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, address_type: 'sender', country: 'India', label: form.label === 'Recipient' ? 'Home' : form.label })}
+                className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  form.address_type === 'sender'
+                    ? 'bg-white text-emerald-800 shadow-xs'
+                    : 'text-gray-600 hover:text-ink'
+                }`}
+              >
+                <User size={13} /> Sender (Pickup in India)
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, address_type: 'receiver', country: form.country === 'India' ? 'United States' : form.country, label: form.label === 'Home' ? 'Recipient' : form.label })}
+                className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  form.address_type === 'receiver'
+                    ? 'bg-white text-blue-800 shadow-xs'
+                    : 'text-gray-600 hover:text-ink'
+                }`}
+              >
+                <Globe size={13} /> Receiver (Destination)
+              </button>
+            </div>
 
             <form onSubmit={handleAddSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Label</label>
                 <input
                   type="text"
-                  placeholder="e.g. Home, Office, Chennai Warehouse"
+                  placeholder={form.address_type === 'receiver' ? 'e.g. London Office, Client HQ, Relative Home' : 'e.g. Home, Office, Chennai Warehouse'}
                   value={form.label}
                   onChange={e => setForm({ ...form, label: e.target.value })}
                   className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
@@ -1794,7 +1915,9 @@ function AddressesSection() {
 
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Full Name *</label>
+                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">
+                    {form.address_type === 'receiver' ? 'Receiver Full Name *' : 'Sender Full Name *'}
+                  </label>
                   <input
                     type="text"
                     required
@@ -1809,6 +1932,7 @@ function AddressesSection() {
                     type="text"
                     value={form.phone || ''}
                     onChange={e => setForm({ ...form, phone: e.target.value })}
+                    placeholder={form.address_type === 'receiver' ? '+1 415 555 2671' : '9876543210'}
                     className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
                   />
                 </div>
@@ -1832,32 +1956,34 @@ function AddressesSection() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Chennai"
+                    placeholder={form.address_type === 'receiver' ? 'e.g. New York' : 'e.g. Chennai'}
                     value={form.city}
                     onChange={e => setForm({ ...form, city: e.target.value })}
                     className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">State *</label>
+                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">State / Province *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Tamil Nadu"
+                    placeholder={form.address_type === 'receiver' ? 'e.g. NY' : 'e.g. Tamil Nadu'}
                     value={form.state || ''}
                     onChange={e => setForm({ ...form, state: e.target.value })}
                     className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">Pincode *</label>
+                  <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-1">
+                    {form.address_type === 'receiver' ? 'Postal / ZIP Code *' : 'Pincode *'}
+                  </label>
                   <input
                     type="text"
                     required
-                    maxLength={6}
-                    placeholder="e.g. 600032"
+                    maxLength={12}
+                    placeholder={form.address_type === 'receiver' ? 'e.g. 10001' : 'e.g. 600032'}
                     value={form.pincode || ''}
-                    onChange={e => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                    onChange={e => setForm({ ...form, pincode: e.target.value })}
                     className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
                   />
                 </div>
@@ -1869,6 +1995,7 @@ function AddressesSection() {
                   type="text"
                   value={form.country}
                   onChange={e => setForm({ ...form, country: e.target.value })}
+                  placeholder={form.address_type === 'receiver' ? 'e.g. United States, United Kingdom' : 'India'}
                   className="w-full border-2 border-hairline rounded-xl px-4 py-2.5 text-sm font-semibold text-ink"
                 />
               </div>
@@ -1888,14 +2015,14 @@ function AddressesSection() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 btn-primary"
+                  className="flex-1 btn-primary cursor-pointer"
                 >
                   {submitting ? <Loader2 size={16} className="animate-spin" /> : 'Save Address'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-3 bg-gray-100 text-ink-soft font-semibold text-sm rounded-2xl"
+                  className="btn-secondary cursor-pointer"
                 >
                   Cancel
                 </button>

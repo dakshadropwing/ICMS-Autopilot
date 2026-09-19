@@ -81,7 +81,7 @@ export default function AboutPage() {
                 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] tracking-tight mb-5 text-white"
               >
                 India&apos;s Trusted<br />
-                <span className="text-emerald-300">International Courier Partner.</span>
+                <span className="text-[var(--accent-gold)]">International Courier Partner.</span>
               </motion.h1>
 
               <motion.p variants={staggerItem} className="text-emerald-100/80 text-base sm:text-lg leading-relaxed mb-8 max-w-xl">

@@ -996,16 +996,16 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     </AnimatePresence>
 
                     {/* Quick Popular Country Chips */}
-                    <div className="flex flex-wrap gap-1.5 mt-2">
+                    <div className="flex flex-wrap gap-2 mt-2.5">
                       {recommendedCountries.map((c: string) => (
                         <button
                           key={c}
                           type="button"
                           onClick={() => { setCountry(c); revalidate({ country: c }); }}
-                          className={`text-[11px] px-2.5 py-0.5 rounded-md border font-semibold transition-all ${
+                          className={`text-xs sm:text-[13px] px-3.5 py-1.5 rounded-xl border font-bold transition-all shadow-xs cursor-pointer ${
                             country === c
-                              ? 'bg-brand text-white border-brand'
-                              : 'bg-gray-50 text-ink-soft border-hairline hover:border-brand'
+                              ? 'bg-brand text-white border-brand shadow-sm scale-[1.02]'
+                              : 'bg-white text-ink border-gray-300 hover:border-brand hover:text-brand hover:bg-brand-50/50'
                           }`}
                         >
                           {c}

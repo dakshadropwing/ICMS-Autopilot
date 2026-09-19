@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
+import Footer from '@/components/Footer';
 
 const TICKET_STATUS_STYLES: Record<string, { bg: string; border: string; text: string; label: string }> = {
   open: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', label: 'Open' },
@@ -378,8 +379,9 @@ function SupportContent() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-      {/* Top Banner & Tab Navigation */}
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
+      <div className="max-w-7xl mx-auto space-y-6 pb-12 pt-6 px-4 sm:px-6 lg:px-8 w-full flex-1">
+        {/* Top Banner & Tab Navigation */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
@@ -1168,6 +1170,8 @@ function SupportContent() {
           </div>
         </div>
       )}
+      </div>
+      <Footer />
     </div>
   );
 }

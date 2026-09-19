@@ -19,10 +19,16 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column('support_conversations', sa.Column('customer_last_read_at', sa.DateTime(), nullable=True))
-    op.add_column('support_conversations', sa.Column('staff_last_read_at', sa.DateTime(), nullable=True))
+    try:
+        op.add_column('support_conversations', sa.Column('customer_last_read_at', sa.DateTime(), nullable=True))
+        op.add_column('support_conversations', sa.Column('staff_last_read_at', sa.DateTime(), nullable=True))
+    except Exception:
+        pass
 
 
 def downgrade() -> None:
-    op.drop_column('support_conversations', 'staff_last_read_at')
-    op.drop_column('support_conversations', 'customer_last_read_at')
+    try:
+        op.drop_column('support_conversations', 'staff_last_read_at')
+        op.drop_column('support_conversations', 'customer_last_read_at')
+    except Exception:
+        pass

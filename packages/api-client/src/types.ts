@@ -342,6 +342,7 @@ export interface SavedAddress {
   pincode?: string | null;
   country: string;
   is_default: boolean;
+  address_type?: 'sender' | 'receiver' | string;
 }
 
 export type AddressOut = SavedAddress;
@@ -356,6 +357,7 @@ export interface SavedAddressCreate {
   pincode?: string;
   country?: string;
   is_default?: boolean;
+  address_type?: 'sender' | 'receiver' | string;
 }
 
 export type AddressCreate = SavedAddressCreate;

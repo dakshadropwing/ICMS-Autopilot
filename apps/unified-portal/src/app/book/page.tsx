@@ -457,6 +457,15 @@ function BookContent() {
   const [useWallet, setUseWallet] = useState<boolean>(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   
+  // Filter saved addresses for Sender (Step 2) vs Receiver (Step 3)
+  const savedSenderAddresses = useMemo(() => {
+    return savedAddresses.filter(a => (a as any).address_type === 'sender' || (!(a as any).address_type && (a.country || '').toLowerCase() === 'india'));
+  }, [savedAddresses]);
+
+  const savedReceiverAddresses = useMemo(() => {
+    return savedAddresses.filter(a => (a as any).address_type === 'receiver' || (!(a as any).address_type && (a.country || '').toLowerCase() !== 'india'));
+  }, [savedAddresses]);
+  
   // Saved Address Quick-Fill & Save State
   const [saveSenderAddress, setSaveSenderAddress] = useState(false);
   const [senderAddressLabel, setSenderAddressLabel] = useState('Home');
@@ -988,7 +997,8 @@ function BookContent() {
         pincode: sender.pincode,
         country: 'India',
         is_default: false,
-      });
+        address_type: 'sender',
+      } as any);
       setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
       setSenderSavedSuccess(`Address saved as "${labelToUse}"!`);
       setTimeout(() => setSenderSavedSuccess(''), 4500);
@@ -1025,7 +1035,8 @@ function BookContent() {
         pincode: receiver.postal_code,
         country: destinationCountry || 'International',
         is_default: false,
-      });
+        address_type: 'receiver',
+      } as any);
       setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
       setReceiverSavedSuccess(`Recipient saved as "${labelToUse}"!`);
       setTimeout(() => setReceiverSavedSuccess(''), 4500);
@@ -1123,6 +1134,8 @@ function BookContent() {
     }
     if (!selectedCourier) {
       errors.selectedCourier = 'Please select a courier partner from the available carrier options.';
+    } else if (totalPrice > 25000) {
+      errors.selectedCourier = `Booking rate (₹${totalPrice.toLocaleString('en-IN')}) exceeds the maximum allowable self-service limit of ₹25,000. Please reduce parcel weight or contact our enterprise desk for bulk shipping.`;
     }
 
     if (Object.keys(errors).length > 0) {
@@ -1212,7 +1225,8 @@ function BookContent() {
         pincode: sender.pincode,
         country: 'India',
         is_default: false,
-      }).then(created => {
+        address_type: 'sender',
+      } as any).then(created => {
         setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
       }).catch(() => {});
     }
@@ -1295,7 +1309,8 @@ function BookContent() {
         pincode: receiver.postal_code,
         country: destinationCountry || 'International',
         is_default: false,
-      }).then(created => {
+        address_type: 'receiver',
+      } as any).then(created => {
         setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
       }).catch(() => {});
     }
@@ -1324,6 +1339,11 @@ function BookContent() {
     setSubmitting(true);
     try {
       const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
+      if (finalAmount > 25000) {
+        setError(`Single booking amount (₹${finalAmount.toLocaleString('en-IN')}) exceeds the maximum allowable limit of ₹25,000. Please contact support for high-value / enterprise freight.`);
+        setSubmitting(false);
+        return;
+      }
       const data = await shipmentsApi.create({
         sender_name: sender.full_name,
         sender_phone: sender.phone,
@@ -1728,6 +1748,15 @@ function BookContent() {
                         )}
                       </div>
 
+                      {totalPrice > 25000 && (
+                        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
+                          <AlertCircle size={18} className="text-amber-600 shrink-0" />
+                          <span>
+                            Selected shipping price (<strong>₹{totalPrice.toLocaleString('en-IN')}</strong>) exceeds our maximum self-service booking cap of <strong>₹25,000</strong>. Please reduce parcel weight or contact our enterprise team for custom air freight.
+                          </span>
+                        </div>
+                      )}
+
                     </div>
                   </SectionCard>
 
@@ -1748,12 +1777,12 @@ function BookContent() {
                   <SectionCard title="2. Sender & Pickup Details (India Origin)" subtitle="Where should our pickup executive collect the parcel? PIN code auto-resolves your city and state." icon={User}>
                     <div className="space-y-6">
 
-                      {/* Saved Addresses quick-selector */}
-                      {savedAddresses.length > 0 && (
+                      {/* Saved Addresses quick-selector (Sender Only) */}
+                      {savedSenderAddresses.length > 0 && (
                         <div className="bg-brand-light/60 border border-brand/20 rounded-2xl p-4 transition-all">
                           <div className="flex items-center justify-between mb-2.5">
                             <label className="block text-[11px] font-bold text-brand uppercase tracking-wider flex items-center gap-1.5">
-                              <Bookmark size={13} /> Quick-Fill from Saved Addresses
+                              <Bookmark size={13} /> Quick-Fill from Saved Sender Addresses
                             </label>
                             {activeSenderFillId && (
                               <span className="text-[10px] font-bold text-brand bg-white px-2.5 py-0.5 rounded-full border border-brand/20 shadow-xs">
@@ -1762,7 +1791,7 @@ function BookContent() {
                             )}
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            {savedAddresses.map(addr => {
+                            {savedSenderAddresses.map(addr => {
                               const isSelected = activeSenderFillId === addr.id;
                               const labelLower = (addr.label || '').toLowerCase();
                               return (
@@ -1785,7 +1814,7 @@ function BookContent() {
                                   ) : (
                                     <MapPin size={13} className={isSelected ? 'text-white' : 'text-brand'} />
                                   )}
-                                  <span>{addr.label || 'Saved Address'}</span>
+                                  <span>{addr.label || 'Saved Sender'}</span>
                                   <span className={`text-[11px] font-normal ${isSelected ? 'text-white/80' : 'text-ink-soft'}`}>
                                     ({addr.full_name.split(' ')[0]}, {addr.city || addr.pincode})
                                   </span>
@@ -2102,11 +2131,11 @@ function BookContent() {
                     <div className="space-y-6">
 
                       {/* Saved Addresses quick-selector for Receiver */}
-                      {savedAddresses.length > 0 && (
+                      {savedReceiverAddresses.length > 0 && (
                         <div className="bg-brand-light/60 border border-brand/20 rounded-2xl p-4 transition-all">
                           <div className="flex items-center justify-between mb-2.5">
                             <label className="block text-[11px] font-bold text-brand uppercase tracking-wider flex items-center gap-1.5">
-                              <Bookmark size={13} /> Quick-Fill from Saved Addresses
+                              <Bookmark size={13} /> Quick-Fill from Saved Receiver Addresses
                             </label>
                             {activeReceiverFillId && (
                               <span className="text-[10px] font-bold text-brand bg-white px-2.5 py-0.5 rounded-full border border-brand/20 shadow-xs">
@@ -2115,7 +2144,7 @@ function BookContent() {
                             )}
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            {savedAddresses.map(addr => {
+                            {savedReceiverAddresses.map(addr => {
                               const isSelected = activeReceiverFillId === addr.id;
                               const labelLower = (addr.label || '').toLowerCase();
                               return (
@@ -2715,10 +2744,18 @@ function BookContent() {
 
                       {/* Final Confirm Button */}
                       <div>
+                        {((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000) && (
+                          <div className="p-4 rounded-2xl bg-red-50 border border-red-300 text-red-900 text-xs font-semibold flex items-center gap-2.5 mb-4 shadow-xs">
+                            <AlertCircle size={18} className="text-red-600 shrink-0" />
+                            <span>
+                              Total order amount (<strong>₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN')}</strong>) exceeds our maximum self-service booking limit of <strong>₹25,000</strong>. Bookings exceeding ₹25,000 must be handled via our enterprise cargo desk.
+                            </span>
+                          </div>
+                        )}
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting}
-                          className="w-full py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all shadow-xl btn-primary hover:shadow-2xl cursor-pointer"
+                          disabled={submitting || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
+                          className="w-full py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all shadow-xl btn-primary hover:shadow-2xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (
                             <>
