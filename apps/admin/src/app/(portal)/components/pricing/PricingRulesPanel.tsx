@@ -383,11 +383,12 @@ function GlobalDefaultsSubpanel({
             <label className="flex flex-col gap-1">
               <span className="font-semibold text-slate-700">Baseline Margin %</span>
               <input
+                id="global-baseline-margin-input"
                 type="number"
                 step="0.1"
                 value={config.margin_percentage ?? 22}
                 onChange={(e) => handleChange('margin_percentage', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border rounded-xl text-xs font-bold text-emerald-800"
+                className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-500 focus:bg-white"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -680,39 +681,39 @@ function CountryLaneOverridesSubpanel({
           </button>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-xl">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px]">
+        <div className="overflow-x-auto rounded-xl">
+          <table className="w-full text-xs text-left border-collapse border-2 border-slate-300">
+            <thead className="bg-slate-100/90 text-slate-700 font-bold uppercase text-[10px]">
               <tr>
-                <th className="px-3 py-2.5">Zone</th>
-                <th className="px-3 py-2.5">Surcharge %</th>
-                <th className="px-3 py-2.5">Per-kg Surcharge</th>
-                <th className="px-3 py-2.5">Min Cost Gate</th>
-                <th className="px-3 py-2.5">Margin Override %</th>
-                <th className="px-3 py-2.5 text-right">Actions</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Zone</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Surcharge %</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Per-kg Surcharge</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Min Cost Gate</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Margin Override %</th>
+                <th className="px-3 py-2.5 text-right border-2 border-slate-300">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {zoneRules.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400 text-xs">
+                  <td colSpan={6} className="py-6 text-center text-slate-400 text-xs border-2 border-slate-300">
                     No zone surcharges configured for {partner.name}.
                   </td>
                 </tr>
               ) : (
                 zoneRules.map((zr) => (
                   <tr key={zr.id} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 font-mono font-bold text-slate-900">{zr.zone}</td>
-                    <td className="px-3 py-2">{zr.percentage_surcharge != null ? `${zr.percentage_surcharge}%` : '—'}</td>
-                    <td className="px-3 py-2 font-mono">{zr.per_kg_surcharge != null ? `+₹${zr.per_kg_surcharge}/kg` : '—'}</td>
-                    <td className="px-3 py-2 font-mono">{zr.min_cost != null ? `₹${zr.min_cost}` : '—'}</td>
-                    <td className="px-3 py-2 font-bold text-emerald-800">
+                    <td className="px-3 py-2 font-mono font-bold text-slate-900 border-2 border-slate-300">{zr.zone}</td>
+                    <td className="px-3 py-2 border-2 border-slate-300">{zr.percentage_surcharge != null ? `${zr.percentage_surcharge}%` : '—'}</td>
+                    <td className="px-3 py-2 font-mono border-2 border-slate-300">{zr.per_kg_surcharge != null ? `+₹${zr.per_kg_surcharge}/kg` : '—'}</td>
+                    <td className="px-3 py-2 font-mono border-2 border-slate-300">{zr.min_cost != null ? `₹${zr.min_cost}` : '—'}</td>
+                    <td className="px-3 py-2 font-bold text-emerald-800 border-2 border-slate-300">
                       {zr.margin_percentage != null ? `${zr.margin_percentage}%` : '—'}
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-right border-2 border-slate-300">
                       <button
                         onClick={() => handleDeleteRule(zr.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                        className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
                         title="Delete"
                       >
                         <Trash2 size={12} />
@@ -744,41 +745,41 @@ function CountryLaneOverridesSubpanel({
           </button>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-xl max-h-64 scrollbar-thin">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] sticky top-0">
+        <div className="overflow-x-auto rounded-xl max-h-64 scrollbar-thin">
+          <table className="w-full text-xs text-left border-collapse border-2 border-slate-300">
+            <thead className="bg-slate-100/90 text-slate-700 font-bold uppercase text-[10px] sticky top-0">
               <tr>
-                <th className="px-3 py-2.5">Country</th>
-                <th className="px-3 py-2.5">Per-kg Rate</th>
-                <th className="px-3 py-2.5">Docs Base Rate</th>
-                <th className="px-3 py-2.5">Estimated Transit</th>
-                <th className="px-3 py-2.5">Status</th>
-                <th className="px-3 py-2.5 text-right">Actions</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Country</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Per-kg Rate</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Docs Base Rate</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Estimated Transit</th>
+                <th className="px-3 py-2.5 border-2 border-slate-300">Status</th>
+                <th className="px-3 py-2.5 text-right border-2 border-slate-300">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {countryOverrides.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400 text-xs">
+                  <td colSpan={6} className="py-6 text-center text-slate-400 text-xs border-2 border-slate-300">
                     No country overrides configured.
                   </td>
                 </tr>
               ) : (
                 countryOverrides.map((co) => (
                   <tr key={co.id} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 font-bold text-slate-900">{co.country_name}</td>
-                    <td className="px-3 py-2 font-mono font-bold text-slate-800">₹{co.per_kg_rate}/kg</td>
-                    <td className="px-3 py-2 font-mono">₹{co.documents_base_rate}</td>
-                    <td className="px-3 py-2 text-slate-500">{co.estimated_days}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2 font-bold text-slate-900 border-2 border-slate-300">{co.country_name}</td>
+                    <td className="px-3 py-2 font-mono font-bold text-slate-800 border-2 border-slate-300">₹{co.per_kg_rate}/kg</td>
+                    <td className="px-3 py-2 font-mono border-2 border-slate-300">₹{co.documents_base_rate}</td>
+                    <td className="px-3 py-2 text-slate-500 border-2 border-slate-300">{co.estimated_days}</td>
+                    <td className="px-3 py-2 border-2 border-slate-300">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${co.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
                         {co.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-right border-2 border-slate-300">
                       <button
                         onClick={() => handleDeleteCountry(co.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                        className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -1111,41 +1112,41 @@ function CustomerRulesSubpanel({
         </div>
       )}
 
-      <div className="overflow-x-auto border border-slate-200 rounded-xl">
-        <table className="w-full text-xs text-left">
-          <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px]">
+      <div className="overflow-x-auto rounded-xl">
+        <table className="w-full text-xs text-left border-collapse border-2 border-slate-300">
+          <thead className="bg-slate-100/90 text-slate-700 font-bold uppercase text-[10px]">
             <tr>
-              <th className="px-3 py-2.5">Customer</th>
-              <th className="px-3 py-2.5">Vendor</th>
-              <th className="px-3 py-2.5">Zone</th>
-              <th className="px-3 py-2.5">Margin Override %</th>
-              <th className="px-3 py-2.5">Discount %</th>
-              <th className="px-3 py-2.5 text-right">Actions</th>
+              <th className="px-3 py-2.5 border-2 border-slate-300">Customer</th>
+              <th className="px-3 py-2.5 border-2 border-slate-300">Vendor</th>
+              <th className="px-3 py-2.5 border-2 border-slate-300">Zone</th>
+              <th className="px-3 py-2.5 border-2 border-slate-300">Margin Override %</th>
+              <th className="px-3 py-2.5 border-2 border-slate-300">Discount %</th>
+              <th className="px-3 py-2.5 text-right border-2 border-slate-300">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-400">
+                <td colSpan={6} className="py-8 text-center text-slate-400 border-2 border-slate-300">
                   No customer-specific rules configured for {partner.name}.
                 </td>
               </tr>
             ) : (
               filtered.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 font-semibold text-slate-900">{getCustomerLabel(r.customer_id)}</td>
-                  <td className="px-3 py-2 font-mono">{r.partner_code || 'All Vendors'}</td>
-                  <td className="px-3 py-2">{r.zone || 'All Zones'}</td>
-                  <td className="px-3 py-2 font-bold text-emerald-800">
+                  <td className="px-3 py-2 font-semibold text-slate-900 border-2 border-slate-300">{getCustomerLabel(r.customer_id)}</td>
+                  <td className="px-3 py-2 font-mono border-2 border-slate-300">{r.partner_code || 'All Vendors'}</td>
+                  <td className="px-3 py-2 border-2 border-slate-300">{r.zone || 'All Zones'}</td>
+                  <td className="px-3 py-2 font-bold text-emerald-800 border-2 border-slate-300">
                     {r.margin_override_percentage != null ? `${r.margin_override_percentage}%` : '—'}
                   </td>
-                  <td className="px-3 py-2 font-bold text-sky-800">
+                  <td className="px-3 py-2 font-bold text-sky-800 border-2 border-slate-300">
                     {r.discount_percentage != null ? `${r.discount_percentage}%` : '—'}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2 text-right border-2 border-slate-300">
                     <button
                       onClick={() => handleDelete(r.customer_id, r.id)}
-                      className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                      className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
                     >
                       <Trash2 size={12} />
                     </button>

@@ -344,31 +344,31 @@ export default function RatesAndZonesPanel({
       )}
 
       {/* Merged Table Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden">
         <div className="overflow-x-auto max-h-[520px] scrollbar-thin scrollbar-thumb-slate-200">
-          <table className="w-full text-xs text-left border-collapse">
-            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] sticky top-0 border-b border-slate-200 z-10">
+          <table className="w-full text-xs text-left border-collapse border-2 border-slate-300">
+            <thead className="bg-slate-100/90 text-slate-600 font-bold uppercase tracking-wider text-[10px] sticky top-0 border-b-2 border-slate-300 z-10">
               <tr>
-                <th className="px-4 py-3">Zone</th>
-                <th className="px-4 py-3">Country / postcode</th>
-                <th className="px-4 py-3">Weight range</th>
-                <th className="px-4 py-3">Basis</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3 text-right">Rate</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 border-2 border-slate-300">Zone</th>
+                <th className="px-4 py-3 border-2 border-slate-300">Country / postcode</th>
+                <th className="px-4 py-3 border-2 border-slate-300">Weight range</th>
+                <th className="px-4 py-3 border-2 border-slate-300">Basis</th>
+                <th className="px-4 py-3 border-2 border-slate-300">Category</th>
+                <th className="px-4 py-3 border-2 border-slate-300 text-right">Rate</th>
+                <th className="px-4 py-3 border-2 border-slate-300 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                  <td colSpan={7} className="py-16 text-center text-slate-400 border-2 border-slate-300">
                     <Loader2 size={20} className="animate-spin mx-auto mb-2 text-[var(--brand-dark,#1A4A22)]" />
                     Loading rates and zone mappings...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-14 text-center text-slate-400">
+                  <td colSpan={7} className="py-14 text-center text-slate-400 border-2 border-slate-300">
                     <Layers size={24} className="mx-auto mb-2 text-slate-300" />
                     <p className="font-semibold text-slate-600">
                       {search ? 'No matching rows found.' : `No rate slabs or zone mappings configured for ${partner.name} yet.`}
@@ -385,7 +385,7 @@ export default function RatesAndZonesPanel({
                     const isEditingThisZone = editingZoneId === z.id;
                     return (
                       <tr key={`zone-${z.id}-${idx}`} className="hover:bg-slate-50/80 transition-colors group">
-                        <td className="px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 font-bold text-slate-900 whitespace-nowrap">
                           {isEditingThisZone ? (
                             <div className="flex items-center gap-1">
                               <input
@@ -414,7 +414,7 @@ export default function RatesAndZonesPanel({
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 text-slate-800 font-medium">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-800 font-medium">
                           <div className="flex items-center gap-1.5">
                             <Globe size={12} className="text-slate-400 shrink-0" />
                             <span>{z.country}</span>
@@ -425,15 +425,15 @@ export default function RatesAndZonesPanel({
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-400">—</td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-400">—</td>
+                        <td className="px-4 py-2.5 border-2 border-slate-300">
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
                             {z.match_type}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-400">—</td>
-                        <td className="px-4 py-2.5 text-right text-slate-400 font-mono">—</td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-400">—</td>
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-right text-slate-400 font-mono">—</td>
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-right">
                           <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100">
                             <button
                               onClick={() => {
@@ -460,16 +460,16 @@ export default function RatesAndZonesPanel({
                     const s = row.data;
                     return (
                       <tr key={`slab-${s.id}-${idx}`} className="hover:bg-slate-50/80 transition-colors group">
-                        <td className="px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 font-bold text-slate-900 whitespace-nowrap">
                           <span className="font-mono text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60 font-black">
                             {s.zone}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-400">—</td>
-                        <td className="px-4 py-2.5 font-mono text-slate-700 whitespace-nowrap">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-400">—</td>
+                        <td className="px-4 py-2.5 border-2 border-slate-300 font-mono text-slate-700 whitespace-nowrap">
                           {s.from_weight_kg} – {s.upto_weight_kg} kg
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-4 py-2.5 border-2 border-slate-300">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                               s.rate_basis === 'PER_KG'
@@ -482,7 +482,7 @@ export default function RatesAndZonesPanel({
                             {s.rate_basis}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-700 font-medium">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-700 font-medium">
                           {s.category ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
                               {s.category}
@@ -491,11 +491,11 @@ export default function RatesAndZonesPanel({
                             <span className="text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
                           ₹{s.rate?.toLocaleString('en-IN')}
                           {s.rate_basis === 'PER_KG' && <span className="text-[10px] text-slate-400 font-normal">/kg</span>}
                         </td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 border-2 border-slate-300 text-right">
                           <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100">
                             <button
                               onClick={() => openEditSlab(s)}

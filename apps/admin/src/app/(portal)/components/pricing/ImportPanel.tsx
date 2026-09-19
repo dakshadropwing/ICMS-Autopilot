@@ -33,19 +33,19 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
           )}
         </div>
       </div>
-      <div className="max-h-60 overflow-y-auto border border-slate-200 rounded-xl bg-white shadow-inner">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead className="bg-slate-100 text-slate-600 font-semibold sticky top-0 border-b border-slate-200 z-10 text-[11px]">
+      <div className="max-h-60 overflow-y-auto rounded-xl bg-white shadow-inner">
+        <table className="w-full border-collapse text-left text-xs border-2 border-slate-300">
+          <thead className="bg-slate-100/90 text-slate-700 font-semibold sticky top-0 z-10 text-[11px]">
             <tr>
-              <th className="p-2.5">Status</th>
-              <th className="p-2.5">Country</th>
-              <th className="p-2.5">Type</th>
-              <th className="p-2.5">Postcode / Pattern</th>
-              <th className="p-2.5">Zone</th>
-              <th className="p-2.5">Details</th>
+              <th className="p-2.5 border-2 border-slate-300">Status</th>
+              <th className="p-2.5 border-2 border-slate-300">Country</th>
+              <th className="p-2.5 border-2 border-slate-300">Type</th>
+              <th className="p-2.5 border-2 border-slate-300">Postcode / Pattern</th>
+              <th className="p-2.5 border-2 border-slate-300">Zone</th>
+              <th className="p-2.5 border-2 border-slate-300">Details</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-[11px]">
+          <tbody className="text-[11px]">
             {rows.map((row, idx) => (
               <tr
                 key={idx}
@@ -57,7 +57,7 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
                     : 'hover:bg-slate-50 text-slate-800'
                 }
               >
-                <td className="p-2.5">
+                <td className="p-2.5 border-2 border-slate-300">
                   {row.status === 'VALID' && (
                     <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
                       Valid
@@ -79,11 +79,11 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
                     </span>
                   )}
                 </td>
-                <td className="p-2.5 font-bold">{row.country}</td>
-                <td className="p-2.5 text-slate-500">{row.match_type}</td>
-                <td className="p-2.5 font-mono font-bold text-slate-900">{row.match_value}</td>
-                <td className="p-2.5 font-black text-[var(--brand-dark,#1A4A22)]">{row.zone}</td>
-                <td className="p-2.5 text-slate-500">
+                <td className="p-2.5 font-bold border-2 border-slate-300">{row.country}</td>
+                <td className="p-2.5 text-slate-500 border-2 border-slate-300">{row.match_type}</td>
+                <td className="p-2.5 font-mono font-bold text-slate-900 border-2 border-slate-300">{row.match_value}</td>
+                <td className="p-2.5 font-black text-[var(--brand-dark,#1A4A22)] border-2 border-slate-300">{row.zone}</td>
+                <td className="p-2.5 text-slate-500 border-2 border-slate-300">
                   {row.conflict_detail || (row.status === 'CROSS_COUNTRY_SAFE' ? 'Resolves independently' : '—')}
                 </td>
               </tr>

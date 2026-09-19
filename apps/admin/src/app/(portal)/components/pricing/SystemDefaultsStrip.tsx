@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { DeliveryPartner } from '@/lib/api';
-import { ShieldCheck, Info, Sparkles } from 'lucide-react';
+import { ShieldCheck, Pencil } from 'lucide-react';
 
 interface SystemDefaultsStripProps {
   globalGst?: number | null;
@@ -42,7 +42,7 @@ export default function SystemDefaultsStrip({
   }
 
   return (
-    <div className="flex items-center gap-3 sm:gap-4 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm text-xs flex-wrap">
+    <div className="flex items-center gap-2.5 sm:gap-3 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm text-xs flex-wrap">
       <div className="flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider text-slate-600">
         <ShieldCheck size={13} className="text-emerald-600" />
         <span>SYSTEM DEFAULTS</span>
@@ -66,13 +66,17 @@ export default function SystemDefaultsStrip({
 
       <div className="flex items-center gap-1.5">
         <span className="text-slate-600">Baseline margin:</span>
+        <span className="font-bold text-slate-900">
+          {globalMargin != null ? `${globalMargin}%` : '22%'}
+        </span>
         <button
           type="button"
           onClick={() => onNavigateToChip?.('global')}
-          className="font-bold text-slate-800 hover:text-[var(--brand-dark,#1A4A22)] hover:underline cursor-pointer"
-          title="Click to view/edit Global Defaults"
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-700 hover:text-[var(--brand-dark,#1A4A22)] bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition-all cursor-pointer ml-1"
+          title="Jump to Global Defaults to edit baseline margin"
         >
-          {globalMargin != null ? `${globalMargin}%` : '22%'}
+          <Pencil size={11} className="text-slate-500" />
+          <span>Edit Global Margin</span>
         </button>
       </div>
 
