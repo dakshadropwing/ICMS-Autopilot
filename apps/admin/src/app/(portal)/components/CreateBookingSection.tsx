@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/api';
 import { 
-  Loader2, ArrowRight, CheckCircle, Package, ChevronRight, 
-  MapPin, User, Phone, Mail, Globe, AlertCircle, Check, Sparkles 
+  Loader2, CheckCircle, Package, MapPin, User, Phone, Mail, 
+  Globe, AlertCircle, Check, Sparkles, RefreshCw, Copy, PlusCircle, ArrowRight
 } from 'lucide-react';
 import { 
   lookupIndianPincode, 
@@ -25,42 +25,35 @@ import {
   COUNTRY_DIAL_CODES,
   getPhonePlaceholder
 } from '@/lib/validation';
+import SearchableCountrySelect from './SearchableCountrySelect';
 import PageIntro from './PageIntro';
 
-const POPULAR_COUNTRIES = [
-  'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates',
-  'Germany', 'Singapore', 'Saudi Arabia', 'France', 'Japan', 'Malaysia', 'New Zealand',
-  'Netherlands', 'Italy', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Spain', 'Switzerland',
-  'South Africa', 'Ireland', 'Sweden', 'Belgium', 'Austria', 'Denmark', 'Norway',
-  'Finland', 'Poland', 'Portugal', 'Philippines', 'Thailand', 'Indonesia', 'Vietnam',
-  'Hong Kong', 'South Korea', 'Sri Lanka', 'Bangladesh', 'Nepal', 'Maldives', 'Mauritius'
-];
-
 const CARGO_CATEGORIES = [
-  { value: 'documents', label: 'Documents & Printed Papers', desc: 'Passports, legal contracts, certificates, visa papers' },
-  { value: 'parcel', label: 'Commercial Sample / Non-Document Parcel', desc: 'B2B export samples, trade goods, corporate items' },
-  { value: 'food', label: 'Homemade Food Items & Sweets (FDA Compliant)', desc: 'Packaged dry snacks, spices, sweets' },
-  { value: 'medicines', label: 'Prescription Medicines (Form 12B / Doctor Rx)', desc: 'Prescription medicines, certified health supplies' },
-  { value: 'electronics', label: 'Electronics & Batteries (IATA UN3480 DGR)', desc: 'Hardware components, battery devices' },
-  { value: 'cosmetics', label: 'Cosmetics, Powders & Liquids (MSDS)', desc: 'Personal care, powders, toiletries' },
+  { value: 'documents', label: 'Documents & Printed Papers', desc: 'Passports, legal contracts, certificates' },
+  { value: 'parcel', label: 'Commercial Sample / Parcel', desc: 'B2B export samples, trade goods' },
+  { value: 'food', label: 'Homemade Food Items & Sweets', desc: 'Packaged dry snacks, spices, sweets' },
+  { value: 'medicines', label: 'Prescription Medicines (Form 12B)', desc: 'Doctor Rx certified medicines' },
+  { value: 'electronics', label: 'Electronics & Batteries', desc: 'Hardware, battery devices' },
+  { value: 'cosmetics', label: 'Cosmetics, Powders & Liquids', desc: 'Personal care, powders, toiletries' },
   { value: 'garments', label: 'Readymade Garments & Textiles', desc: 'Fabrics, clothing, fashion wear' },
-  { value: 'excess_baggage', label: 'Personal Effects & Excess Baggage', desc: 'Relocation items, books, personal belongings' },
+  { value: 'excess_baggage', label: 'Personal Effects & Baggage', desc: 'Relocation items, personal belongings' },
 ];
 
 function CreateBookingInner() {
   const searchParams = useSearchParams();
-  const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [calculating, setCalculating] = useState(false);
+  const [copiedBooking, setCopiedBooking] = useState(false);
   
   const [validationError, setValidationError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   
-  // Pincode lookup state
+  // Pincode lookup state for sender
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeSuccess, setPincodeSuccess] = useState('');
   const [pincodeError, setPincodeError] = useState('');
 
+  // Postal lookup state for receiver
   const [receiverPincodeLoading, setReceiverPincodeLoading] = useState(false);
   const [receiverPincodeSuccess, setReceiverPincodeSuccess] = useState('');
   const [receiverPincodeError, setReceiverPincodeError] = useState('');
@@ -91,8 +84,6 @@ function CreateBookingInner() {
   const [options, setOptions] = useState<CourierOption[]>([]);
   const [selectedOption, setSelectedOption] = useState<CourierOption | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState('');
-
-  const steps = ['Sender', 'Receiver', 'Package', 'Courier', 'Confirm'];
 
   // Clear specific field error when user modifies that field
   const updateField = (field: string, value: string) => {
@@ -126,7 +117,6 @@ function CreateBookingInner() {
             }));
             setPincodeSuccess(result.message || `Verified: ${result.city}, ${result.state}`);
             setPincodeError('');
-            // Clear city / state errors if present
             setFieldErrors(prev => {
               const next = { ...prev };
               delete next['sender_pincode'];
@@ -178,7 +168,6 @@ function CreateBookingInner() {
       setReceiverPincodeError('');
       setReceiverPincodeSuccess('');
 
-      // Pass the selected destination country so the lookup is country-scoped
       lookupGlobalPincode(pin, formData.receiver_country)
         .then(result => {
           if (!active) return;
@@ -192,7 +181,6 @@ function CreateBookingInner() {
             const country = formData.receiver_country || result.country || '';
             setReceiverPincodeSuccess(`Found: ${city}${city && country ? ', ' : ''}${country}`);
             setReceiverPincodeError('');
-            // Clear errors
             setFieldErrors(prev => {
               const next = { ...prev };
               delete next['receiver_pincode'];
@@ -224,56 +212,112 @@ function CreateBookingInner() {
     setReceiverPincodeError('');
   }, [formData.receiver_country]);
 
-  // Step 1: Sender validation
-  const validateStep1 = (): boolean => {
+  // Handle Country selection with automatic phone dial code update
+  const handleCountryChange = (newCountry: string) => {
+    const oldDial = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
+    const newDial = COUNTRY_DIAL_CODES[newCountry] || '';
+    let updatedPhone = formData.receiver_phone;
+    if (oldDial && updatedPhone.startsWith(oldDial)) {
+      const localPart = updatedPhone.slice(oldDial.length).trim();
+      updatedPhone = newDial ? `${newDial} ${localPart}` : localPart;
+    }
+    setFormData(prev => ({
+      ...prev,
+      receiver_country: newCountry,
+      receiver_phone: updatedPhone,
+    }));
+  };
+
+  // Rate calculation trigger
+  const calculateRates = useCallback(async (silent = false) => {
+    const weightNum = Number(formData.actual_weight);
+    if (!formData.receiver_country || !weightNum || weightNum <= 0) {
+      return;
+    }
+
+    setCalculating(true);
+    try {
+      const res = await pricingApi.calculate({
+        destination_country: formData.receiver_country,
+        destination_postal_code: formData.receiver_pincode?.trim() || undefined,
+        actual_weight: weightNum,
+        length: formData.length ? Number(formData.length) : undefined,
+        width: formData.width ? Number(formData.width) : undefined,
+        height: formData.height ? Number(formData.height) : undefined,
+        category: formData.category
+      });
+      setOptions(res.options || []);
+      if (res.options && res.options.length > 0) {
+        // Keep current selected option if still present in options, otherwise select the first
+        setSelectedOption(prev => {
+          if (prev) {
+            const match = res.options.find(
+              o => o.courier_name === prev.courier_name && o.service_name === prev.service_name
+            );
+            if (match) return match;
+          }
+          return res.options[0];
+        });
+      } else {
+        setSelectedOption(null);
+      }
+    } catch (err: any) {
+      if (!silent) {
+        alert('Failed to calculate rates: ' + (err.message || 'Unknown error'));
+      }
+    } finally {
+      setCalculating(false);
+    }
+  }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category]);
+
+  // Debounced rate recalculation whenever package/destination fields change
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (formData.receiver_country && Number(formData.actual_weight) > 0) {
+        calculateRates(true);
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, calculateRates]);
+
+  // Comprehensive Single-Page Validation
+  const validateAll = (): boolean => {
     const errors: Record<string, string> = {};
 
-    const nameCheck = validateFullName(formData.sender_name, 'Sender Name');
-    if (!nameCheck.valid) errors.sender_name = nameCheck.message!;
+    // 1. Sender Validations
+    const senderNameCheck = validateFullName(formData.sender_name, 'Sender Name');
+    if (!senderNameCheck.valid) errors.sender_name = senderNameCheck.message!;
 
-    const phoneCheck = validateIndianPhone(formData.sender_phone);
-    if (!phoneCheck.valid) errors.sender_phone = phoneCheck.message!;
+    const senderPhoneCheck = validateIndianPhone(formData.sender_phone);
+    if (!senderPhoneCheck.valid) errors.sender_phone = senderPhoneCheck.message!;
 
     if (formData.sender_email.trim()) {
       const emailCheck = validateEmail(formData.sender_email);
       if (!emailCheck.valid) errors.sender_email = emailCheck.message!;
     }
 
-    const pinCheck = validatePincode(formData.sender_pincode, true);
-    if (!pinCheck.valid) {
-      errors.sender_pincode = pinCheck.message!;
+    const senderPinCheck = validatePincode(formData.sender_pincode, true);
+    if (!senderPinCheck.valid) {
+      errors.sender_pincode = senderPinCheck.message!;
     } else if (pincodeError) {
       errors.sender_pincode = pincodeError;
     }
 
-    const cityCheck = validateIndianCity(formData.sender_city);
-    if (!cityCheck.valid) errors.sender_city = cityCheck.message!;
+    const senderCityCheck = validateIndianCity(formData.sender_city);
+    if (!senderCityCheck.valid) errors.sender_city = senderCityCheck.message!;
 
-    const stateCheck = validateIndianState(formData.sender_state);
-    if (!stateCheck.valid) errors.sender_state = stateCheck.message!;
+    const senderStateCheck = validateIndianState(formData.sender_state);
+    if (!senderStateCheck.valid) errors.sender_state = senderStateCheck.message!;
 
-    const addrCheck = validateRequiredText(formData.sender_address, 'Pickup Address', 5);
-    if (!addrCheck.valid) errors.sender_address = addrCheck.message!;
+    const senderAddrCheck = validateRequiredText(formData.sender_address, 'Pickup Address', 5);
+    if (!senderAddrCheck.valid) errors.sender_address = senderAddrCheck.message!;
 
-    setFieldErrors(errors);
-    const hasErrors = Object.keys(errors).length > 0;
-    if (hasErrors) {
-      setValidationError(Object.values(errors)[0]);
-      return false;
-    }
-    setValidationError('');
-    return true;
-  };
+    // 2. Receiver Validations
+    const receiverNameCheck = validateFullName(formData.receiver_name, 'Receiver Name');
+    if (!receiverNameCheck.valid) errors.receiver_name = receiverNameCheck.message!;
 
-  // Step 2: Receiver validation
-  const validateStep2 = (): boolean => {
-    const errors: Record<string, string> = {};
-
-    const nameCheck = validateFullName(formData.receiver_name, 'Receiver Name');
-    if (!nameCheck.valid) errors.receiver_name = nameCheck.message!;
-
-    const phoneCheck = validatePhone(formData.receiver_phone, true, formData.receiver_country);
-    if (!phoneCheck.valid) errors.receiver_phone = phoneCheck.message!;
+    const receiverPhoneCheck = validatePhone(formData.receiver_phone, true, formData.receiver_country);
+    if (!receiverPhoneCheck.valid) errors.receiver_phone = receiverPhoneCheck.message!;
 
     if (formData.receiver_email.trim()) {
       const emailCheck = validateEmail(formData.receiver_email);
@@ -283,29 +327,16 @@ function CreateBookingInner() {
     const countryCheck = validateRequiredText(formData.receiver_country, 'Destination Country', 2);
     if (!countryCheck.valid) errors.receiver_country = countryCheck.message!;
 
-    const pinCheck = validatePincode(formData.receiver_pincode, false, formData.receiver_country);
-    if (!pinCheck.valid) errors.receiver_pincode = pinCheck.message!;
+    const receiverPinCheck = validatePincode(formData.receiver_pincode, false, formData.receiver_country);
+    if (!receiverPinCheck.valid) errors.receiver_pincode = receiverPinCheck.message!;
 
-    const cityCheck = validateRequiredText(formData.receiver_city, 'Receiver City', 2);
-    if (!cityCheck.valid) errors.receiver_city = cityCheck.message!;
+    const receiverCityCheck = validateRequiredText(formData.receiver_city, 'Receiver City', 2);
+    if (!receiverCityCheck.valid) errors.receiver_city = receiverCityCheck.message!;
 
-    const addrCheck = validateRequiredText(formData.receiver_address, 'Delivery Address', 5);
-    if (!addrCheck.valid) errors.receiver_address = addrCheck.message!;
+    const receiverAddrCheck = validateRequiredText(formData.receiver_address, 'Delivery Address', 5);
+    if (!receiverAddrCheck.valid) errors.receiver_address = receiverAddrCheck.message!;
 
-    setFieldErrors(errors);
-    const hasErrors = Object.keys(errors).length > 0;
-    if (hasErrors) {
-      setValidationError(Object.values(errors)[0]);
-      return false;
-    }
-    setValidationError('');
-    return true;
-  };
-
-  // Step 3: Package validation
-  const validateStep3 = (): boolean => {
-    const errors: Record<string, string> = {};
-
+    // 3. Package Validations
     const wtCheck = validatePositiveNumber(formData.actual_weight, 'Actual Weight', 0.05, 500);
     if (!wtCheck.valid) errors.actual_weight = wtCheck.message!;
 
@@ -318,59 +349,25 @@ function CreateBookingInner() {
     setFieldErrors(errors);
     const hasErrors = Object.keys(errors).length > 0;
     if (hasErrors) {
-      setValidationError(Object.values(errors)[0]);
+      const firstError = Object.values(errors)[0];
+      setValidationError(firstError);
       return false;
     }
+
+    if (!selectedOption) {
+      setValidationError('Please select a live courier option in Column 3 before confirming.');
+      return false;
+    }
+
     setValidationError('');
     return true;
   };
 
-  const handleStep1Next = () => {
-    if (validateStep1()) {
-      setStep(2);
-    }
-  };
-
-  const handleStep2Next = () => {
-    if (validateStep2()) {
-      setStep(3);
-    }
-  };
-
-  const handleStep3Next = () => {
-    if (validateStep3()) {
-      handleCalculate();
-      setStep(4);
-    }
-  };
-
-  const handleCalculate = async () => {
-    setCalculating(true);
-    try {
-      const res = await pricingApi.calculate({
-        destination_country: formData.receiver_country,
-        destination_postal_code: formData.receiver_pincode?.trim() || undefined,
-        actual_weight: Number(formData.actual_weight) || 1,
-        length: formData.length ? Number(formData.length) : undefined,
-        width: formData.width ? Number(formData.width) : undefined,
-        height: formData.height ? Number(formData.height) : undefined,
-        category: formData.category
-      });
-      setOptions(res.options);
-      if (res.options.length > 0) setSelectedOption(res.options[0]);
-    } catch (err: any) {
-      alert('Failed to calculate rates: ' + (err.message || 'Unknown error'));
-    } finally {
-      setCalculating(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedOption) {
-      alert("Please select a courier option");
-      return;
-    }
+    if (!validateAll()) return;
+    if (!selectedOption) return;
+
     setLoading(true);
     try {
       const payload: ShipmentCreate = {
@@ -393,6 +390,48 @@ function CreateBookingInner() {
     }
   };
 
+  const handleResetForm = () => {
+    setBookingSuccess('');
+    setFormData({
+      sender_name: '',
+      sender_phone: '',
+      sender_email: '',
+      sender_address: '',
+      sender_city: '',
+      sender_pincode: '',
+      sender_state: '',
+      receiver_name: '',
+      receiver_phone: '',
+      receiver_email: '',
+      receiver_address: '',
+      receiver_city: '',
+      receiver_state: '',
+      receiver_pincode: '',
+      receiver_country: 'United States',
+      actual_weight: '1',
+      length: '',
+      width: '',
+      height: '',
+      category: 'documents',
+    });
+    setOptions([]);
+    setSelectedOption(null);
+    setValidationError('');
+    setFieldErrors({});
+    setPincodeSuccess('');
+    setPincodeError('');
+    setReceiverPincodeSuccess('');
+    setReceiverPincodeError('');
+  };
+
+  const handleCopyBooking = () => {
+    if (bookingSuccess) {
+      navigator.clipboard.writeText(bookingSuccess);
+      setCopiedBooking(true);
+      setTimeout(() => setCopiedBooking(false), 2000);
+    }
+  };
+
   // Volumetric weight computation preview
   const volumetricWeight = (formData.length && formData.width && formData.height)
     ? (Number(formData.length) * Number(formData.width) * Number(formData.height)) / 5000
@@ -400,273 +439,296 @@ function CreateBookingInner() {
 
   if (bookingSuccess) {
     return (
-      <div className="max-w-[1400px] mx-auto">
-        <div className="bg-white rounded-3xl shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border border-gray-100 p-16 text-center max-w-2xl mx-auto mt-12">
-          <CheckCircle size={80} className="text-[#16A34A] mx-auto mb-8" />
-          <h2 className="text-3xl font-extrabold text-[#171A17] mb-3">Booking Created Successfully!</h2>
-          <p className="text-lg font-medium text-gray-500 mb-10">Booking Number: <strong className="text-[#2C6E35]">{bookingSuccess}</strong></p>
-          <button onClick={() => { setBookingSuccess(''); setStep(1); }} className="px-8 py-3.5 bg-[#2C6E35] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-xl font-bold transition-colors shadow-sm">
-            Create Another Booking
-          </button>
+      <div className="max-w-[1500px] mx-auto px-2">
+        <div className="bg-white rounded-3xl shadow-[0_10px_35px_-8px_rgba(0,0,0,0.07)] border border-emerald-100 p-10 md:p-14 text-center max-w-xl mx-auto mt-8">
+          <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle size={48} className="text-emerald-600" />
+          </div>
+          <h2 className="text-2xl md:text-3xl font-black text-gray-900 mb-2">Shipment Booked Successfully!</h2>
+          <p className="text-sm font-medium text-gray-500 mb-6">
+            The booking has been registered in the system with immediate AWB reservation.
+          </p>
+
+          <div className="bg-gray-50 border border-gray-200/80 rounded-2xl p-5 mb-8 flex items-center justify-between">
+            <div className="text-left">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">Booking Reference</span>
+              <div className="text-xl font-mono font-black text-[#2C6E35]">{bookingSuccess}</div>
+            </div>
+            <button
+              onClick={handleCopyBooking}
+              type="button"
+              className="px-4 py-2 bg-white border border-gray-200 hover:border-gray-300 rounded-xl text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+            >
+              {copiedBooking ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+              {copiedBooking ? 'Copied!' : 'Copy'}
+            </button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              onClick={handleResetForm}
+              className="px-6 py-3 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-sm font-extrabold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <PlusCircle size={16} /> Create Another Booking
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-8">
-      <PageIntro
-        icon={Package}
-        title="Create Booking"
-        description="Book a new international shipment with full address, package details, and carrier selection."
-      />
-
-      {/* Pill Steps */}
-      <div className="flex items-center gap-2.5 overflow-x-auto pb-2">
-        {steps.map((s, idx) => (
-          <React.Fragment key={idx}>
-            <div className={`px-7 py-2 rounded-full text-[12px] font-extrabold tracking-wide transition-all whitespace-nowrap ${
-              step === idx + 1
-                ? 'bg-[#2C6E35] text-white shadow-md'
-                : step > idx + 1
-                ? 'bg-emerald-600 text-white'
-                : 'bg-[#F1F5F9] text-[#64748B]'
-            }`}>
-              {step > idx + 1 ? `✓ ${s}` : s}
-            </div>
-            {idx < steps.length - 1 && <ChevronRight size={14} className="text-gray-300 stroke-[3] shrink-0" />}
-          </React.Fragment>
-        ))}
+    <div className="max-w-[1600px] mx-auto space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <PageIntro
+          icon={Package}
+          title="Quick Admin Booking Console"
+          description="Single-screen dispatch terminal: enter origin, destination, and parcel details for instant 1-click booking."
+        />
+        <div className="flex items-center gap-2 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() => calculateRates(false)}
+            disabled={calculating}
+            className="px-3.5 py-2 bg-white border border-gray-200 hover:border-[#2C6E35] text-xs font-bold text-gray-700 rounded-xl flex items-center gap-2 transition-all shadow-2xs hover:shadow-xs cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={calculating ? 'animate-spin text-[#2C6E35]' : 'text-gray-500'} />
+            {calculating ? 'Updating Rates...' : 'Recalculate Rates'}
+          </button>
+        </div>
       </div>
 
-      {/* Validation Error Banner */}
+      {/* Validation Error Alert */}
       {validationError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-5 py-3.5 rounded-2xl text-sm font-bold max-w-4xl shadow-sm flex items-center gap-2">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-xs flex items-center gap-2.5 animate-in fade-in">
           <AlertCircle size={16} className="shrink-0 text-red-600" />
           <span>{validationError}</span>
         </div>
       )}
 
-      {/* Form Area */}
-      <form onSubmit={e => e.preventDefault()} className="bg-white rounded-[24px] shadow-[0_4px_24px_-8px_rgba(0,0,0,0.06)] border border-gray-100 p-8 sm:p-10 max-w-4xl">
-        
-        {/* STEP 1: SENDER */}
-        {step === 1 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <div>
-                <h3 className="text-lg font-extrabold text-[#171A17] flex items-center gap-2">
-                  <User size={18} className="text-[#2C6E35]" /> Sender Information (India Origin)
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">Pickup details in India with automatic postal resolution</p>
+      {/* 3-COLUMN BOOKING FORM */}
+      <form onSubmit={handleBookingSubmit}>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          
+          {/* ================= COLUMN 1: SENDER (INDIA ORIGIN) ================= */}
+          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                  1
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                    <User size={15} className="text-[#2C6E35]" /> Sender Details
+                  </h3>
+                  <p className="text-[11px] text-gray-400 font-medium">Pickup Origin (India)</p>
+                </div>
               </div>
-              <span className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] bg-[var(--brand-light,#EAF5EB)] px-3 py-1 rounded-full">Step 1 of 5</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                India (IN)
+              </span>
             </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
+
+            <div className="space-y-3.5 text-xs">
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Sender Full Name *</label>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Sender Full Name <span className="text-red-500">*</span>
+                </label>
                 <input 
                   type="text" 
                   placeholder="e.g. Abilash Kumar" 
                   required 
                   value={formData.sender_name} 
                   onChange={e => updateField('sender_name', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                    fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
-                {fieldErrors.sender_name && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.sender_name}</p>}
+                {fieldErrors.sender_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_name}</p>}
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Sender Mobile Phone *</label>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Mobile Phone (+91) <span className="text-red-500">*</span>
+                </label>
                 <input 
                   type="tel" 
-                  placeholder="e.g. +91 98401 23456" 
+                  placeholder="e.g. 9840123456" 
                   required 
                   value={formData.sender_phone} 
                   onChange={e => updateField('sender_phone', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                    fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
-                {fieldErrors.sender_phone && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.sender_phone}</p>}
+                {fieldErrors.sender_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_phone}</p>}
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Sender Email (Optional)</label>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Sender Email (Optional)
+                </label>
                 <input 
                   type="email" 
                   placeholder="sender@company.com" 
                   value={formData.sender_email} 
                   onChange={e => updateField('sender_email', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                    fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
-                {fieldErrors.sender_email && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.sender_email}</p>}
+                {fieldErrors.sender_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_email}</p>}
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5 flex items-center justify-between">
-                  <span>Pickup PIN Code (6 digits) *</span>
-                  {pincodeLoading && <span className="text-[11px] text-[var(--brand-dark,#1A4A22)] font-medium flex items-center gap-1"><Loader2 size={11} className="animate-spin" /> Verifying...</span>}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Pickup PIN Code <span className="text-red-500">*</span>
+                  </label>
+                  {pincodeLoading && (
+                    <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                      <Loader2 size={10} className="animate-spin" /> Verifying...
+                    </span>
+                  )}
+                </div>
                 <div className="relative">
                   <input 
                     type="text" 
                     maxLength={6} 
-                    placeholder="e.g. 600001" 
+                    placeholder="600001" 
                     required 
                     value={formData.sender_pincode} 
                     onChange={e => updateField('sender_pincode', e.target.value.replace(/\D/g, ''))} 
-                    className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-mono font-bold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
                       fieldErrors.sender_pincode || pincodeError 
                         ? 'border-red-500 ring-2 ring-red-100' 
                         : pincodeSuccess 
                         ? 'border-emerald-500 ring-2 ring-emerald-100' 
-                        : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                        : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                     }`} 
                   />
                   {pincodeSuccess && (
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600">
-                      <Check size={16} strokeWidth={3} />
+                      <Check size={14} strokeWidth={3} />
                     </span>
                   )}
                 </div>
-                {pincodeError && <p className="text-xs text-red-600 font-semibold mt-1">{pincodeError}</p>}
-                {pincodeSuccess && <p className="text-xs text-emerald-700 font-semibold mt-1 flex items-center gap-1"><Sparkles size={12} /> {pincodeSuccess}</p>}
+                {pincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{pincodeError}</p>}
+                {pincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {pincodeSuccess}</p>}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    City <span className="text-red-500">*</span>
+                  </label>
+                  <input 
+                    type="text" 
+                    placeholder="Chennai" 
+                    required 
+                    value={formData.sender_city} 
+                    onChange={e => updateField('sender_city', e.target.value)} 
+                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`} 
+                  />
+                  {fieldErrors.sender_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_city}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    State <span className="text-red-500">*</span>
+                  </label>
+                  <select 
+                    value={formData.sender_state} 
+                    onChange={e => updateField('sender_state', e.target.value)} 
+                    className={`w-full px-2.5 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.sender_state ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`}
+                  >
+                    <option value="">Select State</option>
+                    {INDIAN_STATES.map(st => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                  {fieldErrors.sender_state && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_state}</p>}
+                </div>
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Pickup City *</label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. Chennai" 
-                  required 
-                  value={formData.sender_city} 
-                  onChange={e => updateField('sender_city', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
-                  }`} 
-                />
-                {fieldErrors.sender_city && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.sender_city}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Pickup State *</label>
-                <select 
-                  value={formData.sender_state} 
-                  onChange={e => updateField('sender_state', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_state ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
-                  }`}
-                >
-                  <option value="">Select Indian State</option>
-                  {INDIAN_STATES.map(st => (
-                    <option key={st} value={st}>{st}</option>
-                  ))}
-                </select>
-                {fieldErrors.sender_state && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.sender_state}</p>}
-              </div>
-
-              <div className="col-span-1 sm:col-span-2">
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Pickup Street Address *</label>
-                <input 
-                  type="text" 
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Pickup Street Address <span className="text-red-500">*</span>
+                </label>
+                <textarea 
+                  rows={2}
                   placeholder="Door/Flat No, Building, Street, Landmark" 
                   required 
                   value={formData.sender_address} 
                   onChange={e => updateField('sender_address', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
+                    fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
-                {fieldErrors.sender_address && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.sender_address}</p>}
+                {fieldErrors.sender_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_address}</p>}
               </div>
             </div>
-            
-            <button 
-              type="button" 
-              onClick={handleStep1Next} 
-              className="w-full mt-4 py-3.5 bg-[#2C6E35] hover:bg-[var(--brand-primary,#2C6E35)] text-white font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              Continue to Receiver Details <ArrowRight size={16} strokeWidth={3} />
-            </button>
           </div>
-        )}
 
-        {/* STEP 2: RECEIVER */}
-        {step === 2 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <div>
-                <h3 className="text-lg font-extrabold text-[#171A17] flex items-center gap-2">
-                  <Globe size={18} className="text-[#2C6E35]" /> Receiver & International Destination
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">International delivery address and recipient contact</p>
+          {/* ================= COLUMN 2: RECEIVER (DESTINATION) ================= */}
+          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                  2
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                    <Globe size={15} className="text-[#2C6E35]" /> Receiver Details
+                  </h3>
+                  <p className="text-[11px] text-gray-400 font-medium">International Consignee</p>
+                </div>
               </div>
-              <span className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] bg-[var(--brand-light,#EAF5EB)] px-3 py-1 rounded-full">Step 2 of 5</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                Destination
+              </span>
             </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
+
+            <div className="space-y-3.5 text-xs">
+              {/* Destination Country Select */}
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Recipient Full Name *</label>
+                <SearchableCountrySelect
+                  label="Destination Country"
+                  required
+                  value={formData.receiver_country}
+                  onChange={handleCountryChange}
+                  showPopularShortcuts={true}
+                  error={fieldErrors.receiver_country}
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Recipient Full Name <span className="text-red-500">*</span>
+                </label>
                 <input 
                   type="text" 
-                  placeholder="e.g. John Doe" 
+                  placeholder="e.g. John Doe / Sarah Smith" 
                   required 
                   value={formData.receiver_name} 
                   onChange={e => updateField('receiver_name', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                    fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
-                {fieldErrors.receiver_name && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_name}</p>}
+                {fieldErrors.receiver_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_name}</p>}
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Destination Country *</label>
-                <select
-                  value={formData.receiver_country}
-                  onChange={e => {
-                    const newCountry = e.target.value;
-                    const oldDial = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
-                    const newDial = COUNTRY_DIAL_CODES[newCountry] || '';
-                    let updatedPhone = formData.receiver_phone;
-                    if (oldDial && updatedPhone.startsWith(oldDial)) {
-                      const localPart = updatedPhone.slice(oldDial.length).trim();
-                      updatedPhone = newDial ? `${newDial} ${localPart}` : localPart;
-                    }
-                    setFormData(prev => ({
-                      ...prev,
-                      receiver_country: newCountry,
-                      receiver_phone: updatedPhone,
-                    }));
-                  }}
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_country ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
-                  }`}
-                >
-                  {POPULAR_COUNTRIES.map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-                {fieldErrors.receiver_country && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_country}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">
-                  Recipient Phone Number *
-                  {COUNTRY_DIAL_CODES[formData.receiver_country] && (
-                    <span className="ml-2 text-emerald-700 font-semibold text-xs">
-                      ({COUNTRY_DIAL_CODES[formData.receiver_country]})
-                    </span>
-                  )}
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Recipient Phone Number <span className="text-red-500">*</span>
                 </label>
-                <div className="flex shadow-sm rounded-xl overflow-hidden">
-                  <span className="inline-flex items-center px-3.5 bg-[#EAF5EB] border border-r-0 border-gray-200 text-xs font-black text-[#1A4A22] whitespace-nowrap">
+                <div className="flex shadow-2xs rounded-xl overflow-hidden">
+                  <span className="inline-flex items-center px-2.5 bg-[#EAF5EB] border border-r-0 border-gray-200 text-xs font-black text-[#1A4A22] whitespace-nowrap">
                     {COUNTRY_DIAL_CODES[formData.receiver_country] || '+??'}
                   </span>
                   <input 
@@ -686,18 +748,40 @@ function CreateBookingInner() {
                       const digits = e.target.value.replace(/[^0-9\s\-]/g, '');
                       updateField('receiver_phone', dialCode ? `${dialCode} ${digits}`.trim() : digits);
                     }} 
-                    className={`flex-1 px-4 py-3 bg-[#F8FAFC] border rounded-r-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                    className={`flex-1 px-3 py-2.5 bg-[#F8FAFC] border rounded-r-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                     }`} 
                   />
                 </div>
-                {fieldErrors.receiver_phone && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_phone}</p>}
+                {fieldErrors.receiver_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_phone}</p>}
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-[13px] font-bold text-[#334155]">Postal / ZIP Code *</label>
-                  {receiverPincodeLoading && <span className="text-[11px] text-[var(--brand-dark,#1A4A22)] font-medium flex items-center gap-1"><Loader2 size={11} className="animate-spin" /> Fetching country...</span>}
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Recipient Email (Optional)
+                </label>
+                <input 
+                  type="email" 
+                  placeholder="receiver@client.com" 
+                  value={formData.receiver_email} 
+                  onChange={e => updateField('receiver_email', e.target.value)} 
+                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                    fieldErrors.receiver_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                  }`} 
+                />
+                {fieldErrors.receiver_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_email}</p>}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Postal / ZIP Code <span className="text-red-500">*</span>
+                  </label>
+                  {receiverPincodeLoading && (
+                    <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                      <Loader2 size={10} className="animate-spin" /> Resolving...
+                    </span>
+                  )}
                 </div>
                 <input 
                   type="text" 
@@ -705,105 +789,107 @@ function CreateBookingInner() {
                   required 
                   value={formData.receiver_pincode} 
                   onChange={e => updateField('receiver_pincode', e.target.value.toUpperCase())} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-mono font-bold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_pincode || receiverPincodeError ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                    fieldErrors.receiver_pincode || receiverPincodeError 
+                      ? 'border-red-500 ring-2 ring-red-100' 
+                      : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
-                {fieldErrors.receiver_pincode && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_pincode}</p>}
-                {receiverPincodeError && <p className="text-xs text-red-600 font-semibold mt-1">{receiverPincodeError}</p>}
-                {receiverPincodeSuccess && <p className="text-xs text-emerald-700 font-semibold mt-1 flex items-center gap-1"><Sparkles size={12} /> {receiverPincodeSuccess}</p>}
+                {fieldErrors.receiver_pincode && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_pincode}</p>}
+                {receiverPincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{receiverPincodeError}</p>}
+                {receiverPincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {receiverPincodeSuccess}</p>}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    City <span className="text-red-500">*</span>
+                  </label>
+                  <input 
+                    type="text" 
+                    placeholder="e.g. London" 
+                    required 
+                    value={formData.receiver_city} 
+                    onChange={e => updateField('receiver_city', e.target.value)} 
+                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`} 
+                  />
+                  {fieldErrors.receiver_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_city}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    State / Province
+                  </label>
+                  <input 
+                    type="text" 
+                    placeholder="e.g. CA / Greater London" 
+                    value={formData.receiver_state} 
+                    onChange={e => updateField('receiver_state', e.target.value)} 
+                    className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all" 
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Destination City *</label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. Los Angeles / London" 
-                  required 
-                  value={formData.receiver_city} 
-                  onChange={e => updateField('receiver_city', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
-                  }`} 
-                />
-                {fieldErrors.receiver_city && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_city}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">State / Province / County</label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. California / Greater London" 
-                  value={formData.receiver_state} 
-                  onChange={e => updateField('receiver_state', e.target.value)} 
-                  className="w-full px-4 py-3 bg-[#F8FAFC] border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 transition-all" 
-                />
-              </div>
-
-              <div className="col-span-1 sm:col-span-2">
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Recipient Full Address *</label>
-                <input 
-                  type="text" 
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Recipient Full Address <span className="text-red-500">*</span>
+                </label>
+                <textarea 
+                  rows={2}
                   placeholder="Suite, Unit, Building, Street Address" 
                   required 
                   value={formData.receiver_address} 
                   onChange={e => updateField('receiver_address', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
+                    fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
-                {fieldErrors.receiver_address && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.receiver_address}</p>}
+                {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
               </div>
-            </div>
-            
-            <div className="flex gap-4 pt-2">
-              <button 
-                type="button" 
-                onClick={() => { setValidationError(''); setStep(1); }} 
-                className="w-1/3 py-3.5 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-xl transition-all cursor-pointer"
-              >
-                Back
-              </button>
-              <button 
-                type="button" 
-                onClick={handleStep2Next} 
-                className="w-2/3 py-3.5 bg-[#2C6E35] hover:bg-[var(--brand-primary,#2C6E35)] text-white font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                Continue to Package Details <ArrowRight size={16} strokeWidth={3} />
-              </button>
             </div>
           </div>
-        )}
 
-        {/* STEP 3: PACKAGE */}
-        {step === 3 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <div>
-                <h3 className="text-lg font-extrabold text-[#171A17] flex items-center gap-2">
-                  <Package size={18} className="text-[#2C6E35]" /> Package Weight & Dimensions
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">Cargo category, dead weight, and box dimensions</p>
+          {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING ================= */}
+          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                  3
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                    <Package size={15} className="text-[#2C6E35]" /> Parcel & Carrier Selection
+                  </h3>
+                  <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
+                </div>
               </div>
-              <span className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] bg-[var(--brand-light,#EAF5EB)] px-3 py-1 rounded-full">Step 3 of 5</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                Live Rates
+              </span>
             </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
+
+            <div className="space-y-3.5 text-xs">
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Cargo Category *</label>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Cargo Category <span className="text-red-500">*</span>
+                </label>
                 <select 
                   value={formData.category} 
                   onChange={e => updateField('category', e.target.value)} 
-                  className="w-full px-4 py-3 bg-[#F8FAFC] border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 transition-all"
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all"
                 >
                   {CARGO_CATEGORIES.map(c => (
                     <option key={c.value} value={c.value}>{c.label}</option>
                   ))}
                 </select>
               </div>
-              
+
               <div>
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Actual Scale Weight (kg) *</label>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Actual Scale Weight (kg) <span className="text-red-500">*</span>
+                </label>
                 <input 
                   type="number" 
                   step="0.1" 
@@ -811,229 +897,148 @@ function CreateBookingInner() {
                   required 
                   value={formData.actual_weight} 
                   onChange={e => updateField('actual_weight', e.target.value)} 
-                  className={`w-full px-4 py-3 bg-[#F8FAFC] border rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20'
+                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 focus:outline-none focus:bg-white transition-all ${
+                    fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
-                {fieldErrors.actual_weight && <p className="text-xs text-red-600 font-semibold mt-1">{fieldErrors.actual_weight}</p>}
+                {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.actual_weight}</p>}
               </div>
 
-              <div className="col-span-1 sm:col-span-2">
-                <label className="block text-[13px] font-bold text-[#334155] mb-1.5">Box Dimensions in cm (L × W × H) - Optional</label>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <input 
-                      type="number" 
-                      min="1" 
-                      placeholder="Length (cm)" 
-                      value={formData.length} 
-                      onChange={e => updateField('length', e.target.value)} 
-                      className="w-full px-4 py-3 bg-[#F8FAFC] border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 transition-all" 
-                    />
-                    {fieldErrors.length && <p className="text-xs text-red-600 mt-1">{fieldErrors.length}</p>}
-                  </div>
-                  <div>
-                    <input 
-                      type="number" 
-                      min="1" 
-                      placeholder="Width (cm)" 
-                      value={formData.width} 
-                      onChange={e => updateField('width', e.target.value)} 
-                      className="w-full px-4 py-3 bg-[#F8FAFC] border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 transition-all" 
-                    />
-                    {fieldErrors.width && <p className="text-xs text-red-600 mt-1">{fieldErrors.width}</p>}
-                  </div>
-                  <div>
-                    <input 
-                      type="number" 
-                      min="1" 
-                      placeholder="Height (cm)" 
-                      value={formData.height} 
-                      onChange={e => updateField('height', e.target.value)} 
-                      className="w-full px-4 py-3 bg-[#F8FAFC] border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 transition-all" 
-                    />
-                    {fieldErrors.height && <p className="text-xs text-red-600 mt-1">{fieldErrors.height}</p>}
-                  </div>
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Dimensions (L × W × H cm) - Optional
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <input 
+                    type="number" 
+                    min="1" 
+                    placeholder="L" 
+                    value={formData.length} 
+                    onChange={e => updateField('length', e.target.value)} 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                  />
+                  <input 
+                    type="number" 
+                    min="1" 
+                    placeholder="W" 
+                    value={formData.width} 
+                    onChange={e => updateField('width', e.target.value)} 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                  />
+                  <input 
+                    type="number" 
+                    min="1" 
+                    placeholder="H" 
+                    value={formData.height} 
+                    onChange={e => updateField('height', e.target.value)} 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                  />
                 </div>
                 {volumetricWeight !== null && (
-                  <p className="text-xs font-semibold text-[var(--brand-dark,#1A4A22)] bg-[var(--brand-light,#EAF5EB)] px-3 py-1.5 rounded-lg mt-2 inline-block">
-                    Volumetric Weight: {volumetricWeight.toFixed(2)} kg (Billed at higher of {formData.actual_weight}kg vs {volumetricWeight.toFixed(2)}kg)
+                  <p className="text-[10px] font-semibold text-[#1A4A22] bg-[#EAF5EB] px-2.5 py-1 rounded-md mt-1.5">
+                    Volumetric: {volumetricWeight.toFixed(2)} kg (Billed at max of {formData.actual_weight}kg / {volumetricWeight.toFixed(2)}kg)
                   </p>
                 )}
               </div>
-            </div>
-            
-            <div className="flex gap-4 pt-2">
-              <button 
-                type="button" 
-                onClick={() => { setValidationError(''); setStep(2); }} 
-                className="w-1/3 py-3.5 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-xl transition-all cursor-pointer"
-              >
-                Back
-              </button>
-              <button 
-                type="button" 
-                onClick={handleStep3Next} 
-                className="w-2/3 py-3.5 bg-[#2C6E35] hover:bg-[var(--brand-primary,#2C6E35)] text-white font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                Calculate Live Rates <ArrowRight size={16} strokeWidth={3} />
-              </button>
-            </div>
-          </div>
-        )}
 
-        {/* STEP 4: COURIER SELECTION */}
-        {step === 4 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <div>
-                <h3 className="text-lg font-extrabold text-[#171A17] flex items-center gap-2">
-                  <Sparkles size={18} className="text-[#2C6E35]" /> Select Courier & Service
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">Route: {formData.sender_city}, India ➔ {formData.receiver_country}</p>
-              </div>
-              <span className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] bg-[var(--brand-light,#EAF5EB)] px-3 py-1 rounded-full">Step 4 of 5</span>
-            </div>
-            
-            {calculating ? (
-              <div className="py-16 flex flex-col items-center justify-center">
-                <Loader2 className="animate-spin text-[var(--brand-dark,#1A4A22)] mb-4" size={36} />
-                <p className="text-gray-500 font-semibold text-sm">Calculating real-time carrier rates...</p>
-              </div>
-            ) : options.length === 0 ? (
-              <div className="py-10 text-center bg-red-50 rounded-2xl border border-red-100 text-red-600 font-bold text-sm">
-                No couriers available for this route / weight configuration.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {options.map((opt, i) => (
-                  <div 
-                    key={i} 
-                    onClick={() => setSelectedOption(opt)}
-                    className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
-                      selectedOption?.courier_name === opt.courier_name && selectedOption?.service_name === opt.service_name
-                        ? 'border-[#2C6E35] bg-[var(--brand-light,#EAF5EB)]/60 shadow-xs' 
-                        : 'border-[#F1F5F9] hover:border-[var(--brand-tint-border,#C6E6C9)] bg-white'
-                    }`}
-                  >
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <div className="font-extrabold text-base text-[#171A17] flex items-center gap-2">
-                          {opt.courier_name} 
-                          <span className="text-xs font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md">{opt.service_name}</span>
-                          {opt.zone && (
-                            <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
-                              Zone {opt.zone}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs font-medium text-gray-500 mt-1">
-                          Estimated Transit: <strong className="text-gray-700">{opt.estimated_days}</strong>
-                          {opt.zone_match_type && (
-                            <span className="ml-2 text-gray-400">
-                              (via {opt.zone_match_type}{opt.zone_match_value ? ` ${opt.zone_match_value}` : ''})
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-extrabold text-xl text-[#2C6E35]">₹{opt.total.toFixed(0)}</div>
-                        <div className="text-[11px] font-bold text-gray-400 uppercase">Chargeable: {opt.chargeable_weight} kg</div>
-                      </div>
-                    </div>
+              {/* Carrier Selection List */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Available Carrier Services
+                  </label>
+                  {calculating && (
+                    <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                      <Loader2 size={10} className="animate-spin" /> Fetching rates...
+                    </span>
+                  )}
+                </div>
+
+                {calculating && options.length === 0 ? (
+                  <div className="py-8 text-center bg-gray-50 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
+                    <Loader2 className="animate-spin text-[#2C6E35] mb-2" size={24} />
+                    <span className="text-xs text-gray-500 font-semibold">Calculating real-time rates...</span>
                   </div>
-                ))}
+                ) : options.length === 0 ? (
+                  <div className="py-6 text-center bg-amber-50/60 rounded-xl border border-amber-100 text-amber-800 font-semibold text-xs px-3">
+                    Enter destination & weight to fetch live carrier quotes.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {options.map((opt, i) => {
+                      const isSelected = selectedOption?.courier_name === opt.courier_name && selectedOption?.service_name === opt.service_name;
+                      return (
+                        <div 
+                          key={i} 
+                          onClick={() => setSelectedOption(opt)}
+                          className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                            isSelected
+                              ? 'border-[#2C6E35] bg-[#EAF5EB]/70 shadow-2xs' 
+                              : 'border-gray-100 hover:border-[#C6E6C9] bg-white'
+                          }`}
+                        >
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <div className="font-extrabold text-xs text-gray-900 flex items-center gap-1.5">
+                                {opt.courier_name}
+                                <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.2 rounded">
+                                  {opt.service_name}
+                                </span>
+                                {opt.zone && (
+                                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
+                                    Z{opt.zone}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] font-medium text-gray-500 mt-0.5">
+                                Transit: <strong className="text-gray-700">{opt.estimated_days}</strong>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-black text-sm text-[#2C6E35]">₹{opt.total.toFixed(0)}</div>
+                              <div className="text-[9px] font-bold text-gray-400">Chargeable: {opt.chargeable_weight}kg</div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            )}
-            
-            <div className="flex gap-4 pt-2">
+
+              {/* Summary & Confirm Button */}
+              {selectedOption && (
+                <div className="bg-[#EAF5EB] p-3 rounded-xl border border-[#C6E6C9] flex items-center justify-between mt-2">
+                  <div>
+                    <span className="text-[9px] font-black uppercase text-[#1A4A22]">Carrier Selected</span>
+                    <div className="font-black text-xs text-gray-900">{selectedOption.courier_name} ({selectedOption.service_name})</div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[9px] font-black uppercase text-[#1A4A22]">Total Payable</span>
+                    <div className="font-black text-base text-[#1A4A22]">₹{selectedOption.total.toFixed(0)}</div>
+                  </div>
+                </div>
+              )}
+
               <button 
-                type="button" 
-                onClick={() => { setValidationError(''); setStep(3); }} 
-                className="w-1/3 py-3.5 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-xl transition-all cursor-pointer"
+                type="submit" 
+                disabled={loading || !selectedOption}
+                className="w-full mt-3 py-3.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs sm:text-sm"
               >
-                Back
-              </button>
-              <button 
-                type="button" 
-                onClick={() => setStep(5)} 
-                disabled={!selectedOption || calculating} 
-                className="w-2/3 py-3.5 bg-[#2C6E35] hover:bg-[var(--brand-primary,#2C6E35)] text-white font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                Review & Confirm <ArrowRight size={16} strokeWidth={3} />
+                {loading ? (
+                  <>
+                    <Loader2 className="animate-spin" size={16} /> Creating Booking...
+                  </>
+                ) : (
+                  <>
+                    <Check size={16} strokeWidth={3} /> Confirm & Dispatch Booking
+                  </>
+                )}
               </button>
             </div>
           </div>
-        )}
 
-        {/* STEP 5: REVIEW & CONFIRM */}
-        {step === 5 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <div>
-                <h3 className="text-lg font-extrabold text-[#171A17] flex items-center gap-2">
-                  <CheckCircle size={18} className="text-emerald-600" /> Review & Confirm Booking
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">Please review all consignee and cargo information before booking</p>
-              </div>
-              <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full">Final Step</span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Sender Card */}
-              <div className="bg-gray-50 p-4 rounded-xl border border-gray-200/80 space-y-1.5 text-xs">
-                <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px]">Pickup From</span>
-                <div className="font-bold text-sm text-gray-900">{formData.sender_name}</div>
-                <div className="text-gray-600">{formData.sender_phone}</div>
-                <div className="text-gray-600">{formData.sender_address}</div>
-                <div className="font-semibold text-emerald-800">{formData.sender_city}, {formData.sender_state} - {formData.sender_pincode}</div>
-              </div>
-
-              {/* Receiver Card */}
-              <div className="bg-gray-50 p-4 rounded-xl border border-gray-200/80 space-y-1.5 text-xs">
-                <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px]">Deliver To</span>
-                <div className="font-bold text-sm text-gray-900">{formData.receiver_name}</div>
-                <div className="text-gray-600">{formData.receiver_phone}</div>
-                <div className="text-gray-600">{formData.receiver_address}</div>
-                <div className="font-semibold text-emerald-800">{formData.receiver_city}, {formData.receiver_country} - {formData.receiver_pincode}</div>
-              </div>
-            </div>
-
-            {/* Courier & Cost Card */}
-            {selectedOption && (
-              <div className="bg-[var(--brand-light,#EAF5EB)]/60 p-5 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)] flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-[var(--brand-dark,#1A4A22)]">Selected Carrier</span>
-                  <div className="font-extrabold text-base text-gray-900">{selectedOption.courier_name} — {selectedOption.service_name}</div>
-                  <div className="text-xs text-gray-600 mt-0.5">Est. Transit: {selectedOption.estimated_days} | Weight: {formData.actual_weight} kg</div>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-bold uppercase text-[var(--brand-dark,#1A4A22)]">Total Price</span>
-                  <div className="font-extrabold text-2xl text-[var(--brand-dark,#1A4A22)]">₹{selectedOption.total.toFixed(0)}</div>
-                </div>
-              </div>
-            )}
-
-            <div className="flex gap-4 pt-2">
-              <button 
-                type="button" 
-                onClick={() => { setValidationError(''); setStep(4); }} 
-                className="w-1/3 py-3.5 bg-[#F1F5F9] hover:bg-gray-200 text-[#475569] font-extrabold rounded-xl transition-all cursor-pointer"
-              >
-                Back
-              </button>
-              <button 
-                type="button" 
-                onClick={handleSubmit} 
-                disabled={!selectedOption || loading} 
-                className="w-2/3 py-3.5 bg-[#16A34A] hover:bg-green-700 text-white font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? <Loader2 className="animate-spin" size={18} /> : <Check size={18} strokeWidth={3} />}
-                Confirm & Create Shipment
-              </button>
-            </div>
-          </div>
-        )}
+        </div>
       </form>
     </div>
   );
@@ -1041,8 +1046,9 @@ function CreateBookingInner() {
 
 export default function CreateBookingSection() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-gray-500 font-semibold">Loading booking form...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-gray-500 font-semibold">Loading booking console...</div>}>
       <CreateBookingInner />
     </Suspense>
   );
 }
+

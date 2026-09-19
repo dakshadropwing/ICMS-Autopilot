@@ -100,7 +100,7 @@ export default function BlogPage() {
 
             <motion.h1 variants={staggerItem} className="mb-5 text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
               Insights, Guides & <br />
-              <span className="text-emerald-300">Global Shipping Advice.</span>
+              <span className="text-[var(--accent-gold)]">Global Shipping Advice.</span>
             </motion.h1>
 
             <motion.p variants={staggerItem} className="mb-8 text-base leading-relaxed text-emerald-100/80 sm:text-lg">

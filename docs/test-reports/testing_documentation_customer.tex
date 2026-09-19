@@ -1,0 +1,229 @@
+\documentclass[11pt]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+\usepackage{amssymb}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnamber}{HTML}{B26A00}
+\definecolor{codegray}{HTML}{F5F5F5}
+
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexgreen}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Customer Portal Testing Documentation}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{warnred}{\textbf{FAIL}}}
+\newcommand{\fixed}{\textcolor{okgreen}{\textbf{FIXED}}}
+\newcommand{\critical}{\textcolor{warnred}{\textbf{Critical}}}
+\newcommand{\high}{\textcolor{warnred}{\textbf{High}}}
+\newcommand{\medium}{\textcolor{warnamber}{\textbf{Medium}}}
+\newcommand{\low}{\textcolor{gray}{\textbf{Low}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Customer Portal Testing Documentation\\[0.2em]\normalsize Test Plan through UAT Sign-off --- \texttt{apps/unified-portal}}
+\author{Quality Assurance --- Development Cycle Ending 16 September 2026}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\chapter{Test Plan}
+
+\section{Purpose}
+Covers the customer-facing booking portal (\texttt{apps/unified-portal}): the multi-step booking flow, receiver-address entry and validation, postal-code auto-fill, and the promotional-coupon widget.
+
+\section{Objectives}
+\begin{itemize}[leftmargin=1.5em]
+  \item Verify a customer cannot progress through booking with an incomplete or nonsensical receiver address.
+  \item Verify changing the destination country never leaves stale address data from a previous country attached to the booking.
+  \item Verify an applied coupon can be removed, with the price reverting exactly.
+  \item Verify concurrent editing from another development session did not silently weaken previously-shipped validation.
+\end{itemize}
+
+\section{Scope}
+\subsection{In Scope}
+\texttt{apps/unified-portal/src/app/book/page.tsx}; \texttt{src/lib/pincode.ts}, \texttt{validation.ts}, \texttt{countries.ts}.
+\subsection{Out of Scope}
+Server-side enforcement of the same rules (covered in the Backend document, Chapter 4, TC-B04 -- TC-B07); payment/checkout beyond the coupon widget.
+
+\section{Entry / Exit Criteria}
+Entry: feature/fix code complete. Exit: full booking journey verified in a real browser against production; no validation regression from concurrent edits; TypeScript compiles clean.
+
+\chapter{Test Strategy}
+
+\section{Levels of Testing}
+End-to-end browser automation against the live production portal (not a local dev server) is the primary method here, since the defect this cycle centers on is user-experienced (stale address data visible on screen), not only an API contract detail. Supplemented by static diff review when a concurrent session's changes were detected.
+
+\section{Risk-Based Prioritization}
+(1) data staleness a customer would actually see and be confused/misled by, (2) validation strength (garbage input acceptance), (3) price-affecting UI state (coupon).
+
+\section{Tools}
+Browser automation driving the real production site; TypeScript compiler; \texttt{git diff} review for concurrent-session conflict detection.
+
+\chapter{Test Scenarios}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item Receiver city/state fields must reject non-letter garbage (digits, symbols), not merely enforce a minimum length.
+  \item A destination-country change after receiver city/state have been auto-resolved must clear them, not leave stale values from the old country.
+  \item Postal-code entry must auto-resolve city/state via a debounced lookup, for at least two different destination countries.
+  \item A previously-applied coupon must be fully removable, with the displayed total reverting exactly.
+  \item Changes from a concurrent development session touching the same files must be reviewed before deploy, not merged blindly.
+\end{enumerate}
+
+\chapter{Test Cases}
+
+\begin{longtable}{p{1.4cm}p{5.2cm}p{5.4cm}p{1.6cm}}
+\toprule
+\textbf{ID} & \textbf{Description} & \textbf{Expected Result} & \textbf{Status} \\
+\midrule
+\endhead
+TC-C01 & Enter \texttt{"12"} in receiver city field, attempt to proceed & Rejected: ``City can only contain letters, spaces, hyphens, and apostrophes.'' & \pass \\
+TC-C02 & Enter \texttt{"12"} in receiver state field, attempt to proceed & Same rejection, state field & \pass \\
+TC-C03 & Full booking flow, Steps 1--3, real browser against production & All three steps complete, live courier quote matches final summary price & \pass \\
+TC-C04 & Enter US postal code \texttt{90210} in Step 3 & Auto-resolves to Beverly Hills, California & \pass \\
+TC-C05 & Switch destination country from United States to Germany after resolution & City and state fields clear; postal code refreshes to Step 1's Germany value, not the stale US ZIP & \pass \\
+TC-C06 & Re-enter a German postal code (\texttt{10115}) after the switch & Auto-resolves to Berlin, Berlin --- confirms lookup still functions post-switch & \pass \\
+TC-C07 & Apply coupon \texttt{STUDENT} on a live booking & Discount line appears, net payable reduces by the correct amount & \pass \\
+TC-C08 & Remove the applied coupon & Discount line disappears, net payable reverts to the original total exactly & \pass \\
+TC-C09 & Diff review of a concurrent session's edits to \texttt{book/page.tsx}, \texttt{pincode.ts} & Detected removal of city/state regex, \texttt{INVALID\_CITY\_WORDS} blocklist, and strict Indian-state matching & \pass (caught before deploy) \\
+TC-C10 & Re-apply the stricter validation on top of the concurrent session's legitimate \texttt{countries.ts} addition, then re-run TC-C01/TC-C02 & Garbage input rejected again; canonical country list retained & \pass \\
+TC-C11 & TypeScript compilation after the merge & 0 new errors (1 pre-existing, unrelated error in \texttt{receipt/page.tsx} unchanged) & \pass \\
+\bottomrule
+\end{longtable}
+
+\chapter{Test Data}
+
+All verification performed against the live production portal using a disposable, throwaway customer account and a real, active promotional coupon code (\texttt{STUDENT}) already live on the platform. Postal codes used were real, valid codes (\texttt{90210}, \texttt{10115}) chosen for their well-known city resolution, not fabricated values. No persistent test data remains in the customer-facing booking history.
+
+\chapter{Requirements Traceability Matrix (RTM)}
+
+\begin{longtable}{p{0.9cm}p{5.5cm}p{3cm}p{2cm}p{1.5cm}}
+\toprule
+\textbf{Req ID} & \textbf{Requirement} & \textbf{Test Case(s)} & \textbf{Defect(s)} & \textbf{Status} \\
+\midrule
+\endhead
+CR-01 & Receiver city/state must reject non-letter input & TC-C01, TC-C02, TC-C09, TC-C10 & CD-01, CD-02 & \pass \\
+CR-02 & Country change must clear stale address data & TC-C05, TC-C06 & --- & \pass \\
+CR-03 & Full booking journey must complete correctly end-to-end & TC-C03, TC-C04 & --- & \pass \\
+CR-04 & Applied coupon must be fully reversible & TC-C07, TC-C08 & --- & \pass \\
+CR-05 & Concurrent-session edits must not silently regress shipped validation & TC-C09, TC-C10 & CD-01 & \pass \\
+\bottomrule
+\end{longtable}
+
+\chapter{Test Environment Specification}
+
+Live production portal (\texttt{uniex\_portal} container), verified via real browser automation against the deployed site --- not a local dev server, since the defect under test (stale receiver data on country switch) is a rendered-UI-state issue that a local mock could mask. TypeScript checked locally via \texttt{pnpm --filter frontend exec tsc --noEmit} against a cleared \texttt{.next} cache.
+
+\chapter{Test Execution Report}
+
+11 test cases (TC-C01 -- TC-C11) executed; \textbf{11/11 pass}. Includes one case (TC-C09) that is itself a verification step --- confirming a regression was caught by review rather than shipped --- rather than a feature check.
+
+\chapter{Defect / Bug Report}
+
+\begin{longtable}{p{1.2cm}p{3.5cm}p{1.3cm}p{6cm}}
+\toprule
+\textbf{ID} & \textbf{Title} & \textbf{Sev.} & \textbf{Description} \\
+\midrule
+\endhead
+CD-01 & Receiver city/state accepted any string of sufficient length & \medium & Only a minimum-length check existed; \texttt{"12"}, symbols, or any non-letter string of 2+ characters passed as a valid city or state name. \\
+CD-02 & Stale receiver city/state/postal code persisted across a destination-country change & \high & Resolving a receiver address for one country, then switching the destination, left the old country's city/state/postal code visibly attached to the new country until the customer noticed and manually corrected it --- the original motivating defect for this cycle's portal work. \\
+\bottomrule
+\end{longtable}
+
+\chapter{Defect Tracking Report}
+
+\begin{longtable}{p{1.2cm}p{7cm}p{2cm}p{2.3cm}}
+\toprule
+\textbf{ID} & \textbf{Fix Summary} & \textbf{Status} & \textbf{Verification} \\
+\midrule
+\endhead
+CD-01 & Added a letter-only regex (allowing spaces/hyphens/apostrophes) plus an \texttt{INVALID\_CITY\_WORDS} blocklist for the pickup-city field, and strict matching against \texttt{INDIAN\_STATES} for the pickup-state field & \fixed & TC-C01, TC-C02, TC-C10, deployed. Re-fixed a second time after a concurrent session's edit silently removed it (TC-C09) \\
+CD-02 & Added a \texttt{useEffect} keyed on destination-country change that clears \texttt{receiver.city}/\texttt{state} and lets Step 1's fresh postal code take over, rather than carrying the previous country's resolved values forward & \fixed & TC-C05, TC-C06, deployed \\
+\bottomrule
+\end{longtable}
+
+\chapter{Regression Test Suite}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}X l@{}}
+\toprule
+\textbf{Flow re-verified} & \textbf{Result} \\
+\midrule
+Sender pincode auto-fill (unaffected by receiver-side changes) & \pass \\
+Full booking flow re-run after the CD-01 re-fix (post-merge-conflict) to confirm no double-regression & \pass \\
+Coupon apply/remove re-run after unrelated wallet/payment-cycle changes elsewhere in the platform & \pass \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chapter{Test Summary Report}
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Test cases executed & 11 \\
+Pass rate & 100\% (11/11) \\
+Defects found & 2 (1 High, 1 Medium) \\
+Defects fixed \& deployed & 2/2 (one required a second fix after a concurrent-session regression) \\
+\end{tabular}
+\end{center}
+
+\chapter{Test Closure Report}
+
+\section{Exit Criteria Assessment}
+Full booking journey verified against live production; the original motivating defect (stale receiver data on country switch) confirmed fixed, not merely reasoned about; a real regression from concurrent editing was caught and corrected before deploy.
+
+\section{Lessons Learned}
+When more than one development session edits the same repository concurrently, a diff review immediately before deploy is not optional --- it caught a real, silent regression (CD-01 being undone) that would otherwise have shipped invisibly, since the file still compiled and the unrelated \texttt{countries.ts} addition looked like the only change worth noting at a glance.
+
+\section{Recommendation}
+\textbf{Approved for UAT.}
+
+\chapter{User Acceptance Testing (UAT) Sign-off}
+
+\section{Features Presented for Acceptance}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Receiver city/state fields reject non-letter garbage input.
+  \item Switching the destination country clears stale address data instead of carrying it forward.
+  \item Postal-code auto-fill works correctly for multiple countries, including immediately after a country switch.
+  \item Applied coupons can be removed with the price reverting exactly.
+\end{enumerate}
+
+\section{Sign-off}
+\vspace{1.5em}
+\begin{tabularx}{\textwidth}{@{}X X@{}}
+Prepared by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+Reviewed by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+Accepted by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+\end{tabularx}
+\vspace{1em}
+\noindent\textbf{Decision:} \; $\square$ Accepted \quad $\square$ Accepted with conditions \quad $\square$ Rejected
+\vspace{1em}
+\noindent\textbf{Conditions / comments:}\\[4em]
+
+\end{document}

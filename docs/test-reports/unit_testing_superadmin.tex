@@ -1,0 +1,102 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{warnamber}{HTML}{B26A00}
+\definecolor{codegray}{HTML}{F5F5F5}
+
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Super-Admin Unit Testing}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{warnred}{\textbf{FAIL}}}
+\newcommand{\blocked}{\textcolor{warnamber}{\textbf{BLOCKED}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Super-Admin Unit Testing Report\\[0.2em]\normalsize \texttt{superadmin-backend/tests/} --- pytest}
+\author{20 tests collected, 2 files}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Test files & 2 \\
+Tests collected & 20 \\
+Executed in this cycle & 0 \\
+Status & \blocked --- see \S 2 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Test Inventory (Collected, Not Yet Executed)}
+
+\begin{longtable}{p{7cm}p{7.5cm}}
+\toprule
+\textbf{Test} & \textbf{Covers} \\
+\midrule
+\endhead
+\texttt{TestJWTEnforcement::test\_no\_token\_returns\_401} & Missing bearer token rejected \\
+\texttt{TestJWTEnforcement::test\_malformed\_bearer\_returns\_401} & Malformed Authorization header rejected \\
+\texttt{TestJWTEnforcement::test\_expired\_token\_returns\_401} & Expired JWT rejected \\
+\texttt{TestJWTEnforcement::test\_tenant\_admin\_role\_returns\_403} & Wrong-role token denied on a superadmin-only route \\
+\texttt{TestJWTEnforcement::test\_valid\_superadmin\_token\_is\_accepted} & Positive control \\
+\texttt{TestJWTEnforcement::test\_plans\_endpoint\_requires\_superadmin} & Role gate on \texttt{/api/superadmin/plans} \\
+\texttt{TestTenantIsolation::test\_nonexistent\_tenant\_id\_returns\_404} & \\
+\texttt{TestTenantIsolation::test\_get\_tenant\_a\_data\_succeeds} & \\
+\texttt{TestTenantIsolation::test\_get\_tenant\_b\_via\_wrong\_id\_returns\_404} & Cross-tenant access blocked \\
+\texttt{TestTenantIsolation::test\_status\_update\_on\_wrong\_tenant\_returns\_404} & \\
+\texttt{TestTenantStatusTransitions::test\_suspend\_active\_tenant} & \\
+\texttt{TestTenantStatusTransitions::test\_reactivate\_suspended\_tenant} & \\
+\texttt{TestTenantStatusTransitions::test\_invalid\_status\_rejected} & \\
+\texttt{TestAuditLogging::test\_status\_change\_creates\_audit\_log} & \\
+\texttt{TestAuditLogging::test\_audit\_log\_captures\_old\_and\_new\_status} & \\
+\texttt{TestProvisioningHappyPath::test\_create\_tenant\_reaches\_ready} & Full self-service signup provisioning chain \\
+\texttt{TestProvisioningFailureAndRetry::test\_failed\_admin\_step\_leaves\_tenant\_not\_ready} & \\
+\texttt{TestProvisioningFailureAndRetry::test\_retry\_resumes\_and\_does\_not\_duplicate\_prior\_steps} & \\
+\texttt{TestProvisioningFailureAndRetry::test\_retry\_on\_ready\_tenant\_rejected} & \\
+\texttt{TestProvisioningFailureAndRetry::test\_provisioning\_status\_endpoint\_reports\_event\_history} & \\
+\bottomrule
+\end{longtable}
+
+\section{Execution Blocker (Honest Finding, Not a Defect)}
+Unlike the monolith backend's suite (which falls back to a throwaway SQLite database when \texttt{ALLOW\_SQLITE\_FALLBACK=true}), this suite's \texttt{conftest.py} hardcodes a PostgreSQL-only connection:
+\begin{lstlisting}
+db_url = os.environ.get("DATABASE_URL",
+    "postgresql://postgres:Abilash%402656@localhost:5432/uniex_superadmin")
+\end{lstlisting}
+and its schema fixture executes \texttt{DROP SCHEMA public CASCADE} before rebuilding --- correct and safe against a dedicated, disposable test database, but it means the suite has a hard dependency on a provisioned local/CI Postgres instance matching those exact credentials. This sandboxed test environment has PostgreSQL 18 installed and running, but no role/database matching the hardcoded credentials, and no passwordless superuser access available to provision one without risking the destructive fixture running somewhere it shouldn't. Test collection (20 tests, confirmed via \texttt{pytest --collect-only}) succeeds; execution does not.
+
+\section{Recommendation}
+Provision a dedicated, disposable \texttt{uniex\_superadmin\_test} Postgres database/role in CI (or make \texttt{DATABASE\_URL} fully environment-driven with no hardcoded default, matching the monolith's pattern) so this suite can run without manual local setup. This is an environment-provisioning gap, not a code defect --- the tests themselves were not found to be incorrect, only unexecuted.
+
+\section{Mitigating Coverage}
+The security properties these 20 tests would verify (JWT enforcement, tenant isolation, audit logging) are exercised indirectly by the manual API integration testing in the Super-Admin Testing Documentation (webhook signature/replay checks, TC-S01 -- TC-S04), which \emph{was} executed against the live service and passed.
+
+\end{document}

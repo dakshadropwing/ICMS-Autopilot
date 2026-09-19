@@ -246,6 +246,20 @@ def verify_cash_otp(
     authoritative_amount = float(shipment.total_price or 0.0)
     collected = authoritative_amount if amount is None else float(amount)
 
+    # Lock the shipment row and re-check for an existing collection before we
+    # write one. Two collectors verifying the same OTP concurrently would both
+    # pass the checks above; this serialises the settlement so only the first
+    # creates a CashTransaction and the second returns it (no duplicate rows).
+    db.query(Shipment).filter(Shipment.id == shipment.id).with_for_update().first()
+    existing = (
+        db.query(CashTransaction)
+        .filter(CashTransaction.shipment_id == shipment.id)
+        .order_by(CashTransaction.collected_at.desc())
+        .first()
+    )
+    if existing:
+        return existing
+
     txn = CashTransaction(
         transaction_ref=f"CSH-{uuid.uuid4().hex[:12].upper()}",
         shipment_id=shipment.id,

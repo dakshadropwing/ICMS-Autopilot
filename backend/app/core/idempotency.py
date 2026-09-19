@@ -10,6 +10,13 @@ def compute_request_hash(body_bytes: bytes) -> str:
     return hashlib.sha256(body_bytes or b"").hexdigest()
 
 
+def _scoped_key(user_id: int, endpoint: str, idempotency_key: str) -> str:
+    """Namespace the client-chosen key by user + endpoint so two different users
+    (or endpoints) reusing the same Idempotency-Key can never collide — the raw
+    key was the primary key, letting user B's key hit user A's cached response."""
+    return f"{user_id}:{endpoint}:{idempotency_key}"
+
+
 def get_cached_idempotency_response(
     db: Session,
     user_id: int,
@@ -22,7 +29,7 @@ def get_cached_idempotency_response(
 
     record = (
         db.query(IdempotencyRecord)
-        .filter(IdempotencyRecord.key == idempotency_key)
+        .filter(IdempotencyRecord.key == _scoped_key(user_id, endpoint, idempotency_key))
         .first()
     )
     if not record:
@@ -62,7 +69,7 @@ def save_idempotency_response(
         body_str = str(response_data)
 
     rec = IdempotencyRecord(
-        key=idempotency_key,
+        key=_scoped_key(user_id, endpoint, idempotency_key),
         user_id=user_id,
         endpoint=endpoint,
         request_hash=req_hash,

@@ -203,13 +203,19 @@ def internal_impersonate(body: ImpersonateIn, db: Session = Depends(get_db)):
 
     admin_email = body.superadmin_email or "superadmin@uniex.in"
 
-    access_token = create_access_token(data={
-        "sub": str(tenant_user.id),
-        "email": tenant_user.email,
-        "role": tenant_user.role,
-        "tenant_id": body.tenant_id,
-        "impersonated_by": admin_email,
-    })
+    import datetime as _dt
+    access_token = create_access_token(
+        data={
+            "sub": str(tenant_user.id),
+            "email": tenant_user.email,
+            "role": tenant_user.role,
+            "tenant_id": body.tenant_id,
+            "impersonated_by": admin_email,
+            "imp": True,  # marks this as an impersonation session for downstream attribution
+        },
+        # Impersonation is a short, supervised session — not a full 8h login.
+        expires_delta=_dt.timedelta(minutes=30),
+    )
     session = create_exchange_code(
         db=db, access_token=access_token, tenant_id=body.tenant_id,
         tenant_name=body.tenant_name, superadmin_email=admin_email,

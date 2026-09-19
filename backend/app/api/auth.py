@@ -144,6 +144,14 @@ def change_password(
     # Hash new password with 12 rounds
     current_user.hashed_password = get_password_hash(body.new_password)
     db.commit()
+
+    # Revoke every refresh token for this user so a stolen/compromised session
+    # cannot survive the password change (mirrors reset_password). The caller's
+    # own refresh token is invalidated too and must re-login for a new pair.
+    try:
+        refresh_service.revoke_all_for_user(db, current_user.id)
+    except Exception:
+        pass
     return None
 
 
@@ -288,15 +296,18 @@ class ResetPasswordRequest(BaseModel):
 @router.post("/forgot-password", status_code=200)
 @limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session = Depends(get_db)):
-    """Check whether the email is registered and generate/send a reset code if found."""
+    """Issue a password-reset code if the email is registered.
+
+    Always returns the SAME generic response whether or not the account exists,
+    and never echoes the address back — the previous 404 "email is not
+    registered" let anyone enumerate which emails have accounts.
+    """
+    generic = {"message": "If an account exists for that email, a password reset code has been sent."}
     user = db.query(User).filter(User.email == body.email.lower()).first()
     if not user:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Email '{body.email}' is not registered in our database. Please check your email address or sign up."
-        )
+        return generic
 
-    token = secrets.token_hex(6).upper()  # 12-char hex uppercase, 48 bits of entropy
+    token = secrets.token_hex(16).upper()  # 32-char hex, 128 bits of entropy
     code_hash = _hash_token(token)
     expires = datetime.datetime.utcnow() + datetime.timedelta(minutes=15)
 
@@ -322,7 +333,7 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session =
     if not settings.is_production:
         print(f"\n[DEV MODE] Password reset code for {user.email}: {token}\n", flush=True)
 
-    return {"message": f"A password reset code has been sent to {user.email}. Check your inbox."}
+    return generic
 
 
 @router.post("/reset-password", status_code=204)

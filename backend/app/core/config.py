@@ -253,6 +253,14 @@ class Settings(BaseSettings):
     OTP_RESEND_COOLDOWN_SECONDS: int = 30
     OTP_MAX_RESENDS: int = 3
 
+    # --- Cancellation / refunds ---
+    # Cancelling before pickup is free. Once a shipment has been picked up (or is
+    # further along), this percentage of the shipment total is withheld as a
+    # cancellation fee and the remainder is refunded to the customer's wallet.
+    # Default 0.0 == full refund even after pickup; set to the desired policy
+    # value (e.g. 10.0 for 10%) to actually charge a fee.
+    CANCELLATION_FEE_PERCENT_AFTER_PICKUP: float = 0.0
+
     # --- OTP ---
     # Log the OTP code for local development. Ignored in production; the
     # code must never be logged or returned to the caller there.

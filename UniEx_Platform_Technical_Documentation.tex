@@ -173,7 +173,7 @@
 \section{Platform Summary}
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}{\bfseries l} X X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l X X@{}}
 \toprule
 \textbf{Portal} & \textbf{Users} & \textbf{Production Domain} \\
 \midrule
@@ -188,7 +188,7 @@ Field Executive Portal & Pickup / Delivery Riders & \texttt{pickup.santhoshv.xyz
 \section{Technology Stack}
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}{\bfseries l} l X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l l X@{}}
 \toprule
 \textbf{Layer} & \textbf{Technology} & \textbf{Purpose} \\
 \midrule
@@ -224,7 +224,7 @@ Container & Docker Compose, Cloudflare Edge & Production deployment \\
 \section{Role-Based Access Control (RBAC)}
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}\texttt{l} \textbf{l} X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\texttt}l >{\textbf}l X@{}}
 \toprule
 \textbf{Role} & \textbf{Tier} & \textbf{Authorized Operations} \\
 \midrule
@@ -245,7 +245,7 @@ customer & End Customer & Booking, tracking, wallet, KYC, support tickets \\
 Every shipment progresses through a formally validated state machine. Each transition writes an immutable tracking event and dispatches email/WhatsApp/in-app notifications.
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}c \texttt{l} X@{}}
+\begin{tabularx}{\textwidth}{@{}c >{\texttt}l X@{}}
 \toprule
 \textbf{\#} & \textbf{Status Code} & \textbf{Description} \\
 \midrule
@@ -446,7 +446,8 @@ Dynamic Protected Price engine. Calculation pipeline:
   \item Food/herbal goods flat surcharge.
   \item Insurance on declared value.
   \item Carrier multipliers (DHL / FedEx / UPS / Aramex) for comparison.
-\end{enumerate}\\[5pt]
+\end{enumerate}
+\vspace{5pt}
 
 \GET{/api/pricing/config} \quad \textit{Roles: admin, finance} --- All active pricing parameters and country overrides.\\
 \PATCH{/api/pricing/config} \quad \textit{Roles: superadmin, finance} --- Updates any pricing parameter with immutable audit log.\\
@@ -768,7 +769,7 @@ The Unified Portal is the customer-facing Next.js 15 application. Built with Tai
 \section{Route Map}
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}\texttt{l} X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\texttt}l X@{}}
 \toprule
 \textbf{Route} & \textbf{Purpose} \\
 \midrule
@@ -847,7 +848,7 @@ Branch operations portal for roles: admin, operations, finance, crm. Dark-themed
 \section{Route Map}
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}\texttt{l} \textbf{l} X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\texttt}l >{\textbf}l X@{}}
 \toprule
 \textbf{Route} & \textbf{Module} & \textbf{Purpose} \\
 \midrule
@@ -914,7 +915,7 @@ Platform-wide governance portal restricted to the \texttt{superadmin} role. Mana
 \section{Route Map}
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}\texttt{l} \textbf{l} X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\texttt}l >{\textbf}l X@{}}
 \toprule
 \textbf{Route} & \textbf{Module} & \textbf{Purpose} \\
 \midrule
@@ -963,7 +964,7 @@ Tenants expiring within configurable thresholds. AI-assisted renewal reminder ge
 
 \section{User}
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}\texttt{l} \texttt{l} X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\texttt}l >{\texttt}l X@{}}
 \toprule
 \textbf{Field} & \textbf{Type} & \textbf{Description} \\
 \midrule
@@ -983,7 +984,7 @@ locked\_until & DateTime & Lockout expiry. \\
 
 \section{Shipment}
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}\texttt{l} \texttt{l} X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\texttt}l >{\texttt}l X@{}}
 \toprule
 \textbf{Field} & \textbf{Type} & \textbf{Description} \\
 \midrule
@@ -1007,7 +1008,7 @@ courier\_name & String & Allocated linehaul carrier. \\
 
 \section{Tenant}
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}\texttt{l} \texttt{l} X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\texttt}l >{\texttt}l X@{}}
 \toprule
 \textbf{Field} & \textbf{Type} & \textbf{Description} \\
 \midrule
@@ -1058,7 +1059,7 @@ Field Run Sheet Suite & 6 & \textcolor{UniexGreen}{\textbf{6 PASS}} \\
 \section{Production Deployment}
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}{\bfseries l} X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l X@{}}
 \toprule
 \textbf{Domain} & \textbf{Service} \\
 \midrule
@@ -1082,7 +1083,7 @@ All services are containerized with Docker and orchestrated via \texttt{docker-c
 \section{Feature Maturity Scorecard}
 
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}{\bfseries l} c X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l c X@{}}
 \toprule
 \textbf{Feature Area} & \textbf{Score} & \textbf{Highlights} \\
 \midrule

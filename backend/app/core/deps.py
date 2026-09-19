@@ -148,14 +148,16 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
     from app.models.tenant import Tenant, TenantDomain
     import urllib.parse
 
-    # 1. Check explicit tenant headers if passed by frontend portal or API clients
-    x_tid = request.headers.get("x-tenant-id")
-    if x_tid:
-        try:
-            return int(x_tid)
-        except ValueError:
-            pass
-
+    # 1. Tenant slug header — DB-validated, so a client can only select a tenant
+    #    that actually exists and is identified by its (non-secret but real) slug.
+    #    This is what the customer app sends (X-Tenant-Slug).
+    #
+    #    NOTE: We deliberately do NOT trust a raw numeric `X-Tenant-ID` header
+    #    here. This function backs *public / unauthenticated* flows (register,
+    #    login, coupons, public tracking, CMS). Honouring an arbitrary numeric id
+    #    let anyone self-assign into any tenant (e.g. register into a competitor's
+    #    customer base). Authenticated superadmin cross-tenant work uses the
+    #    separate, superadmin-gated mechanism in app/core/tenant.py.
     x_slug = request.headers.get("x-tenant-slug")
     if x_slug:
         t = db.query(Tenant).filter(Tenant.slug == x_slug).first()

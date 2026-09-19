@@ -20,13 +20,64 @@ new endpoints (live support, RBAC management) use `require_permission`.
 """
 from __future__ import annotations
 
-from typing import Dict, List, Set
+from typing import Dict, List, Optional, Set
 
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
+
+
+# ---------------------------------------------------------------------------
+# Role hierarchy — used to prevent privilege escalation on role assignment.
+# Higher rank = more privileged. A user may never create/grant a role that
+# outranks their own, and only a superadmin may grant `superadmin`.
+# ---------------------------------------------------------------------------
+ROLE_RANK: Dict[str, int] = {
+    "customer": 0,
+    "driver": 10,
+    "pickup_executive": 10,
+    "crm": 20,
+    "finance": 20,
+    "operations": 30,
+    "manager": 40,
+    "admin": 90,
+    "superadmin": 100,
+}
+
+
+def role_rank(role_name: Optional[str]) -> int:
+    return ROLE_RANK.get(role_name or "customer", 0)
+
+
+def can_grant_role(actor: User, target_role: str) -> bool:
+    """Whether `actor` may create a user with, or assign, `target_role`.
+
+    - superadmin may grant anything;
+    - nobody else may grant `superadmin`;
+    - otherwise the target role must not outrank the actor.
+    """
+    if actor.role == "superadmin":
+        return True
+    if target_role == "superadmin":
+        return False
+    return role_rank(target_role) <= role_rank(actor.role)
+
+
+def can_manage_user(actor: User, target: User) -> bool:
+    """Whether `actor` may modify `target` (deactivate / rename / re-role).
+
+    A non-superadmin may never act on a user who *outranks* them (e.g. an admin
+    cannot deactivate or demote a superadmin). Peers of equal rank (admin↔admin
+    within a tenant) and lower-ranked users are manageable, so routine tenant
+    administration does not require platform-superadmin involvement.
+    """
+    if actor.role == "superadmin":
+        return True
+    if actor.id == target.id:
+        return True
+    return role_rank(target.role) <= role_rank(actor.role)
 
 
 # ---------------------------------------------------------------------------

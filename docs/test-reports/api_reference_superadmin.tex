@@ -1,0 +1,137 @@
+\documentclass[11pt]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+\usepackage{amsmath}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{codegray}{HTML}{F5F5F5}
+\definecolor{getcolor}{HTML}{2E7D32}
+\definecolor{postcolor}{HTML}{1565C0}
+\definecolor{patchcolor}{HTML}{B26A00}
+\definecolor{deletecolor}{HTML}{B3261E}
+
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexgreen}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Super-Admin API Reference}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+
+\newcommand{\GET}{\textcolor{getcolor}{\textbf{GET}}}
+\newcommand{\POST}{\textcolor{postcolor}{\textbf{POST}}}
+\newcommand{\PATCH}{\textcolor{patchcolor}{\textbf{PATCH}}}
+\newcommand{\DELETE}{\textcolor{deletecolor}{\textbf{DELETE}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Super-Admin API Reference\\[0.2em]\normalsize Tenant Control Plane --- \texttt{superadmin-backend/app/api/}}
+\author{Generated from source, 7 route modules, 84 endpoints}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\chapter{Overview}
+
+\section{Base URL}
+Production: the superadmin-backend container, path prefix \texttt{/api}. This service owns its own PostgreSQL database (\texttt{uniex\_superadmin}) --- a sibling to, never the same as, the monolith's database.
+
+\section{Authentication}
+Bearer JWT signed with the \emph{same} secret as the monolith (byte-for-byte identical \texttt{JWT\_SECRET}/\texttt{JWT\_ALGORITHM}), verified here without ever querying a \texttt{User} table --- role/claims are trusted directly off the token. Two unauthenticated exceptions: the \texttt{public} router (branding, signup, domain verification, Razorpay webhook) and internal calls the monolith makes back into this service.
+
+\section{Route Module Summary}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Module} & \textbf{Endpoints} \\
+\midrule
+superadmin.py & 56 \\
+public.py & 8 \\
+live\_support.py & 6 \\
+tenant.py & 5 \\
+rbac.py & 5 \\
+usage.py & 3 \\
+logs.py & 1 \\
+\midrule
+\textbf{Total} & \textbf{84} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Public / Unauthenticated API (\texttt{/api/public})}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Purpose} \\
+\midrule
+\GET & \texttt{/branding/\{slug\}} & Tenant white-label branding config (logo, colors, portal name). \\
+\GET & \texttt{/branding/\{slug\}/css} & Same, as a CSS stylesheet. \\
+\GET & \texttt{/tenant-by-domain} & Resolve a tenant from a custom domain (Host header). \\
+\GET & \texttt{/domain-verification-token} & Issue a DNS TXT challenge token. \\
+\POST & \texttt{/domain-verification} & Confirm the TXT record is present, mark the domain verified. \\
+\POST & \texttt{/signup/trial} & Self-service trial signup --- creates tenant, subscription, admin user, fires welcome email. \\
+\POST & \texttt{/webhooks/razorpay} & Subscription billing webhook. HMAC-signed; see Chapter 4. \\
+\GET & \texttt{/quota/\{slug\}} & Plan usage quota for a tenant. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Superadmin Core API (\texttt{/api/superadmin}) --- 56 endpoints}
+
+Grouped by resource (representative paths; full CRUD --- \GET/\POST/\PATCH/\DELETE\ as applicable --- exists for most):
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Resource} & \textbf{Coverage} \\
+\midrule
+Tenants & CRUD, status transitions (suspend/reactivate), feature-flag assignment, integration overrides \\
+Plans & CRUD, pricing (\texttt{price\_monthly}/\texttt{price\_annual}), feature bundles \\
+Subscriptions \& Billing & \texttt{/maintenance/check-expirations} (manual trigger for the scan job), \texttt{/reminders/send} (manual reminder dispatch), billing summary \\
+Global Integrations & Payment/carrier provider config, connection test \\
+Master Data & Global reference lists \\
+Dashboard \& System Health & Aggregate stats (TTL-cached), health checks \\
+Tenant Users (proxy) & Calls out to the monolith's \texttt{/internal} API --- no local \texttt{User} table \\
+Impersonation & Exchange-code issuance, single-use enforcement \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chapter{Razorpay Webhook Detail (\texttt{POST /api/public/webhooks/razorpay})}
+
+\section{Signature Verification}
+\texttt{X-Razorpay-Signature} header checked via HMAC-SHA256 with \texttt{RAZORPAY\_WEBHOOK\_SECRET} using \texttt{hmac.compare\_digest}. If the secret is unset, the endpoint returns \texttt{503} rather than silently skipping verification (fixed this cycle --- see Super-Admin Defect Report SD-01).
+
+\section{Replay Protection}
+The Razorpay payment ID is checked against \texttt{AuditLog} before any effect is applied; a redelivered event is a no-op (SD-02).
+
+\section{Amount Authority}
+Subscription duration is computed as $\lfloor \text{amount\_paid} \div \text{plan.price\_monthly} \rfloor$, capped at 36 months --- never taken from the payer-controlled \texttt{notes.duration\_months} field (SD-02).
+
+\section{Boot-Time Guard}
+The service refuses to start if \texttt{RAZORPAY\_KEY\_ID}/\texttt{SECRET} are configured without \texttt{RAZORPAY\_WEBHOOK\_SECRET} also being set.
+
+\chapter{Other Route Modules}
+\texttt{rbac.py} (role/permission management for operator accounts), \texttt{live\_support.py} (chat between operators and tenant staff), \texttt{tenant.py} (tenant-scoped config read, shared with the monolith's own \texttt{tenant.py}), \texttt{usage.py} (metering read endpoints), \texttt{logs.py} (live container log streaming via a \texttt{docker-socket-proxy} sidecar --- deliberately never touches the raw Docker socket directly).
+
+\chapter{Known Platform-Capability Gaps (Not Endpoints --- Documented for Completeness)}
+No route exists for: reseller/partner management, per-tenant API key issuance, enterprise SSO/SAML, outbound tenant webhooks (a \texttt{webhook\_service.py} exists but is not wired to any router), or automated custom-domain CDN/SSL provisioning beyond DNS ownership verification. See Super-Admin Testing Documentation, Chapter 9.
+
+\end{document}

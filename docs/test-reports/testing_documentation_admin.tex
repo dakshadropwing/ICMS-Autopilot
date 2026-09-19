@@ -1,0 +1,229 @@
+\documentclass[11pt]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+\usepackage{amssymb}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnamber}{HTML}{B26A00}
+\definecolor{codegray}{HTML}{F5F5F5}
+
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexgreen}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Admin Console Testing Documentation}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{warnred}{\textbf{FAIL}}}
+\newcommand{\fixed}{\textcolor{okgreen}{\textbf{FIXED}}}
+\newcommand{\openi}{\textcolor{warnamber}{\textbf{OPEN}}}
+\newcommand{\critical}{\textcolor{warnred}{\textbf{Critical}}}
+\newcommand{\high}{\textcolor{warnred}{\textbf{High}}}
+\newcommand{\medium}{\textcolor{warnamber}{\textbf{Medium}}}
+\newcommand{\low}{\textcolor{gray}{\textbf{Low}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Admin Console Testing Documentation\\[0.2em]\normalsize Test Plan through UAT Sign-off --- \texttt{apps/admin}}
+\author{Quality Assurance --- Development Cycle Ending 16 September 2026}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\chapter{Test Plan}
+
+\section{Purpose}
+Covers the tenant-staff admin console (\texttt{apps/admin}): field-staff access scoping, and data-entry ergonomics/correctness for receiver/sender master-data and AWB assignment.
+
+\section{Objectives}
+\begin{itemize}[leftmargin=1.5em]
+  \item Verify field-staff roles (\texttt{pickup\_executive}, \texttt{driver}) that no longer use this app cannot log in or land on a broken page.
+  \item Verify data-entry fields with a small, known option set are selects populated from a canonical source, not free text prone to typos.
+\end{itemize}
+
+\section{Scope}
+\subsection{In Scope}
+\texttt{apps/admin/src/app/(portal)/layout.tsx} (navigation, role gating, redirect logic); \texttt{login/page.tsx}; \texttt{components/CommandPalette.tsx}; \texttt{components/ReceiverMasterSection.tsx}, \texttt{SenderMasterSection.tsx}; \texttt{page.tsx}'s \texttt{SetAWBModal}.
+\subsection{Out of Scope}
+Backend APIs consumed by this app (covered in the Backend document); CRM/finance/analytics pages not touched this cycle.
+
+\section{Entry / Exit Criteria}
+Entry: UI change code-complete. Exit: no dangling reference to the removed page; TypeScript compiles clean; every converted field verified functional post-deploy.
+
+\chapter{Test Strategy}
+
+\section{Levels of Testing}
+Static analysis (grep for dangling references, TypeScript compilation), deployment verification (image digest + HTTP health), and manual review of the dependency chain before removing any access path (specifically: confirming what a role redirect depended on before deleting its target).
+
+\section{Risk-Based Prioritization}
+(1) breaking login/landing for an active user role, (2) silently losing access to a working page, (3) data-entry correctness/typo-proofing.
+
+\section{Tools}
+TypeScript compiler (\texttt{tsc --noEmit}); \texttt{grep}-based dead-reference sweep; Docker image-digest comparison; HTTP health checks.
+
+\chapter{Test Scenarios}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item Removing a page must not leave a role stranded on a broken post-login redirect.
+  \item A role with no remaining use for this app must be cleanly denied at login with a clear message, not silently bounced.
+  \item Destination-country and origin-country fields must use a canonical, searchable list rather than free text.
+  \item An India-only field (sender country) should not offer a false choice of other countries.
+  \item A field with a live backend-managed list (courier partners) should read from that list, not require the operator to remember exact spelling.
+\end{enumerate}
+
+\chapter{Test Cases}
+
+\begin{longtable}{p{1.4cm}p{5.2cm}p{5.4cm}p{1.6cm}}
+\toprule
+\textbf{ID} & \textbf{Description} & \textbf{Expected Result} & \textbf{Status} \\
+\midrule
+\endhead
+TC-A01 & Grep for \texttt{my-pickups} / ``My Pickups'' after removal & Zero references remain in layout, command palette, or login page & \pass \\
+TC-A02 & \texttt{pickup\_executive} login attempt & Rejected with ``This portal is restricted to authorised staff'' & \pass \\
+TC-A03 & \texttt{ADMIN\_PANEL\_ROLES} check for a field-staff role landing on \texttt{/} & No longer specially redirected; treated as unauthorized like any other excluded role & \pass \\
+TC-A04 & Receiver ``Destination Country'' field render & Renders as \texttt{SearchableCountrySelect}, canonical list & \pass \\
+TC-A05 & Sender ``Country'' field render & Renders as a locked, disabled input fixed to ``India'' & \pass \\
+TC-A06 & Sender ``State'' field render & Renders as a full \texttt{<select>} from \texttt{INDIAN\_STATES} & \pass \\
+TC-A07 & AWB modal ``Courier Name'' field with active delivery partners present & Renders as a select populated from \texttt{deliveryPartnersApi.list()}, plus a manual ``Other'' fallback & \pass \\
+TC-A08 & AWB modal opened for a shipment whose existing courier is not in the active-partner list & Falls back to editable text mode, preserving the existing value & \pass \\
+TC-A09 & TypeScript compilation after all changes & 0 new errors (1 pre-existing, unrelated error in \texttt{receipt/page.tsx} unchanged) & \pass \\
+TC-A10 & Post-deploy image-digest and health check & Running container image matches latest build; \texttt{HTTP 200} & \pass \\
+\bottomrule
+\end{longtable}
+
+\chapter{Test Data}
+
+No customer or tenant data involved --- this cycle's admin-app changes are structural (navigation/role gating) and UI-input-type changes (text $\to$ select). Verification was performed via static analysis, compilation, and deployment health checks rather than transactional test data.
+
+\chapter{Requirements Traceability Matrix (RTM)}
+
+\begin{longtable}{p{0.9cm}p{5.5cm}p{2.8cm}p{2cm}p{1.5cm}}
+\toprule
+\textbf{Req ID} & \textbf{Requirement} & \textbf{Test Case(s)} & \textbf{Defect(s)} & \textbf{Status} \\
+\midrule
+\endhead
+AR-01 & Field-staff roles must not be strandable on a removed page & TC-A01 -- TC-A03 & --- & \pass \\
+AR-02 & Country fields must use a canonical, searchable option set & TC-A04, TC-A05 & --- & \pass \\
+AR-03 & India-only fields must not offer a false multi-country choice & TC-A05 & --- & \pass \\
+AR-04 & State field must be a closed set for an India-only role & TC-A06 & --- & \pass \\
+AR-05 & Courier-name entry must read from the live partner list & TC-A07, TC-A08 & --- & \pass \\
+AR-06 & UI changes must not introduce type errors or deploy drift & TC-A09, TC-A10 & --- & \pass \\
+\bottomrule
+\end{longtable}
+
+\chapter{Test Environment Specification}
+
+\texttt{uniex\_admin} container (Next.js, standalone build), served behind the same reverse-proxy path as production. Deploy: \texttt{rsync} $\to$ \texttt{docker compose build admin} $\to$ force-recreate $\to$ image-digest + HTTP health verification. Type-checking performed locally via \texttt{pnpm --filter @uniex/admin-app exec tsc --noEmit} against a cleared \texttt{.next} cache (a stale cache was found to produce a false-positive type error referencing the just-deleted page; cleared before trusting the result).
+
+\chapter{Test Execution Report}
+
+10 test cases (TC-A01 -- TC-A10) executed; \textbf{10/10 pass}. Executed across two deploys this cycle (structural/role changes, then dropdown-conversion changes), each independently verified.
+
+\chapter{Defect / Bug Report}
+
+\begin{longtable}{p{1.2cm}p{3.5cm}p{1.3cm}p{6cm}}
+\toprule
+\textbf{ID} & \textbf{Title} & \textbf{Sev.} & \textbf{Description} \\
+\midrule
+\endhead
+AD-01 & Field-staff redirect target removed without a replacement & \medium & \texttt{/my-pickups} was both a nav entry and the hard post-login redirect target for \texttt{pickup\_executive}/\texttt{driver}; deleting only the page (without addressing the redirect and login-level role allow-list) would have stranded active field-staff users on a 404 immediately after login. \\
+AD-02 & Free-text country/state fields prone to typos and inconsistent casing & \medium & Receiver country, sender country, and sender state were plain \texttt{<input>} fields with no canonical source, despite \texttt{SearchableCountrySelect} and \texttt{INDIAN\_STATES} already existing elsewhere in the codebase and going unused here. \\
+AD-03 & Courier name entry free-text despite a live, queryable partner list & \low & \texttt{SetAWBModal}'s courier field required the operator to type an exact carrier name with no assistance, while \texttt{deliveryPartnersApi.list()} already existed and was used elsewhere in the app. \\
+\bottomrule
+\end{longtable}
+
+\chapter{Defect Tracking Report}
+
+\begin{longtable}{p{1.2cm}p{7cm}p{2cm}p{2.3cm}}
+\toprule
+\textbf{ID} & \textbf{Fix Summary} & \textbf{Status} & \textbf{Verification} \\
+\midrule
+\endhead
+AD-01 & Removed \texttt{pickup\_executive}/\texttt{driver} from \texttt{ADMIN\_PANEL\_ROLES} and the login-page role allow-list entirely, so those roles are cleanly denied at login rather than redirected to a now-deleted page & \fixed & TC-A02, TC-A03, deployed \\
+AD-02 & Receiver country $\to$ \texttt{SearchableCountrySelect}; sender country $\to$ locked ``India''; sender state $\to$ \texttt{INDIAN\_STATES} select & \fixed & TC-A04 -- TC-A06, deployed \\
+AD-03 & AWB courier field $\to$ API-populated select with an editable fallback for couriers not yet onboarded as partners & \fixed & TC-A07, TC-A08, deployed \\
+\bottomrule
+\end{longtable}
+
+\chapter{Regression Test Suite}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}X l@{}}
+\toprule
+\textbf{Flow re-verified} & \textbf{Result} \\
+\midrule
+Admin roles unaffected by the field-staff removal (\texttt{admin}, \texttt{operations}, \texttt{finance}, \texttt{crm}) still land and navigate normally & \pass \\
+Existing shipments with a courier name not in the active-partner list still display and remain editable & \pass \\
+Sender-state auto-resolution from pincode lookup still populates the new select correctly with a matching canonical value & \pass \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chapter{Test Summary Report}
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Test cases executed & 10 \\
+Pass rate & 100\% (10/10) \\
+Defects found & 3 (0 Critical/High, 2 Medium, 1 Low) \\
+Defects fixed \& deployed & 3/3 \\
+\end{tabular}
+\end{center}
+
+\chapter{Test Closure Report}
+
+\section{Exit Criteria Assessment}
+No role stranded on a removed page; every converted field verified functional and correctly falls back where a canonical list doesn't fully cover real data; 0 new type errors; both deploys this cycle verified with matching image digests and healthy HTTP checks.
+
+\section{Lessons Learned}
+Before deleting a page, trace every reference to it first --- not just the nav link, but redirect targets and login-level role gates. A page can be a dependency of logic far from its own directory.
+
+\section{Recommendation}
+\textbf{Approved for UAT.}
+
+\chapter{User Acceptance Testing (UAT) Sign-off}
+
+\section{Features Presented for Acceptance}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Field-staff roles no longer using this app are cleanly denied at login with a clear message.
+  \item Receiver/sender country and sender state fields are now selects, not free text.
+  \item AWB courier assignment reads from the live partner list with a manual fallback for one-off carriers.
+\end{enumerate}
+
+\section{Sign-off}
+\vspace{1.5em}
+\begin{tabularx}{\textwidth}{@{}X X@{}}
+Prepared by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+Reviewed by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+Accepted by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+\end{tabularx}
+\vspace{1em}
+\noindent\textbf{Decision:} \; $\square$ Accepted \quad $\square$ Accepted with conditions \quad $\square$ Rejected
+\vspace{1em}
+\noindent\textbf{Conditions / comments:}\\[4em]
+
+\end{document}

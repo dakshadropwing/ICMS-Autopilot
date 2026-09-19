@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { superadminApi, PlatformAuditLog } from '@/lib/api';
 import { KeyRound, RefreshCw, ShieldAlert, Eye, Loader2 } from 'lucide-react';
 import { PageHeader, ErrorState, EmptyState } from '@/components/ui';
+import { auditCellText } from '@/lib/audit-format';
 
 export default function ImpersonationPage() {
   const [logs, setLogs] = useState<PlatformAuditLog[]>([]);
@@ -82,7 +83,7 @@ export default function ImpersonationPage() {
                         : <span style={{ color: 'var(--text-4)' }}>—</span>
                       }
                     </td>
-                    <td style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>{log.reason || log.new_value || '—'}</td>
+                    <td style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 12 }}>{auditCellText(log.reason, log.new_value)}</td>
                     <td style={{ textAlign: 'right' }}>
                       <Link href="/audit-logs" className="btn btn-ghost btn-sm p-1.5"><Eye size={13} /></Link>
                     </td>

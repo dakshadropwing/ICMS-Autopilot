@@ -8,6 +8,7 @@ from typing import List, Optional
 
 
 from app.core.deps import get_db, require_role, get_tenant_id
+from app.core.rbac import require_permission, can_grant_role, can_manage_user
 from app.core.timeutils import ist_day_bounds
 from app.core.security import (
     get_password_hash,
@@ -439,10 +440,16 @@ def list_all_users(
 def create_staff_user(
     body: StaffCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    current_user: User = Depends(require_permission("users.manage")),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Create a staff account with an admin-specified role, scoped to the current tenant."""
+    """Create a staff account with an admin-specified role, scoped to the current tenant.
+
+    Requires the `users.manage` permission (admin/superadmin by default), and the
+    caller may only grant a role that does not outrank their own — never
+    `superadmin` through this tenant API. This closes the escalation where a
+    crm/operations user could mint a platform superadmin.
+    """
     # Normalise to match login_user()'s lookup, which lowercases.
     email = body.email.lower().strip()
 
@@ -463,6 +470,12 @@ def create_staff_user(
             status_code=422,
             detail="Unknown role '{0}'. Allowed: {1}.".format(
                 body.role, ", ".join(sorted(VALID_ROLES))),
+        )
+
+    if not can_grant_role(current_user, body.role):
+        raise HTTPException(
+            status_code=403,
+            detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
 
     hashed_password = get_password_hash(body.password)
@@ -494,10 +507,15 @@ def update_user(
     user_id: int,
     body: StaffUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*ADMIN_ROLES)),
+    current_user: User = Depends(require_permission("users.manage")),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Update role, name, phone, or is_active of a user within the current tenant."""
+    """Update role, name, phone, or is_active of a user within the current tenant.
+
+    Requires `users.manage`. A caller may not act on a user who outranks them,
+    nor assign a role above their own (or `superadmin`) — preventing escalation
+    by editing an existing account.
+    """
     user = db.query(User).filter(
         User.id == user_id,
         User.tenant_id == tenant_id,
@@ -505,11 +523,23 @@ def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    if not can_manage_user(current_user, user):
+        raise HTTPException(
+            status_code=403,
+            detail="You are not permitted to modify this user.",
+        )
+
     if body.role is not None and body.role not in VALID_ROLES:
         raise HTTPException(
             status_code=422,
             detail="Unknown role '{0}'. Allowed: {1}.".format(
                 body.role, ", ".join(sorted(VALID_ROLES))),
+        )
+
+    if body.role is not None and not can_grant_role(current_user, body.role):
+        raise HTTPException(
+            status_code=403,
+            detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
 
     before = audit_service.snapshot(user, ("full_name", "phone", "role", "is_active"))
@@ -533,6 +563,13 @@ def update_user(
 
     db.commit()
     db.refresh(user)
+    # Invalidate the cached user so a deactivation / role change takes effect
+    # immediately instead of lingering for the 120s cache TTL.
+    try:
+        from app.core.cache import user_cache
+        user_cache.delete(f"user:{user.id}")
+    except Exception:
+        pass
     return user
 
 

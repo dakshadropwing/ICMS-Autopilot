@@ -14,6 +14,7 @@ import {
 import { superadminApi, usageApi, publicApi, TenantInfo, PlatformAuditLog, TenantUserOut, SaaSPlan, TenantIntegrationOverride } from '@/lib/api';
 import { ConfirmModal, ErrorState, EmptyState, SkeletonTable } from '@/components/ui';
 import { isValidEmail, isValidPhone, isValidDomain, isValidHexColor, isValidUrl } from '@/lib/validation';
+import { auditCellText, prettyJson } from '@/lib/audit-format';
 
 type Tab = 'overview' | 'subscription' | 'branding' | 'domains' | 'features' | 'users' | 'integrations' | 'webhooks' | 'usage' | 'activity';
 
@@ -736,7 +737,7 @@ function FeaturesTab({ tenantId }: { tenantId: number }) {
                   <div style={{ fontSize: 10, fontFamily: 'monospace', color: 'var(--text-4)', marginTop: 2 }}>{key}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                  <button onClick={() => setEditingConfig({ key, is_enabled: isEnabled, config: feat.config || '{}' })} className="btn btn-ghost btn-sm p-1.5"><Settings size={12} /></button>
+                  <button onClick={() => setEditingConfig({ key, is_enabled: isEnabled, config: prettyJson(feat.config) || '{}' })} className="btn btn-ghost btn-sm p-1.5"><Settings size={12} /></button>
                   <button
                     onClick={() => handleToggle(key, isEnabled, feat.config || '{}')}
                     disabled={isSaving}
@@ -1295,7 +1296,7 @@ function ActivityTab({ tenantId }: { tenantId: number }) {
                     </td>
                     <td><span style={{ fontFamily: 'monospace', fontSize: 11, background: 'var(--surface-subtle)', padding: '1px 6px', borderRadius: 4, color: 'var(--text-2)' }}>{log.action}</span></td>
                     <td style={{ color: 'var(--text-2)' }}>{log.entity_type}{log.entity_id ? ` #${log.entity_id}` : ''}</td>
-                    <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 11 }}>{log.reason || log.new_value || '—'}</td>
+                    <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-3)', fontSize: 11 }}>{auditCellText(log.reason, log.new_value)}</td>
                   </tr>
                 ))}
               </tbody>

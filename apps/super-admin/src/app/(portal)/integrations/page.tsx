@@ -194,6 +194,20 @@ export default function IntegrationsPage() {
                   <input className={inp} type="text" maxLength={256} placeholder="e.g. 11904721" value={form.meter_number} onChange={e => setForm(p => ({ ...p, meter_number: e.target.value }))} style={{ fontFamily: 'monospace' }} />
                 </div>
               </div>
+              <div>
+                <label className={lbl} style={{ color: 'var(--text-2)' }}>Webhook Secret</label>
+                <input className={inp} type="password" maxLength={256} placeholder="Used to verify inbound webhook signatures" value={form.webhook_secret} onChange={e => setForm(p => ({ ...p, webhook_secret: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+              </div>
+              <div className="rg-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Supported Services</label>
+                  <input className={inp} type="text" maxLength={256} placeholder="* for all, or comma-separated codes" value={form.supported_services} onChange={e => setForm(p => ({ ...p, supported_services: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                </div>
+                <div>
+                  <label className={lbl} style={{ color: 'var(--text-2)' }}>Supported Countries</label>
+                  <input className={inp} type="text" maxLength={256} placeholder="* for all, or comma-separated ISO codes" value={form.supported_countries} onChange={e => setForm(p => ({ ...p, supported_countries: e.target.value }))} style={{ fontFamily: 'monospace' }} />
+                </div>
+              </div>
 
               {/* Test connection */}
               <div className="panel p-4 space-y-3">

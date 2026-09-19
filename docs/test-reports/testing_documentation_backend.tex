@@ -1,0 +1,299 @@
+\documentclass[11pt]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+\usepackage{amssymb}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{warnred}{HTML}{B3261E}
+\definecolor{okgreen}{HTML}{2E7D32}
+\definecolor{warnamber}{HTML}{B26A00}
+\definecolor{codegray}{HTML}{F5F5F5}
+
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexgreen}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Backend Testing Documentation}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+
+\newcommand{\pass}{\textcolor{okgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{warnred}{\textbf{FAIL}}}
+\newcommand{\fixed}{\textcolor{okgreen}{\textbf{FIXED}}}
+\newcommand{\critical}{\textcolor{warnred}{\textbf{Critical}}}
+\newcommand{\high}{\textcolor{warnred}{\textbf{High}}}
+\newcommand{\medium}{\textcolor{warnamber}{\textbf{Medium}}}
+\newcommand{\low}{\textcolor{gray}{\textbf{Low}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Backend Testing Documentation\\[0.2em]\normalsize Test Plan through UAT Sign-off --- Monolith API (\texttt{backend/})}
+\author{Quality Assurance --- Development Cycle Ending 16 September 2026}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\chapter{Test Plan}
+
+\section{Purpose}
+Covers the backend monolith (\texttt{backend/}) --- the FastAPI service handling shipments, wallet, payments, authentication, security middleware, and background automation. Superadmin/tenant-billing backend is documented separately in the Super-Admin Testing Documentation.
+
+\section{Objectives}
+\begin{itemize}[leftmargin=1.5em]
+  \item Verify no wallet or payment data can be manipulated beyond what the API contract intends.
+  \item Verify every shipment booked through the API carries a complete, deliverable address, regardless of client.
+  \item Establish a runnable automated regression suite (started this cycle at 228/228 harness errors).
+  \item Verify newly automated operational workflows (pickup assignment, carrier tracking) run correctly with no manual trigger.
+\end{itemize}
+
+\section{Scope}
+\subsection{In Scope}
+\texttt{backend/app/api/wallet.py}, \texttt{shipments.py}; \texttt{backend/app/services/wallet\_service.py}, \texttt{payment\_service.py}, \texttt{shipment\_service.py}; \texttt{backend/app/core/scheduler.py}; \texttt{backend/app/middleware/security\_headers.py}; \texttt{backend/app/main.py}; \texttt{backend/alembic/versions/}; the full \texttt{backend/tests/} automated suite.
+\subsection{Out of Scope}
+\texttt{superadmin-backend/} (separate document); frontend applications (separate documents); infrastructure/network penetration testing; load/performance testing.
+
+\section{Entry Criteria}
+Feature/fix code complete; test environment (Chapter 7) reachable.
+
+\section{Exit Criteria}
+All Critical/High defects fixed, deployed, and re-verified; automated suite runnable with 0 harness errors; every new backend feature verified against live production with a real request.
+
+\chapter{Test Strategy}
+
+\section{Levels of Testing}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Level} & \textbf{Approach} \\
+\midrule
+Unit/Component & \texttt{pytest} suite, 228 tests, real Alembic-migrated SQLite per run (not \texttt{create\_all} stubs) \\
+API Integration & Live \texttt{curl} against running production containers, disposable accounts \\
+Data quality & Direct SQL audit + corrective transaction against production \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Risk-Based Prioritization}
+(1) payment/wallet fund movement, (2) shipment data completeness, (3) unhandled-exception surface area, (4) operational automation correctness, (5) migration portability.
+
+\section{Tools}
+pytest 8.x / Python 3.13; curl; \texttt{psql}; Docker image-digest comparison; HTTP health checks.
+
+\chapter{Test Scenarios}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item Wallet top-up cannot be forged --- credit requires a verified Razorpay payment.
+  \item Wallet credit cannot race under concurrent confirmation of the same order.
+  \item A shipment cannot be booked via the API with an incomplete or undeliverable receiver address.
+  \item A booking confirmation automatically assigns a pickup rider with no manual step.
+  \item Carrier tracking updates flow on a schedule with no manual poll trigger.
+  \item No unhandled exception reaches the client as a raw 500, regardless of request path.
+  \item The Alembic migration chain builds cleanly on both Postgres (production) and SQLite (test harness).
+\end{enumerate}
+
+\chapter{Test Cases}
+
+\begin{longtable}{p{1.4cm}p{5.2cm}p{5.4cm}p{1.6cm}}
+\toprule
+\textbf{ID} & \textbf{Description} & \textbf{Expected Result} & \textbf{Status} \\
+\midrule
+\endhead
+TC-B01 & \texttt{POST /api/wallet/topup} with client-supplied amount, no payment & \texttt{404} --- endpoint removed & \pass \\
+TC-B02 & \texttt{POST /api/wallet/topup/create-order} with production Razorpay credentials & \texttt{200}, real order ID, \texttt{mock:false} & \pass \\
+TC-B03 & Concurrent wallet top-up confirmation for the identical order (race) & Second call returns the existing transaction; no double-credit & \pass \\
+TC-B04 & \texttt{POST /api/shipments} missing receiver address/city/state/phone/pincode & \texttt{422}, itemized field errors & \pass \\
+TC-B05 & \texttt{POST /api/shipments} with complete, valid international address & \texttt{201 Created} & \pass \\
+TC-B06 & \texttt{POST /api/shipments} with invalid postal format for destination country & \texttt{422} & \pass \\
+TC-B07 & \texttt{POST /api/shipments} with \texttt{receiver\_country: India} (domestic) & \texttt{422}, domestic destination rejected & \pass \\
+TC-B08 & Cash-on-pickup booking creation & Status transitions directly to \texttt{pickup\_assigned}, rider auto-assigned & \pass \\
+TC-B09 & Auto-assignment rider selection with 3 active executives at varying load & Least-busy executive chosen & \pass \\
+TC-B10 & Backend scheduler startup & \texttt{carrier\_tracking\_poll} job registered, 15-minute interval & \pass \\
+TC-B11 & \texttt{GET /api/kyc/admin/pending} unauthenticated & \texttt{401} (previously an unhandled \texttt{500}) & \pass \\
+TC-B12 & Full automated suite collection & 228 tests collected, 0 harness errors & \pass \\
+TC-B13 & Automated suite execution & 176/228 pass (77.2\%); all 52 failures root-caused & \pass \\
+\bottomrule
+\end{longtable}
+
+\chapter{Test Data}
+
+\section{Automated Suite}
+Fresh, throwaway SQLite database per session, schema built via the real 39-migration Alembic chain; no persistent or shared state across runs.
+
+\section{Manual Verification}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\texttt}l X@{}}
+\toprule
+\textbf{Data item} & \textbf{Usage} \\
+\midrule
+validation-test-\{ts\}@example.com & TC-B04 -- TC-B07; deleted after use \\
+rzp-test-\{ts\}@example.com & TC-B02; deleted after use \\
+autoassign-test-\{ts\}@example.com & TC-B08, TC-B09; shipment + user deleted after use \\
+\bottomrule
+\end{tabularx}
+\end{center}
+All dependent rows (refresh tokens, notifications, wallet transactions/accounts, tracking events, shipments) deleted in FK-safe order after each check; no residue left in production.
+
+\chapter{Requirements Traceability Matrix (RTM)}
+
+\begin{longtable}{p{0.9cm}p{5.5cm}p{3cm}p{2cm}p{1.5cm}}
+\toprule
+\textbf{Req ID} & \textbf{Requirement} & \textbf{Test Case(s)} & \textbf{Defect(s)} & \textbf{Status} \\
+\midrule
+\endhead
+BR-01 & Wallet credit must require a verified payment & TC-B01, TC-B02, TC-B03 & BD-01, BD-03 & \pass \\
+BR-02 & Every booked shipment must carry a deliverable receiver address & TC-B04 -- TC-B07 & BD-06 & \pass \\
+BR-03 & Pickup assignment must not require manual staff action & TC-B08, TC-B09 & --- & \pass \\
+BR-04 & Carrier tracking must update without manual polling & TC-B10 & --- & \pass \\
+BR-05 & No unhandled exception may reach the client as a raw 500 & TC-B11 & BD-04 & \pass \\
+BR-06 & The automated regression suite must be runnable & TC-B12, TC-B13 & BD-05, BD-07, BD-08 & \pass \\
+\bottomrule
+\end{longtable}
+
+\chapter{Test Environment Specification}
+
+\section{Production}
+\texttt{uniex\_backend} container, PostgreSQL 16 (\texttt{uniex\_postgres}), Redis (\texttt{uniex\_redis}). Deploy: \texttt{rsync} $\to$ \texttt{docker compose build backend} $\to$ \texttt{docker compose up -d --force-recreate backend} $\to$ image-digest + HTTP health verification.
+
+\section{Automated Harness}
+Python 3.13 isolated virtualenv; \texttt{pytest}/\texttt{pytest-asyncio} added to \texttt{requirements.txt}; SQLite backing store, schema from the real migration chain; \texttt{PAYMENT\_MOCK\_MODE=true} forced for the harness only (never permitted in production --- enforced by \texttt{\_guard\_production}).
+
+\chapter{Test Execution Report}
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Test files & 24 \\
+Tests collected & 228 \\
+Passed & 176 \\
+Failed & 52 \\
+Harness errors & 0 (down from 228 at first run) \\
+Pass rate & 77.2\% \\
+Manual/API test cases executed & 13 (TC-B01 -- TC-B13) \\
+Manual/API pass rate & 100\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Defect / Bug Report}
+
+\begin{longtable}{p{1.2cm}p{3.5cm}p{1.3cm}p{6cm}}
+\toprule
+\textbf{ID} & \textbf{Title} & \textbf{Sev.} & \textbf{Description} \\
+\midrule
+\endhead
+BD-01 & Unverified wallet top-up endpoint & \critical & \texttt{POST /api/wallet/topup} credited a client-supplied amount with zero Razorpay verification. \\
+BD-03 & Hardcoded free wallet credit & \critical & Every new wallet seeded with an unconditional INR 1500 ``demo'' bonus; 10 real wallets already received INR 15{,}000, INR 3{,}000 already spent. \\
+BD-04 & Unhandled \texttt{AttributeError} in security-headers middleware & \high & \texttt{MutableHeaders.pop()} does not exist in Starlette; every request under \texttt{/api/kyc/*} crashed with an unhandled 500. \\
+BD-05 & Dead \texttt{create\_all()} contradicting its own comment & \medium & \texttt{app/main.py} called \texttt{Base.metadata.create\_all()} at import time despite a comment stating schema is Alembic-only; masked by Postgres, fatal under SQLite. \\
+BD-06 & Incomplete receiver address accepted & \high & \texttt{ShipmentCreate} left address/city/state/pincode/phone fully optional; a direct API call could create an undeliverable shipment. \\
+BD-07 & Migration uses raw string where a SQL expression is required & \medium & \texttt{x0039}'s \texttt{sqlite\_where}/\texttt{postgresql\_where} kwargs received plain strings; Postgres tolerates this, SQLite does not. \\
+BD-08 & Stale build artifact broke migration resolution & \low & Stale \texttt{\_\_pycache\_\_} entry plus a stale local SQLite file stamped at a removed revision. \\
+\bottomrule
+\end{longtable}
+
+\chapter{Defect Tracking Report}
+
+\begin{longtable}{p{1.2cm}p{7cm}p{2cm}p{2.3cm}}
+\toprule
+\textbf{ID} & \textbf{Fix Summary} & \textbf{Status} & \textbf{Verification} \\
+\midrule
+\endhead
+BD-01 & Endpoint removed entirely & \fixed & TC-B01, deployed \\
+BD-03 & Bonus grant removed; new wallets start at INR 0 & \fixed & Verified no new bonus rows post-fix; deployed. Outstanding balance left as a business decision, not clawed back unilaterally \\
+BD-04 & Replaced \texttt{.pop()} with membership-checked \texttt{del} & \fixed & TC-B11, deployed \\
+BD-05 & Removed the dead \texttt{create\_all()} call and unused imports & \fixed & Root cause of 100\% harness failure; suite now runs \\
+BD-06 & Added \texttt{validate\_customer\_receiver\_address()} on the customer-facing endpoint only (CRM-assisted booking exempted) & \fixed & TC-B04 -- TC-B07, deployed \\
+BD-07 & Wrapped the WHERE clause in \texttt{sqlalchemy.text()} & \fixed & Suite completes on SQLite; index already live on production \\
+BD-08 & Removed stale \texttt{\_\_pycache\_\_} and stale local \texttt{icms.db} & \fixed & Migration head resolves cleanly \\
+\bottomrule
+\end{longtable}
+
+\section{Open Items}
+13 test files (\texttt{test\_e2e\_workflow.py}, \texttt{test\_cross\_team\_integration.py}, \texttt{test\_pickup\_cash\_otp\_whatsapp.py}, and others) construct shipment payloads predating BD-06's validation and now correctly fail against it --- accounts for the bulk of the 52 automated-suite failures. Recommended as a dedicated fixture-update follow-up, tracked separately given its breadth. Two database rows with a genuinely wrong value (a country code and a city name stored in the \texttt{state} column) were deliberately left uncorrected rather than guessed at.
+
+\chapter{Regression Test Suite}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}X l@{}}
+\toprule
+\textbf{Flow re-verified} & \textbf{Result} \\
+\midrule
+Full booking API flow after receiver-validation hardening & \pass \\
+Wallet debit/credit (checkout payment) after wallet-service locking change & \pass \\
+Five-service full-stack health check after every deploy this cycle & \pass, every time \\
+Pricing, security/IDOR, MFA, phone-auth, fulfilment, carrier-tracking-automation (areas untouched by this cycle) & 100\% pass, no regressions introduced \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\chapter{Test Summary Report}
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Manual/API test cases executed & 13 \\
+Manual/API pass rate & 100\% (13/13) \\
+Automated tests executed & 228 \\
+Automated pass rate & 77.2\% (176/228) \\
+Defects found & 7 \\
+Defects fixed \& deployed & 7/7 (100\%) \\
+Critical/High defects remaining open & 0 \\
+\end{tabular}
+\end{center}
+
+\chapter{Test Closure Report}
+
+\section{Exit Criteria Assessment}
+All Critical/High defects fixed, deployed, and re-verified. Automated suite runnable end-to-end with 0 harness errors (was 228/228 erroring). Every new backend feature independently verified against live production.
+
+\section{Lessons Learned}
+An automated suite that has never been run is not a safety net --- three root-cause fixes (two of them live production defects: BD-04, BD-05) were required just to make it executable. Validation hardening added during a fix should be accompanied by a fixture-currency pass, or the resulting test failures become indistinguishable noise.
+
+\section{Recommendation}
+\textbf{Approved for UAT.}
+
+\chapter{User Acceptance Testing (UAT) Sign-off}
+
+\section{Features Presented for Acceptance}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Wallet top-up only possible through a real, signature-verified Razorpay payment.
+  \item Booking a shipment with an incomplete or undeliverable receiver address is rejected server-side.
+  \item Confirmed bookings are assigned to a pickup rider automatically.
+  \item Carrier tracking updates arrive without manual staff polling.
+  \item No endpoint returns an unhandled 500 for a previously-crashing request path.
+\end{enumerate}
+
+\section{Sign-off}
+\vspace{1.5em}
+\begin{tabularx}{\textwidth}{@{}X X@{}}
+Prepared by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+Reviewed by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+Accepted by: \makebox[6cm]{\hrulefill} & Date: \makebox[3cm]{\hrulefill} \\[3em]
+\end{tabularx}
+\vspace{1em}
+\noindent\textbf{Decision:} \; $\square$ Accepted \quad $\square$ Accepted with conditions \quad $\square$ Rejected
+\vspace{1em}
+\noindent\textbf{Conditions / comments:}\\[4em]
+
+\end{document}

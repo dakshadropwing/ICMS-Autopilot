@@ -1,0 +1,97 @@
+\documentclass[11pt]{report}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{colortbl}
+\usepackage{tabularx}
+
+\definecolor{uniexgreen}{HTML}{1A4A22}
+\definecolor{codegray}{HTML}{F5F5F5}
+\definecolor{getcolor}{HTML}{2E7D32}
+\definecolor{postcolor}{HTML}{1565C0}
+\definecolor{patchcolor}{HTML}{B26A00}
+
+\titleformat{\chapter}[block]{\Huge\bfseries\color{uniexgreen}}{\thechapter.}{0.5em}{}
+\titleformat{\section}{\Large\bfseries\color{uniexgreen}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{uniexgreen}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{UniEx --- Customer Portal API Reference}}
+\fancyhead[R]{\small\textcolor{gray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray}, xleftmargin=8pt, xrightmargin=8pt,
+}
+
+\newcommand{\GET}{\textcolor{getcolor}{\textbf{GET}}}
+\newcommand{\POST}{\textcolor{postcolor}{\textbf{POST}}}
+\newcommand{\PATCH}{\textcolor{patchcolor}{\textbf{PATCH}}}
+
+\title{\textcolor{uniexgreen}{\Huge UniEx Platform}\\[0.3em]\Large Customer Portal API Reference\\[0.2em]\normalsize APIs Consumed by \texttt{apps/unified-portal}}
+\author{Generated from \texttt{packages/api-client/src/}}
+\date{16 September 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\chapter{Overview}
+
+\section{Purpose}
+\texttt{apps/unified-portal} is the customer-facing booking application. Like the admin console, it owns no API of its own and consumes the backend monolith exclusively through the shared \texttt{@uniex/api-client} package.
+
+\chapter{Consumed Modules}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Client module} & \textbf{Backend concern} \\
+\midrule
+\texttt{auth.ts} & Register, login, phone OTP, MFA, password reset \\
+\texttt{shipments.ts} (customer routes) & Book, list, track, receipt \\
+\texttt{payments.ts} & Razorpay order creation and verification for shipment checkout \\
+\texttt{pricing.ts} & Live rate calculator quotes \\
+\texttt{coupons.ts} & Apply/validate a promo code \\
+\texttt{documents.ts} & AWB label, customs invoice retrieval \\
+\texttt{kyc.ts} (customer routes) & Document upload, status \\
+\texttt{blog.ts} & Public content pages \\
+\texttt{core.ts} & Shared \texttt{apiFetch} wrapper, base URL resolution \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Wallet endpoints (\texttt{/api/wallet/*}) are called directly rather than through a dedicated client module.
+
+\chapter{Booking Flow --- Endpoint Sequence}
+
+\begin{center}
+\begin{tabular}{cll}
+\toprule
+\textbf{Step} & \textbf{Endpoint} & \textbf{Purpose} \\
+\midrule
+1 & \GET~\texttt{/api/pricing/calculate} & Live courier quote as package details are entered \\
+2 & \GET~(external) zippopotam.us & Client-side postal $\to$ city/state auto-fill, debounced \\
+3 & \POST~\texttt{/api/coupons/validate} & Apply a promo code to the live total \\
+4 & \POST~\texttt{/api/shipments} & Book --- server re-validates price, receiver-address completeness, and destination legality \\
+5 & \POST~\texttt{/api/wallet/topup/create-order} \newline or \texttt{/api/payments/create-order} & Depending on payment method chosen \\
+6 & \POST~\texttt{/api/wallet/topup/verify} \newline or \texttt{/api/payments/verify} & Signature-verified confirmation \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Client-Side Validation (Companion to Server Enforcement)}
+\texttt{src/lib/pincode.ts} and \texttt{validation.ts} enforce, before any request is sent: receiver/sender city and state must match a letter-only pattern (rejecting digits/symbols) and, for pickup city, an \texttt{INVALID\_CITY\_WORDS} blocklist (\texttt{test}, \texttt{dummy}, \texttt{demo}, etc.); pickup state must exactly match \texttt{INDIAN\_STATES}; destination country is drawn from \texttt{src/lib/countries.ts}'s canonical list. These mirror, but do not replace, the server-side enforcement documented in the Backend API Reference, Chapter 3.
+
+\chapter{Not Consumed by This App}
+\texttt{superadmin.ts}; any admin-only \texttt{/api/admin/*} or \texttt{/api/crm/*} route; any \texttt{/internal/*} route.
+
+\end{document}

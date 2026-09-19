@@ -16,6 +16,8 @@ from app.core.rbac import (
     get_role_permissions,
     require_permission,
     ALL_PERMISSION_CODES,
+    can_grant_role,
+    can_manage_user,
 )
 from app.models.rbac import Permission, Role
 from app.models.user import User
@@ -53,10 +55,19 @@ def list_permissions(
 @router.get("/roles", response_model=List[RoleOut])
 def list_roles(
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("rbac.manage")),
+    current_user: User = Depends(require_permission("rbac.manage")),
 ):
     ensure_rbac_seeded(db)
-    roles = db.query(Role).order_by(Role.is_system.desc(), Role.name).all()
+    q = db.query(Role)
+    # Non-superadmins see the shared system roles plus their own tenant's custom
+    # roles — never another tenant's custom roles.
+    if current_user.role != "superadmin":
+        q = q.filter(
+            (Role.is_system.is_(True))
+            | (Role.tenant_id == current_user.tenant_id)
+            | (Role.tenant_id.is_(None))
+        )
+    roles = q.order_by(Role.is_system.desc(), Role.name).all()
     return [_role_to_out(r) for r in roles]
 
 
@@ -64,7 +75,7 @@ def list_roles(
 def create_role(
     body: RoleCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("rbac.manage")),
+    current_user: User = Depends(require_permission("rbac.manage")),
 ):
     ensure_rbac_seeded(db)
     name = body.name.strip().lower().replace(" ", "_")
@@ -75,7 +86,10 @@ def create_role(
     if invalid:
         raise HTTPException(status_code=422, detail=f"Unknown permission(s): {', '.join(invalid)}")
 
-    role = Role(name=name, description=body.description, is_system=False)
+    # Custom roles are owned by the creator's tenant (superadmin creates
+    # platform-wide roles with no tenant).
+    owner_tenant = None if current_user.role == "superadmin" else current_user.tenant_id
+    role = Role(name=name, description=body.description, is_system=False, tenant_id=owner_tenant)
     if body.permissions:
         perms = db.query(Permission).filter(Permission.code.in_(body.permissions)).all()
         role.permissions = perms
@@ -90,11 +104,19 @@ def update_role(
     role_id: int,
     body: RoleUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("rbac.manage")),
+    current_user: User = Depends(require_permission("rbac.manage")),
 ):
     role = db.query(Role).filter(Role.id == role_id).first()
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
+
+    # A tenant admin must not edit a shared system role (it would change that
+    # role's meaning for every tenant) nor another tenant's custom role.
+    if current_user.role != "superadmin":
+        if role.is_system:
+            raise HTTPException(status_code=403, detail="System roles can only be edited by a platform superadmin.")
+        if role.tenant_id is not None and role.tenant_id != current_user.tenant_id:
+            raise HTTPException(status_code=404, detail="Role not found")
 
     if body.description is not None:
         role.description = body.description
@@ -115,13 +137,16 @@ def update_role(
 def delete_role(
     role_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("rbac.manage")),
+    current_user: User = Depends(require_permission("rbac.manage")),
 ):
     role = db.query(Role).filter(Role.id == role_id).first()
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
     if role.is_system:
         raise HTTPException(status_code=400, detail="System roles cannot be deleted")
+    # Only the owning tenant (or superadmin) may delete a custom role.
+    if current_user.role != "superadmin" and role.tenant_id is not None and role.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=404, detail="Role not found")
     in_use = db.query(User).filter(User.role == role.name).count()
     if in_use:
         raise HTTPException(
@@ -137,15 +162,29 @@ def delete_role(
 def assign_role(
     body: AssignRoleRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("rbac.manage")),
+    current_user: User = Depends(require_permission("rbac.manage")),
 ):
     ensure_rbac_seeded(db)
     role = db.query(Role).filter(Role.name == body.role).first()
     if role is None:
         raise HTTPException(status_code=404, detail=f"Role '{body.role}' not found")
-    user = db.query(User).filter(User.id == body.user_id).first()
+
+    # Scope the target user to the caller's tenant (superadmin is cross-tenant),
+    # so a tenant admin cannot re-role users in other tenants.
+    user_q = db.query(User).filter(User.id == body.user_id)
+    if current_user.role != "superadmin":
+        user_q = user_q.filter(User.tenant_id == current_user.tenant_id)
+    user = user_q.first()
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
+
+    # Prevent privilege escalation: cannot grant a role above your own (or
+    # superadmin), and cannot re-role a user who already outranks you.
+    if not can_manage_user(current_user, user):
+        raise HTTPException(status_code=403, detail="You are not permitted to modify this user.")
+    if not can_grant_role(current_user, role.name):
+        raise HTTPException(status_code=403, detail=f"You are not permitted to grant the role '{role.name}'.")
+
     user.role = role.name
     db.commit()
     # Invalidate the cached user so the new role takes effect immediately.

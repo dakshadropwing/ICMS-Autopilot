@@ -37,7 +37,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
         # ── Clickjacking ──────────────────────────────────────────────────────
         if is_preview:
-            response.headers.pop("X-Frame-Options", None)
+            # Starlette's MutableHeaders has no .pop() — del + membership
+            # check is the supported way to conditionally remove a header.
+            if "X-Frame-Options" in response.headers:
+                del response.headers["X-Frame-Options"]
             response.headers["Content-Security-Policy"] = "frame-ancestors *"
             response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
             response.headers["Access-Control-Allow-Origin"] = "*"

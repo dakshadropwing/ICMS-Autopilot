@@ -22,7 +22,7 @@ from fastapi import (
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, get_current_user_optional, get_db
+from app.core.deps import get_current_user, get_db
 from app.core.config import settings
 from app.core.rbac import user_has_permission
 from app.core.security import decode_access_token
@@ -48,26 +48,6 @@ router = APIRouter(prefix="/support/live", tags=["live-support"])
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def _get_effective_user(db: Session, current_user: Optional[User]) -> User:
-    if current_user is not None:
-        return current_user
-    guest = db.query(User).filter(User.email == "guest@uniex.in").first()
-    if not guest:
-        guest = User(
-            email="guest@uniex.in",
-            hashed_password="guest_no_login_account",
-            full_name="Guest Customer",
-            role="customer",
-            tenant_id=getattr(settings, "DEFAULT_TENANT_ID", 1) or 1,
-            is_active=True,
-            is_verified=True,
-        )
-        db.add(guest)
-        db.commit()
-        db.refresh(guest)
-    return guest
-
-
 def _is_staff(db: Session, user: User) -> bool:
     if user.role in ("superadmin", "admin", "operations", "crm", "support"):
         return True
@@ -99,22 +79,31 @@ def _enrich(db: Session, conv: SupportConversation, viewer: User) -> Conversatio
     last = (
         db.query(SupportMessage)
         .filter(SupportMessage.conversation_id == conv.id)
-        .order_by(SupportMessage.created_at.desc())
+        .order_by(SupportMessage.created_at.desc(), SupportMessage.id.desc())
         .first()
     )
     if last is not None:
         out.last_message_preview = (last.body[:120]) if last.body else None
-    # Unread = messages the viewer didn't send and hasn't been marked read.
-    out.unread_count = (
-        db.query(SupportMessage)
-        .filter(
-            SupportMessage.conversation_id == conv.id,
-            SupportMessage.sender_id != viewer.id,
-            SupportMessage.read_at.is_(None),
-        )
-        .count()
-    )
+    out.unread_count = _unread_count(db, conv, viewer)
     return out
+
+
+def _unread_count(db: Session, conv: SupportConversation, viewer: User) -> int:
+    """Unread messages for this viewer, tracked per participant.
+
+    The customer's unread are staff/bot messages (is_staff=True) after their
+    own read pointer; staff's unread are the customer's messages (is_staff=False)
+    after the shared staff pointer. Using is_staff (not sender_id) also means bot
+    replies — which are persisted under the customer's id — still count as unread
+    for the customer.
+    """
+    is_customer = viewer.id == conv.customer_id
+    pointer = conv.customer_last_read_at if is_customer else conv.staff_last_read_at
+    q = db.query(SupportMessage).filter(SupportMessage.conversation_id == conv.id)
+    q = q.filter(SupportMessage.is_staff.is_(True) if is_customer else SupportMessage.is_staff.is_(False))
+    if pointer is not None:
+        q = q.filter(SupportMessage.created_at > pointer)
+    return q.count()
 
 
 def _serialize_message(msg: SupportMessage) -> dict:
@@ -132,8 +121,11 @@ def _generate_bot_reply(db: Session, customer: User, text: str) -> str:
     shipment = None
     if found_awb:
         code = found_awb.group(1).upper()
+        # Scope the lookup to the requesting customer's own shipments — the bot
+        # must not let anyone read another customer's shipment by typing its AWB.
         shipment = db.query(Shipment).filter(
-            or_(Shipment.awb_number == code, Shipment.booking_number == code)
+            or_(Shipment.awb_number == code, Shipment.booking_number == code),
+            Shipment.customer_id == customer.id,
         ).first()
     
     if "track" in lower or "status" in lower or "where" in lower or "awb" in lower or found_awb:
@@ -239,10 +231,10 @@ def _persist_bot_reply(db: Session, conv: SupportConversation, customer: User, c
 async def create_conversation(
     body: ConversationCreate,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
     """Open a new live-support conversation with an opening message."""
-    user = _get_effective_user(db, current_user)
+    user = current_user
     now = datetime.datetime.utcnow()
     conv = SupportConversation(
         tenant_id=user.tenant_id or (getattr(settings, "DEFAULT_TENANT_ID", 1) or 1),
@@ -295,10 +287,10 @@ async def create_conversation(
 def list_conversations(
     status_filter: Optional[str] = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
     """List conversations. Staff see their tenant's; customers see their own."""
-    user = _get_effective_user(db, current_user)
+    user = current_user
     q = db.query(SupportConversation)
     if _is_staff(db, user):
         if user.role != "superadmin":
@@ -332,21 +324,22 @@ def staff_inbox(
 def get_conversation(
     conversation_id: int,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
-    user = _get_effective_user(db, current_user)
+    user = current_user
     conv = db.query(SupportConversation).filter(SupportConversation.id == conversation_id).first()
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     if not _can_access(db, user, conv):
         raise HTTPException(status_code=403, detail="Not permitted")
 
-    # Mark inbound messages as read for this viewer.
-    db.query(SupportMessage).filter(
-        SupportMessage.conversation_id == conv.id,
-        SupportMessage.sender_id != user.id,
-        SupportMessage.read_at.is_(None),
-    ).update({SupportMessage.read_at: datetime.datetime.utcnow()}, synchronize_session=False)
+    # Mark everything read up to now for THIS participant only (per-participant
+    # pointer — no longer clobbers the other side's unread count).
+    now = datetime.datetime.utcnow()
+    if user.id == conv.customer_id:
+        conv.customer_last_read_at = now
+    else:
+        conv.staff_last_read_at = now
     db.commit()
     db.refresh(conv)
 
@@ -363,10 +356,10 @@ async def post_message(
     conversation_id: int,
     body: MessageCreate,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
     """Send a message via REST (fallback when no socket is open). Broadcasts."""
-    user = _get_effective_user(db, current_user)
+    user = current_user
     conv = db.query(SupportConversation).filter(SupportConversation.id == conversation_id).first()
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -382,8 +375,8 @@ async def post_message(
     await support_manager.broadcast(
         _room(conv.id), {"type": "message", "message": _serialize_message(msg)}
     )
-    if not _is_staff(db, current_user):
-        bot_msg = _persist_bot_reply(db, conv, current_user, body.body)
+    if not _is_staff(db, user):
+        bot_msg = _persist_bot_reply(db, conv, user, body.body)
         if bot_msg:
             await support_manager.broadcast(
                 _room(conv.id), {"type": "message", "message": _serialize_message(bot_msg)}
@@ -401,9 +394,11 @@ async def update_status(
     conv = db.query(SupportConversation).filter(SupportConversation.id == conversation_id).first()
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    # Only staff change status.
+    # Only staff change status, and only within their own tenant.
     if not _is_staff(db, current_user):
         raise HTTPException(status_code=403, detail="Only support staff can change conversation status.")
+    if current_user.role != "superadmin" and conv.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
     conv.status = body.status
     if body.status in ("resolved", "closed"):
         conv.closed_at = datetime.datetime.utcnow()
@@ -429,9 +424,15 @@ def assign_agent(
     conv = db.query(SupportConversation).filter(SupportConversation.id == conversation_id).first()
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
+    if current_user.role != "superadmin" and conv.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
     agent = db.query(User).filter(User.id == body.agent_id).first()
-    if agent is None:
+    # The assignee must be a real support-staff member in the same tenant — never
+    # a customer or a user from another tenant.
+    if agent is None or not _is_staff(db, agent):
         raise HTTPException(status_code=404, detail="Agent not found")
+    if current_user.role != "superadmin" and agent.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=400, detail="Agent must belong to your organisation.")
     conv.assigned_agent_id = agent.id
     if conv.status == "open":
         conv.status = "pending"
@@ -443,11 +444,23 @@ def assign_agent(
 # ---------------------------------------------------------------------------
 # Persistence helper (shared by REST + WS)
 # ---------------------------------------------------------------------------
+def _safe_attachment_url(url: Optional[str]) -> Optional[str]:
+    """Only allow http(s) attachment URLs — drop javascript:/data:/other schemes
+    that would otherwise be stored and echoed to every participant (stored-XSS)."""
+    if not url:
+        return None
+    u = url.strip()
+    if u.lower().startswith("http://") or u.lower().startswith("https://"):
+        return u
+    return None
+
+
 def _persist_message(
     db: Session, conv: SupportConversation, sender: User,
     body: str, attachment_url: Optional[str] = None,
 ) -> SupportMessage:
     now = datetime.datetime.utcnow()
+    attachment_url = _safe_attachment_url(attachment_url)
     is_staff = _is_staff(db, sender) and sender.id != conv.customer_id
     msg = SupportMessage(
         conversation_id=conv.id,
