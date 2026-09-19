@@ -10,6 +10,7 @@ order both slip past the application-level check, the database will refuse
 to insert a second 'credit' transaction with the same (user_id, reference_id).
 """
 from alembic import op
+from sqlalchemy import text
 
 
 revision = 'x0039_wallet_topup_idem'
@@ -24,8 +25,8 @@ def upgrade() -> None:
         'wallet_transactions',
         ['user_id', 'reference_id'],
         unique=True,
-        postgresql_where="transaction_type = 'credit' AND reference_id IS NOT NULL",
-        sqlite_where="transaction_type = 'credit' AND reference_id IS NOT NULL",
+        postgresql_where=text("transaction_type = 'credit' AND reference_id IS NOT NULL"),
+        sqlite_where=text("transaction_type = 'credit' AND reference_id IS NOT NULL"),
     )
 
 

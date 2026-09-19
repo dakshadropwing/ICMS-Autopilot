@@ -83,13 +83,9 @@ const NAV_CATEGORIES = [
     ],
   },
   {
-    name: 'Rate Calculator',
+    name: 'Pricing',
     items: [
-      { href: '/pricing',                   label: 'Rate Calculator / Vendors', icon: Percent },
-      { href: '/pricing/global-config',     label: 'Global Config',           icon: Sliders },
-      { href: '/pricing/country-overrides', label: 'Country Overrides',       icon: Globe },
-      { href: '/pricing/customer-rules',    label: 'Customer Rules',          icon: LayoutList },
-      { href: '/pricing/lane-rates',        label: 'Lane Rates (Legacy)',      icon: Map },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent },
     ],
   },
   {
