@@ -6,15 +6,16 @@ import {
   DeliveryPartner,
   PartnerZone,
   PartnerRateSlab,
+  PartnerRateCategory,
 } from '@/lib/api';
 import {
   Search, Plus, Layers, Globe, Pencil, Trash2, Check, X,
-  AlertTriangle, CheckCircle2, Loader2, ArrowRight
+  AlertTriangle, CheckCircle2, Loader2
 } from 'lucide-react';
 import PortalModal from '../PortalModal';
 import SearchableCountrySelect from '../SearchableCountrySelect';
 
-const CATEGORY_OPTIONS = [
+const CATEGORY_OPTIONS: { value: PartnerRateCategory; label: string }[] = [
   { value: 'PARCEL', label: 'Parcel (general)' },
   { value: 'DOC', label: 'Documents' },
   { value: 'CLOTHING', label: 'Clothing' },
@@ -44,45 +45,40 @@ export default function RatesAndZonesPanel({
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Modals state
-  const [showAddSlabModal, setShowAddSlabModal] = useState(false);
-  const [editingSlab, setEditingSlab] = useState<PartnerRateSlab | null>(null);
+  // Single Combined Form State
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<{
+    type: 'zone' | 'slab';
+    zoneId?: number;
+    slabId?: number;
+  } | null>(null);
 
-  const [showAddZoneModal, setShowAddZoneModal] = useState(false);
-  const [editingZoneId, setEditingZoneId] = useState<number | null>(null);
-  const [editZoneVal, setEditZoneVal] = useState('');
+  const [entryForm, setEntryForm] = useState({
+    // Shared / Zone Identifier
+    zone: '',
+    service: '',
+    // Zone Mapping fields
+    country: '',
+    match_type: 'COUNTRY' as 'COUNTRY' | 'POSTCODE_PREFIX' | 'POSTCODE_RANGE',
+    match_value: '',
+    // Weight / Rate Slab fields
+    from_weight_kg: '0',
+    upto_weight_kg: '',
+    rate_basis: 'FLAT' as 'FLAT' | 'PER_KG' | 'INCREMENTAL_PER_KG',
+    rate: '',
+    category: 'PARCEL' as PartnerRateCategory,
+    min_charge: '',
+    min_weight_kg: '',
+    base_rate: '',
+    base_weight_kg: '',
+    increment_step_kg: '1.0',
+  });
+  const [savingEntry, setSavingEntry] = useState(false);
 
   // Delete states
   const [deletingSlabId, setDeletingSlabId] = useState<number | null>(null);
   const [deletingZoneId, setDeletingZoneId] = useState<number | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // Slab form state
-  const [slabForm, setSlabForm] = useState({
-    zone: '',
-    from_weight_kg: '0',
-    upto_weight_kg: '',
-    rate: '',
-    rate_basis: 'FLAT',
-    category: 'PARCEL',
-    base_rate: '',
-    base_weight_kg: '',
-    increment_step_kg: '1.0',
-    min_charge: '',
-    min_weight_kg: '',
-    service: '',
-  });
-  const [savingSlab, setSavingSlab] = useState(false);
-
-  // Zone form state
-  const [zoneForm, setZoneForm] = useState({
-    country: '',
-    match_type: 'COUNTRY',
-    match_value: '',
-    zone: '',
-    service: '',
-  });
-  const [savingZone, setSavingZone] = useState(false);
 
   // Combine and sort rows by zone
   const mergedRows = useMemo(() => {
@@ -135,103 +131,152 @@ export default function RatesAndZonesPanel({
     return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [zones, slabs]);
 
-  // Open add slab form (toggles inline form)
-  const openAddSlab = () => {
-    if (showAddSlabModal && !editingSlab) {
-      setShowAddSlabModal(false);
+  // Open New Entry (toggle)
+  const handleToggleForm = () => {
+    if (isFormOpen && !editingEntry) {
+      setIsFormOpen(false);
       return;
     }
-    setShowAddZoneModal(false);
-    setEditingSlab(null);
-    setSlabForm({
-      zone: existingZoneNames[0] || 'Zone 1',
-      from_weight_kg: '0',
-      upto_weight_kg: '5',
-      rate: '500',
-      rate_basis: 'FLAT',
-      category: 'PARCEL',
-      base_rate: '',
-      base_weight_kg: '',
-      increment_step_kg: '1.0',
-      min_charge: '',
-      min_weight_kg: '',
-      service: '',
-    });
-    setShowAddSlabModal(true);
+    setEditingEntry(null);
+    if (!entryForm.zone && existingZoneNames[0]) {
+      setEntryForm((prev) => ({ ...prev, zone: existingZoneNames[0] }));
+    }
+    setIsFormOpen(true);
   };
 
-  // Open edit slab form inline
-  const openEditSlab = (s: PartnerRateSlab) => {
-    setShowAddZoneModal(false);
-    setEditingSlab(s);
-    setSlabForm({
-      zone: s.zone,
-      from_weight_kg: String(s.from_weight_kg ?? 0),
+  // Open Edit for Zone Mapping Row
+  const openEditForZone = (z: PartnerZone) => {
+    setEditingEntry({ type: 'zone', zoneId: z.id });
+    setEntryForm((prev) => ({
+      ...prev,
+      zone: z.zone || '',
+      country: z.country || '',
+      match_type: (z.match_type as any) || 'COUNTRY',
+      match_value: z.match_value || '',
+      service: z.service || '',
+    }));
+    setIsFormOpen(true);
+  };
+
+  // Open Edit for Slab Row
+  const openEditForSlab = (s: PartnerRateSlab) => {
+    setEditingEntry({ type: 'slab', slabId: s.id });
+    setEntryForm((prev) => ({
+      ...prev,
+      zone: s.zone || '',
+      from_weight_kg: String(s.from_weight_kg ?? '0'),
       upto_weight_kg: String(s.upto_weight_kg ?? ''),
+      rate_basis: (s.rate_basis as any) || 'FLAT',
       rate: String(s.rate ?? ''),
-      rate_basis: s.rate_basis === 'INCREMENTAL_PER_KG' ? 'INCREMENTAL_PER_KG' : (s.rate_basis || 'FLAT'),
       category: s.category || 'PARCEL',
+      min_charge: s.min_charge != null ? String(s.min_charge) : '',
+      min_weight_kg: s.min_weight_kg != null ? String(s.min_weight_kg) : '',
       base_rate: s.base_rate != null ? String(s.base_rate) : '',
       base_weight_kg: s.base_weight_kg != null ? String(s.base_weight_kg) : '',
       increment_step_kg: s.increment_step_kg != null ? String(s.increment_step_kg) : '1.0',
-      min_charge: s.min_charge != null ? String(s.min_charge) : '',
-      min_weight_kg: s.min_weight_kg != null ? String(s.min_weight_kg) : '',
       service: s.service || '',
-    });
-    setShowAddSlabModal(true);
+    }));
+    setIsFormOpen(true);
   };
 
-  // Save Slab handler
-  const handleSaveSlab = async (e: React.FormEvent) => {
+  // Combined Form Submission (Zone mapping, Rate slab, or both)
+  const handleSaveEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slabForm.zone.trim() || !slabForm.upto_weight_kg || !slabForm.rate) return;
-
-    setSavingSlab(true);
     setMsg(null);
+
+    const targetZone = entryForm.zone.trim();
+    if (!targetZone) {
+      setMsg({ type: 'error', text: 'Zone identifier is required.' });
+      return;
+    }
+
+    const hasZoneData = Boolean(entryForm.country.trim());
+    const hasSlabData = Boolean(entryForm.upto_weight_kg.trim() && entryForm.rate.trim());
+
+    if (!hasZoneData && !hasSlabData) {
+      setMsg({
+        type: 'error',
+        text: 'Please fill in country mapping fields, weight rate slab fields, or both.',
+      });
+      return;
+    }
+
+    setSavingEntry(true);
     try {
-      const rateBasis = slabForm.rate_basis === 'BASE_PLUS_INCREMENT' ? 'INCREMENTAL_PER_KG' : slabForm.rate_basis;
-      const payload: any = {
-        zone: slabForm.zone.trim(),
-        from_weight_kg: parseFloat(slabForm.from_weight_kg) || 0,
-        upto_weight_kg: parseFloat(slabForm.upto_weight_kg),
-        rate: parseFloat(slabForm.rate),
-        rate_basis: rateBasis,
-        category: slabForm.category || 'PARCEL',
-      };
+      const tasks: Promise<any>[] = [];
+      const messages: string[] = [];
 
-      if (slabForm.base_rate !== '' && slabForm.base_rate != null) {
-        payload.base_rate = parseFloat(slabForm.base_rate);
-      }
-      if (slabForm.base_weight_kg !== '' && slabForm.base_weight_kg != null) {
-        payload.base_weight_kg = parseFloat(slabForm.base_weight_kg);
-      }
-      if (slabForm.increment_step_kg !== '' && slabForm.increment_step_kg != null) {
-        payload.increment_step_kg = parseFloat(slabForm.increment_step_kg);
-      }
-      if (slabForm.min_charge !== '' && slabForm.min_charge != null) {
-        payload.min_charge = parseFloat(slabForm.min_charge);
-      }
-      if (slabForm.min_weight_kg !== '' && slabForm.min_weight_kg != null) {
-        payload.min_weight_kg = parseFloat(slabForm.min_weight_kg);
-      }
-      if (slabForm.service && slabForm.service.trim()) {
-        payload.service = slabForm.service.trim();
+      // 1. Zone mapping handling
+      if (hasZoneData) {
+        const zonePayload: Partial<PartnerZone> = {
+          zone: targetZone,
+          country: entryForm.country.trim(),
+          match_type: entryForm.match_type,
+          match_value:
+            entryForm.match_type === 'COUNTRY'
+              ? entryForm.country.trim()
+              : entryForm.match_value.trim() || entryForm.country.trim(),
+        };
+        if (entryForm.service.trim()) {
+          zonePayload.service = entryForm.service.trim();
+        }
+
+        if (editingEntry?.type === 'zone' && editingEntry.zoneId) {
+          tasks.push(
+            deliveryPartnersApi.updateZone(editingEntry.zoneId, zonePayload).then(() => {
+              messages.push(`Zone mapping for ${targetZone} updated.`);
+            })
+          );
+        } else {
+          tasks.push(
+            deliveryPartnersApi.createZone(partner.code, zonePayload).then(() => {
+              messages.push(`Zone mapping for ${targetZone} created.`);
+            })
+          );
+        }
       }
 
-      if (editingSlab) {
-        await deliveryPartnersApi.updateSlab(partner.code, editingSlab.id, payload);
-        setMsg({ type: 'success', text: `Weight slab for ${slabForm.zone} updated successfully.` });
-      } else {
-        await deliveryPartnersApi.createSlab(partner.code, payload);
-        setMsg({ type: 'success', text: `Weight slab for ${slabForm.zone} created successfully.` });
+      // 2. Slab handling
+      if (hasSlabData) {
+        const slabPayload: Partial<PartnerRateSlab> = {
+          zone: targetZone,
+          from_weight_kg: parseFloat(entryForm.from_weight_kg) || 0,
+          upto_weight_kg: parseFloat(entryForm.upto_weight_kg),
+          rate: parseFloat(entryForm.rate),
+          rate_basis: entryForm.rate_basis,
+          category: entryForm.category,
+        };
+        if (entryForm.base_rate) slabPayload.base_rate = parseFloat(entryForm.base_rate);
+        if (entryForm.base_weight_kg) slabPayload.base_weight_kg = parseFloat(entryForm.base_weight_kg);
+        if (entryForm.increment_step_kg) slabPayload.increment_step_kg = parseFloat(entryForm.increment_step_kg);
+        if (entryForm.min_charge) slabPayload.min_charge = parseFloat(entryForm.min_charge);
+        if (entryForm.min_weight_kg) slabPayload.min_weight_kg = parseFloat(entryForm.min_weight_kg);
+        if (entryForm.service.trim()) slabPayload.service = entryForm.service.trim();
+
+        if (editingEntry?.type === 'slab' && editingEntry.slabId) {
+          tasks.push(
+            deliveryPartnersApi.updateSlab(partner.code, editingEntry.slabId, slabPayload).then(() => {
+              messages.push(`Weight rate slab for ${targetZone} updated.`);
+            })
+          );
+        } else {
+          tasks.push(
+            deliveryPartnersApi.createSlab(partner.code, slabPayload).then(() => {
+              messages.push(`Weight rate slab for ${targetZone} created.`);
+            })
+          );
+        }
       }
-      setShowAddSlabModal(false);
-      setEditingSlab(null);
+
+      await Promise.all(tasks);
+      setMsg({ type: 'success', text: messages.join(' ') || 'Entry saved successfully.' });
+      setIsFormOpen(false);
+      setEditingEntry(null);
       await onRefresh();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err?.message || 'Failed to save weight slab.' });
+      setMsg({ type: 'error', text: err?.message || 'Failed to save zone/rate entry.' });
     } finally {
-      setSavingSlab(false);
+      setSavingEntry(false);
     }
   };
 
@@ -247,61 +292,6 @@ export default function RatesAndZonesPanel({
       setMsg({ type: 'error', text: err?.message || 'Failed to delete slab.' });
     } finally {
       setIsDeleting(false);
-    }
-  };
-
-  // Open add zone form (toggles inline form)
-  const openAddZone = () => {
-    if (showAddZoneModal) {
-      setShowAddZoneModal(false);
-      return;
-    }
-    setShowAddSlabModal(false);
-    setZoneForm({
-      country: '',
-      match_type: 'COUNTRY',
-      match_value: '',
-      zone: existingZoneNames[0] || 'Zone 1',
-      service: '',
-    });
-    setShowAddZoneModal(true);
-  };
-
-  // Save Zone handler
-  const handleSaveZone = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!zoneForm.country.trim() || !zoneForm.zone.trim()) return;
-
-    setSavingZone(true);
-    setMsg(null);
-    try {
-      await deliveryPartnersApi.createZone(partner.code, {
-        country: zoneForm.country.trim(),
-        match_type: zoneForm.match_type as any,
-        match_value: (zoneForm.match_value || zoneForm.country).trim(),
-        zone: zoneForm.zone.trim(),
-        service: zoneForm.service.trim() || undefined,
-      });
-      setMsg({ type: 'success', text: `Mapping for ${zoneForm.country} → ${zoneForm.zone} added.` });
-      setShowAddZoneModal(false);
-      await onRefresh();
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err?.message || 'Failed to map country/postcode.' });
-    } finally {
-      setSavingZone(false);
-    }
-  };
-
-  // Update Zone inline
-  const handleInlineUpdateZone = async (id: number) => {
-    if (!editZoneVal.trim()) return;
-    try {
-      await deliveryPartnersApi.updateZone(id, { zone: editZoneVal.trim() });
-      setMsg({ type: 'success', text: 'Zone identifier updated.' });
-      setEditingZoneId(null);
-      await onRefresh();
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err?.message || 'Failed to update zone.' });
     }
   };
 
@@ -325,54 +315,54 @@ export default function RatesAndZonesPanel({
       {/* Block Header & Description */}
       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-extrabold text-slate-900">Zone &amp; rate master</h2>
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900">Zone &amp; rate master</h2>
+            <span className="px-2.5 py-0.5 rounded-md text-xs font-black uppercase tracking-wider bg-emerald-50 text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]">
               {existingZoneNames.length} {existingZoneNames.length === 1 ? 'Zone' : 'Zones'}
             </span>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs sm:text-[13px] font-semibold text-slate-600">
               ({zones.length} mappings · {slabs.length} slabs)
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+          <p className="text-xs sm:text-[13px] text-slate-600 font-medium mt-1 max-w-2xl leading-relaxed">
             Every zone {partner.name} uses, its country/postcode mapping, and the weight-based rate that applies — in one unified table. A &ldquo;—&rdquo; means that column doesn&rsquo;t apply to that specific row.
           </p>
         </div>
 
         {/* Search */}
         <div className="relative w-full sm:w-64 shrink-0">
-          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
             placeholder="Search zone, country, category..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 transition-all"
+            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 transition-all placeholder:text-slate-500 font-medium text-slate-900"
           />
         </div>
       </div>
 
       {msg && (
         <div
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border ${
             msg.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
               : 'bg-rose-50 border-rose-200 text-rose-800'
           }`}
         >
-          {msg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+          {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
           <span>{msg.text}</span>
-          <button onClick={() => setMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">
-            <X size={12} />
+          <button onClick={() => setMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100 font-bold cursor-pointer">
+            <X size={14} />
           </button>
         </div>
       )}
 
       {/* Merged Table Card */}
       <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto max-h-[520px] scrollbar-thin scrollbar-thumb-slate-200">
-          <table className="w-full text-xs text-left border-collapse border-2 border-slate-300">
-            <thead className="bg-slate-100/90 text-slate-600 font-bold uppercase tracking-wider text-[10px] sticky top-0 border-b-2 border-slate-300 z-10">
+        <div className="overflow-x-auto max-h-[540px] scrollbar-thin scrollbar-thumb-slate-200">
+          <table className="w-full text-[13px] sm:text-sm text-left border-collapse border-2 border-slate-300">
+            <thead className="bg-slate-100/95 text-slate-700 font-bold uppercase tracking-wider text-xs sticky top-0 border-b-2 border-slate-300 z-10">
               <tr>
                 <th className="px-4 py-3 border-2 border-slate-300">Zone</th>
                 <th className="px-4 py-3 border-2 border-slate-300">Country / postcode</th>
@@ -386,20 +376,20 @@ export default function RatesAndZonesPanel({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400 border-2 border-slate-300">
-                    <Loader2 size={20} className="animate-spin mx-auto mb-2 text-[var(--brand-dark,#1A4A22)]" />
+                  <td colSpan={7} className="py-16 text-center text-slate-600 border-2 border-slate-300 font-medium">
+                    <Loader2 size={22} className="animate-spin mx-auto mb-2 text-[var(--brand-dark,#1A4A22)]" />
                     Loading rates and zone mappings...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-14 text-center text-slate-400 border-2 border-slate-300">
-                    <Layers size={24} className="mx-auto mb-2 text-slate-300" />
-                    <p className="font-semibold text-slate-600">
+                  <td colSpan={7} className="py-14 text-center text-slate-600 border-2 border-slate-300">
+                    <Layers size={26} className="mx-auto mb-2 text-slate-400" />
+                    <p className="font-bold text-slate-700 text-sm">
                       {search ? 'No matching rows found.' : `No rate slabs or zone mappings configured for ${partner.name} yet.`}
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Use the buttons below to add weight slabs or map countries and postcodes.
+                    <p className="text-xs text-slate-500 font-medium mt-1">
+                      Use the &ldquo;+ Add zone / rate entry&rdquo; button below to add rates or map countries.
                     </p>
                   </td>
                 </tr>
@@ -407,75 +397,47 @@ export default function RatesAndZonesPanel({
                 filteredRows.map((row, idx) => {
                   if (row.type === 'zone') {
                     const z = row.data;
-                    const isEditingThisZone = editingZoneId === z.id;
                     return (
-                      <tr key={`zone-${z.id}-${idx}`} className="hover:bg-slate-50/80 transition-colors group">
-                        <td className="px-4 py-2.5 border-2 border-slate-300 font-bold text-slate-900 whitespace-nowrap">
-                          {isEditingThisZone ? (
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="text"
-                                value={editZoneVal}
-                                onChange={(e) => setEditZoneVal(e.target.value)}
-                                className="w-20 px-2 py-0.5 text-xs font-bold border rounded bg-white"
-                                autoFocus
-                              />
-                              <button
-                                onClick={() => handleInlineUpdateZone(z.id)}
-                                className="p-1 text-emerald-700 hover:bg-emerald-50 rounded"
-                              >
-                                <Check size={12} />
-                              </button>
-                              <button
-                                onClick={() => setEditingZoneId(null)}
-                                className="p-1 text-slate-400 hover:bg-slate-100 rounded"
-                              >
-                                <X size={12} />
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="font-mono text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60 font-black">
-                              {z.zone}
-                            </span>
-                          )}
+                      <tr key={`zone-${z.id}-${idx}`} className="hover:bg-slate-50/90 transition-colors group">
+                        <td className="px-4 py-3 border-2 border-slate-300 font-bold text-slate-900 whitespace-nowrap">
+                          <span className="font-mono text-emerald-950 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-300 font-black text-xs sm:text-[13px]">
+                            {z.zone}
+                          </span>
                         </td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-800 font-medium">
-                          <div className="flex items-center gap-1.5">
-                            <Globe size={12} className="text-slate-400 shrink-0" />
-                            <span>{z.country}</span>
+                        <td className="px-4 py-3 border-2 border-slate-300 text-slate-800 font-medium">
+                          <div className="flex items-center gap-2">
+                            <Globe size={14} className="text-slate-500 shrink-0" />
+                            <span className="font-semibold">{z.country}</span>
                             {z.match_type !== 'COUNTRY' && (
-                              <span className="font-mono text-[11px] text-slate-500 font-semibold">
+                              <span className="font-mono text-xs text-slate-600 font-bold bg-slate-100 px-1.5 py-0.5 rounded">
                                 · {z.match_value}
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-400">—</td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                        <td className="px-4 py-3 border-2 border-slate-300 text-slate-500 font-medium">—</td>
+                        <td className="px-4 py-3 border-2 border-slate-300">
+                          <span className="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 uppercase">
                             {z.match_type}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-400">—</td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-right text-slate-400 font-mono">—</td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-right">
-                          <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100">
+                        <td className="px-4 py-3 border-2 border-slate-300 text-slate-500 font-medium">—</td>
+                        <td className="px-4 py-3 border-2 border-slate-300 text-right text-slate-500 font-mono">—</td>
+                        <td className="px-4 py-3 border-2 border-slate-300 text-right">
+                          <div className="flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100">
                             <button
-                              onClick={() => {
-                                setEditingZoneId(z.id);
-                                setEditZoneVal(z.zone);
-                              }}
-                              className="p-1 text-slate-500 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-slate-100 rounded"
-                              title="Edit Zone Identifier"
+                              onClick={() => openEditForZone(z)}
+                              className="p-1.5 text-slate-600 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-slate-100 border border-transparent hover:border-slate-300 rounded-lg cursor-pointer transition-all"
+                              title="Edit Zone Mapping"
                             >
-                              <Pencil size={12} />
+                              <Pencil size={13} />
                             </button>
                             <button
                               onClick={() => setDeletingZoneId(z.id)}
-                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                              className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 rounded-lg cursor-pointer transition-all"
                               title="Delete Mapping"
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={13} />
                             </button>
                           </div>
                         </td>
@@ -484,19 +446,19 @@ export default function RatesAndZonesPanel({
                   } else {
                     const s = row.data;
                     return (
-                      <tr key={`slab-${s.id}-${idx}`} className="hover:bg-slate-50/80 transition-colors group">
-                        <td className="px-4 py-2.5 border-2 border-slate-300 font-bold text-slate-900 whitespace-nowrap">
-                          <span className="font-mono text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60 font-black">
+                      <tr key={`slab-${s.id}-${idx}`} className="hover:bg-slate-50/90 transition-colors group">
+                        <td className="px-4 py-3 border-2 border-slate-300 font-bold text-slate-900 whitespace-nowrap">
+                          <span className="font-mono text-emerald-950 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-300 font-black text-xs sm:text-[13px]">
                             {s.zone}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-400">—</td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 font-mono text-slate-700 whitespace-nowrap">
+                        <td className="px-4 py-3 border-2 border-slate-300 text-slate-500 font-medium">—</td>
+                        <td className="px-4 py-3 border-2 border-slate-300 font-mono font-bold text-slate-800 whitespace-nowrap">
                           {s.from_weight_kg} – {s.upto_weight_kg} kg
                         </td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300">
+                        <td className="px-4 py-3 border-2 border-slate-300">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
                               s.rate_basis === 'PER_KG'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : s.rate_basis === 'FLAT'
@@ -507,34 +469,34 @@ export default function RatesAndZonesPanel({
                             {s.rate_basis}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-slate-700 font-medium">
+                        <td className="px-4 py-3 border-2 border-slate-300 text-slate-800 font-semibold">
                           {s.category ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
+                            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
                               {s.category}
                             </span>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-slate-500 font-medium">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                        <td className="px-4 py-3 border-2 border-slate-300 text-right font-mono font-bold text-slate-900 whitespace-nowrap text-sm">
                           ₹{s.rate?.toLocaleString('en-IN')}
-                          {s.rate_basis === 'PER_KG' && <span className="text-[10px] text-slate-400 font-normal">/kg</span>}
+                          {s.rate_basis === 'PER_KG' && <span className="text-xs text-slate-600 font-normal">/kg</span>}
                         </td>
-                        <td className="px-4 py-2.5 border-2 border-slate-300 text-right">
-                          <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100">
+                        <td className="px-4 py-3 border-2 border-slate-300 text-right">
+                          <div className="flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100">
                             <button
-                              onClick={() => openEditSlab(s)}
-                              className="p-1 text-slate-500 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-slate-100 rounded"
-                              title="Edit Slab"
+                              onClick={() => openEditForSlab(s)}
+                              className="p-1.5 text-slate-600 hover:text-[var(--brand-dark,#1A4A22)] hover:bg-slate-100 border border-transparent hover:border-slate-300 rounded-lg cursor-pointer transition-all"
+                              title="Edit Rate Slab"
                             >
-                              <Pencil size={12} />
+                              <Pencil size={13} />
                             </button>
                             <button
                               onClick={() => setDeletingSlabId(s.id)}
-                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                              className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 rounded-lg cursor-pointer transition-all"
                               title="Delete Slab"
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={13} />
                             </button>
                           </div>
                         </td>
@@ -547,367 +509,275 @@ export default function RatesAndZonesPanel({
           </table>
         </div>
 
-        {/* ── Inline Add / Edit Slab Form ── */}
-        {showAddSlabModal && (
-          <div className="border-t-2 border-slate-300 bg-slate-50/80 p-4 transition-all">
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 mb-3">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[var(--brand-dark,#1A4A22)]" />
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                  {editingSlab ? `Edit Weight Slab (ID #${editingSlab.id})` : `Add Weight Rate Slab for ${partner.name}`}
-                </h3>
+        {/* ── Action Toolbar below table ── */}
+        <div className="p-3.5 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+          <button
+            onClick={handleToggleForm}
+            className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shadow-2xs flex items-center gap-2 cursor-pointer transition-all ${
+              isFormOpen && !editingEntry
+                ? 'bg-slate-800 text-white'
+                : 'bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white'
+            }`}
+          >
+            <Plus size={15} />
+            <span>{isFormOpen && !editingEntry ? 'Close entry form' : '+ Add zone / rate entry'}</span>
+          </button>
+
+          <div className="text-xs font-semibold text-slate-600">
+            Total records: <strong className="text-slate-900 font-bold">{filteredRows.length}</strong>
+          </div>
+        </div>
+
+        {/* ── Combined Single Form (kept in DOM, toggled via CSS) ── */}
+        <div className={`border-t-2 border-slate-300 bg-slate-50/95 p-4 sm:p-5 transition-all ${isFormOpen ? 'block' : 'hidden'}`}>
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+              <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-wider">
+                {editingEntry
+                  ? `Edit ${editingEntry.type === 'zone' ? 'Zone Mapping' : 'Rate Slab'} (${partner.name})`
+                  : `New zone & rate entry — ${partner.name}`}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsFormOpen(false);
+                setEditingEntry(null);
+              }}
+              className="text-slate-500 hover:text-slate-800 text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+            >
+              ✕ Close
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveEntry} className="space-y-4">
+            {/* Grid 1: Zone & Country / Match Mapping */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Zone identifier *</span>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Zone 1, 3A"
+                  value={entryForm.zone}
+                  onChange={(e) => setEntryForm({ ...entryForm, zone: e.target.value })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none shadow-2xs"
+                />
+              </label>
+
+              <div className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Country name</span>
+                <SearchableCountrySelect
+                  value={entryForm.country}
+                  onChange={(countryName) => {
+                    setEntryForm((prev) => ({
+                      ...prev,
+                      country: countryName,
+                      match_value: prev.match_type === 'COUNTRY' ? countryName : prev.match_value,
+                    }));
+                  }}
+                  placeholder="e.g. United States"
+                  showPopularShortcuts={false}
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAddSlabModal(false);
-                  setEditingSlab(null);
-                }}
-                className="text-slate-400 hover:text-slate-700 text-xs font-semibold cursor-pointer"
-              >
-                ✕ Close
-              </button>
+
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Match type</span>
+                <select
+                  value={entryForm.match_type}
+                  onChange={(e) =>
+                    setEntryForm({
+                      ...entryForm,
+                      match_type: e.target.value as any,
+                      match_value: e.target.value === 'COUNTRY' ? entryForm.country : entryForm.match_value,
+                    })
+                  }
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none cursor-pointer shadow-2xs"
+                >
+                  <option value="COUNTRY">Entire country</option>
+                  <option value="POSTCODE_PREFIX">Postcode prefix (e.g. 902*)</option>
+                  <option value="POSTCODE_RANGE">Postcode range (e.g. 75000-75999)</option>
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Postcode / prefix</span>
+                <input
+                  type="text"
+                  placeholder={
+                    entryForm.match_type === 'POSTCODE_PREFIX'
+                      ? 'e.g. 902*'
+                      : entryForm.match_type === 'POSTCODE_RANGE'
+                      ? 'e.g. 90001-90200'
+                      : 'Same as country'
+                  }
+                  value={entryForm.match_value}
+                  onChange={(e) => setEntryForm({ ...entryForm, match_value: e.target.value })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none shadow-2xs"
+                />
+              </label>
             </div>
 
-            <form onSubmit={handleSaveSlab} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Zone Identifier *</span>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Zone 1, 3A"
-                    value={slabForm.zone}
-                    onChange={(e) => setSlabForm({ ...slabForm, zone: e.target.value })}
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none"
-                  />
-                </label>
+            {/* Grid 2: Weight & Rate Parameters */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>From weight (kg)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={entryForm.from_weight_kg}
+                  onChange={(e) => setEntryForm({ ...entryForm, from_weight_kg: e.target.value })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none shadow-2xs"
+                />
+              </label>
 
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>From Weight (kg)</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={slabForm.from_weight_kg}
-                    onChange={(e) => setSlabForm({ ...slabForm, from_weight_kg: e.target.value })}
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none"
-                  />
-                </label>
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Up to weight (kg)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="e.g. 5"
+                  value={entryForm.upto_weight_kg}
+                  onChange={(e) => setEntryForm({ ...entryForm, upto_weight_kg: e.target.value })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none shadow-2xs"
+                />
+              </label>
 
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Up to Weight (kg) *</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    placeholder="e.g. 5.0"
-                    value={slabForm.upto_weight_kg}
-                    onChange={(e) => setSlabForm({ ...slabForm, upto_weight_kg: e.target.value })}
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none"
-                  />
-                </label>
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Rate basis</span>
+                <select
+                  value={entryForm.rate_basis}
+                  onChange={(e) => setEntryForm({ ...entryForm, rate_basis: e.target.value as any })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none cursor-pointer shadow-2xs"
+                >
+                  <option value="FLAT">FLAT (fixed cost)</option>
+                  <option value="PER_KG">PER_KG (linear/kg)</option>
+                  <option value="INCREMENTAL_PER_KG">INCREMENTAL (base + step)</option>
+                </select>
+              </label>
 
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Rate Basis *</span>
-                  <select
-                    value={slabForm.rate_basis}
-                    onChange={(e) => setSlabForm({ ...slabForm, rate_basis: e.target.value })}
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none cursor-pointer"
-                  >
-                    <option value="FLAT">FLAT (Fixed cost for slab)</option>
-                    <option value="PER_KG">PER_KG (Cost per kilogram)</option>
-                    <option value="INCREMENTAL_PER_KG">INCREMENTAL_PER_KG (Base + Increment)</option>
-                  </select>
-                </label>
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Rate (₹)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="e.g. 500"
+                  value={entryForm.rate}
+                  onChange={(e) => setEntryForm({ ...entryForm, rate: e.target.value })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-emerald-800 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 outline-none shadow-2xs"
+                />
+              </label>
+            </div>
 
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Rate (₹) *</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required
-                    placeholder="e.g. 850"
-                    value={slabForm.rate}
-                    onChange={(e) => setSlabForm({ ...slabForm, rate: e.target.value })}
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-emerald-800 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 outline-none"
-                  />
-                </label>
+            {/* Grid 3: Category & Optional Thresholds */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Category</span>
+                <select
+                  value={entryForm.category}
+                  onChange={(e) => setEntryForm({ ...entryForm, category: e.target.value as PartnerRateCategory })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none cursor-pointer shadow-2xs"
+                >
+                  {CATEGORY_OPTIONS.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Category</span>
-                  <select
-                    value={slabForm.category}
-                    onChange={(e) => setSlabForm({ ...slabForm, category: e.target.value })}
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none cursor-pointer"
-                  >
-                    {CATEGORY_OPTIONS.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Min charge floor (₹)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="Optional"
+                  value={entryForm.min_charge}
+                  onChange={(e) => setEntryForm({ ...entryForm, min_charge: e.target.value })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none shadow-2xs"
+                />
+              </label>
 
-              {/* Extra Parameters Row: Automatically visible for INCREMENTAL_PER_KG or additional parameters */}
-              <div className="bg-white/90 border border-slate-200 rounded-xl p-3 space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-slate-700 font-bold">
-                  <span>Additional Parameters &amp; Incremental Rates</span>
-                  {slabForm.rate_basis === 'INCREMENTAL_PER_KG' && (
-                    <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded">
-                      Active for Incremental Calculation
-                    </span>
-                  )}
+              <label className="flex flex-col gap-1.5 font-bold text-slate-700 text-xs sm:text-[12.5px]">
+                <span>Increment step (kg)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="If incremental"
+                  value={entryForm.increment_step_kg}
+                  onChange={(e) => setEntryForm({ ...entryForm, increment_step_kg: e.target.value })}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none shadow-2xs"
+                />
+              </label>
+            </div>
+
+            {/* Extra Incremental Rate Fields (if Incremental selected) */}
+            {entryForm.rate_basis === 'INCREMENTAL_PER_KG' && (
+              <div className="bg-purple-50/70 border border-purple-200 rounded-xl p-3.5 space-y-2.5">
+                <div className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
+                  <span>Incremental Calculation Parameters</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                  <label className="flex flex-col gap-1 font-semibold text-slate-600 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <label className="flex flex-col gap-1 font-bold text-slate-700 text-xs sm:text-[12.5px]">
                     <span>Base Rate (₹)</span>
                     <input
                       type="number"
                       step="0.01"
                       min="0"
                       placeholder="e.g. 1200"
-                      value={slabForm.base_rate}
-                      onChange={(e) => setSlabForm({ ...slabForm, base_rate: e.target.value })}
-                      className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
+                      value={entryForm.base_rate}
+                      onChange={(e) => setEntryForm({ ...entryForm, base_rate: e.target.value })}
+                      className="px-3 py-1.5 bg-white border border-purple-200 rounded-lg text-xs sm:text-sm font-semibold"
                     />
                   </label>
-
-                  <label className="flex flex-col gap-1 font-semibold text-slate-600 text-[11px]">
+                  <label className="flex flex-col gap-1 font-bold text-slate-700 text-xs sm:text-[12.5px]">
                     <span>Base Weight (kg)</span>
                     <input
                       type="number"
                       step="0.01"
                       min="0"
                       placeholder="e.g. 0.5"
-                      value={slabForm.base_weight_kg}
-                      onChange={(e) => setSlabForm({ ...slabForm, base_weight_kg: e.target.value })}
-                      className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1 font-semibold text-slate-600 text-[11px]">
-                    <span>Increment Step (kg)</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      placeholder="1.0"
-                      value={slabForm.increment_step_kg}
-                      onChange={(e) => setSlabForm({ ...slabForm, increment_step_kg: e.target.value })}
-                      className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1 font-semibold text-slate-600 text-[11px]">
-                    <span>Min Charge Floor (₹)</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="e.g. 500"
-                      value={slabForm.min_charge}
-                      onChange={(e) => setSlabForm({ ...slabForm, min_charge: e.target.value })}
-                      className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1 font-semibold text-slate-600 text-[11px]">
-                    <span>Min Weight Floor (kg)</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="e.g. 0.5"
-                      value={slabForm.min_weight_kg}
-                      onChange={(e) => setSlabForm({ ...slabForm, min_weight_kg: e.target.value })}
-                      className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1 font-semibold text-slate-600 text-[11px]">
-                    <span>Service Mode</span>
-                    <input
-                      type="text"
-                      placeholder="e.g. Express"
-                      value={slabForm.service}
-                      onChange={(e) => setSlabForm({ ...slabForm, service: e.target.value })}
-                      className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
+                      value={entryForm.base_weight_kg}
+                      onChange={(e) => setEntryForm({ ...entryForm, base_weight_kg: e.target.value })}
+                      className="px-3 py-1.5 bg-white border border-purple-200 rounded-lg text-xs sm:text-sm font-semibold"
                     />
                   </label>
                 </div>
               </div>
+            )}
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAddSlabModal(false);
-                    setEditingSlab(null);
-                  }}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingSlab}
-                  className="px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
-                >
-                  {savingSlab ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-                  <span>{editingSlab ? 'Update Slab' : 'Save Rate Slab'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
+            {/* Clear Helper Note matching reference file */}
+            <p className="text-xs text-slate-600 font-medium leading-relaxed">
+              Country/postcode fields and weight/rate fields are each optional relative to the other — leave country blank to save this as a weight-only rate slab, or leave the weight/rate fields blank to save it as a zone mapping only.
+            </p>
 
-        {/* ── Inline Map Country / Postcode Form ── */}
-        {showAddZoneModal && (
-          <div className="border-t-2 border-slate-300 bg-slate-50/80 p-4 transition-all">
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 mb-3">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[var(--brand-dark,#1A4A22)]" />
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                  Map Country or Postcode to Zone for {partner.name}
-                </h3>
-              </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => setShowAddZoneModal(false)}
-                className="text-slate-400 hover:text-slate-700 text-xs font-semibold cursor-pointer"
+                onClick={() => {
+                  setIsFormOpen(false);
+                  setEditingEntry(null);
+                }}
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer transition-all shadow-2xs"
               >
-                ✕ Close
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEntry}
+                className="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:opacity-50 flex items-center gap-2 cursor-pointer shadow-xs transition-all"
+              >
+                {savingEntry ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+                <span>{editingEntry ? '✓ Update Zone & Rate Entry' : '✓ Save Zone & Rate Entry'}</span>
               </button>
             </div>
-
-            <form onSubmit={handleSaveZone} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="flex flex-col gap-1 font-semibold text-slate-700 sm:col-span-2">
-                  <span>Country Name *</span>
-                  <SearchableCountrySelect
-                    value={zoneForm.country}
-                    onChange={(countryName) => {
-                      setZoneForm((prev) => ({
-                        ...prev,
-                        country: countryName,
-                        match_value: prev.match_type === 'COUNTRY' ? countryName : prev.match_value,
-                      }));
-                    }}
-                    placeholder="Search country (e.g. United States, United Kingdom)..."
-                    showPopularShortcuts={true}
-                  />
-                </div>
-
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Match Type *</span>
-                  <select
-                    value={zoneForm.match_type}
-                    onChange={(e) =>
-                      setZoneForm({
-                        ...zoneForm,
-                        match_type: e.target.value,
-                        match_value: e.target.value === 'COUNTRY' ? zoneForm.country : zoneForm.match_value,
-                      })
-                    }
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none cursor-pointer"
-                  >
-                    <option value="COUNTRY">Entire Country</option>
-                    <option value="POSTAL_PREFIX">Postal Code Prefix (e.g. 902*)</option>
-                    <option value="POSTAL_RANGE">Postal Code Range (e.g. 75000-75999)</option>
-                    <option value="STATE">State / Province Code</option>
-                  </select>
-                </label>
-
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Target Zone *</span>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Zone 1, Zone 3A"
-                    value={zoneForm.zone}
-                    onChange={(e) => setZoneForm({ ...zoneForm, zone: e.target.value })}
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none"
-                  />
-                </label>
-              </div>
-
-              {zoneForm.match_type !== 'COUNTRY' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                    <span>Match Pattern / Postcode *</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder={
-                        zoneForm.match_type === 'POSTAL_PREFIX'
-                          ? 'e.g. 902*'
-                          : zoneForm.match_type === 'POSTAL_RANGE'
-                          ? 'e.g. 90001-90200'
-                          : 'e.g. CA'
-                      }
-                      value={zoneForm.match_value}
-                      onChange={(e) => setZoneForm({ ...zoneForm, match_value: e.target.value })}
-                      className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 outline-none"
-                    />
-                  </label>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddZoneModal(false)}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingZone || !zoneForm.country.trim() || !zoneForm.zone.trim()}
-                  className="px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
-                >
-                  {savingZone ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-                  <span>Save Mapping</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* Action buttons below the table */}
-        <div className="p-3 bg-slate-50/70 border-t border-slate-200 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={openAddSlab}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all ${
-                showAddSlabModal
-                  ? 'bg-[var(--brand-dark,#1A4A22)] text-white'
-                  : 'bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white'
-              }`}
-            >
-              <Plus size={13} />
-              <span>{showAddSlabModal && !editingSlab ? 'Close slab form' : 'Add weight rate slab'}</span>
-            </button>
-            <button
-              onClick={openAddZone}
-              className={`px-3 py-1.5 text-xs font-bold border rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all ${
-                showAddZoneModal
-                  ? 'bg-slate-200 text-slate-900 border-slate-300'
-                  : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
-              }`}
-            >
-              <Plus size={13} />
-              <span>{showAddZoneModal ? 'Close mapping form' : 'Map country / postcode'}</span>
-            </button>
-          </div>
-
-          <div className="text-[11px] text-slate-400">
-            Total records: <strong className="text-slate-700">{filteredRows.length}</strong>
-          </div>
+          </form>
         </div>
       </div>
 
@@ -919,15 +789,15 @@ export default function RatesAndZonesPanel({
           title="Delete Weight Rate Slab?"
           maxWidth="max-w-sm"
         >
-          <div className="space-y-4 text-xs">
-            <p className="text-slate-600 leading-relaxed">
+          <div className="space-y-4 text-xs sm:text-sm">
+            <p className="text-slate-700 leading-relaxed font-medium">
               Are you sure you want to permanently delete this rate slab? This action cannot be undone.
             </p>
-            <div className="flex gap-2 justify-end pt-3 border-t border-slate-100">
+            <div className="flex gap-2.5 justify-end pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setDeletingSlabId(null)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -935,9 +805,9 @@ export default function RatesAndZonesPanel({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => handleDeleteSlab(deletingSlabId)}
-                className="px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
-                {isDeleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                {isDeleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                 <span>Delete</span>
               </button>
             </div>
@@ -953,15 +823,15 @@ export default function RatesAndZonesPanel({
           title="Delete Zone Mapping?"
           maxWidth="max-w-sm"
         >
-          <div className="space-y-4 text-xs">
-            <p className="text-slate-600 leading-relaxed">
+          <div className="space-y-4 text-xs sm:text-sm">
+            <p className="text-slate-700 leading-relaxed font-medium">
               Are you sure you want to remove this country/postcode mapping? The country will fall back to default or unzoned quoting.
             </p>
-            <div className="flex gap-2 justify-end pt-3 border-t border-slate-100">
+            <div className="flex gap-2.5 justify-end pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setDeletingZoneId(null)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -969,9 +839,9 @@ export default function RatesAndZonesPanel({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => handleDeleteZone(deletingZoneId)}
-                className="px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
-                {isDeleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                {isDeleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                 <span>Delete</span>
               </button>
             </div>
