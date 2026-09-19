@@ -36,7 +36,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 
-from app.database import engine, Base
+from app.database import engine, Base, SessionLocal
 from app.api.router import api_router
 from app.api import internal as internal_router_module
 from app.core.config import settings
@@ -56,8 +56,17 @@ from app.models import (
 from app.models.live_support import SupportConversation, SupportMessage  # noqa: F401
 from app.models.rbac import Role, Permission, role_permissions  # noqa: F401
 
-# Ensure all tables exist safely
-Base.metadata.create_all(bind=engine)
+# Schema management:
+#   * Production runs on Postgres where Alembic migrations are the single source
+#     of truth — calling create_all() there rebuilt tables from model metadata,
+#     silently dropping migration-only constraints (e.g. the wallet idempotency
+#     index) and leaving no alembic_version row (documented drift). So it is
+#     DISABLED in production.
+#   * Local/dev commonly runs on SQLite, where the current migration chain uses
+#     raw ALTER statements that SQLite rejects. create_all() is kept there only
+#     as a dev bootstrap so the app can start without Postgres.
+if not settings.is_production:
+    Base.metadata.create_all(bind=engine)
 
 def _seed_default_coupons():
     from app.models.coupon import Coupon

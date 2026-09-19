@@ -36,12 +36,17 @@ class SupportConversation(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
     last_message_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
     closed_at = Column(DateTime, nullable=True)
+    # Per-participant read pointers so the customer's and staff's unread counts
+    # don't clobber each other (a single message-level read_at let whoever opened
+    # first zero the other side's unread for messages they never saw).
+    customer_last_read_at = Column(DateTime, nullable=True)
+    staff_last_read_at = Column(DateTime, nullable=True)
 
     customer = relationship("User", foreign_keys=[customer_id])
     assigned_agent = relationship("User", foreign_keys=[assigned_agent_id])
     messages = relationship(
         "SupportMessage", back_populates="conversation",
-        cascade="all, delete-orphan", order_by="SupportMessage.created_at",
+        cascade="all, delete-orphan", order_by="SupportMessage.created_at, SupportMessage.id",
     )
 
 

@@ -66,9 +66,16 @@ def award_incentive(
     return incentive
 
 
-def get_staff_incentive_summary(db: Session, user_id: Optional[int] = None) -> Dict[str, Any]:
-    """Aggregate incentive totals across staff or for a specific user."""
+def get_staff_incentive_summary(db: Session, user_id: Optional[int] = None, tenant_id: Optional[int] = None) -> Dict[str, Any]:
+    """Aggregate incentive totals across staff or for a specific user.
+
+    When `tenant_id` is given the aggregation is scoped to that tenant's staff
+    (StaffIncentive has no tenant_id of its own, so it joins through the user).
+    Without it — superadmin only — the totals span every tenant.
+    """
     base_query = db.query(StaffIncentive)
+    if tenant_id is not None:
+        base_query = base_query.join(User, StaffIncentive.user_id == User.id).filter(User.tenant_id == tenant_id)
     if user_id:
         base_query = base_query.filter(StaffIncentive.user_id == user_id)
 
@@ -81,7 +88,14 @@ def get_staff_incentive_summary(db: Session, user_id: Optional[int] = None) -> D
     total_deliveries = base_query.filter(StaffIncentive.event_type == "delivery").count()
     count = base_query.count()
 
-    recent_items = base_query.order_by(StaffIncentive.created_at.desc()).limit(100).all()
+    from sqlalchemy.orm import selectinload
+    recent_items = (
+        base_query
+        .options(selectinload(StaffIncentive.user), selectinload(StaffIncentive.shipment))
+        .order_by(StaffIncentive.created_at.desc())
+        .limit(100)
+        .all()
+    )
 
     items = []
     for it in recent_items:

@@ -226,10 +226,16 @@ def get_payment_status(
     current_user: User = Depends(get_current_user),
 ):
     """Get payment status for a shipment."""
-    shipment = db.query(Shipment).filter(
+    q = db.query(Shipment).filter(
         Shipment.id == shipment_id,
         Shipment.tenant_id == current_user.tenant_id,
-    ).first()
+    )
+    # Customers may only read their own shipment's payment status — without this
+    # any customer could enumerate other customers' payment_id / order id / price
+    # within the tenant.
+    if current_user.role == "customer":
+        q = q.filter(Shipment.customer_id == current_user.id)
+    shipment = q.first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
     return PaymentStatusOut(

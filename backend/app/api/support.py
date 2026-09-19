@@ -10,13 +10,14 @@ import datetime
 import random
 import string
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role, get_tenant_id
 from app.core.config import settings
+from app.middleware import limiter
 from app.models.support import SupportTicket, SupportTicketReply
 from app.models.notification import Notification
 from app.models.crm import CRMLead
@@ -75,6 +76,7 @@ class TicketOut(BaseModel):
     priority: str
     category: str
     assigned_to_id: Optional[int] = None
+    customer_rating: Optional[int] = None
     sla_deadline: Optional[datetime.datetime] = None
     resolved_at: Optional[datetime.datetime] = None
     is_sla_breached: bool = False
@@ -90,6 +92,49 @@ class TicketOut(BaseModel):
 def _generate_ticket_number() -> str:
     suffix = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
     return f"TKT-{suffix}"
+
+
+# Roles treated as support staff for ticket access. Kept in one place so ticket
+# and admin endpoints stay consistent (see also live_support._is_staff).
+SUPPORT_STAFF_ROLES = (
+    "superadmin", "admin", "operations", "crm", "support",
+    "pickup_executive", "hub_manager", "manager",
+)
+
+
+def _is_support_staff(user: Optional[User]) -> bool:
+    return bool(user and user.role in SUPPORT_STAFF_ROLES)
+
+
+# Allowed ticket status transitions (spec 6 lifecycle). Same-status is a no-op;
+# resolved/closed may be reopened. Anything else is rejected.
+TICKET_TRANSITIONS = {
+    "open": {"assigned", "in_progress", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
+    "assigned": {"open", "in_progress", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
+    "in_progress": {"assigned", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
+    "waiting_customer": {"in_progress", "escalated", "resolved", "closed"},
+    "waiting_vendor": {"in_progress", "escalated", "resolved", "closed"},
+    "escalated": {"assigned", "in_progress", "waiting_customer", "waiting_vendor", "resolved", "closed"},
+    "resolved": {"closed", "in_progress", "open"},   # reopen
+    "closed": {"open", "in_progress"},               # reopen
+}
+
+
+def _can_access_ticket(ticket: SupportTicket, user: User) -> bool:
+    """Whether `user` may read/reply to `ticket`.
+
+    superadmin: always; other staff: within their own tenant; everyone else:
+    only their own ticket (by user_id, or matching guest_email).
+    """
+    if user.role == "superadmin":
+        return True
+    if _is_support_staff(user):
+        return ticket.tenant_id == user.tenant_id
+    if ticket.user_id is not None and ticket.user_id == user.id:
+        return True
+    if ticket.guest_email and user.email and ticket.guest_email.lower() == user.email.lower():
+        return True
+    return False
 
 
 def _format_ticket(ticket: SupportTicket) -> TicketOut:
@@ -109,12 +154,19 @@ def _format_ticket(ticket: SupportTicket) -> TicketOut:
 # --- Endpoints ---
 
 @router.post("/tickets", response_model=TicketOut, status_code=201)
+@limiter.limit("10/minute")
 def create_ticket(
+    request: Request,
     req: TicketCreate,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Create a new support ticket / contact inquiry from web or customer portal."""
+    """Create a new support ticket / contact inquiry from web or customer portal.
+
+    Rate-limited per IP: this endpoint is unauthenticated and sends a
+    confirmation email to a caller-supplied address, so it must not be usable as
+    an email-bomb / spam amplifier.
+    """
     tenant_id = (current_user.tenant_id if current_user and current_user.tenant_id else getattr(settings, "DEFAULT_TENANT_ID", 1)) or 1
 
     ticket_number = _generate_ticket_number()
@@ -127,15 +179,12 @@ def create_ticket(
     sender_email = req.email or (current_user.email if current_user else None) or ""
     sender_phone = req.phone or (current_user.phone if current_user else None)
 
-    # If guest provided an email, see if user exists in DB
-    if not user_id and sender_email:
-        matched_user = db.query(User).filter(User.email == sender_email).first()
-        if matched_user:
-            user_id = matched_user.id
-            if not sender_name or sender_name == "Website Visitor":
-                sender_name = matched_user.full_name or matched_user.email
-            if not sender_phone:
-                sender_phone = matched_user.phone
+    # NOTE: We deliberately do NOT auto-link an anonymous ticket to a registered
+    # account by matching an unverified email. Doing so let anyone file a ticket
+    # "as" a victim (it would appear in the victim's portal and notify them).
+    # Guest tickets stay guest tickets; a logged-in user's tickets carry their
+    # real user_id above. If the guest email later matches a verified login,
+    # list_tickets already surfaces it to that authenticated owner by email.
 
     subject_text = (req.subject or "").strip()
     if not subject_text:
@@ -258,18 +307,27 @@ def track_ticket_by_number(
     ticket = db.query(SupportTicket).filter(SupportTicket.ticket_number == cleaned).first()
     if not ticket:
         raise HTTPException(status_code=404, detail=f"Ticket '{cleaned}' not found. Please check your reference.")
-    return _format_ticket(ticket)
+    # Public endpoint keyed on a guessable TKT-XXXXXX reference: return only a
+    # minimal status view. Do NOT leak the requester's email/phone/name or the
+    # full reply thread to anyone holding the reference.
+    out = _format_ticket(ticket)
+    out.user_email = None
+    out.user_name = None
+    out.user_phone = None
+    out.replies = []
+    return out
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketOut)
 def get_ticket(
     ticket_id: int,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
-    """Get a specific support ticket with replies."""
+    """Get a specific support ticket with replies (owner or same-tenant staff only)."""
     ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
-    if not ticket:
+    if not ticket or not _can_access_ticket(ticket, current_user):
+        # 404 (not 403) so ticket existence cannot be probed by id enumeration.
         raise HTTPException(status_code=404, detail="Ticket not found")
 
     return _format_ticket(ticket)
@@ -280,16 +338,14 @@ def add_reply(
     ticket_id: int,
     req: ReplyCreate,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
-    """Add a reply to a support ticket (from customer or admin desk)."""
+    """Add a reply to a support ticket (owner or same-tenant staff only)."""
     ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
-    if not ticket:
+    if not ticket or not _can_access_ticket(ticket, current_user):
         raise HTTPException(status_code=404, detail="Ticket not found")
 
-    is_staff = False
-    if current_user:
-        is_staff = (current_user.role in ("superadmin", "admin", "pickup_executive", "hub_manager", "operations", "crm") and current_user.id != ticket.user_id)
+    is_staff = _is_support_staff(current_user) and current_user.id != ticket.user_id
 
     if not is_staff and ticket.status in ("resolved", "closed"):
         raise HTTPException(
@@ -299,7 +355,7 @@ def add_reply(
 
     reply = SupportTicketReply(
         ticket_id=ticket_id,
-        user_id=current_user.id if current_user else (ticket.user_id or 1),
+        user_id=current_user.id,  # never fabricated — always the authenticated author
         message=req.message,
         is_staff_reply=1 if is_staff else 0,
     )
@@ -387,7 +443,15 @@ def update_ticket_status_admin(
     ).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    
+
+    cur = (ticket.status or "open").lower()
+    new = body.status.value
+    if new != cur and new not in TICKET_TRANSITIONS.get(cur, set()):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid ticket status transition from '{cur}' to '{new}'.",
+        )
+
     label = body.status.value.replace("_", " ")
     ticket.status = body.status.value
     ticket.updated_at = datetime.datetime.utcnow()
@@ -412,6 +476,79 @@ def update_ticket_status_admin(
         )
         db.add(notif)
 
+    db.commit()
+    db.refresh(ticket)
+    return _format_ticket(ticket)
+
+
+class AssignTicketRequest(BaseModel):
+    agent_id: int
+
+
+@router.post("/admin/{ticket_id}/assign", response_model=TicketOut)
+def assign_ticket_admin(
+    ticket_id: int,
+    body: AssignTicketRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations", "crm")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin: assign a ticket to a specific support agent within the tenant."""
+    ticket = db.query(SupportTicket).filter(
+        SupportTicket.id == ticket_id,
+        SupportTicket.tenant_id == tenant_id,
+    ).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    agent = db.query(User).filter(User.id == body.agent_id).first()
+    if agent is None or not _is_support_staff(agent):
+        raise HTTPException(status_code=404, detail="Agent not found")
+    if current_user.role != "superadmin" and agent.tenant_id != tenant_id:
+        raise HTTPException(status_code=400, detail="Agent must belong to your organisation.")
+
+    ticket.assigned_to_id = agent.id
+    ticket.assigned_at = datetime.datetime.utcnow()
+    ticket.updated_at = ticket.assigned_at
+    if (ticket.status or "open").lower() == "open":
+        ticket.status = TicketStatus.ASSIGNED.value
+
+    notif = Notification(
+        user_id=agent.id,
+        title=f"Ticket {ticket.ticket_number} assigned to you",
+        message=f"You have been assigned support ticket '{ticket.subject}'.",
+        type="support",
+        reference_id=ticket.ticket_number,
+    )
+    db.add(notif)
+    db.commit()
+    db.refresh(ticket)
+    return _format_ticket(ticket)
+
+
+class TicketRatingRequest(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+
+
+@router.post("/tickets/{ticket_id}/rating", response_model=TicketOut)
+def rate_ticket(
+    ticket_id: int,
+    body: TicketRatingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Customer: leave a 1–5 CSAT rating on their own resolved/closed ticket."""
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    if not ticket or not _can_access_ticket(ticket, current_user):
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    # Only the ticket owner rates — not staff.
+    if _is_support_staff(current_user):
+        raise HTTPException(status_code=403, detail="Only the customer can rate a ticket.")
+    if (ticket.status or "").lower() not in ("resolved", "closed"):
+        raise HTTPException(status_code=400, detail="You can only rate a ticket once it has been resolved.")
+
+    ticket.customer_rating = body.rating
+    ticket.updated_at = datetime.datetime.utcnow()
     db.commit()
     db.refresh(ticket)
     return _format_ticket(ticket)

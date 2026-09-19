@@ -32,9 +32,11 @@ def get_admin_incentives_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
 ):
-    """Admin / Finance: view full incentive report across all field executives and staff."""
+    """Admin / Finance: view the incentive report for the current tenant's staff
+    (superadmin sees all tenants)."""
     s_id = staff_id if isinstance(staff_id, int) and not hasattr(staff_id, 'default') else None
-    return incentive_service.get_staff_incentive_summary(db, user_id=s_id)
+    scope_tenant = None if current_user.role == "superadmin" else current_user.tenant_id
+    return incentive_service.get_staff_incentive_summary(db, user_id=s_id, tenant_id=scope_tenant)
 
 
 @router.post("/admin/{incentive_id}/settle")
@@ -43,10 +45,15 @@ def settle_incentive(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("superadmin", "admin", "finance")),
 ):
-    """Mark an incentive payout as settled."""
+    """Mark an incentive payout as settled (scoped to the current tenant)."""
     item = db.query(StaffIncentive).filter(StaffIncentive.id == incentive_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Incentive record not found.")
+    # Prevent settling another tenant's incentive payout.
+    if current_user.role != "superadmin":
+        owner = db.query(User).filter(User.id == item.user_id).first()
+        if not owner or owner.tenant_id != current_user.tenant_id:
+            raise HTTPException(status_code=404, detail="Incentive record not found.")
 
     item.status = "paid"
     import datetime

@@ -47,6 +47,7 @@ class CouponCreate(BaseModel):
     max_discount_amount: Optional[float] = Field(None, ge=0)
     is_active: bool = True
     max_uses: Optional[int] = Field(None, ge=1)
+    max_uses_per_user: Optional[int] = Field(None, ge=1)
     valid_until: Optional[datetime.datetime] = None
 
 
@@ -58,6 +59,7 @@ class CouponUpdate(BaseModel):
     max_discount_amount: Optional[float] = Field(None, ge=0)
     is_active: Optional[bool] = None
     max_uses: Optional[int] = Field(None, ge=1)
+    max_uses_per_user: Optional[int] = Field(None, ge=1)
     valid_until: Optional[datetime.datetime] = None
 
 
@@ -72,6 +74,7 @@ class CouponOut(BaseModel):
     is_active: bool
     usage_count: int
     max_uses: Optional[int] = None
+    max_uses_per_user: Optional[int] = None
     valid_until: Optional[datetime.datetime] = None
     created_at: datetime.datetime
     model_config = {"from_attributes": True}
@@ -92,7 +95,10 @@ def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = 
     coupon = db.query(Coupon).filter(
         Coupon.code == code_clean,
         Coupon.is_active == True,  # noqa: E712
-        (Coupon.tenant_id == tenant_id) | (Coupon.tenant_id == None) | (Coupon.tenant_id == 1),
+        # Only this tenant's own coupons or global (null-tenant) coupons — the
+        # previous `| tenant_id == 1` fallback leaked tenant-1's coupons to every
+        # tenant, and must match the redemption scope in _redeem_coupon.
+        (Coupon.tenant_id == tenant_id) | (Coupon.tenant_id == None),  # noqa: E711
     ).first()
 
     if not coupon:
@@ -187,6 +193,7 @@ def create_coupon_admin(
         max_discount_amount=req.max_discount_amount,
         is_active=req.is_active,
         max_uses=req.max_uses,
+        max_uses_per_user=req.max_uses_per_user,
         valid_until=req.valid_until,
     )
     db.add(coupon)

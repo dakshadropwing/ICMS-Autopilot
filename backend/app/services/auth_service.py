@@ -31,53 +31,95 @@ from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
 logger = logging.getLogger("icms.auth")
 
 # ---------------------------------------------------------------------------
-# In-memory login-attempt store  (key: email, value: (count, locked_until))
+# Login-attempt lockout store.
 # ---------------------------------------------------------------------------
-# For production at scale, replace this with a Redis-backed store.
-# This is intentionally simple and process-local.
+# Keyed on (ip, email) rather than email alone: this both throttles brute force
+# and stops an attacker locking a victim out just by spamming their email — the
+# victim's own (ip, email) counter is untouched. When Redis is configured the
+# counter is shared across worker processes and survives restarts; otherwise it
+# falls back to a process-local dict. The per-IP slowapi limit on /auth/login is
+# the outer bound against IP rotation.
 
 _lock = threading.Lock()
-_attempts: Dict[str, Tuple[int, float]] = {}   # email → (count, locked_until_epoch)
+_attempts: Dict[str, Tuple[int, float]] = {}   # (ip,email) → (count, locked_until_epoch)
 
 
-def _is_locked(email: str) -> Tuple[bool, int]:
+def _lock_key(email: str, ip: str) -> str:
+    return f"login_fail:{ip or 'unknown'}:{email}"
+
+
+def _redis():
+    try:
+        from app.core import redis_cache
+        return redis_cache.get_client()
+    except Exception:
+        return None
+
+
+def _is_locked(email: str, ip: str = "unknown") -> Tuple[bool, int]:
     """Return (is_locked, seconds_remaining)."""
-    with _lock:
-        if email not in _attempts:
+    key = _lock_key(email, ip)
+    client = _redis()
+    if client is not None:
+        try:
+            count = int(client.get(key) or 0)
+            if count >= settings.MAX_LOGIN_ATTEMPTS:
+                ttl = client.ttl(key)
+                if ttl and ttl > 0:
+                    return True, int(ttl)
             return False, 0
-        count, locked_until = _attempts[email]
+        except Exception:
+            pass  # fall through to the in-process store
+    with _lock:
+        if key not in _attempts:
+            return False, 0
+        count, locked_until = _attempts[key]
         if count >= settings.MAX_LOGIN_ATTEMPTS:
             remaining = locked_until - time.time()
             if remaining > 0:
                 return True, int(remaining)
-            # Lockout expired — reset
-            del _attempts[email]
+            del _attempts[key]
         return False, 0
 
 
-def _record_failure(email: str) -> None:
-    """Increment failure counter; lock the account if threshold is hit."""
+def _record_failure(email: str, ip: str = "unknown") -> None:
+    """Increment failure counter; lock the (ip,email) pair if threshold is hit."""
+    key = _lock_key(email, ip)
+    ttl = settings.LOCKOUT_MINUTES * 60
+    client = _redis()
+    if client is not None:
+        try:
+            n = int(client.incr(key))
+            client.expire(key, ttl)
+            if n >= settings.MAX_LOGIN_ATTEMPTS:
+                logger.warning("LOCKOUT triggered key=%s after %d failures", key, n)
+            return
+        except Exception:
+            pass  # fall through to the in-process store
     with _lock:
-        count, locked_until = _attempts.get(email, (0, 0.0))
+        count, locked_until = _attempts.get(key, (0, 0.0))
         count += 1
         new_locked = (
-            time.time() + settings.LOCKOUT_MINUTES * 60
+            time.time() + ttl
             if count >= settings.MAX_LOGIN_ATTEMPTS
             else locked_until
         )
-        _attempts[email] = (count, new_locked)
+        _attempts[key] = (count, new_locked)
         if count >= settings.MAX_LOGIN_ATTEMPTS:
-            logger.warning(
-                "LOCKOUT triggered email=%s after %d failures",
-                email,
-                count,
-            )
+            logger.warning("LOCKOUT triggered key=%s after %d failures", key, count)
 
 
-def _reset_attempts(email: str) -> None:
+def _reset_attempts(email: str, ip: str = "unknown") -> None:
     """Clear failure counter after a successful login."""
+    key = _lock_key(email, ip)
+    client = _redis()
+    if client is not None:
+        try:
+            client.delete(key)
+        except Exception:
+            pass
     with _lock:
-        _attempts.pop(email, None)
+        _attempts.pop(key, None)
 
 
 # ---------------------------------------------------------------------------
@@ -195,7 +237,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
     email = req.email.lower().strip()
 
     # 1. Lockout check (skipped in development to avoid blocking local logins)
-    locked, wait_seconds = (False, 0) if settings.ENV == "development" else _is_locked(email)
+    locked, wait_seconds = (False, 0) if settings.ENV == "development" else _is_locked(email, client_ip)
     if locked:
         logger.warning(
             "LOGIN_BLOCKED email=%s ip=%s wait_seconds=%d",
@@ -219,7 +261,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
     )
 
     if not credentials_valid:
-        _record_failure(email)
+        _record_failure(email, client_ip)
         logger.warning(
             "LOGIN_FAIL email=%s ip=%s",
             email, client_ip,
@@ -273,7 +315,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
                 )
 
     # 4. Success — reset failure counter
-    _reset_attempts(email)
+    _reset_attempts(email, client_ip)
 
     logger.info(
         "LOGIN_OK user_id=%d email=%s role=%s ip=%s",

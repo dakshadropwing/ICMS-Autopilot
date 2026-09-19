@@ -31,7 +31,16 @@ def update_profile(
     if body.full_name is not None:
         current_user.full_name = body.full_name
     if body.phone is not None:
-        current_user.phone = body.phone
+        # Normalise and enforce uniqueness: phone-OTP login resolves the account
+        # by phone, so two accounts must never share one, and the value must be
+        # stored in the same normalised form the login path looks up.
+        from app.services.otp_service import _normalize_phone
+        new_phone = _normalize_phone(body.phone) if body.phone.strip() else None
+        if new_phone:
+            clash = db.query(User).filter(User.phone == new_phone, User.id != current_user.id).first()
+            if clash:
+                raise HTTPException(status_code=409, detail="That phone number is already registered to another account.")
+        current_user.phone = new_phone
     if body.tracking_alerts is not None:
         current_user.tracking_alerts = body.tracking_alerts
     db.commit()

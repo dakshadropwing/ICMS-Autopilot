@@ -65,24 +65,32 @@ def allocate_awb(db: Session) -> str:
     return _unique(db, Shipment, Shipment.awb_number, generate_awb_number)
 
 
-def _redeem_coupon(db: Session, code: str, subtotal: float):
+def _redeem_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional[int] = None, customer_id: Optional[int] = None):
     """Validate, apply and CONSUME a coupon.
 
     `usage_count` was never incremented anywhere, so a single-use coupon could
     be redeemed without limit, and no record of the discount was kept against
     the booking.
 
-    Returns (code, discount_amount) or (None, 0.0).
+    Tenant-scoped: only the booking tenant's own coupons (or global/null
+    coupons) are redeemable — a coupon belonging to another tenant must not be
+    usable here (the redemption path previously matched on code alone).
+
+    Also enforces a per-customer cap (`max_uses_per_user`) via the redemption
+    ledger.
+
+    Returns (code, discount_amount, coupon_id) or (None, 0.0, None).
     """
     if not code:
-        return None, 0.0
+        return None, 0.0, None
 
-    coupon = (
+    q = (
         db.query(Coupon)
         .filter(Coupon.code == code.strip().upper(), Coupon.is_active.is_(True))
-        .with_for_update(nowait=False)
-        .first()
     )
+    if tenant_id is not None:
+        q = q.filter((Coupon.tenant_id == tenant_id) | (Coupon.tenant_id.is_(None)))
+    coupon = q.with_for_update(nowait=False).first()
     if not coupon:
         raise HTTPException(status_code=422, detail="Invalid coupon code.")
     if coupon.valid_until and coupon.valid_until < datetime.datetime.utcnow():
@@ -96,6 +104,23 @@ def _redeem_coupon(db: Session, code: str, subtotal: float):
                 coupon.min_order_amount),
         )
 
+    # Per-customer cap via the redemption ledger.
+    if getattr(coupon, "max_uses_per_user", None) and customer_id is not None:
+        from app.models.coupon import CouponRedemption
+        used_by_user = (
+            db.query(CouponRedemption)
+            .filter(
+                CouponRedemption.coupon_id == coupon.id,
+                CouponRedemption.user_id == customer_id,
+            )
+            .count()
+        )
+        if used_by_user >= coupon.max_uses_per_user:
+            raise HTTPException(
+                status_code=422,
+                detail="You have already used this coupon the maximum number of times.",
+            )
+
     if (coupon.discount_type or "percentage") == "percentage":
         discount = subtotal * (coupon.discount_value / 100.0)
     else:
@@ -105,7 +130,25 @@ def _redeem_coupon(db: Session, code: str, subtotal: float):
     discount = round(min(discount, subtotal), 2)
 
     coupon.usage_count = (coupon.usage_count or 0) + 1
-    return coupon.code, discount
+    return coupon.code, discount, coupon.id
+
+
+def release_coupon_for_shipment(db: Session, shipment) -> None:
+    """Release a coupon use held by a shipment that is being cancelled, so an
+    abandoned/cancelled booking doesn't permanently consume the code. Deletes
+    the ledger row and decrements the coupon's usage_count. Does NOT commit."""
+    from app.models.coupon import Coupon, CouponRedemption
+    red = (
+        db.query(CouponRedemption)
+        .filter(CouponRedemption.shipment_id == shipment.id)
+        .first()
+    )
+    if not red:
+        return
+    coupon = db.query(Coupon).filter(Coupon.id == red.coupon_id).with_for_update().first()
+    if coupon and coupon.usage_count:
+        coupon.usage_count = max(0, (coupon.usage_count or 0) - 1)
+    db.delete(red)
 
 
 def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
@@ -296,7 +339,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
      medicine_surcharge, electronics_surcharge, is_remote, gst,
      total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, customer_id=customer_id)
 
-    coupon_code, discount_amount = _redeem_coupon(db, req.coupon_code, total_price)
+    coupon_code, discount_amount, _coupon_id = _redeem_coupon(db, req.coupon_code, total_price, tenant_id=tenant_id, customer_id=customer_id)
     if discount_amount:
         total_price = round(total_price - discount_amount, 2)
 
@@ -384,6 +427,18 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     )
     db.add(shipment)
     db.flush()
+
+    # Record the coupon redemption in the ledger now that the shipment id exists
+    # (unique on (coupon_id, shipment_id); released if the booking is cancelled).
+    if _coupon_id:
+        from app.models.coupon import CouponRedemption
+        db.add(CouponRedemption(
+            coupon_id=_coupon_id,
+            user_id=customer_id,
+            shipment_id=shipment.id,
+            tenant_id=tenant_id,
+            discount_amount=discount_amount or 0.0,
+        ))
 
     is_cash = (req.payment_mode == "cash_on_pickup")
 
@@ -783,16 +838,26 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
                 is_electronics=is_elec,
             )
             reprice_resp = calculate_pricing(reprice_req, db)
-            if reprice_resp.carriers:
+            # PricingResponse exposes `.options` (List[CourierOption]) and each
+            # option exposes `.total` / `.base_rate`. The previous code read
+            # `.carriers` / `.total_price` / `.base_price`, which raised
+            # AttributeError that the outer except swallowed — so repricing NEVER
+            # ran and under-declared weights were silently never re-charged.
+            if reprice_resp.options:
                 # Strictly preserve the customer's booked courier service choice
                 matched = next(
-                    (c for c in reprice_resp.carriers if (shipment.courier_name or "").lower() in c.courier_name.lower() or c.courier_name.lower() in (shipment.courier_name or "").lower()),
+                    (c for c in reprice_resp.options if (shipment.courier_name or "").lower() in c.courier_name.lower() or c.courier_name.lower() in (shipment.courier_name or "").lower()),
                     None
                 )
-                chosen = matched or reprice_resp.carriers[0]
-                new_total = chosen.total_price
+                chosen = matched or reprice_resp.options[0]
+                new_total = chosen.total
+                # Preserve the customer's original coupon discount (stored in ₹)
+                # so repricing for weight doesn't quietly strip their discount.
+                existing_discount = round(shipment.discount_amount or 0.0, 2)
+                if existing_discount:
+                    new_total = round(max(new_total - existing_discount, 0.0), 2)
                 shipment.total_price = new_total
-                shipment.base_price = chosen.base_price
+                shipment.base_price = chosen.base_rate
                 shipment.fuel_surcharge = chosen.fuel_surcharge
                 if chosen.remote_area_surcharge:
                     shipment.remote_area_surcharge = chosen.remote_area_surcharge
@@ -846,7 +911,8 @@ VALID_TRANSITIONS = {
     "pickup_assigned": {"picked_up", "pickup_assigned", "received_hub", "weight_verified", "ndr", "on_hold", "cancelled"},
     "picked_up": {"received_hub", "weight_verified", "on_hold", "ndr", "cancelled"},
     "received_hub": {"weight_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
-    "weight_verified": {"awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "received_hub", "on_hold", "cancelled"},
+    "weight_verified": {"docs_verified", "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "received_hub", "on_hold", "cancelled"},
+    "docs_verified": {"awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
     "awb_generated": {"manifested", "vendor_allocated", "dispatched", "in_transit", "on_hold", "cancelled"},
     "vendor_allocated": {"manifested", "dispatched", "in_transit", "on_hold", "cancelled"},
     "manifested": {"dispatched", "in_transit", "on_hold", "cancelled"},
@@ -863,10 +929,40 @@ VALID_TRANSITIONS = {
 }
 
 
+# Map the several status vocabularies used across the codebase (the
+# ShipmentStatus enum's canonical values, camelCase inputs, and legacy names)
+# onto the single vocabulary the transition graph above is keyed on. Without
+# this an enum value like "hub_received" was not a graph key, so
+# validate_status_transition silently skipped ALL checks from that state.
+_STATUS_ALIASES = {
+    "assigned": "pickup_assigned",
+    "pickupassigned": "pickup_assigned",
+    "hub_received": "received_hub",
+    "awb_assigned": "awb_generated",
+    "carrier_handed_over": "vendor_allocated",
+    "customs_in_transit": "in_transit",
+    "held_customs": "on_hold",
+    "customs_hold": "on_hold",
+    "customs_issue": "on_hold",
+    "customs_delay": "on_hold",
+    "exception": "on_hold",
+    "returned": "return_to_origin",
+    "rto": "return_to_origin",
+    "rto_initiated": "return_to_origin",
+    "undelivered_attempted": "ndr",
+    "in_review": "docs_verified",
+}
+
+
+def _normalize_status(s: str) -> str:
+    s = (s or "").strip().lower().replace(" ", "_").replace("-", "_")
+    return _STATUS_ALIASES.get(s, s)
+
+
 def validate_status_transition(current_status: str, new_status: str) -> str:
     """Validate status transition and return canonical new status string."""
-    norm_current = "pickup_assigned" if current_status == "assigned" else ("return_to_origin" if current_status == "returned" else current_status)
-    norm_new = "pickup_assigned" if new_status == "assigned" else ("return_to_origin" if new_status == "returned" else new_status)
+    norm_current = _normalize_status(current_status)
+    norm_new = _normalize_status(new_status)
 
     if norm_current == norm_new:
         return norm_new

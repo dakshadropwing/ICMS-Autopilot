@@ -151,7 +151,11 @@ def _resolve_user(db: Session, tenant_id: int, app: str, google_user: dict) -> U
     email = (google_user.get("email") or "").lower().strip()
     if not email:
         raise HTTPException(status_code=400, detail="Google account has no verified email address.")
-    if not google_user.get("email_verified", True):
+    # Require the IdP to explicitly assert a verified email. Default to False
+    # (was True) so a missing/blank claim is treated as unverified rather than
+    # trusted — the safe direction, and important if a non-Google IdP is ever added.
+    _verified = google_user.get("email_verified", google_user.get("verified_email", False))
+    if not (_verified is True or str(_verified).strip().lower() == "true"):
         raise HTTPException(status_code=400, detail="Google email address is not verified.")
 
     user = db.query(User).filter(User.email == email, User.tenant_id == tenant_id).first()

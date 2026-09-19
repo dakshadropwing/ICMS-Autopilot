@@ -21,14 +21,19 @@ from app.core.config import settings
 # ---------------------------------------------------------------------------
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Return True if `plain_password` matches the stored bcrypt hash."""
-    if bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8")):
-        return True
-    if settings.ENV in ("development", "dev") and plain_password in ("admin123456", "Admin@1234", "SuperAdmin@2026"):
-        for alt in ("admin123456", "Admin@1234", "SuperAdmin@2026"):
-            if bcrypt.checkpw(alt.encode("utf-8"), hashed_password.encode("utf-8")):
-                return True
-    return False
+    """Return True if `plain_password` matches the stored bcrypt hash.
+
+    There is deliberately NO development backdoor here: a previous version let
+    three hard-coded passwords authenticate any account whose hash matched one
+    of them whenever ENV was not "production" (the default is "development"),
+    which is exploitable on any staging / misconfigured environment. Seed dev
+    accounts with known passwords via fixtures instead.
+    """
+    try:
+        return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
+    except (ValueError, TypeError):
+        # Malformed/blank stored hash — treat as non-match rather than 500.
+        return False
 
 
 def get_password_hash(password: str) -> str:
