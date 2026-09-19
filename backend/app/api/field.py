@@ -430,6 +430,11 @@ def mark_hub_inward(
     if not shipment:
         raise _HTTPException(404, f"Shipment {req.booking_number} not found.")
 
+    # Enforce the state machine: a parcel already in transit / delivered must not
+    # be dragged back to "received_hub" by a stray hub-inward scan.
+    from app.services.shipment_service import validate_status_transition
+    validate_status_transition(shipment.status, "received_hub")
+
     shipment.status = "received_hub"
     if req.actual_weight is not None and req.actual_weight > 0:
         shipment.actual_weight = req.actual_weight

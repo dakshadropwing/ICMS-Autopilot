@@ -61,7 +61,12 @@ def verify_signature(carrier: str, raw_body: bytes, signature: str) -> bool:
     """HMAC-SHA256 of the raw request body, compared in constant time."""
     secret = carrier_secret(carrier)
     if not secret:
-        # In development/test environments without a registered secret, allow bypass
+        # Fail CLOSED in production: an unsigned/unverifiable webhook must not be
+        # accepted just because no secret is registered. Only dev/test may bypass
+        # (and the webhook route already 404s when the secret is missing — this
+        # keeps the check safe if it is ever reused elsewhere).
+        if settings.is_production:
+            return False
         return True
     expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, (signature or "").strip().lower())
@@ -130,8 +135,17 @@ def ingest_checkpoint(
     )
     db.add(event)
 
-    # Advance the shipment, but never walk a delivered parcel backwards.
-    if shipment.status != "delivered":
+    # Advance the shipment forward only. The event (history) is always appended,
+    # but the shipment's own status is never walked backward by a late / out-of-
+    # order carrier scan, and never moved once terminal. Only *known* stage
+    # regressions are blocked (mirrors the carrier worker's STAGE_HIERARCHY);
+    # unknown/side statuses (on_hold, ndr, …) still apply so tracking isn't stalled.
+    from app.services.carrier_tracking_worker import STAGE_HIERARCHY, TERMINAL_STATUSES
+    cur_status = shipment.status or ""
+    cur_rank = STAGE_HIERARCHY.get(cur_status)
+    new_rank = STAGE_HIERARCHY.get(status)
+    is_regression = cur_rank is not None and new_rank is not None and new_rank < cur_rank
+    if cur_status not in TERMINAL_STATUSES and not is_regression:
         shipment.status = status
         shipment.updated_at = datetime.datetime.utcnow()
 

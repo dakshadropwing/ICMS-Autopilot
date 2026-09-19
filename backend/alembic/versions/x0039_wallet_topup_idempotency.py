@@ -10,6 +10,7 @@ order both slip past the application-level check, the database will refuse
 to insert a second 'credit' transaction with the same (user_id, reference_id).
 """
 from alembic import op
+from sqlalchemy import text
 
 
 revision = 'x0039_wallet_topup_idem'
@@ -19,13 +20,17 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # postgresql_where/sqlite_where need a SQL expression, not a raw string —
+    # SQLite's DDL compiler calls _compiler_dispatch on it directly (Postgres's
+    # dialect happens to tolerate a bare string here, SQLite's does not).
+    where_clause = text("transaction_type = 'credit' AND reference_id IS NOT NULL")
     op.create_index(
         'ix_wallet_tx_unique_credit_reference',
         'wallet_transactions',
         ['user_id', 'reference_id'],
         unique=True,
-        postgresql_where="transaction_type = 'credit' AND reference_id IS NOT NULL",
-        sqlite_where="transaction_type = 'credit' AND reference_id IS NOT NULL",
+        postgresql_where=where_clause,
+        sqlite_where=where_clause,
     )
 
 

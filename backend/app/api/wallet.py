@@ -5,11 +5,12 @@ Provides endpoints for wallet balance, transaction ledger, top-ups, and checkout
 """
 import datetime
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user, get_tenant_id
+from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import wallet_service, audit_service, payment_service
@@ -143,21 +144,62 @@ def pay_with_wallet(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     tenant_id: int = Depends(get_tenant_id),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
-    """Apply wallet credits to pay for a shipment (tenant-scoped — IDOR safe)."""
+    """Apply wallet credits to pay for a shipment (tenant-scoped — IDOR safe).
+
+    Money-safety: the shipment row is locked for the whole read-modify-write so
+    concurrent /pay calls serialise; an already-paid shipment is a no-op; the
+    deduction is capped to the *remaining* balance due (never the full price
+    again); and the debit + shipment update commit as one transaction. An
+    optional Idempotency-Key makes client retries return the first result.
+    """
+    endpoint = "POST /wallet/pay"
+    body_bytes = body.model_dump_json().encode("utf-8")
+    cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+    if cached:
+        _status, data = cached
+        return data
+
+    # Ensure the wallet row exists BEFORE we take the shipment lock — first-time
+    # wallet creation commits, which would otherwise release the shipment lock.
+    wallet_service.get_or_create_wallet(db, current_user.id, current_user.tenant_id)
+
+    # Lock the shipment so two concurrent /pay calls can't both read a stale
+    # wallet_amount_used and double-charge.
     shipment = db.query(Shipment).filter(
         Shipment.id == body.shipment_id,
         Shipment.tenant_id == tenant_id,
-    ).first()
+    ).with_for_update().first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found.")
 
     if current_user.role == "customer" and shipment.customer_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to pay for this shipment.")
 
-    deduct_amount = min(body.amount, shipment.total_price or 0.0)
+    total_price = round(shipment.total_price or 0.0, 2)
+
+    # Already settled — idempotent no-op, never debit again.
+    if shipment.payment_status == "paid":
+        db.commit()  # release the lock
+        result = {
+            "success": True,
+            "shipment_id": shipment.id,
+            "booking_number": shipment.booking_number,
+            "wallet_debited": 0.0,
+            "already_paid": True,
+            "payment_status": "paid",
+        }
+        if idempotency_key:
+            save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, result)
+        return result
+
+    already_used = round(shipment.wallet_amount_used or 0.0, 2)
+    remaining = round(total_price - already_used, 2)
+    # Cap to what is actually still due — prevents over-charging past the price.
+    deduct_amount = round(min(body.amount, remaining), 2)
     if deduct_amount <= 0:
-        raise HTTPException(status_code=400, detail="Invalid deduction amount.")
+        raise HTTPException(status_code=400, detail="Nothing further is due on this shipment.")
 
     tx = wallet_service.debit_wallet(
         db,
@@ -167,10 +209,11 @@ def pay_with_wallet(
         reference_id=shipment.booking_number,
         description=f"Payment for shipment #{shipment.booking_number}",
         tenant_id=current_user.tenant_id,
+        commit=False,  # fold into the single transaction below
     )
 
-    shipment.wallet_amount_used = (shipment.wallet_amount_used or 0.0) + deduct_amount
-    if shipment.wallet_amount_used >= (shipment.total_price or 0.0):
+    shipment.wallet_amount_used = round(already_used + deduct_amount, 2)
+    if shipment.wallet_amount_used >= total_price:
         shipment.payment_status = "paid"
         shipment.payment_mode = "wallet"
         if shipment.status in ("payment_pending", "pending"):
@@ -187,26 +230,28 @@ def pay_with_wallet(
             )
             db.add(event)
             auto_assign_pickup(db, shipment)
-            try:
-                from app.services.notification_service import notification_service
-                notification_service.send_booking_confirmation(
-                    phone=shipment.sender_phone,
-                    booking_number=shipment.booking_number,
-                    courier_name=shipment.courier_name or "TBD",
-                    total_price=shipment.total_price or 0.0,
-                    receiver_country=shipment.receiver_country,
-                )
-            except Exception:
-                pass
 
+    # Single commit: wallet debit + shipment update are atomic.
     db.commit()
     db.refresh(shipment)
+    db.refresh(tx)
 
     if shipment.payment_status == "paid":
         try:
+            from app.services.notification_service import notification_service
+            notification_service.send_booking_confirmation(
+                phone=shipment.sender_phone,
+                booking_number=shipment.booking_number,
+                courier_name=shipment.courier_name or "TBD",
+                total_price=shipment.total_price or 0.0,
+                receiver_country=shipment.receiver_country,
+            )
+        except Exception:
+            pass
+        try:
             from app.services.release_service import evaluate_release_gate
             evaluate_release_gate(db, shipment)
-        except Exception as gate_err:
+        except Exception:
             pass
 
     audit_service.record(
@@ -218,13 +263,13 @@ def pay_with_wallet(
         new_value={
             "booking_number": shipment.booking_number,
             "wallet_debited": deduct_amount,
-            "remaining_price": max(0.0, (shipment.total_price or 0.0) - shipment.wallet_amount_used),
+            "remaining_price": max(0.0, total_price - shipment.wallet_amount_used),
             "payment_status": shipment.payment_status,
         },
         commit=True,
     )
 
-    return {
+    result = {
         "success": True,
         "shipment_id": shipment.id,
         "booking_number": shipment.booking_number,
@@ -232,3 +277,6 @@ def pay_with_wallet(
         "wallet_balance_after": tx.balance_after,
         "payment_status": shipment.payment_status,
     }
+    if idempotency_key:
+        save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 200, result)
+    return result

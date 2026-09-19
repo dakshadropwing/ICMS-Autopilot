@@ -30,10 +30,62 @@ from app.services.shipment_service import (
     allocate_awb,
     update_shipment_measurements,
     validate_status_transition,
+    release_coupon_for_shipment,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
-from app.services import notification_service
+from app.services import notification_service, wallet_service, audit_service
 from app.services.notification_service import send_branded_shipment_notification
+
+# Stages at or beyond doorstep pickup — cancelling from here incurs the
+# configured cancellation fee; cancelling before pickup is free.
+POST_PICKUP_STATUSES = {
+    "picked_up", "received_hub", "weight_verified", "awb_generated",
+    "vendor_allocated", "manifested", "dispatched", "in_transit",
+    "arrived_destination", "customs_cleared", "out_for_delivery", "ndr", "on_hold",
+}
+
+
+def _refund_on_cancel(db: Session, shipment: Shipment, prev_status: str) -> Optional[dict]:
+    """Refund a paid shipment to the customer's wallet when it is cancelled.
+
+    Idempotent: the wallet credit is keyed on ``refund:{booking_number}`` so a
+    repeated / concurrent cancellation never double-refunds. Cancelling before
+    pickup is free; after pickup a configurable percentage of the total is
+    withheld as a cancellation fee. Does NOT commit — folds into the caller's
+    transaction. Returns a small summary dict, or None when nothing was paid.
+    """
+    if (shipment.payment_status or "").lower() not in ("paid", "cash_collected"):
+        return None
+    total = round(shipment.total_price or 0.0, 2)
+    if (shipment.payment_mode or "") == "wallet":
+        paid = round(shipment.wallet_amount_used or total, 2)
+    else:
+        paid = total
+    if paid <= 0 or not shipment.customer_id:
+        return None
+
+    fee = 0.0
+    if prev_status in POST_PICKUP_STATUSES:
+        pct = float(getattr(settings, "CANCELLATION_FEE_PERCENT_AFTER_PICKUP", 0.0) or 0.0)
+        fee = round(total * pct / 100.0, 2)
+    refund_amount = round(max(paid - fee, 0.0), 2)
+
+    if refund_amount > 0:
+        desc = f"Refund for cancelled shipment {shipment.booking_number}"
+        if fee:
+            desc += f" (less ₹{fee:,.2f} cancellation fee)"
+        wallet_service.credit_wallet(
+            db,
+            user_id=shipment.customer_id,
+            amount=refund_amount,
+            transaction_type="refund",
+            reference_id=f"refund:{shipment.booking_number}",
+            description=desc,
+            tenant_id=shipment.tenant_id,
+            commit=False,
+        )
+    shipment.payment_status = "refunded"
+    return {"refund_amount": refund_amount, "cancellation_fee": fee, "paid": paid}
 
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
@@ -93,6 +145,28 @@ def _get_shipment_or_404(db: Session, shipment_id: int, tenant_id: Optional[int]
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
     return shipment
+
+
+def _authorize_shipment_access(shipment: Shipment, user: User) -> None:
+    """Raise 404 unless `user` is permitted to view `shipment`.
+
+    - superadmin: always
+    - customer: only their own shipment
+    - other staff roles: only within their own tenant
+
+    Uses 404 (not 403) so cross-tenant / cross-customer callers cannot even
+    confirm a shipment exists by id.
+    """
+    if user.role == "superadmin":
+        return
+    if user.role == "customer":
+        if shipment.customer_id == user.id:
+            return
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
+    # Staff: must be scoped to the shipment's tenant.
+    if user.tenant_id is not None and shipment.tenant_id == user.tenant_id:
+        return
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
 
 
 # ── Customer endpoints ────────────────────────────────────────────────────────
@@ -192,10 +266,14 @@ def track_by_booking_number(
 def get_shipment_receipt(
     query: str,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ):
     """Retrieve full shipment data for printable tax invoice and consignment receipt.
     Allows query by booking_number, AWB, invoice_number, or numeric ID.
+
+    Requires authentication and is scoped to the shipment owner (customers) or
+    the shipment's tenant (staff) — the full receipt contains sender/receiver PII,
+    pricing and payment identifiers and must never be readable by id enumeration.
     """
     clean_q = query.strip()
     shipment = None
@@ -211,6 +289,8 @@ def get_shipment_receipt(
         ).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment receipt not found")
+
+    _authorize_shipment_access(shipment, current_user)
 
     # Auto-allocate AWB if not yet present
     if not shipment.awb_number:
@@ -275,7 +355,8 @@ def update_shipment_status(
         return data
 
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
-    
+    prev_status = shipment.status
+
     # Extract string status value and validate transition
     raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
     status_str = validate_status_transition(shipment.status, raw_status)
@@ -290,11 +371,27 @@ def update_shipment_status(
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
 
+    # Cancelling a paid shipment refunds the customer's wallet (idempotently),
+    # withholding a cancellation fee only when it was already picked up. This is
+    # folded into the same commit as the status change so the refund and the
+    # cancelled state land atomically. No-op when nothing was paid or when this
+    # is a repeat cancellation (the refund credit is deduped by reference).
+    refund_summary = None
+    if status_str == "cancelled" and prev_status != "cancelled":
+        refund_summary = _refund_on_cancel(db, shipment, prev_status)
+        release_coupon_for_shipment(db, shipment)
+
     default_title, default_desc = STATUS_INFO.get(
         status_str, (status_str.replace("_", " ").title(), f"Status updated to {status_str}.")
     )
     title = body.title or default_title
     description = body.description or default_desc
+    if refund_summary and refund_summary.get("refund_amount", 0) > 0:
+        fee = refund_summary.get("cancellation_fee", 0.0)
+        description = (
+            f"{description} Refund of ₹{refund_summary['refund_amount']:,.2f} credited to wallet"
+            + (f" (₹{fee:,.2f} cancellation fee withheld)." if fee else ".")
+        )
     location = body.location or ("Chennai Hub" if "hub" in status_str else shipment.receiver_country)
     source = body.source or "Operations"
 
@@ -321,6 +418,23 @@ def update_shipment_status(
 
     db.commit()
     db.refresh(shipment)
+
+    if refund_summary is not None:
+        audit_service.record(
+            db,
+            action="SHIPMENT_CANCELLED_REFUND",
+            actor=current_user,
+            entity_type="shipment",
+            entity_id=shipment.id,
+            new_value={
+                "booking_number": shipment.booking_number,
+                "prev_status": prev_status,
+                "refund_amount": refund_summary.get("refund_amount"),
+                "cancellation_fee": refund_summary.get("cancellation_fee"),
+                "payment_status": shipment.payment_status,
+            },
+            commit=True,
+        )
 
     # Notify customer by email + WhatsApp/SMS (no-ops if not configured)
     customer = db.query(User).filter(User.id == shipment.customer_id).first()
@@ -371,6 +485,7 @@ def add_tracking_event(
         return data
 
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    prev_status = shipment.status
 
     # Clean and normalize status string
     raw_status = (body.status or "").strip().lower().replace(" ", "_").replace("-", "_")
@@ -383,8 +498,19 @@ def add_tracking_event(
     else:
         status_str = shipment.status or "in_transit"
 
+    # Enforce the SAME state machine as PATCH /status so this endpoint cannot be
+    # used to sidestep it (walk a shipment backward, skip to delivered without a
+    # POD, or cancel without a refund).
+    status_str = validate_status_transition(shipment.status, status_str)
+
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()
+
+    # Keep refund semantics consistent with PATCH /status: a cancellation here
+    # still refunds the customer (idempotently).
+    if status_str == "cancelled" and prev_status != "cancelled":
+        _refund_on_cancel(db, shipment, prev_status)
+        release_coupon_for_shipment(db, shipment)
 
     default_title, default_desc = STATUS_INFO.get(
         status_str, (status_str.replace("_", " ").title(), body.description or f"Status updated to {status_str.replace('_', ' ')}.")
@@ -522,11 +648,13 @@ def generate_aero_bill(
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
 
-    # Authorized if:
-    # 1. Matching booking_number query param provided
-    # 2. Staff user (superadmin, admin, operations, driver, pickup_executive)
-    # 3. Customer owning this shipment
-    # 4. If current_user is None (e.g. direct receipt print or public view)
+    # Authorized only if:
+    # 1. The caller proves knowledge of the (non-enumerable) booking number, OR
+    # 2. Staff scoped to the shipment's tenant, OR
+    # 3. The customer who owns this shipment.
+    # There is deliberately NO anonymous default-allow: this payload contains
+    # full sender/receiver PII and pricing, so an unauthenticated caller with
+    # neither a matching booking number nor a session is refused.
     is_authorized = False
     if booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper():
         is_authorized = True
@@ -536,9 +664,6 @@ def generate_aero_bill(
                 is_authorized = True
         elif current_user.role == "customer" and shipment.customer_id == current_user.id:
             is_authorized = True
-    else:
-        # Default allow if shipment exists (e.g. direct receipt/aerobill link)
-        is_authorized = True
 
     if not is_authorized:
         raise HTTPException(status_code=403, detail="Not authorised to view this Aerobill.")

@@ -53,8 +53,14 @@ def credit_wallet(
     reference_id: Optional[str] = None,
     description: Optional[str] = None,
     tenant_id: Optional[int] = None,
+    commit: bool = True,
 ) -> WalletTransaction:
-    """Add funds to user's wallet and record transaction. Tenant-isolated."""
+    """Add funds to user's wallet and record transaction. Tenant-isolated.
+
+    When `commit` is False the caller owns the transaction boundary (the row is
+    flushed, not committed) so the credit can be part of a larger atomic unit
+    such as a cancellation refund.
+    """
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Credit amount must be positive.")
 
@@ -98,9 +104,12 @@ def credit_wallet(
         balance_after=wallet.balance,
     )
     db.add(tx)
-    db.commit()
-    db.refresh(tx)
-    db.refresh(wallet)
+    if commit:
+        db.commit()
+        db.refresh(tx)
+        db.refresh(wallet)
+    else:
+        db.flush()
     return tx
 
 
@@ -112,8 +121,20 @@ def debit_wallet(
     reference_id: Optional[str] = None,
     description: Optional[str] = None,
     tenant_id: Optional[int] = None,
+    commit: bool = True,
+    dedupe: bool = False,
 ) -> WalletTransaction:
-    """Debit funds from user's wallet for checkout or order deduction. Tenant-isolated."""
+    """Debit funds from user's wallet for checkout or order deduction. Tenant-isolated.
+
+    `commit=False` lets the caller fold the debit into a larger atomic unit
+    (e.g. debit + shipment status update in one transaction).
+
+    `dedupe=True` makes the debit idempotent on `(user_id, reference_id,
+    transaction_type)` — if a matching transaction already exists (a retry), the
+    existing one is returned instead of debiting again. Only enable this where
+    the reference identifies a single logical charge; do NOT enable it for
+    references reused across multiple legitimate partial debits.
+    """
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Debit amount must be positive.")
 
@@ -127,6 +148,21 @@ def debit_wallet(
     wallet = get_or_create_wallet(db, user_id, tenant_id, for_update=True)
     if not wallet.is_active:
         raise HTTPException(status_code=400, detail="Wallet account is suspended.")
+
+    # Idempotency re-check under the row lock: a concurrent/retried debit for the
+    # same reference may have already committed while we waited for the lock.
+    if dedupe and reference_id:
+        dup = (
+            db.query(WalletTransaction)
+            .filter(
+                WalletTransaction.user_id == user_id,
+                WalletTransaction.reference_id == reference_id,
+                WalletTransaction.transaction_type == transaction_type,
+            )
+            .first()
+        )
+        if dup:
+            return dup
 
     if wallet.balance < amount:
         raise HTTPException(
@@ -147,9 +183,12 @@ def debit_wallet(
         balance_after=wallet.balance,
     )
     db.add(tx)
-    db.commit()
-    db.refresh(tx)
-    db.refresh(wallet)
+    if commit:
+        db.commit()
+        db.refresh(tx)
+        db.refresh(wallet)
+    else:
+        db.flush()
     return tx
 
 

@@ -36,7 +36,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 
-from app.database import engine, Base
+from app.database import SessionLocal
 from app.api.router import api_router
 from app.api import internal as internal_router_module
 from app.core.config import settings
@@ -56,8 +56,16 @@ from app.models import (
 from app.models.live_support import SupportConversation, SupportMessage  # noqa: F401
 from app.models.rbac import Role, Permission, role_permissions  # noqa: F401
 
-# Ensure all tables exist safely
-Base.metadata.create_all(bind=engine)
+# NOTE: Schema is managed by Alembic migrations — do NOT call create_all()
+# here, on any engine, ever. This has already been re-added and removed once
+# this cycle: it rebuilds tables from model metadata, silently dropping
+# migration-only constraints (e.g. the wallet idempotency partial-unique
+# index) and leaving no alembic_version row. It's not even a usable dev
+# bootstrap — the test harness (tests/conftest.py) builds its schema by
+# running the real migration chain against a throwaway SQLite database, and
+# a create_all() here — gated to SQLite or not — collides with that and
+# breaks every test with "table X already exists". Run `alembic upgrade
+# head` to bootstrap a database, on every engine, always.
 
 def _seed_default_coupons():
     from app.models.coupon import Coupon
