@@ -112,8 +112,8 @@ export default function RatesAndZonesPanel({
       if (r.type === 'zone') {
         return (
           r.data.zone.toLowerCase().includes(q) ||
-          r.data.country.toLowerCase().includes(q) ||
-          r.data.match_value.toLowerCase().includes(q) ||
+          (r.data.country || '').toLowerCase().includes(q) ||
+          (r.data.match_value || '').toLowerCase().includes(q) ||
           r.data.match_type.toLowerCase().includes(q)
         );
       } else {
@@ -277,7 +277,7 @@ export default function RatesAndZonesPanel({
     try {
       await deliveryPartnersApi.createZone(partner.code, {
         country: zoneForm.country.trim(),
-        match_type: zoneForm.match_type,
+        match_type: zoneForm.match_type as any,
         match_value: (zoneForm.match_value || zoneForm.country).trim(),
         zone: zoneForm.zone.trim(),
         service: zoneForm.service.trim() || undefined,
@@ -919,16 +919,15 @@ export default function RatesAndZonesPanel({
           title="Delete Weight Rate Slab?"
           maxWidth="max-w-sm"
         >
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xl space-y-4 text-xs max-w-sm w-full">
-            <h4 className="text-sm font-bold text-slate-900">Delete Weight Rate Slab?</h4>
-            <p className="text-slate-600">
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
               Are you sure you want to permanently delete this rate slab? This action cannot be undone.
             </p>
-            <div className="flex gap-2 justify-end pt-2">
+            <div className="flex gap-2 justify-end pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setDeletingSlabId(null)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -936,7 +935,7 @@ export default function RatesAndZonesPanel({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => handleDeleteSlab(deletingSlabId)}
-                className="px-4 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
                 {isDeleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
                 <span>Delete</span>
@@ -954,16 +953,15 @@ export default function RatesAndZonesPanel({
           title="Delete Zone Mapping?"
           maxWidth="max-w-sm"
         >
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xl space-y-4 text-xs max-w-sm w-full">
-            <h4 className="text-sm font-bold text-slate-900">Delete Zone Mapping?</h4>
-            <p className="text-slate-600">
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
               Are you sure you want to remove this country/postcode mapping? The country will fall back to default or unzoned quoting.
             </p>
-            <div className="flex gap-2 justify-end pt-2">
+            <div className="flex gap-2 justify-end pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setDeletingZoneId(null)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -971,7 +969,7 @@ export default function RatesAndZonesPanel({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => handleDeleteZone(deletingZoneId)}
-                className="px-4 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
                 {isDeleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
                 <span>Delete</span>

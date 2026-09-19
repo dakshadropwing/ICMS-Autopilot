@@ -479,9 +479,10 @@ export default function VendorPricingMasterSection({
           isOpen={showAddVendorModal}
           onClose={() => setShowAddVendorModal(false)}
           title="Add New Courier Delivery Partner"
+          subtitle="Configure vendor code, display name, and pricing tariff mode"
           maxWidth="max-w-md"
         >
-          <form onSubmit={handleCreateVendor} className="space-y-3 text-xs">
+          <form onSubmit={handleCreateVendor} className="space-y-3.5 text-xs">
             <label className="flex flex-col gap-1 font-semibold text-slate-700">
               <span>Vendor Code *</span>
               <input
@@ -490,7 +491,7 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. SKYNET, DTDC, BLUEDART"
                 value={newVendorCode}
                 onChange={(e) => setNewVendorCode(e.target.value.toUpperCase())}
-                className="px-3 py-2 bg-slate-50 border rounded-xl font-mono uppercase font-bold"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
               />
             </label>
 
@@ -502,7 +503,7 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. Skynet Worldwide Express"
                 value={newVendorName}
                 onChange={(e) => setNewVendorName(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border rounded-xl font-semibold"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
               />
             </label>
 
@@ -511,27 +512,28 @@ export default function VendorPricingMasterSection({
               <select
                 value={newVendorMode}
                 onChange={(e) => setNewVendorMode(e.target.value as any)}
-                className="px-3 py-2 bg-slate-50 border rounded-xl font-semibold"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Dedicated Rate Card (Direct Tariffs)</option>
                 <option value="DERIVED">Derived Partner (Calculated off another partner)</option>
               </select>
             </label>
 
-            <div className="flex justify-end gap-2 pt-3 border-t">
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setShowAddVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={creatingVendor || !newVendorCode || !newVendorName}
-                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] text-white font-bold disabled:opacity-50"
+                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
               >
-                {creatingVendor ? 'Creating...' : 'Create Vendor'}
+                {creatingVendor ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                <span>{creatingVendor ? 'Creating...' : 'Create Vendor'}</span>
               </button>
             </div>
           </form>
@@ -544,9 +546,10 @@ export default function VendorPricingMasterSection({
           isOpen={showEditVendorModal}
           onClose={() => setShowEditVendorModal(false)}
           title={`Edit Details for ${activePartner.code}`}
+          subtitle={`Update configuration settings for ${activePartner.name}`}
           maxWidth="max-w-md"
         >
-          <form onSubmit={handleUpdateVendor} className="space-y-3 text-xs">
+          <form onSubmit={handleUpdateVendor} className="space-y-3.5 text-xs">
             <label className="flex flex-col gap-1 font-semibold text-slate-700">
               <span>Display Name</span>
               <input
@@ -554,7 +557,7 @@ export default function VendorPricingMasterSection({
                 required
                 value={editVendorName}
                 onChange={(e) => setEditVendorName(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border rounded-xl font-semibold"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
               />
             </label>
 
@@ -563,7 +566,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={editVendorMode}
                 onChange={(e) => setEditVendorMode(e.target.value as any)}
-                className="px-3 py-2 bg-slate-50 border rounded-xl font-semibold"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Own Rate Card</option>
                 <option value="DERIVED">Derived off reference vendor</option>
@@ -578,25 +581,26 @@ export default function VendorPricingMasterSection({
                   placeholder="e.g. DHL"
                   value={editVendorRef}
                   onChange={(e) => setEditVendorRef(e.target.value.toUpperCase())}
-                  className="px-3 py-2 bg-slate-50 border rounded-xl font-mono uppercase"
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
                 />
               </label>
             )}
 
-            <div className="flex justify-end gap-2 pt-3 border-t">
+            <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setShowEditVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={updatingVendor || !editVendorName}
-                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] text-white font-bold disabled:opacity-50"
+                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
               >
-                {updatingVendor ? 'Saving...' : 'Save Details'}
+                {updatingVendor ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                <span>{updatingVendor ? 'Saving...' : 'Save Details'}</span>
               </button>
             </div>
           </form>
@@ -609,17 +613,18 @@ export default function VendorPricingMasterSection({
           isOpen={showDeleteVendorModal}
           onClose={() => setShowDeleteVendorModal(false)}
           title={`Delete ${activePartner.name}?`}
+          subtitle={`Permanent deletion of vendor ${activePartner.code}`}
           maxWidth="max-w-sm"
         >
           <div className="space-y-4 text-xs">
-            <p className="text-slate-600">
-              Are you sure you want to delete <strong>{activePartner.name} ({activePartner.code})</strong>? This will remove all associated zone mappings, rate slabs, and surcharge rules. This cannot be undone.
+            <p className="text-slate-600 leading-relaxed">
+              Are you sure you want to delete <strong>{activePartner.name} ({activePartner.code})</strong>? This will permanently remove all associated zone mappings, rate slabs, and surcharge rules. This action cannot be undone.
             </p>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end items-center gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setShowDeleteVendorModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -627,9 +632,10 @@ export default function VendorPricingMasterSection({
                 type="button"
                 disabled={deletingVendor}
                 onClick={handleDeleteVendor}
-                className="px-4 py-1.5 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:opacity-50"
+                className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
               >
-                {deletingVendor ? 'Deleting...' : 'Yes, Delete'}
+                {deletingVendor ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                <span>{deletingVendor ? 'Deleting...' : 'Yes, Delete'}</span>
               </button>
             </div>
           </div>
@@ -642,6 +648,7 @@ export default function VendorPricingMasterSection({
           isOpen={showUploadModal}
           onClose={() => setShowUploadModal(false)}
           title="Upload Rate Card from Computer"
+          subtitle="Bulk import partner tariff sheets via Excel (.xlsx), CSV, or PDF"
           maxWidth="max-w-lg"
         >
           <div className="space-y-4 text-xs">
@@ -650,7 +657,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={uploadPartnerCode}
                 onChange={(e) => setUploadPartnerCode(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border rounded-xl font-bold"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
               >
                 {partners.map((p) => (
                   <option key={p.code} value={p.code}>
@@ -662,7 +669,7 @@ export default function VendorPricingMasterSection({
 
             <div
               onClick={() => document.getElementById('modal-rate-file-input')?.click()}
-              className="border-2 border-dashed border-slate-300 hover:border-emerald-700 rounded-xl p-6 text-center cursor-pointer bg-slate-50"
+              className="border-2 border-dashed border-slate-300 hover:border-emerald-600 rounded-xl p-6 text-center cursor-pointer bg-slate-50 hover:bg-emerald-50/20 transition-all"
             >
               <input
                 id="modal-rate-file-input"
@@ -677,61 +684,65 @@ export default function VendorPricingMasterSection({
                   }
                 }}
               />
-              <Upload size={22} className="mx-auto text-slate-400 mb-2" />
+              <Upload size={24} className="mx-auto text-slate-400 mb-2" />
               {uploadFile ? (
                 <div>
                   <p className="font-bold text-slate-900">{uploadFile.name}</p>
-                  <p className="text-[11px] text-slate-400">{(uploadFile.size / 1024).toFixed(1)} KB</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{(uploadFile.size / 1024).toFixed(1)} KB · Click to change file</p>
                 </div>
               ) : (
                 <div>
                   <p className="font-semibold text-slate-800">Click to choose file (.xlsx, .csv, .pdf)</p>
-                  <p className="text-[11px] text-slate-400">Standard rate sheet template</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Standard rate sheet or tariff card format</p>
                 </div>
               )}
             </div>
 
             {uploadModalError && (
-              <div className="p-2.5 bg-rose-50 text-rose-800 border border-rose-200 rounded-xl">
-                {uploadModalError}
+              <div className="p-3 bg-rose-50 text-rose-800 border border-rose-200 rounded-xl font-medium flex items-center gap-2">
+                <AlertTriangle size={14} className="shrink-0 text-rose-600" />
+                <span>{uploadModalError}</span>
               </div>
             )}
 
             {uploadModalResult && (
-              <div className="p-3 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl">
-                <div className="font-bold">
-                  {uploadModalResult.dry_run ? 'Dry Run Successful (0 DB writes)' : 'Import Committed Successfully!'}
+              <div className="p-3.5 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl space-y-1">
+                <div className="font-bold flex items-center gap-1.5">
+                  <CheckCircle2 size={15} className="text-emerald-700" />
+                  <span>{uploadModalResult.dry_run ? 'Dry Run Successful (0 DB writes)' : 'Import Committed Successfully!'}</span>
                 </div>
-                <div className="text-[11px] mt-1 text-slate-600">
-                  Processed {uploadModalResult.total_rows_processed} rows · {uploadModalResult.zones_parsed} zones · {uploadModalResult.slabs_parsed} slabs
+                <div className="text-[11px] text-slate-600">
+                  Processed {uploadModalResult.zones_found ?? uploadModalResult.zones_imported ?? (uploadModalResult as any).zones_parsed ?? 0} zones · {uploadModalResult.slabs_found ?? uploadModalResult.slabs_imported ?? (uploadModalResult as any).slabs_parsed ?? 0} slabs
                 </div>
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-2 border-t">
+            <div className="flex justify-between items-center pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setShowUploadModal(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
               >
                 Close
               </button>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={uploadingRateCard || !uploadFile}
                   onClick={() => handleModalUpload(true)}
-                  className="px-3 py-1.5 rounded-xl border border-slate-300 font-bold bg-white text-slate-700 disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold bg-white text-slate-700 disabled:opacity-50 cursor-pointer transition-colors shadow-2xs flex items-center gap-1.5"
                 >
-                  {uploadingRateCard ? 'Processing...' : 'Dry-Run Test'}
+                  {uploadingRateCard ? <Loader2 size={13} className="animate-spin" /> : null}
+                  <span>{uploadingRateCard ? 'Processing...' : 'Dry-Run Test'}</span>
                 </button>
                 <button
                   type="button"
                   disabled={uploadingRateCard || !uploadFile}
                   onClick={() => handleModalUpload(false)}
-                  className="px-3.5 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] text-white font-bold disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
                 >
-                  {uploadingRateCard ? 'Uploading...' : 'Commit to DB'}
+                  {uploadingRateCard ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                  <span>{uploadingRateCard ? 'Uploading...' : 'Commit to DB'}</span>
                 </button>
               </div>
             </div>

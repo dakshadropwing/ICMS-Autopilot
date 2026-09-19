@@ -145,7 +145,7 @@ function FuelGstMarginSubpanel({
               min="0"
               max="100"
               value={draft.gst_percentage ?? ''}
-              onChange={(e) => setDraft({ ...draft, gst_percentage: e.target.value ? parseFloat(e.target.value) : undefined })}
+              onChange={(e) => setDraft({ ...draft, gst_percentage: e.target.value ? parseFloat(e.target.value) : null })}
               className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none"
               placeholder={`Default (${globalGst}%)`}
             />
@@ -800,87 +800,81 @@ function CountryLaneOverridesSubpanel({
           title={`Add Zone Surcharge for ${partner.name}`}
           maxWidth="max-w-md"
         >
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xl max-w-md w-full space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h4 className="text-sm font-bold text-slate-900">Add Zone Surcharge for {partner.name}</h4>
-              <button onClick={() => setShowAddRuleModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
-            </div>
-            <form onSubmit={handleSaveRule} className="space-y-3 text-xs">
+          <form onSubmit={handleSaveRule} className="space-y-3 text-xs">
+            <label className="flex flex-col gap-1 font-semibold text-slate-700">
+              <span>Target Zone *</span>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Zone 8, US Lane"
+                value={ruleForm.zone}
+                onChange={(e) => setRuleForm({ ...ruleForm, zone: e.target.value })}
+                className="px-3 py-2 bg-slate-50 border rounded-xl"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                <span>Target Zone *</span>
+                <span>Surcharge %</span>
                 <input
-                  type="text"
-                  required
-                  placeholder="e.g. Zone 8, US Lane"
-                  value={ruleForm.zone}
-                  onChange={(e) => setRuleForm({ ...ruleForm, zone: e.target.value })}
+                  type="number"
+                  step="0.1"
+                  placeholder="e.g. 10.0"
+                  value={ruleForm.percentage_surcharge}
+                  onChange={(e) => setRuleForm({ ...ruleForm, percentage_surcharge: e.target.value })}
                   className="px-3 py-2 bg-slate-50 border rounded-xl"
                 />
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Surcharge %</span>
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g. 10.0"
-                    value={ruleForm.percentage_surcharge}
-                    onChange={(e) => setRuleForm({ ...ruleForm, percentage_surcharge: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Per-kg Surcharge (₹)</span>
-                  <input
-                    type="number"
-                    step="1"
-                    placeholder="e.g. 50"
-                    value={ruleForm.per_kg_surcharge}
-                    onChange={(e) => setRuleForm({ ...ruleForm, per_kg_surcharge: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Min Cost Floor (₹)</span>
-                  <input
-                    type="number"
-                    step="1"
-                    placeholder="e.g. 600"
-                    value={ruleForm.min_cost}
-                    onChange={(e) => setRuleForm({ ...ruleForm, min_cost: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Margin Override %</span>
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g. 18.0"
-                    value={ruleForm.margin_percentage}
-                    onChange={(e) => setRuleForm({ ...ruleForm, margin_percentage: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-              </div>
-              <div className="flex justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddRuleModal(false)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingRule}
-                  className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,#2C6E35)] cursor-pointer"
-                >
-                  {savingRule ? 'Saving...' : 'Save Rule'}
-                </button>
-              </div>
-            </form>
-          </div>
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Per-kg Surcharge (₹)</span>
+                <input
+                  type="number"
+                  step="1"
+                  placeholder="e.g. 50"
+                  value={ruleForm.per_kg_surcharge}
+                  onChange={(e) => setRuleForm({ ...ruleForm, per_kg_surcharge: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                />
+              </label>
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Min Cost Floor (₹)</span>
+                <input
+                  type="number"
+                  step="1"
+                  placeholder="e.g. 600"
+                  value={ruleForm.min_cost}
+                  onChange={(e) => setRuleForm({ ...ruleForm, min_cost: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                />
+              </label>
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Margin Override %</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  placeholder="e.g. 18.0"
+                  value={ruleForm.margin_percentage}
+                  onChange={(e) => setRuleForm({ ...ruleForm, margin_percentage: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowAddRuleModal(false)}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingRule}
+                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] cursor-pointer transition-colors shadow-xs"
+              >
+                {savingRule ? 'Saving...' : 'Save Rule'}
+              </button>
+            </div>
+          </form>
         </PortalModal>
       )}
 
@@ -892,63 +886,57 @@ function CountryLaneOverridesSubpanel({
           title="Add Country Rate Override"
           maxWidth="max-w-md"
         >
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xl max-w-md w-full space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h4 className="text-sm font-bold text-slate-900">Add Country Rate Override</h4>
-              <button onClick={() => setShowAddCountryModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+          <form onSubmit={handleSaveCountry} className="space-y-3 text-xs">
+            <div className="flex flex-col gap-1 font-semibold text-slate-700">
+              <span>Country *</span>
+              <SearchableCountrySelect
+                value={countryForm.country_name}
+                onChange={(name) => setCountryForm({ ...countryForm, country_name: name })}
+                placeholder="Search country..."
+                showPopularShortcuts={true}
+              />
             </div>
-            <form onSubmit={handleSaveCountry} className="space-y-3 text-xs">
-              <div className="flex flex-col gap-1 font-semibold text-slate-700">
-                <span>Country *</span>
-                <SearchableCountrySelect
-                  value={countryForm.country_name}
-                  onChange={(name) => setCountryForm({ ...countryForm, country_name: name })}
-                  placeholder="Search country..."
-                  showPopularShortcuts={true}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Per-kg Rate (₹) *</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  placeholder="850"
+                  value={countryForm.per_kg_rate}
+                  onChange={(e) => setCountryForm({ ...countryForm, per_kg_rate: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl"
                 />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Per-kg Rate (₹) *</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="850"
-                    value={countryForm.per_kg_rate}
-                    onChange={(e) => setCountryForm({ ...countryForm, per_kg_rate: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Docs Base Rate (₹)</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={countryForm.documents_base_rate}
-                    onChange={(e) => setCountryForm({ ...countryForm, documents_base_rate: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-              </div>
-              <div className="flex justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddCountryModal(false)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingCountry || !countryForm.country_name || !countryForm.per_kg_rate}
-                  className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,#2C6E35)] cursor-pointer"
-                >
-                  {savingCountry ? 'Saving...' : 'Save Override'}
-                </button>
-              </div>
-            </form>
-          </div>
+              </label>
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Docs Base Rate (₹)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={countryForm.documents_base_rate}
+                  onChange={(e) => setCountryForm({ ...countryForm, documents_base_rate: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowAddCountryModal(false)}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingCountry || !countryForm.country_name || !countryForm.per_kg_rate}
+                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] cursor-pointer transition-colors shadow-xs"
+              >
+                {savingCountry ? 'Saving...' : 'Save Override'}
+              </button>
+            </div>
+          </form>
         </PortalModal>
       )}
     </div>
@@ -1178,104 +1166,98 @@ function CustomerRulesSubpanel({
           title="Add Customer Pricing Rule"
           maxWidth="max-w-md"
         >
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xl max-w-md w-full space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h4 className="text-sm font-bold text-slate-900">Add Customer Pricing Rule</h4>
-              <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+          <form onSubmit={handleSaveRule} className="space-y-3 text-xs">
+            <div className="relative flex flex-col gap-1 font-semibold text-slate-700">
+              <span>Customer Search *</span>
+              <input
+                type="text"
+                value={form.customer_search}
+                onChange={(e) => handleCustomerSearch(e.target.value)}
+                placeholder="Type name or email to search..."
+                className="px-3 py-2 bg-slate-50 border rounded-xl"
+                required={!form.customer_id}
+              />
+              {customerOptions.length > 0 && (
+                <div className="absolute top-full left-0 right-0 z-20 bg-white border border-slate-200 rounded-xl shadow-xl mt-1 max-h-40 overflow-y-auto">
+                  {customerOptions.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setForm((p) => ({ ...p, customer_id: String(c.id), customer_search: `${c.full_name} (${c.email})` }));
+                        setCustomerOptions([]);
+                      }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-0 cursor-pointer"
+                    >
+                      <div className="font-bold text-slate-900">{c.full_name}</div>
+                      <div className="text-[10px] text-slate-500">{c.email}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <form onSubmit={handleSaveRule} className="space-y-3 text-xs">
-              <div className="relative flex flex-col gap-1 font-semibold text-slate-700">
-                <span>Customer Search *</span>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Vendor Code</span>
                 <input
                   type="text"
-                  value={form.customer_search}
-                  onChange={(e) => handleCustomerSearch(e.target.value)}
-                  placeholder="Type name or email to search..."
-                  className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  required={!form.customer_id}
+                  value={form.partner_code}
+                  onChange={(e) => setForm({ ...form, partner_code: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl uppercase font-mono"
                 />
-                {customerOptions.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 z-20 bg-white border border-slate-200 rounded-xl shadow-xl mt-1 max-h-40 overflow-y-auto">
-                    {customerOptions.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setForm((p) => ({ ...p, customer_id: String(c.id), customer_search: `${c.full_name} (${c.email})` }));
-                          setCustomerOptions([]);
-                        }}
-                        className="w-full text-left px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-0 cursor-pointer"
-                      >
-                        <div className="font-bold text-slate-900">{c.full_name}</div>
-                        <div className="text-[10px] text-slate-500">{c.email}</div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              </label>
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Zone (leave blank = all)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. Zone 1"
+                  value={form.zone}
+                  onChange={(e) => setForm({ ...form, zone: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                />
+              </label>
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Margin Override %</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  placeholder="e.g. 15.0"
+                  value={form.margin_override_percentage}
+                  onChange={(e) => setForm({ ...form, margin_override_percentage: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                />
+              </label>
+              <label className="flex flex-col gap-1 font-semibold text-slate-700">
+                <span>Discount %</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  placeholder="e.g. 5.0"
+                  value={form.discount_percentage}
+                  onChange={(e) => setForm({ ...form, discount_percentage: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border rounded-xl"
+                />
+              </label>
+            </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Vendor Code</span>
-                  <input
-                    type="text"
-                    value={form.partner_code}
-                    onChange={(e) => setForm({ ...form, partner_code: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl uppercase font-mono"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Zone (leave blank = all)</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. Zone 1"
-                    value={form.zone}
-                    onChange={(e) => setForm({ ...form, zone: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Margin Override %</span>
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g. 15.0"
-                    value={form.margin_override_percentage}
-                    onChange={(e) => setForm({ ...form, margin_override_percentage: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 font-semibold text-slate-700">
-                  <span>Discount %</span>
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g. 5.0"
-                    value={form.discount_percentage}
-                    onChange={(e) => setForm({ ...form, discount_percentage: e.target.value })}
-                    className="px-3 py-2 bg-slate-50 border rounded-xl"
-                  />
-                </label>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting || !form.customer_id}
-                  className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,#2C6E35)] cursor-pointer"
-                >
-                  {submitting ? 'Saving...' : 'Save Rule'}
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || !form.customer_id}
+                className="px-4 py-1.5 rounded-xl font-bold text-white bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] cursor-pointer transition-colors shadow-xs"
+              >
+                {submitting ? 'Saving...' : 'Save Rule'}
+              </button>
+            </div>
+          </form>
         </PortalModal>
       )}
     </div>

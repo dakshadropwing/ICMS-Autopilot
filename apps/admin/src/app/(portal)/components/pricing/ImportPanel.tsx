@@ -266,19 +266,19 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <div className="bg-white p-2.5 rounded-xl border border-slate-100">
                 <div className="text-[10px] text-slate-400">Total Rows Processed</div>
-                <div className="text-sm font-bold text-slate-900">{importResult.total_rows_processed}</div>
+                <div className="text-sm font-bold text-slate-900">{(importResult as any).total_rows_processed ?? ((importResult.zones_found ?? 0) + (importResult.slabs_found ?? 0))}</div>
               </div>
               <div className="bg-white p-2.5 rounded-xl border border-slate-100">
                 <div className="text-[10px] text-slate-400">Zones Parsed</div>
-                <div className="text-sm font-bold text-emerald-800">{importResult.zones_parsed}</div>
+                <div className="text-sm font-bold text-emerald-800">{importResult.zones_found ?? importResult.zones_imported ?? (importResult as any).zones_parsed ?? 0}</div>
               </div>
               <div className="bg-white p-2.5 rounded-xl border border-slate-100">
                 <div className="text-[10px] text-slate-400">Slabs Parsed</div>
-                <div className="text-sm font-bold text-emerald-800">{importResult.slabs_parsed}</div>
+                <div className="text-sm font-bold text-emerald-800">{importResult.slabs_found ?? importResult.slabs_imported ?? (importResult as any).slabs_parsed ?? 0}</div>
               </div>
               <div className="bg-white p-2.5 rounded-xl border border-slate-100">
                 <div className="text-[10px] text-slate-400">Errors</div>
-                <div className="text-sm font-bold text-rose-600">{(importResult.errors || []).length}</div>
+                <div className="text-sm font-bold text-rose-600">{((importResult as any).errors || importResult.warnings || []).length}</div>
               </div>
             </div>
 
