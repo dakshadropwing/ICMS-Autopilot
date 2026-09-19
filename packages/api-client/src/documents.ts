@@ -13,6 +13,14 @@ export const documentsApi = {
     }`;
   },
 
+  labelUrl: (shipmentId: number) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    return `${BASE_URL}/api/shipments/${shipmentId}/label${
+      token ? `?token=${encodeURIComponent(token)}` : ''
+    }`;
+  },
+
   invoiceUrl: (shipmentId: number) => {
     const token =
       typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
@@ -71,6 +79,34 @@ export const documentsApi = {
     const a = document.createElement('a');
     a.href = url;
     a.download = `AWB_${bookingNumber || shipmentId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+
+  downloadLabel: async (shipmentId: number, bookingNumber?: string) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(
+      `${BASE_URL}/api/shipments/${shipmentId}/label`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
+    );
+    if (!res.ok) {
+      let detail = 'Failed to download shipping label';
+      try {
+        const err = await res.json();
+        detail = err.detail || detail;
+      } catch {}
+      throw new Error(detail);
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Label_${bookingNumber || shipmentId}.pdf`;
     document.body.appendChild(a);
     a.click();
     window.URL.revokeObjectURL(url);

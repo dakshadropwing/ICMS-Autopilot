@@ -10,7 +10,7 @@ import {
   ArrowLeft, Package, MapPin, User, Phone, Mail,
   Scale, Calendar, Clock, AlertCircle, Hash,
   Truck, CheckCircle2, RefreshCw, Printer, MessageSquare,
-  ChevronRight, FileText, Download,
+  ChevronRight, FileText, Download, Tag,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 
@@ -329,7 +329,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   const pill  = shipment ? (STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600') : '';
   const price = shipment ? fmtPrice(shipment.total_price, shipment.currency) : null;
 
-  const handleDownloadDoc = async (type: 'awb' | 'invoice') => {
+  const handleDownloadDoc = async (type: 'awb' | 'invoice' | 'label') => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/${type}`, {
@@ -475,6 +475,13 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                     title="Download official client AWB PDF"
                   >
                     <FileText size={12} strokeWidth={2} /> AWB PDF
+                  </button>
+                  <button
+                    onClick={() => handleDownloadDoc('label')}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 hover:text-amber-900 border border-amber-200 hover:border-amber-300 bg-amber-50 hover:bg-amber-100/60 px-3 py-2 rounded-xl transition-all cursor-pointer"
+                    title="Download 4x6 thermal shipping label / sticker PDF"
+                  >
+                    <Tag size={12} strokeWidth={2} /> Label (4x6)
                   </button>
                   <button
                     onClick={() => handleDownloadDoc('invoice')}

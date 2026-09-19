@@ -23,7 +23,7 @@ from app.models.shipment_document import ShipmentDocument
 from app.models.notification import Notification
 from app.models.user import User
 from app.services import audit_service
-from app.services.document_service import generate_awb_pdf, generate_invoice_pdf
+from app.services.document_service import generate_awb_pdf, generate_invoice_pdf, generate_awb_label_pdf
 
 router = APIRouter(prefix="/shipments", tags=["documents"])
 
@@ -87,6 +87,29 @@ def download_awb(
     
     pdf_bytes = generate_awb_pdf(shipment, branding=branding)
     filename = f"AWB_{shipment.booking_number}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{shipment_id}/label")
+@router.get("/{shipment_id}/sticker")
+def download_label(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Generate and stream the 4x6 thermal shipping label PDF for a shipment."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+    
+    pdf_bytes = generate_awb_label_pdf(shipment, branding=branding)
+    filename = f"Label_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

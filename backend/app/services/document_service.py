@@ -13,7 +13,7 @@ from typing import Optional
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, A6
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import mm, cm
+from reportlab.lib.units import mm, cm, inch
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable, Image as RLImage
 )
@@ -65,8 +65,263 @@ def _value_para(text: str, bold: bool = False, size: int = 9) -> Paragraph:
 
 
 # ---------------------------------------------------------------------------
-# AWB Label
+# AWB Thermal Sticker / Shipping Label (4" x 6" Direct Thermal Standard)
 # ---------------------------------------------------------------------------
+
+def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
+    """Return raw PDF bytes for a 4" x 6" (101.6mm x 152.4mm) thermal shipping label.
+
+    Formats an industry-standard direct-thermal shipping sticker containing:
+      - Courier/vendor name + service type
+      - AWB number (large, bold)
+      - Scannable Code128 barcode + human-readable AWB text directly below
+      - Sender (FROM) address block
+      - Receiver (TO) address block (visually prominent)
+      - Details grid: Zone | Pieces | Weight | Origin Hub
+      - Destination sort / routing code badge
+      - Small-print footer with compliance notice & timestamp
+    """
+    import json
+    from reportlab.graphics.barcode import code128
+    from app.core.carrier_data import get_dhl_zone
+
+    buf = io.BytesIO()
+    PAGE_W = 4.0 * inch  # 288.0 pt
+    PAGE_H = 6.0 * inch  # 432.0 pt
+    MARGIN = 9.0        # 9 pt margin
+    USABLE_W = PAGE_W - (2 * MARGIN)  # 270.0 pt
+
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=(PAGE_W, PAGE_H),
+        leftMargin=MARGIN,
+        rightMargin=MARGIN,
+        topMargin=MARGIN,
+        bottomMargin=MARGIN,
+    )
+
+    story = []
+
+    # Typography styles tailored for high-density 4x6 thermal print clarity
+    s_vendor = ParagraphStyle("L_VEND", fontName="Helvetica-Bold", fontSize=9, leading=11, textColor=colors.HexColor("#1A4A22"))
+    s_service = ParagraphStyle("L_SVC", fontName="Helvetica-Bold", fontSize=8, leading=10, alignment=2, textColor=colors.HexColor("#2C6E35"))
+    s_awb_title = ParagraphStyle("L_AWBT", fontName="Helvetica-Bold", fontSize=12, leading=14, alignment=1, textColor=colors.black)
+    s_awb_sub = ParagraphStyle("L_AWBS", fontName="Helvetica-Bold", fontSize=8, leading=9.5, alignment=1, textColor=colors.HexColor("#111827"))
+
+    s_from_hdr = ParagraphStyle("L_FHDR", fontName="Helvetica-Bold", fontSize=6.5, leading=8, textColor=colors.HexColor("#4B5563"))
+    s_from_body = ParagraphStyle("L_FBOD", fontName="Helvetica", fontSize=7, leading=8.5, textColor=colors.black)
+
+    s_to_hdr = ParagraphStyle("L_THDR", fontName="Helvetica-Bold", fontSize=7, leading=8.5, textColor=colors.HexColor("#1F2937"))
+    s_to_name = ParagraphStyle("L_TNAM", fontName="Helvetica-Bold", fontSize=10, leading=12, textColor=colors.black)
+    s_to_body = ParagraphStyle("L_TBOD", fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=colors.black)
+    s_to_country = ParagraphStyle("L_TCTY", fontName="Helvetica-Bold", fontSize=9, leading=11, textColor=colors.black)
+
+    s_grid_lbl = ParagraphStyle("L_GLBL", fontName="Helvetica-Bold", fontSize=6, leading=7, alignment=1, textColor=colors.HexColor("#4B5563"))
+    s_grid_val = ParagraphStyle("L_GVAL", fontName="Helvetica-Bold", fontSize=8, leading=9.5, alignment=1, textColor=colors.black)
+
+    s_sort_code = ParagraphStyle("L_SORT", fontName="Helvetica-Bold", fontSize=12, leading=14, alignment=1, textColor=colors.white)
+    s_sort_lbl = ParagraphStyle("L_SORTL", fontName="Helvetica-Bold", fontSize=6, leading=7.5, alignment=1, textColor=colors.HexColor("#D1D5DB"))
+
+    s_footer = ParagraphStyle("L_FOOT", fontName="Helvetica", fontSize=5.5, leading=6.5, alignment=1, textColor=colors.HexColor("#4B5563"))
+
+    # Data extraction from shipment record
+    awb_number = shipment.awb_number or shipment.carrier_awb or shipment.booking_number or "UNX-PENDING"
+    company_name = getattr(branding, "white_label_portal_name", None) or "UniEx Courier"
+    courier_raw = getattr(shipment, "courier_name", None)
+    courier_name = f"{company_name} / {courier_raw}" if courier_raw and courier_raw.lower() not in company_name.lower() else (courier_raw or company_name)
+    service_type = getattr(shipment, "service_name", None) or "Priority / Air"
+
+    sender_name = shipment.sender_name or "Shipper"
+    sender_addr = shipment.sender_address or ""
+    sender_city = shipment.sender_city or "Chennai"
+    sender_state = shipment.sender_state or ""
+    sender_pin = shipment.sender_pincode or ""
+    sender_phone = shipment.sender_phone or ""
+
+    receiver_name = shipment.receiver_name or "Consignee"
+    receiver_addr = shipment.receiver_address or ""
+    receiver_city = shipment.receiver_city or ""
+    receiver_state = shipment.receiver_state or ""
+    receiver_pin = shipment.receiver_pincode or ""
+    receiver_country = (shipment.receiver_country or "INTERNATIONAL").upper()
+    receiver_phone = shipment.receiver_phone or ""
+
+    # Shipment metrics
+    act_wt = float(getattr(shipment, "actual_weight", 0.0) or 0.0)
+    chg_wt = float(getattr(shipment, "chargeable_weight", None) or act_wt or 1.0)
+
+    pieces = 1
+    if shipment.boxes_detail:
+        try:
+            bx = json.loads(shipment.boxes_detail)
+            if isinstance(bx, list) and len(bx) > 0:
+                pieces = len(bx)
+        except Exception:
+            pass
+
+    resolved_z = get_dhl_zone(shipment.receiver_country or "")
+    zone_str = f"Zone {resolved_z}" if resolved_z else "Intl Zone"
+    origin_hub = f"{(shipment.sender_city or 'MAA')[:3].upper()} (IN)"
+
+    # Routing code for warehouse sortation
+    country_code = (shipment.receiver_country or "INTL").strip()[:3].upper()
+    pincode_clean = "".join(c for c in (shipment.receiver_pincode or "") if c.isalnum())[:6]
+    if resolved_z:
+        routing_code = f"{country_code} - Z{resolved_z} - {pincode_clean}" if pincode_clean else f"{country_code} - Z{resolved_z}"
+    else:
+        routing_code = f"{country_code} - {pincode_clean}" if pincode_clean else f"{country_code} - ROUTED"
+
+    # 1. Header Row: Vendor & Service Mode
+    hdr_table = Table(
+        [[Paragraph(courier_name.upper(), s_vendor), Paragraph(service_type.upper(), s_service)]],
+        colWidths=[USABLE_W * 0.58, USABLE_W * 0.42]
+    )
+    hdr_table.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 1),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 1),
+        ("TOPPADDING", (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+    ]))
+    story.append(hdr_table)
+    story.append(HRFlowable(width="100%", thickness=1.2, color=colors.black, spaceAfter=2, spaceBefore=1))
+
+    # 2. AWB Title & Code128 Barcode
+    clean_code = "".join(c for c in awb_number if c.isalnum() or c == "-")
+    try:
+        bc = code128.Code128(clean_code, barWidth=1.1, barHeight=30, humanReadable=False)
+    except Exception:
+        bc = code128.Code128("UNX000000", barWidth=1.1, barHeight=30, humanReadable=False)
+
+    awb_box = [
+        Paragraph(f"AWB: {awb_number}", s_awb_title),
+        Spacer(1, 1),
+        bc,
+        Spacer(1, 1),
+        Paragraph(f"* {awb_number} *", s_awb_sub),
+    ]
+    awb_table = Table([[awb_box]], colWidths=[USABLE_W])
+    awb_table.setStyle(TableStyle([
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("TOPPADDING", (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]))
+    story.append(awb_table)
+    story.append(HRFlowable(width="100%", thickness=0.75, color=colors.black, spaceAfter=2, spaceBefore=1))
+
+    # 3. FROM (Shipper) Address Block
+    from_city_line = f"{sender_city}"
+    if sender_state:
+        from_city_line += f", {sender_state}"
+    if sender_pin:
+        from_city_line += f" - {sender_pin}"
+    from_city_line += ", INDIA"
+
+    from_text = f"<b>{sender_name}</b>"
+    if sender_addr:
+        from_text += f"<br/>{sender_addr}"
+    from_text += f"<br/>{from_city_line}"
+    if sender_phone:
+        from_text += f"<br/>Phone: {sender_phone}"
+
+    from_table = Table([
+        [Paragraph("FROM (SHIPPER):", s_from_hdr)],
+        [Paragraph(from_text, s_from_body)],
+    ], colWidths=[USABLE_W])
+    from_table.setStyle(TableStyle([
+        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+    ]))
+    story.append(from_table)
+    story.append(HRFlowable(width="100%", thickness=0.75, color=colors.black, spaceAfter=2, spaceBefore=1))
+
+    # 4. TO (Consignee) Address Block — Highly prominent
+    to_city_line = f"{receiver_city}"
+    if receiver_state:
+        to_city_line += f", {receiver_state}"
+    if receiver_pin:
+        to_city_line += f"  {receiver_pin}"
+
+    to_elements = [
+        Paragraph("SHIP TO (CONSIGNEE):", s_to_hdr),
+        Paragraph(receiver_name, s_to_name),
+    ]
+    if receiver_addr:
+        to_elements.append(Paragraph(receiver_addr, s_to_body))
+    if to_city_line.strip():
+        to_elements.append(Paragraph(to_city_line, s_to_body))
+    to_elements.append(Paragraph(receiver_country, s_to_country))
+    if receiver_phone:
+        to_elements.append(Paragraph(f"Tel: {receiver_phone}", s_to_body))
+
+    to_table = Table([[to_elements]], colWidths=[USABLE_W])
+    to_table.setStyle(TableStyle([
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F9FAFB")),
+        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#D1D5DB")),
+    ]))
+    story.append(to_table)
+    story.append(Spacer(1, 2))
+
+    # 5. Small Details Grid: Zone | Pieces | Weight | Origin Hub
+    col_w = USABLE_W / 4.0
+    grid_data = [
+        [
+            Paragraph("ZONE", s_grid_lbl),
+            Paragraph("PIECES", s_grid_lbl),
+            Paragraph("WEIGHT", s_grid_lbl),
+            Paragraph("ORIGIN", s_grid_lbl),
+        ],
+        [
+            Paragraph(zone_str, s_grid_val),
+            Paragraph(f"{pieces} PC", s_grid_val),
+            Paragraph(f"{chg_wt:.2f} KG", s_grid_val),
+            Paragraph(origin_hub, s_grid_val),
+        ]
+    ]
+    grid_table = Table(grid_data, colWidths=[col_w, col_w, col_w, col_w])
+    grid_table.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F3F4F6")),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 1),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 1),
+    ]))
+    story.append(grid_table)
+    story.append(Spacer(1, 2))
+
+    # 6. Destination Sort / Routing Code (Large warehouse badge)
+    sort_elements = [
+        Paragraph("DESTINATION ROUTING / SORT CODE", s_sort_lbl),
+        Paragraph(routing_code, s_sort_code),
+    ]
+    sort_table = Table([[sort_elements]], colWidths=[USABLE_W])
+    sort_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.black),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+    ]))
+    story.append(sort_table)
+    story.append(Spacer(1, 1))
+
+    # 7. Small-print Footer
+    now_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    footer_text = (
+        f"{company_name} ICMS Certified Thermal Shipping Label &bull; Gen: {now_str}<br/>"
+        "Non-Negotiable Air Waybill &bull; Subject to Standard Conditions of Carriage"
+    )
+    story.append(Paragraph(footer_text, s_footer))
+
+    doc.build(story)
+    return buf.getvalue()
+
 
 # ---------------------------------------------------------------------------
 # Aerobill Consignment Note (A4 Portrait — Matching Exact Client Format)
