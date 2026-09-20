@@ -168,6 +168,7 @@ services:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
         NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: AIzaSyAsyG2TJUOOoFhEu7ByPJ3CPIPLP5kJ5Fo
     image: uniex_portal:latest
     container_name: uniex_portal
     restart: unless-stopped
