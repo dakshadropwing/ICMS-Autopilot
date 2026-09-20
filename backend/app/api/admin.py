@@ -38,6 +38,7 @@ class CustomerPricingRuleUpdate(BaseModel):
 
 from app.services import audit_service
 from app.services.shipment_service import validate_status_transition
+from app.services.document_service import check_shipment_has_kyc
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -104,6 +105,7 @@ def list_all_shipments(
             data.user_email = s.customer.email
         if s.assigned_rider:
             data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
+        data.has_kyc = check_shipment_has_kyc(s, db=db)
         results.append(data)
     return results
 
@@ -138,6 +140,7 @@ def list_pending_pickups(
             data.user_email = s.customer.email
         if s.assigned_rider:
             data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
+        data.has_kyc = check_shipment_has_kyc(s, db=db)
         results.append(data)
     return results
 

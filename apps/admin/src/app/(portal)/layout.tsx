@@ -342,7 +342,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 sidebar-scroll">
           {navCategories.map(cat => (
             <div key={cat.name}>
-              <div className="px-2.5 text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1.5 flex items-center justify-between">
+              <div className="px-2.5 text-xs font-bold tracking-wider text-slate-300 uppercase mb-1.5 flex items-center justify-between">
                 <span>{cat.name}</span>
               </div>
               <div className="space-y-0.5">
@@ -354,17 +354,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       key={item.href}
                       href={item.href}
                       onClick={() => setNavOpen(false)}
-                      className={`flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 group ${
+                      className={`flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-semibold transition-all duration-150 group ${
                         isActive
-                          ? 'bg-[var(--brand-primary,#2C6E35)]/20 text-white font-semibold border-l-2 border-[var(--brand-tint-border,#C6E6C9)] pl-2 shadow-xs'
-                          : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+                          ? 'bg-[var(--brand-primary,#2C6E35)]/20 text-white font-bold border-l-2 border-[var(--brand-tint-border,#C6E6C9)] pl-2 shadow-xs'
+                          : 'text-[#dfe2ea] hover:bg-slate-800/80 hover:text-white'
                       }`}
                     >
                       {ItemIcon && (
                         <ItemIcon
-                          size={16}
+                          size={17}
                           className={`flex-shrink-0 transition-colors ${
-                            isActive ? 'text-emerald-300' : 'text-slate-400 group-hover:text-slate-300'
+                            isActive ? 'text-emerald-300' : 'text-slate-300 group-hover:text-white'
                           }`}
                         />
                       )}
@@ -378,14 +378,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           {user?.role === 'superadmin' && (
             <div className="pt-3 border-t border-slate-800/80">
-              <div className="px-2.5 text-[10px] font-bold tracking-widest text-[var(--brand-dark,#1A4A22)] uppercase mb-1.5">
+              <div className="px-2.5 text-xs font-bold tracking-wider text-emerald-300 uppercase mb-1.5">
                 Platform
               </div>
               <a
                 href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
-                className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold text-emerald-300 rounded-lg bg-[var(--brand-primary,#2C6E35)]/10 border border-[var(--brand-tint-border,#C6E6C9)]/20 hover:bg-[var(--brand-primary,#2C6E35)]/20 transition-all"
+                className="flex items-center gap-2.5 px-2.5 py-2 text-sm font-bold text-emerald-300 rounded-lg bg-[var(--brand-primary,#2C6E35)]/15 border border-[var(--brand-tint-border,#C6E6C9)]/30 hover:bg-[var(--brand-primary,#2C6E35)]/25 transition-all"
               >
-                <ShieldCheck size={15} />
+                <ShieldCheck size={16} />
                 <span>Super Admin Portal</span>
               </a>
             </div>
@@ -399,10 +399,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-slate-200 text-xs font-semibold truncate leading-tight">
+              <div className="text-slate-100 text-sm font-bold truncate leading-tight">
                 {user?.full_name ?? user?.email ?? 'Admin'}
               </div>
-              <div className="text-slate-500 text-[10px] font-medium truncate leading-tight mt-0.5">
+              <div className="text-slate-400 text-xs font-medium truncate leading-tight mt-0.5">
                 {user?.email ?? roleTitle}
               </div>
             </div>

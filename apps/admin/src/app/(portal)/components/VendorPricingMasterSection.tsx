@@ -11,7 +11,7 @@ import {
 } from '@/lib/api';
 import {
   Truck, Upload, Plus, RefreshCw, Layers, Sliders, FileSpreadsheet,
-  CheckCircle2, AlertTriangle, Loader2, Trash2, Edit2, Check, X
+  CheckCircle2, AlertTriangle, Loader2, Trash2, Edit2, Check, X, Calculator
 } from 'lucide-react';
 import PortalModal from './PortalModal';
 import SystemDefaultsStrip from './pricing/SystemDefaultsStrip';
@@ -40,6 +40,7 @@ export default function VendorPricingMasterSection({
   // Top-level tabs & rules chip
   const [activeTab, setActiveTab] = useState<PricingTab>(initialTab);
   const [activeRulesChip, setActiveRulesChip] = useState<PricingRulesChip>(initialChip);
+  const [isBenchOpen, setIsBenchOpen] = useState(false);
 
   // Global pricing configuration
   const [globalConfig, setGlobalConfig] = useState<Record<string, any>>({
@@ -228,24 +229,24 @@ export default function VendorPricingMasterSection({
   };
 
   return (
-    <div className="space-y-2.5 max-w-[1440px] mx-auto pb-12">
+    <div className="space-y-3 max-w-[1440px] mx-auto pb-12">
       {/* ── Compact Header Row ── */}
-      <div className="flex items-center justify-between gap-3 pt-0.5 pb-0.5">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-[var(--brand-dark,#1A4A22)] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+      <div className="flex items-center justify-between gap-3 pt-1 pb-1">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-[var(--brand-dark,#1A4A22)] text-white flex items-center justify-center font-bold text-sm shadow-xs">
             %
           </div>
           <div>
-            <h1 className="text-sm font-bold text-slate-900 leading-tight flex items-center gap-2">
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight flex items-center gap-2">
               Pricing Console
-              <span className="text-[11.5px] font-normal text-slate-500">
+              <span className="text-xs sm:text-sm font-normal text-slate-500">
                 — {partners.length} vendors · pick a vendor, then a tab
               </span>
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-none">
+        <div className="flex items-center gap-2.5 flex-none">
           <button
             onClick={() => {
               setUploadPartnerCode(activePartner?.code || partners[0]?.code || 'DHL');
@@ -254,38 +255,38 @@ export default function VendorPricingMasterSection({
               setUploadModalError(null);
               setShowUploadModal(true);
             }}
-            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Upload size={12} className="text-slate-500" />
+            <Upload size={14} className="text-slate-500" />
             <span>Upload Rate Card</span>
           </button>
           <button
             onClick={() => setShowAddVendorModal(true)}
-            className="px-2.5 py-1.5 bg-[var(--brand-dark,#1A4A22)] hover:bg-[#143a1a] text-white rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer"
+            className="px-3 py-2 bg-[var(--brand-dark,#1A4A22)] hover:bg-[#143a1a] text-white rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus size={13} />
+            <Plus size={15} />
             <span>Add Vendor</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
-          <AlertTriangle size={14} />
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
+          <AlertTriangle size={16} />
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
+          <button onClick={() => setError(null)} className="ml-auto text-current opacity-60 hover:opacity-100 font-bold">×</button>
         </div>
       )}
 
       {/* ── 1. Vendor Selector Row ────────────────────────────────────────── */}
-      <div className="bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 flex-wrap">
+      <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           {/* Vendor Dropdown */}
-          <div className="relative min-w-[230px]">
+          <div className="relative min-w-[240px]">
             <select
               value={activePartnerCode}
               onChange={(e) => handleVendorSelect(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-900 font-bold text-xs px-2.5 py-1.5 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer transition-all"
+              className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-900 font-bold text-sm px-3 py-2 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer transition-all"
             >
               {partners.map((p) => (
                 <option key={p.code} value={p.code}>
@@ -297,20 +298,20 @@ export default function VendorPricingMasterSection({
 
           {/* Vendor Code Badge */}
           {activePartner && (
-            <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold tracking-wider uppercase bg-emerald-50 text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]">
+            <span className="px-2.5 py-1 rounded text-xs font-mono font-bold tracking-wider uppercase bg-emerald-50 text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]">
               {activePartner.code}
             </span>
           )}
 
           {/* Status Indicator Dot & Text */}
           {activePartner && (
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500">
               <span
-                className={`w-2 h-2 rounded-full ${
+                className={`w-2.5 h-2.5 rounded-full ${
                   activePartner.is_active ? 'bg-emerald-500 ring-2 ring-emerald-200' : 'bg-rose-500 ring-2 ring-rose-200'
                 }`}
               />
-              <span className="font-semibold text-slate-700 text-[11.5px]">
+              <span className="font-semibold text-slate-700 text-xs sm:text-sm">
                 {activePartner.is_active ? 'Active in engine' : 'Disabled in engine'}
               </span>
             </div>
@@ -318,21 +319,21 @@ export default function VendorPricingMasterSection({
 
           {/* Active in Engine Checkbox */}
           {activePartner && (
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-200 cursor-pointer select-none">
+            <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={activePartner.is_active}
                 onChange={(e) => handleToggleVendorActive(e.target.checked)}
                 className="rounded text-[var(--brand-dark,#1A4A22)] focus:ring-[var(--brand-dark,#1A4A22)]"
               />
-              <span className="text-[11px]">Enabled</span>
+              <span className="text-xs sm:text-sm font-medium">Enabled</span>
             </label>
           )}
         </div>
 
         {/* Vendor Actions Toolbar */}
         {activePartner && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => {
                 setEditVendorName(activePartner.name);
@@ -340,17 +341,17 @@ export default function VendorPricingMasterSection({
                 setEditVendorRef(activePartner.derived_reference || '');
                 setShowEditVendorModal(true);
               }}
-              className="px-2 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
             >
-              <Edit2 size={11} />
+              <Edit2 size={13} />
               <span>Edit Details</span>
             </button>
 
             <button
               onClick={() => setShowDeleteVendorModal(true)}
-              className="px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
             >
-              <Trash2 size={11} />
+              <Trash2 size={13} />
               <span>Delete</span>
             </button>
 
@@ -360,10 +361,10 @@ export default function VendorPricingMasterSection({
                 loadPartnerTables();
               }}
               disabled={loadingPartners || loadingTables}
-              className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
               title="Refresh"
             >
-              <RefreshCw size={11} className={loadingPartners || loadingTables ? 'animate-spin' : ''} />
+              <RefreshCw size={13} className={loadingPartners || loadingTables ? 'animate-spin' : ''} />
               <span>Refresh</span>
             </button>
           </div>
@@ -391,7 +392,7 @@ export default function VendorPricingMasterSection({
       />
 
       {/* ── 3. Top-Level Tabs ──────────────────────────────────────────────── */}
-      <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-2 pt-0.5 rounded-t-xl shadow-xs">
+      <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-3 pt-1 rounded-t-xl shadow-xs">
         {[
           { id: 'rates' as const, label: 'Rates & Zones', desc: 'slabs · zone map' },
           { id: 'rules' as const, label: 'Pricing Rules', desc: 'margin · overrides' },
@@ -402,14 +403,14 @@ export default function VendorPricingMasterSection({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 text-xs font-extrabold transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
+              className={`px-4 py-2.5 text-sm sm:text-base font-bold transition-all border-b-2 flex items-center gap-2 cursor-pointer ${
                 isActive
                   ? 'border-emerald-600 text-emerald-900 bg-emerald-50/50 rounded-t-lg'
                   : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-t-lg'
               }`}
             >
               <span>{tab.label}</span>
-              <span className={`text-[10px] font-normal ${isActive ? 'text-emerald-700' : 'text-slate-400'}`}>
+              <span className={`text-xs font-normal ${isActive ? 'text-emerald-700 font-medium' : 'text-slate-400'}`}>
                 {tab.desc}
               </span>
             </button>
@@ -417,61 +418,77 @@ export default function VendorPricingMasterSection({
         })}
       </div>
 
-      {/* ── 4. Main 2-Column Workspace ────────────────────────────────────── */}
+      {/* ── 4. Main Full-Width Workspace (DOM persisted across tabs) ────── */}
       {activePartner ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Column: Tab Panels */}
-          <div className="lg:col-span-8 xl:col-span-9 min-w-0">
-            {activeTab === 'rates' && (
-              <RatesAndZonesPanel
-                partner={activePartner}
-                zones={zones}
-                slabs={slabs}
-                loading={loadingTables}
-                onRefresh={loadPartnerTables}
-              />
-            )}
-
-            {activeTab === 'rules' && (
-              <PricingRulesPanel
-                partner={activePartner}
-                globalConfig={globalConfig}
-                onGlobalConfigUpdated={(updated) => setGlobalConfig(updated)}
-                onPartnerUpdated={loadInitialData}
-                initialChip={activeRulesChip}
-              />
-            )}
-
-            {activeTab === 'import' && (
-              <ImportPanel
-                partner={activePartner}
-                onImportComplete={loadPartnerTables}
-              />
-            )}
+        <div className="w-full min-w-0">
+          <div className={activeTab === 'rates' ? 'block' : 'hidden'}>
+            <RatesAndZonesPanel
+              partner={activePartner}
+              zones={zones}
+              slabs={slabs}
+              loading={loadingTables}
+              onRefresh={loadPartnerTables}
+            />
           </div>
 
-          {/* Right Column: Sticky Live Rate Test Bench */}
-          <div className="lg:col-span-4 xl:col-span-3">
-            <LiveRateTestBench
-              partners={partners}
-              activePartner={activePartner}
+          <div className={activeTab === 'rules' ? 'block' : 'hidden'}>
+            <PricingRulesPanel
+              partner={activePartner}
               globalConfig={globalConfig}
+              onGlobalConfigUpdated={(updated) => setGlobalConfig(updated)}
+              onPartnerUpdated={loadInitialData}
+              initialChip={activeRulesChip}
+            />
+          </div>
+
+          <div className={activeTab === 'import' ? 'block' : 'hidden'}>
+            <ImportPanel
+              partner={activePartner}
+              onImportComplete={loadPartnerTables}
             />
           </div>
         </div>
       ) : (
         <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
-          <Truck size={32} className="mx-auto text-slate-300 mb-2" />
-          <p className="font-bold text-slate-700 text-sm">No delivery partners found.</p>
-          <p className="text-xs text-slate-400 mt-1">Create your first courier partner to configure rates and zones.</p>
+          <Truck size={32} className="mx-auto text-slate-400 mb-2" />
+          <p className="font-bold text-slate-800 text-sm">No delivery partners found.</p>
+          <p className="text-xs text-slate-500 mt-1">Create your first courier partner to configure rates and zones.</p>
           <button
             onClick={() => setShowAddVendorModal(true)}
-            className="mt-4 px-4 py-2 bg-[var(--brand-dark,#1A4A22)] text-white text-xs font-bold rounded-xl"
+            className="mt-4 px-4 py-2 bg-[var(--brand-dark,#1A4A22)] text-white text-xs font-bold rounded-xl shadow-2xs"
           >
             Add New Vendor
           </button>
         </div>
       )}
+
+      {/* ── Floating Action Button (FAB) for Live Rate Test Bench ─────────────── */}
+      <button
+        type="button"
+        onClick={() => setIsBenchOpen((prev) => !prev)}
+        className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-slate-900 hover:bg-black text-white shadow-2xl flex items-center justify-center z-40 transition-all hover:scale-105 active:scale-95 cursor-pointer group"
+        title="Live Rate Test Bench"
+        aria-label="Toggle Live Rate Test Bench"
+      >
+        <Calculator size={22} className="text-emerald-400 group-hover:rotate-6 transition-transform" />
+        <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white shadow-xs" />
+      </button>
+
+      {/* ── Slide-In Drawer for Live Rate Test Bench ──────────────────────────── */}
+      <div
+        className={`fixed top-0 right-0 h-full w-[380px] max-w-[92vw] bg-white border-l border-slate-300 shadow-2xl z-50 transform transition-transform duration-200 ease-in-out overflow-y-auto ${
+          isBenchOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <div className="p-4 sm:p-5">
+          <LiveRateTestBench
+            partners={partners}
+            activePartner={activePartner}
+            globalConfig={globalConfig}
+            onClose={() => setIsBenchOpen(false)}
+          />
+        </div>
+      </div>
 
       {/* ── Modal: Add New Vendor ── */}
       {showAddVendorModal && (

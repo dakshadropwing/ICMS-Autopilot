@@ -257,6 +257,7 @@ class ShipmentOut(BaseModel):
     updated_at: datetime.datetime
 
     tracking_events: List[TrackingEventOut] = []
+    has_kyc: bool = False
 
     @field_serializer("created_at", "updated_at", "pickup_verified_at", check_fields=False)
     def serialize_shipment_dt(self, dt: Optional[datetime.datetime], _info):
@@ -274,6 +275,7 @@ class ShipmentAdminOut(ShipmentOut):
     assigned_rider_id: Optional[int] = None
     assigned_at: Optional[datetime.datetime] = None
     assigned_rider_name: Optional[str] = None
+    has_kyc: bool = False
 
     @field_serializer("assigned_at", check_fields=False)
     def serialize_assigned_dt(self, dt: Optional[datetime.datetime], _info):

@@ -10,7 +10,7 @@ import {
   ArrowLeft, Package, MapPin, User, Phone, Mail,
   Scale, Calendar, Clock, AlertCircle, Hash,
   Truck, CheckCircle2, RefreshCw, Printer, MessageSquare,
-  ChevronRight, FileText, Download,
+  ChevronRight, FileText, Download, Tag,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 
@@ -329,21 +329,24 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   const pill  = shipment ? (STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600') : '';
   const price = shipment ? fmtPrice(shipment.total_price, shipment.currency) : null;
 
-  const handleDownloadDoc = async (type: 'awb' | 'invoice' | 'proforma' | 'kyc' | 'all') => {
+  const handleDownloadDoc = async (type: 'awb' | 'invoice' | 'proforma' | 'kyc' | 'all' | 'label' | 'merged') => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       let endpoint = `/api/shipments/${shipmentId}/${type}`;
-      let filename = `${type.toUpperCase()}_${shipment?.booking_number || shipmentId}.pdf`;
+      let filename = `${type.toUpperCase()}_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
 
       if (type === 'proforma') {
         endpoint = `/api/shipments/${shipmentId}/proforma-invoice`;
-        filename = `Performa_Invoice_${shipment?.booking_number || shipmentId}.pdf`;
+        filename = `Performa_Invoice_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
       } else if (type === 'kyc') {
         endpoint = `/api/shipments/${shipmentId}/kyc`;
-        filename = `KYC_Verified_Docs_${shipment?.booking_number || shipmentId}.pdf`;
-      } else if (type === 'all') {
-        endpoint = `/api/shipments/${shipmentId}/all-documents`;
-        filename = `Complete_Shipment_Pack_${shipment?.booking_number || shipmentId}.pdf`;
+        filename = `KYC_Verified_Docs_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
+      } else if (type === 'all' || type === 'merged') {
+        endpoint = `/api/shipments/${shipmentId}/documents/merged`;
+        filename = `Complete_Shipment_Pack_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
+      } else if (type === 'label') {
+        endpoint = `/api/shipments/${shipmentId}/label`;
+        filename = `Thermal_Label_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
       }
 
       const res = await fetch(`${getApiBaseUrl()}${endpoint}`, {
@@ -496,6 +499,13 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                     title="Download official client AWB PDF"
                   >
                     <FileText size={12} strokeWidth={2} /> AWB PDF
+                  </button>
+                  <button
+                    onClick={() => handleDownloadDoc('label')}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 hover:text-amber-900 border border-amber-200 hover:border-amber-300 bg-amber-50 hover:bg-amber-100/60 px-3 py-2 rounded-xl transition-all cursor-pointer"
+                    title="Download 4x6 thermal shipping label / sticker PDF"
+                  >
+                    <Tag size={12} strokeWidth={2} /> Label (4x6)
                   </button>
                   <button
                     onClick={() => handleDownloadDoc('invoice')}

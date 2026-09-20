@@ -7,14 +7,18 @@ GET   /api/shipments/{id}/documents       — list uploaded documents for a ship
 POST  /api/shipments/{id}/documents/upload— upload document for a shipment
 PATCH /api/shipments/documents/{id}/review— admin review (approve/reject)
 """
+import io
 import os
 import base64
 import mimetypes
 import datetime
+import logging
 from fastapi import (
     APIRouter, Depends, File, Form, HTTPException, UploadFile, Query,
 )
 from fastapi.responses import Response, FileResponse
+
+logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -28,7 +32,16 @@ from app.models.kyc import KYCDocument
 from app.models.notification import Notification
 from app.models.user import User
 from app.services import audit_service
-from app.services.document_service import generate_awb_pdf, generate_invoice_pdf, generate_proforma_invoice_pdf, generate_kyc_pdf
+from app.services.document_service import (
+    generate_awb_pdf,
+    generate_invoice_pdf,
+    generate_proforma_invoice_pdf,
+    generate_kyc_pdf,
+    generate_awb_label_pdf,
+    generate_merged_shipment_pdf,
+    get_shipment_kyc_bytes,
+    check_shipment_has_kyc,
+)
 
 router = APIRouter(prefix="/shipments", tags=["documents"])
 
@@ -64,12 +77,18 @@ def _get_shipment(shipment_id: int, user: Optional[User], db: Session, booking_n
     if shipment_id and shipment_id > 0:
         shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
     if not shipment and booking_number:
-        shipment = db.query(Shipment).filter(Shipment.booking_number.ilike(booking_number.strip())).first()
+        shipment = db.query(Shipment).filter(
+            (Shipment.booking_number.ilike(booking_number.strip())) |
+            (Shipment.awb_number.ilike(booking_number.strip()))
+        ).first()
 
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
-    if isinstance(booking_number, str) and shipment.booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper():
+    if isinstance(booking_number, str) and (
+        (shipment.booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper()) or
+        (shipment.awb_number and booking_number.strip().upper() == shipment.awb_number.strip().upper())
+    ):
         return shipment
 
     if user:
@@ -77,7 +96,7 @@ def _get_shipment(shipment_id: int, user: Optional[User], db: Session, booking_n
             return shipment
         raise HTTPException(status_code=403, detail="Not authorised")
 
-    return shipment
+    raise HTTPException(status_code=401, detail="Authentication or a matching booking number is required")
 
 
 # --- PDF Downloads ---
@@ -92,11 +111,50 @@ def download_awb(
     """Generate and stream the AWB label PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
+    if not (shipment.awb_number or shipment.carrier_awb):
+        raise HTTPException(status_code=400, detail="AWB not yet generated for this shipment — AWB required")
+
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    pdf_bytes = generate_awb_pdf(shipment, branding=branding)
-    filename = f"AWB_{shipment.booking_number}.pdf"
+    try:
+        pdf_bytes = generate_awb_pdf(shipment, branding=branding)
+    except Exception as exc:
+        logger.error(f"Failed to generate AWB PDF for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate AWB: {str(exc)}")
+
+    filename = f"AWB_{shipment.awb_number or shipment.booking_number}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{shipment_id}/label")
+@router.get("/{shipment_id}/sticker")
+def download_label(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Generate and stream the 4x6 thermal shipping label PDF for a shipment."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    
+    if not (shipment.awb_number or shipment.carrier_awb):
+        raise HTTPException(status_code=400, detail="Shipping label not yet generated for this shipment — AWB required")
+
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+    
+    try:
+        pdf_bytes = generate_awb_label_pdf(shipment, branding=branding)
+    except Exception as exc:
+        logger.error(f"Failed to generate shipping label PDF for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate shipping label: {str(exc)}")
+
+    filename = f"Label_{shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -120,12 +178,16 @@ def download_invoice(
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
     requested_type = (type or doc_type or "").lower()
-    if requested_type == "proforma" or requested_type == "performa":
+    if requested_type in ("proforma", "performa"):
         pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding)
-        filename = f"Performa_Invoice_{shipment.booking_number}.pdf"
+        filename = f"Performa_Invoice_{shipment.awb_number or shipment.booking_number}.pdf"
     else:
-        pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
-        filename = f"Invoice_{shipment.booking_number}.pdf"
+        try:
+            pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
+        except Exception as exc:
+            logger.error(f"Failed to generate commercial invoice PDF for shipment {shipment_id}: {exc}", exc_info=True)
+            raise HTTPException(status_code=400, detail=f"Failed to generate invoice: {str(exc)}")
+        filename = f"Invoice_{shipment.awb_number or shipment.booking_number}.pdf"
 
     return Response(
         content=pdf_bytes,
@@ -148,7 +210,7 @@ def download_proforma_invoice(
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
     pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding)
-    filename = f"Performa_Invoice_{shipment.booking_number}.pdf"
+    filename = f"Performa_Invoice_{shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -156,195 +218,84 @@ def download_proforma_invoice(
     )
 
 
-import io
-try:
-    from pypdf import PdfWriter, PdfReader
-except ImportError:
-    try:
-        from PyPDF2 import PdfWriter, PdfReader
-    except ImportError:
-        PdfWriter = None
-        PdfReader = None
-
-
 @router.get("/{shipment_id}/kyc")
-def download_shipment_kyc(
+def download_kyc(
     shipment_id: int,
     booking_number: Optional[str] = Query(default=None),
     doc_type: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Retrieve and merge ALL verified customer KYC documents into a single multi-page PDF."""
+    """Stream the KYC or identity proof document for a shipment/customer."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
-    
-    from app.models.tenant import TenantBranding
-    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
-
-    customer_email = getattr(shipment, "sender_email", None) or getattr(shipment, "user_email", None)
-    user = None
-    if shipment.customer_id:
-        user = db.query(User).filter(User.id == shipment.customer_id).first()
-    if not user and customer_email:
-        user = db.query(User).filter(User.email.ilike(customer_email.strip())).first()
-
-    matched_kyc_docs = []
-    if user:
-        query = db.query(KYCDocument).filter(
-            KYCDocument.user_id == user.id,
-            KYCDocument.is_superseded.is_(False),
-            KYCDocument.status.in_(["approved", "verified", "pending"])
-        )
-        if isinstance(doc_type, str) and doc_type.strip():
-            query = query.filter(KYCDocument.doc_type == doc_type.strip().lower())
-        matched_kyc_docs = query.order_by(KYCDocument.id.asc()).all()
-
-    # Also check shipment specific documents
-    ship_docs = db.query(ShipmentDocument).filter(
-        ShipmentDocument.shipment_id == shipment.id,
-        ShipmentDocument.doc_type.in_(["kyc", "aadhaar", "passport", "pan", "gst_certificate", "identity", "address_proof", "driving_license"])
-    ).all()
-
-    def _get_doc_bytes(doc_obj) -> Optional[bytes]:
-        # 1. Direct storage path
-        if getattr(doc_obj, "storage_path", None) and os.path.exists(doc_obj.storage_path):
-            try:
-                with open(doc_obj.storage_path, "rb") as f:
-                    return f.read()
-            except Exception:
-                pass
-        # 2. File url / data URI
-        furl = getattr(doc_obj, "file_url", None)
-        if furl:
-            if furl.startswith("data:"):
-                try:
-                    _, encoded = furl.split(",", 1)
-                    return base64.b64decode(encoded)
-                except Exception:
-                    pass
-            clean_url = furl.lstrip("/").replace("\\", "/")
-            if clean_url.startswith("uploads/"):
-                clean_url = clean_url[len("uploads/"):]
-            candidates = [
-                os.path.join(settings.UPLOAD_DIR, clean_url),
-                os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads", clean_url),
-                os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "backend", "uploads", clean_url),
-                os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "uploads", clean_url),
-            ]
-            for candidate_path in candidates:
-                if os.path.exists(candidate_path) and os.path.isfile(candidate_path):
-                    try:
-                        with open(candidate_path, "rb") as f:
-                            return f.read()
-                    except Exception:
-                        pass
-        return None
-
-    pdf_list: List[bytes] = []
-
-    # Process all matched KYC docs
-    for kdoc in matched_kyc_docs:
-        b = _get_doc_bytes(kdoc)
-        if not b:
-            b = generate_kyc_pdf(shipment=shipment, kyc_doc=kdoc, user=user, branding=branding)
-        if b:
-            pdf_list.append(b)
-
-    # Process shipment compliance docs if any
-    for sdoc in ship_docs:
-        b = _get_doc_bytes(sdoc)
-        if b:
-            pdf_list.append(b)
-
-    # If no docs found at all, generate official KYC compliance certificate
-    if not pdf_list:
-        pdf_list.append(generate_kyc_pdf(shipment=shipment, user=user, branding=branding))
-
-    if len(pdf_list) == 1 or not PdfWriter or not PdfReader:
-        merged_pdf = pdf_list[0] if pdf_list else generate_kyc_pdf(shipment=shipment, user=user, branding=branding)
+    kyc_data = get_shipment_kyc_bytes(shipment, db)
+    if not kyc_data:
+        from app.models.tenant import TenantBranding
+        branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+        content_bytes = generate_kyc_pdf(shipment=shipment, branding=branding)
+        mime = "application/pdf"
+        file_name = f"KYC_{shipment.awb_number or shipment.booking_number}.pdf"
     else:
-        writer = PdfWriter()
-        for pbytes in pdf_list:
-            try:
-                reader = PdfReader(io.BytesIO(pbytes))
-                for page in reader.pages:
-                    writer.add_page(page)
-            except Exception as e:
-                print("Error merging KYC page:", e)
-        out_buf = io.BytesIO()
-        writer.write(out_buf)
-        merged_pdf = out_buf.getvalue()
+        content_bytes, mime, file_name = kyc_data
 
-    filename = f"KYC_All_Verified_Documents_{shipment.booking_number}.pdf"
     return Response(
-        content=merged_pdf,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        content=content_bytes,
+        media_type=mime,
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
     )
 
 
+@router.get("/{shipment_id}/documents/merged")
+@router.get("/{shipment_id}/download-all")
 @router.get("/{shipment_id}/all-documents")
-def download_all_shipment_documents(
+def download_merged_documents(
     shipment_id: int,
     booking_number: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Generate and merge ALL shipment documents (AWB + Invoice + All Verified KYC Docs) into a SINGLE PDF."""
+    """Combine and stream all available shipment documents (Label, Invoice, AWB, KYC) as a single multi-page PDF."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
-    
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
 
-    if not PdfWriter or not PdfReader:
-        # Fallback to AWB if PDF merger not available
-        awb_bytes = generate_awb_pdf(shipment, branding=branding)
-        return Response(
-            content=awb_bytes,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="Complete_Shipment_Pack_{shipment.booking_number}.pdf"'},
-        )
-
-    writer = PdfWriter()
-
-    # 1. AWB Label / Consignment Note
     try:
-        awb_bytes = generate_awb_pdf(shipment, branding=branding)
-        reader = PdfReader(io.BytesIO(awb_bytes))
-        for page in reader.pages:
-            writer.add_page(page)
-    except Exception as e:
-        print("Error generating AWB for pack:", e)
+        pdf_bytes = generate_merged_shipment_pdf(shipment, db, branding=branding)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error(f"Failed to generate merged documents for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate merged documents: {str(exc)}")
 
-    # 2. Commercial / Tax Invoice
-    try:
-        inv_bytes = generate_invoice_pdf(shipment, branding=branding)
-        reader = PdfReader(io.BytesIO(inv_bytes))
-        for page in reader.pages:
-            writer.add_page(page)
-    except Exception as e:
-        print("Error generating invoice for pack:", e)
-
-    # 3. All Verified Customer KYC Documents
-    try:
-        kyc_res = download_shipment_kyc(shipment_id, booking_number=booking_number, db=db, current_user=current_user)
-        if hasattr(kyc_res, "body") and kyc_res.body:
-            reader = PdfReader(io.BytesIO(kyc_res.body))
-            for page in reader.pages:
-                writer.add_page(page)
-    except Exception as e:
-        print("Error attaching KYC docs to pack:", e)
-
-    out_buf = io.BytesIO()
-    writer.write(out_buf)
-    merged_bytes = out_buf.getvalue()
-
-    filename = f"Complete_Shipment_Pack_{shipment.booking_number}.pdf"
+    filename = f"Complete_Shipment_Pack_{shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
-        content=merged_bytes,
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/{shipment_id}/documents/available")
+def get_document_availability(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Return availability status flags for each document type associated with a shipment."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    has_awb = bool(shipment.awb_number or shipment.carrier_awb or shipment.booking_number)
+    has_kyc = check_shipment_has_kyc(shipment, db=db)
+    return {
+        "shipment_id": shipment.id,
+        "booking_number": shipment.booking_number,
+        "awb_number": shipment.awb_number or shipment.booking_number,
+        "has_awb": has_awb,
+        "has_label": has_awb,
+        "has_invoice": True,
+        "has_proforma": True,
+        "has_kyc": has_kyc,
+    }
 
 
 # --- Shipment Compliance Documents ---
@@ -370,11 +321,7 @@ def upload_shipment_document(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Upload a compliance / export document for a shipment (multipart/form-data).
-
-    Previously accepted a `file_url` string (URL or base64) with no storage,
-    size cap or content-type check.
-    """
+    """Upload a compliance / export document for a shipment (multipart/form-data)."""
     shipment = _get_shipment(shipment_id, current_user, db)
     doc_title = title or doc_type.replace("_", " ").title()
 
@@ -509,14 +456,9 @@ def process_document_ocr(
 ):
     """
     Process OCR on uploaded KYC / Invoice / Customs document.
-    Per Phase 4 rules:
-    - If external OCR API credentials are not configured, returns clear status
-      'OCR_EXTERNAL_CREDENTIAL_REQUIRED' with extracted demo hints, allowing customer to verify/correct.
     """
     stored = get_storage().save(file, "ocr_temp")
     
-    # Check for live OCR engine / credentials
-    # In trial/demo mode without paid Google Vision / AWS Textract credentials, return explicit status badge:
     return {
         "status": "OCR_EXTERNAL_CREDENTIAL_REQUIRED",
         "is_live": False,
@@ -533,4 +475,3 @@ def process_document_ocr(
             "declared_value": None,
         },
     }
-
