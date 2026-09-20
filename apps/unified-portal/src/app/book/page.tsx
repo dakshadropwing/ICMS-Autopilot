@@ -1390,15 +1390,22 @@ function BookContent() {
 
       const data = await shipmentsApi.create(payload);
 
-      // Track GTM Booking event
-      sendGTMEvent({
-        event: 'booking_created',
-        shipment_id: data.id,
-        booking_number: data.booking_number,
-        courier: selectedCourier,
-        value: finalAmount,
-        currency: 'INR',
-      });
+      // Track GTM Booking event safely
+      try {
+        if (typeof window !== 'undefined') {
+          (window as any).dataLayer = (window as any).dataLayer || [];
+          (window as any).dataLayer.push({
+            event: 'booking_created',
+            shipment_id: data.id,
+            booking_number: data.booking_number,
+            courier: selectedCourier,
+            value: finalAmount,
+            currency: 'INR',
+          });
+        }
+      } catch (gtmErr) {
+        console.warn('GTM tracking error:', gtmErr);
+      }
 
       // Debit wallet credits if applicable
       let walletPaid = false;
