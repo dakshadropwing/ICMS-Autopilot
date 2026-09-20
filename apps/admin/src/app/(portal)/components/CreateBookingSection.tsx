@@ -45,8 +45,6 @@ function CreateBookingInner() {
   const [loading, setLoading] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [copiedBooking, setCopiedBooking] = useState(false);
-  const [activeSection, setActiveSection] = useState<number>(3);
-  const [section3Activated, setSection3Activated] = useState<boolean>(true);
   
   const [validationError, setValidationError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -509,421 +507,374 @@ function CreateBookingInner() {
         </div>
       )}
 
-      {/* 3-COLUMN BOOKING FORM */}
+      {/* 3-COLUMN BOOKING FORM (EQUAL HEIGHTS & BALANCED SIZING) */}
       <form onSubmit={handleBookingSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           
           {/* ================= COLUMN 1: SENDER (INDIA ORIGIN) ================= */}
-          <div 
-            onClick={() => setActiveSection(1)}
-            className={`bg-white rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
-              activeSection === 1 
-                ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
-                : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
-            }`}
-          >
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
-                  activeSection === 1 ? 'bg-[#2C6E35] text-white shadow-xs' : 'bg-emerald-50 text-[#2C6E35]'
-                }`}>
-                  1
+          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 flex flex-col justify-between h-full">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                    1
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                      <User size={15} className="text-[#2C6E35]" /> Sender Details
+                    </h3>
+                    <p className="text-[11px] text-gray-400 font-medium">Pickup Origin (India)</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                    <User size={15} className="text-[#2C6E35]" /> Sender Details
-                  </h3>
-                  <p className="text-[11px] text-gray-400 font-medium">Pickup Origin (India)</p>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                India (IN)
-              </span>
-            </div>
-
-            <div className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Sender Full Name <span className="text-red-500">*</span>
-                </label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. Abilash Kumar" 
-                  required 
-                  value={formData.sender_name} 
-                  onChange={e => updateField('sender_name', e.target.value)} 
-                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
-                />
-                {fieldErrors.sender_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_name}</p>}
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                  India (IN)
+                </span>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Mobile Phone (+91) <span className="text-red-500">*</span>
-                </label>
-                <input 
-                  type="tel" 
-                  placeholder="e.g. 9840123456" 
-                  required 
-                  value={formData.sender_phone} 
-                  onChange={e => updateField('sender_phone', e.target.value)} 
-                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
-                />
-                {fieldErrors.sender_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_phone}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Sender Email (Optional)
-                </label>
-                <input 
-                  type="email" 
-                  placeholder="sender@company.com" 
-                  value={formData.sender_email} 
-                  onChange={e => updateField('sender_email', e.target.value)} 
-                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
-                />
-                {fieldErrors.sender_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_email}</p>}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                    Pickup PIN Code <span className="text-red-500">*</span>
-                  </label>
-                  {pincodeLoading && (
-                    <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
-                      <Loader2 size={10} className="animate-spin" /> Verifying...
-                    </span>
-                  )}
-                </div>
-                <div className="relative">
-                  <input 
-                    type="text" 
-                    maxLength={6} 
-                    placeholder="600001" 
-                    required 
-                    value={formData.sender_pincode} 
-                    onChange={e => updateField('sender_pincode', e.target.value.replace(/\D/g, ''))} 
-                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_pincode || pincodeError 
-                        ? 'border-red-500 ring-2 ring-red-100' 
-                        : pincodeSuccess 
-                        ? 'border-emerald-500 ring-2 ring-emerald-100' 
-                        : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
-                  />
-                  {pincodeSuccess && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600">
-                      <Check size={14} strokeWidth={3} />
-                    </span>
-                  )}
-                </div>
-                {pincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{pincodeError}</p>}
-                {pincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {pincodeSuccess}</p>}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-3.5 text-xs">
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    City <span className="text-red-500">*</span>
+                    Sender Full Name <span className="text-red-500">*</span>
                   </label>
                   <input 
                     type="text" 
-                    placeholder="Chennai" 
+                    placeholder="e.g. Abilash Kumar" 
                     required 
-                    value={formData.sender_city} 
-                    onChange={e => updateField('sender_city', e.target.value)} 
+                    value={formData.sender_name} 
+                    onChange={e => updateField('sender_name', e.target.value)} 
                     className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                     }`} 
                   />
-                  {fieldErrors.sender_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_city}</p>}
+                  {fieldErrors.sender_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_name}</p>}
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    State <span className="text-red-500">*</span>
+                    Mobile Phone (+91) <span className="text-red-500">*</span>
                   </label>
-                  <select 
-                    value={formData.sender_state} 
-                    onChange={e => updateField('sender_state', e.target.value)} 
-                    className={`w-full px-2.5 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_state ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`}
-                  >
-                    <option value="">Select State</option>
-                    {INDIAN_STATES.map(st => (
-                      <option key={st} value={st}>{st}</option>
-                    ))}
-                  </select>
-                  {fieldErrors.sender_state && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_state}</p>}
+                  <input 
+                    type="tel" 
+                    placeholder="e.g. 9840123456" 
+                    required 
+                    value={formData.sender_phone} 
+                    onChange={e => updateField('sender_phone', e.target.value)} 
+                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`} 
+                  />
+                  {fieldErrors.sender_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_phone}</p>}
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Pickup Street Address <span className="text-red-500">*</span>
-                </label>
-                <textarea 
-                  rows={2}
-                  placeholder="Door/Flat No, Building, Street, Landmark" 
-                  required 
-                  value={formData.sender_address} 
-                  onChange={e => updateField('sender_address', e.target.value)} 
-                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
-                    fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
-                />
-                {fieldErrors.sender_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_address}</p>}
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Sender Email (Optional)
+                  </label>
+                  <input 
+                    type="email" 
+                    placeholder="sender@company.com" 
+                    value={formData.sender_email} 
+                    onChange={e => updateField('sender_email', e.target.value)} 
+                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`} 
+                  />
+                  {fieldErrors.sender_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_email}</p>}
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                      Pickup PIN Code <span className="text-red-500">*</span>
+                    </label>
+                    {pincodeLoading && (
+                      <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                        <Loader2 size={10} className="animate-spin" /> Verifying...
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input 
+                      type="text" 
+                      maxLength={6} 
+                      placeholder="600001" 
+                      required 
+                      value={formData.sender_pincode} 
+                      onChange={e => updateField('sender_pincode', e.target.value.replace(/\D/g, ''))} 
+                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                        fieldErrors.sender_pincode || pincodeError 
+                          ? 'border-red-500 ring-2 ring-red-100' 
+                          : pincodeSuccess 
+                          ? 'border-emerald-500 ring-2 ring-emerald-100' 
+                          : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      }`} 
+                    />
+                    {pincodeSuccess && (
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600">
+                        <Check size={14} strokeWidth={3} />
+                      </span>
+                    )}
+                  </div>
+                  {pincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{pincodeError}</p>}
+                  {pincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {pincodeSuccess}</p>}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                      City <span className="text-red-500">*</span>
+                    </label>
+                    <input 
+                      type="text" 
+                      placeholder="Chennai" 
+                      required 
+                      value={formData.sender_city} 
+                      onChange={e => updateField('sender_city', e.target.value)} 
+                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                        fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      }`} 
+                    />
+                    {fieldErrors.sender_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_city}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                      State <span className="text-red-500">*</span>
+                    </label>
+                    <select 
+                      value={formData.sender_state} 
+                      onChange={e => updateField('sender_state', e.target.value)} 
+                      className={`w-full px-2.5 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white transition-all ${
+                        fieldErrors.sender_state ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      }`}
+                    >
+                      <option value="">Select State</option>
+                      {INDIAN_STATES.map(st => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                    {fieldErrors.sender_state && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_state}</p>}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Pickup Street Address <span className="text-red-500">*</span>
+                  </label>
+                  <textarea 
+                    rows={2}
+                    placeholder="Door/Flat No, Building, Street, Landmark" 
+                    required 
+                    value={formData.sender_address} 
+                    onChange={e => updateField('sender_address', e.target.value)} 
+                    className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
+                      fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`} 
+                  />
+                  {fieldErrors.sender_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_address}</p>}
+                </div>
               </div>
             </div>
           </div>
 
           {/* ================= COLUMN 2: RECEIVER (DESTINATION) ================= */}
-          <div 
-            onClick={() => setActiveSection(2)}
-            className={`bg-white rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
-              activeSection === 2 
-                ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
-                : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
-            }`}
-          >
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
-                  activeSection === 2 ? 'bg-[#2C6E35] text-white shadow-xs' : 'bg-emerald-50 text-[#2C6E35]'
-                }`}>
-                  2
+          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 flex flex-col justify-between h-full">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                    2
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                      <Globe size={15} className="text-[#2C6E35]" /> Receiver Details
+                    </h3>
+                    <p className="text-[11px] text-gray-400 font-medium">International Consignee</p>
+                  </div>
                 </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                  Destination
+                </span>
+              </div>
+
+              <div className="space-y-3.5 text-xs">
+                {/* Destination Country Select */}
                 <div>
-                  <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                    <Globe size={15} className="text-[#2C6E35]" /> Receiver Details
-                  </h3>
-                  <p className="text-[11px] text-gray-400 font-medium">International Consignee</p>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                Destination
-              </span>
-            </div>
-
-            <div className="space-y-3.5 text-xs">
-              {/* Destination Country Select */}
-              <div>
-                <SearchableCountrySelect
-                  label="Destination Country"
-                  required
-                  value={formData.receiver_country}
-                  onChange={handleCountryChange}
-                  showPopularShortcuts={true}
-                  error={fieldErrors.receiver_country}
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Recipient Full Name <span className="text-red-500">*</span>
-                </label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. John Doe / Sarah Smith" 
-                  required 
-                  value={formData.receiver_name} 
-                  onChange={e => updateField('receiver_name', e.target.value)} 
-                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
-                />
-                {fieldErrors.receiver_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_name}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Recipient Phone Number <span className="text-red-500">*</span>
-                </label>
-                <div className="flex shadow-2xs rounded-xl overflow-hidden">
-                  <span className="inline-flex items-center px-2.5 bg-[#EAF5EB] border border-r-0 border-gray-200 text-xs font-black text-[#1A4A22] whitespace-nowrap">
-                    {COUNTRY_DIAL_CODES[formData.receiver_country] || '+??'}
-                  </span>
-                  <input 
-                    type="tel" 
-                    placeholder={getPhonePlaceholder(formData.receiver_country)} 
-                    required 
-                    value={(() => {
-                      const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
-                      const stored = formData.receiver_phone || '';
-                      if (dialCode && stored.startsWith(dialCode)) {
-                        return stored.slice(dialCode.length).trimStart();
-                      }
-                      return stored;
-                    })()} 
-                    onChange={e => {
-                      const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
-                      const digits = e.target.value.replace(/[^0-9\s\-]/g, '');
-                      updateField('receiver_phone', dialCode ? `${dialCode} ${digits}`.trim() : digits);
-                    }} 
-                    className={`flex-1 px-3 py-2.5 bg-[#F8FAFC] border rounded-r-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
+                  <SearchableCountrySelect
+                    label="Destination Country"
+                    required
+                    value={formData.receiver_country}
+                    onChange={handleCountryChange}
+                    showPopularShortcuts={true}
+                    error={fieldErrors.receiver_country}
                   />
                 </div>
-                {fieldErrors.receiver_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_phone}</p>}
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Recipient Email (Optional)
-                </label>
-                <input 
-                  type="email" 
-                  placeholder="receiver@client.com" 
-                  value={formData.receiver_email} 
-                  onChange={e => updateField('receiver_email', e.target.value)} 
-                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
-                />
-                {fieldErrors.receiver_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_email}</p>}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                    Postal / ZIP Code <span className="text-red-500">*</span>
-                  </label>
-                  {receiverPincodeLoading && (
-                    <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
-                      <Loader2 size={10} className="animate-spin" /> Resolving...
-                    </span>
-                  )}
-                </div>
-                <input 
-                  type="text" 
-                  placeholder="e.g. 90210 / SW1A 1AA" 
-                  required 
-                  value={formData.receiver_pincode} 
-                  onChange={e => updateField('receiver_pincode', e.target.value.toUpperCase())} 
-                  className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.receiver_pincode || receiverPincodeError 
-                      ? 'border-red-500 ring-2 ring-red-100' 
-                      : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
-                />
-                {fieldErrors.receiver_pincode && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_pincode}</p>}
-                {receiverPincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{receiverPincodeError}</p>}
-                {receiverPincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {receiverPincodeSuccess}</p>}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    City <span className="text-red-500">*</span>
+                    Recipient Full Name <span className="text-red-500">*</span>
                   </label>
                   <input 
                     type="text" 
-                    placeholder="e.g. London" 
+                    placeholder="e.g. John Doe / Sarah Smith" 
                     required 
-                    value={formData.receiver_city} 
-                    onChange={e => updateField('receiver_city', e.target.value)} 
+                    value={formData.receiver_name} 
+                    onChange={e => updateField('receiver_name', e.target.value)} 
                     className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                     }`} 
                   />
-                  {fieldErrors.receiver_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_city}</p>}
+                  {fieldErrors.receiver_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_name}</p>}
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    State / Province
+                    Recipient Phone Number <span className="text-red-500">*</span>
+                  </label>
+                  <div className="flex shadow-2xs rounded-xl overflow-hidden">
+                    <span className="inline-flex items-center px-2.5 bg-[#EAF5EB] border border-r-0 border-gray-200 text-xs font-black text-[#1A4A22] whitespace-nowrap">
+                      {COUNTRY_DIAL_CODES[formData.receiver_country] || '+??'}
+                    </span>
+                    <input 
+                      type="tel" 
+                      placeholder={getPhonePlaceholder(formData.receiver_country)} 
+                      required 
+                      value={(() => {
+                        const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
+                        const stored = formData.receiver_phone || '';
+                        if (dialCode && stored.startsWith(dialCode)) {
+                          return stored.slice(dialCode.length).trimStart();
+                        }
+                        return stored;
+                      })()} 
+                      onChange={e => {
+                        const dialCode = COUNTRY_DIAL_CODES[formData.receiver_country] || '';
+                        const digits = e.target.value.replace(/[^0-9\s\-]/g, '');
+                        updateField('receiver_phone', dialCode ? `${dialCode} ${digits}`.trim() : digits);
+                      }} 
+                      className={`flex-1 px-3 py-2.5 bg-[#F8FAFC] border rounded-r-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                        fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      }`} 
+                    />
+                  </div>
+                  {fieldErrors.receiver_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_phone}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Recipient Email (Optional)
                   </label>
                   <input 
-                    type="text" 
-                    placeholder="e.g. CA / Greater London" 
-                    value={formData.receiver_state} 
-                    onChange={e => updateField('receiver_state', e.target.value)} 
-                    className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all" 
+                    type="email" 
+                    placeholder="receiver@client.com" 
+                    value={formData.receiver_email} 
+                    onChange={e => updateField('receiver_email', e.target.value)} 
+                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.receiver_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`} 
                   />
+                  {fieldErrors.receiver_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_email}</p>}
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                  Recipient Full Address <span className="text-red-500">*</span>
-                </label>
-                <textarea 
-                  rows={2}
-                  placeholder="Suite, Unit, Building, Street Address" 
-                  required 
-                  value={formData.receiver_address} 
-                  onChange={e => updateField('receiver_address', e.target.value)} 
-                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
-                    fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                  }`} 
-                />
-                {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                      Postal / ZIP Code <span className="text-red-500">*</span>
+                    </label>
+                    {receiverPincodeLoading && (
+                      <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                        <Loader2 size={10} className="animate-spin" /> Resolving...
+                      </span>
+                    )}
+                  </div>
+                  <input 
+                    type="text" 
+                    placeholder="e.g. 90210 / SW1A 1AA" 
+                    required 
+                    value={formData.receiver_pincode} 
+                    onChange={e => updateField('receiver_pincode', e.target.value.toUpperCase())} 
+                    className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                      fieldErrors.receiver_pincode || receiverPincodeError 
+                        ? 'border-red-500 ring-2 ring-red-100' 
+                        : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`} 
+                  />
+                  {fieldErrors.receiver_pincode && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_pincode}</p>}
+                  {receiverPincodeError && <p className="text-[11px] text-red-600 font-medium mt-1">{receiverPincodeError}</p>}
+                  {receiverPincodeSuccess && <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1"><Sparkles size={11} /> {receiverPincodeSuccess}</p>}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                      City <span className="text-red-500">*</span>
+                    </label>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. London" 
+                      required 
+                      value={formData.receiver_city} 
+                      onChange={e => updateField('receiver_city', e.target.value)} 
+                      className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
+                        fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      }`} 
+                    />
+                    {fieldErrors.receiver_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_city}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                      State / Province
+                    </label>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. CA / Greater London" 
+                      value={formData.receiver_state} 
+                      onChange={e => updateField('receiver_state', e.target.value)} 
+                      className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all" 
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Recipient Full Address <span className="text-red-500">*</span>
+                  </label>
+                  <textarea 
+                    rows={2}
+                    placeholder="Suite, Unit, Building, Street Address" 
+                    required 
+                    value={formData.receiver_address} 
+                    onChange={e => updateField('receiver_address', e.target.value)} 
+                    className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
+                      fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    }`} 
+                  />
+                  {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
+                </div>
               </div>
             </div>
           </div>
 
           {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING ================= */}
-          <div 
-            onClick={() => {
-              setActiveSection(3);
-              setSection3Activated(true);
-            }}
-            className={`bg-white rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
-              activeSection === 3 
-                ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
-                : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
-            }`}
-          >
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3 gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
-                  activeSection === 3 
-                    ? 'bg-[#2C6E35] text-white shadow-xs' 
-                    : 'bg-emerald-50 text-[#2C6E35]'
-                }`}>
-                  3
+          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 flex flex-col justify-between h-full">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                    3
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                      <Package size={15} className="text-[#2C6E35]" /> Parcel &amp; Carrier Selection
+                    </h3>
+                    <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                    <Package size={15} className="text-[#2C6E35]" /> Parcel &amp; Carrier Selection
-                    {section3Activated && (
-                      <Sparkles size={14} className="text-amber-500 animate-pulse" />
-                    )}
-                  </h3>
-                  <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
-                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                  Live Rates
+                </span>
               </div>
-
-              {/* Active / Activation Icon Button */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveSection(3);
-                  setSection3Activated(true);
-                  calculateRates(false);
-                }}
-                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
-                  section3Activated || activeSection === 3
-                    ? 'bg-[#EAF5EB] text-[#1A4A22] border border-[#C6E6C9] ring-1 ring-emerald-400'
-                    : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-[#2C6E35] border border-slate-200'
-                }`}
-                title="Click to activate 3rd section and refresh live quotes"
-              >
-                <Zap size={13} className={section3Activated || activeSection === 3 ? 'text-amber-500 fill-amber-400 animate-bounce' : 'text-slate-400'} />
-                <span>{section3Activated || activeSection === 3 ? 'Active Rates' : 'Activate'}</span>
-              </button>
-            </div>
 
             <div className="space-y-3.5 text-xs">
               <div>
@@ -1090,6 +1041,7 @@ function CreateBookingInner() {
                   </>
                 )}
               </button>
+            </div>
             </div>
           </div>
 
