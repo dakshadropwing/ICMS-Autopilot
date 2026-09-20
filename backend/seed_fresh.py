@@ -45,6 +45,7 @@ from app.models.user import User
 from app.models.address import Address
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
+from app.models.kyc import KYCDocument, KYCUpdateRequest
 
 # Deterministic: the same seed produces the same demo database every time, so
 # screenshots, tests and bug reports stay reproducible across rebuilds.
@@ -95,6 +96,8 @@ ORIGINS = [
 ]
 
 CUSTOMERS = [
+    ("jebakumar45@gmail.com",     "Jeba Kumar",       "+91 98401 12345", 0),
+    ("customer.demo@uniex.in",    "Customer Demo",    "+91 98765 43210", 0),
     ("rajesh.kumar@gmail.com",    "Rajesh Kumar",     "+91 98401 12345", 0),
     ("anita.roy@gmail.com",       "Anita Roy",        "+91 98300 98765", 1),
     ("vikram.singh@outlook.com",  "Vikram Singh",     "+91 98111 22334", 2),
@@ -179,6 +182,17 @@ def wipe(db: Session) -> None:
     """Truncate every application table, leaving the schema and alembic
     version intact. RESTART IDENTITY resets the sequences so ids start at 1
     and the seeded ids are predictable."""
+    if db.bind.dialect.name == "sqlite":
+        from app.database import Base, engine
+        Base.metadata.create_all(bind=engine)
+        for table in reversed(Base.metadata.sorted_tables):
+            try:
+                db.execute(table.delete())
+            except Exception:
+                pass
+        db.commit()
+        print("  wiped sqlite tables")
+        return
     rows = db.execute(text("""
         SELECT tablename FROM pg_tables
         WHERE schemaname = 'public' AND tablename <> 'alembic_version'
@@ -226,13 +240,14 @@ def seed(db: Session) -> None:
     riders = staff["pickup_executive"]
     print(f"  {len(STAFF)} staff accounts")
 
-    print("[3] customers + address book")
+    print("[3] customers + address book + KYC")
     customers = []
-    for email, name, phone, origin_idx in CUSTOMERS:
+    for i, (email, name, phone, origin_idx) in enumerate(CUSTOMERS):
         city, state, pincode, _hub = ORIGINS[origin_idx]
+        pwd = "admin123456" if email in ("jebakumar45@gmail.com", "customer.demo@uniex.in") else "Customer@123"
         u = User(
             email=email, full_name=name, role="customer", phone=phone,
-            hashed_password=get_password_hash("Customer@123"),
+            hashed_password=get_password_hash(pwd),
             tenant_id=TENANT_ID, is_active=True, is_verified=True,
             created_at=NOW - datetime.timedelta(days=random.randint(120, 380)),
         )
@@ -246,10 +261,39 @@ def seed(db: Session) -> None:
             city=city, state=state, pincode=pincode, country="India", is_default=True,
         )
         db.add(addr)
+
+        # KYC document
+        doc_type = "aadhaar" if i % 2 == 0 else "passport"
+        status = "approved" if i < 10 else ("pending" if i < 12 else "rejected")
+        kyc = KYCDocument(
+            user_id=u.id,
+            doc_type=doc_type,
+            file_url=f"/uploads/kyc_{u.id}.pdf",
+            file_name=f"kyc_{u.id}.pdf",
+            status=status,
+            rejection_reason="Address proof unreadable" if status == "rejected" else None,
+            created_at=NOW - datetime.timedelta(days=random.randint(10, 100)),
+        )
+        db.add(kyc)
         db.flush()
+
+        if i == 0:
+            # Add a sample KYC Update Request for Jeba Kumar
+            req = KYCUpdateRequest(
+                user_id=u.id,
+                existing_doc_id=kyc.id,
+                doc_type="passport",
+                reason="Passport renewed with new expiry date",
+                file_url="/uploads/kyc_update_1.pdf",
+                file_name="passport_renewed_2026.pdf",
+                status="pending",
+                created_at=NOW - datetime.timedelta(days=1),
+            )
+            db.add(req)
+
         customers.append((u, addr))
     db.commit()
-    print(f"  {len(customers)} customers, each with a default address")
+    print(f"  {len(customers)} customers, each with address and KYC documents")
 
     print("[4] shipments + tracking")
     statuses = STATUS_PLAN[:]
