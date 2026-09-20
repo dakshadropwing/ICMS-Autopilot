@@ -134,8 +134,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
 
-  // Invoice download
+  // Invoice & Label download
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [downloadingLabel, setDownloadingLabel] = useState(false);
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,6 +220,17 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     }
   };
 
+  const handleDownloadLabel = async () => {
+    setDownloadingLabel(true);
+    try {
+      await documentsApi.downloadLabel(shipment.id, shipment.booking_number);
+    } catch (err) {
+      alert('Unable to generate shipping label at this time.');
+    } finally {
+      setDownloadingLabel(false);
+    }
+  };
+
   const getStatusBadgeColor = (st: string) => {
     switch (st?.toLowerCase()) {
       case 'delivered':
@@ -293,6 +305,15 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             >
               <FileArchive size={14} />
               <span>Aero Bill</span>
+            </button>
+            <button
+              onClick={handleDownloadLabel}
+              disabled={downloadingLabel}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 hover:text-white text-xs font-bold transition-all border border-amber-500/30 cursor-pointer disabled:opacity-50"
+              title="Print 4x6 Thermal Shipping Label / Sticker"
+            >
+              {downloadingLabel ? <RefreshCw size={14} className="animate-spin" /> : <Tag size={14} />}
+              <span>Print Label (4x6)</span>
             </button>
             <button
               onClick={handleDownloadInvoice}

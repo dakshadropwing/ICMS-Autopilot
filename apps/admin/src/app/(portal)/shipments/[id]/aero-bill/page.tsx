@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { shipmentsApi, AeroBillData, getApiBaseUrl } from '@/lib/api';
 import {
-  Printer, ArrowLeft, Loader2, AlertTriangle, FileText,
+  Printer, ArrowLeft, Loader2, AlertTriangle, FileText, Tag,
 } from 'lucide-react';
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -83,6 +83,27 @@ export default function AeroBillPage() {
       const a = document.createElement('a');
       a.href = url;
       a.download = `AWB_${bill?.booking_number || shipmentId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err?.message || 'Download failed');
+    }
+  };
+
+  const handleDownloadLabel = async () => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+      const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/label`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Could not download 4x6 Thermal Label PDF');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Label_${bill?.booking_number || shipmentId}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -211,6 +232,13 @@ export default function AeroBillPage() {
           <h1 className="text-lg font-bold text-slate-900 truncate">Aero Bill — {bill.booking_number}</h1>
           <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-[var(--brand-dark,#1A4A22)]">{awb}</span></p>
         </div>
+        <button
+          onClick={handleDownloadLabel}
+          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl hover:bg-amber-100 cursor-pointer transition-all shadow-sm"
+          title="Download 4x6 Thermal Shipping Label / Sticker"
+        >
+          <Tag size={15} className="text-amber-700" /> Thermal Label (4x6)
+        </button>
         <button
           onClick={handleDownloadPdf}
           className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 cursor-pointer transition-all shadow-sm"

@@ -54,8 +54,37 @@ function FuelGstMarginSubpanel({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setMsg(null);
+
+    const percentFields: [string, number | null | undefined][] = [
+      ['Fuel %', draft.fuel_percentage],
+      ['GST %', draft.gst_percentage],
+      ['Margin %', draft.margin_percentage],
+      ['Percentage surcharge', draft.percentage_surcharge],
+    ];
+    for (const [label, val] of percentFields) {
+      if (val != null && (val < 0 || val > 100)) {
+        setMsg({ type: 'error', text: `${label} must be between 0 and 100.` });
+        return;
+      }
+    }
+    const nonNegativeFields: [string, number | null | undefined][] = [
+      ['AWB fee', draft.awb_fee],
+      ['Minimum chargeable weight', draft.min_chargeable_weight_kg],
+      ['Minimum cost', draft.min_cost],
+      ['Per-kg surcharge', draft.per_kg_surcharge],
+      ['Emergency surcharge', draft.emergency_surcharge],
+      ['Flat margin (INR)', draft.margin_flat_inr],
+      ['Per-kg margin (INR)', draft.margin_per_kg_inr],
+    ];
+    for (const [label, val] of nonNegativeFields) {
+      if (val != null && val < 0) {
+        setMsg({ type: 'error', text: `${label} cannot be negative.` });
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
       await deliveryPartnersApi.update(partner.code, {
         fuel_percentage: draft.fuel_percentage,
@@ -617,13 +646,23 @@ function CountryLaneOverridesSubpanel({
   const handleSaveCountry = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!countryForm.country_name.trim() || !countryForm.per_kg_rate) return;
+    const perKgRate = parseFloat(countryForm.per_kg_rate);
+    const docsBaseRate = countryForm.documents_base_rate ? parseFloat(countryForm.documents_base_rate) : 850;
+    if (isNaN(perKgRate) || perKgRate < 0) {
+      setMsg({ type: 'error', text: 'Per-kg rate must be a non-negative number.' });
+      return;
+    }
+    if (isNaN(docsBaseRate) || docsBaseRate < 0) {
+      setMsg({ type: 'error', text: 'Documents base rate must be a non-negative number.' });
+      return;
+    }
     setSavingCountry(true);
     setMsg(null);
     try {
       await pricingAdminApi.createOverride({
         country_name: countryForm.country_name.trim(),
-        per_kg_rate: parseFloat(countryForm.per_kg_rate),
-        documents_base_rate: parseFloat(countryForm.documents_base_rate) || 850,
+        per_kg_rate: perKgRate,
+        documents_base_rate: docsBaseRate,
         estimated_days: countryForm.estimated_days || '3-5 Business Days',
         is_active: countryForm.is_active,
       });
@@ -640,6 +679,7 @@ function CountryLaneOverridesSubpanel({
 
   // Delete Country Override
   const handleDeleteCountry = async (id: number) => {
+    if (!window.confirm('Delete this country override? This cannot be undone.')) return;
     try {
       await pricingAdminApi.deleteOverride(id);
       setMsg({ type: 'success', text: 'Country override deleted.' });
@@ -1036,14 +1076,24 @@ function CustomerRulesSubpanel({
   const handleSaveRule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.customer_id) return;
+    const discountPct = form.discount_percentage ? parseFloat(form.discount_percentage) : null;
+    if (discountPct != null && (isNaN(discountPct) || discountPct < 0 || discountPct > 100)) {
+      setMsg({ type: 'error', text: 'Discount % must be between 0 and 100.' });
+      return;
+    }
+    const marginOverride = form.margin_override_percentage ? parseFloat(form.margin_override_percentage) : null;
+    if (marginOverride != null && (isNaN(marginOverride) || marginOverride < 0 || marginOverride > 100)) {
+      setMsg({ type: 'error', text: 'Margin override % must be between 0 and 100.' });
+      return;
+    }
     setSubmitting(true);
     setMsg(null);
     try {
       await pricingAdminApi.createCustomerPricingRule(parseInt(form.customer_id), {
         partner_code: form.partner_code ? form.partner_code.toUpperCase() : null,
         zone: form.zone || null,
-        margin_override_percentage: form.margin_override_percentage ? parseFloat(form.margin_override_percentage) : null,
-        discount_percentage: form.discount_percentage ? parseFloat(form.discount_percentage) : null,
+        margin_override_percentage: marginOverride,
+        discount_percentage: discountPct,
       });
       setMsg({ type: 'success', text: 'Customer pricing rule created.' });
       setShowAddModal(false);
@@ -1057,6 +1107,7 @@ function CustomerRulesSubpanel({
   };
 
   const handleDelete = async (cid: number, id: number) => {
+    if (!window.confirm('Delete this customer pricing rule? This cannot be undone.')) return;
     try {
       await pricingAdminApi.deleteCustomerPricingRule(cid, id);
       setMsg({ type: 'success', text: 'Customer rule deleted.' });

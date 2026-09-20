@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi } from '@/lib/api';
+import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi, documentsApi } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
   LayoutDashboard,
@@ -1248,6 +1248,19 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
             <button onClick={() => setShowAWB(true)}
               className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium">
               <TrendingUp size={11} /><span>AWB</span>
+            </button>
+            <button 
+              onClick={async () => {
+                try {
+                  await documentsApi.downloadLabel(shipment.id, shipment.booking_number);
+                } catch (e: any) {
+                  alert(e?.message || 'Failed to download shipping label');
+                }
+              }}
+              className="flex items-center space-x-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-2 py-1.5 rounded-lg transition-colors font-medium cursor-pointer"
+              title="Print 4x6 Thermal Shipping Label / Sticker"
+            >
+              <Tag size={11} className="text-amber-700" /><span>Label</span>
             </button>
           </div>
           {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}

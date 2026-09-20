@@ -70,6 +70,7 @@ interface ShipmentData {
   electronics_surcharge?: number | null;
   discount_amount?: number | null;
   coupon_code?: string | null;
+  wallet_amount_used?: number | null;
   gst: number | null;
   currency: string;
   status: string;

@@ -132,6 +132,7 @@ export type {
   DeliveryPartner,
   PartnerZone,
   PartnerRateSlab,
+  PartnerRateCategory,
   PartnerZoneRule,
   ImportResult,
   CourierBreakdown,

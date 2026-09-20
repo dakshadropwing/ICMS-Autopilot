@@ -9,19 +9,21 @@ import {
   ZoneResolutionResult,
 } from '@/lib/api';
 import { validatePostalCode } from '@/lib/countries';
-import { Calculator, Sparkles, Loader2, Globe, Shield, Check, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Calculator, Sparkles, Loader2, Globe, Shield, Check, AlertTriangle, ArrowRight, X } from 'lucide-react';
 import SearchableCountrySelect from '../SearchableCountrySelect';
 
 interface LiveRateTestBenchProps {
   partners: DeliveryPartner[];
   activePartner: DeliveryPartner | null;
   globalConfig: Record<string, any>;
+  onClose?: () => void;
 }
 
 export default function LiveRateTestBench({
   partners,
   activePartner,
   globalConfig,
+  onClose,
 }: LiveRateTestBenchProps) {
   const [testForm, setTestForm] = useState({
     target_vendor: activePartner?.code || 'ALL',
@@ -98,19 +100,15 @@ export default function LiveRateTestBench({
         destination_country: testForm.destination_country,
         destination_postal_code: testForm.destination_postal_code.trim() || undefined,
         actual_weight: Number(testForm.actual_weight),
-        length: Number(testForm.length) || undefined,
-        width: Number(testForm.width) || undefined,
-        height: Number(testForm.height) || undefined,
+        length: Number(testForm.length),
+        width: Number(testForm.width),
+        height: Number(testForm.height),
         category: testForm.category,
       });
 
       let opts = res.options || [];
       if (testForm.target_vendor !== 'ALL') {
-        opts = opts.filter(
-          (opt) =>
-            (opt.carrier_code || opt.courier_code || opt.courier_name || '').toUpperCase() ===
-            testForm.target_vendor.toUpperCase()
-        );
+        opts = opts.filter((o) => o.courier_code?.toUpperCase() === testForm.target_vendor.toUpperCase());
       }
       setTestResults(opts);
     } catch (err: any) {
@@ -125,29 +123,41 @@ export default function LiveRateTestBench({
   const isMarginOverridden = partnerMargin !== null && partnerMargin !== undefined && partnerMargin > 0 && partnerMargin !== globalMargin;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 sticky top-4">
+    <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
       {/* Header */}
-      <div>
-        <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-          <Calculator size={14} className="text-emerald-700" />
-          <span>Live Rate Test Bench</span>
-        </h3>
-        <p className="text-[11px] text-slate-400 mt-0.5">
-          Stays open across every tab — test changes instantly against the live engine.
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm sm:text-base font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
+            <Calculator size={18} className="text-emerald-700" />
+            <span>Live Rate Test Bench</span>
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 font-medium mt-1">
+            Test changes instantly against the live engine from any tab.
+          </p>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            title="Close Test Bench (✕)"
+          >
+            <X size={18} />
+          </button>
+        )}
       </div>
 
-      <form onSubmit={handleRunTest} className="space-y-2.5 text-xs">
+      <form onSubmit={handleRunTest} className="space-y-3.5 text-sm">
         {/* Target Vendor */}
-        <label className="flex flex-col gap-1 font-semibold text-slate-700">
-          <span className="text-[11px]">Target Vendor</span>
+        <label className="flex flex-col gap-1.5 font-bold text-slate-700">
+          <span className="text-xs sm:text-[13px]">Target Vendor</span>
           <select
             value={testForm.target_vendor}
             onChange={(e) => {
               setTestForm({ ...testForm, target_vendor: e.target.value });
               setTestResults(null);
             }}
-            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:bg-white outline-none cursor-pointer"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white outline-none cursor-pointer shadow-2xs"
           >
             {activePartner && (
               <option value={activePartner.code}>
@@ -166,8 +176,8 @@ export default function LiveRateTestBench({
         </label>
 
         {/* Destination Country */}
-        <div className="flex flex-col gap-1 font-semibold text-slate-700">
-          <span className="text-[11px]">Destination Country</span>
+        <div className="flex flex-col gap-1.5 font-bold text-slate-700">
+          <span className="text-xs sm:text-[13px]">Destination Country</span>
           <SearchableCountrySelect
             value={testForm.destination_country}
             onChange={(name) => {
@@ -180,11 +190,11 @@ export default function LiveRateTestBench({
         </div>
 
         {/* Postal Code */}
-        <label className="flex flex-col gap-1 font-semibold text-slate-700">
-          <div className="flex items-center justify-between text-[11px]">
+        <label className="flex flex-col gap-1.5 font-bold text-slate-700">
+          <div className="flex items-center justify-between text-xs sm:text-[13px]">
             <span>Postal / ZIP Code (optional)</span>
             {testForm.destination_postal_code && (
-              <span className="text-[10px] text-slate-400">
+              <span className="text-xs text-slate-500 font-medium">
                 {validatePostalCode(testForm.destination_country, testForm.destination_postal_code).valid
                   ? 'Format Valid'
                   : 'Check format'}
@@ -199,39 +209,39 @@ export default function LiveRateTestBench({
               setTestForm({ ...testForm, destination_postal_code: e.target.value });
               setTestResults(null);
             }}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-semibold focus:bg-white outline-none uppercase"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 focus:bg-white outline-none uppercase shadow-2xs"
           />
         </label>
 
         {/* Real-time Zone Resolution Indicator */}
-        <div className="p-2 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-[11px]">
-          <div className="flex items-center gap-1.5 text-slate-600 font-medium">
-            <Globe size={13} className="text-slate-400 shrink-0" />
+        <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs sm:text-[13px]">
+          <div className="flex items-center gap-1.5 text-slate-700 font-semibold">
+            <Globe size={15} className="text-slate-500 shrink-0" />
             <span>Zone:</span>
           </div>
           {resolvingZone ? (
-            <span className="flex items-center gap-1 text-[10px] text-slate-400">
-              <Loader2 size={11} className="animate-spin text-emerald-700" />
+            <span className="flex items-center gap-1 text-xs text-slate-500 font-medium">
+              <Loader2 size={13} className="animate-spin text-emerald-700" />
               <span>Resolving...</span>
             </span>
           ) : testZoneInfo ? (
-            <div className="flex items-center gap-1">
-              <span className="px-1.5 py-0.5 rounded font-bold bg-emerald-100 text-emerald-900 font-mono text-[10px]">
+            <div className="flex items-center gap-1.5">
+              <span className="px-2 py-0.5 rounded font-bold bg-emerald-100 text-emerald-900 font-mono text-xs">
                 {testZoneInfo.zone}
               </span>
-              <span className="text-[9px] text-slate-400">
+              <span className="text-xs text-slate-500 font-medium">
                 ({testZoneInfo.match_type})
               </span>
             </div>
           ) : (
-            <span className="text-[10px] text-slate-400 italic">Default fallback</span>
+            <span className="text-xs text-slate-500 italic">Default fallback</span>
           )}
         </div>
 
         {/* Weight & Category */}
-        <div className="grid grid-cols-2 gap-2">
-          <label className="flex flex-col gap-1 font-semibold text-slate-700">
-            <span className="text-[11px]">Weight (kg) *</span>
+        <div className="grid grid-cols-2 gap-2.5">
+          <label className="flex flex-col gap-1.5 font-bold text-slate-700">
+            <span className="text-xs sm:text-[13px]">Weight (kg) *</span>
             <input
               type="number"
               step="0.1"
@@ -242,19 +252,19 @@ export default function LiveRateTestBench({
                 setTestForm({ ...testForm, actual_weight: parseFloat(e.target.value) || 0.5 });
                 setTestResults(null);
               }}
-              className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:bg-white outline-none"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white outline-none shadow-2xs"
             />
           </label>
 
-          <label className="flex flex-col gap-1 font-semibold text-slate-700">
-            <span className="text-[11px]">Category *</span>
+          <label className="flex flex-col gap-1.5 font-bold text-slate-700">
+            <span className="text-xs sm:text-[13px]">Category *</span>
             <select
               value={testForm.category}
               onChange={(e) => {
                 setTestForm({ ...testForm, category: e.target.value });
                 setTestResults(null);
               }}
-              className="px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:bg-white outline-none cursor-pointer capitalize"
+              className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none cursor-pointer capitalize shadow-2xs"
             >
               <option value="parcel">Parcel</option>
               <option value="documents">Documents</option>
@@ -268,76 +278,76 @@ export default function LiveRateTestBench({
         <button
           type="submit"
           disabled={testingRate}
-          className="w-full py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 mt-1"
+          className="w-full py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-1.5"
         >
-          {testingRate ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} className="text-emerald-400" />}
+          {testingRate ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} className="text-emerald-400" />}
           <span>{testingRate ? 'Computing Live...' : 'Calculate Live Test Rate'}</span>
         </button>
       </form>
 
       {testError && (
-        <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-[11px] flex items-center gap-1.5">
-          <AlertTriangle size={13} className="shrink-0" />
+        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
+          <AlertTriangle size={15} className="shrink-0" />
           <span>{testError}</span>
         </div>
       )}
 
       {/* Test Results Breakdown */}
       {testResults && (
-        <div className="pt-2 border-t border-slate-100 space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+        <div className="pt-3 border-t border-slate-200 space-y-2.5">
+          <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-slate-800">
             <span>Live Rate Quotes ({testResults.length})</span>
-            <span className="text-[10px] text-slate-400 font-normal">Chg Wt: {testForm.actual_weight}kg</span>
+            <span className="text-xs text-slate-500 font-semibold">Chg Wt: {testForm.actual_weight}kg</span>
           </div>
 
           {testResults.length === 0 ? (
-            <div className="p-3 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-100">
+            <div className="p-3.5 text-center text-xs sm:text-sm text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
               No rates quoted. Verify zone mapping and weight slabs exist for this destination.
             </div>
           ) : (
-            <div className="space-y-2 max-h-64 overflow-y-auto scrollbar-thin">
+            <div className="space-y-2.5 max-h-72 overflow-y-auto scrollbar-thin">
               {testResults.map((opt, i) => (
-                <div key={i} className="p-3 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2 text-xs">
+                <div key={i} className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200 space-y-2.5 text-xs sm:text-sm">
                   <div className="flex justify-between items-start">
                     <div>
-                      <div className="font-extrabold text-slate-900 text-xs flex items-center gap-1">
+                      <div className="font-extrabold text-slate-900 text-sm sm:text-base flex items-center gap-1.5">
                         <span>{opt.courier_name}</span>
-                        <span className="px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 font-mono text-[9px]">
+                        <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-800 font-mono text-[11px] font-bold">
                           {opt.service_name || opt.courier_code}
                         </span>
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-xs text-slate-500 font-medium mt-0.5">
                         {opt.estimated_days} • Zone {opt.zone || testZoneInfo?.zone || '—'}
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-sm font-black text-[var(--brand-dark,#1A4A22)]">
+                      <div className="text-base sm:text-lg font-black text-[var(--brand-dark,#1A4A22)]">
                         ₹{opt.total?.toLocaleString('en-IN')}
                       </div>
                     </div>
                   </div>
 
                   {/* Breakdown Rows */}
-                  <div className="space-y-1 text-[11px] text-slate-600 border-t border-slate-200/60 pt-1.5">
+                  <div className="space-y-1.5 text-xs sm:text-[13px] text-slate-700 border-t border-slate-200 pt-2">
                     <div className="flex justify-between">
-                      <span>Base tariff:</span>
-                      <span className="font-mono font-semibold">₹{opt.base_rate?.toLocaleString('en-IN') || '—'}</span>
+                      <span className="font-medium text-slate-600">Base tariff:</span>
+                      <span className="font-mono font-bold text-slate-900">₹{opt.base_rate?.toLocaleString('en-IN') || '—'}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Fuel surcharge:</span>
-                      <span className="font-mono font-semibold">₹{opt.fuel_surcharge?.toLocaleString('en-IN') || '0'}</span>
+                      <span className="font-medium text-slate-600">Fuel surcharge:</span>
+                      <span className="font-mono font-bold text-slate-900">₹{opt.fuel_surcharge?.toLocaleString('en-IN') || '0'}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>GST:</span>
-                      <span className="font-mono font-semibold">₹{opt.gst_amount?.toLocaleString('en-IN') || '0'}</span>
+                      <span className="font-medium text-slate-600">GST:</span>
+                      <span className="font-mono font-bold text-slate-900">₹{opt.gst_amount?.toLocaleString('en-IN') || '0'}</span>
                     </div>
                   </div>
 
                   {/* Margin Badge */}
-                  <div className="pt-1 flex items-center justify-between text-[10px] border-t border-slate-200/60">
-                    <span className="text-slate-400">Applied Margin:</span>
-                    <span className={`px-2 py-0.5 rounded font-bold ${
-                      isMarginOverridden ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'
+                  <div className="pt-2 flex items-center justify-between text-xs border-t border-slate-200">
+                    <span className="text-slate-500 font-medium">Applied Margin:</span>
+                    <span className={`px-2.5 py-0.5 rounded font-bold ${
+                      isMarginOverridden ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-800'
                     }`}>
                       {isMarginOverridden ? `margin ${partnerMargin}% (override)` : `margin ${globalMargin}% (global)`}
                     </span>
@@ -350,8 +360,8 @@ export default function LiveRateTestBench({
       )}
 
       {/* Persistent Pin Note */}
-      <div className="pt-2 border-t border-dashed border-slate-200 text-[10px] text-slate-400 flex items-center gap-1.5">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
+      <div className="pt-2.5 border-t border-dashed border-slate-200 text-xs text-slate-500 flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
         <span>
           Reflects {activePartner?.name || 'vendor'}&rsquo;s margin override and inherited GST default — live.
         </span>
