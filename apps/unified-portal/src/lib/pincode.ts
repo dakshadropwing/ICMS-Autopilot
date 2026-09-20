@@ -583,3 +583,183 @@ export function validatePostalCode(postalCode: string, country?: string): { vali
   return { valid: true };
 }
 
+export const GLOBAL_COUNTRY_ISO2: Record<string, string> = {
+  'Australia': 'AU', 'Austria': 'AT', 'Bahrain': 'BH', 'Bangladesh': 'BD',
+  'Belgium': 'BE', 'Canada': 'CA', 'Denmark': 'DK', 'Finland': 'FI',
+  'France': 'FR', 'Germany': 'DE', 'Hong Kong': 'HK', 'Indonesia': 'ID',
+  'Ireland': 'IE', 'Italy': 'IT', 'Japan': 'JP', 'Kuwait': 'KW',
+  'Malaysia': 'MY', 'Maldives': 'MV', 'Mauritius': 'MU', 'Nepal': 'NP',
+  'Netherlands': 'NL', 'New Zealand': 'NZ', 'Norway': 'NO', 'Oman': 'OM',
+  'Philippines': 'PH', 'Poland': 'PL', 'Portugal': 'PT', 'Qatar': 'QA',
+  'Saudi Arabia': 'SA', 'Singapore': 'SG', 'South Africa': 'ZA',
+  'South Korea': 'KR', 'Spain': 'ES', 'Sri Lanka': 'LK', 'Sweden': 'SE',
+  'Switzerland': 'CH', 'Thailand': 'TH', 'United Arab Emirates': 'AE',
+  'United Kingdom': 'GB', 'United States': 'US', 'Vietnam': 'VN',
+};
+
+export interface GlobalPostalResult {
+  valid: boolean;
+  city?: string;
+  state?: string;
+  postal_code?: string;
+  country?: string;
+  message?: string;
+  source?: 'google' | 'zippopotam' | 'nominatim' | 'india_pincode';
+}
+
+/**
+ * Universal Global Postal Code & Location Lookup.
+ * Priority:
+ *  1. Indian domestic pincodes (Fast offline dictionary)
+ *  2. Google Maps Geocoding API (using provided API key)
+ *  3. Zippopotam.us API (Instant zero-latency for 70+ countries)
+ *  4. Nominatim / OpenStreetMap structured search (240+ countries)
+ */
+export async function lookupGlobalPostalCode(
+  postalCode: string, 
+  country?: string
+): Promise<GlobalPostalResult> {
+  const clean = (postalCode || '').trim();
+  if (!clean || clean.length < 2) {
+    return { valid: false, message: 'Postal code too short' };
+  }
+
+  const countryClean = (country || '').trim();
+  const cLower = countryClean.toLowerCase();
+
+  // 1. India domestic quick lookup
+  if (cLower === 'india' || cLower === 'in') {
+    if (/^\d{6}$/.test(clean)) {
+      const inRes = await lookupIndianPincode(clean);
+      if (inRes.valid) {
+        return {
+          valid: true,
+          city: inRes.city,
+          state: inRes.state,
+          postal_code: clean,
+          country: 'India',
+          source: 'india_pincode',
+        };
+      }
+    }
+  }
+
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || 'AIzaSyAsyG2TJUOOoFhEu7ByPJ3CPIPLP5kJ5Fo';
+
+  // 2. Google Maps Geocoding API
+  if (apiKey) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      const query = `${clean}, ${countryClean || ''}`.trim();
+      const gRes = await fetch(
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&key=${apiKey}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        if (gData.status === 'OK' && gData.results && gData.results.length > 0) {
+          const res = gData.results[0];
+          let city = '';
+          let state = '';
+          for (const comp of res.address_components || []) {
+            const types: string[] = comp.types || [];
+            if (types.includes('locality') || types.includes('postal_town') || types.includes('sublocality_level_1')) {
+              city = city || comp.long_name;
+            }
+            if (types.includes('administrative_area_level_1')) {
+              state = comp.long_name;
+            }
+          }
+          if (city || state) {
+            return {
+              valid: true,
+              city: city || state,
+              state,
+              postal_code: clean,
+              country: countryClean,
+              source: 'google',
+            };
+          }
+        }
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  // 3. Zippopotam.us lookup
+  const iso2 = GLOBAL_COUNTRY_ISO2[countryClean] || '';
+  if (iso2) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      let zipQuery = clean;
+      // Canada uses FSA (first 3 chars) for Zippopotam
+      if (iso2.toUpperCase() === 'CA') {
+        zipQuery = clean.replace(/\s/g, '').slice(0, 3);
+      }
+      const zRes = await fetch(
+        `https://api.zippopotam.us/${iso2.toLowerCase()}/${encodeURIComponent(zipQuery)}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+      if (zRes.ok) {
+        const zData = await zRes.json();
+        const places = zData.places || [];
+        if (places.length > 0) {
+          const place = places[0];
+          const cityName = (place['place name'] || '').split('(')[0].trim();
+          const stateName = place['state'] || place['state abbreviation'] || '';
+          return {
+            valid: true,
+            city: cityName,
+            state: stateName,
+            postal_code: clean,
+            country: countryClean,
+            source: 'zippopotam',
+          };
+        }
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  // 4. Nominatim / OpenStreetMap structured search fallback
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const nUrl = `https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(clean)}&country=${encodeURIComponent(countryClean)}&format=json&addressdetails=1`;
+    const nRes = await fetch(nUrl, {
+      signal: controller.signal,
+      headers: { 'Accept': 'application/json' },
+    });
+    clearTimeout(timeout);
+    if (nRes.ok) {
+      const nData = await nRes.json();
+      if (Array.isArray(nData) && nData.length > 0) {
+        const addr = nData[0].address || {};
+        const city = addr.city || addr.town || addr.village || addr.municipality || addr.county || '';
+        const state = addr.state || addr.province || addr.state_district || '';
+        if (city || state) {
+          return {
+            valid: true,
+            city: city || state,
+            state,
+            postal_code: clean,
+            country: countryClean,
+            source: 'nominatim',
+          };
+        }
+      }
+    }
+  } catch {
+    //
+  }
+
+  return { valid: false, message: 'Could not resolve city/state automatically' };
+}
+
+
