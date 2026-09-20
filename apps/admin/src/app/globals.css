@@ -33,11 +33,22 @@
   --bg-sidebar:     #0f1120;
   --bg-header:      #ffffff;
 
-  /* Text */
-  --text-primary:   #0f172a;
-  --text-secondary: #4b5563;
-  --text-muted:     #9ca3af;
-  --text-sidebar:   #9ca3af;
+  /* Two-tier High-Contrast Text Tokens */
+  /* Light Context (white/light cards, table rows, badges) */
+  --text-primary-light:     #0a0d16;  /* Near-black, >15:1 contrast on white */
+  --text-secondary-light:   #262c3f;  /* Dark slate, >9:1 contrast on white */
+  --text-muted-light:       #3d4256;  /* Medium-dark slate, >7:1 AAA on white */
+
+  /* Dark Context (dark sidebar, dark table headers, dark modal headers) */
+  --text-primary-dark:      #ffffff;  /* Pure white, >18:1 contrast on dark */
+  --text-secondary-dark:    #dfe2ea;  /* Crisp light slate, >12:1 contrast on dark */
+  --text-muted-dark:        #c7ccdb;  /* Soft light slate, >9:1 AAA on dark */
+
+  /* Active aliases pointing to high-contrast tokens */
+  --text-primary:   var(--text-primary-light);
+  --text-secondary: var(--text-secondary-light);
+  --text-muted:     var(--text-muted-light);
+  --text-sidebar:   var(--text-secondary-dark);
 
   /* Border */
   --border-default: #e5e7eb;

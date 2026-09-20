@@ -15,12 +15,15 @@ FIELD_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "driver"
 OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations")
 
 
+from app.services.document_service import check_shipment_has_kyc
+
 def _to_admin_out(s: Shipment) -> ShipmentAdminOut:
     data = ShipmentAdminOut.model_validate(s)
     if s.customer:
         data.user_email = s.customer.email
     if s.assigned_rider:
         data.assigned_rider_name = s.assigned_rider.full_name or s.assigned_rider.email
+    data.has_kyc = check_shipment_has_kyc(s)
     return data
 
 

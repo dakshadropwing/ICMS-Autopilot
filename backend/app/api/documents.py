@@ -8,10 +8,13 @@ POST  /api/shipments/{id}/documents/upload— upload document for a shipment
 PATCH /api/shipments/documents/{id}/review— admin review (approve/reject)
 """
 import datetime
+import logging
 from fastapi import (
     APIRouter, Depends, File, Form, HTTPException, UploadFile, Query,
 )
 from fastapi.responses import Response
+
+logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -23,7 +26,14 @@ from app.models.shipment_document import ShipmentDocument
 from app.models.notification import Notification
 from app.models.user import User
 from app.services import audit_service
-from app.services.document_service import generate_awb_pdf, generate_invoice_pdf, generate_awb_label_pdf
+from app.services.document_service import (
+    generate_awb_pdf,
+    generate_invoice_pdf,
+    generate_awb_label_pdf,
+    generate_merged_shipment_pdf,
+    get_shipment_kyc_bytes,
+    check_shipment_has_kyc,
+)
 
 router = APIRouter(prefix="/shipments", tags=["documents"])
 
@@ -67,7 +77,7 @@ def _get_shipment(shipment_id: int, user: Optional[User], db: Session, booking_n
             return shipment
         raise HTTPException(status_code=403, detail="Not authorised")
 
-    return shipment
+    raise HTTPException(status_code=401, detail="Authentication or a matching booking number is required")
 
 
 # --- PDF Downloads ---
@@ -82,10 +92,18 @@ def download_awb(
     """Generate and stream the AWB label PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
+    if not (shipment.awb_number or shipment.carrier_awb):
+        raise HTTPException(status_code=400, detail="AWB not yet generated for this shipment")
+
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    pdf_bytes = generate_awb_pdf(shipment, branding=branding)
+    try:
+        pdf_bytes = generate_awb_pdf(shipment, branding=branding)
+    except Exception as exc:
+        logger.error(f"Failed to generate AWB PDF for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate AWB: {str(exc)}")
+
     filename = f"AWB_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -105,10 +123,18 @@ def download_label(
     """Generate and stream the 4x6 thermal shipping label PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
+    if not (shipment.awb_number or shipment.carrier_awb):
+        raise HTTPException(status_code=400, detail="Shipping label not yet generated for this shipment — AWB required")
+
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    pdf_bytes = generate_awb_label_pdf(shipment, branding=branding)
+    try:
+        pdf_bytes = generate_awb_label_pdf(shipment, branding=branding)
+    except Exception as exc:
+        logger.error(f"Failed to generate shipping label PDF for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate shipping label: {str(exc)}")
+
     filename = f"Label_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -130,13 +156,88 @@ def download_invoice(
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
+    try:
+        pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
+    except Exception as exc:
+        logger.error(f"Failed to generate commercial invoice PDF for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate invoice: {str(exc)}")
+
     filename = f"Invoice_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/{shipment_id}/kyc")
+def download_kyc(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Stream the KYC or identity proof document for a shipment/customer."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    kyc_data = get_shipment_kyc_bytes(shipment, db)
+    if not kyc_data:
+        raise HTTPException(status_code=404, detail="KYC document has not been submitted for this shipment")
+    content_bytes, mime, file_name = kyc_data
+    return Response(
+        content=content_bytes,
+        media_type=mime,
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
+    )
+
+
+@router.get("/{shipment_id}/documents/merged")
+@router.get("/{shipment_id}/download-all")
+def download_merged_documents(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Combine and stream all available shipment documents (Label, Invoice, AWB, KYC) as a single multi-page PDF."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+
+    try:
+        pdf_bytes = generate_merged_shipment_pdf(shipment, db, branding=branding)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error(f"Failed to generate merged documents for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate merged documents: {str(exc)}")
+
+    filename = f"All_Documents_{shipment.booking_number}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{shipment_id}/documents/available")
+def get_document_availability(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Return availability status flags for each document type associated with a shipment."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    has_awb = bool(shipment.awb_number or shipment.carrier_awb)
+    has_kyc = check_shipment_has_kyc(shipment, db=db)
+    return {
+        "shipment_id": shipment.id,
+        "booking_number": shipment.booking_number,
+        "has_awb": has_awb,
+        "has_label": has_awb,
+        "has_invoice": True,
+        "has_kyc": has_kyc,
+    }
 
 
 # --- Shipment Compliance Documents ---
