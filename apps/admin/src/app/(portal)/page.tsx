@@ -1816,7 +1816,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
               <thead>
                 <tr className="bg-slate-900 text-[10px] text-slate-200 uppercase tracking-widest border-b border-slate-800">
                   <th onClick={() => handleSort('booking_number')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
-                    Booking # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                    AWB # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
                   <th onClick={() => handleSort('customer')} className="px-4 py-3.5 text-left font-bold cursor-pointer hover:text-white transition-colors">
                     Customer {sortField === 'customer' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
@@ -2307,7 +2307,7 @@ export function ReportsSection() {
                 <div className="relative w-full sm:w-64">
                   <input
                     type="search"
-                    placeholder="Search booking #, sender, country…"
+                    placeholder="Search AWB #, sender, country…"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
                     className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30 focus:border-[var(--brand-primary,#2C6E35)]"
@@ -2320,7 +2320,7 @@ export function ReportsSection() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Booking #</th>
+                      <th>AWB #</th>
                       <th>Sender / Origin</th>
                       <th>Consignee / Destination</th>
                       <th>Courier</th>

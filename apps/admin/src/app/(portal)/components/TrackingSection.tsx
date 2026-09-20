@@ -105,7 +105,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           type="text"
           value={awb}
           onChange={e => setAwb(e.target.value)}
-          placeholder="e.g. ICMS-2026... or AWB"
+          placeholder="Enter AWB Number (e.g. AWB-260920-123456)…"
           className="w-full pl-12 pr-28 py-3.5 text-base border border-gray-200 rounded-2xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-4 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all bg-white"
         />
         <button 

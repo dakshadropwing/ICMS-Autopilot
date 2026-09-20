@@ -65,7 +65,7 @@ function ConfirmationContent() {
   };
 
   const waMsg = booking
-    ? `https://wa.me/919600879666?text=${encodeURIComponent(`Hi, I just booked a shipment. Booking Number: ${booking}. Please confirm the pickup details.`)}`
+    ? `https://wa.me/919600879666?text=${encodeURIComponent(`Hi, I just booked a shipment. AWB Number: ${booking}. Please confirm the pickup details.`)}`
     : 'https://wa.me/919600879666';
 
   return (
@@ -90,9 +90,9 @@ function ConfirmationContent() {
 
           {booking && (
             <div className="bg-green-50 border border-green-200 rounded-xl p-5 mb-6">
-              <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Booking Number</div>
+              <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Air Waybill (AWB) Number</div>
               <div className="text-2xl font-bold font-mono text-brand break-all">{booking}</div>
-              <div className="text-xs text-ink-soft mt-1">Save this number to track your shipment</div>
+              <div className="text-xs text-ink-soft mt-1">Save your AWB number to track live customs & transit progress</div>
             </div>
           )}
 

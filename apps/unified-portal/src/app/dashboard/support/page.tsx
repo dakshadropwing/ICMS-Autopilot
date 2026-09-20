@@ -1041,7 +1041,7 @@ function SupportContent() {
                   type="text"
                   value={newTicketSubject}
                   onChange={e => setNewTicketSubject(e.target.value)}
-                  placeholder="e.g. Query on parcel ICMS-..."
+                  placeholder="e.g. Query on parcel AWB-260920-..."
                   className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-600 rounded-xl p-2.5 text-xs text-slate-800 outline-none font-medium"
                 />
               </div>

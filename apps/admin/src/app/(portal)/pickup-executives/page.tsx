@@ -1164,7 +1164,7 @@ function ExecutiveFullPageView({
                       }}
                       className="px-4 py-3.5 text-left cursor-pointer hover:text-white transition-colors"
                     >
-                      Booking # {shipmentSortField === 'booking_number' ? (shipmentSortOrder === 'asc' ? '↑' : '↓') : ''}
+                      AWB # {shipmentSortField === 'booking_number' ? (shipmentSortOrder === 'asc' ? '↑' : '↓') : ''}
                     </th>
                     <th className="px-4 py-3.5 text-left">Customer / Sender</th>
                     <th className="px-4 py-3.5 text-left">Route (Origin → Dest)</th>

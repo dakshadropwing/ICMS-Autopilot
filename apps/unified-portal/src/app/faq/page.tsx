@@ -62,7 +62,7 @@ const FAQS: FAQItem[] = [
   {
     category: 'Tracking & Shipment Status',
     q: 'How do I track my shipment?',
-    a: 'Use the Track Shipment page and enter your booking number (format: ICMS-YYYYMMDD-XXXX). You can also find the tracking link in your booking confirmation email or WhatsApp message. Your dashboard also shows real-time status updates once you log in.',
+    a: 'Use the Track Shipment page and enter your Air Waybill (AWB) number (format: AWB-YYMMDD-XXXXXX). You can also find the direct tracking link in your booking confirmation email or WhatsApp message. Your customer dashboard also shows real-time customs and linehaul status updates once you log in.',
   },
   {
     category: 'Tracking & Shipment Status',

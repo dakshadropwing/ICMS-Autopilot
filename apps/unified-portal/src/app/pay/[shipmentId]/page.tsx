@@ -241,8 +241,8 @@ export default function PaymentPage() {
               <div className="bg-slate-50 rounded-2xl p-5 mb-6 border border-slate-200">
                 <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Booking Summary</h3>
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm text-slate-600">Booking #</span>
-                  <span className="text-sm font-bold text-slate-900">{shipment.booking_number}</span>
+                  <span className="text-sm text-slate-600">Air Waybill (AWB) #</span>
+                  <span className="text-sm font-bold text-slate-900">{shipment.awb_number || shipment.booking_number}</span>
                 </div>
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-sm text-slate-600">Courier</span>

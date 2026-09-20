@@ -216,8 +216,8 @@ function PrintReceipt({ shipment }: { shipment: ShipmentOut }) {
           <p className="text-sm text-ink-soft mt-1">International Shipping Receipt</p>
         </div>
         <div className="text-right">
-          <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Booking Number</p>
-          <p className="font-mono text-xl font-bold text-ink">{shipment.booking_number}</p>
+          <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Air Waybill (AWB) Number</p>
+          <p className="font-mono text-xl font-bold text-ink">{shipment.awb_number || shipment.booking_number}</p>
           <p className="text-sm text-ink-soft mt-1">{fmtDate(shipment.created_at)}</p>
         </div>
       </div>
@@ -517,12 +517,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 {/* Key numbers grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 bg-[#F9FBF9] p-3.5 rounded-2xl border border-gray-100 text-xs">
                   <div className="min-w-0">
-                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Booking</p>
-                    <p className="font-mono font-bold text-brand text-xs sm:text-sm truncate mt-0.5" title={shipment.booking_number}>{shipment.booking_number}</p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">AWB</p>
-                    <p className="font-mono font-bold text-ink text-xs sm:text-sm truncate mt-0.5" title={shipment.awb_number || 'Pending'}>{shipment.awb_number || '—'}</p>
+                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Air Waybill (AWB)</p>
+                    <p className="font-mono font-bold text-brand text-xs sm:text-sm truncate mt-0.5" title={shipment.awb_number || shipment.booking_number}>{shipment.awb_number || shipment.booking_number}</p>
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Courier</p>

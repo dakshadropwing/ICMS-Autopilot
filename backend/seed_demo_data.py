@@ -256,8 +256,8 @@ def seed_database():
                 courier = dest["couriers"][booking_counter % len(dest["couriers"])]
                 cat = CATEGORIES[booking_counter % len(CATEGORIES)]
 
-                b_num = f"ICMS-20260829-{booking_counter:04d}"
-                awb_num = f"AWB-260829-{100000 + booking_counter}" if target_status not in ["booked", "pickup_assigned", "picked_up", "received_hub"] else None
+                b_num = f"AWB-260829-{100000 + booking_counter}"
+                awb_num = b_num
 
                 weight = round(random.uniform(0.5, 12.0), 1)
                 base_price = round(weight * random.uniform(800, 1200), 2)

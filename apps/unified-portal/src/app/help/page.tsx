@@ -80,7 +80,7 @@ const HELP_CATEGORIES = [
 const POPULAR_ARTICLES = [
   {
     q: 'How do I track my international parcel?',
-    a: 'You can track your package by entering your Booking Reference (e.g., ICMS-2026-...) or AWB number on our Track page, in the Customer Dashboard, or directly with our AI Live Support chatbot.',
+    a: 'You can track your package by entering your Air Waybill (AWB) number (e.g., AWB-260920-...) on our Track page, in the Customer Dashboard, or directly with our AI Live Support chatbot.',
     category: 'Tracking',
     href: '/track',
   },
@@ -440,7 +440,7 @@ export default function HelpCentrePage() {
                       type="text"
                       value={contactSubject}
                       onChange={e => setContactSubject(e.target.value)}
-                      placeholder="e.g. Query on booking ICMS-..."
+                      placeholder="e.g. Query on parcel AWB-260920-..."
                       className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs text-gray-900 outline-none focus:border-brand font-medium"
                     />
                   </div>

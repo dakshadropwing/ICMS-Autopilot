@@ -24,29 +24,26 @@ from app.services.pricing_service import calculate_pricing
 from typing import List, Optional, Any
 
 
-def generate_booking_number() -> str:
-    today = datetime.date.today().strftime("%Y%m%d")
-    suffix = "".join(random.choices(string.digits, k=4))
-    return f"ICMS-{today}-{suffix}"
-
-
-def generate_invoice_number() -> str:
-    year = datetime.date.today().year
-    suffix = "".join(random.choices(string.digits, k=5))
-    return f"INV-{year}-{suffix}"
-
-
 def generate_awb_number() -> str:
-    """Internal AWB reference.
-
-    The spec requires "Every AWB must be unique. Duplicate AWB must be blocked
-    and enforced at database level." There was previously no generator at all -
-    `awb_number` was only ever set by hand, and the label PDF fell back to
-    printing the booking number in its place.
+    """Unified Air Waybill (AWB) reference.
+    
+    Acts as the single authoritative booking identifier, tracking number,
+    and legal consignment reference across the entire UniEx platform.
+    Generated immediately upon booking.
     """
     today = datetime.date.today().strftime("%y%m%d")
     suffix = "".join(random.choices(string.digits, k=6))
     return f"AWB-{today}-{suffix}"
+
+
+def generate_booking_number() -> str:
+    """Unified booking identifier is the AWB number."""
+    return generate_awb_number()
+
+
+def generate_invoice_number() -> str:
+    """Unified invoice identifier matches the AWB number format."""
+    return generate_awb_number()
 
 
 def _unique(db: Session, model, column, generator, attempts: int = 25) -> str:
@@ -358,13 +355,9 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         if digits:
             eta_date = datetime.date.today() + datetime.timedelta(days=max(digits))
 
-    booking_number = generate_booking_number()
-    while db.query(Shipment).filter(Shipment.booking_number == booking_number).first():
-        booking_number = generate_booking_number()
-
-    invoice_num = _unique(db, Shipment, Shipment.invoice_number,
-                          generate_invoice_number)
     awb_num = allocate_awb(db)
+    booking_number = awb_num
+    invoice_num = awb_num
 
     boxes_json = req.boxes_detail
     if not boxes_json and req.boxes:
@@ -374,7 +367,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
 
     shipment = Shipment(
         tenant_id=tenant_id,
-        booking_number=booking_number,
+        booking_number=awb_num,
         awb_number=awb_num,
         customer_id=customer_id,
         sender_name=req.sender_name,

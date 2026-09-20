@@ -526,7 +526,7 @@ export default function DashboardSection() {
             <thead>
               <tr className="bg-slate-900 text-slate-300 font-bold uppercase tracking-wider text-[10px]">
                 <th onClick={() => handleSort('booking_number')} className="px-4 py-3 text-left cursor-pointer hover:text-white transition-colors">
-                  Booking # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  AWB # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                 </th>
                 <th onClick={() => handleSort('customer')} className="px-4 py-3 text-left cursor-pointer hover:text-white transition-colors">
                   Customer {sortField === 'customer' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}

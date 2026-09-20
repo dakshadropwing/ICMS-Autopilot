@@ -477,15 +477,12 @@ function ReceiptContent() {
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-[10px] font-black uppercase tracking-wider mb-2">
                   <ShieldCheck size={12} /> Official Tax Invoice & Consignment Receipt
                 </div>
-                <p className="text-[11px] text-white/70 font-medium">Booking Consignment No.</p>
-                <p className="font-mono text-lg sm:text-xl font-black text-white tracking-wide">{shipment.booking_number}</p>
+                <p className="text-[11px] text-white/70 font-medium">Air Waybill / AWB No.</p>
+                <p className="font-mono text-lg sm:text-xl font-black text-white tracking-wide">{shipment.awb_number || shipment.booking_number}</p>
                 
                 <div className="mt-2 pt-2 border-t border-white/15 text-[11px] text-white/80 space-y-0.5 font-medium">
                   <p>Date: <strong className="text-white">{bookedDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</strong></p>
                   <p>Time: <strong className="text-white">{bookedDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</strong></p>
-                  {shipment.awb_number && (
-                    <p className="text-emerald-300 font-mono font-bold pt-0.5">AWB: {shipment.awb_number}</p>
-                  )}
                 </div>
               </div>
             </div>
