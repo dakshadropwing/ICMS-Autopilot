@@ -6,7 +6,7 @@ import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/a
 import { 
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail, 
   Globe, AlertCircle, Check, Sparkles, RefreshCw, Copy, PlusCircle, ArrowRight,
-  Zap, CheckCircle2
+  Zap, CheckCircle2, Lock
 } from 'lucide-react';
 import { 
   lookupIndianPincode, 
@@ -45,8 +45,9 @@ function CreateBookingInner() {
   const [loading, setLoading] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [copiedBooking, setCopiedBooking] = useState(false);
-  const [activeSection, setActiveSection] = useState<number>(3);
-  const [section3Activated, setSection3Activated] = useState<boolean>(true);
+  const [activeSection, setActiveSection] = useState<number>(1);
+  const [parcelSectionActive, setParcelSectionActive] = useState<boolean>(false);
+  const section3Ref = React.useRef<HTMLDivElement>(null);
   
   const [validationError, setValidationError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -273,15 +274,67 @@ function CreateBookingInner() {
     }
   }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category]);
 
-  // Debounced rate recalculation whenever package/destination fields change
+  // Debounced rate recalculation whenever package/destination fields change (only when Section 3 is active)
   useEffect(() => {
+    if (!parcelSectionActive) return;
     const timer = setTimeout(() => {
       if (formData.receiver_country && Number(formData.actual_weight) > 0) {
         calculateRates(true);
       }
     }, 600);
     return () => clearTimeout(timer);
-  }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, calculateRates]);
+  }, [parcelSectionActive, formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, calculateRates]);
+
+  // Validate Receiver Details (and Sender if filled) before advancing to Section 3
+  const validateReceiverDetails = (): boolean => {
+    const errors: Record<string, string> = {};
+
+    // Receiver Validations
+    const countryCheck = validateRequiredText(formData.receiver_country, 'Destination Country', 2);
+    if (!countryCheck.valid) errors.receiver_country = countryCheck.message!;
+
+    const receiverNameCheck = validateFullName(formData.receiver_name, 'Receiver Name');
+    if (!receiverNameCheck.valid) errors.receiver_name = receiverNameCheck.message!;
+
+    const receiverPhoneCheck = validatePhone(formData.receiver_phone, true, formData.receiver_country);
+    if (!receiverPhoneCheck.valid) errors.receiver_phone = receiverPhoneCheck.message!;
+
+    if (formData.receiver_email.trim()) {
+      const emailCheck = validateEmail(formData.receiver_email);
+      if (!emailCheck.valid) errors.receiver_email = emailCheck.message!;
+    }
+
+    const receiverPinCheck = validatePincode(formData.receiver_pincode, false, formData.receiver_country);
+    if (!receiverPinCheck.valid) errors.receiver_pincode = receiverPinCheck.message!;
+
+    const receiverCityCheck = validateRequiredText(formData.receiver_city, 'Receiver City', 2);
+    if (!receiverCityCheck.valid) errors.receiver_city = receiverCityCheck.message!;
+
+    const receiverAddrCheck = validateRequiredText(formData.receiver_address, 'Delivery Address', 5);
+    if (!receiverAddrCheck.valid) errors.receiver_address = receiverAddrCheck.message!;
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(prev => ({ ...prev, ...errors }));
+      const firstError = Object.values(errors)[0];
+      setValidationError(firstError);
+      return false;
+    }
+
+    setValidationError('');
+    return true;
+  };
+
+  const handleContinueToParcel = () => {
+    if (!validateReceiverDetails()) {
+      return;
+    }
+    setParcelSectionActive(true);
+    setActiveSection(3);
+    calculateRates(false);
+    setTimeout(() => {
+      section3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 100);
+  };
 
   // Comprehensive Single-Page Validation
   const validateAll = (): boolean => {
@@ -395,6 +448,8 @@ function CreateBookingInner() {
 
   const handleResetForm = () => {
     setBookingSuccess('');
+    setParcelSectionActive(false);
+    setActiveSection(1);
     setFormData({
       sender_name: '',
       sender_phone: '',
@@ -869,34 +924,50 @@ function CreateBookingInner() {
                 />
                 {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
               </div>
+
+              {/* Primary CTA button at bottom of Receiver Details */}
+              <button
+                type="button"
+                onClick={handleContinueToParcel}
+                className="w-full mt-2 py-3 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-extrabold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm active:scale-[0.99]"
+              >
+                <span>Continue to Parcel &amp; Carrier</span>
+                <ArrowRight size={15} />
+              </button>
             </div>
           </div>
 
           {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING ================= */}
           <div 
+            ref={section3Ref}
             onClick={() => {
-              setActiveSection(3);
-              setSection3Activated(true);
+              if (parcelSectionActive) {
+                setActiveSection(3);
+              }
             }}
-            className={`bg-white rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
-              activeSection === 3 
-                ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
-                : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
+            className={`rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
+              !parcelSectionActive
+                ? 'bg-slate-50/70 border-slate-200 opacity-75 shadow-none'
+                : activeSection === 3 
+                ? 'bg-white border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
+                : 'bg-white border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
             }`}
           >
             <div className="flex items-center justify-between border-b border-gray-100 pb-3 gap-2">
               <div className="flex items-center gap-2.5">
                 <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
-                  activeSection === 3 
+                  !parcelSectionActive
+                    ? 'bg-slate-200 text-slate-500'
+                    : activeSection === 3 
                     ? 'bg-[#2C6E35] text-white shadow-xs' 
                     : 'bg-emerald-50 text-[#2C6E35]'
                 }`}>
-                  3
+                  {!parcelSectionActive ? <Lock size={13} /> : 3}
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                    <Package size={15} className="text-[#2C6E35]" /> Parcel &amp; Carrier Selection
-                    {section3Activated && (
+                    <Package size={15} className={parcelSectionActive ? "text-[#2C6E35]" : "text-slate-400"} /> Parcel &amp; Carrier Selection
+                    {parcelSectionActive && (
                       <Sparkles size={14} className="text-amber-500 animate-pulse" />
                     )}
                   </h3>
@@ -904,26 +975,36 @@ function CreateBookingInner() {
                 </div>
               </div>
 
-              {/* Active / Activation Icon Button */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveSection(3);
-                  setSection3Activated(true);
-                  calculateRates(false);
-                }}
-                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
-                  section3Activated || activeSection === 3
-                    ? 'bg-[#EAF5EB] text-[#1A4A22] border border-[#C6E6C9] ring-1 ring-emerald-400'
-                    : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-[#2C6E35] border border-slate-200'
-                }`}
-                title="Click to activate 3rd section and refresh live quotes"
-              >
-                <Zap size={13} className={section3Activated || activeSection === 3 ? 'text-amber-500 fill-amber-400 animate-bounce' : 'text-slate-400'} />
-                <span>{section3Activated || activeSection === 3 ? 'Active Rates' : 'Activate'}</span>
-              </button>
+              {/* Status Indicator / Active Rates Badge */}
+              {!parcelSectionActive ? (
+                <span className="px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider bg-slate-200/80 text-slate-500 border border-slate-300/80 flex items-center gap-1.5 shadow-2xs">
+                  <Lock size={11} />
+                  <span>Locked</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveSection(3);
+                    calculateRates(false);
+                  }}
+                  className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs bg-[#EAF5EB] text-[#1A4A22] border border-[#C6E6C9] ring-1 ring-emerald-400"
+                  title="Active Rates"
+                >
+                  <Zap size={13} className="text-amber-500 fill-amber-400 animate-bounce" />
+                  <span>Active Rates</span>
+                </button>
+              )}
             </div>
+
+            {/* Locked Notice Banner */}
+            {!parcelSectionActive && (
+              <div className="bg-amber-50/70 border border-amber-200/70 rounded-xl p-3 text-center text-xs font-semibold text-amber-800 flex items-center justify-center gap-2">
+                <Lock size={13} className="text-amber-600 shrink-0" />
+                <span>Complete Receiver Details &amp; click <strong>&quot;Continue to Parcel &amp; Carrier &rarr;&quot;</strong> to unlock.</span>
+              </div>
+            )}
 
             <div className="space-y-3.5 text-xs">
               <div>
@@ -931,9 +1012,14 @@ function CreateBookingInner() {
                   Cargo Category <span className="text-red-500">*</span>
                 </label>
                 <select 
+                  disabled={!parcelSectionActive}
                   value={formData.category} 
                   onChange={e => updateField('category', e.target.value)} 
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all"
+                  className={`w-full px-3 py-2 border rounded-xl text-xs font-semibold text-gray-900 focus:outline-none transition-all ${
+                    !parcelSectionActive
+                      ? 'bg-slate-100/80 border-gray-200 text-gray-400 cursor-not-allowed'
+                      : 'bg-[#F8FAFC] border-gray-200 focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                  }`}
                 >
                   {CARGO_CATEGORIES.map(c => (
                     <option key={c.value} value={c.value}>{c.label}</option>
@@ -950,10 +1036,15 @@ function CreateBookingInner() {
                   step="0.1" 
                   min="0.1" 
                   required 
+                  disabled={!parcelSectionActive}
                   value={formData.actual_weight} 
                   onChange={e => updateField('actual_weight', e.target.value)} 
-                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                  className={`w-full px-3 py-2 border rounded-xl text-xs font-mono font-bold text-gray-900 focus:outline-none transition-all ${
+                    !parcelSectionActive
+                      ? 'bg-slate-100/80 border-gray-200 text-gray-400 cursor-not-allowed'
+                      : fieldErrors.actual_weight 
+                      ? 'bg-[#F8FAFC] border-red-500 ring-2 ring-red-100' 
+                      : 'bg-[#F8FAFC] border-gray-200 focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
                   }`} 
                 />
                 {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.actual_weight}</p>}
@@ -968,25 +1059,40 @@ function CreateBookingInner() {
                     type="number" 
                     min="1" 
                     placeholder="L" 
+                    disabled={!parcelSectionActive}
                     value={formData.length} 
                     onChange={e => updateField('length', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                    className={`w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none ${
+                      !parcelSectionActive
+                        ? 'bg-slate-100/80 border-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-[#F8FAFC] border-gray-200 focus:bg-white focus:border-[#2C6E35]'
+                    }`} 
                   />
                   <input 
                     type="number" 
                     min="1" 
                     placeholder="W" 
+                    disabled={!parcelSectionActive}
                     value={formData.width} 
                     onChange={e => updateField('width', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                    className={`w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none ${
+                      !parcelSectionActive
+                        ? 'bg-slate-100/80 border-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-[#F8FAFC] border-gray-200 focus:bg-white focus:border-[#2C6E35]'
+                    }`} 
                   />
                   <input 
                     type="number" 
                     min="1" 
                     placeholder="H" 
+                    disabled={!parcelSectionActive}
                     value={formData.height} 
                     onChange={e => updateField('height', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                    className={`w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none ${
+                      !parcelSectionActive
+                        ? 'bg-slate-100/80 border-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'bg-[#F8FAFC] border-gray-200 focus:bg-white focus:border-[#2C6E35]'
+                    }`} 
                   />
                 </div>
                 {volumetricWeight !== null && (
@@ -1009,7 +1115,11 @@ function CreateBookingInner() {
                   )}
                 </div>
 
-                {calculating && options.length === 0 ? (
+                {!parcelSectionActive ? (
+                  <div className="py-6 text-center bg-slate-100/70 rounded-xl border border-slate-200 text-slate-500 font-semibold text-xs px-3">
+                    Live carrier quotes will load once Section 3 is unlocked.
+                  </div>
+                ) : calculating && options.length === 0 ? (
                   <div className="py-8 text-center bg-gray-50 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
                     <Loader2 className="animate-spin text-[#2C6E35] mb-2" size={24} />
                     <span className="text-xs text-gray-500 font-semibold">Calculating real-time rates...</span>
@@ -1025,11 +1135,17 @@ function CreateBookingInner() {
                       return (
                         <div 
                           key={i} 
-                          onClick={() => setSelectedOption(opt)}
-                          className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                            isSelected
-                              ? 'border-[#2C6E35] bg-[#EAF5EB]/70 shadow-2xs' 
-                              : 'border-gray-100 hover:border-[#C6E6C9] bg-white'
+                          onClick={() => {
+                            if (parcelSectionActive) {
+                              setSelectedOption(opt);
+                            }
+                          }}
+                          className={`p-3 rounded-xl border-2 transition-all ${
+                            !parcelSectionActive
+                              ? 'opacity-60 cursor-not-allowed border-gray-100 bg-white'
+                              : isSelected
+                              ? 'border-[#2C6E35] bg-[#EAF5EB]/70 shadow-2xs cursor-pointer' 
+                              : 'border-gray-100 hover:border-[#C6E6C9] bg-white cursor-pointer'
                           }`}
                         >
                           <div className="flex justify-between items-center">
@@ -1062,7 +1178,7 @@ function CreateBookingInner() {
               </div>
 
               {/* Summary & Confirm Button */}
-              {selectedOption && (
+              {parcelSectionActive && selectedOption && (
                 <div className="bg-[#EAF5EB] p-3 rounded-xl border border-[#C6E6C9] flex items-center justify-between mt-2">
                   <div>
                     <span className="text-[9px] font-black uppercase text-[#1A4A22]">Carrier Selected</span>
@@ -1077,8 +1193,8 @@ function CreateBookingInner() {
 
               <button 
                 type="submit" 
-                disabled={loading || !selectedOption}
-                className="w-full mt-3 py-3.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs sm:text-sm"
+                disabled={loading || !selectedOption || !parcelSectionActive}
+                className="w-full mt-3 py-3.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed text-xs sm:text-sm"
               >
                 {loading ? (
                   <>
