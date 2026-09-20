@@ -146,6 +146,16 @@ class Shipment(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
+    @property
+    def is_address_pending(self) -> bool:
+        """True while either side's address is still outstanding.
+
+        Backed by the explicit `sender_address_pending` / `receiver_address_pending`
+        columns set at booking, so ops queues and the dispatch guard have one
+        source of truth.
+        """
+        return bool(self.sender_address_pending or self.receiver_address_pending)
+
     customer = relationship("User", foreign_keys=[customer_id], back_populates="shipments")
     assigned_rider = relationship("User", foreign_keys=[assigned_rider_id])
     tracking_events = relationship("TrackingEvent", back_populates="shipment", cascade="all, delete-orphan")

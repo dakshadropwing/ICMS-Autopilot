@@ -63,12 +63,23 @@ def list_all_shipments(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
     status: Optional[str] = Query(default=None, description="Comma-separated status values"),
+    needs_address: bool = Query(
+        default=False,
+        description="Only shipments still waiting on a pickup/delivery address",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return shipments for the current tenant (paginated) with optional status filtering."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    if needs_address:
+        # Server-side on purpose: the admin list is a single capped fetch, so a
+        # client-side filter would silently miss older pending shipments.
+        q = q.filter(
+            (Shipment.sender_address_pending.is_(True))
+            | (Shipment.receiver_address_pending.is_(True))
+        )
     if status:
         values = [s.strip() for s in status.split(",") if s.strip()]
         expanded = []

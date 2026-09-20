@@ -1,4 +1,5 @@
 import datetime
+import logging
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -207,12 +208,21 @@ def book_shipment(
     # booking that already exists. (Customs release itself is gated
     # separately by app/services/release_service.py, which checks
     # ShipmentDocument verification, not KYCDocument — unaffected by this.)
-    if not req.otp_code:
+    # Booking OTP. A supplied code is ALWAYS verified — an invalid one is still
+    # rejected. Only the requirement to supply one is configurable
+    # (settings.REQUIRE_BOOKING_OTP), because the mobile app does not implement
+    # the OTP step yet and enforcing it unconditionally 400s every app booking.
+    # Turn REQUIRE_BOOKING_OTP on once the clients send `otp_code`.
+    if req.otp_code:
+        otp_service.verify_booking_otp(current_user, req.otp_code, db)
+    elif settings.REQUIRE_BOOKING_OTP:
         raise HTTPException(
             status_code=400,
             detail="OTP verification is required to confirm this booking. Request an OTP via POST /shipments/booking-otp/send first.",
         )
-    otp_service.verify_booking_otp(current_user, req.otp_code, db)
+    # Each validator no-ops when that side was explicitly marked pending
+    # (sender_address_pending / receiver_address_pending), so a customer can
+    # book now and supply the address later.
     validate_customer_receiver_address(req)
     validate_customer_sender_address(req)
     shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
@@ -352,6 +362,22 @@ def get_shipment(
     return get_shipment_by_id(db, shipment_id, current_user)
 
 
+# Stages at which an address may still be completed/corrected. Beyond these the
+# parcel is already moving and the change has to go through support.
+ADDRESS_EDIT_STATUSES = {
+    "payment_pending", "pending", "booked", "confirmed",
+    "pickup_assigned", "assigned", "picked_up", "received_hub", "weight_verified",
+}
+
+# A parcel must not be labelled, manifested or flown without a delivery address.
+# Everything up to and including hub intake is allowed while it is outstanding,
+# which is what makes "book now, address later" safe.
+ADDRESS_REQUIRED_STATUSES = {
+    "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit",
+    "arrived_destination", "customs_cleared", "out_for_delivery", "delivered",
+}
+
+
 # ── Admin / Operations endpoints ──────────────────────────────────────────────
 
 @router.patch("/{shipment_id}/measurements", response_model=ShipmentOut)
@@ -407,6 +433,21 @@ def update_shipment_status(
             status_code=403,
             detail="Pickup executives may only mark a shipment as picked up here. "
                    "Use the pickup-completion flow for OTP/cash verification.",
+        )
+
+    # "Add address later" bookings may move through pickup and hub intake, but
+    # must not be labelled/manifested/dispatched until the address is complete.
+    if status_str in ADDRESS_REQUIRED_STATUSES and (
+        getattr(shipment, "receiver_address_pending", False)
+        or getattr(shipment, "sender_address_pending", False)
+    ):
+        missing = "delivery" if getattr(shipment, "receiver_address_pending", False) else "pickup"
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Booking {shipment.booking_number} is still waiting on a {missing} address. "
+                f"Complete the address before moving it to '{status_str}'."
+            ),
         )
 
     shipment.status = status_str
@@ -709,15 +750,89 @@ def update_awb(
     return ShipmentOut.model_validate(shipment)
 
 
+def _require_complete_address(body, side: str) -> None:
+    """A self-service completion must actually be complete.
+
+    The underlying service clears the `*_address_pending` flag unconditionally,
+    so accepting a half-filled address from a customer would mark the shipment
+    ready and let it past the dispatch guard with no deliverable address.
+    """
+    if side == "receiver":
+        required = {
+            "receiver_address": "delivery street address",
+            "receiver_city": "delivery city",
+            "receiver_state": "delivery state / province",
+            "receiver_pincode": "delivery postal code",
+            "receiver_phone": "recipient phone",
+        }
+    else:
+        required = {
+            "sender_address": "pickup street address",
+            "sender_city": "pickup city",
+            "sender_pincode": "pickup PIN code",
+            "sender_phone": "pickup contact phone",
+        }
+    missing = [
+        label for field, label in required.items()
+        if not (getattr(body, field, None) or "").strip()
+    ]
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail="Please provide: " + ", ".join(missing) + ".",
+        )
+
+
+def _authorize_address_completion(db: Session, shipment_id: int, user: User, tenant_id: int, side: str) -> bool:
+    """Allow staff, or the owning customer while that side is still pending.
+
+    A customer who chose "add address later" can finish it themselves rather
+    than waiting for someone to call them — but only on their own shipment,
+    only while it is actually outstanding (so a delivered address can't be
+    rewritten), and only before the parcel has moved past hub intake.
+
+    Returns True when the caller is staff.
+    """
+    if user.role in AWB_TRACKING_ROLES:
+        return True
+
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    if shipment.customer_id != user.id:
+        # 404, not 403 — don't confirm the shipment exists to a stranger.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
+
+    pending = (
+        shipment.receiver_address_pending if side == "receiver" else shipment.sender_address_pending
+    )
+    if not pending:
+        raise HTTPException(
+            status_code=403,
+            detail="This address is already on file. Contact support to change it.",
+        )
+    if shipment.status not in ADDRESS_EDIT_STATUSES:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This shipment is already '{shipment.status}'. Contact support to change the address.",
+        )
+    return False
+
+
 @router.patch("/{shipment_id}/receiver-address", response_model=ShipmentOut)
 def update_shipment_receiver_address(
     shipment_id: int,
     body: ReceiverAddressUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    current_user: User = Depends(get_current_user),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin / Ops endpoint: update or complete the destination receiver address."""
+    """Complete or correct the destination receiver address.
+
+    Staff (ops) may always do this; the owning customer may do it while the
+    address is still pending.
+    """
+    is_staff = _authorize_address_completion(db, shipment_id, current_user, tenant_id, "receiver")
+    if not is_staff:
+        _require_complete_address(body, "receiver")
     updated = update_receiver_address(
         db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
     )
@@ -729,10 +844,17 @@ def update_shipment_sender_address(
     shipment_id: int,
     body: SenderAddressUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    current_user: User = Depends(get_current_user),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin / Ops endpoint: update or complete the pickup sender address."""
+    """Complete or correct the pickup sender address.
+
+    Staff (ops) may always do this; the owning customer may do it while the
+    address is still pending.
+    """
+    is_staff = _authorize_address_completion(db, shipment_id, current_user, tenant_id, "sender")
+    if not is_staff:
+        _require_complete_address(body, "sender")
     updated = update_sender_address(
         db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
     )
