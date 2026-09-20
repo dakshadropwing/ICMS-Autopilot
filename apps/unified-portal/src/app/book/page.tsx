@@ -526,18 +526,19 @@ function BookContent() {
   const [kycUploading, setKycUploading] = useState(false);
   const [kycMessage, setKycMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Volumetric calculation
+  // Volumetric calculation (L x W x H / 5000 in cm)
   const volumetricWeight = useMemo(() => {
-    const l = typeof lengthCm === 'number' ? lengthCm : 0;
-    const w = typeof widthCm === 'number' ? widthCm : 0;
-    const h = typeof heightCm === 'number' ? heightCm : 0;
+    const l = typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || 0);
+    const w = typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || 0);
+    const h = typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || 0);
     if (!l || !w || !h) return 0;
     const vol = (l * w * h) / 5000;
-    return Math.round(vol * 10) / 10;
+    return Math.round(vol * 100) / 100;
   }, [lengthCm, widthCm, heightCm]);
 
   const chargeableWeight = useMemo(() => {
-    return Math.max(actualWeight || 0, volumetricWeight || 0);
+    const act = typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 0);
+    return Math.round(Math.max(act, volumetricWeight || 0) * 100) / 100;
   }, [actualWeight, volumetricWeight]);
 
   // Live Carrier Options State
@@ -707,10 +708,10 @@ function BookContent() {
       const res = await pricingApi.calculate({
         destination_country: destinationCountry,
         destination_postal_code: destinationPostal || '',
-        actual_weight: actualWeight || 1.0,
-        length: typeof lengthCm === 'number' ? lengthCm : undefined,
-        width: typeof widthCm === 'number' ? widthCm : undefined,
-        height: typeof heightCm === 'number' ? heightCm : undefined,
+        actual_weight: typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0),
+        length: typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined),
+        width: typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined),
+        height: typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined),
         category: category,
         is_medicine: selectedCatObj?.isMed || false,
         is_electronics: selectedCatObj?.isElec || false,
@@ -1345,51 +1346,46 @@ function BookContent() {
     setError('');
 
     try {
-      const selectedCatObj = CATEGORIES.find(c => c.id === category);
-      
-      const payload: CreateShipmentPayload = {
-        destination_country: destinationCountry,
-        destination_postal_code: destinationPostal || receiver.postal_code || '00000',
-        package_type: category,
-        weight_kg: actualWeight,
-        length_cm: typeof lengthCm === 'number' ? lengthCm : undefined,
-        width_cm: typeof widthCm === 'number' ? widthCm : undefined,
-        height_cm: typeof heightCm === 'number' ? heightCm : undefined,
-        item_description: itemDescription,
-        declared_value: typeof declaredValue === 'number' ? declaredValue : 1000,
-        is_medicine: selectedCatObj?.isMed || false,
-        is_electronics: selectedCatObj?.isElec || false,
-        is_remote_area: isRemote,
-        remote_area_surcharge: remoteSurcharge,
-        courier_partner: selectedCourier || 'Standard Carrier',
-        service_tier: selectedService || 'Standard',
-        coupon_code: promoDiscount?.valid ? promoDiscount.code : undefined,
-        coupon_discount: promoDiscount?.valid ? promoDiscount.discount_amount : undefined,
-        payment_method: paymentMethod,
-        payment_status: paymentMethod === 'CASH' ? 'pending_collection' : 'pending',
-        
+      const payload: any = {
+        // Sender info (Origin India)
         sender_name: sender.full_name,
         sender_phone: sender.phone,
         sender_email: sender.email || undefined,
-        pickup_address: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
-        pickup_city: sender.city,
-        pickup_state: sender.state,
-        pickup_pincode: sender.pincode,
+        sender_address: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
+        sender_city: sender.city,
+        sender_state: sender.state,
+        sender_pincode: sender.pincode,
+        sender_lat: sender.lat,
+        sender_lng: sender.lng,
         pickup_date: sender.pickup_date,
         pickup_slot: sender.pickup_slot,
-        pickup_lat: sender.lat,
-        pickup_lng: sender.lng,
         
+        // Receiver info (Destination Country)
         receiver_name: receiver.full_name,
         receiver_phone: receiver.phone,
         receiver_email: receiver.email || undefined,
-        delivery_address: receiver.address,
-        delivery_city: receiver.city,
-        delivery_state: receiver.state,
-        delivery_postal_code: receiver.postal_code || destinationPostal || '00000',
-        delivery_country: destinationCountry,
-        delivery_lat: receiver.lat,
-        delivery_lng: receiver.lng,
+        receiver_address: receiver.address,
+        receiver_city: receiver.city,
+        receiver_state: receiver.state || receiver.city,
+        receiver_pincode: receiver.postal_code || destinationPostal || '00000',
+        receiver_country: destinationCountry,
+        receiver_lat: receiver.lat,
+        receiver_lng: receiver.lng,
+
+        // Package details & Dimensions
+        actual_weight: typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0),
+        length: typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined),
+        width: typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined),
+        height: typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined),
+        category: category,
+        item_description: itemDescription,
+        declared_value: typeof declaredValue === 'number' ? declaredValue : 1000,
+        
+        // Carrier & Pricing selection
+        courier_name: selectedCourier || 'Standard Carrier',
+        service_name: selectedService || 'Standard',
+        coupon_code: promoDiscount?.valid ? promoDiscount.code : undefined,
+        payment_mode: paymentMethod === 'CASH' ? 'cash_on_pickup' : 'prepaid_online',
       };
 
       const data = await shipmentsApi.create(payload);
@@ -1592,12 +1588,13 @@ function BookContent() {
                               <div className="relative">
                                 <input
                                   type="number"
-                                  step="0.1"
+                                  step="0.01"
                                   min="0.1"
                                   max="100"
-                                  value={actualWeight}
+                                  value={actualWeight ?? ''}
                                   onChange={e => {
-                                    setActualWeight(parseFloat(e.target.value) || 0.5);
+                                    const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
+                                    setActualWeight(val);
                                     setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
                                   }}
                                   className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
@@ -1611,8 +1608,9 @@ function BookContent() {
                               <input
                                 type="number"
                                 min="1"
-                                value={lengthCm}
-                                onChange={e => setLengthCm(parseInt(e.target.value) || 10)}
+                                placeholder="e.g. 10"
+                                value={lengthCm ?? ''}
+                                onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
                                 className={INPUT_VALID}
                               />
                             </div>
@@ -1622,8 +1620,9 @@ function BookContent() {
                               <input
                                 type="number"
                                 min="1"
-                                value={widthCm}
-                                onChange={e => setWidthCm(parseInt(e.target.value) || 10)}
+                                placeholder="e.g. 10"
+                                value={widthCm ?? ''}
+                                onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
                                 className={INPUT_VALID}
                               />
                             </div>
@@ -1633,8 +1632,9 @@ function BookContent() {
                               <input
                                 type="number"
                                 min="1"
-                                value={heightCm}
-                                onChange={e => setHeightCm(parseInt(e.target.value) || 10)}
+                                placeholder="e.g. 10"
+                                value={heightCm ?? ''}
+                                onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
                                 className={INPUT_VALID}
                               />
                             </div>
