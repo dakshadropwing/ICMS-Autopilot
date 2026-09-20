@@ -1313,7 +1313,16 @@ function BookContent() {
     setError('');
     setFieldErrors({});
     setReceiver(r => ({ ...r, postal_code: destinationPostal }));
-    setStep(2);
+
+    // Quick Booking (both sender and receiver pending): everything Step 2
+    // would collect — destination country, postal code — is already
+    // validated above in Step 1, so there's nothing left to fill in.
+    // Skip straight to Payment & KYC instead of an empty click-through step.
+    if (senderAddressPending && receiverAddressPending) {
+      setStep(3);
+    } else {
+      setStep(2);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -3013,12 +3022,14 @@ function BookContent() {
                     <button
                       type="button"
                       onClick={() => {
-                        setStep(2);
+                        // Quick Booking skipped Step 2 on the way in — skip it going back too.
+                        setStep(senderAddressPending && receiverAddressPending ? 1 : 2);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer"
                     >
-                      <ArrowLeft size={14} strokeWidth={2.5} /> Back to Receiver Details
+                      <ArrowLeft size={14} strokeWidth={2.5} />
+                      {senderAddressPending && receiverAddressPending ? 'Back to Package & Sender' : 'Back to Receiver Details'}
                     </button>
                   </div>
                 </div>
