@@ -222,8 +222,8 @@ def test_pricing_rubric_input_validation():
 # ---------------------------------------------------------------------------
 
 def test_chargeable_weight_logic(db):
-    """Verify chargeable weight = max(dead, (L*W*H)/5000) and min chargeable weight gate."""
-    # Dead 2.0 kg, Volumetric = (50 * 40 * 30)/5000 = 12.0 kg -> Chargeable 12.0 kg
+    """Verify chargeable weight = actual weight (with min chargeable weight gate)."""
+    # Dead 2.0 kg, Volumetric = (50 * 40 * 30)/5000 = 12.0 kg -> Chargeable 2.0 kg
     res1 = calculate_pricing(
         PricingRequest(
             destination_country="USA",
@@ -234,7 +234,8 @@ def test_chargeable_weight_logic(db):
         ),
         db=db,
     )
-    assert res1.chargeable_weight == 12.0
+    assert res1.volumetric_weight == 12.0
+    assert res1.chargeable_weight == 2.0
 
     # Dead 5.0 kg, Volumetric = (20 * 20 * 20)/5000 = 1.6 kg -> Chargeable 5.0 kg
     res2 = calculate_pricing(
@@ -247,6 +248,7 @@ def test_chargeable_weight_logic(db):
         ),
         db=db,
     )
+    assert res2.volumetric_weight == 1.6
     assert res2.chargeable_weight == 5.0
 
     # Weight below system min chargeable weight (0.5 kg) -> Gated to 0.5 kg

@@ -786,7 +786,7 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
 
     chargeable = data.chargeable_weight
     if chargeable is None or chargeable <= 0:
-        chargeable = max(shipment.actual_weight, shipment.volumetric_weight or 0.0)
+        chargeable = max(shipment.actual_weight or 0.0, 0.0)
 
     shipment.chargeable_weight = chargeable
     now = data.measured_at or datetime.datetime.utcnow()

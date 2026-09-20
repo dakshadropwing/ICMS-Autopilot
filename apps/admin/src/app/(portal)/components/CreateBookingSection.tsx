@@ -936,7 +936,7 @@ function CreateBookingInner() {
                 </div>
                 {volumetricWeight !== null && (
                   <p className="text-[10px] font-semibold text-[#1A4A22] bg-[#EAF5EB] px-2.5 py-1 rounded-md mt-1.5">
-                    Volumetric: {volumetricWeight.toFixed(2)} kg (Billed at max of {formData.actual_weight}kg / {volumetricWeight.toFixed(2)}kg)
+                    Volumetric: {volumetricWeight.toFixed(2)} kg (Billed at actual weight {formData.actual_weight} kg)
                   </p>
                 )}
               </div>

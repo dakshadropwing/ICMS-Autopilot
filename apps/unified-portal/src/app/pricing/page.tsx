@@ -241,7 +241,7 @@ export default function PricingPage() {
     return Math.round((l * w * h / 5000) * 100) / 100;
   })();
   const actualWeightNum = parseFloat(form.actual_weight) || 0;
-  const previewChargeable = volumetricWeight !== null ? Math.max(volumetricWeight, actualWeightNum) : null;
+  const previewChargeable = volumetricWeight !== null ? actualWeightNum : null;
 
   // Search execution
   const runSearch = async (overrides?: Partial<typeof form>) => {
