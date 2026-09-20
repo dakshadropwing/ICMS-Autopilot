@@ -83,14 +83,10 @@ function AssignStaffModal({ hubId, onClose, onSaved }: { hubId: number; onClose:
           </select>
         </div>
         <div className="flex items-center justify-end gap-2 pt-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <button onClick={onClose} className="btn-ghost">
             Cancel
           </button>
-          <button
-            onClick={submit}
-            disabled={saving || loadingCandidates || candidates.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-          >
+          <button onClick={submit} disabled={saving || loadingCandidates || candidates.length === 0} className="btn-primary">
             <Save size={14} /> {saving ? 'Assigning…' : 'Assign'}
           </button>
         </div>
@@ -182,14 +178,10 @@ function CreateStaffModal({ hubId, onClose, onSaved }: { hubId: number; onClose:
           </select>
         </div>
         <div className="flex items-center justify-end gap-2 pt-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <button onClick={onClose} className="btn-ghost">
             Cancel
           </button>
-          <button
-            onClick={submit}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-          >
+          <button onClick={submit} disabled={saving} className="btn-primary">
             <Save size={14} /> {saving ? 'Creating…' : 'Create'}
           </button>
         </div>
@@ -244,55 +236,45 @@ export default function HubWorkspace({
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden mb-4">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+      <div className="table-card mb-4">
+        <div className="table-card__toolbar">
           <h2 className="text-sm font-bold text-slate-800">Staff Roster ({hub.staff.length})</h2>
           {canManageStaff && (
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowAssign(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
-              >
+              <button onClick={() => setShowAssign(true)} className="btn-outline !text-xs !py-1.5">
                 <UserPlus size={13} /> Assign Existing
               </button>
-              <button
-                onClick={() => setShowCreateStaff(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 cursor-pointer"
-              >
+              <button onClick={() => setShowCreateStaff(true)} className="btn-primary !text-xs !py-1.5">
                 <Plus size={13} /> Create New
               </button>
             </div>
           )}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="text-left px-4 py-2.5 font-bold">Name</th>
-                <th className="text-left px-4 py-2.5 font-bold">Email</th>
-                <th className="text-left px-4 py-2.5 font-bold">Role</th>
-                <th className="text-left px-4 py-2.5 font-bold">Status</th>
-                <th className="px-4 py-2.5"></th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
               {hub.staff.map((s: UserOut) => (
-                <tr key={s.id} className="border-t border-slate-100">
-                  <td className="px-4 py-2.5 font-semibold text-slate-800">{s.full_name || '—'}</td>
-                  <td className="px-4 py-2.5 text-slate-500">{s.email}</td>
-                  <td className="px-4 py-2.5 text-slate-500">{s.role.replace(/_/g, ' ')}</td>
-                  <td className="px-4 py-2.5">
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${s.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                <tr key={s.id}>
+                  <td className="font-semibold text-slate-800">{s.full_name || '—'}</td>
+                  <td className="text-slate-500">{s.email}</td>
+                  <td className="text-slate-500">{s.role.replace(/_/g, ' ')}</td>
+                  <td>
+                    <span className={`badge ${s.is_active ? 'badge-green' : 'badge-gray'}`}>
                       {s.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 text-right">
+                  <td className="text-right">
                     {canManageStaff && (
-                      <button
-                        onClick={() => unassign(s.id)}
-                        title="Remove from hub"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                      >
+                      <button onClick={() => unassign(s.id)} title="Remove from hub" className="btn-icon btn-icon--danger">
                         <UserMinus size={14} />
                       </button>
                     )}
@@ -301,7 +283,7 @@ export default function HubWorkspace({
               ))}
               {hub.staff.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={5} className="cell-empty">
                     No staff assigned to this hub yet.
                   </td>
                 </tr>
@@ -311,37 +293,36 @@ export default function HubWorkspace({
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-        <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100">
-          <Package size={15} className="text-slate-400" />
-          <h2 className="text-sm font-bold text-slate-800">Shipments at this Hub ({hub.shipments.length})</h2>
+      <div className="table-card">
+        <div className="table-card__toolbar">
+          <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <Package size={15} className="text-slate-400" /> Shipments at this Hub ({hub.shipments.length})
+          </h2>
         </div>
-        <div className="p-4">
-          {hub.shipments.length === 0 ? (
-            <div className="py-6 text-center text-slate-400 text-sm">
-              No shipments have been assigned to this hub yet.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-slate-500 text-xs uppercase tracking-wide">
-                  <tr>
-                    <th className="text-left py-2 font-bold">AWB</th>
-                    <th className="text-left py-2 font-bold">Status</th>
+        {hub.shipments.length === 0 ? (
+          <div className="cell-empty">
+            No shipments have been assigned to this hub yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>AWB</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(hub.shipments as any[]).map((s) => (
+                  <tr key={s.id}>
+                    <td className="cell-mono">{s.booking_number}</td>
+                    <td className="text-slate-500">{s.status}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {(hub.shipments as any[]).map((s) => (
-                    <tr key={s.id} className="border-t border-slate-100">
-                      <td className="py-2 font-mono text-xs">{s.booking_number}</td>
-                      <td className="py-2 text-slate-500">{s.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {showAssign && <AssignStaffModal hubId={hub.id} onClose={() => setShowAssign(false)} onSaved={onRefresh} />}

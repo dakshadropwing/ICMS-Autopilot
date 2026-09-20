@@ -167,11 +167,7 @@ export default function DeliveryPage() {
         title="Field Operations"
         description="Your run sheet — pickups, hub handover, and deliveries assigned to you."
         actions={
-          <button
-            onClick={refresh}
-            disabled={fetching}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 cursor-pointer"
-          >
+          <button onClick={refresh} disabled={fetching} className="btn-outline">
             <RefreshCw size={14} className={fetching ? 'animate-spin' : ''} /> Refresh
           </button>
         }
@@ -222,10 +218,7 @@ export default function DeliveryPage() {
           {loadError ? (
             <div className="p-6 text-center">
               <p className="text-sm font-bold text-red-700">{loadError}</p>
-              <button
-                onClick={refresh}
-                className="mt-4 px-5 py-2.5 rounded-xl bg-[#171A17] text-white text-xs font-bold hover:bg-black transition-colors cursor-pointer"
-              >
+              <button onClick={refresh} className="btn-primary mt-4">
                 Try again
               </button>
             </div>

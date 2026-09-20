@@ -104,14 +104,10 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 pt-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <button onClick={onClose} className="btn-ghost">
             Cancel
           </button>
-          <button
-            onClick={submit}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-          >
+          <button onClick={submit} disabled={saving} className="btn-primary">
             <Save size={14} /> {saving ? 'Saving…' : 'Create Hub'}
           </button>
         </div>
@@ -156,17 +152,11 @@ export default function HubsPage() {
         stat={`${hubs.length} hub${hubs.length === 1 ? '' : 's'}`}
         actions={
           <>
-            <button
-              onClick={load}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer"
-            >
+            <button onClick={load} className="btn-outline">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
             {canManage && (
-              <button
-                onClick={() => setShowCreate(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 cursor-pointer"
-              >
+              <button onClick={() => setShowCreate(true)} className="btn-primary">
                 <Plus size={14} /> New Hub
               </button>
             )}
@@ -180,47 +170,39 @@ export default function HubsPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+      <div className="table-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="text-left px-4 py-3 font-bold">Name</th>
-                <th className="text-left px-4 py-3 font-bold">Code</th>
-                <th className="text-left px-4 py-3 font-bold">City</th>
-                <th className="text-left px-4 py-3 font-bold">Staff</th>
-                <th className="text-left px-4 py-3 font-bold">Status</th>
-                <th className="px-4 py-3"></th>
+                <th>Name</th>
+                <th>Code</th>
+                <th>City</th>
+                <th>Staff</th>
+                <th>Status</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
               {hubs.map((hub) => (
-                <tr
-                  key={hub.id}
-                  onClick={() => router.push(`/hubs/${hub.id}`)}
-                  className="border-t border-slate-100 hover:bg-slate-50 cursor-pointer transition-colors"
-                >
-                  <td className="px-4 py-3 font-semibold text-slate-800">{hub.name}</td>
-                  <td className="px-4 py-3 text-slate-500">{hub.code || '—'}</td>
-                  <td className="px-4 py-3 text-slate-500">{hub.city || '—'}</td>
-                  <td className="px-4 py-3 text-slate-500">{hub.staff_count ?? 0}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
-                        hub.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
+                <tr key={hub.id} onClick={() => router.push(`/hubs/${hub.id}`)} className="is-clickable">
+                  <td className="font-semibold text-slate-800">{hub.name}</td>
+                  <td className="cell-mono">{hub.code || '—'}</td>
+                  <td className="text-slate-500">{hub.city || '—'}</td>
+                  <td className="cell-num text-slate-700">{hub.staff_count ?? 0}</td>
+                  <td>
+                    <span className={`badge ${hub.is_active ? 'badge-green' : 'badge-gray'}`}>
                       {hub.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right text-slate-400">
+                  <td className="text-right text-slate-400">
                     <ChevronRight size={16} />
                   </td>
                 </tr>
               ))}
               {!loading && hubs.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                  <td colSpan={6} className="cell-empty">
                     No hubs yet.
                   </td>
                 </tr>

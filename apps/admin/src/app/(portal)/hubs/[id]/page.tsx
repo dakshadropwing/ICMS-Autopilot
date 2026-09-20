@@ -124,14 +124,10 @@ function EditHubModal({
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 pt-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <button onClick={onClose} className="btn-ghost">
             Cancel
           </button>
-          <button
-            onClick={submit}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-          >
+          <button onClick={submit} disabled={saving} className="btn-primary">
             <Save size={14} /> {saving ? 'Saving…' : 'Save Changes'}
           </button>
         </div>
@@ -225,28 +221,18 @@ export default function HubDetailPage() {
         stat={hub.is_active ? 'Active' : 'Inactive'}
         actions={
           <>
-            <button
-              onClick={load}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer"
-            >
+            <button onClick={load} className="btn-outline">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
             {canManageHub && (
               <>
-                <button
-                  onClick={() => setShowEdit(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer"
-                >
+                <button onClick={() => setShowEdit(true)} className="btn-outline">
                   <Pencil size={14} /> Edit Hub
                 </button>
                 <button
                   onClick={toggleActive}
                   disabled={togglingActive}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold cursor-pointer disabled:opacity-50 ${
-                    hub.is_active
-                      ? 'text-red-600 bg-red-50 hover:bg-red-100'
-                      : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                  }`}
+                  className={hub.is_active ? 'btn-danger' : 'btn-primary'}
                 >
                   {hub.is_active ? <PowerOff size={14} /> : <Power size={14} />}
                   {hub.is_active ? 'Deactivate' : 'Activate'}
