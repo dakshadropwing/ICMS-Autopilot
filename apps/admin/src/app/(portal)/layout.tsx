@@ -35,14 +35,12 @@ interface SearchResult {
   url: string;
 }
 
-// Field staff (pickup executives, drivers) and hub managers use this app
-// too, but each through their own dedicated route that sits outside this
-// (portal) route group entirely, rendering its own shell instead of this
-// desktop sidebar layout: src/app/delivery/page.tsx for field roles,
-// src/app/hub-console/page.tsx for hub_manager. So those roles are
-// deliberately NOT in this list: anyone with those roles hitting a
-// (portal) route is bounced to '/', same as any other unauthorized role.
-const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm'];
+// Field staff (pickup executives, drivers) use a dedicated mobile-first
+// route instead (src/app/delivery/page.tsx, outside this (portal) route
+// group entirely — it renders its own full-screen shell). Hub managers,
+// by contrast, use this same desktop admin shell as everyone else, just
+// scoped down to the Hubs section by RBAC on the backend.
+const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'];
 
 const NAV_CATEGORIES = [
   {

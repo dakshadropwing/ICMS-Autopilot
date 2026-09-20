@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -63,7 +63,20 @@ def list_hubs(
         if current_user.hub_id is None:
             return []
         query = query.filter(Hub.id == current_user.hub_id)
-    return query.order_by(Hub.name).all()
+    hub_rows = query.order_by(Hub.name).all()
+
+    staff_counts = dict(
+        db.query(User.hub_id, func.count(User.id))
+        .filter(User.tenant_id == tenant_id, User.hub_id.isnot(None))
+        .group_by(User.hub_id)
+        .all()
+    )
+    out = []
+    for hub in hub_rows:
+        item = HubOut.model_validate(hub)
+        item.staff_count = staff_counts.get(hub.id, 0)
+        out.append(item)
+    return out
 
 
 @router.get("/{hub_id}", response_model=HubDetailOut)
@@ -81,6 +94,7 @@ def get_hub(
 
     out = HubDetailOut.model_validate(hub)
     out.staff = [UserOut.model_validate(u) for u in staff]
+    out.staff_count = len(staff)
     out.shipments = [_shipment_to_admin_out(s) for s in shipments]
     return out
 

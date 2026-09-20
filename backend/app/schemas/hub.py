@@ -19,6 +19,7 @@ class HubOut(BaseModel):
     is_active: bool
     created_at: Optional[datetime.datetime] = None
     updated_at: Optional[datetime.datetime] = None
+    staff_count: Optional[int] = None
 
     model_config = {"from_attributes": True}
 

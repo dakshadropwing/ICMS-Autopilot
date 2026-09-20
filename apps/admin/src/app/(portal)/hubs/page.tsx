@@ -188,6 +188,7 @@ export default function HubsPage() {
                 <th className="text-left px-4 py-3 font-bold">Name</th>
                 <th className="text-left px-4 py-3 font-bold">Code</th>
                 <th className="text-left px-4 py-3 font-bold">City</th>
+                <th className="text-left px-4 py-3 font-bold">Staff</th>
                 <th className="text-left px-4 py-3 font-bold">Status</th>
                 <th className="px-4 py-3"></th>
               </tr>
@@ -202,6 +203,7 @@ export default function HubsPage() {
                   <td className="px-4 py-3 font-semibold text-slate-800">{hub.name}</td>
                   <td className="px-4 py-3 text-slate-500">{hub.code || '—'}</td>
                   <td className="px-4 py-3 text-slate-500">{hub.city || '—'}</td>
+                  <td className="px-4 py-3 text-slate-500">{hub.staff_count ?? 0}</td>
                   <td className="px-4 py-3">
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
@@ -218,7 +220,7 @@ export default function HubsPage() {
               ))}
               {!loading && hubs.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
                     No hubs yet.
                   </td>
                 </tr>

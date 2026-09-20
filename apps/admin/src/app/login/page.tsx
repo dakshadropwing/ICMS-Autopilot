@@ -14,7 +14,9 @@ const HUB_ROLES = ['hub_manager'];
 function landingPathFor(role: string): string | null {
   if (ADMIN_ROLES.includes(role)) return '/';
   if (FIELD_ROLES.includes(role)) return '/delivery';
-  if (HUB_ROLES.includes(role)) return '/hub-console';
+  // Same admin shell as everyone else, just landing straight on the one
+  // section that matters to them instead of the general Overview dashboard.
+  if (HUB_ROLES.includes(role)) return '/hubs';
   return null;
 }
 

@@ -52,6 +52,7 @@ export interface HubOut {
     is_active: boolean;
     created_at?: string | null;
     updated_at?: string | null;
+    staff_count?: number | null;
 }
 export interface HubDetailOut extends HubOut {
     staff: UserOut[];
