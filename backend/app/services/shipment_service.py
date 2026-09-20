@@ -11,7 +11,7 @@ from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
 from app.models.coupon import Coupon
 from app.models.user import User
-from app.schemas.shipment import ShipmentCreate, ShipmentOut, ReceiverAddressUpdate
+from app.schemas.shipment import ShipmentCreate, ShipmentOut, ReceiverAddressUpdate, SenderAddressUpdate
 from app.schemas.pricing import PricingRequest, BoxDim
 from app.schemas.tracking import (
     PublicNdr,
@@ -277,6 +277,37 @@ def validate_customer_receiver_address(req: ShipmentCreate) -> None:
         raise HTTPException(status_code=422, detail=" ".join(errors))
 
 
+def validate_customer_sender_address(req: ShipmentCreate) -> None:
+    """Enforce a complete pickup (sender) address for self-service bookings.
+    If sender_address_pending is True, skip detailed address/phone validation
+    as it will be fulfilled by Ops.
+    """
+    if getattr(req, "sender_address_pending", False):
+        return
+
+    errors = []
+    if not req.sender_address or len(req.sender_address.strip()) < 5:
+        errors.append("sender_address (full street address) is required.")
+    if not req.sender_city or len(req.sender_city.strip()) < 2:
+        errors.append("sender_city is required.")
+    if not req.sender_state or len(req.sender_state.strip()) < 2:
+        if req.sender_city and len(req.sender_city.strip()) >= 2:
+            req.sender_state = req.sender_city
+        else:
+            errors.append("sender_state is required.")
+    if not req.sender_phone or len((req.sender_phone or "").strip()) < 5:
+        errors.append("sender_phone is required.")
+
+    pincode = (req.sender_pincode or "").strip()
+    if not pincode:
+        errors.append("sender_pincode is required.")
+    elif not re.fullmatch(r"\d{6}", pincode):
+        errors.append("sender_pincode must be a valid 6-digit Indian PIN code.")
+
+    if errors:
+        raise HTTPException(status_code=422, detail=" ".join(errors))
+
+
 def auto_assign_pickup(db: Session, shipment: Shipment) -> None:
     """Auto-assign the least-busy pickup executive the moment a shipment
     reaches 'booked' status, instead of requiring an ops coordinator to
@@ -420,6 +451,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
         receiver_address_pending=bool(getattr(req, "receiver_address_pending", False)),
+        sender_address_pending=bool(getattr(req, "sender_address_pending", False)),
         status="booked" if (req.payment_mode == "cash_on_pickup") else "payment_pending",
         payment_mode=req.payment_mode or "prepaid_online",
         # Always starts unpaid. Only the payment flow may advance this.
@@ -1068,6 +1100,85 @@ def update_receiver_address(
         source="Operations",
         location=shipment.receiver_city or "Destination",
         description=f"Receiver address confirmed & updated by {actor.full_name or actor.email}.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    db.commit()
+    db.refresh(shipment)
+    return shipment
+
+
+def update_sender_address(
+    db: Session,
+    shipment_id: int,
+    data: SenderAddressUpdate,
+    actor: User,
+    tenant_id: Optional[int] = None,
+) -> Shipment:
+    """Admin / Ops fulfillment: update or complete the pickup (sender) address."""
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if tenant_id is not None and actor.role != "superadmin":
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    old_address = {
+        "sender_name": shipment.sender_name,
+        "sender_address": shipment.sender_address,
+        "sender_city": shipment.sender_city,
+        "sender_state": shipment.sender_state,
+        "sender_pincode": shipment.sender_pincode,
+        "sender_phone": shipment.sender_phone,
+        "sender_email": shipment.sender_email,
+        "sender_address_pending": shipment.sender_address_pending,
+    }
+
+    if data.sender_name:
+        shipment.sender_name = data.sender_name.strip()
+    if data.sender_phone is not None:
+        shipment.sender_phone = data.sender_phone.strip() if data.sender_phone else None
+    if data.sender_email is not None:
+        shipment.sender_email = data.sender_email.strip() if data.sender_email else None
+    if data.sender_address:
+        shipment.sender_address = data.sender_address.strip()
+    if data.sender_city:
+        shipment.sender_city = data.sender_city.strip()
+    if data.sender_state:
+        shipment.sender_state = data.sender_state.strip()
+    if data.sender_pincode:
+        shipment.sender_pincode = data.sender_pincode.strip()
+
+    shipment.sender_address_pending = False
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    audit_service.record(
+        db,
+        action="shipment.update_sender_address",
+        actor=actor,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        old_value=old_address,
+        new_value={
+            "sender_name": shipment.sender_name,
+            "sender_address": shipment.sender_address,
+            "sender_city": shipment.sender_city,
+            "sender_state": shipment.sender_state,
+            "sender_pincode": shipment.sender_pincode,
+            "sender_phone": shipment.sender_phone,
+            "sender_email": shipment.sender_email,
+            "sender_address_pending": False,
+        },
+        reason="Admin/Ops updated sender pickup address",
+    )
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title="Pickup Address Updated",
+        source="Operations",
+        location=shipment.sender_city or "Origin",
+        description=f"Sender address confirmed & updated by {actor.full_name or actor.email}.",
         timestamp=datetime.datetime.utcnow(),
     ))
 

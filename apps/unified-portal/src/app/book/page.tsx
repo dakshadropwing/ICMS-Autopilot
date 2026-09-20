@@ -8,7 +8,7 @@ import {
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
-  Bookmark, Save, Building, Home, Briefcase, X, Lock
+  Bookmark, Save, Building, Home, Briefcase, X, Lock, Smartphone
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -463,6 +463,15 @@ function BookContent() {
   });
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeResolvedMsg, setPincodeResolvedMsg] = useState('');
+  // 2 Booking Modes: Option 1 (Full Pickup Details) vs Option 2 (Quick Booking - Address Later)
+  const [senderAddressPending, setSenderAddressPending] = useState(false);
+
+  // Booking-confirmation SMS OTP — required before the final submit succeeds.
+  const [bookingOtpSent, setBookingOtpSent] = useState(false);
+  const [bookingOtpCode, setBookingOtpCode] = useState('');
+  const [bookingOtpSending, setBookingOtpSending] = useState(false);
+  const [bookingOtpError, setBookingOtpError] = useState('');
+  const [bookingOtpDevCode, setBookingOtpDevCode] = useState<string | null>(null);
 
   // Step 3: Receiver State (International Destination)
   const [receiver, setReceiver] = useState({
@@ -1234,39 +1243,42 @@ function BookContent() {
       errors.selectedCourier = `Booking rate (₹${totalPrice.toLocaleString('en-IN')}) exceeds the maximum allowable self-service limit of ₹25,000. Please reduce parcel weight or contact our enterprise desk for bulk shipping.`;
     }
 
-    // 2. Sender Details (India Origin)
-    if (!sender.full_name || sender.full_name.trim().length < 2) {
-      errors.sender_full_name = 'Sender full name is mandatory (min 2 characters).';
-    } else if (!/^[a-zA-Z\s.]{2,60}$/.test(sender.full_name.trim())) {
-      errors.sender_full_name = 'Sender name can only contain letters, spaces, and periods.';
-    }
+    // 2. Sender Details (India Origin) — skipped for Quick Booking (Option 2),
+    // where pickup details are filled in later by Ops after a confirmation call.
+    if (!senderAddressPending) {
+      if (!sender.full_name || sender.full_name.trim().length < 2) {
+        errors.sender_full_name = 'Sender full name is mandatory (min 2 characters).';
+      } else if (!/^[a-zA-Z\s.]{2,60}$/.test(sender.full_name.trim())) {
+        errors.sender_full_name = 'Sender name can only contain letters, spaces, and periods.';
+      }
 
-    const phoneCheck = validateIndianPhone(sender.phone);
-    if (!phoneCheck.valid) {
-      errors.sender_phone = phoneCheck.message!;
-    }
+      const phoneCheck = validateIndianPhone(sender.phone);
+      if (!phoneCheck.valid) {
+        errors.sender_phone = phoneCheck.message!;
+      }
 
-    const emailCheck = validateEmail(sender.email, false);
-    if (!emailCheck.valid) {
-      errors.sender_email = emailCheck.message!;
-    }
+      const emailCheck = validateEmail(sender.email, false);
+      if (!emailCheck.valid) {
+        errors.sender_email = emailCheck.message!;
+      }
 
-    if (!sender.pincode || !/^[1-9]\d{5}$/.test(sender.pincode.trim())) {
-      errors.sender_pincode = 'Valid 6-digit Indian pickup PIN code is required.';
-    }
+      if (!sender.pincode || !/^[1-9]\d{5}$/.test(sender.pincode.trim())) {
+        errors.sender_pincode = 'Valid 6-digit Indian pickup PIN code is required.';
+      }
 
-    if (!sender.address1 || sender.address1.trim().length < 5) {
-      errors.sender_address1 = 'Pickup Address Line 1 is required (min 5 characters).';
-    }
+      if (!sender.address1 || sender.address1.trim().length < 5) {
+        errors.sender_address1 = 'Pickup Address Line 1 is required (min 5 characters).';
+      }
 
-    const cityCheck = validateIndianCity(sender.city);
-    if (!cityCheck.valid) {
-      errors.sender_city = cityCheck.message!;
-    }
+      const cityCheck = validateIndianCity(sender.city);
+      if (!cityCheck.valid) {
+        errors.sender_city = cityCheck.message!;
+      }
 
-    const stateCheck = validateIndianState(sender.state);
-    if (!stateCheck.valid) {
-      errors.sender_state = stateCheck.message!;
+      const stateCheck = validateIndianState(sender.state);
+      if (!stateCheck.valid) {
+        errors.sender_state = stateCheck.message!;
+      }
     }
 
     if (!sender.pickup_date) {
@@ -1301,7 +1313,16 @@ function BookContent() {
     setError('');
     setFieldErrors({});
     setReceiver(r => ({ ...r, postal_code: destinationPostal }));
-    setStep(2);
+
+    // Quick Booking (both sender and receiver pending): everything Step 2
+    // would collect — destination country, postal code — is already
+    // validated above in Step 1, so there's nothing left to fill in.
+    // Skip straight to Payment & KYC instead of an empty click-through step.
+    if (senderAddressPending && receiverAddressPending) {
+      setStep(3);
+    } else {
+      setStep(2);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1410,10 +1431,34 @@ function BookContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // ─── Booking-confirmation SMS OTP ──────────────────────────────────────────
+  const handleSendBookingOtp = async () => {
+    setBookingOtpError('');
+    setBookingOtpSending(true);
+    try {
+      const res = await shipmentsApi.sendBookingOtp();
+      setBookingOtpSent(true);
+      setBookingOtpDevCode(res.dev_otp || null);
+    } catch (err: any) {
+      setBookingOtpError(err?.message || 'Failed to send OTP. Please try again.');
+    } finally {
+      setBookingOtpSending(false);
+    }
+  };
+
   // ─── Final Pay & Book Submission ───────────────────────────────────────────
   const handlePayAndBook = async () => {
     if (!isLoggedIn) {
       router.push('/login?redirect=/book');
+      return;
+    }
+
+    if (!bookingOtpSent) {
+      setError('Please request and enter the SMS OTP sent to your phone to confirm this booking.');
+      return;
+    }
+    if (!bookingOtpCode || bookingOtpCode.trim().length !== 6) {
+      setError('Please enter the 6-digit OTP sent to your phone.');
       return;
     }
 
@@ -1429,17 +1474,21 @@ function BookContent() {
     try {
       const payload: any = {
         // Sender info (Origin India)
-        sender_name: sender.full_name,
-        sender_phone: sender.phone,
+        sender_address_pending: senderAddressPending,
+        sender_name: sender.full_name || (senderAddressPending ? 'To Be Filled by Admin/Ops' : ''),
+        sender_phone: sender.phone || (senderAddressPending ? '+910000000000' : ''),
         sender_email: sender.email || undefined,
-        sender_address: sender.address1 + (sender.address2 ? `, ${sender.address2}` : ''),
-        sender_city: sender.city,
-        sender_state: sender.state,
-        sender_pincode: sender.pincode,
+        sender_address: sender.address1
+          ? sender.address1 + (sender.address2 ? `, ${sender.address2}` : '')
+          : (senderAddressPending ? 'Address details pending - to be updated by operations' : ''),
+        sender_city: sender.city || (senderAddressPending ? 'Pending Ops Entry' : ''),
+        sender_state: sender.state || sender.city || (senderAddressPending ? 'Pending' : ''),
+        sender_pincode: sender.pincode || (senderAddressPending ? '000000' : ''),
         sender_lat: sender.lat,
         sender_lng: sender.lng,
         pickup_date: sender.pickup_date,
         pickup_slot: sender.pickup_slot,
+        otp_code: bookingOtpCode,
 
         // Receiver info (Destination Country)
         receiver_address_pending: receiverAddressPending,
@@ -1892,8 +1941,82 @@ function BookContent() {
                     >
                       <div className="space-y-3.5">
 
+                        {/* Combined Booking Mode Selector — one choice covers BOTH pickup (sender) and delivery (receiver) details */}
+                        <div className="space-y-2">
+                          <label className={LABEL}>Choose Booking Option</label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {/* Option 1: Standard Full Details */}
+                            <div
+                              onClick={() => {
+                                setSenderAddressPending(false);
+                                setReceiverAddressPending(false);
+                                setFieldErrors({});
+                              }}
+                              className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
+                                !senderAddressPending && !receiverAddressPending
+                                  ? 'bg-emerald-50/40 border-brand ring-2 ring-brand/20 shadow-xs'
+                                  : 'bg-white border-gray-200 hover:border-brand/40 text-gray-700'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5">
+                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                                  !senderAddressPending && !receiverAddressPending ? 'border-brand bg-brand text-white' : 'border-gray-300 bg-white'
+                                }`}>
+                                  {!senderAddressPending && !receiverAddressPending && <Check size={12} strokeWidth={3} />}
+                                </div>
+                                <div>
+                                  <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
+                                    <span>Option 1: Complete Details Now</span>
+                                  </div>
+                                  <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
+                                    I have both the pickup and delivery address, contact name & phone number ready now.
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Option 2: Quick Booking (Address Later) */}
+                            <div
+                              onClick={() => {
+                                setSenderAddressPending(true);
+                                setReceiverAddressPending(true);
+                                setFieldErrors({});
+                              }}
+                              className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
+                                senderAddressPending && receiverAddressPending
+                                  ? 'bg-amber-50/60 border-amber-500 ring-2 ring-amber-500/20 shadow-xs'
+                                  : 'bg-white border-gray-200 hover:border-amber-400 text-gray-700'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5">
+                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                                  senderAddressPending && receiverAddressPending ? 'border-amber-600 bg-amber-600 text-white' : 'border-gray-300 bg-white'
+                                }`}>
+                                  {senderAddressPending && receiverAddressPending && <Check size={12} strokeWidth={3} />}
+                                </div>
+                                <div>
+                                  <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
+                                    <span>Option 2: Quick Booking</span>
+                                    <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase">Ops Assisted</span>
+                                  </div>
+                                  <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
+                                    Book now — our team will call you to confirm both the pickup and delivery address details.
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {senderAddressPending && (
+                          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 shadow-2xs">
+                            <AlertCircle size={15} className="text-amber-600 shrink-0" />
+                            <span>Pickup address is optional for Quick Booking — our operations team will call you to confirm it before dispatch.</span>
+                          </div>
+                        )}
+
                         {/* Saved Addresses quick-selector (Sender Only) */}
-                        {savedSenderAddresses.length > 0 && (
+                        {!senderAddressPending && savedSenderAddresses.length > 0 && (
                           <div className="bg-brand-light/60 border border-brand/20 rounded-xl p-2.5 transition-all">
                             <div className="flex items-center justify-between mb-1.5">
                               <label className="block text-[10px] font-bold text-brand uppercase tracking-wider flex items-center gap-1">
@@ -1946,7 +2069,7 @@ function BookContent() {
                           <div>
                             <label className={LABEL}>Sender Name *</label>
                             <input
-                              required
+                              required={!senderAddressPending}
                               value={sender.full_name}
                               onChange={e => setS('full_name', e.target.value)}
                               className={fieldErrors.sender_full_name ? INPUT_ERROR : INPUT_VALID}
@@ -1963,7 +2086,7 @@ function BookContent() {
                             <div className="flex shadow-2xs rounded-xl overflow-hidden">
                               <span className="border-2 border-r-0 border-hairline bg-brand-light px-2.5 py-2 text-xs rounded-l-xl text-brand font-black">+91</span>
                               <input
-                                required
+                                required={!senderAddressPending}
                                 maxLength={10}
                                 value={cleanIndianMobile(sender.phone)}
                                 onChange={e => setS('phone', cleanIndianMobile(e.target.value))}
@@ -2008,7 +2131,7 @@ function BookContent() {
                               )}
                             </div>
                             <input
-                              required
+                              required={!senderAddressPending}
                               maxLength={6}
                               value={sender.pincode}
                               onChange={e => handleSenderPincodeChange(e.target.value)}
@@ -2052,7 +2175,7 @@ function BookContent() {
                               </button>
                             </div>
                             <input
-                              required
+                              required={!senderAddressPending}
                               value={sender.address1}
                               onChange={e => setS('address1', e.target.value)}
                               className={fieldErrors.sender_address1 ? INPUT_ERROR : INPUT_VALID}
@@ -2081,7 +2204,7 @@ function BookContent() {
                           <div>
                             <label className={LABEL}>City / District (Auto) *</label>
                             <input
-                              required
+                              required={!senderAddressPending}
                               value={sender.city}
                               onChange={e => setS('city', e.target.value)}
                               className={fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID}
@@ -2099,7 +2222,7 @@ function BookContent() {
                               value={sender.state}
                               onChange={e => setS('state', e.target.value)}
                               className={fieldErrors.sender_state ? INPUT_ERROR : INPUT_VALID}
-                              required
+                              required={!senderAddressPending}
                             >
                               <option value="">Select State / UT</option>
                               {INDIAN_STATES.map(s => (
@@ -2265,65 +2388,38 @@ function BookContent() {
                         </button>
                       </div>
 
-                      {/* 2-Option Booking Mode Selector */}
-                      <div className="space-y-2">
-                        <label className={LABEL}>Choose Receiver Information Option</label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {/* Option 1: Standard Full Details */}
-                          <div
-                            onClick={() => {
-                              setReceiverAddressPending(false);
-                              setFieldErrors({});
-                            }}
-                            className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${!receiverAddressPending
-                                ? 'bg-emerald-50/40 border-brand ring-2 ring-brand/20 shadow-xs'
-                                : 'bg-white border-gray-200 hover:border-brand/40 text-gray-700'
-                              }`}
-                          >
-                            <div className="flex items-start gap-2.5">
-                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${!receiverAddressPending ? 'border-brand bg-brand text-white' : 'border-gray-300 bg-white'
-                                }`}>
-                                {!receiverAddressPending && <Check size={12} strokeWidth={3} />}
-                              </div>
-                              <div>
-                                <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
-                                  <span>Option 1: Complete Receiver Address</span>
-                                </div>
-                                <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
-                                  I have the recipient&apos;s complete delivery address, contact name &amp; phone number ready now.
-                                </p>
-                              </div>
-                            </div>
+                      {/* Booking-option choice is made once in Step 1 and applies to both
+                          sender and receiver details — read-only recap here, not a second prompt. */}
+                      <div className={`rounded-xl p-3 border-2 flex items-center justify-between gap-3 ${
+                        receiverAddressPending ? 'bg-amber-50/60 border-amber-300' : 'bg-emerald-50/40 border-brand/30'
+                      }`}>
+                        <div className="flex items-center gap-2.5">
+                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                            receiverAddressPending ? 'bg-amber-500 text-white' : 'bg-brand text-white'
+                          }`}>
+                            {receiverAddressPending ? <Info size={14} /> : <Check size={14} strokeWidth={3} />}
                           </div>
-
-                          {/* Option 2: Quick Booking (Address Later) */}
-                          <div
-                            onClick={() => {
-                              setReceiverAddressPending(true);
-                              setFieldErrors({});
-                            }}
-                            className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${receiverAddressPending
-                                ? 'bg-amber-50/60 border-amber-500 ring-2 ring-amber-500/20 shadow-xs'
-                                : 'bg-white border-gray-200 hover:border-amber-400 text-gray-700'
-                              }`}
-                          >
-                            <div className="flex items-start gap-2.5">
-                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${receiverAddressPending ? 'border-amber-600 bg-amber-600 text-white' : 'border-gray-300 bg-white'
-                                }`}>
-                                {receiverAddressPending && <Check size={12} strokeWidth={3} />}
-                              </div>
-                              <div>
-                                <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
-                                  <span>Option 2: Provide Address Later (Quick Booking)</span>
-                                  <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase">Ops Assisted</span>
-                                </div>
-                                <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
-                                  Book now with country &amp; pincode. UniEx Admin / Operations team will enter the full delivery address later.
-                                </p>
-                              </div>
-                            </div>
+                          <div>
+                            <span className="text-xs font-extrabold text-ink">
+                              {receiverAddressPending ? 'Quick Booking selected' : 'Complete Details selected'}
+                            </span>
+                            <p className="text-[11px] text-ink-soft leading-snug">
+                              {receiverAddressPending
+                                ? "Delivery address is optional — enter it now or let Ops call to confirm."
+                                : 'Enter the full recipient delivery address below.'}
+                            </p>
                           </div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStep(1);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="text-[11px] font-bold text-brand bg-white border border-brand/30 hover:border-brand px-2.5 py-1.5 rounded-lg transition-all shadow-2xs flex items-center gap-1 w-fit cursor-pointer shrink-0"
+                        >
+                          <RotateCcw size={11} /> Change
+                        </button>
                       </div>
 
                       {/* Option 2 Active Notice */}
@@ -2833,6 +2929,61 @@ function BookContent() {
                         </div>
                       )}
 
+                      {/* SMS OTP Confirmation — required before the booking can be submitted */}
+                      <div className="space-y-2 bg-[#F9FBF9] p-3.5 rounded-xl border border-gray-100">
+                        <label className={LABEL}>Confirm Your Booking via SMS OTP *</label>
+                        {!bookingOtpSent ? (
+                          <button
+                            type="button"
+                            onClick={handleSendBookingOtp}
+                            disabled={bookingOtpSending}
+                            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border-2 border-brand text-brand bg-white hover:bg-brand-light transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {bookingOtpSending ? (
+                              <>
+                                <Loader2 size={14} className="animate-spin" /> Sending OTP…
+                              </>
+                            ) : (
+                              <>
+                                <Smartphone size={14} /> Send OTP to My Phone
+                              </>
+                            )}
+                          </button>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <div className="flex gap-2">
+                              <input
+                                value={bookingOtpCode}
+                                onChange={e => setBookingOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                maxLength={6}
+                                inputMode="numeric"
+                                placeholder="Enter 6-digit OTP"
+                                className={`font-mono tracking-widest ${INPUT_VALID}`}
+                              />
+                              <button
+                                type="button"
+                                onClick={handleSendBookingOtp}
+                                disabled={bookingOtpSending}
+                                className="shrink-0 px-3 py-2 rounded-xl text-[11px] font-bold text-brand border-2 border-brand/30 hover:border-brand bg-white cursor-pointer disabled:opacity-50"
+                              >
+                                {bookingOtpSending ? <Loader2 size={12} className="animate-spin" /> : 'Resend'}
+                              </button>
+                            </div>
+                            <p className="text-[11px] text-ink-soft font-medium">
+                              OTP sent to your registered mobile number. Valid for 5 minutes.
+                              {bookingOtpDevCode && (
+                                <span className="block text-[10px] text-amber-700 font-bold mt-0.5">DEV ONLY — code: {bookingOtpDevCode}</span>
+                              )}
+                            </p>
+                          </div>
+                        )}
+                        {bookingOtpError && (
+                          <p className="text-[11px] text-red-600 font-bold flex items-center gap-1">
+                            <AlertCircle size={11} /> {bookingOtpError}
+                          </p>
+                        )}
+                      </div>
+
                       {/* Final Confirm Button */}
                       <div>
                         {((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000) && (
@@ -2845,7 +2996,7 @@ function BookContent() {
                         )}
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
+                          disabled={submitting || !bookingOtpSent || bookingOtpCode.trim().length !== 6 || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
                           className="w-full py-3.5 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (
@@ -2871,12 +3022,14 @@ function BookContent() {
                     <button
                       type="button"
                       onClick={() => {
-                        setStep(2);
+                        // Quick Booking skipped Step 2 on the way in — skip it going back too.
+                        setStep(senderAddressPending && receiverAddressPending ? 1 : 2);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer"
                     >
-                      <ArrowLeft size={14} strokeWidth={2.5} /> Back to Receiver Details
+                      <ArrowLeft size={14} strokeWidth={2.5} />
+                      {senderAddressPending && receiverAddressPending ? 'Back to Package & Sender' : 'Back to Receiver Details'}
                     </button>
                   </div>
                 </div>

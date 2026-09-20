@@ -11,6 +11,14 @@ export const shipmentsApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    updateSenderAddress: (shipmentId, data) => request(`/api/shipments/${shipmentId}/sender-address`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    /** Send a 6-digit SMS OTP to the logged-in customer's phone, required to confirm a self-service booking. */
+    sendBookingOtp: () => request('/api/shipments/booking-otp/send', {
+        method: 'POST',
+    }),
     list: (params) => {
         if (!params)
             return request('/api/shipments');

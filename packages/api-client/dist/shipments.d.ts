@@ -1,10 +1,13 @@
 /**
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
-import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate } from './types';
+import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, BookingOtpSendResponse, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
     updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
+    updateSenderAddress: (shipmentId: number, data: SenderAddressUpdate) => Promise<ShipmentOut>;
+    /** Send a 6-digit SMS OTP to the logged-in customer's phone, required to confirm a self-service booking. */
+    sendBookingOtp: () => Promise<BookingOtpSendResponse>;
     list: (params?: {
         status?: string;
         search?: string;

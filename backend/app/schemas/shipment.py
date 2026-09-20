@@ -109,9 +109,19 @@ class ReceiverAddressUpdate(BaseModel):
     receiver_country: Optional[str] = None
 
 
+class SenderAddressUpdate(BaseModel):
+    sender_name: str
+    sender_phone: Optional[str] = None
+    sender_email: Optional[str] = None
+    sender_address: str
+    sender_city: str
+    sender_state: Optional[str] = None
+    sender_pincode: Optional[str] = None
+
+
 class ShipmentCreate(BaseModel):
     # Sender info
-    sender_name: str
+    sender_name: Optional[str] = None
     sender_phone: Optional[str] = None
     sender_email: Optional[str] = None
     sender_address: Optional[str] = None
@@ -120,6 +130,7 @@ class ShipmentCreate(BaseModel):
     sender_state: Optional[str] = None
     sender_lat: Optional[float] = None
     sender_lng: Optional[float] = None
+    sender_address_pending: Optional[bool] = False
 
     # Receiver info
     receiver_name: Optional[str] = None
@@ -169,6 +180,13 @@ class ShipmentCreate(BaseModel):
     # payment_status is NOT accepted from the client — it was settable to
     # "paid" at booking time. It is owned by the payment flow.
     payment_mode: Optional[str] = "prepaid_online"
+
+    # SMS OTP sent to the booking customer's own account phone via
+    # POST /shipments/booking-otp/send, required to confirm the self-service
+    # booking endpoint (see book_shipment in api/shipments.py). Not consulted
+    # by internal callers of create_shipment() (CRM quotation acceptance,
+    # admin-created bookings) — only the customer-facing endpoint checks it.
+    otp_code: Optional[str] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -225,6 +243,17 @@ class ShipmentCreate(BaseModel):
                 if not data.get("receiver_city"):
                     data["receiver_city"] = "Pending Confirmation"
                 data["receiver_address_pending"] = True
+            # Mirror of the above for the sender side: a customer may not know
+            # (or want to type out) the pickup address at booking time either —
+            # ops fills it in later via PATCH /{id}/sender-address.
+            if data.get("sender_address_pending") or not data.get("sender_name"):
+                if not data.get("sender_name"):
+                    data["sender_name"] = "To Be Confirmed / Pending Ops Entry"
+                if not data.get("sender_address"):
+                    data["sender_address"] = "Pending Ops Confirmation"
+                if not data.get("sender_city"):
+                    data["sender_city"] = "Pending Confirmation"
+                data["sender_address_pending"] = True
         return data
 
     @field_validator("receiver_country")
@@ -248,6 +277,7 @@ class ShipmentOut(BaseModel):
     sender_state: Optional[str] = None
     sender_lat: Optional[float] = None
     sender_lng: Optional[float] = None
+    sender_address_pending: Optional[bool] = False
 
     receiver_name: str
     receiver_phone: Optional[str] = None

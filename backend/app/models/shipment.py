@@ -26,6 +26,7 @@ class Shipment(Base):
     sender_state = Column(String, nullable=True)
     sender_lat = Column(Float, nullable=True)
     sender_lng = Column(Float, nullable=True)
+    sender_address_pending = Column(Boolean, default=False, nullable=True, index=True)
 
     # Receiver info
     receiver_name = Column(String, nullable=False)

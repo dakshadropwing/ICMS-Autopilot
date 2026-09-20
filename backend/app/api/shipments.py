@@ -20,11 +20,13 @@ from app.schemas.shipment import (
     ShipmentStatus,
     ShipmentMeasurementIn,
     ReceiverAddressUpdate,
+    SenderAddressUpdate,
 )
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
     create_shipment,
     validate_customer_receiver_address,
+    validate_customer_sender_address,
     get_user_shipments,
     get_shipment_by_id,
     get_public_tracking,
@@ -33,9 +35,10 @@ from app.services.shipment_service import (
     validate_status_transition,
     release_coupon_for_shipment,
     update_receiver_address,
+    update_sender_address,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
-from app.services import notification_service, wallet_service, audit_service
+from app.services import notification_service, wallet_service, audit_service, otp_service
 from app.services.notification_service import send_branded_shipment_notification
 
 # Stages at or beyond doorstep pickup — cancelling from here incurs the
@@ -173,6 +176,23 @@ def _authorize_shipment_access(shipment: Shipment, user: User) -> None:
 
 # ── Customer endpoints ────────────────────────────────────────────────────────
 
+@router.post("/booking-otp/send")
+@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
+def send_booking_otp(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Send a 6-digit SMS OTP to the logged-in customer's own phone, required
+    to confirm the booking submitted via POST /shipments (book_shipment)."""
+    code = otp_service.generate_and_store_booking_otp(current_user, db)
+    dev_code = code if (getattr(settings, "ALLOW_DEV_OTP", False) and not settings.is_production) else None
+    return {
+        "message": "OTP sent to your registered phone number. Valid for 5 minutes.",
+        "dev_otp": dev_code,
+    }
+
+
 @router.post("", response_model=ShipmentOut, status_code=201)
 def book_shipment(
     req: ShipmentCreate,
@@ -187,7 +207,14 @@ def book_shipment(
     # booking that already exists. (Customs release itself is gated
     # separately by app/services/release_service.py, which checks
     # ShipmentDocument verification, not KYCDocument — unaffected by this.)
+    if not req.otp_code:
+        raise HTTPException(
+            status_code=400,
+            detail="OTP verification is required to confirm this booking. Request an OTP via POST /shipments/booking-otp/send first.",
+        )
+    otp_service.verify_booking_otp(current_user, req.otp_code, db)
     validate_customer_receiver_address(req)
+    validate_customer_sender_address(req)
     shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:
@@ -692,6 +719,21 @@ def update_shipment_receiver_address(
 ):
     """Admin / Ops endpoint: update or complete the destination receiver address."""
     updated = update_receiver_address(
+        db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
+    )
+    return ShipmentOut.model_validate(updated)
+
+
+@router.patch("/{shipment_id}/sender-address", response_model=ShipmentOut)
+def update_shipment_sender_address(
+    shipment_id: int,
+    body: SenderAddressUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin / Ops endpoint: update or complete the pickup sender address."""
+    updated = update_sender_address(
         db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
     )
     return ShipmentOut.model_validate(updated)
