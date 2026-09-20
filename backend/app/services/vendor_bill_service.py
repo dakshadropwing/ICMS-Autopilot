@@ -103,6 +103,30 @@ def record_bill_payment(
     if amount <= 0:
         raise ValueError("Payment amount must be greater than zero")
 
+    remaining = round(bill.total_amount - (bill.paid_amount or 0.0), 2)
+    if amount > remaining + 0.01:
+        raise ValueError(
+            f"Payment of {amount} exceeds the outstanding balance of {max(remaining, 0.0)} on this bill."
+        )
+
+    # Guard against a duplicate submission (double-click / network retry) of the
+    # exact same payment landing twice — same bill, amount, and reference within
+    # a short window. transaction_reference is optional, so this only fires when
+    # one was actually provided; unreferenced payments fall back to the amount
+    # check above as the sole guard.
+    if payload.transaction_reference:
+        dup_cutoff = datetime.datetime.utcnow() - datetime.timedelta(minutes=5)
+        existing = db.query(VendorBillPayment).filter(
+            VendorBillPayment.vendor_bill_id == bill.id,
+            VendorBillPayment.amount_paid == amount,
+            VendorBillPayment.transaction_reference == payload.transaction_reference,
+            VendorBillPayment.created_at >= dup_cutoff,
+        ).first()
+        if existing:
+            raise ValueError(
+                "A payment with this amount and reference was already recorded for this bill moments ago."
+            )
+
     pmt = VendorBillPayment(
         vendor_bill_id=bill.id,
         amount_paid=amount,

@@ -504,15 +504,28 @@ def review_kyc_update_request(
     return _format_update_request(req)
 
 
+def _authorize_kyc_doc(doc: KYCDocument, current_user: Optional[User]) -> None:
+    """Raise 401/403 unless the caller owns this KYC document or holds a staff role."""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    if current_user.id == doc.user_id:
+        return
+    if current_user.role in ("superadmin", "admin", "operations"):
+        return
+    raise HTTPException(status_code=403, detail="Not authorised")
+
+
 @router.get("/view/{doc_id}")
 def view_kyc_document(
     doc_id: int,
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Serve a KYC document file inline for preview in iframe or new tab."""
     doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="KYC document not found")
+    _authorize_kyc_doc(doc, current_user)
 
     # If data URL
     if doc.file_url and doc.file_url.startswith("data:"):
@@ -581,11 +594,13 @@ def view_kyc_document(
 def download_kyc_document(
     doc_id: int,
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Download a KYC document with attachment header."""
     doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="KYC document not found")
+    _authorize_kyc_doc(doc, current_user)
 
     # If data URL
     if doc.file_url and doc.file_url.startswith("data:"):
