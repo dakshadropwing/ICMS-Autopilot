@@ -36,7 +36,7 @@ import sys
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import engine, SessionLocal
+from app.database import engine, SessionLocal, Base
 from app.core.security import get_password_hash
 import app.models  # noqa: F401 — registers every model on the metadata
 
@@ -176,20 +176,27 @@ FUEL_RATE = 0.16
 
 
 def wipe(db: Session) -> None:
-    """Truncate every application table, leaving the schema and alembic
-    version intact. RESTART IDENTITY resets the sequences so ids start at 1
-    and the seeded ids are predictable."""
-    rows = db.execute(text("""
-        SELECT tablename FROM pg_tables
-        WHERE schemaname = 'public' AND tablename <> 'alembic_version'
-    """)).fetchall()
-    names = [r[0] for r in rows]
-    if not names:
-        return
-    joined = ", ".join(f'public."{n}"' for n in names)
-    db.execute(text(f"TRUNCATE {joined} RESTART IDENTITY CASCADE"))
-    db.commit()
-    print(f"  wiped {len(names)} tables")
+    """Wipe/truncate tables for fresh seed, supporting both Postgres and SQLite."""
+    bind = db.get_bind()
+    dialect_name = bind.dialect.name
+
+    if dialect_name == "postgresql":
+        rows = db.execute(text("""
+            SELECT tablename FROM pg_tables
+            WHERE schemaname = 'public' AND tablename <> 'alembic_version'
+        """)).fetchall()
+        names = [r[0] for r in rows]
+        if names:
+            joined = ", ".join(f'public."{n}"' for n in names)
+            db.execute(text(f"TRUNCATE {joined} RESTART IDENTITY CASCADE"))
+            db.commit()
+            print(f"  wiped {len(names)} postgres tables")
+    else:
+        # SQLite: drop and recreate via Base.metadata to guarantee all current model columns exist
+        Base.metadata.drop_all(bind=bind)
+        Base.metadata.create_all(bind=bind)
+        db.commit()
+        print("  re-created all sqlite tables cleanly from models")
 
 
 def money(x: float) -> float:

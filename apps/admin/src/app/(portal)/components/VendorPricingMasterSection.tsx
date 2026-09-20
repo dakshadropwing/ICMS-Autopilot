@@ -229,7 +229,7 @@ export default function VendorPricingMasterSection({
   };
 
   return (
-    <div className="space-y-3 max-w-[1440px] mx-auto pb-12">
+    <div className="space-y-3 max-w-[1440px] mx-auto pb-8">
       {/* ── Compact Header Row ── */}
       <div className="flex items-center justify-between gap-3 pt-1 pb-1">
         <div className="flex items-center gap-3">
@@ -246,7 +246,17 @@ export default function VendorPricingMasterSection({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-none">
+        <div className="flex items-center gap-2.5 flex-none flex-wrap sm:flex-nowrap">
+          {/* Rate Calculator Modal Trigger */}
+          <button
+            onClick={() => setIsBenchOpen(true)}
+            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            title="Open Live Rate Calculator Bench"
+          >
+            <Calculator size={15} className="text-emerald-700" />
+            <span>Rate Calculator</span>
+          </button>
+
           <button
             onClick={() => {
               setUploadPartnerCode(activePartner?.code || partners[0]?.code || 'DHL');
@@ -264,7 +274,7 @@ export default function VendorPricingMasterSection({
             onClick={() => setShowAddVendorModal(true)}
             className="px-3 py-2 bg-[var(--brand-dark,#1A4A22)] hover:bg-[#143a1a] text-white rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus size={15} />
+            <Plus size={14} />
             <span>Add Vendor</span>
           </button>
         </div>
@@ -462,33 +472,23 @@ export default function VendorPricingMasterSection({
         </div>
       )}
 
-      {/* ── Floating Action Button (FAB) for Live Rate Test Bench ─────────────── */}
-      <button
-        type="button"
-        onClick={() => setIsBenchOpen((prev) => !prev)}
-        className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-slate-900 hover:bg-black text-white shadow-2xl flex items-center justify-center z-40 transition-all hover:scale-105 active:scale-95 cursor-pointer group"
-        title="Live Rate Test Bench"
-        aria-label="Toggle Live Rate Test Bench"
-      >
-        <Calculator size={22} className="text-emerald-400 group-hover:rotate-6 transition-transform" />
-        <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white shadow-xs" />
-      </button>
-
-      {/* ── Slide-In Drawer for Live Rate Test Bench ──────────────────────────── */}
-      <div
-        className={`fixed top-0 right-0 h-full w-[380px] max-w-[92vw] bg-white border-l border-slate-300 shadow-2xl z-50 transform transition-transform duration-200 ease-in-out overflow-y-auto ${
-          isBenchOpen ? 'translate-x-0' : 'translate-x-full'
-        }`}
-      >
-        <div className="p-4 sm:p-5">
-          <LiveRateTestBench
-            partners={partners}
-            activePartner={activePartner}
-            globalConfig={globalConfig}
-            onClose={() => setIsBenchOpen(false)}
-          />
-        </div>
-      </div>
+      {/* ── Centered Modal for Live Rate Test Bench ──────────────────────────── */}
+      {isBenchOpen && (
+        <PortalModal
+          isOpen={isBenchOpen}
+          onClose={() => setIsBenchOpen(false)}
+          maxWidth="max-w-2xl"
+        >
+          <div className="p-4 sm:p-5">
+            <LiveRateTestBench
+              partners={partners}
+              activePartner={activePartner}
+              globalConfig={globalConfig}
+              onClose={() => setIsBenchOpen(false)}
+            />
+          </div>
+        </PortalModal>
+      )}
 
       {/* ── Modal: Add New Vendor ── */}
       {showAddVendorModal && (

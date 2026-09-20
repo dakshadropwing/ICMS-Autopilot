@@ -280,7 +280,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const navCategories = NAV_CATEGORIES.filter(cat => !('feature' in cat) || hasFeature((cat as any).feature));
 
   return (
-    <div className="flex min-h-screen bg-slate-50/60 font-sans text-slate-900 antialiased">
+    <div className="flex h-screen overflow-hidden bg-slate-50/60 font-sans text-slate-900 antialiased">
       <CommandPalette />
 
       {/* Impersonation banner */}
@@ -310,7 +310,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 bg-[#0f172a] text-slate-300 border-r border-slate-800/80 flex flex-col transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:translate-x-0 h-screen flex-shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-60 bg-[#0f172a] text-slate-300 border-r border-slate-800/80 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 h-screen flex-shrink-0 ${
           navOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
@@ -421,10 +421,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main content wrapper */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar">
 
         {/* Sticky topbar */}
-        <header className="h-14 sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-xs">
+        <header className="h-14 sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-xs shrink-0">
           {/* Left section: Mobile menu button & Search */}
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
