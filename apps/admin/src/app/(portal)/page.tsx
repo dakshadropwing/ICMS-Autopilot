@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi, documentsApi } from '@/lib/api';
+import { getApiBaseUrl, isDevelopmentEnvironment, supportApi, SupportTicket, couponsApi, Coupon, pricingAdminApi, PricingConfig, deliveryPartnersApi, documentsApi, operationsApi } from '@/lib/api';
 import { validateFullName, validateEmail, validatePhone, validatePassword } from '@/lib/validation';
 import {
   LayoutDashboard,
@@ -1323,7 +1323,23 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
   const [showDetail, setShowDetail] = useState(false);
   const [showPrintMenu, setShowPrintMenu] = useState(false);
   const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState(shipment.status);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState('');
   const printMenuRef = useRef<HTMLDivElement>(null);
+
+  const handleStatusSave = async () => {
+    setSavingStatus(true);
+    setStatusError('');
+    try {
+      await operationsApi.updateStatus(shipment.id, { status: selectedStatus as any });
+      onRefresh();
+    } catch (err: any) {
+      setStatusError(err.message || 'Failed to update status');
+    } finally {
+      setSavingStatus(false);
+    }
+  };
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -1503,8 +1519,9 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
             type="button" 
             onClick={() => setShowDetail(true)}
             className="font-mono text-sm font-bold text-[#1a4a22] hover:text-[#0e2a14] hover:underline flex items-center gap-1 cursor-pointer"
+            title="Click to view shipment details"
           >
-            {shipment.booking_number}
+            {shipment.awb_number || shipment.booking_number}
           </button>
         </td>
         <td className="px-4 py-3.5 text-sm font-semibold text-[#0a0d16] max-w-[150px] truncate" title={shipment.user_email || undefined}>
@@ -1515,27 +1532,6 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
         </td>
         <td className="px-4 py-3.5 text-sm font-semibold text-[#262c3f]">{shipment.courier_name ?? '—'}</td>
         <td className="px-4 py-3.5 text-sm font-bold text-[#0a0d16]">{shipment.chargeable_weight ?? shipment.actual_weight} kg</td>
-        <td className="px-4 py-3.5 text-sm font-mono font-bold text-[#0a0d16]">
-          {shipment.awb_number ? (
-            <button 
-              type="button" 
-              onClick={() => setShowAWB(true)} 
-              className="hover:underline text-[#0a0d16] hover:text-[#1a4a22] font-mono cursor-pointer"
-              title="Click to view or edit AWB"
-            >
-              {shipment.awb_number}
-            </button>
-          ) : (
-            <button 
-              type="button" 
-              onClick={() => setShowAWB(true)} 
-              className="text-slate-500 hover:text-emerald-700 italic text-xs font-medium cursor-pointer"
-              title="Assign AWB number"
-            >
-              + Assign AWB
-            </button>
-          )}
-        </td>
         <td className="px-4 py-3.5 text-sm font-medium text-[#262c3f] whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
         <td className="px-4 py-3.5 text-sm font-bold text-[#0a0d16]">
           {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
@@ -2049,9 +2045,6 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                   <th onClick={() => handleSort('weight')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
                     Weight {sortField === 'weight' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('awb')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    AWB {sortField === 'awb' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
                   <th onClick={() => handleSort('date')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
                     Date {sortField === 'date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
@@ -2070,7 +2063,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                     <th className="p-2">
                       <input
                         type="text"
-                        placeholder="Filter booking..."
+                        placeholder="Filter AWB #..."
                         value={colFilters.bookingNumber}
                         onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
                         className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
@@ -2109,15 +2102,6 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                         placeholder="Filter weight..."
                         value={colFilters.weight}
                         onChange={e => setColFilters(f => ({ ...f, weight: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
-                      />
-                    </th>
-                    <th className="p-2">
-                      <input
-                        type="text"
-                        placeholder="Filter AWB..."
-                        value={colFilters.awbNumber}
-                        onChange={e => setColFilters(f => ({ ...f, awbNumber: e.target.value }))}
                         className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
                       />
                     </th>
