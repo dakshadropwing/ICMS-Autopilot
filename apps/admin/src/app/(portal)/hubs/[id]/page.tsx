@@ -16,14 +16,26 @@ const CAN_MANAGE_ROLES = ['admin', 'superadmin', 'hub_manager'];
 const HUB_STAFF_ROLES = ['pickup_executive', 'driver'];
 
 function AssignStaffModal({ hubId, onClose, onSaved }: { hubId: number; onClose: () => void; onSaved: () => void }) {
+  const [candidates, setCandidates] = useState<UserOut[]>([]);
+  const [loadingCandidates, setLoadingCandidates] = useState(true);
   const [userId, setUserId] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    hubsApi.assignableStaff(hubId)
+      .then((list) => {
+        setCandidates(list);
+        if (list.length) setUserId(String(list[0].id));
+      })
+      .catch((err: any) => setError(err?.message || 'Failed to load staff list.'))
+      .finally(() => setLoadingCandidates(false));
+  }, [hubId]);
+
   const submit = async () => {
     const id = parseInt(userId, 10);
     if (!id) {
-      setError('Enter a valid user ID.');
+      setError('Select a staff member to assign.');
       return;
     }
     setSaving(true);
@@ -48,14 +60,21 @@ function AssignStaffModal({ hubId, onClose, onSaved }: { hubId: number; onClose:
           </div>
         )}
         <div>
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">User ID</label>
-          <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+          <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Staff Member</label>
+          <select
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm disabled:opacity-50 disabled:bg-slate-50"
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
-            placeholder="e.g. 42"
-          />
-          <p className="mt-1 text-[11px] text-slate-400">Find the user's ID from the Staff page.</p>
+            disabled={loadingCandidates || candidates.length === 0}
+          >
+            {loadingCandidates && <option>Loading…</option>}
+            {!loadingCandidates && candidates.length === 0 && <option>No eligible staff to assign</option>}
+            {candidates.map((c) => (
+              <option key={c.id} value={c.id}>
+                {(c.full_name || c.email)} — {c.email} ({c.role.replace(/_/g, ' ')})
+              </option>
+            ))}
+          </select>
         </div>
         <div className="flex items-center justify-end gap-2 pt-2">
           <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
@@ -63,7 +82,7 @@ function AssignStaffModal({ hubId, onClose, onSaved }: { hubId: number; onClose:
           </button>
           <button
             onClick={submit}
-            disabled={saving}
+            disabled={saving || loadingCandidates || candidates.length === 0}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
           >
             <Save size={14} /> {saving ? 'Assigning…' : 'Assign'}

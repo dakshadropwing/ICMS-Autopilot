@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -82,6 +83,35 @@ def get_hub(
     out.staff = [UserOut.model_validate(u) for u in staff]
     out.shipments = [_shipment_to_admin_out(s) for s in shipments]
     return out
+
+
+@router.get("/{hub_id}/assignable-staff", response_model=List[UserOut])
+def list_assignable_staff(
+    hub_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("hub.staff.manage")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Staff/rider users in this tenant that `current_user` could assign into
+    this hub — backs the "Assign Existing" dropdown so nobody has to know/type
+    a raw user ID. Excludes customer accounts (never hub roster material),
+    anyone already on this hub's roster, and anyone who outranks the caller
+    (can_manage_user)."""
+    hub = _get_hub_or_404(db, hub_id, tenant_id)
+    require_hub_access(current_user, hub.id, manage=True)
+
+    candidates = (
+        db.query(User)
+        .filter(
+            User.tenant_id == tenant_id,
+            User.is_active == True,  # noqa: E712
+            User.role != "customer",
+            or_(User.hub_id.is_(None), User.hub_id != hub.id),
+        )
+        .order_by(User.full_name, User.email)
+        .all()
+    )
+    return [u for u in candidates if can_manage_user(current_user, u)]
 
 
 @router.post("", response_model=HubOut, status_code=201)

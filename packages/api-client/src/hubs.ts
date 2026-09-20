@@ -17,6 +17,8 @@ export const hubsApi = {
 
   get: (id: number) => request<HubDetailOut>(`/api/hubs/${id}`),
 
+  assignableStaff: (id: number) => request<UserOut[]>(`/api/hubs/${id}/assignable-staff`),
+
   create: (data: HubCreatePayload) =>
     request<HubOut>('/api/hubs', {
       method: 'POST',

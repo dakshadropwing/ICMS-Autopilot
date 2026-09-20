@@ -118,6 +118,29 @@ def test_hub_manager_can_assign_and_unassign_existing_staff(client, make_user, d
     assert unassign.json()["hub_id"] is None
 
 
+def test_assignable_staff_excludes_current_roster_and_unmanageable_users(client, make_user, db):
+    admin = make_user(role="admin")
+    hub = _create_hub(client, admin["headers"])
+    manager = make_user(role="hub_manager")
+    manager_user = db.query(User).filter(User.id == manager["user_id"]).first()
+    manager_user.hub_id = hub["id"]
+    db.commit()
+
+    already_in_hub = make_user(role="pickup_executive")
+    db.query(User).filter(User.id == already_in_hub["user_id"]).update({"hub_id": hub["id"]})
+    db.commit()
+    eligible = make_user(role="driver")
+    outranking = make_user(role="admin")
+
+    resp = client.get(f"/api/hubs/{hub['id']}/assignable-staff", headers=manager["headers"])
+    assert resp.status_code == 200, resp.text
+    ids = [u["id"] for u in resp.json()]
+
+    assert eligible["user_id"] in ids
+    assert already_in_hub["user_id"] not in ids  # already on this hub's roster
+    assert outranking["user_id"] not in ids  # outranks the hub_manager
+
+
 def test_deactivate_hub_is_soft_delete(client, make_user):
     admin = make_user(role="admin")
     hub = _create_hub(client, admin["headers"])

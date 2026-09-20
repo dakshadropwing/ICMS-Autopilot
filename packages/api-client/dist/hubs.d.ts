@@ -5,6 +5,7 @@ import type { HubOut, HubDetailOut, HubCreatePayload, HubUpdatePayload, HubStaff
 export declare const hubsApi: {
     list: () => Promise<HubOut[]>;
     get: (id: number) => Promise<HubDetailOut>;
+    assignableStaff: (id: number) => Promise<UserOut[]>;
     create: (data: HubCreatePayload) => Promise<HubOut>;
     update: (id: number, data: HubUpdatePayload) => Promise<HubOut>;
     remove: (id: number) => Promise<void>;

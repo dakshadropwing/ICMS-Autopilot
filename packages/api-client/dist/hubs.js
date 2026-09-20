@@ -5,6 +5,7 @@ import { request } from './core';
 export const hubsApi = {
     list: () => request('/api/hubs'),
     get: (id) => request(`/api/hubs/${id}`),
+    assignableStaff: (id) => request(`/api/hubs/${id}/assignable-staff`),
     create: (data) => request('/api/hubs', {
         method: 'POST',
         body: JSON.stringify(data),
