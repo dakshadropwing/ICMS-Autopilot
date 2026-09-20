@@ -36,12 +36,11 @@ interface SearchResult {
   url: string;
 }
 
-// Field staff (pickup executives, drivers) use a dedicated mobile-first
-// route instead (src/app/delivery/page.tsx, outside this (portal) route
-// group entirely — it renders its own full-screen shell). Hub managers,
-// by contrast, use this same desktop admin shell as everyone else, just
-// scoped down to the Hubs section by RBAC on the backend.
-const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'];
+// Every staff role — including field roles (pickup_executive, driver) and
+// hub_manager — shares this one admin shell. Per-item RBAC gating below
+// (canSeeNavItem / NAV_CATEGORIES roles) scopes the sidebar down to just
+// what each role can act on, rather than giving each role its own layout.
+const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager', 'pickup_executive', 'driver'];
 
 // Per-item RBAC gating for the sidebar. `roles` lists which non-admin roles
 // may see the item — admin/superadmin always see everything regardless of
@@ -72,6 +71,7 @@ const NAV_CATEGORIES = [
       { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
       { href: '/tracking',       label: 'Tracking',            icon: Radar,           roles: ['operations'] },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
+      { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
     ],
   },
   {
@@ -288,6 +288,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     operations: 'Operations',
     finance: 'Finance',
     pickup_executive: 'Pickup Executive',
+    driver: 'Driver',
     crm: 'CRM',
     hub_manager: 'Hub Manager',
   }[user?.role ?? ''] ?? 'Admin';

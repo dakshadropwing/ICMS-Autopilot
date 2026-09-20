@@ -36,6 +36,7 @@ const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] 
   { label: 'Pickup Console', href: '/pickup-ops', group: 'Operations', roles: ['operations'] },
   { label: 'Tracking', href: '/tracking', group: 'Operations', roles: ['operations'] },
   { label: 'Day-End Report', href: '/reports/day-end', group: 'Operations', roles: ['operations'] },
+  { label: 'Field Operations', href: '/delivery', group: 'Operations', roles: ['operations', 'pickup_executive', 'driver'] },
   { label: 'Hubs', href: '/hubs', group: 'Hub Management', roles: ['operations', 'hub_manager'] },
   { label: 'Pricing & Rates', href: '/pricing', group: 'Finance', roles: ['finance'] },
   { label: 'Delivery Partners', href: '/delivery-partners', group: 'Finance', roles: ['finance'] },
