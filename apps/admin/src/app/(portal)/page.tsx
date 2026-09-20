@@ -113,6 +113,7 @@ interface AdminShipment {
   receiver_state?: string | null;
   receiver_pincode?: string | null;
   receiver_country: string;
+  receiver_address_pending?: boolean | null;
   receiver_lat?: number | null;
   receiver_lng?: number | null;
   actual_weight: number;
@@ -1511,7 +1512,18 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
           {shipment.user_email ?? `#${shipment.customer_id}`}
         </td>
         <td className="px-4 py-3.5 text-sm font-medium text-[#262c3f] whitespace-nowrap">
-          {shipment.sender_city ?? '—'} <span className="text-slate-400">→</span> <span className="font-semibold text-[#0a0d16]">{shipment.receiver_country}</span>
+          <div className="flex flex-col">
+            <div className="flex items-center gap-1">
+              <span>{shipment.sender_city ?? '—'}</span>
+              <span className="text-slate-400">→</span>
+              <span className="font-semibold text-[#0a0d16]">{shipment.receiver_country}</span>
+            </div>
+            {shipment.receiver_address_pending && (
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.2 rounded w-fit mt-0.5 shadow-2xs">
+                ⚠️ Address Pending
+              </span>
+            )}
+          </div>
         </td>
         <td className="px-4 py-3.5 text-sm font-semibold text-[#262c3f]">{shipment.courier_name ?? '—'}</td>
         <td className="px-4 py-3.5 text-sm font-bold text-[#0a0d16]">{shipment.chargeable_weight ?? shipment.actual_weight} kg</td>

@@ -98,6 +98,17 @@ class AWBUpdate(BaseModel):
     courier_name: Optional[str] = None
 
 
+class ReceiverAddressUpdate(BaseModel):
+    receiver_name: str
+    receiver_phone: Optional[str] = None
+    receiver_email: Optional[str] = None
+    receiver_address: str
+    receiver_city: str
+    receiver_state: Optional[str] = None
+    receiver_pincode: Optional[str] = None
+    receiver_country: Optional[str] = None
+
+
 class ShipmentCreate(BaseModel):
     # Sender info
     sender_name: str
@@ -111,7 +122,7 @@ class ShipmentCreate(BaseModel):
     sender_lng: Optional[float] = None
 
     # Receiver info
-    receiver_name: str
+    receiver_name: Optional[str] = None
     receiver_phone: Optional[str] = None
     receiver_email: Optional[str] = None
     receiver_address: Optional[str] = None
@@ -121,6 +132,7 @@ class ShipmentCreate(BaseModel):
     receiver_country: str
     receiver_lat: Optional[float] = None
     receiver_lng: Optional[float] = None
+    receiver_address_pending: Optional[bool] = False
 
     # Package details
     actual_weight: float
@@ -204,6 +216,15 @@ class ShipmentCreate(BaseModel):
                 data["height"] = data["height_cm"]
             if "category" not in data and "package_type" in data:
                 data["category"] = data["package_type"]
+            # If receiver_address_pending is True or receiver_name not provided, supply defaults
+            if data.get("receiver_address_pending") or not data.get("receiver_name"):
+                if not data.get("receiver_name"):
+                    data["receiver_name"] = "To Be Confirmed / Pending Ops Entry"
+                if not data.get("receiver_address"):
+                    data["receiver_address"] = "Pending Ops Confirmation"
+                if not data.get("receiver_city"):
+                    data["receiver_city"] = "Pending Confirmation"
+                data["receiver_address_pending"] = True
         return data
 
     @field_validator("receiver_country")
@@ -238,6 +259,7 @@ class ShipmentOut(BaseModel):
     receiver_country: str
     receiver_lat: Optional[float] = None
     receiver_lng: Optional[float] = None
+    receiver_address_pending: Optional[bool] = False
 
     actual_weight: float
     length: Optional[float] = None

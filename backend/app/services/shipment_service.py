@@ -11,7 +11,7 @@ from app.models.tracking import TrackingEvent
 from app.models.notification import Notification
 from app.models.coupon import Coupon
 from app.models.user import User
-from app.schemas.shipment import ShipmentCreate, ShipmentOut
+from app.schemas.shipment import ShipmentCreate, ShipmentOut, ReceiverAddressUpdate
 from app.schemas.pricing import PricingRequest, BoxDim
 from app.schemas.tracking import (
     PublicNdr,
@@ -19,7 +19,7 @@ from app.schemas.tracking import (
     PublicTrackingEvent,
     PublicTrackingOut,
 )
-from app.services import notification_service
+from app.services import notification_service, audit_service
 from app.services.pricing_service import calculate_pricing
 from typing import List, Optional, Any
 
@@ -245,16 +245,12 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
 
 def validate_customer_receiver_address(req: ShipmentCreate) -> None:
     """Enforce a complete, deliverable receiver address for self-service bookings.
-
-    `ShipmentCreate.receiver_*` fields are Optional at the schema level because
-    `crm_service.accept_quotation_and_book` intentionally creates shipments
-    from a partial lead/quote (state/pincode collected later by ops staff).
-    That path calls `create_shipment` directly, bypassing this check. The
-    customer-facing `POST /api/shipments` endpoint calls this first — the
-    frontend already enforces these, but a direct API call must not be able
-    to create an undeliverable international shipment (no address, no
-    postal code, no phone) just because Pydantic alone allowed it through.
+    If receiver_address_pending is True, skip detailed street address/phone validation
+    as it will be fulfilled by Ops.
     """
+    if getattr(req, "receiver_address_pending", False):
+        return
+
     errors = []
     if not req.receiver_address or len(req.receiver_address.strip()) < 5:
         errors.append("receiver_address (full street address) is required.")
@@ -423,6 +419,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         invoice_number=invoice_num,
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
+        receiver_address_pending=bool(getattr(req, "receiver_address_pending", False)),
         status="booked" if (req.payment_mode == "cash_on_pickup") else "payment_pending",
         payment_mode=req.payment_mode or "prepaid_online",
         # Always starts unpaid. Only the payment flow may advance this.
@@ -993,4 +990,89 @@ def validate_status_transition(current_status: str, new_status: str) -> str:
             detail=f"Invalid transition from '{current_status}' to '{new_status}'. Stage skipping and backward transitions are prohibited."
         )
     return norm_new
+
+
+def update_receiver_address(
+    db: Session,
+    shipment_id: int,
+    data: ReceiverAddressUpdate,
+    actor: User,
+    tenant_id: Optional[int] = None,
+) -> Shipment:
+    """Admin / Ops fulfillment: update or complete the destination receiver address."""
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if tenant_id is not None and actor.role != "superadmin":
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    old_address = {
+        "receiver_name": shipment.receiver_name,
+        "receiver_address": shipment.receiver_address,
+        "receiver_city": shipment.receiver_city,
+        "receiver_state": shipment.receiver_state,
+        "receiver_pincode": shipment.receiver_pincode,
+        "receiver_country": shipment.receiver_country,
+        "receiver_phone": shipment.receiver_phone,
+        "receiver_email": shipment.receiver_email,
+        "receiver_address_pending": shipment.receiver_address_pending,
+    }
+
+    if data.receiver_name:
+        shipment.receiver_name = data.receiver_name.strip()
+    if data.receiver_phone is not None:
+        shipment.receiver_phone = data.receiver_phone.strip() if data.receiver_phone else None
+    if data.receiver_email is not None:
+        shipment.receiver_email = data.receiver_email.strip() if data.receiver_email else None
+    if data.receiver_address:
+        shipment.receiver_address = data.receiver_address.strip()
+    if data.receiver_city:
+        shipment.receiver_city = data.receiver_city.strip()
+    if data.receiver_state:
+        shipment.receiver_state = data.receiver_state.strip()
+    if data.receiver_pincode:
+        shipment.receiver_pincode = data.receiver_pincode.strip()
+    if data.receiver_country:
+        shipment.receiver_country = data.receiver_country.strip()
+
+    shipment.receiver_address_pending = False
+    shipment.updated_at = datetime.datetime.utcnow()
+
+    # Log audit event
+    audit_service.record(
+        db,
+        action="shipment.update_receiver_address",
+        actor=actor,
+        entity_type="shipment",
+        entity_id=shipment.id,
+        old_value=old_address,
+        new_value={
+            "receiver_name": shipment.receiver_name,
+            "receiver_address": shipment.receiver_address,
+            "receiver_city": shipment.receiver_city,
+            "receiver_state": shipment.receiver_state,
+            "receiver_pincode": shipment.receiver_pincode,
+            "receiver_country": shipment.receiver_country,
+            "receiver_phone": shipment.receiver_phone,
+            "receiver_email": shipment.receiver_email,
+            "receiver_address_pending": False,
+        },
+        reason="Admin/Ops updated receiver destination address",
+    )
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title="Destination Address Updated",
+        source="Operations",
+        location=shipment.receiver_city or "Destination",
+        description=f"Receiver address confirmed & updated by {actor.full_name or actor.email}.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    db.commit()
+    db.refresh(shipment)
+    return shipment
+
 

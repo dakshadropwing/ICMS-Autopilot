@@ -38,6 +38,7 @@ class Shipment(Base):
     receiver_country = Column(String, nullable=False)
     receiver_lat = Column(Float, nullable=True)
     receiver_lng = Column(Float, nullable=True)
+    receiver_address_pending = Column(Boolean, default=False, nullable=True, index=True)
 
     # Package details
     actual_weight = Column(Float, nullable=False)

@@ -479,6 +479,8 @@ function BookContent() {
     lat: undefined as number | undefined,
     lng: undefined as number | undefined,
   });
+  // 2 Booking Modes: Option 1 (Full Details) vs Option 2 (Quick Booking - Address Later)
+  const [receiverAddressPending, setReceiverAddressPending] = useState(false);
 
   // Step 4: Promo Code, Payment & KYC State
   const [promoDiscount, setPromoDiscount] = useState<CouponValidateResponse | null>(null);
@@ -595,6 +597,9 @@ function BookContent() {
           if (d.receiver && typeof d.receiver === 'object') {
             setReceiver(prev => ({ ...prev, ...d.receiver }));
           }
+          if (d.receiverAddressPending !== undefined) {
+            setReceiverAddressPending(!!d.receiverAddressPending);
+          }
           if (d.paymentMethod) setPaymentMethod(d.paymentMethod);
           if (d.upiId) setUpiId(d.upiId);
           if (d.useWallet !== undefined) setUseWallet(d.useWallet);
@@ -634,6 +639,7 @@ function BookContent() {
         days,
         sender,
         receiver,
+        receiverAddressPending,
         paymentMethod,
         upiId,
         useWallet,
@@ -647,7 +653,7 @@ function BookContent() {
     isHydrated,
     step, destinationCountry, destinationPostal, category, itemDescription, declaredValue,
     actualWeight, lengthCm, widthCm, heightCm, selectedCourier, selectedService,
-    totalPrice, days, sender, receiver, paymentMethod, upiId, useWallet
+    totalPrice, days, sender, receiver, receiverAddressPending, paymentMethod, upiId, useWallet
   ]);
 
   const handleResetDraft = () => {
@@ -1250,7 +1256,29 @@ function BookContent() {
     e.preventDefault();
     const errors: Record<string, string> = {};
 
-    // Receiver (Foreign Destination) Validations
+    if (receiverAddressPending) {
+      // Option 2: Quick Booking (Receiver details to be filled by Admin / Ops)
+      // Only require valid destination postal code
+      const postalToValidate = destinationPostal || receiver.postal_code;
+      const receiverPostalCheck = validatePostalCode(postalToValidate, destinationCountry);
+      if (!receiverPostalCheck.valid) {
+        errors.receiver_postal_code = receiverPostalCheck.message || 'Valid destination Postal / ZIP Code format is required.';
+      }
+
+      if (Object.keys(errors).length > 0) {
+        setFieldErrors(errors);
+        setError('Please resolve all highlighted fields in destination postal code before continuing.');
+        return;
+      }
+
+      setError('');
+      setFieldErrors({});
+      setStep(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // Option 1: Standard Full Receiver Validations
     if (!receiver.full_name || receiver.full_name.trim().length < 2) {
       errors.receiver_full_name = 'Receiver / Consignee full name is required (min 2 characters).';
     } else if (!/^[a-zA-Z\s.-]{2,60}$/.test(receiver.full_name.trim())) {
@@ -1361,12 +1389,13 @@ function BookContent() {
         pickup_slot: sender.pickup_slot,
         
         // Receiver info (Destination Country)
-        receiver_name: receiver.full_name,
-        receiver_phone: receiver.phone,
+        receiver_address_pending: receiverAddressPending,
+        receiver_name: receiver.full_name || (receiverAddressPending ? 'To Be Filled by Admin/Ops' : ''),
+        receiver_phone: receiver.phone || (receiverAddressPending ? '+0000000000' : ''),
         receiver_email: receiver.email || undefined,
-        receiver_address: receiver.address,
-        receiver_city: receiver.city,
-        receiver_state: receiver.state || receiver.city,
+        receiver_address: receiver.address || (receiverAddressPending ? 'Address details pending - to be updated by operations' : ''),
+        receiver_city: receiver.city || (receiverAddressPending ? 'Pending Ops Entry' : ''),
+        receiver_state: receiver.state || receiver.city || (receiverAddressPending ? 'Pending' : ''),
         receiver_pincode: receiver.postal_code || destinationPostal || '00000',
         receiver_country: destinationCountry,
         receiver_lat: receiver.lat,
@@ -2163,8 +2192,88 @@ function BookContent() {
                         </button>
                       </div>
 
+                      {/* 2-Option Booking Mode Selector */}
+                      <div className="space-y-2">
+                        <label className={LABEL}>Choose Receiver Information Option</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {/* Option 1: Standard Full Details */}
+                          <div
+                            onClick={() => {
+                              setReceiverAddressPending(false);
+                              setFieldErrors({});
+                            }}
+                            className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
+                              !receiverAddressPending
+                                ? 'bg-emerald-50/40 border-brand ring-2 ring-brand/20 shadow-xs'
+                                : 'bg-white border-gray-200 hover:border-brand/40 text-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                                !receiverAddressPending ? 'border-brand bg-brand text-white' : 'border-gray-300 bg-white'
+                              }`}>
+                                {!receiverAddressPending && <Check size={12} strokeWidth={3} />}
+                              </div>
+                              <div>
+                                <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
+                                  <span>Option 1: Complete Receiver Address</span>
+                                </div>
+                                <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
+                                  I have the recipient&apos;s complete delivery address, contact name &amp; phone number ready now.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Option 2: Quick Booking (Address Later) */}
+                          <div
+                            onClick={() => {
+                              setReceiverAddressPending(true);
+                              setFieldErrors({});
+                            }}
+                            className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
+                              receiverAddressPending
+                                ? 'bg-amber-50/60 border-amber-500 ring-2 ring-amber-500/20 shadow-xs'
+                                : 'bg-white border-gray-200 hover:border-amber-400 text-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                                receiverAddressPending ? 'border-amber-600 bg-amber-600 text-white' : 'border-gray-300 bg-white'
+                              }`}>
+                                {receiverAddressPending && <Check size={12} strokeWidth={3} />}
+                              </div>
+                              <div>
+                                <div className="text-xs font-extrabold text-ink flex items-center gap-1.5">
+                                  <span>Option 2: Provide Address Later (Quick Booking)</span>
+                                  <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase">Ops Assisted</span>
+                                </div>
+                                <p className="text-[11px] text-ink-soft mt-0.5 leading-snug">
+                                  Book now with country &amp; pincode. UniEx Admin / Operations team will enter the full delivery address later.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Option 2 Active Notice */}
+                      {receiverAddressPending && (
+                        <div className="bg-amber-50/80 border-2 border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-950">
+                          <Info size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                          <div className="space-y-1">
+                            <p className="font-extrabold text-amber-900">
+                              Quick Booking Mode Active
+                            </p>
+                            <p className="text-[11px] text-amber-800 leading-relaxed">
+                              Your shipment is locked for destination <strong>{destinationCountry}</strong> (Postal code: <strong>{destinationPostal || receiver.postal_code || 'N/A'}</strong>). You can complete booking and payment right away. The detailed recipient address can be filled by UniEx Admin / Operations desk anytime before dispatch.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Saved Addresses quick-selector for Receiver */}
-                      {savedReceiverAddresses.length > 0 && (
+                      {!receiverAddressPending && savedReceiverAddresses.length > 0 && (
                         <div className="bg-brand-light/60 border border-brand/20 rounded-xl p-2.5 transition-all">
                           <div className="flex items-center justify-between mb-1.5">
                             <label className="block text-[10px] font-bold text-brand uppercase tracking-wider flex items-center gap-1">
@@ -2213,15 +2322,17 @@ function BookContent() {
                         </div>
                       )}
 
-                      {/* Recipient Full Name */}
+                      {/* Recipient Detailed Fields (Conditional Requirement) */}
                       <div>
-                        <label className={LABEL}>Receiver / Consignee Full Name *</label>
+                        <label className={LABEL}>
+                          Receiver / Consignee Full Name {receiverAddressPending ? '(Optional - Ops will fill if empty)' : '*'}
+                        </label>
                         <input 
-                          required 
+                          required={!receiverAddressPending} 
                           value={receiver.full_name} 
                           onChange={e => setR('full_name', e.target.value)} 
                           className={fieldErrors.receiver_full_name ? INPUT_ERROR : INPUT_VALID} 
-                          placeholder="Recipient's legal full name (as on identity doc)" 
+                          placeholder={receiverAddressPending ? "Recipient legal name (optional for quick booking)" : "Recipient's legal full name (as on identity doc)"} 
                         />
                         {fieldErrors.receiver_full_name && (
                           <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2234,10 +2345,10 @@ function BookContent() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className={LABEL}>
-                            Receiver Phone Number ({COUNTRY_DIAL_CODE[destinationCountry] || 'Intl'}) *
+                            Receiver Phone Number ({COUNTRY_DIAL_CODE[destinationCountry] || 'Intl'}) {receiverAddressPending ? '(Optional)' : '*'}
                           </label>
                           <input 
-                            required 
+                            required={!receiverAddressPending} 
                             type="tel" 
                             value={receiver.phone} 
                             onChange={e => setR('phone', e.target.value)} 
@@ -2269,13 +2380,15 @@ function BookContent() {
 
                       {/* Delivery Street Address */}
                       <div>
-                        <label className={LABEL}>Delivery Street Address *</label>
+                        <label className={LABEL}>
+                          Delivery Street Address {receiverAddressPending ? '(Optional - Ops will fill if empty)' : '*'}
+                        </label>
                         <input 
-                          required 
+                          required={!receiverAddressPending} 
                           value={receiver.address} 
                           onChange={e => setR('address', e.target.value)} 
                           className={fieldErrors.receiver_address ? INPUT_ERROR : INPUT_VALID} 
-                          placeholder="Building / Suite / Apt, Street Name" 
+                          placeholder={receiverAddressPending ? "Street address (optional for quick booking)" : "Building / Suite / Apt, Street Name"} 
                         />
                         {fieldErrors.receiver_address && (
                           <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2287,9 +2400,11 @@ function BookContent() {
                       {/* City & State */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                          <label className={LABEL}>Destination City *</label>
+                          <label className={LABEL}>
+                            Destination City {receiverAddressPending ? '(Optional)' : '*'}
+                          </label>
                           <input 
-                            required 
+                            required={!receiverAddressPending} 
                             value={receiver.city} 
                             onChange={e => setR('city', e.target.value)} 
                             className={fieldErrors.receiver_city ? INPUT_ERROR : INPUT_VALID} 
@@ -2302,9 +2417,11 @@ function BookContent() {
                           )}
                         </div>
                         <div>
-                          <label className={LABEL}>State / Province / Region *</label>
+                          <label className={LABEL}>
+                            State / Province / Region {receiverAddressPending ? '(Optional)' : '*'}
+                          </label>
                           <input 
-                            required 
+                            required={!receiverAddressPending} 
                             value={receiver.state} 
                             onChange={e => setR('state', e.target.value)} 
                             className={fieldErrors.receiver_state ? INPUT_ERROR : INPUT_VALID} 
@@ -2337,71 +2454,77 @@ function BookContent() {
                       </div>
 
                       {/* Save Recipient Address */}
-                      <div className="bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="flex items-center gap-2 cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={saveReceiverAddress}
-                              onChange={e => setSaveReceiverAddress(e.target.checked)}
-                              className="w-3.5 h-3.5 text-brand rounded accent-brand cursor-pointer"
-                            />
-                            <span className="text-[11px] font-bold text-ink flex items-center gap-1">
-                              <Bookmark size={12} className="text-brand" /> Save recipient to Address Book
-                            </span>
-                          </label>
-                          {saveReceiverAddress && (
-                            <button
-                              type="button"
-                              onClick={handleSaveReceiverAddressNow}
-                              disabled={savingReceiverAddress || !!receiverSavedSuccess}
-                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-brand text-white hover:bg-brand-dark transition-all flex items-center gap-1 shadow-2xs disabled:opacity-70 cursor-pointer"
-                            >
-                              {savingReceiverAddress ? (
-                                <Loader2 size={10} className="animate-spin" />
-                              ) : receiverSavedSuccess ? (
-                                <Check size={10} strokeWidth={3} />
-                              ) : (
-                                <Save size={10} />
-                              )}
-                              {receiverSavedSuccess ? 'Saved' : 'Save'}
-                            </button>
+                      {!receiverAddressPending && (
+                        <div className="bg-[#F6FAF6] border border-brand/20 rounded-xl p-2.5 transition-all">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="flex items-center gap-2 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={saveReceiverAddress}
+                                onChange={e => setSaveReceiverAddress(e.target.checked)}
+                                className="w-3.5 h-3.5 text-brand rounded accent-brand cursor-pointer"
+                              />
+                              <span className="text-[11px] font-bold text-ink flex items-center gap-1">
+                                <Bookmark size={12} className="text-brand" /> Save recipient to Address Book
+                              </span>
+                            </label>
+                            {saveReceiverAddress && (
+                              <button
+                                type="button"
+                                onClick={handleSaveReceiverAddressNow}
+                                disabled={savingReceiverAddress || !!receiverSavedSuccess}
+                                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-brand text-white hover:bg-brand-dark transition-all flex items-center gap-1 shadow-2xs disabled:opacity-70 cursor-pointer"
+                              >
+                                {savingReceiverAddress ? (
+                                  <Loader2 size={10} className="animate-spin" />
+                                ) : receiverSavedSuccess ? (
+                                  <Check size={10} strokeWidth={3} />
+                                ) : (
+                                  <Save size={10} />
+                                )}
+                                {receiverSavedSuccess ? 'Saved' : 'Save'}
+                              </button>
+                            )}
+                          </div>
+
+                          {receiverSavedSuccess && (
+                            <p className="text-[10px] text-brand font-bold mt-1.5 flex items-center gap-1 bg-brand-light/70 px-2 py-1 rounded-lg border border-brand/30">
+                              <CheckCircle2 size={12} /> {receiverSavedSuccess}
+                            </p>
+                          )}
+
+                          {saveReceiverAddress && !receiverSavedSuccess && (
+                            <div className="mt-2 pt-2 border-t border-brand/15 flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10px] font-bold text-ink-soft uppercase">Tag:</span>
+                              {['Receiver', 'Client', 'Branch', 'Home', 'Office'].map(tag => (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => setReceiverAddressLabel(tag)}
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                                    receiverAddressLabel === tag
+                                      ? 'bg-brand text-white border-brand'
+                                      : 'bg-white text-ink border-gray-200 hover:border-brand/40'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              ))}
+                            </div>
                           )}
                         </div>
-
-                        {receiverSavedSuccess && (
-                          <p className="text-[10px] text-brand font-bold mt-1.5 flex items-center gap-1 bg-brand-light/70 px-2 py-1 rounded-lg border border-brand/30">
-                            <CheckCircle2 size={12} /> {receiverSavedSuccess}
-                          </p>
-                        )}
-
-                        {saveReceiverAddress && !receiverSavedSuccess && (
-                          <div className="mt-2 pt-2 border-t border-brand/15 flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[10px] font-bold text-ink-soft uppercase">Tag:</span>
-                            {['Receiver', 'Client', 'Branch', 'Home', 'Office'].map(tag => (
-                              <button
-                                key={tag}
-                                type="button"
-                                onClick={() => setReceiverAddressLabel(tag)}
-                                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                                  receiverAddressLabel === tag
-                                    ? 'bg-brand text-white border-brand'
-                                    : 'bg-white text-ink border-gray-200 hover:border-brand/40'
-                                }`}
-                              >
-                                {tag}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                      )}
 
                       {/* Customs Manifest Notice */}
                       <div className="bg-[#F9FBF9] border border-gray-200 rounded-xl p-2.5 flex items-start gap-2 text-xs text-gray-700">
                         <FileText size={15} className="text-brand shrink-0 mt-0.5" />
                         <div className="flex-1 text-[11px]">
                           <span className="font-extrabold text-ink mr-1.5">Customs Clearance Manifest:</span>
-                          <span className="text-ink-soft">Commercial invoice & airway declarations are automatically generated upon booking.</span>
+                          <span className="text-ink-soft">
+                            {receiverAddressPending
+                              ? 'Destination customs documents will be updated once Admin/Ops completes recipient address details.'
+                              : 'Commercial invoice & airway declarations are automatically generated upon booking.'}
+                          </span>
                         </div>
                       </div>
 
@@ -2442,7 +2565,7 @@ function BookContent() {
                           <div className="min-w-0">
                             <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest block">Shipment Lane</span>
                             <span className="text-xs font-extrabold text-ink break-words">
-                              {sender.city}, India ➔ {receiver.city}, {destinationCountry} ({destinationPostal || receiver.postal_code})
+                              {sender.city || 'India'}, India ➔ {receiverAddressPending ? (receiver.city ? `${receiver.city}, ` : '') + `${destinationCountry} (Address to be entered by Ops)` : `${receiver.city || 'Destination'}, ${destinationCountry}`} ({destinationPostal || receiver.postal_code})
                             </span>
                           </div>
                           <div className="shrink-0 text-right">
