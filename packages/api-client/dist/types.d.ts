@@ -128,10 +128,6 @@ export interface SenderAddressUpdate {
     sender_state?: string | null;
     sender_pincode?: string | null;
 }
-export interface BookingOtpSendResponse {
-    message: string;
-    dev_otp?: string | null;
-}
 export interface ShipmentCreate {
     sender_name?: string;
     sender_phone?: string;
@@ -154,7 +150,9 @@ export interface ShipmentCreate {
     receiver_lat?: number;
     receiver_lng?: number;
     receiver_address_pending?: boolean;
-    actual_weight: number;
+    actual_weight?: number;
+    /** True when the customer doesn't know the exact weight/dimensions at booking time — the backend charges a conservative advance estimate instead. */
+    weight_pending?: boolean;
     length?: number;
     width?: number;
     height?: number;
@@ -169,8 +167,6 @@ export interface ShipmentCreate {
     pickup_slot?: string;
     coupon_code?: string;
     payment_mode?: string;
-    /** SMS OTP sent to the customer's own phone via shipmentsApi.sendBookingOtp(), required to confirm this booking. */
-    otp_code?: string;
 }
 export interface TrackingEvent {
     id: number;
@@ -205,6 +201,9 @@ export interface ShipmentOut {
     receiver_lng?: number | null;
     receiver_address_pending?: boolean | null;
     actual_weight: number;
+    weight_pending?: boolean | null;
+    advance_amount?: number | null;
+    balance_due?: number | null;
     length?: number | null;
     width?: number | null;
     height?: number | null;

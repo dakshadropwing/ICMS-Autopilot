@@ -8,7 +8,7 @@ import {
   Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
-  Bookmark, Save, Building, Home, Briefcase, X, Lock, Smartphone
+  Bookmark, Save, Building, Home, Briefcase, X, Lock
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
@@ -27,6 +27,9 @@ import { isDomesticDestination } from '@/lib/validation';
 
 const API_URL = getApiBaseUrl();
 const DRAFT_STORAGE_KEY = 'uniex_booking_draft_v1';
+// Mirrors backend MINIMUM_ESTIMATE_WEIGHT_KG (schemas/shipment.py) — the
+// conservative floor weight used to price a weight-pending booking.
+const MINIMUM_ESTIMATE_WEIGHT_KG = 1.0;
 
 // Country → ISO 3166-1 alpha-2 code (for Zippopotam postal lookup)
 const COUNTRY_ISO2: Record<string, string> = {
@@ -442,6 +445,10 @@ function BookContent() {
   const [itemDescription, setItemDescription] = useState('');
   const [declaredValue, setDeclaredValue] = useState<number | ''>('');
   const [actualWeight, setActualWeight] = useState<number>(urlWeight);
+  // True when the customer doesn't know the exact weight/dimensions yet —
+  // the backend charges a conservative 1kg-floor advance estimate and
+  // records a balance_due once ops re-weighs the package.
+  const [weightPending, setWeightPending] = useState(false);
   const [lengthCm, setLengthCm] = useState<number | ''>(urlLength ?? '');
   const [widthCm, setWidthCm] = useState<number | ''>(urlWidth ?? '');
   const [heightCm, setHeightCm] = useState<number | ''>(urlHeight ?? '');
@@ -465,13 +472,6 @@ function BookContent() {
   const [pincodeResolvedMsg, setPincodeResolvedMsg] = useState('');
   // 2 Booking Modes: Option 1 (Full Pickup Details) vs Option 2 (Quick Booking - Address Later)
   const [senderAddressPending, setSenderAddressPending] = useState(false);
-
-  // Booking-confirmation SMS OTP — required before the final submit succeeds.
-  const [bookingOtpSent, setBookingOtpSent] = useState(false);
-  const [bookingOtpCode, setBookingOtpCode] = useState('');
-  const [bookingOtpSending, setBookingOtpSending] = useState(false);
-  const [bookingOtpError, setBookingOtpError] = useState('');
-  const [bookingOtpDevCode, setBookingOtpDevCode] = useState<string | null>(null);
 
   // Step 3: Receiver State (International Destination)
   const [receiver, setReceiver] = useState({
@@ -545,9 +545,10 @@ function BookContent() {
   }, [lengthCm, widthCm, heightCm]);
 
   const chargeableWeight = useMemo(() => {
+    if (weightPending) return MINIMUM_ESTIMATE_WEIGHT_KG;
     const act = typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 0);
     return Math.round(act * 100) / 100;
-  }, [actualWeight]);
+  }, [actualWeight, weightPending]);
 
   // Live Carrier Options State
   const [carrierOptions, setCarrierOptions] = useState<CourierOption[]>([]);
@@ -723,10 +724,10 @@ function BookContent() {
       const res = await pricingApi.calculate({
         destination_country: destinationCountry,
         destination_postal_code: destinationPostal || '',
-        actual_weight: typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0),
-        length: typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined),
-        width: typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined),
-        height: typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined),
+        actual_weight: weightPending ? MINIMUM_ESTIMATE_WEIGHT_KG : (typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0)),
+        length: weightPending ? undefined : (typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined)),
+        width: weightPending ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
+        height: weightPending ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
         category: category,
         is_medicine: selectedCatObj?.isMed || false,
         is_electronics: selectedCatObj?.isElec || false,
@@ -773,7 +774,7 @@ function BookContent() {
 
   useEffect(() => {
     fetchRates();
-  }, [destinationCountry, destinationPostal, actualWeight, lengthCm, widthCm, heightCm, category]);
+  }, [destinationCountry, destinationPostal, actualWeight, weightPending, lengthCm, widthCm, heightCm, category]);
 
   // Fetch KYC status, saved addresses, wallet balance on user login
   const fetchKyc = async () => {
@@ -1234,7 +1235,7 @@ function BookContent() {
     if (declaredValue === '' || typeof declaredValue !== 'number' || declaredValue <= 0) {
       errors.declaredValue = 'Declared customs value must be greater than ₹0.';
     }
-    if (!actualWeight || actualWeight < 0.1 || actualWeight > 100) {
+    if (!weightPending && (!actualWeight || actualWeight < 0.1 || actualWeight > 100)) {
       errors.actualWeight = 'Weight must be between 0.1 kg and 100 kg.';
     }
     if (!selectedCourier) {
@@ -1431,34 +1432,10 @@ function BookContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // ─── Booking-confirmation SMS OTP ──────────────────────────────────────────
-  const handleSendBookingOtp = async () => {
-    setBookingOtpError('');
-    setBookingOtpSending(true);
-    try {
-      const res = await shipmentsApi.sendBookingOtp();
-      setBookingOtpSent(true);
-      setBookingOtpDevCode(res.dev_otp || null);
-    } catch (err: any) {
-      setBookingOtpError(err?.message || 'Failed to send OTP. Please try again.');
-    } finally {
-      setBookingOtpSending(false);
-    }
-  };
-
   // ─── Final Pay & Book Submission ───────────────────────────────────────────
   const handlePayAndBook = async () => {
     if (!isLoggedIn) {
       router.push('/login?redirect=/book');
-      return;
-    }
-
-    if (!bookingOtpSent) {
-      setError('Please request and enter the SMS OTP sent to your phone to confirm this booking.');
-      return;
-    }
-    if (!bookingOtpCode || bookingOtpCode.trim().length !== 6) {
-      setError('Please enter the 6-digit OTP sent to your phone.');
       return;
     }
 
@@ -1488,7 +1465,6 @@ function BookContent() {
         sender_lng: sender.lng,
         pickup_date: sender.pickup_date,
         pickup_slot: sender.pickup_slot,
-        otp_code: bookingOtpCode,
 
         // Receiver info (Destination Country)
         receiver_address_pending: receiverAddressPending,
@@ -1504,10 +1480,11 @@ function BookContent() {
         receiver_lng: receiver.lng,
 
         // Package details & Dimensions
-        actual_weight: typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0),
-        length: typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined),
-        width: typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined),
-        height: typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined),
+        weight_pending: weightPending,
+        actual_weight: weightPending ? undefined : (typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 1.0)),
+        length: weightPending ? undefined : (typeof lengthCm === 'number' ? lengthCm : (parseFloat(String(lengthCm)) || undefined)),
+        width: weightPending ? undefined : (typeof widthCm === 'number' ? widthCm : (parseFloat(String(widthCm)) || undefined)),
+        height: weightPending ? undefined : (typeof heightCm === 'number' ? heightCm : (parseFloat(String(heightCm)) || undefined)),
         category: category,
         item_description: itemDescription,
         declared_value: typeof declaredValue === 'number' ? declaredValue : 1000,
@@ -1746,75 +1723,101 @@ function BookContent() {
 
                         {/* Weight and Dimensions */}
                         <div className="space-y-1.5">
-                          <div className="grid grid-cols-4 gap-2">
-                            <div>
-                              <label className={LABEL}>Weight (KG) *</label>
-                              <div className="relative">
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  min="0.1"
-                                  max="100"
-                                  value={actualWeight ?? ''}
-                                  onChange={e => {
-                                    const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
-                                    setActualWeight(val);
-                                    setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
-                                  }}
-                                  className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
-                                  required
-                                />
-                              </div>
-                            </div>
+                          <label className="flex items-start gap-2 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={weightPending}
+                              onChange={e => {
+                                setWeightPending(e.target.checked);
+                                setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                              }}
+                              className="mt-0.5 accent-amber-600 w-3.5 h-3.5 shrink-0"
+                            />
+                            <span className="text-[11px] font-semibold text-amber-900 leading-snug">
+                              I don't know the exact weight/dimensions yet — charge me an advance estimate now, and I'll pay any balance once you weigh the package.
+                            </span>
+                          </label>
 
-                            <div>
-                              <label className={LABEL}>Length (CM)</label>
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="e.g. 10"
-                                value={lengthCm ?? ''}
-                                onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                className={INPUT_VALID}
-                              />
-                            </div>
-
-                            <div>
-                              <label className={LABEL}>Width (CM)</label>
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="e.g. 10"
-                                value={widthCm ?? ''}
-                                onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                className={INPUT_VALID}
-                              />
-                            </div>
-
-                            <div>
-                              <label className={LABEL}>Height (CM)</label>
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="e.g. 10"
-                                value={heightCm ?? ''}
-                                onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                                className={INPUT_VALID}
-                              />
-                            </div>
-                          </div>
-                          {fieldErrors.actualWeight && <p className="text-[11px] text-red-600 font-bold">{fieldErrors.actualWeight}</p>}
-
-                          {/* Volumetric Weight Formula Breakdown */}
-                          <div className="flex items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-1.5 text-[11px]">
-                            <div className="flex items-center gap-1.5 text-emerald-900 font-semibold truncate">
+                          {weightPending ? (
+                            <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-2 text-[11px] text-emerald-900 font-semibold">
                               <Scale size={13} className="text-emerald-700 shrink-0" />
-                              <span>Actual: <b>{actualWeight} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
+                              <span>
+                                Advance estimate based on <b>{MINIMUM_ESTIMATE_WEIGHT_KG} kg</b> (minimum billable weight). Chargeable: <b>{chargeableWeight} KG</b>
+                              </span>
                             </div>
-                            <div className="bg-brand text-white font-black text-[10px] px-2 py-0.5 rounded-lg shrink-0">
-                              Chargeable: {chargeableWeight} KG
-                            </div>
-                          </div>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-4 gap-2">
+                                <div>
+                                  <label className={LABEL}>Weight (KG) *</label>
+                                  <div className="relative">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      min="0.1"
+                                      max="100"
+                                      value={actualWeight ?? ''}
+                                      onChange={e => {
+                                        const val = e.target.value === '' ? ('' as any) : parseFloat(e.target.value);
+                                        setActualWeight(val);
+                                        setFieldErrors(fe => { const c = { ...fe }; delete c.actualWeight; return c; });
+                                      }}
+                                      className={fieldErrors.actualWeight ? INPUT_ERROR : INPUT_VALID}
+                                      required
+                                    />
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Length (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={lengthCm ?? ''}
+                                    onChange={e => setLengthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Width (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={widthCm ?? ''}
+                                    onChange={e => setWidthCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className={LABEL}>Height (CM)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 10"
+                                    value={heightCm ?? ''}
+                                    onChange={e => setHeightCm(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                                    className={INPUT_VALID}
+                                  />
+                                </div>
+                              </div>
+                              {fieldErrors.actualWeight && <p className="text-[11px] text-red-600 font-bold">{fieldErrors.actualWeight}</p>}
+
+                              {/* Volumetric Weight Formula Breakdown */}
+                              <div className="flex items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+                                <div className="flex items-center gap-1.5 text-emerald-900 font-semibold truncate">
+                                  <Scale size={13} className="text-emerald-700 shrink-0" />
+                                  <span>Actual: <b>{actualWeight} kg</b> · Vol: <b>{volumetricWeight} kg</b></span>
+                                </div>
+                                <div className="bg-brand text-white font-black text-[10px] px-2 py-0.5 rounded-lg shrink-0">
+                                  Chargeable: {chargeableWeight} KG
+                                </div>
+                              </div>
+                            </>
+                          )}
                         </div>
 
                         {/* Description & Declared Value */}
@@ -2929,63 +2932,16 @@ function BookContent() {
                         </div>
                       )}
 
-                      {/* SMS OTP Confirmation — required before the booking can be submitted */}
-                      <div className="space-y-2 bg-[#F9FBF9] p-3.5 rounded-xl border border-gray-100">
-                        <label className={LABEL}>Confirm Your Booking via SMS OTP *</label>
-                        {!bookingOtpSent ? (
-                          <button
-                            type="button"
-                            onClick={handleSendBookingOtp}
-                            disabled={bookingOtpSending}
-                            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border-2 border-brand text-brand bg-white hover:bg-brand-light transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {bookingOtpSending ? (
-                              <>
-                                <Loader2 size={14} className="animate-spin" /> Sending OTP…
-                              </>
-                            ) : (
-                              <>
-                                <Smartphone size={14} /> Send OTP to My Phone
-                              </>
-                            )}
-                          </button>
-                        ) : (
-                          <div className="space-y-1.5">
-                            <div className="flex gap-2">
-                              <input
-                                value={bookingOtpCode}
-                                onChange={e => setBookingOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                                maxLength={6}
-                                inputMode="numeric"
-                                placeholder="Enter 6-digit OTP"
-                                className={`font-mono tracking-widest ${INPUT_VALID}`}
-                              />
-                              <button
-                                type="button"
-                                onClick={handleSendBookingOtp}
-                                disabled={bookingOtpSending}
-                                className="shrink-0 px-3 py-2 rounded-xl text-[11px] font-bold text-brand border-2 border-brand/30 hover:border-brand bg-white cursor-pointer disabled:opacity-50"
-                              >
-                                {bookingOtpSending ? <Loader2 size={12} className="animate-spin" /> : 'Resend'}
-                              </button>
-                            </div>
-                            <p className="text-[11px] text-ink-soft font-medium">
-                              OTP sent to your registered mobile number. Valid for 5 minutes.
-                              {bookingOtpDevCode && (
-                                <span className="block text-[10px] text-amber-700 font-bold mt-0.5">DEV ONLY — code: {bookingOtpDevCode}</span>
-                              )}
-                            </p>
-                          </div>
-                        )}
-                        {bookingOtpError && (
-                          <p className="text-[11px] text-red-600 font-bold flex items-center gap-1">
-                            <AlertCircle size={11} /> {bookingOtpError}
-                          </p>
-                        )}
-                      </div>
-
                       {/* Final Confirm Button */}
                       <div>
+                        {weightPending && (
+                          <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 mb-3 shadow-2xs">
+                            <Info size={15} className="text-amber-600 shrink-0" />
+                            <span>
+                              Advance amount ₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN')} charged now, based on a {MINIMUM_ESTIMATE_WEIGHT_KG}kg estimate. A balance may apply once we weigh your package — payable by UPI, wallet, or cash.
+                            </span>
+                          </div>
+                        )}
                         {((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000) && (
                           <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-900 text-[11px] font-semibold flex items-center gap-2 mb-3 shadow-2xs">
                             <AlertCircle size={15} className="text-red-600 shrink-0" />
@@ -2996,7 +2952,7 @@ function BookContent() {
                         )}
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting || !bookingOtpSent || bookingOtpCode.trim().length !== 6 || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
+                          disabled={submitting || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
                           className="w-full py-3.5 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (

@@ -452,6 +452,14 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         pickup_slot=req.pickup_slot,
         receiver_address_pending=bool(getattr(req, "receiver_address_pending", False)),
         sender_address_pending=bool(getattr(req, "sender_address_pending", False)),
+        weight_pending=bool(getattr(req, "weight_pending", False)),
+        # total_price above was already computed against the estimate weight
+        # (schema validator floors it at MINIMUM_ESTIMATE_WEIGHT_KG when
+        # weight_pending) — freeze that as the advance so a later reprice in
+        # update_shipment_measurements() has a fixed baseline to bill against,
+        # rather than comparing against a total_price that's since moved.
+        advance_amount=total_price if getattr(req, "weight_pending", False) else None,
+        balance_due=0.0,
         status="booked" if (req.payment_mode == "cash_on_pickup") else "payment_pending",
         payment_mode=req.payment_mode or "prepaid_online",
         # Always starts unpaid. Only the payment flow may advance this.
@@ -909,6 +917,16 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
                 if chosen.gst:
                     shipment.gst = chosen.gst
 
+                # weight_pending shipments were only ever charged advance_amount
+                # (the estimate at booking time) — the gap between that and the
+                # now-corrected total_price is what's actually still owed.
+                # Regular (non-weight_pending) shipments are unaffected: this
+                # repricing already silently overwrites total_price for them too
+                # with no payment reconciliation, a pre-existing gap out of scope
+                # here — this only closes it for the new advance/balance flow.
+                if shipment.weight_pending and shipment.advance_amount is not None:
+                    shipment.balance_due = round(max(0.0, new_total - shipment.advance_amount), 2)
+
                 import logging as _log
                 _log.getLogger("icms.shipment").info(
                     "REPRICE %s: %.2f → %.2f (carrier: %s, chargeable %.2f kg, was booked %.2f kg)",
@@ -1179,6 +1197,69 @@ def update_sender_address(
         source="Operations",
         location=shipment.sender_city or "Origin",
         description=f"Sender address confirmed & updated by {actor.full_name or actor.email}.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    db.commit()
+    db.refresh(shipment)
+    return shipment
+
+
+def record_cash_balance_payment(
+    db: Session,
+    shipment_id: int,
+    amount: float,
+    actor: User,
+    tenant_id: Optional[int] = None,
+    notes: Optional[str] = None,
+) -> Shipment:
+    """Staff-recorded settlement of a shipment's outstanding balance_due, collected
+    in cash (at delivery, pickup, or over the counter) rather than online.
+
+    Mirrors vendor_bill_service.record_bill_payment's overpayment guard — a cash
+    collection cannot exceed what's actually owed, so a fat-fingered amount can't
+    silently push balance_due negative.
+    """
+    from app.models.shipment_balance_payment import ShipmentBalancePayment
+
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if tenant_id is not None and actor.role != "superadmin":
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    balance = round(float(shipment.balance_due or 0.0), 2)
+    if balance <= 0:
+        raise HTTPException(status_code=400, detail="No outstanding balance on this shipment.")
+
+    amt = round(float(amount), 2)
+    if amt <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero.")
+    if amt > balance + 0.01:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Amount ({amt}) exceeds the outstanding balance of {balance} on this shipment.",
+        )
+
+    db.add(ShipmentBalancePayment(
+        shipment_id=shipment.id,
+        amount=amt,
+        method="cash",
+        status="paid",
+        recorded_by_user_id=actor.id,
+        notes=notes,
+        paid_at=datetime.datetime.utcnow(),
+    ))
+    shipment.balance_due = round(max(0.0, balance - amt), 2)
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title="Balance Payment Received",
+        source="Operations",
+        location=shipment.receiver_city or shipment.sender_city or "India",
+        description=f"₹{amt:,.2f} collected in cash by {actor.full_name or actor.email}.",
         timestamp=datetime.datetime.utcnow(),
     ))
 

@@ -17,13 +17,20 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.core.config import settings
-from app.core.deps import get_db, get_current_user
+from app.core.deps import get_db, get_current_user, require_role
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
-from app.services import payment_service, notification_service
+from app.services import payment_service, notification_service, shipment_service
 from app.services.email_service import send_payment_confirmation as send_payment_email
+
+# Staff roles permitted to record a manual cash balance payment — same set
+# used for AWB/tracking-grade operations in api/shipments.py.
+BALANCE_CASH_ROLES = (
+    "superadmin", "admin", "pickup_executive", "operations", "driver",
+    "staff", "crm", "finance", "manager", "branch_admin", "tenant_admin",
+)
 
 logger = logging.getLogger("icms.payments")
 
@@ -246,3 +253,82 @@ def get_payment_status(
         razorpay_order_id=shipment.razorpay_order_id,
         total_price=shipment.total_price,
     )
+
+
+# ---------------------------------------------------------------------------
+# Balance payment (weight_pending true-up)
+# ---------------------------------------------------------------------------
+
+class BalanceOrderRequest(BaseModel):
+    shipment_id: int
+
+
+class VerifyBalancePaymentRequest(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str = Field(..., min_length=1)
+
+
+class CashBalancePaymentRequest(BaseModel):
+    amount: float
+    notes: Optional[str] = None
+
+
+@router.post("/balance/create-order")
+def create_balance_order(
+    req: BalanceOrderRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Create a Razorpay order for a shipment's outstanding balance_due
+    (the gap between the weight-pending advance estimate and the true price
+    once ops re-weighs the package)."""
+    return payment_service.create_balance_payment_order(req.shipment_id, db, current_user.id, current_user.tenant_id)
+
+
+@router.post("/balance/verify")
+def verify_balance_order(
+    req: VerifyBalancePaymentRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Verify a balance-payment Razorpay order and settle it against the shipment."""
+    ledger = payment_service.verify_balance_payment(
+        razorpay_order_id=req.razorpay_order_id,
+        razorpay_payment_id=req.razorpay_payment_id,
+        razorpay_signature=req.razorpay_signature,
+        db=db,
+        customer_id=current_user.id,
+        tenant_id=current_user.tenant_id,
+    )
+    return {"message": "Balance payment verified successfully", "status": ledger.status, "amount": ledger.amount}
+
+
+@router.post("/balance/{shipment_id}/wallet")
+def pay_balance_via_wallet(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Settle a shipment's outstanding balance_due from the customer's wallet."""
+    ledger = payment_service.pay_balance_with_wallet(shipment_id, db, current_user.id, current_user.tenant_id)
+    return {"message": "Balance settled from wallet", "status": ledger.status, "amount": ledger.amount}
+
+
+@router.post("/balance/{shipment_id}/cash")
+def record_balance_cash_payment(
+    shipment_id: int,
+    req: CashBalancePaymentRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*BALANCE_CASH_ROLES)),
+):
+    """Staff-only: record a shipment balance payment collected in cash."""
+    shipment = shipment_service.record_cash_balance_payment(
+        db,
+        shipment_id=shipment_id,
+        amount=req.amount,
+        actor=current_user,
+        tenant_id=current_user.tenant_id,
+        notes=req.notes,
+    )
+    return {"message": "Cash balance payment recorded", "balance_due": shipment.balance_due}

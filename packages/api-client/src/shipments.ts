@@ -9,7 +9,6 @@ import type {
   ShipmentAdminOut,
   ReceiverAddressUpdate,
   SenderAddressUpdate,
-  BookingOtpSendResponse,
   TrackingEventCreate,
   StatusUpdate,
   AWBUpdate,
@@ -51,12 +50,6 @@ export const shipmentsApi = {
     request<ShipmentOut>(`/api/shipments/${shipmentId}/sender-address`, {
       method: 'PATCH',
       body: JSON.stringify(data),
-    }),
-
-  /** Send a 6-digit SMS OTP to the logged-in customer's phone, required to confirm a self-service booking. */
-  sendBookingOtp: () =>
-    request<BookingOtpSendResponse>('/api/shipments/booking-otp/send', {
-      method: 'POST',
     }),
 
   list: (params?: {
