@@ -13,7 +13,6 @@ from app.models.media import MediaAsset
 from app.models.pricing_rule import PricingConfig, CountryRateOverride, CustomerPricingRule
 from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab, PartnerZoneRule
 from app.models.coupon import Coupon, CouponRedemption
-from app.models.rate_quote import RateQuote
 from app.models.notification import Notification
 from app.models.email_otp import EmailOTP
 from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
@@ -67,7 +66,6 @@ __all__ = [
     "CustomerPricingRule",
     "Coupon",
     "CouponRedemption",
-    "RateQuote",
     "Notification",
     "EmailOTP",
     "DestinationLane",

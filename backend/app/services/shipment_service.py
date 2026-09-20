@@ -22,7 +22,6 @@ from app.schemas.tracking import (
 )
 from app.services import notification_service, audit_service
 from app.services.pricing_service import calculate_pricing, select_courier_option
-from app.services import rate_lock_service
 from typing import List, Optional, Any
 
 
@@ -67,9 +66,9 @@ def allocate_awb(db: Session) -> str:
 def evaluate_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional[int] = None, customer_id: Optional[int] = None, lock_row: bool = True):
     """Validate a coupon and compute its discount WITHOUT consuming it.
 
-    Split out of `_redeem_coupon` so a rate lock can include the coupon discount
-    in the price it quotes (the pricing engine itself ignores `coupon_code`)
-    while the usage counter is only incremented once, at booking.
+    Kept separate from `_redeem_coupon` so a caller can price a basket with the
+    discount applied (the pricing engine itself ignores `coupon_code`) without
+    incrementing the usage counter — that happens once, at booking.
 
     Returns (coupon, discount_amount) or (None, 0.0). Raises 422 when the coupon
     is invalid/expired/exhausted.
@@ -231,14 +230,11 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
             ),
         )
 
-    # Shared selector, so quote and booking pick the courier the same way.
-    #
-    # This path is only reached when the booking carries NO rate lock (CRM
-    # conversions, legacy clients). There is no price contract to violate here,
-    # so an unavailable courier falls back to the cheapest option as it always
-    # has rather than failing the booking — but it is logged, because it used to
-    # happen silently. Bookings that DO carry a `quote_ref` never reach this
-    # code: they are settled at the locked courier and price.
+    # Shared selector, so the quote endpoint and the booking pick the courier the
+    # same way. An unavailable courier still falls back to the cheapest option
+    # rather than failing the booking, but the substitution is now logged — it
+    # used to happen silently, so a customer could be booked onto a different
+    # carrier than the one they chose with no trace.
     chosen, matched = select_courier_option(quote.options, req.courier_name, req.service_name)
     if req.courier_name and not matched:
         logging.getLogger("icms.shipment").warning(
@@ -383,59 +379,15 @@ def auto_assign_pickup(db: Session, shipment: Shipment) -> None:
 
 def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_id: int) -> ShipmentOut:
     # Price, surcharges, and weights are computed server-side — never taken from
-    # the client. When the customer holds a rate lock (a price THIS server issued
-    # and stored), the booking is settled at that exact figure instead of being
-    # re-priced, which is what made the quoted and charged prices disagree.
-    locked_quote = None
-    if req.quote_ref:
-        try:
-            locked_quote = rate_lock_service.load_rate_lock(
-                db,
-                quote_ref=req.quote_ref,
-                tenant_id=tenant_id,
-                customer_id=customer_id,
-                booking_req=build_pricing_request(req, customer_id=customer_id),
-            )
-        except rate_lock_service.RateLockInvalid as exc:
-            # Re-price so the client can show the customer what it costs now and
-            # ask them to confirm. We never silently charge a different amount.
-            (_c, _s, _bp, _fs, _rs, _ms, _es, _ir, _g,
-             fresh_total, _ed, _vw, _cw) = _resolve_pricing(req, db, customer_id=customer_id)
-            raise HTTPException(
-                status_code=409,
-                detail={
-                    "code": exc.reason,
-                    "message": exc.message,
-                    "new_total": round(fresh_total, 2),
-                },
-            )
+    # the client. `build_pricing_request` (used by _resolve_pricing) is the single
+    # place the booking's pricing inputs are derived, so this re-price matches the
+    # quote the customer was shown as long as the same inputs were quoted.
+    (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
+     medicine_surcharge, electronics_surcharge, is_remote, gst,
+     total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, customer_id=customer_id)
 
-    if locked_quote is not None:
-        courier_name = locked_quote.courier_name
-        service_name = locked_quote.service_name
-        estimated_days = locked_quote.estimated_days
-        total_price = round(locked_quote.total or 0.0, 2)
-        vol_weight = locked_quote.volumetric_weight
-        chargeable_weight = locked_quote.chargeable_weight
-        # Customer-facing component split, already computed on the final-price
-        # basis when the lock was issued (so it sums exactly to total_price).
-        base_price = locked_quote.freight_amount
-        gst = locked_quote.tax_amount
-        remote_surcharge = locked_quote.surcharge_amount
-        fuel_surcharge = 0.0
-        medicine_surcharge = 0.0
-        electronics_surcharge = 0.0
-        is_remote = False
-    else:
-        (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
-         medicine_surcharge, electronics_surcharge, is_remote, gst,
-         total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, customer_id=customer_id)
-
-    # The coupon discount is already baked into a locked total (it was part of
-    # the priced request), so only consume it here — subtracting again would
-    # double-discount the booking.
     coupon_code, discount_amount, _coupon_id = _redeem_coupon(db, req.coupon_code, total_price, tenant_id=tenant_id, customer_id=customer_id)
-    if discount_amount and locked_quote is None:
+    if discount_amount:
         total_price = round(total_price - discount_amount, 2)
 
     MAX_BOOKING_AMOUNT = 25000.0
@@ -527,11 +479,6 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     )
     db.add(shipment)
     db.flush()
-
-    # Bind the locked price to the shipment it paid for, so the quote cannot be
-    # reused and finance can trace the figure back to what the customer saw.
-    if locked_quote is not None:
-        rate_lock_service.consume_rate_lock(db, locked_quote, shipment.id, customer_id)
 
     # Record the coupon redemption in the ledger now that the shipment id exists
     # (unique on (coupon_id, shipment_id); released if the booking is cancelled).

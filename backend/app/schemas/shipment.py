@@ -176,13 +176,6 @@ class ShipmentCreate(BaseModel):
     # Optional promo code, validated and consumed server-side.
     coupon_code: Optional[str] = None
 
-    # Reference to a locked price issued by POST /pricing/quotes. When supplied
-    # and still valid for these shipment details, the booking is priced from the
-    # locked total instead of re-running the engine — which is what made the
-    # quoted price and the charged price disagree. Still not a client-supplied
-    # PRICE: the server only honours a figure it issued itself.
-    quote_ref: Optional[str] = None
-
     # Payment.
     # payment_status is NOT accepted from the client — it was settable to
     # "paid" at booking time. It is owned by the payment flow.

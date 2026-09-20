@@ -362,13 +362,6 @@ def get_shipment(
     return get_shipment_by_id(db, shipment_id, current_user)
 
 
-# Stages at which an address may still be completed/corrected. Beyond these the
-# parcel is already moving and the change has to go through support.
-ADDRESS_EDIT_STATUSES = {
-    "payment_pending", "pending", "booked", "confirmed",
-    "pickup_assigned", "assigned", "picked_up", "received_hub", "weight_verified",
-}
-
 # A parcel must not be labelled, manifested or flown without a delivery address.
 # Everything up to and including hub intake is allowed while it is outstanding,
 # which is what makes "book now, address later" safe.
@@ -750,89 +743,15 @@ def update_awb(
     return ShipmentOut.model_validate(shipment)
 
 
-def _require_complete_address(body, side: str) -> None:
-    """A self-service completion must actually be complete.
-
-    The underlying service clears the `*_address_pending` flag unconditionally,
-    so accepting a half-filled address from a customer would mark the shipment
-    ready and let it past the dispatch guard with no deliverable address.
-    """
-    if side == "receiver":
-        required = {
-            "receiver_address": "delivery street address",
-            "receiver_city": "delivery city",
-            "receiver_state": "delivery state / province",
-            "receiver_pincode": "delivery postal code",
-            "receiver_phone": "recipient phone",
-        }
-    else:
-        required = {
-            "sender_address": "pickup street address",
-            "sender_city": "pickup city",
-            "sender_pincode": "pickup PIN code",
-            "sender_phone": "pickup contact phone",
-        }
-    missing = [
-        label for field, label in required.items()
-        if not (getattr(body, field, None) or "").strip()
-    ]
-    if missing:
-        raise HTTPException(
-            status_code=422,
-            detail="Please provide: " + ", ".join(missing) + ".",
-        )
-
-
-def _authorize_address_completion(db: Session, shipment_id: int, user: User, tenant_id: int, side: str) -> bool:
-    """Allow staff, or the owning customer while that side is still pending.
-
-    A customer who chose "add address later" can finish it themselves rather
-    than waiting for someone to call them — but only on their own shipment,
-    only while it is actually outstanding (so a delivered address can't be
-    rewritten), and only before the parcel has moved past hub intake.
-
-    Returns True when the caller is staff.
-    """
-    if user.role in AWB_TRACKING_ROLES:
-        return True
-
-    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
-    if shipment.customer_id != user.id:
-        # 404, not 403 — don't confirm the shipment exists to a stranger.
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
-
-    pending = (
-        shipment.receiver_address_pending if side == "receiver" else shipment.sender_address_pending
-    )
-    if not pending:
-        raise HTTPException(
-            status_code=403,
-            detail="This address is already on file. Contact support to change it.",
-        )
-    if shipment.status not in ADDRESS_EDIT_STATUSES:
-        raise HTTPException(
-            status_code=409,
-            detail=f"This shipment is already '{shipment.status}'. Contact support to change the address.",
-        )
-    return False
-
-
 @router.patch("/{shipment_id}/receiver-address", response_model=ShipmentOut)
 def update_shipment_receiver_address(
     shipment_id: int,
     body: ReceiverAddressUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Complete or correct the destination receiver address.
-
-    Staff (ops) may always do this; the owning customer may do it while the
-    address is still pending.
-    """
-    is_staff = _authorize_address_completion(db, shipment_id, current_user, tenant_id, "receiver")
-    if not is_staff:
-        _require_complete_address(body, "receiver")
+    """Admin / Ops endpoint: update or complete the destination receiver address."""
     updated = update_receiver_address(
         db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
     )
@@ -844,17 +763,10 @@ def update_shipment_sender_address(
     shipment_id: int,
     body: SenderAddressUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Complete or correct the pickup sender address.
-
-    Staff (ops) may always do this; the owning customer may do it while the
-    address is still pending.
-    """
-    is_staff = _authorize_address_completion(db, shipment_id, current_user, tenant_id, "sender")
-    if not is_staff:
-        _require_complete_address(body, "sender")
+    """Admin / Ops endpoint: update or complete the pickup sender address."""
     updated = update_sender_address(
         db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
     )
