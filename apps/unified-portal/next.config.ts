@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  allowedDevOrigins: ["100.123.246.46"],
+  allowedDevOrigins: ["localhost", "127.0.0.1", "100.123.246.46"],
 
   async rewrites() {
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
