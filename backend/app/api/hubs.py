@@ -90,7 +90,13 @@ def get_hub(
     require_hub_access(current_user, hub.id, manage=False)
 
     staff = db.query(User).filter(User.hub_id == hub.id, User.tenant_id == tenant_id).all()
-    shipments = db.query(Shipment).filter(Shipment.hub_id == hub.id).order_by(Shipment.created_at.desc()).limit(100).all()
+    shipments = (
+        db.query(Shipment)
+        .filter(Shipment.hub_id == hub.id, Shipment.tenant_id == tenant_id)
+        .order_by(Shipment.created_at.desc())
+        .limit(100)
+        .all()
+    )
 
     out = HubDetailOut.model_validate(hub)
     out.staff = [UserOut.model_validate(u) for u in staff]
@@ -125,7 +131,10 @@ def list_assignable_staff(
         .order_by(User.full_name, User.email)
         .all()
     )
-    return [u for u in candidates if can_manage_user(current_user, u)]
+    eligible = [u for u in candidates if can_manage_user(current_user, u)]
+    if current_user.role == "hub_manager":
+        eligible = [u for u in eligible if u.role in HUB_MANAGER_CREATABLE_ROLES]
+    return eligible
 
 
 @router.post("", response_model=HubOut, status_code=201)
@@ -157,6 +166,7 @@ def update_hub(
     tenant_id: int = Depends(get_tenant_id),
 ):
     hub = _get_hub_or_404(db, hub_id, tenant_id)
+    require_hub_access(current_user, hub.id, manage=True)
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(hub, field, value)
     db.commit()
@@ -178,6 +188,7 @@ def deactivate_hub(
     reversible.
     """
     hub = _get_hub_or_404(db, hub_id, tenant_id)
+    require_hub_access(current_user, hub.id, manage=True)
     hub.is_active = False
     db.commit()
     return None
@@ -199,6 +210,16 @@ def assign_staff_to_hub(
         raise HTTPException(status_code=404, detail="User not found")
     if not can_manage_user(current_user, target):
         raise HTTPException(status_code=403, detail="You are not permitted to reassign this user.")
+    # Same field-roster boundary create_hub_staff enforces: a hub_manager may
+    # only ever have pickup_executive/driver accounts on their roster, never
+    # pull in a crm/finance/operations/peer-hub_manager account by reassigning
+    # an EXISTING user (can_manage_user's rank check alone doesn't stop this —
+    # a peer hub_manager or anyone lower-ranked passes it).
+    if current_user.role == "hub_manager" and target.role not in HUB_MANAGER_CREATABLE_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail="Hub managers may only assign pickup_executive or driver accounts.",
+        )
 
     target.hub_id = hub.id
     db.commit()

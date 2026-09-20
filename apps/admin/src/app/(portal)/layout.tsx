@@ -7,6 +7,7 @@ import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
+import { canSeeNavItem } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
@@ -42,79 +43,90 @@ interface SearchResult {
 // scoped down to the Hubs section by RBAC on the backend.
 const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'];
 
+// Per-item RBAC gating for the sidebar. `roles` lists which non-admin roles
+// may see the item — admin/superadmin always see everything regardless of
+// this list (checked in canSeeNavItem below). Mirrors the grants each role
+// actually holds server-side in backend/app/core/rbac.py's
+// DEFAULT_ROLE_PERMISSIONS, so the sidebar doesn't offer a link that just
+// 403s. Omitting `roles` (or leaving it empty) means admin/superadmin only.
 const NAV_CATEGORIES = [
   {
     name: 'CRM & Sales',
     feature: 'crm' as const,
     items: [
-      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard },
-      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target },
-      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch },
-      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell },
-      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare },
-      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote },
+      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard, roles: ['crm'] },
+      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target,          roles: ['crm'] },
+      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch,       roles: ['crm'] },
+      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell,            roles: ['crm'] },
+      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare,     roles: ['crm'] },
+      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           roles: ['crm'] },
     ],
   },
   {
     name: 'Operations',
     items: [
-      { href: '/',               label: 'Overview',            icon: LayoutDashboard },
-      { href: '/shipments',      label: 'Shipments',           icon: Package },
-      { href: '/booking',        label: 'New Booking',         icon: PlusSquare },
-      { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog },
-      { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2 },
-      { href: '/tracking',       label: 'Tracking',            icon: Radar },
-      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet },
+      { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations', 'finance', 'crm'] },
+      { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance'] },
+      { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
+      { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog,       roles: ['operations'] },
+      { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
+      { href: '/tracking',       label: 'Tracking',            icon: Radar,           roles: ['operations'] },
+      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
+    ],
+  },
+  {
+    name: 'Hub Management',
+    items: [
+      { href: '/hubs', label: 'Hubs', icon: Building2, roles: ['operations', 'hub_manager'] },
     ],
   },
   {
     name: 'Finance',
     feature: 'invoices' as const,
     items: [
-      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard },
-      { href: '/invoices',                  label: 'Invoices',                icon: Receipt },
-      { href: '/payments',                  label: 'Payments',                icon: CreditCard },
-      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark },
-      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3 },
+      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance'] },
+      { href: '/invoices',                  label: 'Invoices',                icon: Receipt,         roles: ['finance'] },
+      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance'] },
+      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance'] },
+      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3,       roles: ['finance'] },
     ],
   },
   {
     name: 'Analytics',
     feature: 'reports' as const,
     items: [
-      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3 },
+      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3, roles: ['operations', 'finance', 'crm'] },
     ],
   },
   {
     name: 'Pricing',
     items: [
-      { href: '/pricing', label: 'Pricing Console', icon: Percent },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance'] },
     ],
   },
   {
     name: 'Master Data',
     items: [
-      { href: '/master/senders',   label: 'Sender Addresses',   icon: MapPin },
-      { href: '/master/receivers', label: 'Receiver Addresses', icon: MapPin },
+      { href: '/master/senders',   label: 'Sender Addresses',   icon: MapPin, roles: ['operations'] },
+      { href: '/master/receivers', label: 'Receiver Addresses', icon: MapPin, roles: ['operations'] },
     ],
   },
   {
     name: 'People',
     items: [
-      { href: '/customers', label: 'Customers', icon: Users },
-      { href: '/staff',     label: 'Staff',      icon: UserCheck },
-      { href: '/hubs',      label: 'Hubs',       icon: Building2 },
-      { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck },
+      { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm'] },
+      { href: '/staff',     label: 'Staff',      icon: UserCheck,  roles: [] },
+      { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck, roles: ['operations'] },
     ],
   },
   {
     name: 'Content & System',
     items: [
-      { href: '/blog',     label: 'Blog',              icon: Newspaper },
-      { href: '/coupons',  label: 'Coupons',          icon: Tag },
-      { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy },
-      { href: '/live-support', label: 'Live Support', icon: MessageCircle },
-      { href: '/settings', label: 'Settings',         icon: Settings },
+      { href: '/blog',     label: 'Blog',              icon: Newspaper,     roles: [] },
+      { href: '/coupons',  label: 'Coupons',          icon: Tag,           roles: [] },
+      { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy,      roles: ['operations', 'crm'] },
+      { href: '/live-support', label: 'Live Support', icon: MessageCircle, roles: ['operations', 'crm'] },
+      { href: '/settings', label: 'Settings',         icon: Settings,      roles: [] },
     ],
   },
 ];
@@ -281,7 +293,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }[user?.role ?? ''] ?? 'Admin';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
-  const navCategories = NAV_CATEGORIES.filter(cat => !('feature' in cat) || hasFeature((cat as any).feature));
+  const navCategories = NAV_CATEGORIES
+    .filter(cat => !('feature' in cat) || hasFeature((cat as any).feature))
+    .map(cat => ({ ...cat, items: cat.items.filter(item => canSeeNavItem(item, user?.role)) }))
+    .filter(cat => cat.items.length > 0);
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50/60 font-sans text-slate-900 antialiased">

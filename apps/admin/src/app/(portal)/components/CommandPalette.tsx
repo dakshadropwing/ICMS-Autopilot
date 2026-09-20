@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getApiBaseUrl } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { canSeeNavItem } from '@/lib/navAccess';
 import { Search, ArrowRight, Loader2, Command } from 'lucide-react';
 
 interface EntityResult {
@@ -22,39 +24,44 @@ interface PaletteItem {
 
 // Flattened once here rather than imported from layout.tsx, so this
 // component has no dependency on the nav's internal category shape and
-// can't accidentally break if that list is restructured later.
-const NAV_PAGES: { label: string; href: string; group: string }[] = [
-  { label: 'Overview', href: '/', group: 'Operations' },
-  { label: 'Shipments', href: '/shipments', group: 'Operations' },
-  { label: 'New Booking', href: '/booking', group: 'Operations' },
-  { label: 'Pickup Executives', href: '/pickup-executives', group: 'Operations' },
-  { label: 'Pickup Console', href: '/pickup-ops', group: 'Operations' },
-  { label: 'Tracking', href: '/tracking', group: 'Operations' },
-  { label: 'Day-End Report', href: '/reports/day-end', group: 'Operations' },
-  { label: 'Pricing & Rates', href: '/pricing', group: 'Finance' },
-  { label: 'Delivery Partners', href: '/delivery-partners', group: 'Finance' },
-  { label: 'Invoices', href: '/invoices', group: 'Finance' },
-  { label: 'Payments', href: '/payments', group: 'Finance' },
-  { label: 'Financial Reports', href: '/reports', group: 'Finance' },
-  { label: 'Sender Addresses', href: '/master/senders', group: 'Master Data' },
-  { label: 'Receiver Addresses', href: '/master/receivers', group: 'Master Data' },
-  { label: 'Customers', href: '/customers', group: 'People' },
-  { label: 'Staff', href: '/staff', group: 'People' },
-  { label: 'KYC Queue', href: '/kyc', group: 'People' },
-  { label: 'Blog', href: '/blog', group: 'Content & System' },
-  { label: 'Coupons', href: '/coupons', group: 'Content & System' },
-  { label: 'Live Support', href: '/live-support', group: 'Content & System' },
-  { label: 'Settings', href: '/settings', group: 'Content & System' },
-  { label: 'CRM Dashboard', href: '/crm', group: 'CRM & Sales' },
-  { label: 'Leads & Prospects', href: '/crm/leads', group: 'CRM & Sales' },
-  { label: 'Pipeline', href: '/crm/pipeline', group: 'CRM & Sales' },
-  { label: 'Follow-ups', href: '/crm/followups', group: 'CRM & Sales' },
-  { label: 'Sales Tasks', href: '/crm/tasks', group: 'CRM & Sales' },
-  { label: 'Quotations', href: '/crm/quotes', group: 'CRM & Sales' },
+// can't accidentally break if that list is restructured later. `roles`
+// mirrors the sidebar's own per-item gating (see @/lib/navAccess and
+// (portal)/layout.tsx's NAV_CATEGORIES) so ⌘K search can't surface a page
+// the sidebar deliberately hides for the signed-in role.
+const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] }[] = [
+  { label: 'Overview', href: '/', group: 'Operations', roles: ['operations', 'finance', 'crm'] },
+  { label: 'Shipments', href: '/shipments', group: 'Operations', roles: ['operations', 'finance'] },
+  { label: 'New Booking', href: '/booking', group: 'Operations', roles: ['operations'] },
+  { label: 'Pickup Executives', href: '/pickup-executives', group: 'Operations', roles: ['operations'] },
+  { label: 'Pickup Console', href: '/pickup-ops', group: 'Operations', roles: ['operations'] },
+  { label: 'Tracking', href: '/tracking', group: 'Operations', roles: ['operations'] },
+  { label: 'Day-End Report', href: '/reports/day-end', group: 'Operations', roles: ['operations'] },
+  { label: 'Hubs', href: '/hubs', group: 'Hub Management', roles: ['operations', 'hub_manager'] },
+  { label: 'Pricing & Rates', href: '/pricing', group: 'Finance', roles: ['finance'] },
+  { label: 'Delivery Partners', href: '/delivery-partners', group: 'Finance', roles: ['finance'] },
+  { label: 'Invoices', href: '/invoices', group: 'Finance', roles: ['finance'] },
+  { label: 'Payments', href: '/payments', group: 'Finance', roles: ['finance'] },
+  { label: 'Financial Reports', href: '/reports', group: 'Finance', roles: ['finance'] },
+  { label: 'Sender Addresses', href: '/master/senders', group: 'Master Data', roles: ['operations'] },
+  { label: 'Receiver Addresses', href: '/master/receivers', group: 'Master Data', roles: ['operations'] },
+  { label: 'Customers', href: '/customers', group: 'People', roles: ['operations', 'crm'] },
+  { label: 'Staff', href: '/staff', group: 'People', roles: [] },
+  { label: 'KYC Queue', href: '/kyc', group: 'People', roles: ['operations'] },
+  { label: 'Blog', href: '/blog', group: 'Content & System', roles: [] },
+  { label: 'Coupons', href: '/coupons', group: 'Content & System', roles: [] },
+  { label: 'Live Support', href: '/live-support', group: 'Content & System', roles: ['operations', 'crm'] },
+  { label: 'Settings', href: '/settings', group: 'Content & System', roles: [] },
+  { label: 'CRM Dashboard', href: '/crm', group: 'CRM & Sales', roles: ['crm'] },
+  { label: 'Leads & Prospects', href: '/crm/leads', group: 'CRM & Sales', roles: ['crm'] },
+  { label: 'Pipeline', href: '/crm/pipeline', group: 'CRM & Sales', roles: ['crm'] },
+  { label: 'Follow-ups', href: '/crm/followups', group: 'CRM & Sales', roles: ['crm'] },
+  { label: 'Sales Tasks', href: '/crm/tasks', group: 'CRM & Sales', roles: ['crm'] },
+  { label: 'Quotations', href: '/crm/quotes', group: 'CRM & Sales', roles: ['crm'] },
 ];
 
 export default function CommandPalette() {
   const router = useRouter();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [entityResults, setEntityResults] = useState<EntityResult[]>([]);
@@ -81,9 +88,10 @@ export default function CommandPalette() {
     else { setQuery(''); setEntityResults([]); setActiveIdx(0); }
   }, [open]);
 
+  const visibleNavPages = NAV_PAGES.filter(p => canSeeNavItem(p, user?.role));
   const matchedNav = query.trim().length > 0
-    ? NAV_PAGES.filter(p => p.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6)
-    : NAV_PAGES.slice(0, 6);
+    ? visibleNavPages.filter(p => p.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6)
+    : visibleNavPages.slice(0, 6);
 
   useEffect(() => {
     if (searchTimer.current) clearTimeout(searchTimer.current);

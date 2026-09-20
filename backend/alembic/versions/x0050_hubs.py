@@ -67,7 +67,7 @@ def downgrade() -> None:
     op.drop_index('ix_shipments_hub_id', table_name='shipments')
     with op.batch_alter_table('shipments') as batch_op:
         batch_op.drop_constraint('fk_shipments_hub_id', type_='foreignkey')
-    op.drop_column('shipments', 'hub_id')
+        batch_op.drop_column('hub_id')
 
     with op.batch_alter_table('rider_applications') as batch_op:
         batch_op.drop_constraint('fk_rider_applications_hub_id', type_='foreignkey')
