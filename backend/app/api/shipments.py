@@ -19,6 +19,7 @@ from app.schemas.shipment import (
     AWBUpdate,
     ShipmentStatus,
     ShipmentMeasurementIn,
+    ReceiverAddressUpdate,
 )
 from app.schemas.tracking import PublicTrackingOut
 from app.services.shipment_service import (
@@ -31,6 +32,7 @@ from app.services.shipment_service import (
     update_shipment_measurements,
     validate_status_transition,
     release_coupon_for_shipment,
+    update_receiver_address,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
 from app.services import notification_service, wallet_service, audit_service
@@ -678,6 +680,21 @@ def update_awb(
     db.commit()
     db.refresh(shipment)
     return ShipmentOut.model_validate(shipment)
+
+
+@router.patch("/{shipment_id}/receiver-address", response_model=ShipmentOut)
+def update_shipment_receiver_address(
+    shipment_id: int,
+    body: ReceiverAddressUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*AWB_TRACKING_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin / Ops endpoint: update or complete the destination receiver address."""
+    updated = update_receiver_address(
+        db, shipment_id=shipment_id, data=body, actor=current_user, tenant_id=tenant_id
+    )
+    return ShipmentOut.model_validate(updated)
 
 
 @router.get("/{shipment_id}/generate-aero-bill")

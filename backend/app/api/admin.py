@@ -749,12 +749,21 @@ def reports_overview(
     )
     counts_by_status = {s: c for s, c in status_counts}
 
-    pending_count = counts_by_status.get("pending", 0) + counts_by_status.get("booked", 0)
+    pending_count = counts_by_status.get("pending", 0) + counts_by_status.get("booked", 0) + counts_by_status.get("pickup_assigned", 0) + counts_by_status.get("assigned", 0)
+    picked_up_count = (
+        counts_by_status.get("picked_up", 0)
+        + counts_by_status.get("received_hub", 0)
+        + counts_by_status.get("weight_verified", 0)
+        + counts_by_status.get("awb_generated", 0)
+        + counts_by_status.get("vendor_allocated", 0)
+        + counts_by_status.get("manifested", 0)
+    )
     in_transit_count = (
         counts_by_status.get("in_transit", 0)
-        + counts_by_status.get("picked_up", 0)
+        + counts_by_status.get("dispatched", 0)
         + counts_by_status.get("out_for_delivery", 0)
-        + counts_by_status.get("confirmed", 0)
+        + counts_by_status.get("arrived_destination", 0)
+        + counts_by_status.get("customs_cleared", 0)
     )
     delivered_count = counts_by_status.get("delivered", 0)
     cancelled_count = counts_by_status.get("cancelled", 0)
@@ -820,6 +829,7 @@ def reports_overview(
         "total_shipments": total_shipments,
         "monthly_shipments": monthly_shipments,
         "pending_count": pending_count,
+        "picked_up_count": picked_up_count,
         "in_transit_count": in_transit_count,
         "delivered_count": delivered_count,
         "cancelled_count": cancelled_count,

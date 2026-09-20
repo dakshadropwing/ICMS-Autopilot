@@ -7,6 +7,7 @@ import type {
   ShipmentCreate,
   ShipmentOut,
   ShipmentAdminOut,
+  ReceiverAddressUpdate,
   TrackingEventCreate,
   StatusUpdate,
   AWBUpdate,
@@ -35,6 +36,12 @@ export const shipmentsApi = {
   create: (data: ShipmentCreate) =>
     request<ShipmentOut>('/api/shipments', {
       method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/receiver-address`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
@@ -248,6 +255,12 @@ export const adminApi = {
 
   setAWB: (id: number, data: AWBUpdate) =>
     request<ShipmentOut>(`/api/shipments/${id}/awb`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  updateReceiverAddress: (id: number, data: ReceiverAddressUpdate) =>
+    request<ShipmentOut>(`/api/shipments/${id}/receiver-address`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),

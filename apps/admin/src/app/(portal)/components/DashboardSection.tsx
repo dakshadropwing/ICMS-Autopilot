@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { adminApi, ReportsOverview, ShipmentAdminOut } from '@/lib/api';
-import { Package, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, ArrowUp, RefreshCw, AlertCircle, LayoutDashboard, Filter, Check, ArrowRight, Truck } from 'lucide-react';
+import { Package, PackageCheck, TrendingUp, DollarSign, Clock, CheckCircle2, XCircle, Users, ArrowUp, RefreshCw, AlertCircle, LayoutDashboard, Filter, Check, ArrowRight, Truck } from 'lucide-react';
 import PageIntro from './PageIntro';
 
 export default function DashboardSection() {
@@ -121,6 +121,11 @@ export default function DashboardSection() {
   const cancelled = overview?.cancelled_count ?? 0;
   const totalRevenue = overview?.total_revenue ?? 0;
   
+  const pickedUpFromList = recentShipments.filter(s =>
+    ['picked_up', 'received_hub', 'weight_verified', 'awb_generated', 'vendor_allocated', 'manifested'].includes(s.status)
+  ).length;
+  const pickedUp = overview?.picked_up_count ?? pickedUpFromList;
+  
   const totalUsers = overview?.total_users ?? 0;
   const activeUsers = overview?.active_users ?? 0;
 
@@ -211,10 +216,13 @@ export default function DashboardSection() {
   const matchesStatus = (shipmentStatus: string, filter: string) => {
     if (!filter) return true;
     if (filter === 'pending') {
-      return shipmentStatus === 'pending' || shipmentStatus === 'booked' || shipmentStatus === 'pickup_assigned';
+      return shipmentStatus === 'pending' || shipmentStatus === 'booked' || shipmentStatus === 'pickup_assigned' || shipmentStatus === 'assigned';
+    }
+    if (filter === 'picked_up') {
+      return shipmentStatus === 'picked_up' || shipmentStatus === 'received_hub' || shipmentStatus === 'weight_verified' || shipmentStatus === 'awb_generated' || shipmentStatus === 'vendor_allocated' || shipmentStatus === 'manifested';
     }
     if (filter === 'in_transit') {
-      return shipmentStatus === 'in_transit' || shipmentStatus === 'dispatched' || shipmentStatus === 'picked_up' || shipmentStatus === 'received_hub';
+      return shipmentStatus === 'in_transit' || shipmentStatus === 'dispatched' || shipmentStatus === 'out_for_delivery' || shipmentStatus === 'arrived_destination' || shipmentStatus === 'customs_cleared';
     }
     return shipmentStatus === filter;
   };
@@ -439,14 +447,14 @@ export default function DashboardSection() {
                 subtitle: 'Filter moving shipments'
               },
               { 
-                label: 'Active Users', 
-                val: activeUsers, 
+                label: 'Picked Up', 
+                val: pickedUp, 
                 bg: 'stat-card--indigo', 
-                icon: ArrowUp, 
-                iconCls: 'text-[var(--brand-dark,#1A4A22)]',
-                onClick: () => router.push('/customers'),
-                active: false,
-                subtitle: 'Active accounts →'
+                icon: PackageCheck, 
+                iconCls: 'text-indigo-600',
+                onClick: () => handleStatCardClick('picked_up', 'Picked Up'),
+                active: colFilters.status === 'picked_up',
+                subtitle: 'Filter picked up'
               },
             ].map(c => (
               <button

@@ -109,6 +109,16 @@ export interface PricingResponse {
     chargeable_weight: number;
     options: CourierOption[];
 }
+export interface ReceiverAddressUpdate {
+    receiver_name: string;
+    receiver_phone?: string | null;
+    receiver_email?: string | null;
+    receiver_address: string;
+    receiver_city: string;
+    receiver_state?: string | null;
+    receiver_pincode?: string | null;
+    receiver_country?: string | null;
+}
 export interface ShipmentCreate {
     sender_name: string;
     sender_phone?: string;
@@ -119,7 +129,7 @@ export interface ShipmentCreate {
     sender_state?: string;
     sender_lat?: number;
     sender_lng?: number;
-    receiver_name: string;
+    receiver_name?: string;
     receiver_phone?: string;
     receiver_email?: string;
     receiver_address?: string;
@@ -129,6 +139,7 @@ export interface ShipmentCreate {
     receiver_country: string;
     receiver_lat?: number;
     receiver_lng?: number;
+    receiver_address_pending?: boolean;
     actual_weight: number;
     length?: number;
     width?: number;
@@ -175,6 +186,7 @@ export interface ShipmentOut {
     receiver_country: string;
     receiver_lat?: number | null;
     receiver_lng?: number | null;
+    receiver_address_pending?: boolean | null;
     actual_weight: number;
     length?: number | null;
     width?: number | null;
@@ -259,6 +271,7 @@ export interface ReportsOverview {
     total_shipments: number;
     monthly_shipments: number;
     pending_count: number;
+    picked_up_count?: number;
     in_transit_count: number;
     delivered_count: number;
     cancelled_count: number;
