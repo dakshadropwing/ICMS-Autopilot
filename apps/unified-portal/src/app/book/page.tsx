@@ -537,8 +537,8 @@ function BookContent() {
 
   const chargeableWeight = useMemo(() => {
     const act = typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 0);
-    return Math.round(Math.max(act, volumetricWeight || 0) * 100) / 100;
-  }, [actualWeight, volumetricWeight]);
+    return Math.round(act * 100) / 100;
+  }, [actualWeight]);
 
   // Live Carrier Options State
   const [carrierOptions, setCarrierOptions] = useState<CourierOption[]>([]);
