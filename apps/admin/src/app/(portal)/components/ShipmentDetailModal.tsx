@@ -407,7 +407,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 ml-auto shrink-0">
             {/* Consolidated Documents Dropdown */}
             <div className="relative" ref={docsDropdownRef}>
               <button
