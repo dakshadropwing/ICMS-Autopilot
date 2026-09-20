@@ -1187,15 +1187,26 @@ export default function RatesAndZonesPanel({
                           <tr className="bg-slate-50/95 border-b-2 border-slate-300 animate-in fade-in duration-150">
                             <td colSpan={7} className="px-4 py-3.5 pl-10 border-2 border-slate-300">
                               <div className="space-y-2">
-                                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-700 uppercase tracking-wider">
-                                  <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                                  <span>{s.rate_basis} Slab Configuration (Zone {s.zone})</span>
-                                  <span className="text-[11px] font-normal text-slate-500 normal-case">
-                                    — click any value to edit inline
-                                  </span>
+                                <div className="flex items-center justify-between gap-3 flex-wrap">
+                                  <div className="flex items-center gap-2 text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+                                    <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                                    <span>{s.rate_basis} Slab Configuration (Zone {s.zone})</span>
+                                    <span className="text-[11px] font-normal text-slate-500 normal-case">
+                                      — click any value to edit inline or use Update
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditForSlab(s)}
+                                    className="px-3.5 py-1 text-xs font-bold bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
+                                    title="Update slab configuration"
+                                  >
+                                    <Pencil size={12} />
+                                    <span>Update Slab</span>
+                                  </button>
                                 </div>
 
-                                <div className="flex flex-wrap gap-2.5 pt-1">
+                                <div className="flex flex-wrap items-center gap-2.5 pt-1">
                                   {/* FLAT Fields (§4): Up to weight, Rate, Min charge, Effective from, Effective to */}
                                   {s.rate_basis === 'FLAT' && (
                                     <>
@@ -1388,6 +1399,17 @@ export default function RatesAndZonesPanel({
                                       />
                                     </>
                                   )}
+
+                                  {/* Update Button in Chips Bar */}
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditForSlab(s)}
+                                    className="self-stretch px-3.5 py-2 text-xs font-bold border border-emerald-600/30 text-emerald-800 bg-emerald-50/90 hover:bg-emerald-100 hover:border-emerald-600 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-2xs"
+                                    title="Edit and update full slab configuration"
+                                  >
+                                    <Pencil size={12} />
+                                    <span>Update</span>
+                                  </button>
                                 </div>
                               </div>
                             </td>
@@ -1654,18 +1676,41 @@ function DrawerField({
     <div className="flex flex-col gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-2xs min-w-[125px]">
       <span className="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">{label}</span>
       {isEditing ? (
-        <input
-          ref={inputRef}
-          type="text"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') onCommit(draft);
-            if (e.key === 'Escape') onCancel();
-          }}
-          onBlur={() => onCommit(draft)}
-          className="px-2 py-0.5 text-xs font-mono font-bold bg-slate-50 border-2 border-emerald-500 rounded outline-none text-slate-900"
-        />
+        <div className="flex items-center gap-1">
+          <input
+            ref={inputRef}
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') onCommit(draft);
+              if (e.key === 'Escape') onCancel();
+            }}
+            className="w-24 px-2 py-0.5 text-xs font-mono font-bold bg-slate-50 border-2 border-emerald-500 rounded outline-none text-slate-900"
+          />
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onCommit(draft);
+            }}
+            className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer shadow-2xs"
+            title="Save changes"
+          >
+            <Check size={11} />
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onCancel();
+            }}
+            className="p-1 rounded bg-slate-200 text-slate-700 hover:bg-slate-300 cursor-pointer"
+            title="Cancel"
+          >
+            <X size={11} />
+          </button>
+        </div>
       ) : (
         <button
           type="button"
