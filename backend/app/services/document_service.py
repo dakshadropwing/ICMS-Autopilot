@@ -1941,7 +1941,7 @@ def generate_merged_shipment_pdf(shipment: Shipment, db, branding=None) -> bytes
         except Exception as exc:
             logger.warning(f"Failed to generate label for shipment {shipment.id}: {exc}")
 
-    # 2. Commercial / Proforma Invoice
+    # 2. Tax / Commercial Invoice
     try:
         inv_bytes = generate_invoice_pdf(shipment, branding=branding)
         if inv_bytes and len(inv_bytes) > 0:
@@ -1949,7 +1949,15 @@ def generate_merged_shipment_pdf(shipment: Shipment, db, branding=None) -> bytes
     except Exception as exc:
         logger.warning(f"Failed to generate invoice for shipment {shipment.id}: {exc}")
 
-    # 3. Airway Bill (AWB) — only if AWB has been assigned
+    # 3. Performa / Customs Proforma Invoice
+    try:
+        proforma_bytes = generate_proforma_invoice_pdf(shipment, branding=branding)
+        if proforma_bytes and len(proforma_bytes) > 0:
+            pdf_docs.append(proforma_bytes)
+    except Exception as exc:
+        logger.warning(f"Failed to generate proforma invoice for shipment {shipment.id}: {exc}")
+
+    # 4. Airway Bill (AWB) — only if AWB has been assigned
     if has_awb:
         try:
             awb_bytes = generate_awb_pdf(shipment, branding=branding)
