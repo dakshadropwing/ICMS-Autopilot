@@ -8,10 +8,13 @@ POST  /api/shipments/{id}/documents/upload— upload document for a shipment
 PATCH /api/shipments/documents/{id}/review— admin review (approve/reject)
 """
 import datetime
+import logging
 from fastapi import (
     APIRouter, Depends, File, Form, HTTPException, UploadFile, Query,
 )
 from fastapi.responses import Response
+
+logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -89,10 +92,18 @@ def download_awb(
     """Generate and stream the AWB label PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
+    if not (shipment.awb_number or shipment.carrier_awb):
+        raise HTTPException(status_code=400, detail="AWB not yet generated for this shipment")
+
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    pdf_bytes = generate_awb_pdf(shipment, branding=branding)
+    try:
+        pdf_bytes = generate_awb_pdf(shipment, branding=branding)
+    except Exception as exc:
+        logger.error(f"Failed to generate AWB PDF for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate AWB: {str(exc)}")
+
     filename = f"AWB_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -112,10 +123,18 @@ def download_label(
     """Generate and stream the 4x6 thermal shipping label PDF for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
+    if not (shipment.awb_number or shipment.carrier_awb):
+        raise HTTPException(status_code=400, detail="Shipping label not yet generated for this shipment — AWB required")
+
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    pdf_bytes = generate_awb_label_pdf(shipment, branding=branding)
+    try:
+        pdf_bytes = generate_awb_label_pdf(shipment, branding=branding)
+    except Exception as exc:
+        logger.error(f"Failed to generate shipping label PDF for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate shipping label: {str(exc)}")
+
     filename = f"Label_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -137,7 +156,12 @@ def download_invoice(
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
+    try:
+        pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
+    except Exception as exc:
+        logger.error(f"Failed to generate commercial invoice PDF for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate invoice: {str(exc)}")
+
     filename = f"Invoice_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -179,7 +203,14 @@ def download_merged_documents(
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
 
-    pdf_bytes = generate_merged_shipment_pdf(shipment, db, branding=branding)
+    try:
+        pdf_bytes = generate_merged_shipment_pdf(shipment, db, branding=branding)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error(f"Failed to generate merged documents for shipment {shipment_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=400, detail=f"Failed to generate merged documents: {str(exc)}")
+
     filename = f"All_Documents_{shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,

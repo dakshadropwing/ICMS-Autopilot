@@ -8,7 +8,10 @@ Generates:
 """
 import io
 import datetime
+import logging
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, A6
@@ -1078,73 +1081,132 @@ def generate_kyc_verification_sheet(doc_record, shipment: Shipment) -> bytes:
     return buf.getvalue()
 
 
+def _merge_pdf_bytes(pdf_list: list[bytes]) -> bytes:
+    """Merge a list of PDF byte-strings into a single multi-page PDF.
+    
+    Supports pypdf as primary engine with automatic pypdfium2 fallback.
+    """
+    if not pdf_list:
+        return b""
+
+    # 1. Primary engine: pypdf
+    try:
+        import pypdf
+        writer = pypdf.PdfWriter()
+        total_pages = 0
+        for b in pdf_list:
+            if not b:
+                continue
+            reader = pypdf.PdfReader(io.BytesIO(b))
+            for page in reader.pages:
+                writer.add_page(page)
+                total_pages += 1
+        if total_pages > 0:
+            out_buf = io.BytesIO()
+            writer.write(out_buf)
+            return out_buf.getvalue()
+    except Exception as exc:
+        logger.warning(f"pypdf merge attempt encountered issue: {exc}, attempting fallback")
+
+    # 2. Fallback engine: pypdfium2
+    try:
+        import pypdfium2 as pdfium
+        dest = pdfium.PdfDocument.new()
+        total_pages = 0
+        for b in pdf_list:
+            if not b:
+                continue
+            src = pdfium.PdfDocument(b)
+            total_pages += len(src)
+            dest.import_pages(src)
+        if total_pages > 0:
+            out_buf = io.BytesIO()
+            dest.save(out_buf)
+            return out_buf.getvalue()
+    except Exception as exc:
+        logger.error(f"Fallback pypdfium2 merge failed: {exc}", exc_info=True)
+        raise RuntimeError(f"Unable to merge document PDFs: {exc}") from exc
+
+    return b""
+
+
 def generate_merged_shipment_pdf(shipment: Shipment, db, branding=None) -> bytes:
-    """Combines all available shipment documents into a single multi-page PDF via pypdf.
+    """Combines all available shipment documents into a single multi-page PDF.
 
     Order:
-      1. Shipping Label (4x6 thermal label)
-      2. Proforma / Commercial Invoice
-      3. Airway Bill (AWB consignment note)
-      4. KYC Document (if submitted)
+      1. Shipping Label (4x6 thermal label) — included only if AWB assigned
+      2. Proforma / Commercial Invoice — included if generatable
+      3. Airway Bill (AWB consignment note) — included only if AWB assigned
+      4. KYC Document (if submitted) — included only if submitted
+
+    Skips missing or unassigned documents without throwing, producing a PDF of whatever exists.
     """
-    import pypdf
     from reportlab.pdfgen import canvas
+    from fastapi import HTTPException
 
-    writer = pypdf.PdfWriter()
+    has_awb = bool(shipment.awb_number or shipment.carrier_awb)
+    pdf_docs: list[bytes] = []
 
-    # 1. Shipping Label (4x6)
-    try:
-        label_bytes = generate_awb_label_pdf(shipment, branding=branding)
-        label_reader = pypdf.PdfReader(io.BytesIO(label_bytes))
-        for page in label_reader.pages:
-            writer.add_page(page)
-    except Exception:
-        pass
+    # 1. Shipping Label (4x6) — only if AWB has been assigned
+    if has_awb:
+        try:
+            label_bytes = generate_awb_label_pdf(shipment, branding=branding)
+            if label_bytes and len(label_bytes) > 0:
+                pdf_docs.append(label_bytes)
+        except Exception as exc:
+            logger.warning(f"Failed to generate label for shipment {shipment.id}: {exc}")
 
     # 2. Commercial / Proforma Invoice
     try:
         inv_bytes = generate_invoice_pdf(shipment, branding=branding)
-        inv_reader = pypdf.PdfReader(io.BytesIO(inv_bytes))
-        for page in inv_reader.pages:
-            writer.add_page(page)
-    except Exception:
-        pass
+        if inv_bytes and len(inv_bytes) > 0:
+            pdf_docs.append(inv_bytes)
+    except Exception as exc:
+        logger.warning(f"Failed to generate invoice for shipment {shipment.id}: {exc}")
 
-    # 3. Airway Bill (AWB)
-    try:
-        awb_bytes = generate_awb_pdf(shipment, branding=branding)
-        awb_reader = pypdf.PdfReader(io.BytesIO(awb_bytes))
-        for page in awb_reader.pages:
-            writer.add_page(page)
-    except Exception:
-        pass
+    # 3. Airway Bill (AWB) — only if AWB has been assigned
+    if has_awb:
+        try:
+            awb_bytes = generate_awb_pdf(shipment, branding=branding)
+            if awb_bytes and len(awb_bytes) > 0:
+                pdf_docs.append(awb_bytes)
+        except Exception as exc:
+            logger.warning(f"Failed to generate AWB for shipment {shipment.id}: {exc}")
 
     # 4. KYC Document (if submitted)
     try:
         kyc_data = get_shipment_kyc_bytes(shipment, db)
         if kyc_data:
             content_bytes, mime, _ = kyc_data
-            if mime == "application/pdf" or content_bytes.startswith(b"%PDF-"):
-                kyc_reader = pypdf.PdfReader(io.BytesIO(content_bytes))
-                for page in kyc_reader.pages:
-                    writer.add_page(page)
-            elif mime.startswith("image/") or content_bytes[:4] in (b"\xff\xd8\xff", b"\x89PNG", b"RIFF"):
-                # Wrap image into single A4 PDF page
-                img_buf = io.BytesIO()
-                canv = canvas.Canvas(img_buf, pagesize=A4)
-                from reportlab.lib.utils import ImageReader
-                img_reader_obj = ImageReader(io.BytesIO(content_bytes))
-                canv.drawImage(img_reader_obj, 20 * mm, 30 * mm, width=170 * mm, height=230 * mm, preserveAspectRatio=True)
-                canv.drawString(20 * mm, 270 * mm, f"KYC Document — Shipment {shipment.booking_number}")
-                canv.save()
-                img_pdf_reader = pypdf.PdfReader(io.BytesIO(img_buf.getvalue()))
-                for page in img_pdf_reader.pages:
-                    writer.add_page(page)
-    except Exception:
-        pass
+            if content_bytes:
+                if mime == "application/pdf" or content_bytes.startswith(b"%PDF-"):
+                    pdf_docs.append(content_bytes)
+                elif mime.startswith("image/") or content_bytes[:4] in (b"\xff\xd8\xff", b"\x89PNG", b"RIFF"):
+                    # Wrap image into single A4 PDF page
+                    img_buf = io.BytesIO()
+                    canv = canvas.Canvas(img_buf, pagesize=A4)
+                    from reportlab.lib.utils import ImageReader
+                    img_reader_obj = ImageReader(io.BytesIO(content_bytes))
+                    canv.drawImage(img_reader_obj, 20 * mm, 30 * mm, width=170 * mm, height=230 * mm, preserveAspectRatio=True)
+                    canv.drawString(20 * mm, 270 * mm, f"KYC Document — Shipment {shipment.booking_number}")
+                    canv.save()
+                    pdf_docs.append(img_buf.getvalue())
+    except Exception as exc:
+        logger.warning(f"Failed to include KYC document for shipment {shipment.id}: {exc}")
 
-    out_buf = io.BytesIO()
-    writer.write(out_buf)
-    return out_buf.getvalue()
+    if not pdf_docs:
+        raise HTTPException(
+            status_code=400,
+            detail="No documents available to merge for this shipment"
+        )
+
+    merged = _merge_pdf_bytes(pdf_docs)
+    if not merged:
+        raise HTTPException(
+            status_code=400,
+            detail="Failed to assemble merged PDF from available shipment documents"
+        )
+    return merged
+
 
 
