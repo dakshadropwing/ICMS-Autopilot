@@ -189,7 +189,11 @@ export default function KYCPage() {
   const handleReviewDoc = async (status: 'approved' | 'rejected') => {
     if (!selectedDoc) return;
     if (status === 'rejected' && !rejectionReason.trim()) {
-      setActionError('A rejection reason is required.');
+      setActionError('A rejection reason is required when rejecting a document.');
+      return;
+    }
+    if (status === 'approved' && rejectionReason.trim()) {
+      setActionError('The rejection reason box must be empty to approve this document.');
       return;
     }
     setActionError('');
@@ -214,6 +218,10 @@ export default function KYCPage() {
     if (!selectedUpdateRequest) return;
     if (status === 'rejected' && !rejectionReason.trim()) {
       setActionError('A rejection reason is required when rejecting an update request.');
+      return;
+    }
+    if (status === 'approved' && rejectionReason.trim()) {
+      setActionError('The rejection reason box must be empty to accept this document.');
       return;
     }
     setActionError('');
@@ -398,7 +406,7 @@ export default function KYCPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <button
-                          onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.rejection_reason || ''); setActionError(''); }}
+                          onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.status === 'pending' ? '' : doc.rejection_reason || ''); setActionError(''); }}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                             doc.status === 'pending'
                               ? 'bg-[var(--brand-primary,#2C6E35)] hover:bg-[#23582a] text-white'
@@ -489,7 +497,7 @@ export default function KYCPage() {
                         <button
                           onClick={() => {
                             setSelectedUpdateRequest(req);
-                            setRejectionReason(req.rejection_reason || '');
+                            setRejectionReason(req.status === 'pending' ? '' : req.rejection_reason || '');
                             setActionError('');
                           }}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
@@ -510,32 +518,47 @@ export default function KYCPage() {
         )}
       </div>
 
-      {/* ── Document Verification Review Modal ───────────────────────────────── */}
+      {/* ── Document Verification Review Modal (Approve / Reject) ────────────────────── */}
       {selectedDoc && (
         <PortalModal onClose={() => setSelectedDoc(null)}>
           <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
-              <h3 className="text-base font-bold text-gray-900">
-                KYC Review — <span className="uppercase text-[var(--brand-dark,#1A4A22)]">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
-              </h3>
-              <button onClick={() => setSelectedDoc(null)} className="text-gray-400 hover:text-gray-700 transition-colors cursor-pointer">
+              <div>
+                <h3 className="text-base font-bold text-gray-900">
+                  KYC Review — <span className="text-[var(--brand-dark,#1A4A22)] uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Uploaded by {selectedDoc.user_name || selectedDoc.user_email || `User #${selectedDoc.user_id}`}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedDoc(null)}
+                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="px-6 py-5 space-y-5">
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  ['Customer', selectedDoc.user_name || `User #${selectedDoc.user_id}`],
-                  ['Email', selectedDoc.user_email || '—'],
-                  ['Document type', selectedDoc.doc_type.replace(/_/g, ' ')],
-                  ['Submitted', new Date(selectedDoc.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-0.5">{k}</div>
-                    <div className="text-sm font-semibold text-gray-800">{v}</div>
-                  </div>
-                ))}
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4 text-xs">
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Customer</span>
+                  <span className="font-semibold text-gray-900">{selectedDoc.user_name || 'N/A'}</span>
+                </div>
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Email</span>
+                  <span className="text-gray-700 truncate block">{selectedDoc.user_email || '—'}</span>
+                </div>
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Document Type</span>
+                  <span className="font-semibold text-gray-900 uppercase">{selectedDoc.doc_type.replace(/_/g, ' ')}</span>
+                </div>
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Submitted</span>
+                  <span className="text-gray-700">
+                    {new Date(selectedDoc.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </span>
+                </div>
               </div>
 
               <div>
@@ -564,11 +587,19 @@ export default function KYCPage() {
                     </label>
                     <textarea
                       value={rejectionReason}
-                      onChange={e => setRejectionReason(e.target.value)}
+                      onChange={e => {
+                        setRejectionReason(e.target.value);
+                        if (actionError) setActionError('');
+                      }}
                       rows={3}
                       placeholder="e.g. Image blurry, name mismatch with booking..."
                       className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] resize-none"
                     />
+                    {rejectionReason.trim().length > 0 && (
+                      <p className="text-[11px] text-amber-600 font-medium mt-1">
+                        Rejection reason box must be empty to approve.
+                      </p>
+                    )}
                   </div>
 
                   {actionError && (
@@ -580,17 +611,19 @@ export default function KYCPage() {
                   <div className="flex gap-3 pt-1">
                     <button
                       type="button"
-                      disabled={processing}
+                      disabled={processing || !rejectionReason.trim()}
                       onClick={() => handleReviewDoc('rejected')}
-                      className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                      title={!rejectionReason.trim() ? "Enter a rejection reason to reject" : undefined}
+                      className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <XCircle size={15} /> {processing ? 'Processing…' : 'Reject'}
                     </button>
                     <button
                       type="button"
-                      disabled={processing}
+                      disabled={processing || rejectionReason.trim().length > 0}
                       onClick={() => handleReviewDoc('approved')}
-                      className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                      title={rejectionReason.trim().length > 0 ? "Clear the rejection reason box to approve" : undefined}
+                      className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <CheckCircle size={15} /> {processing ? 'Processing…' : 'Approve'}
                     </button>
@@ -618,34 +651,51 @@ export default function KYCPage() {
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft size={18} className="text-[var(--brand-dark,#1A4A22)]" />
-                <h3 className="text-base font-bold text-gray-900">
-                  KYC Updation Review — <span className="uppercase text-[var(--brand-dark,#1A4A22)]">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
-                </h3>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">
+                    Review KYC Update Request — <span className="text-[var(--brand-dark,#1A4A22)] uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Requested by {selectedUpdateRequest.user_name || selectedUpdateRequest.user_email || `User #${selectedUpdateRequest.user_id}`}
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setSelectedUpdateRequest(null)} className="text-gray-400 hover:text-gray-700 transition-colors cursor-pointer">
+              <button
+                onClick={() => setSelectedUpdateRequest(null)}
+                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="px-6 py-5 space-y-5">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-50 p-4 rounded-2xl border border-gray-100">
-                {[
-                  ['Customer', selectedUpdateRequest.user_name || `User #${selectedUpdateRequest.user_id}`],
-                  ['Email', selectedUpdateRequest.user_email || '—'],
-                  ['Document Type', selectedUpdateRequest.doc_type.replace(/_/g, ' ')],
-                  ['Requested', new Date(selectedUpdateRequest.created_at).toLocaleDateString('en-IN')],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-0.5">{k}</div>
-                    <div className="text-xs font-bold text-gray-800 truncate">{v}</div>
-                  </div>
-                ))}
+            <div className="p-6 space-y-5">
+              <div className="grid grid-cols-2 gap-4 text-xs">
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Customer</span>
+                  <span className="font-semibold text-gray-900">{selectedUpdateRequest.user_name || 'N/A'}</span>
+                </div>
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Email</span>
+                  <span className="text-gray-700 truncate block">{selectedUpdateRequest.user_email || '—'}</span>
+                </div>
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Document Type</span>
+                  <span className="font-semibold text-gray-900 uppercase">{selectedUpdateRequest.doc_type.replace(/_/g, ' ')}</span>
+                </div>
+                <div>
+                  <span className="font-bold uppercase tracking-wider text-gray-400 text-[10px] block">Requested Date</span>
+                  <span className="text-gray-700">
+                    {new Date(selectedUpdateRequest.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </span>
+                </div>
               </div>
 
-              {/* Reason for Change Banner */}
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900 mb-1">Customer Reason for Update</div>
-                <p className="text-sm font-semibold text-amber-900 leading-relaxed">
+              {/* Customer's statement / reason */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Customer's Reason for Update
+                </div>
+                <p className="text-sm text-slate-800 font-medium whitespace-pre-wrap">
                   &ldquo;{selectedUpdateRequest.reason}&rdquo;
                 </p>
               </div>
@@ -655,28 +705,30 @@ export default function KYCPage() {
                 <StatusBadge status={selectedUpdateRequest.status} />
               </div>
 
-              {/* Documents Comparison Preview */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                {/* Existing Document */}
-                <div className="border border-gray-200 rounded-2xl p-3 bg-gray-50/50 space-y-2">
-                  <div className="text-xs font-bold text-gray-700 flex items-center justify-between">
+              {/* Side by side comparison: Old Doc vs New Replacement Doc */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Old Doc */}
+                <div className="border border-gray-200 rounded-2xl p-3.5 bg-gray-50/50">
+                  <div className="text-xs font-bold text-gray-600 mb-2 flex items-center justify-between">
                     <span>1. Current Approved Document</span>
+                    <span className="text-[10px] uppercase font-bold bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">Current</span>
                   </div>
                   {selectedUpdateRequest.existing_doc_file_url ? (
                     <DocPreviewBlock
                       fileUrl={selectedUpdateRequest.existing_doc_file_url}
-                      fileName={selectedUpdateRequest.existing_doc_file_name || 'Current_Approved_Doc'}
+                      fileName={selectedUpdateRequest.existing_doc_file_name || 'Current_Document'}
+                      mimeType={selectedUpdateRequest.existing_doc_mime_type}
                     />
                   ) : (
-                    <div className="text-xs text-gray-400 italic py-8 text-center bg-white rounded-xl border border-dashed border-gray-200">
-                      No previous file record
+                    <div className="h-40 flex items-center justify-center text-xs text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
+                      No previous document on file
                     </div>
                   )}
                 </div>
 
-                {/* New Document */}
-                <div className="border border-emerald-200 rounded-2xl p-3 bg-emerald-50/30 space-y-2">
-                  <div className="text-xs font-bold text-emerald-900 flex items-center justify-between">
+                {/* New Replacement Doc */}
+                <div className="border border-emerald-200 rounded-2xl p-3.5 bg-emerald-50/30">
+                  <div className="text-xs font-bold text-emerald-800 mb-2 flex items-center justify-between">
                     <span>2. New Document (Replacement)</span>
                     <span className="text-[10px] uppercase font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">New</span>
                   </div>
@@ -703,11 +755,19 @@ export default function KYCPage() {
                     </label>
                     <textarea
                       value={rejectionReason}
-                      onChange={e => setRejectionReason(e.target.value)}
+                      onChange={e => {
+                        setRejectionReason(e.target.value);
+                        if (actionError) setActionError('');
+                      }}
                       rows={2}
                       placeholder="e.g. New document copy is incomplete or invalid..."
                       className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)] resize-none"
                     />
+                    {rejectionReason.trim().length > 0 && (
+                      <p className="text-[11px] text-amber-600 font-medium mt-1">
+                        Rejection reason box must be empty to accept.
+                      </p>
+                    )}
                   </div>
 
                   {actionError && (
@@ -719,17 +779,19 @@ export default function KYCPage() {
                   <div className="flex gap-3 pt-1">
                     <button
                       type="button"
-                      disabled={processing}
+                      disabled={processing || !rejectionReason.trim()}
                       onClick={() => handleReviewUpdateRequest('rejected')}
-                      className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                      title={!rejectionReason.trim() ? "Enter a rejection reason to reject" : undefined}
+                      className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <XCircle size={15} /> {processing ? 'Processing…' : 'Reject Update Request'}
                     </button>
                     <button
                       type="button"
-                      disabled={processing}
+                      disabled={processing || rejectionReason.trim().length > 0}
                       onClick={() => handleReviewUpdateRequest('approved')}
-                      className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                      title={rejectionReason.trim().length > 0 ? "Clear the rejection reason box to accept" : undefined}
+                      className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-bold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <CheckCircle size={15} /> {processing ? 'Processing…' : 'Accept & Update Document'}
                     </button>
