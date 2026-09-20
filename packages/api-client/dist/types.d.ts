@@ -119,8 +119,21 @@ export interface ReceiverAddressUpdate {
     receiver_pincode?: string | null;
     receiver_country?: string | null;
 }
-export interface ShipmentCreate {
+export interface SenderAddressUpdate {
     sender_name: string;
+    sender_phone?: string | null;
+    sender_email?: string | null;
+    sender_address: string;
+    sender_city: string;
+    sender_state?: string | null;
+    sender_pincode?: string | null;
+}
+export interface BookingOtpSendResponse {
+    message: string;
+    dev_otp?: string | null;
+}
+export interface ShipmentCreate {
+    sender_name?: string;
     sender_phone?: string;
     sender_email?: string;
     sender_address?: string;
@@ -129,6 +142,7 @@ export interface ShipmentCreate {
     sender_state?: string;
     sender_lat?: number;
     sender_lng?: number;
+    sender_address_pending?: boolean;
     receiver_name?: string;
     receiver_phone?: string;
     receiver_email?: string;
@@ -155,6 +169,8 @@ export interface ShipmentCreate {
     pickup_slot?: string;
     coupon_code?: string;
     payment_mode?: string;
+    /** SMS OTP sent to the customer's own phone via shipmentsApi.sendBookingOtp(), required to confirm this booking. */
+    otp_code?: string;
 }
 export interface TrackingEvent {
     id: number;
@@ -176,6 +192,7 @@ export interface ShipmentOut {
     sender_state: string | null;
     sender_lat?: number | null;
     sender_lng?: number | null;
+    sender_address_pending?: boolean | null;
     receiver_name: string;
     receiver_phone: string | null;
     receiver_email?: string | null;

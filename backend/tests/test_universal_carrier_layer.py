@@ -36,6 +36,20 @@ def customer(make_user):
 
 def _create_and_pickup_shipment(client: TestClient, customer_user, ops_user):
     """Helper to create a shipment and advance it through the frozen flow up to picked_up / received_hub."""
+    # 0. Booking now requires a verified SMS OTP — give the test customer a
+    # phone number (make_user doesn't set one) and complete the OTP round trip.
+    from app.database import engine
+    from sqlalchemy import text
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE users SET phone=:p WHERE email=:e"),
+            {"p": "+919876500000", "e": customer_user["email"]},
+        )
+    otp_res = client.post("/api/shipments/booking-otp/send", headers=customer_user["headers"])
+    assert otp_res.status_code == 200, otp_res.text
+    otp_code = otp_res.json()["dev_otp"]
+    assert otp_code, "ALLOW_DEV_OTP must be enabled in tests to echo the code"
+
     # 1. Customer creates booking
     res = client.post("/api/shipments", headers=customer_user["headers"], json={
         "sender_name": "Test Bangalore Sender",
@@ -53,8 +67,9 @@ def _create_and_pickup_shipment(client: TestClient, customer_user, ops_user):
         "category": "parcel",
         "courier_name": "DHL",
         "payment_mode": "cash_on_pickup",
+        "otp_code": otp_code,
     })
-    assert res.status_code == 201
+    assert res.status_code == 201, res.text
     shipment_id = res.json()["id"]
 
     # 2. Advance through pickup lifecycle
