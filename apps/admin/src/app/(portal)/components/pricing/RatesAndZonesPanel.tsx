@@ -201,6 +201,39 @@ export default function RatesAndZonesPanel({
       return;
     }
 
+    if (hasSlabData) {
+      const fromWeight = parseFloat(entryForm.from_weight_kg) || 0;
+      const uptoWeight = parseFloat(entryForm.upto_weight_kg);
+      const rate = parseFloat(entryForm.rate);
+      if (fromWeight < 0) {
+        setMsg({ type: 'error', text: 'From-weight cannot be negative.' });
+        return;
+      }
+      if (isNaN(uptoWeight) || uptoWeight <= 0) {
+        setMsg({ type: 'error', text: 'Up-to-weight must be a positive number.' });
+        return;
+      }
+      if (uptoWeight <= fromWeight) {
+        setMsg({ type: 'error', text: 'Up-to-weight must be greater than from-weight.' });
+        return;
+      }
+      if (isNaN(rate) || rate < 0) {
+        setMsg({ type: 'error', text: 'Rate cannot be negative.' });
+        return;
+      }
+      for (const [label, raw] of [
+        ['Base rate', entryForm.base_rate],
+        ['Min charge', entryForm.min_charge],
+        ['Min weight', entryForm.min_weight_kg],
+        ['Increment step', entryForm.increment_step_kg],
+      ] as const) {
+        if (raw && parseFloat(raw) < 0) {
+          setMsg({ type: 'error', text: `${label} cannot be negative.` });
+          return;
+        }
+      }
+    }
+
     setSavingEntry(true);
     try {
       const tasks: Promise<any>[] = [];
