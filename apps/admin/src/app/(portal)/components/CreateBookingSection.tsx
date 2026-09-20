@@ -6,7 +6,7 @@ import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/a
 import { 
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail, 
   Globe, AlertCircle, Check, Sparkles, RefreshCw, Copy, PlusCircle, ArrowRight,
-  Zap, CheckCircle2, Lock
+  Zap, CheckCircle2, Lock, X
 } from 'lucide-react';
 import { 
   lookupIndianPincode, 
@@ -972,19 +972,35 @@ function CreateBookingInner() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveSection(3);
-                    calculateRates(false);
-                  }}
-                  className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs bg-[#EAF5EB] text-[#1A4A22] border border-[#C6E6C9] ring-1 ring-emerald-400"
-                  title="Click to refresh live rates"
-                >
-                  <Zap size={13} className="text-amber-500 fill-amber-400 animate-bounce" />
-                  <span>Active Rates</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveSection(3);
+                      calculateRates(false);
+                    }}
+                    className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs bg-[#EAF5EB] text-[#1A4A22] border border-[#C6E6C9] ring-1 ring-emerald-400"
+                    title="Click to refresh live rates"
+                  >
+                    <Zap size={13} className="text-amber-500 fill-amber-400 animate-bounce" />
+                    <span>Active Rates</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setParcelSectionActive(false);
+                      setActiveSection(2);
+                    }}
+                    className="w-7 h-7 rounded-xl bg-gray-100 hover:bg-red-50 text-gray-400 hover:text-red-600 border border-gray-200 hover:border-red-200 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                    title="Close Parcel & Carrier section"
+                    aria-label="Close Section 3"
+                  >
+                    <X size={14} strokeWidth={2.5} />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-3.5 text-xs">
