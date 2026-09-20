@@ -38,6 +38,7 @@ export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
 export { vendorBillsApi } from './vendor-bills';
 export * from './vendor-bills';
+export { hubsApi } from './hubs';
 export * from './live-support';
 export * from './delivery-partners';
 export * from './finance';
@@ -65,6 +66,13 @@ export type {
   UserOut,
   // UserInfo is a stable alias for UserOut — kept for backward compatibility.
   UserOut as UserInfo,
+
+  // Hubs
+  HubOut,
+  HubDetailOut,
+  HubCreatePayload,
+  HubUpdatePayload,
+  HubStaffCreatePayload,
 
   // Pricing
   PricingRequest,

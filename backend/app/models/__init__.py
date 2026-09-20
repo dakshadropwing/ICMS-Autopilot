@@ -37,6 +37,7 @@ from app.models.legal_consent import UserPolicyConsent
 from app.models.blog import BlogPost
 from app.models.vendor_bill import VendorBill, VendorBillPayment
 from app.models.shipment_balance_payment import ShipmentBalancePayment
+from app.models.hub import Hub
 
 __all__ = [
     "Tenant",
@@ -106,4 +107,5 @@ __all__ = [
     "VendorBill",
     "VendorBillPayment",
     "ShipmentBalancePayment",
+    "Hub",
 ]

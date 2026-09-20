@@ -26,7 +26,7 @@ class User(Base):
     mfa_enabled = Column(Boolean, default=False, nullable=False)
     
     # Rider work & emergency fields (BE4)
-    hub_id = Column(Integer, nullable=True)
+    hub_id = Column(Integer, ForeignKey("hubs.id"), nullable=True, index=True)
     vehicle_type = Column(String, nullable=True)
     vehicle_number = Column(String, nullable=True)
     licence_number = Column(String, nullable=True)

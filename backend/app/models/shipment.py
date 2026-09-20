@@ -56,6 +56,9 @@ class Shipment(Base):
     weight_pending = Column(Boolean, default=False, nullable=True, index=True)
     advance_amount = Column(Float, nullable=True)
     balance_due = Column(Float, default=0.0, nullable=True)
+    # Hub this shipment is attributed to. Nullable — no booking/pickup-assignment
+    # flow writes this yet, so it stays empty until that write path is built.
+    hub_id = Column(Integer, ForeignKey("hubs.id"), nullable=True, index=True)
     category = Column(String, nullable=True)
     description = Column(String, nullable=True)       # parcel contents description
     item_description = Column(Text, nullable=True)    # detailed item manifest

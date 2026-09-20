@@ -13,7 +13,7 @@ import {
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
-  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck,
+  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -38,7 +38,7 @@ interface SearchResult {
 // Field staff (pickup executives, drivers) no longer use this app — they
 // have their own separate interface. Anyone with those roles is treated
 // like any other unauthorized role below and bounced to '/'.
-const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm'];
+const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'];
 
 const NAV_CATEGORIES = [
   {
@@ -101,6 +101,7 @@ const NAV_CATEGORIES = [
     items: [
       { href: '/customers', label: 'Customers', icon: Users },
       { href: '/staff',     label: 'Staff',      icon: UserCheck },
+      { href: '/hubs',      label: 'Hubs',       icon: Building2 },
       { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck },
     ],
   },
@@ -274,6 +275,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     finance: 'Finance',
     pickup_executive: 'Pickup Executive',
     crm: 'CRM',
+    hub_manager: 'Hub Manager',
   }[user?.role ?? ''] ?? 'Admin';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';

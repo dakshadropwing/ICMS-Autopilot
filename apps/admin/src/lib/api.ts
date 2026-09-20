@@ -125,8 +125,17 @@ export {
   deliveryPartnersApi,
   financeApi,
   vendorBillsApi,
+  hubsApi,
   NDR_REASONS,
   NDR_ACTIONS,
+} from '@uniex/api-client';
+
+export type {
+  HubOut,
+  HubDetailOut,
+  HubCreatePayload,
+  HubUpdatePayload,
+  HubStaffCreatePayload,
 } from '@uniex/api-client';
 
 export type {

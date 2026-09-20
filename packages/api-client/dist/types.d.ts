@@ -36,7 +36,52 @@ export interface UserOut {
     is_active: boolean;
     is_verified: boolean;
     tracking_alerts?: boolean;
+    hub_id?: number | null;
     created_at: string;
+}
+export interface HubOut {
+    id: number;
+    tenant_id: number;
+    name: string;
+    code: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    pincode: string | null;
+    phone: string | null;
+    is_active: boolean;
+    created_at?: string | null;
+    updated_at?: string | null;
+}
+export interface HubDetailOut extends HubOut {
+    staff: UserOut[];
+    shipments: unknown[];
+}
+export interface HubCreatePayload {
+    name: string;
+    code?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
+    phone?: string | null;
+}
+export interface HubUpdatePayload {
+    name?: string;
+    code?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
+    phone?: string | null;
+    is_active?: boolean;
+}
+export interface HubStaffCreatePayload {
+    email: string;
+    password: string;
+    full_name?: string | null;
+    phone?: string | null;
+    role: string;
 }
 export interface PricingRequest {
     destination_country: string;
