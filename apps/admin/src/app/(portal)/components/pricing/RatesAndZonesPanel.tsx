@@ -796,12 +796,9 @@ export default function RatesAndZonesPanel({
 
       {/* ── 7-Column Master Table Card ── */}
       <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden flex flex-col">
-        <div
-          ref={tableContainerRef}
-          className="overflow-x-auto overflow-y-auto max-h-[580px] sm:max-h-[640px] scroll-smooth overscroll-auto relative custom-scrollbar"
-        >
+        <div className="overflow-x-auto">
           <table className="w-full text-[13px] sm:text-sm text-left border-collapse border-2 border-slate-300">
-            <thead className="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-xs sticky top-0 border-b-2 border-slate-300 z-20 shadow-xs">
+            <thead className="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-xs border-b-2 border-slate-300 shadow-xs">
               <tr>
                 <th className="px-4 py-3 border-2 border-slate-300 w-[140px] bg-slate-100">Zone</th>
                 <th className="px-4 py-3 border-2 border-slate-300 min-w-[240px] bg-slate-100">Country / postcode</th>
