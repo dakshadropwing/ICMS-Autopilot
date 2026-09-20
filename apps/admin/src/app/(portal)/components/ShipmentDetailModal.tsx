@@ -42,6 +42,9 @@ import {
   Pencil,
   Check,
   Loader2,
+  Receipt,
+  Plane,
+  IdCard,
 } from 'lucide-react';
 
 interface ShipmentDetailModalProps {
@@ -429,7 +432,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     disabled={downloadingLabel}
                     className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <span className="w-5 text-center text-sm">🏷️</span>
+                    <Tag size={16} />
                     <span>Shipping Label (4×6)</span>
                     {downloadingLabel && <RefreshCw size={12} className="ml-auto animate-spin" />}
                   </button>
@@ -439,7 +442,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     disabled={downloadingInvoice}
                     className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <span className="w-5 text-center text-sm">🧾</span>
+                    <Receipt size={16} />
                     <span>Proforma Invoice</span>
                     {downloadingInvoice && <RefreshCw size={12} className="ml-auto animate-spin" />}
                   </button>
@@ -449,7 +452,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     disabled={downloadingAwb}
                     className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <span className="w-5 text-center text-sm">✈️</span>
+                    <Plane size={16} />
                     <span>Airway Bill (AWB)</span>
                     {downloadingAwb && <RefreshCw size={12} className="ml-auto animate-spin" />}
                   </button>
@@ -460,13 +463,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       disabled={downloadingKyc}
                       className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      <span className="w-5 text-center text-sm">🪪</span>
+                      <IdCard size={16} />
                       <span>KYC Document</span>
                       {downloadingKyc && <RefreshCw size={12} className="ml-auto animate-spin" />}
                     </button>
                   ) : (
                     <div className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#64748b] cursor-not-allowed select-none">
-                      <span className="w-5 text-center text-sm">🪪</span>
+                      <IdCard size={16} />
                       <span>KYC Document — not submitted</span>
                     </div>
                   )}
