@@ -1319,27 +1319,10 @@ function ShipmentDocumentsDropdown({ shipment }: { shipment: AdminShipment }) {
 
 function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefresh: () => void }) {
   const [showTracking, setShowTracking] = useState(false);
-  const [showAWB, setShowAWB] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const [showPrintMenu, setShowPrintMenu] = useState(false);
   const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
-  const [selectedStatus, setSelectedStatus] = useState(shipment.status);
-  const [savingStatus, setSavingStatus] = useState(false);
-  const [statusError, setStatusError] = useState('');
   const printMenuRef = useRef<HTMLDivElement>(null);
-
-  const handleStatusSave = async () => {
-    setSavingStatus(true);
-    setStatusError('');
-    try {
-      await operationsApi.updateStatus(shipment.id, { status: selectedStatus as any });
-      onRefresh();
-    } catch (err: any) {
-      setStatusError(err.message || 'Failed to update status');
-    } finally {
-      setSavingStatus(false);
-    }
-  };
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -1536,31 +1519,10 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
         <td className="px-4 py-3.5 text-sm font-bold text-[#0a0d16]">
           {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
         </td>
-        <td className="px-4 py-3.5">
-          <div className="flex items-center space-x-1.5">
-            <div className="relative">
-              <select 
-                value={selectedStatus} 
-                onChange={(e) => setSelectedStatus(e.target.value)}
-                className="text-sm border border-slate-300 rounded-lg pl-2.5 pr-7 py-1.5 bg-white text-[#0a0d16] font-semibold appearance-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 shadow-2xs"
-              >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-            </div>
-            {selectedStatus !== shipment.status && (
-              <button onClick={handleStatusSave} disabled={savingStatus}
-                className="bg-[#2C6E35] hover:bg-[#1A4A22] text-white px-2.5 py-1.5 rounded-lg text-sm font-bold transition-colors disabled:opacity-60 flex items-center space-x-1 cursor-pointer">
-                {savingStatus ? <RefreshCw size={12} className="animate-spin" /> : <Save size={12} />}
-                <span>Save</span>
-              </button>
-            )}
-          </div>
-          {statusError && <p className="text-red-600 text-xs font-medium mt-1">{statusError}</p>}
+        <td className="px-4 py-3.5 whitespace-nowrap">
+          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border shadow-2xs ${getStatusBadgeColor(shipment.status)}`}>
+            {shipment.status.replace(/_/g, ' ')}
+          </span>
         </td>
         <td className="px-4 py-3.5">
           <div className="flex items-center space-x-1.5">
@@ -1572,16 +1534,10 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               <FileText size={13} /><span>Details</span>
             </button>
             <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium cursor-pointer"
+              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2.5 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
               title="Add Tracking Event & Update Status"
             >
               <Plus size={11} /><span>Track</span>
-            </button>
-            <button onClick={() => setShowAWB(true)}
-              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] px-2 py-1.5 rounded-lg transition-colors font-medium cursor-pointer"
-              title="Update AWB / Courier"
-            >
-              <TrendingUp size={11} /><span>AWB</span>
             </button>
 
             {/* Print Dropdown Menu */}
@@ -1649,8 +1605,8 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                     onClick={() => handleDownloadInvoice('tax')}
                     className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
                   >
-                    <DollarSign size={13} className="text-slate-500" />
-                    <span>Tax Invoice / Customer Invoice</span>
+                    <FileText size={13} className="text-slate-500" />
+                    <span>Tax Invoice</span>
                   </button>
 
                   {/* 5. Commercial Invoice */}
@@ -1659,21 +1615,21 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                     onClick={() => handleDownloadInvoice('commercial')}
                     className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
                   >
-                    <FileArchive size={13} className="text-slate-500" />
-                    <span>Commercial Invoice (Export)</span>
+                    <FileText size={13} className="text-slate-500" />
+                    <span>Commercial Invoice</span>
                   </button>
 
-                  {/* 6. Proforma Invoice */}
+                  {/* 6. Performa Invoice */}
                   <button
                     type="button"
                     onClick={() => handleDownloadInvoice('proforma')}
                     className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 transition-colors font-semibold cursor-pointer"
                   >
                     <FileText size={13} className="text-slate-500" />
-                    <span>Proforma Invoice</span>
+                    <span>Performa Invoice</span>
                   </button>
 
-                  {/* 7. Packing List */}
+                  {/* 7. Packing List / Declaration */}
                   <button
                     type="button"
                     onClick={() => handleDownloadInvoice('packing_list')}
@@ -1697,7 +1653,6 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
             </div>
           </div>
           {showTracking && <AddTrackingModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} onClose={() => setShowTracking(false)} onDone={onRefresh} />}
-          {showAWB && <SetAWBModal shipmentId={shipment.id} bookingNumber={shipment.booking_number} currentAWB={shipment.awb_number} currentCourier={shipment.courier_name} onClose={() => setShowAWB(false)} onDone={onRefresh} />}
           {showDetail && <ShipmentDetailModal shipment={shipment} onClose={() => setShowDetail(false)} onRefresh={onRefresh} />}
         </td>
       </tr>
