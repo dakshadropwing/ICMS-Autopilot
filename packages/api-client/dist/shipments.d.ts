@@ -1,9 +1,10 @@
 /**
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
-import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate } from './types';
+import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
+    updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
     list: (params?: {
         status?: string;
         search?: string;
@@ -97,6 +98,7 @@ export declare const adminApi: {
         timestamp: string;
     }>;
     setAWB: (id: number, data: AWBUpdate) => Promise<ShipmentOut>;
+    updateReceiverAddress: (id: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
     getUsers: (skip?: number, limit?: number, kyc_status?: string) => Promise<any[]>;
     getAddresses: (skip?: number, limit?: number) => Promise<SavedAddress[]>;
     getReportsOverview: () => Promise<ReportsOverview>;

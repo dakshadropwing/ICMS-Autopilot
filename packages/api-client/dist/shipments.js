@@ -7,6 +7,10 @@ export const shipmentsApi = {
         method: 'POST',
         body: JSON.stringify(data),
     }),
+    updateReceiverAddress: (shipmentId, data) => request(`/api/shipments/${shipmentId}/receiver-address`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
     list: (params) => {
         if (!params)
             return request('/api/shipments');
@@ -133,6 +137,10 @@ export const adminApi = {
         body: JSON.stringify(data),
     }),
     setAWB: (id, data) => request(`/api/shipments/${id}/awb`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+    }),
+    updateReceiverAddress: (id, data) => request(`/api/shipments/${id}/receiver-address`, {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),

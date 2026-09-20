@@ -142,13 +142,28 @@ def verify_postal_code(country: str, postal_code: Optional[str]) -> Dict[str, An
 
     # Remote Area Check
     is_remote = False
-    remote_rules = REMOTE_POSTAL_RULES.get(clean_country, [])
-    for rule in remote_rules:
-        # Strip spaces for matching
-        normalized = clean_postal.replace(" ", "")
-        if re.search(rule, normalized, re.IGNORECASE):
-            is_remote = True
-            break
+
+    # 1. Specialized Country Logic for United States (Alaska, Hawaii, Puerto Rico, Guam, USVI)
+    if clean_country in ("united states", "us", "usa", "united states of america"):
+        m = re.match(r"^(\d{5})", clean_postal)
+        if m:
+            zip_val = int(m.group(1))
+            is_ak = 99501 <= zip_val <= 99950  # Alaska
+            is_hi = (96701 <= zip_val <= 96898) or zip_val == 96799  # Hawaii & American Samoa
+            is_pr = (601 <= zip_val <= 795) or (901 <= zip_val <= 990)  # Puerto Rico
+            is_vi = 801 <= zip_val <= 851  # US Virgin Islands
+            is_gu = 96910 <= zip_val <= 96932  # Guam
+            is_mp = 96950 <= zip_val <= 96952  # Northern Mariana Islands
+            is_remote = is_ak or is_hi or is_pr or is_vi or is_gu or is_mp
+    else:
+        # General regex rule evaluation for other countries
+        remote_rules = REMOTE_POSTAL_RULES.get(clean_country, [])
+        for rule in remote_rules:
+            # Strip spaces for matching
+            normalized = clean_postal.replace(" ", "")
+            if re.search(rule, normalized, re.IGNORECASE):
+                is_remote = True
+                break
 
     surcharge = DEFAULT_REMOTE_SURCHARGE_INR if is_remote else 0.0
     status_label = "REMOTE" if is_remote else "NON-REMOTE"

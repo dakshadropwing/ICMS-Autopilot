@@ -108,7 +108,6 @@ const ALL_COUNTRIES: CountryInfo[] = [
   { name: 'Denmark', code: 'DK', flag: '🌐', region: 'Europe', transitDays: '5–10', recommended: false },
   { name: 'Dominica', code: 'DM', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
   { name: 'Dominican Republic', code: 'DO', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
-  { name: 'Benin', code: 'DY', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
   { name: 'Algeria', code: 'DZ', flag: '🌐', region: 'Africa', transitDays: '5–10', recommended: false },
   { name: 'Ceuta & Melilla', code: 'EA', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
   { name: 'Ecuador', code: 'EC', flag: '🌐', region: 'Americas', transitDays: '5–10', recommended: false },

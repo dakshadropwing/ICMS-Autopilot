@@ -583,3 +583,310 @@ export function validatePostalCode(postalCode: string, country?: string): { vali
   return { valid: true };
 }
 
+export const GLOBAL_COUNTRY_ISO2: Record<string, string> = {
+  'Australia': 'AU', 'Austria': 'AT', 'Bahrain': 'BH', 'Bangladesh': 'BD',
+  'Belgium': 'BE', 'Canada': 'CA', 'Denmark': 'DK', 'Finland': 'FI',
+  'France': 'FR', 'Germany': 'DE', 'Hong Kong': 'HK', 'Indonesia': 'ID',
+  'Ireland': 'IE', 'Italy': 'IT', 'Japan': 'JP', 'Kuwait': 'KW',
+  'Malaysia': 'MY', 'Maldives': 'MV', 'Mauritius': 'MU', 'Nepal': 'NP',
+  'Netherlands': 'NL', 'New Zealand': 'NZ', 'Norway': 'NO', 'Oman': 'OM',
+  'Philippines': 'PH', 'Poland': 'PL', 'Portugal': 'PT', 'Qatar': 'QA',
+  'Saudi Arabia': 'SA', 'Singapore': 'SG', 'South Africa': 'ZA',
+  'South Korea': 'KR', 'Spain': 'ES', 'Sri Lanka': 'LK', 'Sweden': 'SE',
+  'Switzerland': 'CH', 'Thailand': 'TH', 'United Arab Emirates': 'AE',
+  'United Kingdom': 'GB', 'United States': 'US', 'Vietnam': 'VN',
+  'US': 'US', 'USA': 'US', 'UK': 'GB', 'GB': 'GB', 'UAE': 'AE', 'CA': 'CA',
+  'AU': 'AU', 'DE': 'DE', 'FR': 'FR', 'SG': 'SG', 'SA': 'SA', 'NZ': 'NZ',
+};
+
+export interface GlobalPostalResult {
+  valid: boolean;
+  city?: string;
+  state?: string;
+  postal_code?: string;
+  country?: string;
+  message?: string;
+  source?: 'google' | 'zippopotam' | 'nominatim' | 'india_pincode';
+}
+
+const globalLookupCache = new Map<string, GlobalPostalResult>();
+
+/**
+ * Universal Global Postal Code & Location Lookup.
+ * Priority:
+ *  1. In-memory cache
+ *  2. Indian domestic pincodes (Fast offline dictionary)
+ *  3. Google Maps Geocoding API (using provided API key)
+ *  4. Zippopotam.us API (Instant zero-latency for 70+ countries)
+ *  5. Nominatim / OpenStreetMap structured search (240+ countries)
+ */
+// Singapore Postal Sectors (First 2 digits of 6-digit postal code)
+export const SINGAPORE_POSTAL_SECTORS: Record<string, { region: string; district: string }> = {
+  '01': { region: 'Raffles Place / Downtown', district: 'District 01' },
+  '02': { region: 'Marina Bay / Cecil', district: 'District 01' },
+  '03': { region: 'Marina South', district: 'District 01' },
+  '04': { region: 'Raffles Place / Cecil', district: 'District 01' },
+  '05': { region: 'People\'s Park / Chinatown', district: 'District 01' },
+  '06': { region: 'Shenton Way', district: 'District 01' },
+  '07': { region: 'Anson / Tanjong Pagar', district: 'District 02' },
+  '08': { region: 'Tanjong Pagar / Chinatown', district: 'District 02' },
+  '09': { region: 'Telok Blangah / Harbourfront', district: 'District 04' },
+  '10': { region: 'Harbourfront / Sentosa', district: 'District 04' },
+  '11': { region: 'Pasir Panjang', district: 'District 05' },
+  '12': { region: 'Pasir Panjang / Clementi', district: 'District 05' },
+  '13': { region: 'Clementi New Town', district: 'District 05' },
+  '14': { region: 'Queenstown', district: 'District 03' },
+  '15': { region: 'Queenstown / Alexandra', district: 'District 03' },
+  '16': { region: 'Tiong Bahru', district: 'District 03' },
+  '17': { region: 'High Street / Beach Road', district: 'District 06' },
+  '18': { region: 'Middle Road / Bugis', district: 'District 07' },
+  '19': { region: 'Golden Mile / Bugis', district: 'District 07' },
+  '20': { region: 'Little India', district: 'District 08' },
+  '21': { region: 'Farrer Park / Little India', district: 'District 08' },
+  '22': { region: 'Orchard / Cairnhill', district: 'District 09' },
+  '23': { region: 'Orchard / River Valley', district: 'District 09' },
+  '24': { region: 'Ardmore / Tanglin', district: 'District 10' },
+  '25': { region: 'Bukit Timah / Tanglin', district: 'District 10' },
+  '26': { region: 'Holland Road', district: 'District 10' },
+  '27': { region: 'Holland / Bukit Timah', district: 'District 10' },
+  '28': { region: 'Watten Estate / Novena', district: 'District 11' },
+  '29': { region: 'Novena', district: 'District 11' },
+  '30': { region: 'Thomson / Novena', district: 'District 11' },
+  '31': { region: 'Toa Payoh', district: 'District 12' },
+  '32': { region: 'Toa Payoh / Balestier', district: 'District 12' },
+  '33': { region: 'Balestier', district: 'District 12' },
+  '34': { region: 'Macpherson', district: 'District 13' },
+  '35': { region: 'Braddell', district: 'District 13' },
+  '36': { region: 'Potong Pasir', district: 'District 13' },
+  '37': { region: 'Macpherson / Potong Pasir', district: 'District 13' },
+  '38': { region: 'Geylang', district: 'District 14' },
+  '39': { region: 'Geylang / Paya Lebar', district: 'District 14' },
+  '40': { region: 'Eunos', district: 'District 14' },
+  '41': { region: 'Paya Lebar / Kembangan', district: 'District 14' },
+  '42': { region: 'Katong', district: 'District 15' },
+  '43': { region: 'Marine Parade / Katong', district: 'District 15' },
+  '44': { region: 'Marine Parade / Amber', district: 'District 15' },
+  '45': { region: 'Marine Parade / Siglap', district: 'District 15' },
+  '46': { region: 'Bedok', district: 'District 16' },
+  '47': { region: 'Bedok / Upper East Coast', district: 'District 16' },
+  '48': { region: 'Bedok / Eastwood', district: 'District 16' },
+  '49': { region: 'Loyang', district: 'District 17' },
+  '50': { region: 'Changi', district: 'District 17' },
+  '51': { region: 'Pasir Ris', district: 'District 18' },
+  '52': { region: 'Tampines', district: 'District 18' },
+  '53': { region: 'Serangoon / Hougang', district: 'District 19' },
+  '54': { region: 'Sengkang', district: 'District 19' },
+  '55': { region: 'Serangoon Garden / Hougang', district: 'District 19' },
+  '56': { region: 'Bishan', district: 'District 20' },
+  '57': { region: 'Ang Mo Kio / Bishan', district: 'District 20' },
+  '58': { region: 'Upper Bukit Timah', district: 'District 21' },
+  '59': { region: 'Clementi Park / Upper Bukit Timah', district: 'District 21' },
+  '60': { region: 'Jurong', district: 'District 22' },
+  '61': { region: 'Jurong West', district: 'District 22' },
+  '62': { region: 'Tuas', district: 'District 22' },
+  '63': { region: 'Tuas / Jurong', district: 'District 22' },
+  '64': { region: 'Boon Lay / Jurong', district: 'District 22' },
+  '65': { region: 'Bukit Batok', district: 'District 23' },
+  '66': { region: 'Hillview / Dairy Farm', district: 'District 23' },
+  '67': { region: 'Bukit Panjang', district: 'District 23' },
+  '68': { region: 'Choa Chu Kang', district: 'District 23' },
+  '69': { region: 'Lim Chu Kang', district: 'District 24' },
+  '70': { region: 'Tengah', district: 'District 24' },
+  '71': { region: 'Lim Chu Kang / Tengah', district: 'District 24' },
+  '72': { region: 'Kranji', district: 'District 25' },
+  '73': { region: 'Woodlands', district: 'District 25' },
+  '75': { region: 'Yishun / Sembawang', district: 'District 27' },
+  '76': { region: 'Sembawang', district: 'District 27' },
+  '77': { region: 'Upper Thomson', district: 'District 26' },
+  '78': { region: 'Springleaf', district: 'District 26' },
+  '79': { region: 'Seletar', district: 'District 28' },
+  '80': { region: 'Yio Chu Kang / Seletar', district: 'District 28' },
+  '81': { region: 'Changi Airport', district: 'District 17' },
+  '82': { region: 'Punggol', district: 'District 19' },
+};
+
+export async function lookupGlobalPostalCode(
+  postalCode: string, 
+  country?: string
+): Promise<GlobalPostalResult> {
+  const clean = (postalCode || '').trim();
+  if (!clean || clean.length < 2) {
+    return { valid: false, message: 'Postal code too short' };
+  }
+
+  const countryClean = (country || '').trim();
+  const cLower = countryClean.toLowerCase();
+  const cacheKey = `${clean.toUpperCase()}__${cLower}`;
+
+  if (globalLookupCache.has(cacheKey)) {
+    return globalLookupCache.get(cacheKey)!;
+  }
+
+  // 1. India domestic quick lookup
+  if (cLower === 'india' || cLower === 'in') {
+    if (/^\d{6}$/.test(clean)) {
+      const inRes = await lookupIndianPincode(clean);
+      if (inRes.valid) {
+        const result: GlobalPostalResult = {
+          valid: true,
+          city: inRes.city,
+          state: inRes.state,
+          postal_code: clean,
+          country: 'India',
+          source: 'india_pincode',
+        };
+        globalLookupCache.set(cacheKey, result);
+        return result;
+      }
+    }
+  }
+
+  // 2. Singapore domestic instant sector lookup
+  if (cLower === 'singapore' || cLower === 'sg') {
+    const digitsOnly = clean.replace(/\D/g, '');
+    if (digitsOnly.length === 6 || digitsOnly.length === 2) {
+      const sec = digitsOnly.slice(0, 2);
+      if (SINGAPORE_POSTAL_SECTORS[sec]) {
+        const entry = SINGAPORE_POSTAL_SECTORS[sec];
+        const result: GlobalPostalResult = {
+          valid: true,
+          city: 'Singapore',
+          state: entry.region,
+          postal_code: clean,
+          country: 'Singapore',
+          source: 'nominatim',
+        };
+        globalLookupCache.set(cacheKey, result);
+        return result;
+      }
+    }
+  }
+
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
+
+  // 2. Google Maps Geocoding API
+  if (apiKey) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      const query = `${clean}, ${countryClean || ''}`.trim();
+      const gRes = await fetch(
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&key=${apiKey}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        if (gData.status === 'OK' && gData.results && gData.results.length > 0) {
+          const res = gData.results[0];
+          let city = '';
+          let state = '';
+          for (const comp of res.address_components || []) {
+            const types: string[] = comp.types || [];
+            if (types.includes('locality') || types.includes('postal_town') || types.includes('sublocality_level_1')) {
+              city = city || comp.long_name;
+            }
+            if (types.includes('administrative_area_level_1')) {
+              state = comp.long_name;
+            }
+          }
+          if (city || state) {
+            const result: GlobalPostalResult = {
+              valid: true,
+              city: city || state,
+              state,
+              postal_code: clean,
+              country: countryClean,
+              source: 'google',
+            };
+            globalLookupCache.set(cacheKey, result);
+            return result;
+          }
+        }
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  // 3. Zippopotam.us lookup
+  const iso2 = GLOBAL_COUNTRY_ISO2[countryClean] || GLOBAL_COUNTRY_ISO2[Object.keys(GLOBAL_COUNTRY_ISO2).find(k => k.toLowerCase() === cLower) || ''] || '';
+  if (iso2) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      let zipQuery = clean;
+      // Canada uses FSA (first 3 chars) for Zippopotam
+      if (iso2.toUpperCase() === 'CA') {
+        zipQuery = clean.replace(/\s/g, '').slice(0, 3);
+      }
+      const zRes = await fetch(
+        `https://api.zippopotam.us/${iso2.toLowerCase()}/${encodeURIComponent(zipQuery)}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+      if (zRes.ok) {
+        const zData = await zRes.json();
+        const places = zData.places || [];
+        if (places.length > 0) {
+          const place = places[0];
+          const cityName = (place['place name'] || '').split('(')[0].trim();
+          const stateName = place['state'] || place['state abbreviation'] || '';
+          const result: GlobalPostalResult = {
+            valid: true,
+            city: cityName,
+            state: stateName,
+            postal_code: clean,
+            country: countryClean,
+            source: 'zippopotam',
+          };
+          globalLookupCache.set(cacheKey, result);
+          return result;
+        }
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  // 4. Nominatim / OpenStreetMap structured search fallback
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const nUrl = `https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(clean)}&country=${encodeURIComponent(countryClean)}&format=json&addressdetails=1`;
+    const nRes = await fetch(nUrl, {
+      signal: controller.signal,
+      headers: { 'Accept': 'application/json' },
+    });
+    clearTimeout(timeout);
+    if (nRes.ok) {
+      const nData = await nRes.json();
+      if (Array.isArray(nData) && nData.length > 0) {
+        const addr = nData[0].address || {};
+        const city = addr.city || addr.town || addr.village || addr.municipality || addr.county || '';
+        let state = addr.state || addr.province || addr.state_district || '';
+        if (!state) {
+          state = addr.suburb || addr.neighbourhood || addr.quarter || addr.district || addr.borough || '';
+        }
+        if (city || state) {
+          const result: GlobalPostalResult = {
+            valid: true,
+            city: city || state,
+            state: state || city,
+            postal_code: clean,
+            country: countryClean,
+            source: 'nominatim',
+          };
+          globalLookupCache.set(cacheKey, result);
+          return result;
+        }
+      }
+    }
+  } catch {
+    //
+  }
+
+  return { valid: false, message: 'Could not resolve city/state automatically' };
+}
+
+
