@@ -325,9 +325,6 @@ function CreateBookingInner() {
   };
 
   const handleContinueToParcel = () => {
-    if (!validateReceiverDetails()) {
-      return;
-    }
     setParcelSectionActive(true);
     setActiveSection(3);
     calculateRates(false);
