@@ -19,7 +19,7 @@ import {
   CourierOption, walletApi, WalletSummary, kycApi, KYCDoc 
 } from '@/lib/api';
 import {
-  lookupIndianPincode, INDIAN_STATES, validateIndianCity,
+  lookupIndianPincode, lookupGlobalPostalCode, INDIAN_STATES, validateIndianCity,
   validateIndianState, validateIndianPhone, validateEmail, validatePostalCode, INVALID_CITY_WORDS
 } from '@/lib/pincode';
 import { RECOMMENDED_COUNTRIES, COUNTRY_NAMES } from '@/lib/countries';
@@ -843,42 +843,23 @@ function BookContent() {
     const iso2 = COUNTRY_ISO2[destinationCountry];
     if (!iso2) return; // unknown country, skip lookup
 
-    // Debounce so a full postal code typed character-by-character (e.g. a UK
-    // "SW1A 1AA") fires one lookup after the user pauses, not up to six —
-    // one per keystroke past the 3-char minimum, previously.
+    // Debounce postal lookup so typing fires after pause
     receiverPostalDebounce.current = setTimeout(async () => {
       const requestId = ++receiverPostalRequestId.current;
       setReceiverPostalLoading(true);
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 4000);
-        const res = await fetch(
-          `https://api.zippopotam.us/${iso2.toLowerCase()}/${encodeURIComponent(clean)}`,
-          { signal: controller.signal }
-        );
-        clearTimeout(timeout);
-        // A newer keystroke already started a fresher lookup — drop this
-        // one rather than let a slow, stale response overwrite it.
+        const res = await lookupGlobalPostalCode(clean, destinationCountry);
         if (requestId !== receiverPostalRequestId.current) return;
-        if (res.ok) {
-          const data = await res.json();
-          const places: any[] = data.places || [];
-          if (places.length > 0) {
-            const place = places[0];
-            const city = place['place name'] || '';
-            const state = place['state'] || place['state abbreviation'] || '';
-            // Only auto-fill if city/state are blank (don't overwrite user edits)
-            if (city) {
-              setReceiver(prev => ({
-                ...prev,
-                city: prev.city || city,
-                state: prev.state || state,
-              }));
-              setReceiverPostalMsg(`✓ Found: ${city}${state ? ', ' + state : ''}, ${destinationCountry}`);
-              // Clear postal field error
-              setFieldErrors(fe => { const c = { ...fe }; delete c.receiver_postal_code; return c; });
-            }
-          }
+        if (res.valid && (res.city || res.state)) {
+          setReceiver(prev => ({
+            ...prev,
+            city: prev.city || res.city || '',
+            state: prev.state || res.state || '',
+          }));
+          const locationDisplay = [res.city, res.state].filter(Boolean).join(', ');
+          setReceiverPostalMsg(`✓ Found: ${locationDisplay}, ${destinationCountry}`);
+          // Clear postal field error
+          setFieldErrors(fe => { const c = { ...fe }; delete c.receiver_postal_code; return c; });
         }
       } catch {
         // Network/timeout — silently ignore, user fills city/state manually
