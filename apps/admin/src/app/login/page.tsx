@@ -7,12 +7,14 @@ import { useRouter } from 'next/navigation';
 
 type Step = 'login' | 'forgot' | 'reset';
 
-const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'];
+const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm'];
 const FIELD_ROLES = ['pickup_executive', 'driver'];
+const HUB_ROLES = ['hub_manager'];
 
 function landingPathFor(role: string): string | null {
   if (ADMIN_ROLES.includes(role)) return '/';
   if (FIELD_ROLES.includes(role)) return '/delivery';
+  if (HUB_ROLES.includes(role)) return '/hub-console';
   return null;
 }
 
