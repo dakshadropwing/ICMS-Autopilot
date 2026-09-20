@@ -108,7 +108,6 @@ const ALL_COUNTRIES: CountryInfo[] = [
   { name: 'Denmark', code: 'DK', flag: '🌐', region: 'Europe', transitDays: '5–10', recommended: false },
   { name: 'Dominica', code: 'DM', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
   { name: 'Dominican Republic', code: 'DO', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
-  { name: 'Benin', code: 'DY', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
   { name: 'Algeria', code: 'DZ', flag: '🌐', region: 'Africa', transitDays: '5–10', recommended: false },
   { name: 'Ceuta & Melilla', code: 'EA', flag: '🌐', region: 'Asia Pacific', transitDays: '5–10', recommended: false },
   { name: 'Ecuador', code: 'EC', flag: '🌐', region: 'Americas', transitDays: '5–10', recommended: false },
@@ -304,8 +303,8 @@ export const COUNTRIES: CountryInfo[] = [...ALL_COUNTRIES].sort((a, b) =>
 
 export const REGIONS = ['All', 'Americas', 'Europe', 'Asia Pacific', 'Middle East', 'Africa'] as const;
 
-/** Plain, alphabetically-sorted names — for a `<select>` or a plain list. */
-export const COUNTRY_NAMES: string[] = COUNTRIES.map((c) => c.name);
+/** Plain, alphabetically-sorted unique names — for a `<select>` or a plain list. */
+export const COUNTRY_NAMES: string[] = [...new Set(COUNTRIES.map((c) => c.name))];
 
 /** The pinned quick-pick shortcuts, alphabetically ordered among themselves. */
 export const RECOMMENDED_COUNTRIES: string[] = COUNTRIES.filter((c) => c.recommended).map((c) => c.name);
