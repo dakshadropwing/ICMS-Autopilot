@@ -16,7 +16,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   getApiBaseUrl, addressesApi, SavedAddress, AddressOut,
   couponsApi, CouponValidateResponse, shipmentsApi, pricingApi,
-  CourierOption, walletApi, WalletSummary, kycApi, KYCDoc
+  CourierOption, walletApi, WalletSummary, kycApi, KYCDoc, usersApi
 } from '@/lib/api';
 import {
   lookupIndianPincode, lookupGlobalPostalCode, INDIAN_STATES, validateIndianCity,
@@ -409,7 +409,12 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
 function BookContent() {
   const params = useSearchParams();
   const router = useRouter();
-  const { isLoggedIn, user } = useAuth();
+  const { isLoggedIn, user, refreshUser } = useAuth();
+  // Booking no longer requires an SMS OTP, but ops/notifications still need a
+  // contact number on the account — prompt for it inline if missing.
+  const [accountPhone, setAccountPhone] = useState('');
+  const [savingPhone, setSavingPhone] = useState(false);
+  const [phoneSaveError, setPhoneSaveError] = useState('');
 
   // Query Params with clean fallbacks
   const urlCountry = params.get('country') || '';
@@ -1432,10 +1437,33 @@ function BookContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // ─── Account Mobile Number (required to book, no OTP needed) ──────────────
+  const handleSaveAccountPhone = async () => {
+    setPhoneSaveError('');
+    if (!validateIndianPhone(accountPhone)) {
+      setPhoneSaveError('Enter a valid 10-digit mobile number.');
+      return;
+    }
+    setSavingPhone(true);
+    try {
+      await usersApi.updateMe({ phone: accountPhone });
+      await refreshUser();
+    } catch (err: any) {
+      setPhoneSaveError(err?.message || 'Failed to save mobile number. Please try again.');
+    } finally {
+      setSavingPhone(false);
+    }
+  };
+
   // ─── Final Pay & Book Submission ───────────────────────────────────────────
   const handlePayAndBook = async () => {
     if (!isLoggedIn) {
       router.push('/login?redirect=/book');
+      return;
+    }
+
+    if (!user?.phone) {
+      setError('Add a mobile number to your account before booking.');
       return;
     }
 
@@ -2932,6 +2960,43 @@ function BookContent() {
                         </div>
                       )}
 
+                      {/* Account Mobile Number — required to book, no OTP needed */}
+                      {isLoggedIn && !user?.phone && (
+                        <div className="space-y-2 bg-[#F9FBF9] p-3.5 rounded-xl border border-gray-100">
+                          <label className={LABEL}>Mobile Number Required *</label>
+                          <p className="text-[11px] text-ink-soft font-medium -mt-1">
+                            Add a contact number to your account so our team can reach you about this booking.
+                          </p>
+                          <div className="flex gap-2">
+                            <div className="shrink-0 px-3 py-2 rounded-xl text-xs font-bold text-ink-soft bg-white border-2 border-hairline">+91</div>
+                            <input
+                              value={accountPhone}
+                              onChange={e => {
+                                setAccountPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                                setPhoneSaveError('');
+                              }}
+                              maxLength={10}
+                              inputMode="numeric"
+                              placeholder="9840123456"
+                              className={INPUT_VALID}
+                            />
+                            <button
+                              type="button"
+                              onClick={handleSaveAccountPhone}
+                              disabled={savingPhone}
+                              className="shrink-0 px-4 py-2 rounded-xl text-[11px] font-bold text-white bg-brand hover:brightness-110 cursor-pointer disabled:opacity-50"
+                            >
+                              {savingPhone ? <Loader2 size={12} className="animate-spin" /> : 'Save'}
+                            </button>
+                          </div>
+                          {phoneSaveError && (
+                            <p className="text-[11px] text-red-600 font-bold flex items-center gap-1">
+                              <AlertCircle size={11} /> {phoneSaveError}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
                       {/* Final Confirm Button */}
                       <div>
                         {weightPending && (
@@ -2952,7 +3017,7 @@ function BookContent() {
                         )}
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
+                          disabled={submitting || !user?.phone || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
                           className="w-full py-3.5 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (

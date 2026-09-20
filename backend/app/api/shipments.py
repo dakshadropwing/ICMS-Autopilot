@@ -190,6 +190,15 @@ def book_shipment(
     # booking that already exists. (Customs release itself is gated
     # separately by app/services/release_service.py, which checks
     # ShipmentDocument verification, not KYCDocument — unaffected by this.)
+    #
+    # No OTP is required to submit a booking (phone verification happens at
+    # login instead) — but ops/pickup/notifications all depend on a contact
+    # number existing on the account, so it must at least be on file.
+    if not current_user.phone:
+        raise HTTPException(
+            status_code=400,
+            detail="Add a mobile number to your account before booking. Update it in your profile.",
+        )
     validate_customer_receiver_address(req)
     validate_customer_sender_address(req)
     shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
