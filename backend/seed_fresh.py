@@ -184,14 +184,10 @@ def wipe(db: Session) -> None:
     and the seeded ids are predictable."""
     if db.bind.dialect.name == "sqlite":
         from app.database import Base, engine
+        Base.metadata.drop_all(bind=engine)
         Base.metadata.create_all(bind=engine)
-        for table in reversed(Base.metadata.sorted_tables):
-            try:
-                db.execute(table.delete())
-            except Exception:
-                pass
         db.commit()
-        print("  wiped sqlite tables")
+        print("  wiped and recreated sqlite tables with latest schema")
         return
     rows = db.execute(text("""
         SELECT tablename FROM pg_tables
