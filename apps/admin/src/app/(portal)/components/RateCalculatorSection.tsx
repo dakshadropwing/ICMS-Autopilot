@@ -46,7 +46,7 @@ export default function RateCalculatorSection() {
   const h = parseFloat(height) || 0;
   const volWeight = l && w && h ? (l * w * h) / 5000 : 0;
   const grossWeight = parseFloat(actualWeight) || 0;
-  const chargeablePreview = Math.max(grossWeight, volWeight);
+  const chargeablePreview = grossWeight;
 
   // Close country picker on outside click
   useEffect(() => {

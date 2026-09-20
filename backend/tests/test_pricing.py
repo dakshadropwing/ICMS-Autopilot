@@ -93,18 +93,20 @@ def test_food_herbal_and_insurance(client):
                   declared_value=85000)["insurance_fee"] == pytest.approx(1275.0)
 
 
-def test_multi_box_takes_max_per_box_then_sums(client):
-    """A light bulky box and a heavy small box must each be charged on
-    whichever of their own weights is greater."""
+def test_multi_box_charges_actual_weight(client):
+    """Multi-box shipments are charged strictly on total actual weight,
+    while volumetric weight is tracked per box."""
     body = quote(client, boxes=[
         {"length": 30, "width": 20, "height": 20, "actual_weight": 5.0},   # 2.4 vol
         {"length": 60, "width": 50, "height": 40, "actual_weight": 2.0},   # 24.0 vol
     ])
-    assert body["chargeable_weight"] == 29.0        # 5.0 + 24.0
+    assert body["chargeable_weight"] == 7.0        # 5.0 + 2.0 actual weight
     assert body["actual_weight"] == 7.0
     assert len(body["boxes"]) == 2
     assert body["boxes"][0]["chargeable_weight"] == 5.0
-    assert body["boxes"][1]["chargeable_weight"] == 24.0
+    assert body["boxes"][0]["volumetric_weight"] == 2.4
+    assert body["boxes"][1]["chargeable_weight"] == 2.0
+    assert body["boxes"][1]["volumetric_weight"] == 24.0
 
 
 def test_gst_is_exclusive_18_percent(client):

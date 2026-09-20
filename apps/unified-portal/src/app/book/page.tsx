@@ -3,9 +3,9 @@
 import React, { useState, Suspense, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { 
-  Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft, 
-  Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe, 
+import {
+  Loader2, Check, ChevronRight, User, MapPin, CreditCard, ArrowLeft,
+  Package, Clock, AlertTriangle, ShieldCheck, Tag, Sparkles, Globe,
   Layers, Scale, Box, HelpCircle, CheckCircle2, DollarSign, Wallet,
   FileText, Upload, Navigation, RotateCcw, FileCheck, AlertCircle, Info, RefreshCw,
   Bookmark, Save, Building, Home, Briefcase, X, Lock, Smartphone
@@ -13,10 +13,10 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  getApiBaseUrl, addressesApi, SavedAddress, AddressOut, 
-  couponsApi, CouponValidateResponse, shipmentsApi, pricingApi, 
-  CourierOption, walletApi, WalletSummary, kycApi, KYCDoc 
+import {
+  getApiBaseUrl, addressesApi, SavedAddress, AddressOut,
+  couponsApi, CouponValidateResponse, shipmentsApi, pricingApi,
+  CourierOption, walletApi, WalletSummary, kycApi, KYCDoc
 } from '@/lib/api';
 import {
   lookupIndianPincode, lookupGlobalPostalCode, INDIAN_STATES, validateIndianCity,
@@ -61,7 +61,7 @@ const COUNTRY_DIAL_CODE: Record<string, string> = {
 const TIME_SLOTS = [
   { label: '9 AM – 12 PM', tag: 'Morning' },
   { label: '12 PM – 3 PM', tag: 'Afternoon' },
-  { label: '3 PM – 6 PM',  tag: 'Evening' },
+  { label: '3 PM – 6 PM', tag: 'Evening' },
 ];
 
 // The full set of destinations this booking form accepts — broader than the
@@ -339,29 +339,27 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
             const active = num === currentStep;
             return (
               <React.Fragment key={step.label}>
-                <button 
+                <button
                   type="button"
                   onClick={() => done && onSelectStep && onSelectStep(num)}
                   disabled={!done}
                   className={`flex items-center gap-2 text-left transition-all ${done ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <motion.div 
+                  <motion.div
                     initial={false}
-                    animate={{ 
+                    animate={{
                       scale: active ? 1.05 : 1,
                       backgroundColor: done ? '#2C6E35' : active ? '#171A17' : '#F9FBF9',
                       borderColor: done || active ? 'transparent' : '#CBD2CB'
                     }}
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-xs font-extrabold transition-all border-2 ${
-                      done || active ? 'text-white' : 'text-gray-400'
-                    } ${active ? 'shadow-xs shadow-black/20 ring-1 ring-emerald-400' : ''}`}
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-xs font-extrabold transition-all border-2 ${done || active ? 'text-white' : 'text-gray-400'
+                      } ${active ? 'shadow-xs shadow-black/20 ring-1 ring-emerald-400' : ''}`}
                   >
                     {done ? <Check size={13} strokeWidth={3} /> : num}
                   </motion.div>
                   <div className="hidden sm:block">
-                    <span className={`text-xs font-extrabold tracking-wide uppercase block leading-tight ${
-                      active ? 'text-ink' : done ? 'text-brand' : 'text-gray-400'
-                    }`}>
+                    <span className={`text-xs font-extrabold tracking-wide uppercase block leading-tight ${active ? 'text-ink' : done ? 'text-brand' : 'text-gray-400'
+                      }`}>
                       {step.label}
                     </span>
                     <span className="text-[10px] text-gray-400 block font-medium">
@@ -370,9 +368,8 @@ function StepBar({ currentStep, onSelectStep }: { currentStep: number; onSelectS
                   </div>
                 </button>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-0.5 mx-2 sm:mx-4 rounded-full transition-colors ${
-                    i + 1 < currentStep ? 'bg-brand' : 'bg-gray-200'
-                  }`} />
+                  <div className={`flex-1 h-0.5 mx-2 sm:mx-4 rounded-full transition-colors ${i + 1 < currentStep ? 'bg-brand' : 'bg-gray-200'
+                    }`} />
                 )}
               </React.Fragment>
             );
@@ -500,7 +497,7 @@ function BookContent() {
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [useWallet, setUseWallet] = useState<boolean>(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
-  
+
   // Filter saved addresses for Sender (Step 2) vs Receiver (Step 3)
   const savedSenderAddresses = useMemo(() => {
     return savedAddresses.filter(a => (a as any).address_type === 'sender' || (!(a as any).address_type && (a.country || '').toLowerCase() === 'india'));
@@ -509,7 +506,7 @@ function BookContent() {
   const savedReceiverAddresses = useMemo(() => {
     return savedAddresses.filter(a => (a as any).address_type === 'receiver' || (!(a as any).address_type && (a.country || '').toLowerCase() !== 'india'));
   }, [savedAddresses]);
-  
+
   // Saved Address Quick-Fill & Save State
   const [saveSenderAddress, setSaveSenderAddress] = useState(false);
   const [senderAddressLabel, setSenderAddressLabel] = useState('Home');
@@ -549,8 +546,8 @@ function BookContent() {
 
   const chargeableWeight = useMemo(() => {
     const act = typeof actualWeight === 'number' ? actualWeight : (parseFloat(String(actualWeight)) || 0);
-    return Math.round(Math.max(act, volumetricWeight || 0) * 100) / 100;
-  }, [actualWeight, volumetricWeight]);
+    return Math.round(act * 100) / 100;
+  }, [actualWeight]);
 
   // Live Carrier Options State
   const [carrierOptions, setCarrierOptions] = useState<CourierOption[]>([]);
@@ -562,6 +559,9 @@ function BookContent() {
   const [isRemote, setIsRemote] = useState(false);
   const [remoteSurcharge, setRemoteSurcharge] = useState(0);
   const [postalStatusMsg, setPostalStatusMsg] = useState('');
+  const [destLocationLoading, setDestLocationLoading] = useState(false);
+  const [destLocationMsg, setDestLocationMsg] = useState('');
+  const [destLocationType, setDestLocationType] = useState<'success' | 'warning' | 'idle'>('idle');
   const [isHydrated, setIsHydrated] = useState(false);
   const latestReqIdRef = useRef<number>(0);
 
@@ -668,7 +668,7 @@ function BookContent() {
   const handleResetDraft = () => {
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
-    } catch {}
+    } catch { }
     setStep(1);
     setDestinationCountry('United States');
     setDestinationPostal('');
@@ -743,7 +743,7 @@ function BookContent() {
         const match = res.options.find(o => o.courier_name === selectedCourier && o.service_name === selectedService)
           || res.options.find(o => selectedCourier && o.courier_name?.toLowerCase().includes(selectedCourier.toLowerCase().split(' ')[0]))
           || res.options[0];
-        
+
         if (match) {
           setSelectedCourier(match.courier_name);
           setSelectedService(match.service_name);
@@ -791,8 +791,8 @@ function BookContent() {
 
   useEffect(() => {
     if (isLoggedIn) {
-      addressesApi.list().then(res => setSavedAddresses(res)).catch(() => {});
-      walletApi.getBalance().then(res => setWalletBalance(res.balance)).catch(() => {});
+      addressesApi.list().then(res => setSavedAddresses(res)).catch(() => { });
+      walletApi.getBalance().then(res => setWalletBalance(res.balance)).catch(() => { });
       fetchKyc();
 
       // Poll whenever window regains focus (e.g. after approval in another admin tab)
@@ -836,6 +836,77 @@ function BookContent() {
       return copy;
     });
   };
+
+  // ─── Destination Postal Code Auto-Resolution (Step 1 Package Specs) ─────────
+  const destPostalDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const destPostalRequestId = useRef(0);
+
+  useEffect(() => {
+    const cleanPostal = (destinationPostal || '').trim();
+    const cleanCountry = (destinationCountry || '').trim();
+
+    if (destPostalDebounce.current) clearTimeout(destPostalDebounce.current);
+
+    if (!cleanPostal || cleanPostal.length < 2 || !cleanCountry) {
+      setDestLocationMsg('');
+      setDestLocationType('idle');
+      setDestLocationLoading(false);
+      return;
+    }
+
+    destPostalDebounce.current = setTimeout(async () => {
+      const requestId = ++destPostalRequestId.current;
+      setDestLocationLoading(true);
+      try {
+        const res = await lookupGlobalPostalCode(cleanPostal, cleanCountry);
+        if (requestId !== destPostalRequestId.current) return;
+        if (res.valid && (res.city || res.state)) {
+          const locParts = [res.city, res.state].filter(Boolean);
+          const locationDisplay = locParts.join(', ');
+          setDestLocationMsg(`✓ Verified: ${locationDisplay}`);
+          setDestLocationType('success');
+          setReceiver(prev => ({
+            ...prev,
+            postal_code: cleanPostal,
+            city: res.city || prev.city,
+            state: res.state || prev.state,
+          }));
+          setFieldErrors(fe => {
+            const copy = { ...fe };
+            delete copy.destinationPostal;
+            delete copy.receiver_city;
+            delete copy.receiver_state;
+            delete copy.receiver_postal_code;
+            return copy;
+          });
+        } else {
+          if (cleanPostal.length >= 4) {
+            setDestLocationMsg(`Unrecognized ZIP / Postal code for ${cleanCountry}`);
+            setDestLocationType('warning');
+          } else {
+            setDestLocationMsg('');
+            setDestLocationType('idle');
+          }
+        }
+      } catch {
+        if (cleanPostal.length >= 4) {
+          setDestLocationMsg(`Unrecognized ZIP / Postal code for ${cleanCountry}`);
+          setDestLocationType('warning');
+        } else {
+          setDestLocationMsg('');
+          setDestLocationType('idle');
+        }
+      } finally {
+        if (requestId === destPostalRequestId.current) {
+          setDestLocationLoading(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      if (destPostalDebounce.current) clearTimeout(destPostalDebounce.current);
+    };
+  }, [destinationPostal, destinationCountry]);
 
   // ─── Receiver International Postal Code Auto-Resolution (Country-Aware) ─────
   const receiverPostalDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -890,6 +961,7 @@ function BookContent() {
     setReceiverPostalMsg('');
     if (prevDestinationCountry.current !== destinationCountry) {
       prevDestinationCountry.current = destinationCountry;
+      setDestLocationMsg('');
       setReceiver(prev => ({ ...prev, city: '', state: '', postal_code: '' }));
     }
   }, [destinationCountry]);
@@ -1123,9 +1195,9 @@ function BookContent() {
       formData.append('doc_type', kycDocType);
       formData.append('file', kycFile);
       await kycApi.upload(formData);
-      setKycMessage({ 
-        type: 'success', 
-        text: 'Document uploaded successfully! Our compliance desk has received your document.' 
+      setKycMessage({
+        type: 'success',
+        text: 'Document uploaded successfully! Our compliance desk has received your document.'
       });
       setKycFile(null);
       await fetchKyc();
@@ -1235,7 +1307,7 @@ function BookContent() {
         address_type: 'sender',
       } as any).then(created => {
         setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     setError('');
@@ -1341,7 +1413,7 @@ function BookContent() {
         address_type: 'receiver',
       } as any).then(created => {
         setSavedAddresses(prev => [created, ...prev.filter(a => a.id !== created.id)]);
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     setError('');
@@ -1408,7 +1480,7 @@ function BookContent() {
         pickup_date: sender.pickup_date,
         pickup_slot: sender.pickup_slot,
         otp_code: bookingOtpCode,
-        
+
         // Receiver info (Destination Country)
         receiver_address_pending: receiverAddressPending,
         receiver_name: receiver.full_name || (receiverAddressPending ? 'To Be Filled by Admin/Ops' : ''),
@@ -1430,7 +1502,7 @@ function BookContent() {
         category: category,
         item_description: itemDescription,
         declared_value: typeof declaredValue === 'number' ? declaredValue : 1000,
-        
+
         // Carrier & Pricing selection
         courier_name: selectedCourier || 'Standard Carrier',
         service_name: selectedService || 'Standard',
@@ -1474,7 +1546,7 @@ function BookContent() {
       // Clear local storage draft upon successful booking initiation
       try {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
-      } catch {}
+      } catch { }
 
       // If fully covered by Cash on Pickup or Wallet, proceed directly to confirmation
       if (paymentMethod === 'CASH' || walletPaid) {
@@ -1540,13 +1612,13 @@ function BookContent() {
               {/* ── STEP 1: PACKAGE, CARRIER & SENDER DETAILS (MERGED) ──────── */}
               {step === 1 && (
                 <form key="step1" onSubmit={handleStep1Next} className="space-y-4">
-                  
+
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                    
+
                     {/* Part 1A: Package & Carrier Specifications */}
-                    <SectionCard 
-                      title="1. Package & Carrier Specifications" 
-                      subtitle="Destination, category, dimensions & courier tier." 
+                    <SectionCard
+                      title="1. Package & Carrier Specifications"
+                      subtitle="Destination, category, dimensions & courier tier."
                       icon={Package}
                     >
                       <div className="space-y-3.5">
@@ -1561,8 +1633,8 @@ function BookContent() {
                           </div>
                           <div>
                             <label className={LABEL}>Destination *</label>
-                            <select 
-                              value={destinationCountry} 
+                            <select
+                              value={destinationCountry}
                               onChange={e => setDestinationCountry(e.target.value)}
                               className={fieldErrors.destinationCountry ? INPUT_ERROR : INPUT_VALID}
                               required
@@ -1581,7 +1653,14 @@ function BookContent() {
                             {fieldErrors.destinationCountry && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.destinationCountry}</p>}
                           </div>
                           <div>
-                            <label className={LABEL}>Dest. ZIP / Postal *</label>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className={LABEL}>Dest. ZIP / Postal *</label>
+                              {destLocationLoading && (
+                                <span className="text-[10px] font-bold text-brand flex items-center gap-1 animate-pulse">
+                                  <Loader2 size={10} className="animate-spin" /> Resolving…
+                                </span>
+                              )}
+                            </div>
                             <input
                               type="text"
                               required
@@ -1597,24 +1676,43 @@ function BookContent() {
                               placeholder="e.g. 90210"
                               className={fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}
                             />
-                            {fieldErrors.destinationPostal && <p className="text-[11px] text-red-600 font-bold mt-1">{fieldErrors.destinationPostal}</p>}
+                            {fieldErrors.destinationPostal && (
+                              <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
+                                <AlertCircle size={11} /> {fieldErrors.destinationPostal}
+                              </p>
+                            )}
+                            {destLocationMsg && !destLocationLoading && (
+                              <p className={`text-[10px] font-bold mt-1 flex items-center gap-1 px-2 py-0.5 rounded-md border w-fit ${
+                                destLocationType === 'success'
+                                  ? 'text-brand bg-brand-light border-brand/20'
+                                  : 'text-amber-800 bg-amber-50 border-amber-300'
+                              }`}>
+                                {destLocationType === 'success' ? (
+                                  <CheckCircle2 size={11} className="text-brand shrink-0" />
+                                ) : (
+                                  <AlertCircle size={11} className="text-amber-600 shrink-0" />
+                                )}
+                                <span>{destLocationMsg}</span>
+                              </p>
+                            )}
                           </div>
                         </div>
 
                         {/* Postal Code & Remote Area Status Banner */}
                         {destinationPostal && (
-                          <div className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between border ${
-                            isRemote 
-                              ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]' 
+                          <div className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between border ${isRemote
+                              ? 'bg-[var(--brand-light)] border-[var(--brand-tint-border)] text-[var(--brand-dark)]'
                               : 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                          }`}>
+                            }`}>
                             <div className="flex items-center gap-1.5 min-w-0">
                               {isRemote ? <AlertTriangle size={14} className="text-[var(--brand-dark)] shrink-0" /> : <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />}
-                              <span className="truncate">{postalStatusMsg || (isRemote ? `Remote Area Detected (+₹${remoteSurcharge.toLocaleString('en-IN')} Surcharge)` : 'Standard Serviceable Destination')}</span>
+                              <span className="truncate">
+                                {postalStatusMsg || (isRemote ? `Remote Area Detected (+₹${remoteSurcharge.toLocaleString('en-IN')} Surcharge)` : 'Standard Serviceable Destination')}
+                                {destLocationMsg ? ` • ${destLocationMsg.replace(/^✓\s*(Verified:\s*)?/, '')}` : ''}
+                              </span>
                             </div>
-                            <span className={`px-2 py-0.5 rounded-md text-[9px] uppercase font-black shrink-0 ${
-                              isRemote ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-emerald-200 text-emerald-900'
-                            }`}>
+                            <span className={`px-2 py-0.5 rounded-md text-[9px] uppercase font-black shrink-0 ${isRemote ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-emerald-200 text-emerald-900'
+                              }`}>
                               {isRemote ? 'REMOTE ZONE' : 'VERIFIED ZIP'}
                             </span>
                           </div>
@@ -1623,10 +1721,10 @@ function BookContent() {
                         {/* Category Dropdown */}
                         <div>
                           <label className={LABEL}>Package Category *</label>
-                          <select 
-                            value={category} 
-                            onChange={e => setCategory(e.target.value)} 
-                            className={INPUT_VALID} 
+                          <select
+                            value={category}
+                            onChange={e => setCategory(e.target.value)}
+                            className={INPUT_VALID}
                             required
                           >
                             {CATEGORIES.map(cat => (
@@ -1765,8 +1863,8 @@ function BookContent() {
                               {!destinationCountry
                                 ? 'Select destination country to view rates.'
                                 : !destinationPostal
-                                ? 'Enter destination postal code to view available carrier quotes.'
-                                : 'No carrier quotes currently available for this destination.'}
+                                  ? 'Enter destination postal code to view available carrier quotes.'
+                                  : 'No carrier quotes currently available for this destination.'}
                             </div>
                           ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1785,17 +1883,15 @@ function BookContent() {
                                       setDays(opt.estimated_days || '');
                                       setFieldErrors(fe => { const c = { ...fe }; delete c.selectedCourier; return c; });
                                     }}
-                                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                                      isSelected 
-                                        ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30' 
+                                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${isSelected
+                                        ? 'border-brand bg-brand-light/90 shadow-2xs ring-1 ring-emerald-500/30'
                                         : 'border-gray-200 bg-white hover:border-gray-300'
-                                    }`}
+                                      }`}
                                   >
                                     <div className="flex items-center justify-between gap-2 mb-1">
                                       <div className="flex items-center gap-2 min-w-0">
-                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                          isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
-                                        }`}>
+                                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
+                                          }`}>
                                           {isSelected && <Check size={10} strokeWidth={3} />}
                                         </div>
                                         <span className="font-extrabold text-xs text-ink truncate">{courierName}</span>
@@ -1929,11 +2025,10 @@ function BookContent() {
                                     key={addr.id}
                                     type="button"
                                     onClick={() => handleQuickFillSender(addr)}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all shadow-2xs cursor-pointer ${
-                                      isSelected
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all shadow-2xs cursor-pointer ${isSelected
                                         ? 'bg-brand text-white border-brand shadow-xs'
                                         : 'bg-white text-ink hover:bg-white/90 hover:border-brand/40 border-gray-200'
-                                    }`}
+                                      }`}
                                   >
                                     {labelLower.includes('home') ? (
                                       <Home size={11} className={isSelected ? 'text-white' : 'text-brand'} />
@@ -1961,12 +2056,12 @@ function BookContent() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
                             <label className={LABEL}>Sender Name *</label>
-                            <input 
+                            <input
                               required={!senderAddressPending}
-                              value={sender.full_name} 
-                              onChange={e => setS('full_name', e.target.value)} 
-                              className={fieldErrors.sender_full_name ? INPUT_ERROR : INPUT_VALID} 
-                              placeholder="Your name or Company name" 
+                              value={sender.full_name}
+                              onChange={e => setS('full_name', e.target.value)}
+                              className={fieldErrors.sender_full_name ? INPUT_ERROR : INPUT_VALID}
+                              placeholder="Your name or Company name"
                             />
                             {fieldErrors.sender_full_name && (
                               <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -1978,15 +2073,14 @@ function BookContent() {
                             <label className={LABEL}>Mobile Number (10-Digit) *</label>
                             <div className="flex shadow-2xs rounded-xl overflow-hidden">
                               <span className="border-2 border-r-0 border-hairline bg-brand-light px-2.5 py-2 text-xs rounded-l-xl text-brand font-black">+91</span>
-                              <input 
+                              <input
                                 required={!senderAddressPending}
-                                maxLength={10} 
-                                value={cleanIndianMobile(sender.phone)} 
-                                onChange={e => setS('phone', cleanIndianMobile(e.target.value))} 
-                                className={`flex-1 border-2 rounded-r-xl px-3 py-2 text-xs sm:text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none ${
-                                  fieldErrors.sender_phone ? 'border-red-400 bg-red-50/20 text-red-950 focus:border-red-500' : 'border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand'
-                                }`} 
-                                placeholder="9840123456" 
+                                maxLength={10}
+                                value={cleanIndianMobile(sender.phone)}
+                                onChange={e => setS('phone', cleanIndianMobile(e.target.value))}
+                                className={`flex-1 border-2 rounded-r-xl px-3 py-2 text-xs sm:text-sm font-bold bg-[#F9FBF9] focus:bg-white focus:outline-none ${fieldErrors.sender_phone ? 'border-red-400 bg-red-50/20 text-red-950 focus:border-red-500' : 'border-hairline focus:ring-2 focus:ring-brand-light focus:border-brand'
+                                  }`}
+                                placeholder="9840123456"
                               />
                             </div>
                             {fieldErrors.sender_phone && (
@@ -2001,12 +2095,12 @@ function BookContent() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
                             <label className={LABEL}>Email Address</label>
-                            <input 
-                              type="email" 
-                              value={sender.email} 
-                              onChange={e => setS('email', e.target.value)} 
-                              className={fieldErrors.sender_email ? INPUT_ERROR : INPUT_VALID} 
-                              placeholder="sender@example.com" 
+                            <input
+                              type="email"
+                              value={sender.email}
+                              onChange={e => setS('email', e.target.value)}
+                              className={fieldErrors.sender_email ? INPUT_ERROR : INPUT_VALID}
+                              placeholder="sender@example.com"
                             />
                             {fieldErrors.sender_email && (
                               <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2024,13 +2118,13 @@ function BookContent() {
                                 </span>
                               )}
                             </div>
-                            <input 
+                            <input
                               required={!senderAddressPending}
-                              maxLength={6} 
-                              value={sender.pincode} 
-                              onChange={e => handleSenderPincodeChange(e.target.value)} 
-                              className={`font-mono ${fieldErrors.sender_pincode ? INPUT_ERROR : INPUT_VALID}`} 
-                              placeholder="e.g. 600294" 
+                              maxLength={6}
+                              value={sender.pincode}
+                              onChange={e => handleSenderPincodeChange(e.target.value)}
+                              className={`font-mono ${fieldErrors.sender_pincode ? INPUT_ERROR : INPUT_VALID}`}
+                              placeholder="e.g. 600294"
                             />
                             {fieldErrors.sender_pincode && (
                               <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2059,7 +2153,7 @@ function BookContent() {
                                         setS('lat', pos.coords.latitude);
                                         setS('lng', pos.coords.longitude);
                                       },
-                                      () => {}
+                                      () => { }
                                     );
                                   }
                                 }}
@@ -2068,12 +2162,12 @@ function BookContent() {
                                 <Navigation size={10} /> GPS Pin
                               </button>
                             </div>
-                            <input 
+                            <input
                               required={!senderAddressPending}
-                              value={sender.address1} 
-                              onChange={e => setS('address1', e.target.value)} 
-                              className={fieldErrors.sender_address1 ? INPUT_ERROR : INPUT_VALID} 
-                              placeholder="Door / Building No, Street Name" 
+                              value={sender.address1}
+                              onChange={e => setS('address1', e.target.value)}
+                              className={fieldErrors.sender_address1 ? INPUT_ERROR : INPUT_VALID}
+                              placeholder="Door / Building No, Street Name"
                             />
                             {fieldErrors.sender_address1 && (
                               <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2084,11 +2178,11 @@ function BookContent() {
 
                           <div>
                             <label className={LABEL}>Address Line 2 (optional)</label>
-                            <input 
-                              value={sender.address2} 
-                              onChange={e => setS('address2', e.target.value)} 
-                              className={INPUT_VALID} 
-                              placeholder="Area, Landmark, Nearby Location" 
+                            <input
+                              value={sender.address2}
+                              onChange={e => setS('address2', e.target.value)}
+                              className={INPUT_VALID}
+                              placeholder="Area, Landmark, Nearby Location"
                             />
                           </div>
                         </div>
@@ -2097,12 +2191,12 @@ function BookContent() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
                             <label className={LABEL}>City / District (Auto) *</label>
-                            <input 
+                            <input
                               required={!senderAddressPending}
-                              value={sender.city} 
-                              onChange={e => setS('city', e.target.value)} 
-                              className={fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID} 
-                              placeholder="e.g. Chennai" 
+                              value={sender.city}
+                              onChange={e => setS('city', e.target.value)}
+                              className={fieldErrors.sender_city ? INPUT_ERROR : INPUT_VALID}
+                              placeholder="e.g. Chennai"
                             />
                             {fieldErrors.sender_city && (
                               <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2112,9 +2206,9 @@ function BookContent() {
                           </div>
                           <div>
                             <label className={LABEL}>State / UT *</label>
-                            <select 
-                              value={sender.state} 
-                              onChange={e => setS('state', e.target.value)} 
+                            <select
+                              value={sender.state}
+                              onChange={e => setS('state', e.target.value)}
                               className={fieldErrors.sender_state ? INPUT_ERROR : INPUT_VALID}
                               required={!senderAddressPending}
                             >
@@ -2178,11 +2272,10 @@ function BookContent() {
                                   key={tag}
                                   type="button"
                                   onClick={() => setSenderAddressLabel(tag)}
-                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                                    senderAddressLabel === tag
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${senderAddressLabel === tag
                                       ? 'bg-brand text-white border-brand'
                                       : 'bg-white text-ink border-gray-200 hover:border-brand/40'
-                                  }`}
+                                    }`}
                                 >
                                   {tag}
                                 </button>
@@ -2213,11 +2306,10 @@ function BookContent() {
                                 <button
                                   key={slot.label} type="button"
                                   onClick={() => setS('pickup_slot', slot.label)}
-                                  className={`flex-1 py-2 rounded-xl text-[11px] font-bold border-2 transition-all cursor-pointer ${
-                                    sender.pickup_slot === slot.label
+                                  className={`flex-1 py-2 rounded-xl text-[11px] font-bold border-2 transition-all cursor-pointer ${sender.pickup_slot === slot.label
                                       ? 'border-brand bg-brand text-white shadow-2xs'
                                       : 'border-hairline text-ink-soft hover:border-brand bg-[#F9FBF9]'
-                                  }`}
+                                    }`}
                                 >
                                   {slot.tag}
                                 </button>
@@ -2246,9 +2338,9 @@ function BookContent() {
               {/* ── STEP 2: RECEIVER DETAILS (INTERNATIONAL DESTINATION) ──────── */}
               {step === 2 && (
                 <form key="step2" onSubmit={handleStep2Next} className="space-y-4">
-                  <SectionCard 
-                    title="2. Receiver & Delivery Destination" 
-                    subtitle="Destination country and postal code are locked to match your selected carrier rate." 
+                  <SectionCard
+                    title="2. Receiver & Delivery Destination"
+                    subtitle="Destination country and postal code are locked to match your selected carrier rate."
                     icon={MapPin}
                   >
                     <div className="space-y-3.5">
@@ -2294,16 +2386,14 @@ function BookContent() {
                               setReceiverAddressPending(false);
                               setFieldErrors({});
                             }}
-                            className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
-                              !receiverAddressPending
+                            className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${!receiverAddressPending
                                 ? 'bg-emerald-50/40 border-brand ring-2 ring-brand/20 shadow-xs'
                                 : 'bg-white border-gray-200 hover:border-brand/40 text-gray-700'
-                            }`}
+                              }`}
                           >
                             <div className="flex items-start gap-2.5">
-                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                                !receiverAddressPending ? 'border-brand bg-brand text-white' : 'border-gray-300 bg-white'
-                              }`}>
+                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${!receiverAddressPending ? 'border-brand bg-brand text-white' : 'border-gray-300 bg-white'
+                                }`}>
                                 {!receiverAddressPending && <Check size={12} strokeWidth={3} />}
                               </div>
                               <div>
@@ -2323,16 +2413,14 @@ function BookContent() {
                               setReceiverAddressPending(true);
                               setFieldErrors({});
                             }}
-                            className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${
-                              receiverAddressPending
+                            className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex flex-col justify-between ${receiverAddressPending
                                 ? 'bg-amber-50/60 border-amber-500 ring-2 ring-amber-500/20 shadow-xs'
                                 : 'bg-white border-gray-200 hover:border-amber-400 text-gray-700'
-                            }`}
+                              }`}
                           >
                             <div className="flex items-start gap-2.5">
-                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                                receiverAddressPending ? 'border-amber-600 bg-amber-600 text-white' : 'border-gray-300 bg-white'
-                              }`}>
+                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${receiverAddressPending ? 'border-amber-600 bg-amber-600 text-white' : 'border-gray-300 bg-white'
+                                }`}>
                                 {receiverAddressPending && <Check size={12} strokeWidth={3} />}
                               </div>
                               <div>
@@ -2386,11 +2474,10 @@ function BookContent() {
                                   key={addr.id}
                                   type="button"
                                   onClick={() => handleQuickFillReceiver(addr)}
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all shadow-2xs cursor-pointer ${
-                                    isSelected
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all shadow-2xs cursor-pointer ${isSelected
                                       ? 'bg-brand text-white border-brand shadow-xs'
                                       : 'bg-white text-ink hover:bg-white/90 hover:border-brand/40 border-gray-200'
-                                  }`}
+                                    }`}
                                 >
                                   {labelLower.includes('home') ? (
                                     <Home size={11} className={isSelected ? 'text-white' : 'text-brand'} />
@@ -2419,12 +2506,12 @@ function BookContent() {
                         <label className={LABEL}>
                           Receiver / Consignee Full Name {receiverAddressPending ? '(Optional - Ops will fill if empty)' : '*'}
                         </label>
-                        <input 
-                          required={!receiverAddressPending} 
-                          value={receiver.full_name} 
-                          onChange={e => setR('full_name', e.target.value)} 
-                          className={fieldErrors.receiver_full_name ? INPUT_ERROR : INPUT_VALID} 
-                          placeholder={receiverAddressPending ? "Recipient legal name (optional for quick booking)" : "Recipient's legal full name (as on identity doc)"} 
+                        <input
+                          required={!receiverAddressPending}
+                          value={receiver.full_name}
+                          onChange={e => setR('full_name', e.target.value)}
+                          className={fieldErrors.receiver_full_name ? INPUT_ERROR : INPUT_VALID}
+                          placeholder={receiverAddressPending ? "Recipient legal name (optional for quick booking)" : "Recipient's legal full name (as on identity doc)"}
                         />
                         {fieldErrors.receiver_full_name && (
                           <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2439,13 +2526,13 @@ function BookContent() {
                           <label className={LABEL}>
                             Receiver Phone Number ({COUNTRY_DIAL_CODE[destinationCountry] || 'Intl'}) {receiverAddressPending ? '(Optional)' : '*'}
                           </label>
-                          <input 
-                            required={!receiverAddressPending} 
-                            type="tel" 
-                            value={receiver.phone} 
-                            onChange={e => setR('phone', e.target.value)} 
-                            className={fieldErrors.receiver_phone ? INPUT_ERROR : INPUT_VALID} 
-                            placeholder={`${COUNTRY_DIAL_CODE[destinationCountry] || '+1'} 555 123 4567`} 
+                          <input
+                            required={!receiverAddressPending}
+                            type="tel"
+                            value={receiver.phone}
+                            onChange={e => setR('phone', e.target.value)}
+                            className={fieldErrors.receiver_phone ? INPUT_ERROR : INPUT_VALID}
+                            placeholder={`${COUNTRY_DIAL_CODE[destinationCountry] || '+1'} 555 123 4567`}
                           />
                           {fieldErrors.receiver_phone && (
                             <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2455,12 +2542,12 @@ function BookContent() {
                         </div>
                         <div>
                           <label className={LABEL}>Receiver Email (Delivery Alerts)</label>
-                          <input 
-                            type="email" 
-                            value={receiver.email} 
-                            onChange={e => setR('email', e.target.value)} 
-                            className={fieldErrors.receiver_email ? INPUT_ERROR : INPUT_VALID} 
-                            placeholder="recipient@example.com" 
+                          <input
+                            type="email"
+                            value={receiver.email}
+                            onChange={e => setR('email', e.target.value)}
+                            className={fieldErrors.receiver_email ? INPUT_ERROR : INPUT_VALID}
+                            placeholder="recipient@example.com"
                           />
                           {fieldErrors.receiver_email && (
                             <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2475,12 +2562,12 @@ function BookContent() {
                         <label className={LABEL}>
                           Delivery Street Address {receiverAddressPending ? '(Optional - Ops will fill if empty)' : '*'}
                         </label>
-                        <input 
-                          required={!receiverAddressPending} 
-                          value={receiver.address} 
-                          onChange={e => setR('address', e.target.value)} 
-                          className={fieldErrors.receiver_address ? INPUT_ERROR : INPUT_VALID} 
-                          placeholder={receiverAddressPending ? "Street address (optional for quick booking)" : "Building / Suite / Apt, Street Name"} 
+                        <input
+                          required={!receiverAddressPending}
+                          value={receiver.address}
+                          onChange={e => setR('address', e.target.value)}
+                          className={fieldErrors.receiver_address ? INPUT_ERROR : INPUT_VALID}
+                          placeholder={receiverAddressPending ? "Street address (optional for quick booking)" : "Building / Suite / Apt, Street Name"}
                         />
                         {fieldErrors.receiver_address && (
                           <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2495,12 +2582,12 @@ function BookContent() {
                           <label className={LABEL}>
                             Destination City {receiverAddressPending ? '(Optional)' : '*'}
                           </label>
-                          <input 
-                            required={!receiverAddressPending} 
-                            value={receiver.city} 
-                            onChange={e => setR('city', e.target.value)} 
-                            className={fieldErrors.receiver_city ? INPUT_ERROR : INPUT_VALID} 
-                            placeholder="e.g. New York, London, Dubai" 
+                          <input
+                            required={!receiverAddressPending}
+                            value={receiver.city}
+                            onChange={e => setR('city', e.target.value)}
+                            className={fieldErrors.receiver_city ? INPUT_ERROR : INPUT_VALID}
+                            placeholder="e.g. New York, London, Dubai"
                           />
                           {fieldErrors.receiver_city && (
                             <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2512,12 +2599,12 @@ function BookContent() {
                           <label className={LABEL}>
                             State / Province / Region {receiverAddressPending ? '(Optional)' : '*'}
                           </label>
-                          <input 
-                            required={!receiverAddressPending} 
-                            value={receiver.state} 
-                            onChange={e => setR('state', e.target.value)} 
-                            className={fieldErrors.receiver_state ? INPUT_ERROR : INPUT_VALID} 
-                            placeholder="e.g. California, Ontario, Greater London" 
+                          <input
+                            required={!receiverAddressPending}
+                            value={receiver.state}
+                            onChange={e => setR('state', e.target.value)}
+                            className={fieldErrors.receiver_state ? INPUT_ERROR : INPUT_VALID}
+                            placeholder="e.g. California, Ontario, Greater London"
                           />
                           {fieldErrors.receiver_state && (
                             <p className="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1">
@@ -2593,11 +2680,10 @@ function BookContent() {
                                   key={tag}
                                   type="button"
                                   onClick={() => setReceiverAddressLabel(tag)}
-                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                                    receiverAddressLabel === tag
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${receiverAddressLabel === tag
                                       ? 'bg-brand text-white border-brand'
                                       : 'bg-white text-ink border-gray-200 hover:border-brand/40'
-                                  }`}
+                                    }`}
                                 >
                                   {tag}
                                 </button>
@@ -2624,12 +2710,12 @@ function BookContent() {
                   </SectionCard>
 
                   <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={() => {
                         setStep(1);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }} 
+                      }}
                       className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer"
                     >
                       <ArrowLeft size={14} strokeWidth={2.5} /> Back to Package & Sender
@@ -2644,9 +2730,9 @@ function BookContent() {
               {/* ── STEP 3: REVIEW, KYC & PAYMENT ─────────────────────────────── */}
               {step === 3 && (
                 <div key="step3" className="space-y-4">
-                  <SectionCard 
-                    title="3. Order Review, KYC Compliance & Payment" 
-                    subtitle="Verify customs KYC compliance, review shipping summary, and finalize booking." 
+                  <SectionCard
+                    title="3. Order Review, KYC Compliance & Payment"
+                    subtitle="Verify customs KYC compliance, review shipping summary, and finalize booking."
                     icon={CreditCard}
                   >
                     <div className="space-y-4">
@@ -2687,16 +2773,14 @@ function BookContent() {
                       </div>
 
                       {/* KYC Status Section */}
-                      <div className={`p-4 rounded-2xl border-2 transition-all ${
-                        isKycVerified 
-                          ? 'bg-emerald-50/60 border-emerald-300' 
+                      <div className={`p-4 rounded-2xl border-2 transition-all ${isKycVerified
+                          ? 'bg-emerald-50/60 border-emerald-300'
                           : 'bg-[var(--brand-light)]/60 border-[var(--brand-tint-border)] ring-1 ring-[var(--brand-tint-border)]/20'
-                      }`}>
+                        }`}>
                         <div className="flex items-start justify-between gap-3 mb-2.5">
                           <div className="flex items-start gap-2.5">
-                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                              isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white'
-                            }`}>
+                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${isKycVerified ? 'bg-brand text-white' : 'bg-[var(--brand-primary)] text-white'
+                              }`}>
                               {isKycVerified ? <ShieldCheck size={18} /> : <AlertTriangle size={18} />}
                             </div>
                             <div>
@@ -2704,9 +2788,8 @@ function BookContent() {
                                 <h3 className="text-xs font-black text-ink">
                                   {isKycVerified ? 'Customs KYC Compliance: Verified' : 'Customs KYC Verification (Optional)'}
                                 </h3>
-                                <span className={`text-[9px] font-black uppercase px-2 py-0.2 rounded-full ${
-                                  isKycVerified ? 'bg-brand text-white' : 'bg-gray-500 text-white'
-                                }`}>
+                                <span className={`text-[9px] font-black uppercase px-2 py-0.2 rounded-full ${isKycVerified ? 'bg-brand text-white' : 'bg-gray-500 text-white'
+                                  }`}>
                                   {isKycVerified ? 'APPROVED' : 'RECOMMENDED'}
                                 </span>
                               </div>
@@ -2770,9 +2853,9 @@ function BookContent() {
                                       return !existing || existing.status === 'rejected';
                                     }).length > 0
                                       ? KYC_DOC_TYPES.filter(d => {
-                                          const existing = kycStatus?.documents?.find(doc => doc.doc_type === d.id);
-                                          return !existing || existing.status === 'rejected';
-                                        })
+                                        const existing = kycStatus?.documents?.find(doc => doc.doc_type === d.id);
+                                        return !existing || existing.status === 'rejected';
+                                      })
                                       : KYC_DOC_TYPES
                                     ).map(d => {
                                       const isReupload = kycStatus?.documents?.find(doc => doc.doc_type === d.id)?.status === 'rejected';
@@ -2797,9 +2880,8 @@ function BookContent() {
                               </div>
 
                               {kycMessage && (
-                                <div className={`p-2 rounded-lg text-[10px] font-bold flex items-center gap-1.5 ${
-                                  kycMessage.type === 'success' ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-900 border border-red-200'
-                                }`}>
+                                <div className={`p-2 rounded-lg text-[10px] font-bold flex items-center gap-1.5 ${kycMessage.type === 'success' ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-900 border border-red-200'
+                                  }`}>
                                   {kycMessage.type === 'success' ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
                                   <span>{kycMessage.text}</span>
                                 </div>
@@ -2832,16 +2914,14 @@ function BookContent() {
                             <div
                               key={m.id}
                               onClick={() => setPaymentMethod(m.id)}
-                              className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                                paymentMethod === m.id
+                              className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${paymentMethod === m.id
                                   ? 'border-brand bg-brand-light shadow-2xs'
                                   : 'border-gray-200 bg-white hover:border-gray-300'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center gap-1.5 mb-0.5">
-                                <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${
-                                  paymentMethod === m.id ? 'border-brand bg-brand' : 'border-gray-300'
-                                }`}>
+                                <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${paymentMethod === m.id ? 'border-brand bg-brand' : 'border-gray-300'
+                                  }`}>
                                   {paymentMethod === m.id && <div className="w-1 h-1 bg-white rounded-full" />}
                                 </div>
                                 <span className="text-xs font-black text-ink">{m.label}</span>
@@ -2954,12 +3034,12 @@ function BookContent() {
                   </SectionCard>
 
                   <div className="flex justify-between items-center bg-white border border-gray-200 rounded-2xl px-5 py-3 shadow-2xs">
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={() => {
                         setStep(2);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }} 
+                      }}
                       className="flex items-center gap-1.5 text-xs font-bold text-ink-soft hover:text-ink transition-colors cursor-pointer"
                     >
                       <ArrowLeft size={14} strokeWidth={2.5} /> Back to Receiver Details
