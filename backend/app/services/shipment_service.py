@@ -261,7 +261,10 @@ def validate_customer_receiver_address(req: ShipmentCreate) -> None:
     if not req.receiver_city or len(req.receiver_city.strip()) < 2:
         errors.append("receiver_city is required.")
     if not req.receiver_state or len(req.receiver_state.strip()) < 2:
-        errors.append("receiver_state is required.")
+        if req.receiver_city and len(req.receiver_city.strip()) >= 2:
+            req.receiver_state = req.receiver_city
+        else:
+            errors.append("receiver_state is required.")
     if not req.receiver_phone or len((req.receiver_phone or "").strip()) < 5:
         errors.append("receiver_phone is required.")
 
