@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { fieldApi, FieldSummary, RunSheet, RunSheetJob, RunSheetLeg } from '@/lib/api';
 import PageIntro from '../components/PageIntro';
+import FullScreenPortal from '@/components/FullScreenPortal';
 import RunSheetSection from './components/RunSheetSection';
 import PodSheet from './components/PodSheet';
 import ExceptionSheet from './components/ExceptionSheet';
@@ -56,21 +57,23 @@ function Toast({
   }, [onClose]);
 
   return (
-    <div className="fixed top-3 left-3 right-3 z-[60] flex justify-center pointer-events-none">
-      <div
-        className={`pointer-events-auto flex items-start gap-2.5 max-w-md w-full px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold ${
-          tone === 'ok'
-            ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-hover)]'
-            : 'bg-red-600 text-white border-red-700'
-        }`}
-      >
-        <CheckCircle2 size={15} className="mt-0.5 flex-shrink-0" />
-        <span className="min-w-0 flex-1 break-words leading-snug">{message}</span>
-        <button onClick={onClose} aria-label="Dismiss" className="-my-1 flex h-10 w-10 flex-shrink-0 items-center justify-center opacity-70 hover:opacity-100">
-          <X size={15} />
-        </button>
+    <FullScreenPortal>
+      <div className="fixed top-3 left-3 right-3 z-[60] flex justify-center pointer-events-none">
+        <div
+          className={`pointer-events-auto flex items-start gap-2.5 max-w-md w-full px-4 py-3 rounded-2xl shadow-lg border text-xs font-bold ${
+            tone === 'ok'
+              ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-hover)]'
+              : 'bg-red-600 text-white border-red-700'
+          }`}
+        >
+          <CheckCircle2 size={15} className="mt-0.5 flex-shrink-0" />
+          <span className="min-w-0 flex-1 break-words leading-snug">{message}</span>
+          <button onClick={onClose} aria-label="Dismiss" className="-my-1 flex h-10 w-10 flex-shrink-0 items-center justify-center opacity-70 hover:opacity-100">
+            <X size={15} />
+          </button>
+        </div>
       </div>
-    </div>
+    </FullScreenPortal>
   );
 }
 

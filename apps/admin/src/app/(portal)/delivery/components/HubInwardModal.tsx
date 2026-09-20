@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { fieldApi, RunSheetJob } from '@/lib/api';
+import FullScreenPortal from '@/components/FullScreenPortal';
 
 interface HubInwardModalProps {
   job: RunSheetJob;
@@ -80,6 +81,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
   };
 
   return (
+    <FullScreenPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
       <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
 
@@ -250,5 +252,6 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
         </form>
       </div>
     </div>
+    </FullScreenPortal>
   );
 }

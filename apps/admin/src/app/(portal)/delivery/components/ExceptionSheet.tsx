@@ -13,6 +13,7 @@
  */
 
 import { useState } from 'react';
+import FullScreenPortal from '@/components/FullScreenPortal';
 import {
   AlertTriangle,
   BadgeIndianRupee,
@@ -396,6 +397,7 @@ export default function ExceptionSheet({
   onDone: (message: string) => void;
 }) {
   return (
+    <FullScreenPortal>
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
       <div className="bg-[#F4F6F8] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl">
         <div className="px-5 py-4 bg-white border-b border-gray-200 flex items-center justify-between rounded-t-3xl flex-shrink-0">
@@ -430,5 +432,6 @@ export default function ExceptionSheet({
         )}
       </div>
     </div>
+    </FullScreenPortal>
   );
 }

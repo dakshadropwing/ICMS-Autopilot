@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { fieldApi, RunSheetJob } from '@/lib/api';
+import FullScreenPortal from '@/components/FullScreenPortal';
 
 const RELATIONSHIPS = ['Self', 'Family', 'Neighbour', 'Security', 'Colleague', 'Other'];
 
@@ -263,6 +264,7 @@ export default function PodSheet({
   };
 
   return (
+    <FullScreenPortal>
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
       <div className="bg-[#F4F6F8] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl">
         {/* Header */}
@@ -446,5 +448,6 @@ export default function PodSheet({
         </div>
       </div>
     </div>
+    </FullScreenPortal>
   );
 }

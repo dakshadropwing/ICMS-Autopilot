@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { fieldApi, RunSheetJob } from '@/lib/api';
+import FullScreenPortal from '@/components/FullScreenPortal';
 
 interface PickupModalProps {
   job: RunSheetJob;
@@ -160,6 +161,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
   const isReadyToComplete = pickupVerified && (!isCash || cashCollected);
 
   return (
+    <FullScreenPortal>
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
       <div className="bg-[#F8FAFC] w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden">
         {/* Header */}
@@ -433,5 +435,6 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
         </div>
       </div>
     </div>
+    </FullScreenPortal>
   );
 }
