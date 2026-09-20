@@ -762,7 +762,7 @@ export async function lookupGlobalPostalCode(
     }
   }
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || 'AIzaSyAsyG2TJUOOoFhEu7ByPJ3CPIPLP5kJ5Fo';
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
 
   // 2. Google Maps Geocoding API
   if (apiKey) {
