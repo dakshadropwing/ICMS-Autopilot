@@ -6,7 +6,7 @@ import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/a
 import { 
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail, 
   Globe, AlertCircle, Check, Sparkles, RefreshCw, Copy, PlusCircle, ArrowRight,
-  Zap, CheckCircle2, Lock, X
+  Zap, CheckCircle2
 } from 'lucide-react';
 import { 
   lookupIndianPincode, 
@@ -45,9 +45,8 @@ function CreateBookingInner() {
   const [loading, setLoading] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [copiedBooking, setCopiedBooking] = useState(false);
-  const [activeSection, setActiveSection] = useState<number>(1);
-  const [parcelSectionActive, setParcelSectionActive] = useState<boolean>(false);
-  const section3Ref = React.useRef<HTMLDivElement>(null);
+  const [activeSection, setActiveSection] = useState<number>(3);
+  const [section3Activated, setSection3Activated] = useState<boolean>(true);
   
   const [validationError, setValidationError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -274,64 +273,15 @@ function CreateBookingInner() {
     }
   }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category]);
 
-  // Debounced rate recalculation whenever package/destination fields change (only when Section 3 is active)
+  // Debounced rate recalculation whenever package/destination fields change
   useEffect(() => {
-    if (!parcelSectionActive) return;
     const timer = setTimeout(() => {
       if (formData.receiver_country && Number(formData.actual_weight) > 0) {
         calculateRates(true);
       }
     }, 600);
     return () => clearTimeout(timer);
-  }, [parcelSectionActive, formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, calculateRates]);
-
-  // Validate Receiver Details (and Sender if filled) before advancing to Section 3
-  const validateReceiverDetails = (): boolean => {
-    const errors: Record<string, string> = {};
-
-    // Receiver Validations
-    const countryCheck = validateRequiredText(formData.receiver_country, 'Destination Country', 2);
-    if (!countryCheck.valid) errors.receiver_country = countryCheck.message!;
-
-    const receiverNameCheck = validateFullName(formData.receiver_name, 'Receiver Name');
-    if (!receiverNameCheck.valid) errors.receiver_name = receiverNameCheck.message!;
-
-    const receiverPhoneCheck = validatePhone(formData.receiver_phone, true, formData.receiver_country);
-    if (!receiverPhoneCheck.valid) errors.receiver_phone = receiverPhoneCheck.message!;
-
-    if (formData.receiver_email.trim()) {
-      const emailCheck = validateEmail(formData.receiver_email);
-      if (!emailCheck.valid) errors.receiver_email = emailCheck.message!;
-    }
-
-    const receiverPinCheck = validatePincode(formData.receiver_pincode, false, formData.receiver_country);
-    if (!receiverPinCheck.valid) errors.receiver_pincode = receiverPinCheck.message!;
-
-    const receiverCityCheck = validateRequiredText(formData.receiver_city, 'Receiver City', 2);
-    if (!receiverCityCheck.valid) errors.receiver_city = receiverCityCheck.message!;
-
-    const receiverAddrCheck = validateRequiredText(formData.receiver_address, 'Delivery Address', 5);
-    if (!receiverAddrCheck.valid) errors.receiver_address = receiverAddrCheck.message!;
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(prev => ({ ...prev, ...errors }));
-      const firstError = Object.values(errors)[0];
-      setValidationError(firstError);
-      return false;
-    }
-
-    setValidationError('');
-    return true;
-  };
-
-  const handleContinueToParcel = () => {
-    setParcelSectionActive(true);
-    setActiveSection(3);
-    calculateRates(false);
-    setTimeout(() => {
-      section3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 100);
-  };
+  }, [formData.receiver_country, formData.receiver_pincode, formData.actual_weight, formData.length, formData.width, formData.height, formData.category, calculateRates]);
 
   // Comprehensive Single-Page Validation
   const validateAll = (): boolean => {
@@ -445,8 +395,6 @@ function CreateBookingInner() {
 
   const handleResetForm = () => {
     setBookingSuccess('');
-    setParcelSectionActive(false);
-    setActiveSection(1);
     setFormData({
       sender_name: '',
       sender_phone: '',
@@ -561,11 +509,9 @@ function CreateBookingInner() {
         </div>
       )}
 
-      {/* 2-COLUMN (INITIAL) OR 3-COLUMN (ACTIVATED) BOOKING FORM */}
+      {/* 3-COLUMN BOOKING FORM */}
       <form onSubmit={handleBookingSubmit}>
-        <div className={`grid grid-cols-1 gap-6 items-start transition-all duration-300 ${
-          parcelSectionActive ? 'lg:grid-cols-3 max-w-[1600px] mx-auto' : 'lg:grid-cols-2 max-w-[1150px] mx-auto'
-        }`}>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           
           {/* ================= COLUMN 1: SENDER (INDIA ORIGIN) ================= */}
           <div 
@@ -759,19 +705,12 @@ function CreateBookingInner() {
                 <div>
                   <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
                     <Globe size={15} className="text-[#2C6E35]" /> Receiver Details
-                    {parcelSectionActive && (
-                      <Check size={14} strokeWidth={3} className="text-[#2C6E35]" />
-                    )}
                   </h3>
                   <p className="text-[11px] text-gray-400 font-medium">International Consignee</p>
                 </div>
               </div>
-              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md flex items-center gap-1 ${
-                parcelSectionActive 
-                  ? 'text-emerald-900 bg-emerald-100/80 font-black' 
-                  : 'text-emerald-800 bg-emerald-50'
-              }`}>
-                Destination {parcelSectionActive ? '✓' : ''}
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                Destination
               </span>
             </div>
 
@@ -930,249 +869,229 @@ function CreateBookingInner() {
                 />
                 {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
               </div>
-
-              {/* Primary CTA button at bottom of Receiver Details */}
-              <button
-                type="button"
-                onClick={handleContinueToParcel}
-                className="w-full mt-2 py-3 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-extrabold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm active:scale-[0.99]"
-              >
-                <span>{parcelSectionActive ? 'Update & Refresh Parcel Selection' : 'Continue to Parcel & Carrier'}</span>
-                <ArrowRight size={15} />
-              </button>
             </div>
           </div>
 
-          {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING (CONDITIONALLY RENDERED) ================= */}
-          {parcelSectionActive && (
-            <div 
-              ref={section3Ref}
-              onClick={() => setActiveSection(3)}
-              className={`bg-white rounded-[22px] border transition-all duration-300 p-5 sm:p-6 space-y-4 animate-in fade-in slide-in-from-bottom-4 ${
-                activeSection === 3 
-                  ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
-                  : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
-              }`}
-            >
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3 gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
-                    activeSection === 3 
-                      ? 'bg-[#2C6E35] text-white shadow-xs' 
-                      : 'bg-emerald-50 text-[#2C6E35]'
-                  }`}>
-                    3
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <Package size={15} className="text-[#2C6E35]" /> Parcel &amp; Carrier Selection
-                      <Sparkles size={14} className="text-amber-500 animate-pulse" />
-                    </h3>
-                    <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
-                  </div>
+          {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING ================= */}
+          <div 
+            onClick={() => {
+              setActiveSection(3);
+              setSection3Activated(true);
+            }}
+            className={`bg-white rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
+              activeSection === 3 
+                ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
+                : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
+            }`}
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3 gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
+                  activeSection === 3 
+                    ? 'bg-[#2C6E35] text-white shadow-xs' 
+                    : 'bg-emerald-50 text-[#2C6E35]'
+                }`}>
+                  3
                 </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveSection(3);
-                      calculateRates(false);
-                    }}
-                    className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs bg-[#EAF5EB] text-[#1A4A22] border border-[#C6E6C9] ring-1 ring-emerald-400"
-                    title="Click to refresh live rates"
-                  >
-                    <Zap size={13} className="text-amber-500 fill-amber-400 animate-bounce" />
-                    <span>Active Rates</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setParcelSectionActive(false);
-                      setActiveSection(2);
-                    }}
-                    className="w-7 h-7 rounded-xl bg-gray-100 hover:bg-red-50 text-gray-400 hover:text-red-600 border border-gray-200 hover:border-red-200 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                    title="Close Parcel & Carrier section"
-                    aria-label="Close Section 3"
-                  >
-                    <X size={14} strokeWidth={2.5} />
-                  </button>
+                <div>
+                  <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                    <Package size={15} className="text-[#2C6E35]" /> Parcel &amp; Carrier Selection
+                    {section3Activated && (
+                      <Sparkles size={14} className="text-amber-500 animate-pulse" />
+                    )}
+                  </h3>
+                  <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
                 </div>
               </div>
 
-              <div className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Cargo Category <span className="text-red-500">*</span>
-                  </label>
-                  <select 
-                    value={formData.category} 
-                    onChange={e => updateField('category', e.target.value)} 
-                    className="w-full px-3 py-2 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all"
-                  >
-                    {CARGO_CATEGORIES.map(c => (
-                      <option key={c.value} value={c.value}>{c.label}</option>
-                    ))}
-                  </select>
-                </div>
+              {/* Active / Activation Icon Button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveSection(3);
+                  setSection3Activated(true);
+                  calculateRates(false);
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
+                  section3Activated || activeSection === 3
+                    ? 'bg-[#EAF5EB] text-[#1A4A22] border border-[#C6E6C9] ring-1 ring-emerald-400'
+                    : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-[#2C6E35] border border-slate-200'
+                }`}
+                title="Click to activate 3rd section and refresh live quotes"
+              >
+                <Zap size={13} className={section3Activated || activeSection === 3 ? 'text-amber-500 fill-amber-400 animate-bounce' : 'text-slate-400'} />
+                <span>{section3Activated || activeSection === 3 ? 'Active Rates' : 'Activate'}</span>
+              </button>
+            </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Actual Scale Weight (kg) <span className="text-red-500">*</span>
-                  </label>
+            <div className="space-y-3.5 text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Cargo Category <span className="text-red-500">*</span>
+                </label>
+                <select 
+                  value={formData.category} 
+                  onChange={e => updateField('category', e.target.value)} 
+                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all"
+                >
+                  {CARGO_CATEGORIES.map(c => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Actual Scale Weight (kg) <span className="text-red-500">*</span>
+                </label>
+                <input 
+                  type="number" 
+                  step="0.1" 
+                  min="0.1" 
+                  required 
+                  value={formData.actual_weight} 
+                  onChange={e => updateField('actual_weight', e.target.value)} 
+                  className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 focus:outline-none focus:bg-white transition-all ${
+                    fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                  }`} 
+                />
+                {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.actual_weight}</p>}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Dimensions (L × W × H cm) - Optional
+                </label>
+                <div className="grid grid-cols-3 gap-2">
                   <input 
                     type="number" 
-                    step="0.1" 
-                    min="0.1" 
-                    required 
-                    value={formData.actual_weight} 
-                    onChange={e => updateField('actual_weight', e.target.value)} 
-                    className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.actual_weight 
-                        ? 'border-red-500 ring-2 ring-red-100' 
-                        : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
-                    }`} 
+                    min="1" 
+                    placeholder="L" 
+                    value={formData.length} 
+                    onChange={e => updateField('length', e.target.value)} 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
                   />
-                  {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.actual_weight}</p>}
+                  <input 
+                    type="number" 
+                    min="1" 
+                    placeholder="W" 
+                    value={formData.width} 
+                    onChange={e => updateField('width', e.target.value)} 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                  />
+                  <input 
+                    type="number" 
+                    min="1" 
+                    placeholder="H" 
+                    value={formData.height} 
+                    onChange={e => updateField('height', e.target.value)} 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                  />
                 </div>
+                {volumetricWeight !== null && (
+                  <p className="text-[10px] font-semibold text-[#1A4A22] bg-[#EAF5EB] px-2.5 py-1 rounded-md mt-1.5">
+                    Volumetric: {volumetricWeight.toFixed(2)} kg (Billed at actual weight {formData.actual_weight} kg)
+                  </p>
+                )}
+              </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Dimensions (L × W × H cm) - Optional
+              {/* Carrier Selection List */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Available Carrier Services
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    <input 
-                      type="number" 
-                      min="1" 
-                      placeholder="L" 
-                      value={formData.length} 
-                      onChange={e => updateField('length', e.target.value)} 
-                      className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
-                    />
-                    <input 
-                      type="number" 
-                      min="1" 
-                      placeholder="W" 
-                      value={formData.width} 
-                      onChange={e => updateField('width', e.target.value)} 
-                      className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
-                    />
-                    <input 
-                      type="number" 
-                      min="1" 
-                      placeholder="H" 
-                      value={formData.height} 
-                      onChange={e => updateField('height', e.target.value)} 
-                      className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
-                    />
-                  </div>
-                  {volumetricWeight !== null && (
-                    <p className="text-[10px] font-semibold text-[#1A4A22] bg-[#EAF5EB] px-2.5 py-1 rounded-md mt-1.5">
-                      Volumetric: {volumetricWeight.toFixed(2)} kg (Billed at actual weight {formData.actual_weight} kg)
-                    </p>
+                  {calculating && (
+                    <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                      <Loader2 size={10} className="animate-spin" /> Fetching rates...
+                    </span>
                   )}
                 </div>
 
-                {/* Carrier Selection List */}
-                <div className="pt-2">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
-                      Available Carrier Services
-                    </label>
-                    {calculating && (
-                      <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
-                        <Loader2 size={10} className="animate-spin" /> Fetching rates...
-                      </span>
-                    )}
+                {calculating && options.length === 0 ? (
+                  <div className="py-8 text-center bg-gray-50 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
+                    <Loader2 className="animate-spin text-[#2C6E35] mb-2" size={24} />
+                    <span className="text-xs text-gray-500 font-semibold">Calculating real-time rates...</span>
                   </div>
-
-                  {calculating && options.length === 0 ? (
-                    <div className="py-8 text-center bg-gray-50 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
-                      <Loader2 className="animate-spin text-[#2C6E35] mb-2" size={24} />
-                      <span className="text-xs text-gray-500 font-semibold">Calculating real-time rates...</span>
-                    </div>
-                  ) : options.length === 0 ? (
-                    <div className="py-6 text-center bg-amber-50/60 rounded-xl border border-amber-100 text-amber-800 font-semibold text-xs px-3">
-                      Enter destination & weight to fetch live carrier quotes.
-                    </div>
-                  ) : (
-                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                      {options.map((opt, i) => {
-                        const isSelected = selectedOption?.courier_name === opt.courier_name && selectedOption?.service_name === opt.service_name;
-                        return (
-                          <div 
-                            key={i} 
-                            onClick={() => setSelectedOption(opt)}
-                            className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                              isSelected
-                                ? 'border-[#2C6E35] bg-[#EAF5EB]/70 shadow-2xs' 
-                                : 'border-gray-100 hover:border-[#C6E6C9] bg-white'
-                            }`}
-                          >
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <div className="font-extrabold text-xs text-gray-900 flex items-center gap-1.5">
-                                  {opt.courier_name}
-                                  <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.2 rounded">
-                                    {opt.service_name}
+                ) : options.length === 0 ? (
+                  <div className="py-6 text-center bg-amber-50/60 rounded-xl border border-amber-100 text-amber-800 font-semibold text-xs px-3">
+                    Enter destination & weight to fetch live carrier quotes.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {options.map((opt, i) => {
+                      const isSelected = selectedOption?.courier_name === opt.courier_name && selectedOption?.service_name === opt.service_name;
+                      return (
+                        <div 
+                          key={i} 
+                          onClick={() => setSelectedOption(opt)}
+                          className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                            isSelected
+                              ? 'border-[#2C6E35] bg-[#EAF5EB]/70 shadow-2xs' 
+                              : 'border-gray-100 hover:border-[#C6E6C9] bg-white'
+                          }`}
+                        >
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <div className="font-extrabold text-xs text-gray-900 flex items-center gap-1.5">
+                                {opt.courier_name}
+                                <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.2 rounded">
+                                  {opt.service_name}
+                                </span>
+                                {opt.zone && (
+                                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
+                                    Z{opt.zone}
                                   </span>
-                                  {opt.zone && (
-                                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
-                                      Z{opt.zone}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-[10px] font-medium text-gray-500 mt-0.5">
-                                  Transit: <strong className="text-gray-700">{opt.estimated_days}</strong>
-                                </div>
+                                )}
                               </div>
-                              <div className="text-right">
-                                <div className="font-black text-sm text-[#2C6E35]">₹{opt.total.toFixed(0)}</div>
-                                <div className="text-[9px] font-bold text-gray-400">Chargeable: {opt.chargeable_weight}kg</div>
+                              <div className="text-[10px] font-medium text-gray-500 mt-0.5">
+                                Transit: <strong className="text-gray-700">{opt.estimated_days}</strong>
                               </div>
                             </div>
+                            <div className="text-right">
+                              <div className="font-black text-sm text-[#2C6E35]">₹{opt.total.toFixed(0)}</div>
+                              <div className="text-[9px] font-bold text-gray-400">Chargeable: {opt.chargeable_weight}kg</div>
+                            </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Summary & Confirm Button */}
-                {selectedOption && (
-                  <div className="bg-[#EAF5EB] p-3 rounded-xl border border-[#C6E6C9] flex items-center justify-between mt-2">
-                    <div>
-                      <span className="text-[9px] font-black uppercase text-[#1A4A22]">Carrier Selected</span>
-                      <div className="font-black text-xs text-gray-900">{selectedOption.courier_name} ({selectedOption.service_name})</div>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[9px] font-black uppercase text-[#1A4A22]">Total Payable</span>
-                      <div className="font-black text-base text-[#1A4A22]">₹{selectedOption.total.toFixed(0)}</div>
-                    </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
-
-                <button 
-                  type="submit" 
-                  disabled={loading || !selectedOption}
-                  className="w-full mt-3 py-3.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs sm:text-sm active:scale-[0.99]"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="animate-spin" size={16} /> Creating Booking...
-                    </>
-                  ) : (
-                    <>
-                      <Check size={16} strokeWidth={3} /> Confirm &amp; Dispatch Booking
-                    </>
-                  )}
-                </button>
               </div>
+
+              {/* Summary & Confirm Button */}
+              {selectedOption && (
+                <div className="bg-[#EAF5EB] p-3 rounded-xl border border-[#C6E6C9] flex items-center justify-between mt-2">
+                  <div>
+                    <span className="text-[9px] font-black uppercase text-[#1A4A22]">Carrier Selected</span>
+                    <div className="font-black text-xs text-gray-900">{selectedOption.courier_name} ({selectedOption.service_name})</div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[9px] font-black uppercase text-[#1A4A22]">Total Payable</span>
+                    <div className="font-black text-base text-[#1A4A22]">₹{selectedOption.total.toFixed(0)}</div>
+                  </div>
+                </div>
+              )}
+
+              <button 
+                type="submit" 
+                disabled={loading || !selectedOption}
+                className="w-full mt-3 py-3.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs sm:text-sm"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="animate-spin" size={16} /> Creating Booking...
+                  </>
+                ) : (
+                  <>
+                    <Check size={16} strokeWidth={3} /> Confirm & Dispatch Booking
+                  </>
+                )}
+              </button>
             </div>
-          )}
+          </div>
 
         </div>
       </form>
