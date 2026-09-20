@@ -23,7 +23,14 @@ from app.models.shipment_document import ShipmentDocument
 from app.models.notification import Notification
 from app.models.user import User
 from app.services import audit_service
-from app.services.document_service import generate_awb_pdf, generate_invoice_pdf, generate_awb_label_pdf
+from app.services.document_service import (
+    generate_awb_pdf,
+    generate_invoice_pdf,
+    generate_awb_label_pdf,
+    generate_merged_shipment_pdf,
+    get_shipment_kyc_bytes,
+    check_shipment_has_kyc,
+)
 
 router = APIRouter(prefix="/shipments", tags=["documents"])
 
@@ -137,6 +144,69 @@ def download_invoice(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/{shipment_id}/kyc")
+def download_kyc(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Stream the KYC or identity proof document for a shipment/customer."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    kyc_data = get_shipment_kyc_bytes(shipment, db)
+    if not kyc_data:
+        raise HTTPException(status_code=404, detail="KYC document has not been submitted for this shipment")
+    content_bytes, mime, file_name = kyc_data
+    return Response(
+        content=content_bytes,
+        media_type=mime,
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
+    )
+
+
+@router.get("/{shipment_id}/documents/merged")
+@router.get("/{shipment_id}/download-all")
+def download_merged_documents(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Combine and stream all available shipment documents (Label, Invoice, AWB, KYC) as a single multi-page PDF."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+
+    pdf_bytes = generate_merged_shipment_pdf(shipment, db, branding=branding)
+    filename = f"All_Documents_{shipment.booking_number}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{shipment_id}/documents/available")
+def get_document_availability(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Return availability status flags for each document type associated with a shipment."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    has_awb = bool(shipment.awb_number or shipment.carrier_awb)
+    has_kyc = check_shipment_has_kyc(shipment, db=db)
+    return {
+        "shipment_id": shipment.id,
+        "booking_number": shipment.booking_number,
+        "has_awb": has_awb,
+        "has_label": has_awb,
+        "has_invoice": True,
+        "has_kyc": has_kyc,
+    }
 
 
 # --- Shipment Compliance Documents ---

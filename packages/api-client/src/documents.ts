@@ -29,6 +29,22 @@ export const documentsApi = {
     }`;
   },
 
+  mergedUrl: (shipmentId: number) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    return `${BASE_URL}/api/shipments/${shipmentId}/documents/merged${
+      token ? `?token=${encodeURIComponent(token)}` : ''
+    }`;
+  },
+
+  kycUrl: (shipmentId: number) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    return `${BASE_URL}/api/shipments/${shipmentId}/kyc${
+      token ? `?token=${encodeURIComponent(token)}` : ''
+    }`;
+  },
+
   downloadInvoice: async (shipmentId: number, bookingNumber?: string) => {
     const token =
       typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
@@ -111,5 +127,76 @@ export const documentsApi = {
     a.click();
     window.URL.revokeObjectURL(url);
     document.body.removeChild(a);
+  },
+
+  downloadMerged: async (shipmentId: number, bookingNumber?: string) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(
+      `${BASE_URL}/api/shipments/${shipmentId}/documents/merged`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
+    );
+    if (!res.ok) {
+      let detail = 'Failed to download merged documents package';
+      try {
+        const err = await res.json();
+        detail = err.detail || detail;
+      } catch {}
+      throw new Error(detail);
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `All_Documents_${bookingNumber || shipmentId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+
+  downloadKyc: async (shipmentId: number, bookingNumber?: string) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(
+      `${BASE_URL}/api/shipments/${shipmentId}/kyc`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
+    );
+    if (!res.ok) {
+      let detail = 'KYC document not submitted';
+      try {
+        const err = await res.json();
+        detail = err.detail || detail;
+      } catch {}
+      throw new Error(detail);
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `KYC_${bookingNumber || shipmentId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+
+  checkAvailableDocuments: async (shipmentId: number) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(
+      `${BASE_URL}/api/shipments/${shipmentId}/documents/available`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
+    );
+    if (!res.ok) {
+      return { has_label: false, has_invoice: true, has_awb: false, has_kyc: false };
+    }
+    return res.json();
   },
 };
