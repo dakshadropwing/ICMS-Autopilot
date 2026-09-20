@@ -2398,7 +2398,7 @@ export default function DashboardPage() {
                         type="text"
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
-                        placeholder="Search by AWB, Booking #, Recipient, Country, Courier…"
+                        placeholder="Search by AWB Number, Recipient, Country, Courier…"
                         className="w-full pl-10 pr-9 py-2.5 border-2 border-hairline rounded-xl bg-[#F9FBF9] focus:bg-white text-sm font-semibold text-ink placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-brand-light focus:border-brand transition-all"
                       />
                       {searchQuery && (

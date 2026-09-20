@@ -1006,17 +1006,27 @@ def reports_day_end(
 
 @router.get("/reports/shipments")
 def reports_shipments(
-    period: str = Query(default="30d", pattern="^(7d|30d|90d|all)$"),
+    period: Optional[str] = Query(default=None),
+    from_date: Optional[str] = Query(default=None),
+    to_date: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Return per-country, per-courier, and per-status aggregates for a time period (tenant-scoped)."""
-    cutoff = _period_cutoff(period)
-
+    """Return per-country, per-courier, per-status aggregates and orders for a time period or date range (tenant-scoped)."""
     base_q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
-    if cutoff:
-        base_q = base_q.filter(Shipment.created_at >= cutoff)
+
+    if from_date and to_date:
+        try:
+            from_dt = datetime.datetime.combine(datetime.date.fromisoformat(from_date), datetime.time.min)
+            to_dt = datetime.datetime.combine(datetime.date.fromisoformat(to_date), datetime.time.max)
+            base_q = base_q.filter(Shipment.created_at >= from_dt, Shipment.created_at <= to_dt)
+        except Exception:
+            pass
+    elif period and period != "all":
+        cutoff = _period_cutoff(period)
+        if cutoff:
+            base_q = base_q.filter(Shipment.created_at >= cutoff)
 
     by_country_rows = (
         base_q.with_entities(
@@ -1058,11 +1068,42 @@ def reports_shipments(
     )
     by_status = [{"status": s, "count": n} for s, n in by_status_rows]
 
+    # Return orders in this date range
+    orders_rows = (
+        base_q.order_by(Shipment.created_at.desc())
+        .limit(250)
+        .all()
+    )
+    orders = [
+        {
+            "id": s.id,
+            "booking_number": s.booking_number,
+            "sender_name": s.sender_name,
+            "sender_city": s.sender_city,
+            "receiver_name": s.receiver_name,
+            "receiver_country": s.receiver_country,
+            "courier_name": s.courier_name,
+            "status": s.status,
+            "total_price": s.total_price,
+            "payment_mode": s.payment_mode,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+        }
+        for s in orders_rows
+    ]
+
+    total_rev = base_q.with_entities(func.sum(Shipment.total_price)).scalar() or 0.0
+    total_count = base_q.with_entities(func.count(Shipment.id)).scalar() or 0
+
     return {
         "by_country": by_country,
         "by_courier": by_courier,
         "by_status": by_status,
-        "period": period,
+        "orders": orders,
+        "total_revenue": round(float(total_rev), 2),
+        "total_count": total_count,
+        "period": period or "custom",
+        "from_date": from_date,
+        "to_date": to_date,
     }
 
 

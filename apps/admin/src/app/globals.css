@@ -362,6 +362,10 @@ a { color: inherit; text-decoration: none; }
   outline: none;
   line-height: 1.5;
 }
+.input.pl-8, .input[class*="pl-8"] { padding-left: 2rem !important; }
+.input.pl-9, .input[class*="pl-9"] { padding-left: 2.25rem !important; }
+.input.pl-10, .input[class*="pl-10"] { padding-left: 2.5rem !important; }
+.input.pl-12, .input[class*="pl-12"] { padding-left: 3rem !important; }
 .input:hover { border-color: var(--border-strong); }
 .input:focus {
   border-color: var(--brand-primary);

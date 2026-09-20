@@ -99,10 +99,23 @@ def run_migrations():
         pass
 
 def kill_port_holders():
+    ports = [8000, 8100, 3000, 3001, 3002]
     if os.name != "nt":
-        for port in [8000, 8100, 3000, 3001, 3002]:
+        for port in ports:
             try:
                 subprocess.run(["fuser", "-k", f"{port}/tcp"], capture_output=True, timeout=2)
+            except Exception:
+                pass
+    else:
+        for port in ports:
+            try:
+                out = subprocess.check_output(f'netstat -ano | findstr ":{port} "', shell=True, text=True, stderr=subprocess.DEVNULL)
+                for line in out.strip().splitlines():
+                    parts = line.strip().split()
+                    if len(parts) >= 5 and parts[-1].isdigit():
+                        pid = int(parts[-1])
+                        if pid != os.getpid() and pid > 4:
+                            subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
             except Exception:
                 pass
 

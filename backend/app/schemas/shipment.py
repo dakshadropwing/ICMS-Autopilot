@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator, field_serializer
+from pydantic import BaseModel, field_validator, field_serializer, model_validator
 from typing import Optional, List, Any, Union
 
 from app.schemas.pricing import BoxDim
@@ -157,6 +157,54 @@ class ShipmentCreate(BaseModel):
     # payment_status is NOT accepted from the client — it was settable to
     # "paid" at booking time. It is owned by the payment flow.
     payment_mode: Optional[str] = "prepaid_online"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_payload(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            # Normalize weight
+            if "actual_weight" not in data and "weight_kg" in data:
+                data["actual_weight"] = data["weight_kg"]
+            # Normalize country
+            if "receiver_country" not in data:
+                data["receiver_country"] = data.get("destination_country") or data.get("delivery_country")
+            # Normalize postal codes
+            if "receiver_pincode" not in data:
+                data["receiver_pincode"] = data.get("destination_postal_code") or data.get("delivery_postal_code")
+            if "sender_pincode" not in data and "pickup_pincode" in data:
+                data["sender_pincode"] = data["pickup_pincode"]
+            # Normalize addresses
+            if "sender_address" not in data and "pickup_address" in data:
+                data["sender_address"] = data["pickup_address"]
+            if "sender_city" not in data and "pickup_city" in data:
+                data["sender_city"] = data["pickup_city"]
+            if "sender_state" not in data and "pickup_state" in data:
+                data["sender_state"] = data["pickup_state"]
+            if "receiver_address" not in data and "delivery_address" in data:
+                data["receiver_address"] = data["delivery_address"]
+            if "receiver_city" not in data and "delivery_city" in data:
+                data["receiver_city"] = data["delivery_city"]
+            if "receiver_state" not in data and "delivery_state" in data:
+                data["receiver_state"] = data["delivery_state"]
+            # Normalize courier/service names
+            if "courier_name" not in data and "courier_partner" in data:
+                data["courier_name"] = data["courier_partner"]
+            if "service_name" not in data and "service_tier" in data:
+                data["service_name"] = data["service_tier"]
+            # Normalize payment mode
+            if "payment_mode" not in data and "payment_method" in data:
+                pm = str(data["payment_method"]).upper()
+                data["payment_mode"] = "cash_on_pickup" if pm == "CASH" else "prepaid_online"
+            # Normalize dimensions
+            if "length" not in data and "length_cm" in data:
+                data["length"] = data["length_cm"]
+            if "width" not in data and "width_cm" in data:
+                data["width"] = data["width_cm"]
+            if "height" not in data and "height_cm" in data:
+                data["height"] = data["height_cm"]
+            if "category" not in data and "package_type" in data:
+                data["category"] = data["package_type"]
+        return data
 
     @field_validator("receiver_country")
     @classmethod

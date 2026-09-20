@@ -36,6 +36,8 @@ export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
+export { vendorBillsApi } from './vendor-bills';
+export * from './vendor-bills';
 export * from './live-support';
 export * from './delivery-partners';
 export * from './finance';

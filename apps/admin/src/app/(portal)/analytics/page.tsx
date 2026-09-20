@@ -1,17 +1,49 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getApiBaseUrl } from '@/lib/api';
-import { Loader2, TrendingUp, Package, DollarSign, Users, Globe, Truck } from 'lucide-react';
+import { 
+  TrendingUp, 
+  Package, 
+  DollarSign, 
+  Users, 
+  Globe, 
+  Truck, 
+  BarChart3, 
+  RefreshCw, 
+  AlertCircle, 
+  Clock, 
+  CheckCircle2, 
+  XCircle, 
+  ShieldAlert,
+  ArrowUpRight,
+  Sparkles,
+  Info,
+  Layers,
+  MapPin,
+  Activity
+} from 'lucide-react';
+import PageIntro from '../components/PageIntro';
 
 const API = () => getApiBaseUrl();
-const authHeaders = () => ({
-  Authorization: `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('icms_token') || '' : ''}`,
-});
+const authHeaders = () => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+};
 
 async function fetchJson<T>(path: string): Promise<T> {
   const res = await fetch(`${API()}${path}`, { headers: authHeaders() });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const err = await res.json();
+      if (err.detail) msg = err.detail;
+    } catch {}
+    throw new Error(msg);
+  }
   return res.json();
 }
 
@@ -26,111 +58,20 @@ interface Overview {
   in_transit_count: number;
   delivered_count: number;
   cancelled_count: number;
-  ndr_count: number;
+  ndr_count?: number;
   total_users: number;
   active_users: number;
-  top_countries: { country: string; count: number }[];
+  top_countries?: { country: string; count: number }[];
 }
 
 interface ShipmentReport {
-  by_country: { country: string; count: number }[];
-  by_courier: { courier: string; count: number }[];
+  by_country: { country: string; count: number; revenue?: number }[];
+  by_courier: { courier: string; count: number; revenue?: number }[];
   by_status: { status: string; count: number }[];
   period: string;
+  total_revenue?: number;
+  total_count?: number;
 }
-
-// ── Sub-components ─────────────────────────────────────────────────────────
-
-function KPICard({
-  label, value, sub, icon: Icon, accent,
-}: { label: string; value: string | number; sub?: string; icon: typeof Package; accent?: string }) {
-  return (
-    <div className="panel" style={{ padding: '18px 20px', display: 'flex', alignItems: 'flex-start', gap: 14 }}>
-      <div style={{
-        width: 38, height: 38, borderRadius: 10, flexShrink: 0,
-        background: accent ? `${accent}18` : 'var(--surface-subtle)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <Icon size={18} style={{ color: accent || 'var(--text-3)' }} />
-      </div>
-      <div>
-        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-1)', lineHeight: 1.1 }}>{value}</div>
-        <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>{label}</div>
-        {sub && <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 2 }}>{sub}</div>}
-      </div>
-    </div>
-  );
-}
-
-function BarChart({ data, labelKey, valueKey, color }: {
-  data: Record<string, any>[];
-  labelKey: string;
-  valueKey: string;
-  color?: string;
-}) {
-  if (!data.length) return <div style={{ color: 'var(--text-3)', fontSize: 12, padding: 16 }}>No data</div>;
-  const max = Math.max(...data.map(d => d[valueKey]));
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      {data.slice(0, 8).map((row, i) => (
-        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 100, fontSize: 12, color: 'var(--text-2)', textAlign: 'right',
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0 }}>
-            {row[labelKey]}
-          </div>
-          <div style={{ flex: 1, height: 18, background: 'var(--surface-subtle)', borderRadius: 4, overflow: 'hidden' }}>
-            <div style={{
-              width: `${Math.round((row[valueKey] / max) * 100)}%`, height: '100%',
-              background: color || 'var(--brand-primary, #1a56db)', borderRadius: 4,
-              transition: 'width 0.4s ease',
-            }} />
-          </div>
-          <div style={{ width: 40, fontSize: 12, fontWeight: 600, color: 'var(--text-1)', flexShrink: 0 }}>
-            {row[valueKey]}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function StatusDonut({ data }: { data: { status: string; count: number }[] }) {
-  const STATUS_COLOR: Record<string, string> = {
-    delivered: '#16a34a',
-    in_transit: '#2563eb',
-    picked_up: '#7c3aed',
-    out_for_delivery: '#0891b2',
-    pending: '#d97706',
-    booked: '#ea580c',
-    cancelled: '#dc2626',
-    returned: '#9ca3af',
-  };
-  const total = data.reduce((s, d) => s + d.count, 0) || 1;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {data.map((d, i) => {
-        const pct = Math.round((d.count / total) * 100);
-        const color = STATUS_COLOR[d.status] || '#6b7280';
-        return (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 10, height: 10, borderRadius: '50%', background: color, flexShrink: 0 }} />
-            <div style={{ width: 130, fontSize: 12, color: 'var(--text-2)', textTransform: 'capitalize' }}>
-              {d.status.replace(/_/g, ' ')}
-            </div>
-            <div style={{ flex: 1, height: 14, background: 'var(--surface-subtle)', borderRadius: 3, overflow: 'hidden' }}>
-              <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 3 }} />
-            </div>
-            <div style={{ width: 50, fontSize: 12, color: 'var(--text-1)', fontWeight: 600, flexShrink: 0 }}>
-              {d.count} <span style={{ color: 'var(--text-4)', fontWeight: 400 }}>({pct}%)</span>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── Main page ──────────────────────────────────────────────────────────────
 
 const PERIODS = [
   { id: '7d', label: '7 days' },
@@ -146,104 +87,354 @@ export default function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
-    Promise.all([
-      fetchJson<Overview>('/api/reports/overview'),
-      fetchJson<ShipmentReport>(`/api/reports/shipments?period=${period}`),
-    ])
-      .then(([ov, rp]) => { setOverview(ov); setReport(rp); })
-      .catch(e => setError(e.message || 'Failed to load analytics'))
-      .finally(() => setLoading(false));
+    try {
+      const [ov, rp] = await Promise.all([
+        fetchJson<Overview>('/api/admin/reports/overview'),
+        fetchJson<ShipmentReport>(`/api/admin/reports/shipments?period=${period}`),
+      ]);
+      setOverview(ov);
+      setReport(rp);
+    } catch (e: any) {
+      setError(e.message || 'Failed to load analytics dashboard data');
+    } finally {
+      setLoading(false);
+    }
   }, [period]);
 
-  const fmt = (n: number) =>
-    n >= 1_00_000 ? `₹${(n / 1_00_000).toFixed(1)}L` : n >= 1000 ? `₹${(n / 1000).toFixed(1)}K` : `₹${n.toFixed(0)}`;
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const fmtCurr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+
+  const totalStatusCount = (report?.by_status || []).reduce((acc, s) => acc + s.count, 0) || 1;
+  const deliverySuccessRate = overview && overview.total_shipments > 0
+    ? Math.round((overview.delivered_count / overview.total_shipments) * 100)
+    : 0;
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-1)', marginBottom: 4 }}>Analytics</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-3)' }}>Shipment performance and revenue overview</p>
-        </div>
-        <div style={{ display: 'flex', gap: 4, background: 'var(--surface-subtle)', borderRadius: 8, padding: 3, border: '1px solid var(--border)' }}>
-          {PERIODS.map(p => (
-            <button key={p.id} onClick={() => setPeriod(p.id)} style={{
-              padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, border: 'none', cursor: 'pointer',
-              background: period === p.id ? 'var(--surface)' : 'transparent',
-              color: period === p.id ? 'var(--text-1)' : 'var(--text-3)',
-              boxShadow: period === p.id ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              transition: 'all 0.15s',
-            }}>
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="max-w-[1440px] mx-auto space-y-6 pb-12 animate-in fade-in duration-300">
+      <PageIntro
+        icon={BarChart3}
+        title="Analytics & Executive Intelligence"
+        description="Real-time macro performance metrics, revenue trajectories, 3PL carrier distribution, and international trade lane density."
+        stat={overview ? `${fmtCurr(overview.total_revenue)} all-time gross volume` : undefined}
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Period Segment Selector */}
+            <div className="seg-control">
+              {PERIODS.map(p => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPeriod(p.id)}
+                  className={`seg-control__item ${period === p.id ? 'seg-control__item--active' : ''}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
 
-      {loading && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--text-3)' }} />
-        </div>
-      )}
+            <button onClick={loadData} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+            </button>
+          </div>
+        }
+      />
 
       {error && (
-        <div className="alert alert-error">{error}</div>
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold flex items-center gap-2.5">
+          <AlertCircle size={16} className="shrink-0 text-rose-600" />
+          <span>{error}</span>
+          <button 
+            type="button" 
+            onClick={loadData}
+            className="ml-auto underline font-bold hover:no-underline"
+          >
+            Retry
+          </button>
+        </div>
       )}
 
-      {!loading && overview && (
-        <>
-          {/* KPI grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14, marginBottom: 24 }}>
-            <KPICard label="Total Shipments" value={overview.total_shipments.toLocaleString()}
-              sub={`${overview.monthly_shipments} this month`} icon={Package} accent="#2563eb" />
-            <KPICard label="Total Revenue" value={fmt(overview.total_revenue)}
-              sub={`${fmt(overview.monthly_revenue)} this month`} icon={DollarSign} accent="#16a34a" />
-            <KPICard label="Delivered" value={overview.delivered_count.toLocaleString()}
-              icon={TrendingUp} accent="#16a34a" />
-            <KPICard label="In Transit" value={overview.in_transit_count.toLocaleString()}
-              icon={Truck} accent="#2563eb" />
-            <KPICard label="Pending" value={overview.pending_count.toLocaleString()}
-              icon={Package} accent="#d97706" />
-            <KPICard label="NDR" value={overview.ndr_count.toLocaleString()}
-              sub="Non-Delivery Reports" icon={Package} accent="#dc2626" />
-            <KPICard label="Total Users" value={overview.total_users.toLocaleString()}
-              sub={`${overview.active_users} active`} icon={Users} accent="#7c3aed" />
-            <KPICard label="Cancelled" value={overview.cancelled_count.toLocaleString()}
-              icon={Package} accent="#6b7280" />
-          </div>
-
-          {/* Charts row */}
-          {report && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
-              <div className="panel" style={{ padding: '18px 20px' }}>
-                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)', marginBottom: 14,
-                  display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Globe size={14} /> Top Destinations
+      {loading ? (
+        <div className="py-24 flex flex-col items-center justify-center space-y-3 text-slate-400">
+          <RefreshCw size={28} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
+          <p className="text-xs font-semibold">Aggregating platform intelligence & telemetry…</p>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* ── Top Macro KPI Cards (8 metrics) ── */}
+          {overview && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="stat-card stat-card--emerald">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-500">Gross Revenue</span>
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                    <DollarSign size={16} />
+                  </div>
                 </div>
-                <BarChart data={report.by_country} labelKey="country" valueKey="count" color="#2563eb" />
+                <div className="text-2xl font-black text-slate-900 tabular-nums">
+                  {fmtCurr(overview.total_revenue)}
+                </div>
+                <div className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
+                  <TrendingUp size={12} />
+                  <span>{fmtCurr(overview.monthly_revenue)} this current month</span>
+                </div>
               </div>
 
-              <div className="panel" style={{ padding: '18px 20px' }}>
-                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)', marginBottom: 14,
-                  display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Truck size={14} /> By Courier
+              <div className="stat-card stat-card--sky">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-500">Total Bookings</span>
+                  <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
+                    <Package size={16} />
+                  </div>
                 </div>
-                <BarChart data={report.by_courier} labelKey="courier" valueKey="count" color="#7c3aed" />
+                <div className="text-2xl font-black text-slate-900 tabular-nums">
+                  {overview.total_shipments.toLocaleString('en-IN')}
+                </div>
+                <div className="text-[11px] text-sky-700 font-semibold mt-1">
+                  {overview.monthly_shipments} shipments booked this month
+                </div>
               </div>
 
-              <div className="panel" style={{ padding: '18px 20px' }}>
-                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)', marginBottom: 14,
-                  display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Package size={14} /> Status Breakdown
+              <div className="stat-card stat-card--indigo">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-500">In Transit & Moving</span>
+                  <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                    <Truck size={16} />
+                  </div>
                 </div>
-                <StatusDonut data={report.by_status} />
+                <div className="text-2xl font-black text-slate-900 tabular-nums">
+                  {overview.in_transit_count.toLocaleString('en-IN')}
+                </div>
+                <div className="text-[11px] text-indigo-700 font-semibold mt-1">
+                  Active in international linehaul
+                </div>
+              </div>
+
+              <div className="stat-card stat-card--amber">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-500">Delivery Success Rate</span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                    <CheckCircle2 size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl font-black text-slate-900 tabular-nums">
+                  {deliverySuccessRate}%
+                </div>
+                <div className="text-[11px] text-amber-700 font-semibold mt-1">
+                  {overview.delivered_count} confirmed deliveries
+                </div>
+              </div>
+
+              {/* Secondary Row */}
+              <div className="stat-card">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-500">Pending Pickups</span>
+                  <Clock size={14} className="text-amber-500" />
+                </div>
+                <div className="text-xl font-extrabold text-slate-900">{overview.pending_count}</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Awaiting rider dispatch / collection</div>
+              </div>
+
+              <div className="stat-card">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-500">Delivered Shipments</span>
+                  <CheckCircle2 size={14} className="text-emerald-500" />
+                </div>
+                <div className="text-xl font-extrabold text-slate-900">{overview.delivered_count}</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Proof of delivery verified</div>
+              </div>
+
+              <div className="stat-card">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-500">Customer Accounts</span>
+                  <Users size={14} className="text-indigo-500" />
+                </div>
+                <div className="text-xl font-extrabold text-slate-900">{overview.total_users}</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">{overview.active_users} active client profiles</div>
+              </div>
+
+              <div className="stat-card">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-500">Cancelled / Voided</span>
+                  <XCircle size={14} className="text-rose-500" />
+                </div>
+                <div className="text-xl font-extrabold text-slate-900">{overview.cancelled_count}</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Auto-refunded to wallet</div>
               </div>
             </div>
           )}
-        </>
+
+          {/* ── Middle Visual Charts Grid ── */}
+          {report && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              
+              {/* Top International Destinations */}
+              <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Globe size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+                    <span>Top Destination Lanes</span>
+                  </h3>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{period} window</span>
+                </div>
+
+                {report.by_country.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-8 text-center italic">No destination data in this period.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {report.by_country.slice(0, 7).map((item, idx) => {
+                      const maxCount = Math.max(...report.by_country.map(c => c.count)) || 1;
+                      const pct = Math.round((item.count / maxCount) * 100);
+                      return (
+                        <div key={item.country || idx} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs font-bold">
+                            <span className="text-slate-800 flex items-center gap-1.5">
+                              <MapPin size={11} className="text-[var(--brand-primary,#2C6E35)]" />
+                              {item.country || 'Global'}
+                            </span>
+                            <span className="text-slate-600">
+                              {item.count} {item.count === 1 ? 'order' : 'orders'} {item.revenue ? `· ${fmtCurr(item.revenue)}` : ''}
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div
+                              className="bg-[var(--brand-primary,#2C6E35)] h-full rounded-full transition-all duration-500"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Courier & 3PL Carrier Volume Distribution */}
+              <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Truck size={16} className="text-indigo-600" />
+                    <span>3PL Carrier Allocation</span>
+                  </h3>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Partner Share</span>
+                </div>
+
+                {report.by_courier.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-8 text-center italic">No carrier activity recorded.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {report.by_courier.map((item, idx) => {
+                      const maxCount = Math.max(...report.by_courier.map(c => c.count)) || 1;
+                      const pct = Math.round((item.count / maxCount) * 100);
+                      return (
+                        <div key={item.courier || idx} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs font-bold">
+                            <span className="text-slate-800">{item.courier || 'Standard Fleet'}</span>
+                            <span className="text-slate-600">
+                              {item.count} pkgs {item.revenue ? `· ${fmtCurr(item.revenue)}` : ''}
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div
+                              className="bg-indigo-600 h-full rounded-full transition-all duration-500"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Status Progression Distribution */}
+              <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Activity size={16} className="text-emerald-600" />
+                    <span>Lifecycle Status Health</span>
+                  </h3>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Network Funnel</span>
+                </div>
+
+                {report.by_status.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-8 text-center italic">No status data available.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {report.by_status.map((item, idx) => {
+                      const pct = Math.round((item.count / totalStatusCount) * 100);
+                      const isPositive = ['delivered', 'picked_up', 'received_hub'].includes(item.status);
+                      const isNegative = ['cancelled', 'ndr'].includes(item.status);
+                      const colorClass = isPositive ? 'bg-emerald-600' : isNegative ? 'bg-rose-500' : 'bg-sky-600';
+
+                      return (
+                        <div key={item.status || idx} className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-1">
+                            <span className="capitalize">{item.status.replace(/_/g, ' ')}</span>
+                            <span className="text-slate-500">{item.count} ({pct}%)</span>
+                          </div>
+                          <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className={`${colorClass} h-full rounded-full`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ── Operational Intelligence & System Purpose Guide ── */}
+          <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary,#2C6E35)] flex items-center justify-center text-white shadow-xs">
+                <Sparkles size={20} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white">What This Analytics Dashboard is Meant For</h3>
+                <p className="text-xs text-slate-400">Operational purpose and business intelligence insights</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-xs">
+              <div className="p-4 bg-slate-800/60 rounded-2xl border border-slate-700/50 space-y-1.5">
+                <div className="font-bold text-emerald-400 flex items-center gap-1.5">
+                  <TrendingUp size={14} /> 1. Revenue & Velocity Tracking
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Aggregates gross billed volume, monthly run-rates, and average order values across prepaid and COD/cash payments.
+                </p>
+              </div>
+
+              <div className="p-4 bg-slate-800/60 rounded-2xl border border-slate-700/50 space-y-1.5">
+                <div className="font-bold text-sky-400 flex items-center gap-1.5">
+                  <Globe size={14} /> 2. Lane & Destination Density
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Identifies highest-volume trade lanes (e.g. India to USA, UK, UAE, Canada) allowing operations to negotiate optimal carrier slab rates.
+                </p>
+              </div>
+
+              <div className="p-4 bg-slate-800/60 rounded-2xl border border-slate-700/50 space-y-1.5">
+                <div className="font-bold text-amber-400 flex items-center gap-1.5">
+                  <Truck size={14} /> 3. 3PL Routing & SLA Health
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Monitors partner allocation (Atlantic, DHL, FedEx, Aramex) alongside delivery completion rates to prevent bottleneck delays.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -309,8 +309,8 @@ function TrackContent() {
               
               <div className="flex items-start justify-between flex-wrap gap-4 mb-6 border-b border-gray-100 pb-6">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-[#565C56] uppercase tracking-[0.2em] mb-1.5">Booking Number</p>
-                  <p className="font-mono font-bold text-[#171A17] text-2xl sm:text-3xl tracking-tight break-all">{result.booking_number}</p>
+                  <p className="text-[11px] font-semibold text-[#565C56] uppercase tracking-[0.2em] mb-1.5">Air Waybill (AWB) Number</p>
+                  <p className="font-mono font-bold text-[#171A17] text-2xl sm:text-3xl tracking-tight break-all">{result.awb_number || result.booking_number}</p>
                 </div>
                 {statusCfg && (
                   <span className={`px-4 py-1.5 rounded-full text-xs font-semibold ${statusCfg.cls}`}>

@@ -59,6 +59,8 @@ backend/uploads/
 backend/app/services/tariffs.json
 backend/scripts/generate_daily_report*.py
 daily_report*.py
+*daily_activity_report*
+*.pdf
 
 # Local secrets & tooling
 rzp-key*.csv

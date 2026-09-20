@@ -2,9 +2,6 @@
  * Core API utilities: request configuration, URL resolution, token management
  */
 export function getApiBaseUrl() {
-    if (process.env['NEXT_PUBLIC_API_URL']) {
-        return process.env['NEXT_PUBLIC_API_URL'];
-    }
     if (typeof window !== 'undefined') {
         const host = window.location.hostname.toLowerCase();
         const protocol = window.location.protocol;
@@ -13,7 +10,10 @@ export function getApiBaseUrl() {
             host.startsWith('192.168.') ||
             host.startsWith('10.') ||
             host.endsWith('.local')) {
-            return 'http://localhost:8000';
+            return `${protocol}//${window.location.hostname}:8000`;
+        }
+        if (process.env['NEXT_PUBLIC_API_URL']) {
+            return process.env['NEXT_PUBLIC_API_URL'];
         }
         const parts = host.split('.');
         if (parts.length >= 2) {
@@ -25,23 +25,41 @@ export function getApiBaseUrl() {
             return `${protocol}//${apiSub}.${rootDomain}`;
         }
     }
-    return 'http://localhost:8000';
+    if (process.env['NEXT_PUBLIC_API_URL']) {
+        return process.env['NEXT_PUBLIC_API_URL'];
+    }
+    if (process.env['API_URL']) {
+        return process.env['API_URL'];
+    }
+    return 'http://127.0.0.1:8000';
 }
 /**
  * Returns the base URL for the superadmin-backend service.
  * Reads NEXT_PUBLIC_SUPERADMIN_API_URL first (most explicit),
- * then falls back to NEXT_PUBLIC_API_URL, then localhost:8100.
- * This ensures the super-admin panel never accidentally calls the
- * main backend (port 8000 / apiuniex.santhoshv.xyz).
+ * then falls back to NEXT_PUBLIC_API_URL, then 127.0.0.1:8100.
  */
 export function getSuperadminApiBaseUrl() {
+    if (typeof window !== 'undefined') {
+        const host = window.location.hostname.toLowerCase();
+        const protocol = window.location.protocol;
+        if (host === 'localhost' ||
+            host === '127.0.0.1' ||
+            host.startsWith('192.168.') ||
+            host.startsWith('10.') ||
+            host.endsWith('.local')) {
+            return `${protocol}//${window.location.hostname}:8100`;
+        }
+        if (process.env['NEXT_PUBLIC_SUPERADMIN_API_URL']) {
+            return process.env['NEXT_PUBLIC_SUPERADMIN_API_URL'];
+        }
+    }
     if (process.env['NEXT_PUBLIC_SUPERADMIN_API_URL']) {
         return process.env['NEXT_PUBLIC_SUPERADMIN_API_URL'];
     }
     if (process.env['NEXT_PUBLIC_API_URL']) {
         return process.env['NEXT_PUBLIC_API_URL'];
     }
-    return 'http://localhost:8100';
+    return 'http://127.0.0.1:8100';
 }
 export const BASE_URL = getApiBaseUrl();
 export const SUPERADMIN_BASE_URL = getSuperadminApiBaseUrl();
@@ -76,8 +94,6 @@ export async function request(path, options = {}) {
         headers['Authorization'] = `Bearer ${token}`;
     }
     const primaryBaseUrl = getApiBaseUrl();
-    const method = (options.method || 'GET').toUpperCase();
-    const isSafeMethod = method === 'GET';
     let res;
     try {
         res = await fetch(`${primaryBaseUrl}${path}`, {
@@ -86,16 +102,24 @@ export async function request(path, options = {}) {
         });
     }
     catch (primaryErr) {
-        if (isSafeMethod &&
-            isDevelopmentEnvironment() &&
-            primaryBaseUrl !== 'http://localhost:8000') {
-            try {
-                res = await fetch(`http://localhost:8000${path}`, {
-                    ...options,
-                    headers,
-                });
+        if (isDevelopmentEnvironment()) {
+            const altBaseUrl = primaryBaseUrl.includes('localhost')
+                ? primaryBaseUrl.replace('localhost', '127.0.0.1')
+                : primaryBaseUrl.includes('127.0.0.1')
+                    ? primaryBaseUrl.replace('127.0.0.1', 'localhost')
+                    : null;
+            if (altBaseUrl) {
+                try {
+                    res = await fetch(`${altBaseUrl}${path}`, {
+                        ...options,
+                        headers,
+                    });
+                }
+                catch {
+                    throw new Error('Unable to connect to server. Please check your network connection or try again.');
+                }
             }
-            catch {
+            else {
                 throw new Error('Unable to connect to server. Please check your network connection or try again.');
             }
         }

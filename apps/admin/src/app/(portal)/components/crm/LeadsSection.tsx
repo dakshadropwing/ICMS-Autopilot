@@ -58,6 +58,14 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
     if (searchParams?.get('action') === 'new') {
       setShowAddModal(true);
     }
+    const stage = searchParams?.get('stage');
+    if (stage) {
+      setSelectedStage(stage);
+    }
+    const source = searchParams?.get('source');
+    if (source) {
+      setSelectedSource(source);
+    }
   }, [searchParams]);
   const [showConvertModal, setShowConvertModal] = useState(false);
   const [newNote, setNewNote] = useState('');

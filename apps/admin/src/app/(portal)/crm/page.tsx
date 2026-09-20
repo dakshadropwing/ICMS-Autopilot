@@ -7,7 +7,19 @@ export default function Page() {
   const router = useRouter();
   return (
     <CrmDashboardSection
-      onNavigate={(sec) => router.push(sec === 'pipeline' ? '/crm/pipeline' : '/crm/leads')}
+      onNavigate={(sec) => {
+        if (sec.startsWith('/')) {
+          router.push(sec);
+        } else if (sec.startsWith('leads')) {
+          router.push(`/crm/${sec}`);
+        } else if (sec === 'pipeline') {
+          router.push('/crm/pipeline');
+        } else if (sec === 'followups') {
+          router.push('/crm/followups');
+        } else {
+          router.push(`/crm/${sec}`);
+        }
+      }}
       onOpenNewLead={() => router.push('/crm/leads?action=new')}
       onOpenNewFollowup={() => router.push('/crm/followups?action=new')}
       onOpenNewQuote={() => router.push('/crm/quotes?action=new')}

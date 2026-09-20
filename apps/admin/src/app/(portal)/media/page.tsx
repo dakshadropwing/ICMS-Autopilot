@@ -88,13 +88,13 @@ export default function MediaLibraryPage() {
         actions={
           <>
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search assets..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="input py-2 pl-9 pr-3 text-sm w-48"
+                className="w-48 pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
               />
             </div>
             <div>

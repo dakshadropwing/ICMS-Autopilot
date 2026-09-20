@@ -24,29 +24,26 @@ from app.services.pricing_service import calculate_pricing
 from typing import List, Optional, Any
 
 
-def generate_booking_number() -> str:
-    today = datetime.date.today().strftime("%Y%m%d")
-    suffix = "".join(random.choices(string.digits, k=4))
-    return f"ICMS-{today}-{suffix}"
-
-
-def generate_invoice_number() -> str:
-    year = datetime.date.today().year
-    suffix = "".join(random.choices(string.digits, k=5))
-    return f"INV-{year}-{suffix}"
-
-
 def generate_awb_number() -> str:
-    """Internal AWB reference.
-
-    The spec requires "Every AWB must be unique. Duplicate AWB must be blocked
-    and enforced at database level." There was previously no generator at all -
-    `awb_number` was only ever set by hand, and the label PDF fell back to
-    printing the booking number in its place.
+    """Unified Air Waybill (AWB) reference.
+    
+    Acts as the single authoritative booking identifier, tracking number,
+    and legal consignment reference across the entire UniEx platform.
+    Generated immediately upon booking.
     """
     today = datetime.date.today().strftime("%y%m%d")
     suffix = "".join(random.choices(string.digits, k=6))
     return f"AWB-{today}-{suffix}"
+
+
+def generate_booking_number() -> str:
+    """Unified booking identifier is the AWB number."""
+    return generate_awb_number()
+
+
+def generate_invoice_number() -> str:
+    """Unified invoice identifier matches the AWB number format."""
+    return generate_awb_number()
 
 
 def _unique(db: Session, model, column, generator, attempts: int = 25) -> str:
@@ -264,7 +261,10 @@ def validate_customer_receiver_address(req: ShipmentCreate) -> None:
     if not req.receiver_city or len(req.receiver_city.strip()) < 2:
         errors.append("receiver_city is required.")
     if not req.receiver_state or len(req.receiver_state.strip()) < 2:
-        errors.append("receiver_state is required.")
+        if req.receiver_city and len(req.receiver_city.strip()) >= 2:
+            req.receiver_state = req.receiver_city
+        else:
+            errors.append("receiver_state is required.")
     if not req.receiver_phone or len((req.receiver_phone or "").strip()) < 5:
         errors.append("receiver_phone is required.")
 
@@ -358,13 +358,9 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         if digits:
             eta_date = datetime.date.today() + datetime.timedelta(days=max(digits))
 
-    booking_number = generate_booking_number()
-    while db.query(Shipment).filter(Shipment.booking_number == booking_number).first():
-        booking_number = generate_booking_number()
-
-    invoice_num = _unique(db, Shipment, Shipment.invoice_number,
-                          generate_invoice_number)
     awb_num = allocate_awb(db)
+    booking_number = awb_num
+    invoice_num = awb_num
 
     boxes_json = req.boxes_detail
     if not boxes_json and req.boxes:
@@ -374,7 +370,7 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
 
     shipment = Shipment(
         tenant_id=tenant_id,
-        booking_number=booking_number,
+        booking_number=awb_num,
         awb_number=awb_num,
         customer_id=customer_id,
         sender_name=req.sender_name,
@@ -658,10 +654,19 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
         except Exception:
             pass
 
-    events = sorted(
+    raw_events = sorted(
         shipment.tracking_events or [],
         key=lambda e: (e.timestamp or datetime.datetime.min, e.id),
     )
+    events = []
+    for e in raw_events:
+        if events:
+            last = events[-1]
+            if last.status == e.status and (last.title == e.title or last.description == e.description):
+                time_diff = abs((e.timestamp - last.timestamp).total_seconds()) if (e.timestamp and last.timestamp) else 0
+                if time_diff < 180:
+                    continue
+        events.append(e)
     if not events:
         events = [
             TrackingEvent(

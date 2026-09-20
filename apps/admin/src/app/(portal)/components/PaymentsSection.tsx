@@ -213,13 +213,13 @@ export default function PaymentsSection() {
         {/* Toolbar */}
         <div className="table-card__toolbar flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={15} />
             <input
               type="text"
               placeholder="Search booking, customer, ref..."
               value={globalSearch}
               onChange={e => setGlobalSearch(e.target.value)}
-              className="input pl-9"
+              className="w-full pl-9 pr-4 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
             />
           </div>
           <div className="flex items-center gap-1.5">

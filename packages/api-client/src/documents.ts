@@ -1,5 +1,5 @@
 /**
- * Document generation and download APIs (AWB, invoice)
+ * Document generation and download APIs (AWB, invoice, label, KYC, merged)
  */
 
 import { BASE_URL } from './core';
@@ -41,6 +41,14 @@ export const documentsApi = {
     const token =
       typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     return `${BASE_URL}/api/shipments/${shipmentId}/kyc${
+      token ? `?token=${encodeURIComponent(token)}` : ''
+    }`;
+  },
+
+  proformaInvoiceUrl: (shipmentId: number) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    return `${BASE_URL}/api/shipments/${shipmentId}/proforma-invoice${
       token ? `?token=${encodeURIComponent(token)}` : ''
     }`;
   },
@@ -95,6 +103,34 @@ export const documentsApi = {
     const a = document.createElement('a');
     a.href = url;
     a.download = `AWB_${bookingNumber || shipmentId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+
+  downloadProformaInvoice: async (shipmentId: number, bookingNumber?: string) => {
+    const token =
+      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+    const res = await fetch(
+      `${BASE_URL}/api/shipments/${shipmentId}/proforma-invoice`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
+    );
+    if (!res.ok) {
+      let detail = 'Failed to download Proforma Invoice';
+      try {
+        const err = await res.json();
+        detail = err.detail || detail;
+      } catch {}
+      throw new Error(detail);
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Performa_Invoice_${bookingNumber || shipmentId}.pdf`;
     document.body.appendChild(a);
     a.click();
     window.URL.revokeObjectURL(url);

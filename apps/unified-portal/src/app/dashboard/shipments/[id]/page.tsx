@@ -216,8 +216,8 @@ function PrintReceipt({ shipment }: { shipment: ShipmentOut }) {
           <p className="text-sm text-ink-soft mt-1">International Shipping Receipt</p>
         </div>
         <div className="text-right">
-          <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Booking Number</p>
-          <p className="font-mono text-xl font-bold text-ink">{shipment.booking_number}</p>
+          <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Air Waybill (AWB) Number</p>
+          <p className="font-mono text-xl font-bold text-ink">{shipment.awb_number || shipment.booking_number}</p>
           <p className="text-sm text-ink-soft mt-1">{fmtDate(shipment.created_at)}</p>
         </div>
       </div>
@@ -329,10 +329,27 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   const pill  = shipment ? (STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600') : '';
   const price = shipment ? fmtPrice(shipment.total_price, shipment.currency) : null;
 
-  const handleDownloadDoc = async (type: 'awb' | 'invoice' | 'label') => {
+  const handleDownloadDoc = async (type: 'awb' | 'invoice' | 'proforma' | 'kyc' | 'all' | 'label' | 'merged') => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-      const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/${type}`, {
+      let endpoint = `/api/shipments/${shipmentId}/${type}`;
+      let filename = `${type.toUpperCase()}_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
+
+      if (type === 'proforma') {
+        endpoint = `/api/shipments/${shipmentId}/proforma-invoice`;
+        filename = `Performa_Invoice_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
+      } else if (type === 'kyc') {
+        endpoint = `/api/shipments/${shipmentId}/kyc`;
+        filename = `KYC_Verified_Docs_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
+      } else if (type === 'all' || type === 'merged') {
+        endpoint = `/api/shipments/${shipmentId}/documents/merged`;
+        filename = `Complete_Shipment_Pack_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
+      } else if (type === 'label') {
+        endpoint = `/api/shipments/${shipmentId}/label`;
+        filename = `Thermal_Label_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
+      }
+
+      const res = await fetch(`${getApiBaseUrl()}${endpoint}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error(`Could not generate ${type.toUpperCase()}`);
@@ -340,7 +357,7 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${type.toUpperCase()}_${shipment?.booking_number || shipmentId}.pdf`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -469,6 +486,13 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                   >
                     <Printer size={13} strokeWidth={2.5} /> Print Aerobill
                   </Link>
+                  <Link
+                    href={`/dashboard/shipments/${shipment.id}/proforma-invoice`}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-3 py-2 rounded-xl transition-all shadow-xs"
+                    title="View and print official Performa Invoice matching 91318522 customs format"
+                  >
+                    <FileText size={13} strokeWidth={2.5} /> Performa Invoice
+                  </Link>
                   <button
                     onClick={() => handleDownloadDoc('awb')}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand border border-gray-200 hover:border-brand-light bg-white hover:bg-brand-light/30 px-3 py-2 rounded-xl transition-all cursor-pointer"
@@ -503,12 +527,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 {/* Key numbers grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 bg-[#F9FBF9] p-3.5 rounded-2xl border border-gray-100 text-xs">
                   <div className="min-w-0">
-                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Booking</p>
-                    <p className="font-mono font-bold text-brand text-xs sm:text-sm truncate mt-0.5" title={shipment.booking_number}>{shipment.booking_number}</p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">AWB</p>
-                    <p className="font-mono font-bold text-ink text-xs sm:text-sm truncate mt-0.5" title={shipment.awb_number || 'Pending'}>{shipment.awb_number || '—'}</p>
+                    <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Air Waybill (AWB)</p>
+                    <p className="font-mono font-bold text-brand text-xs sm:text-sm truncate mt-0.5" title={shipment.awb_number || shipment.booking_number}>{shipment.awb_number || shipment.booking_number}</p>
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] text-ink-muted font-medium uppercase tracking-wider">Courier</p>

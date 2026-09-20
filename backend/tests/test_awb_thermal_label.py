@@ -83,7 +83,7 @@ def test_awb_label_endpoint_streaming(client: TestClient, db: Session):
     res = client.get(f"/api/shipments/{shipment.id}/label?booking_number={shipment.booking_number}")
     assert res.status_code == 200
     assert res.headers["content-type"] == "application/pdf"
-    assert f"Label_{shipment.booking_number}.pdf" in res.headers.get("content-disposition", "")
+    assert f"Label_{shipment.awb_number or shipment.booking_number}.pdf" in res.headers.get("content-disposition", "")
     assert len(res.content) > 1000
 
     # Call /sticker alias as well

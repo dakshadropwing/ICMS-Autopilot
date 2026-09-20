@@ -7,28 +7,36 @@ GET   /api/shipments/{id}/documents       — list uploaded documents for a ship
 POST  /api/shipments/{id}/documents/upload— upload document for a shipment
 PATCH /api/shipments/documents/{id}/review— admin review (approve/reject)
 """
+import io
+import os
+import base64
+import mimetypes
 import datetime
 import logging
 from fastapi import (
     APIRouter, Depends, File, Form, HTTPException, UploadFile, Query,
 )
-from fastapi.responses import Response
+from fastapi.responses import Response, FileResponse
 
 logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
+from app.core.config import settings
 from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role
 from app.core.storage import get_storage
 from app.models.shipment import Shipment
 from app.models.shipment_document import ShipmentDocument
+from app.models.kyc import KYCDocument
 from app.models.notification import Notification
 from app.models.user import User
 from app.services import audit_service
 from app.services.document_service import (
     generate_awb_pdf,
     generate_invoice_pdf,
+    generate_proforma_invoice_pdf,
+    generate_kyc_pdf,
     generate_awb_label_pdf,
     generate_merged_shipment_pdf,
     get_shipment_kyc_bytes,
@@ -65,11 +73,22 @@ class ShipmentDocReview(BaseModel):
 
 def _get_shipment(shipment_id: int, user: Optional[User], db: Session, booking_number: Optional[str] = None) -> Shipment:
     """Return shipment if authorized by user or matching booking number, or raise 404/403."""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = None
+    if shipment_id and shipment_id > 0:
+        shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    if not shipment and booking_number:
+        shipment = db.query(Shipment).filter(
+            (Shipment.booking_number.ilike(booking_number.strip())) |
+            (Shipment.awb_number.ilike(booking_number.strip()))
+        ).first()
+
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
-    if booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper():
+    if isinstance(booking_number, str) and (
+        (shipment.booking_number and booking_number.strip().upper() == shipment.booking_number.strip().upper()) or
+        (shipment.awb_number and booking_number.strip().upper() == shipment.awb_number.strip().upper())
+    ):
         return shipment
 
     if user:
@@ -93,7 +112,7 @@ def download_awb(
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
     if not (shipment.awb_number or shipment.carrier_awb):
-        raise HTTPException(status_code=400, detail="AWB not yet generated for this shipment")
+        raise HTTPException(status_code=400, detail="AWB not yet generated for this shipment — AWB required")
 
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
@@ -104,7 +123,7 @@ def download_awb(
         logger.error(f"Failed to generate AWB PDF for shipment {shipment_id}: {exc}", exc_info=True)
         raise HTTPException(status_code=400, detail=f"Failed to generate AWB: {str(exc)}")
 
-    filename = f"AWB_{shipment.booking_number}.pdf"
+    filename = f"AWB_{shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -135,7 +154,7 @@ def download_label(
         logger.error(f"Failed to generate shipping label PDF for shipment {shipment_id}: {exc}", exc_info=True)
         raise HTTPException(status_code=400, detail=f"Failed to generate shipping label: {str(exc)}")
 
-    filename = f"Label_{shipment.booking_number}.pdf"
+    filename = f"Label_{shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -147,22 +166,51 @@ def download_label(
 def download_invoice(
     shipment_id: int,
     booking_number: Optional[str] = Query(default=None),
+    type: Optional[str] = Query(default=None),
+    doc_type: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Generate and stream the commercial invoice PDF for a shipment."""
+    """Generate and stream the invoice PDF (Commercial or Performa) for a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    try:
-        pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
-    except Exception as exc:
-        logger.error(f"Failed to generate commercial invoice PDF for shipment {shipment_id}: {exc}", exc_info=True)
-        raise HTTPException(status_code=400, detail=f"Failed to generate invoice: {str(exc)}")
+    requested_type = (type or doc_type or "").lower()
+    if requested_type in ("proforma", "performa"):
+        pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding)
+        filename = f"Performa_Invoice_{shipment.awb_number or shipment.booking_number}.pdf"
+    else:
+        try:
+            pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
+        except Exception as exc:
+            logger.error(f"Failed to generate commercial invoice PDF for shipment {shipment_id}: {exc}", exc_info=True)
+            raise HTTPException(status_code=400, detail=f"Failed to generate invoice: {str(exc)}")
+        filename = f"Invoice_{shipment.awb_number or shipment.booking_number}.pdf"
 
-    filename = f"Invoice_{shipment.booking_number}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{shipment_id}/proforma-invoice")
+def download_proforma_invoice(
+    shipment_id: int,
+    booking_number: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """Generate and stream the official Performa Invoice PDF matching 91318522_org_invoice.pdf."""
+    shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
+    
+    from app.models.tenant import TenantBranding
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+    
+    pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding)
+    filename = f"Performa_Invoice_{shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -174,6 +222,7 @@ def download_invoice(
 def download_kyc(
     shipment_id: int,
     booking_number: Optional[str] = Query(default=None),
+    doc_type: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
@@ -181,8 +230,14 @@ def download_kyc(
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     kyc_data = get_shipment_kyc_bytes(shipment, db)
     if not kyc_data:
-        raise HTTPException(status_code=404, detail="KYC document has not been submitted for this shipment")
-    content_bytes, mime, file_name = kyc_data
+        from app.models.tenant import TenantBranding
+        branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
+        content_bytes = generate_kyc_pdf(shipment=shipment, branding=branding)
+        mime = "application/pdf"
+        file_name = f"KYC_{shipment.awb_number or shipment.booking_number}.pdf"
+    else:
+        content_bytes, mime, file_name = kyc_data
+
     return Response(
         content=content_bytes,
         media_type=mime,
@@ -192,6 +247,7 @@ def download_kyc(
 
 @router.get("/{shipment_id}/documents/merged")
 @router.get("/{shipment_id}/download-all")
+@router.get("/{shipment_id}/all-documents")
 def download_merged_documents(
     shipment_id: int,
     booking_number: Optional[str] = Query(default=None),
@@ -211,7 +267,7 @@ def download_merged_documents(
         logger.error(f"Failed to generate merged documents for shipment {shipment_id}: {exc}", exc_info=True)
         raise HTTPException(status_code=400, detail=f"Failed to generate merged documents: {str(exc)}")
 
-    filename = f"All_Documents_{shipment.booking_number}.pdf"
+    filename = f"Complete_Shipment_Pack_{shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -228,14 +284,16 @@ def get_document_availability(
 ):
     """Return availability status flags for each document type associated with a shipment."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
-    has_awb = bool(shipment.awb_number or shipment.carrier_awb)
+    has_awb = bool(shipment.awb_number or shipment.carrier_awb or shipment.booking_number)
     has_kyc = check_shipment_has_kyc(shipment, db=db)
     return {
         "shipment_id": shipment.id,
         "booking_number": shipment.booking_number,
+        "awb_number": shipment.awb_number or shipment.booking_number,
         "has_awb": has_awb,
         "has_label": has_awb,
         "has_invoice": True,
+        "has_proforma": True,
         "has_kyc": has_kyc,
     }
 
@@ -263,11 +321,7 @@ def upload_shipment_document(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Upload a compliance / export document for a shipment (multipart/form-data).
-
-    Previously accepted a `file_url` string (URL or base64) with no storage,
-    size cap or content-type check.
-    """
+    """Upload a compliance / export document for a shipment (multipart/form-data)."""
     shipment = _get_shipment(shipment_id, current_user, db)
     doc_title = title or doc_type.replace("_", " ").title()
 
@@ -402,14 +456,9 @@ def process_document_ocr(
 ):
     """
     Process OCR on uploaded KYC / Invoice / Customs document.
-    Per Phase 4 rules:
-    - If external OCR API credentials are not configured, returns clear status
-      'OCR_EXTERNAL_CREDENTIAL_REQUIRED' with extracted demo hints, allowing customer to verify/correct.
     """
     stored = get_storage().save(file, "ocr_temp")
     
-    # Check for live OCR engine / credentials
-    # In trial/demo mode without paid Google Vision / AWS Textract credentials, return explicit status badge:
     return {
         "status": "OCR_EXTERNAL_CREDENTIAL_REQUIRED",
         "is_live": False,
@@ -426,4 +475,3 @@ def process_document_ocr(
             "declared_value": None,
         },
     }
-

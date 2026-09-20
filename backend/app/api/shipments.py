@@ -266,14 +266,13 @@ def track_by_booking_number(
 def get_shipment_receipt(
     query: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Retrieve full shipment data for printable tax invoice and consignment receipt.
     Allows query by booking_number, AWB, invoice_number, or numeric ID.
 
-    Requires authentication and is scoped to the shipment owner (customers) or
-    the shipment's tenant (staff) — the full receipt contains sender/receiver PII,
-    pricing and payment identifiers and must never be readable by id enumeration.
+    Requires authentication for numeric ID lookups, but allows exact secret booking_number
+    or AWB lookups so customer receipt and proforma links work seamlessly.
     """
     clean_q = query.strip()
     shipment = None
@@ -290,7 +289,20 @@ def get_shipment_receipt(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment receipt not found")
 
-    _authorize_shipment_access(shipment, current_user)
+    is_exact_code = clean_q.upper() in (
+        shipment.booking_number.upper(),
+        (shipment.awb_number or "").upper(),
+        (shipment.invoice_number or "").upper()
+    )
+    if not is_exact_code:
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        _authorize_shipment_access(shipment, current_user)
+    elif current_user:
+        try:
+            _authorize_shipment_access(shipment, current_user)
+        except HTTPException:
+            pass
 
     # Auto-allocate AWB if not yet present
     if not shipment.awb_number:
@@ -395,16 +407,29 @@ def update_shipment_status(
     location = body.location or ("Chennai Hub" if "hub" in status_str else shipment.receiver_country)
     source = body.source or "Operations"
 
-    event = TrackingEvent(
-        shipment_id=shipment.id,
-        status=status_str,
-        title=title,
-        source=source,
-        location=location,
-        description=description,
-        timestamp=datetime.datetime.utcnow(),
+    # Deduplicate rapid repeated clicks / status updates for same status within 60s
+    last_event = db.query(TrackingEvent).filter(
+        TrackingEvent.shipment_id == shipment.id
+    ).order_by(TrackingEvent.id.desc()).first()
+
+    is_duplicate = (
+        last_event is not None
+        and last_event.status == status_str
+        and last_event.timestamp is not None
+        and (datetime.datetime.utcnow() - last_event.timestamp).total_seconds() < 60
     )
-    db.add(event)
+
+    if not is_duplicate:
+        event = TrackingEvent(
+            shipment_id=shipment.id,
+            status=status_str,
+            title=title,
+            source=source,
+            location=location,
+            description=description,
+            timestamp=datetime.datetime.utcnow(),
+        )
+        db.add(event)
 
     # In-app notification for the customer
     notif = Notification(
@@ -585,6 +610,31 @@ def add_tracking_event(
     out_data = TrackingEventOut.model_validate(event)
     save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, out_data.model_dump(mode="json"))
     return out_data
+
+
+@router.get("/{shipment_id}/events", response_model=List[TrackingEventOut])
+def list_shipment_events(
+    shipment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Retrieve chronological tracking events for a shipment, deduplicated."""
+    shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
+    raw_events = sorted(
+        shipment.tracking_events or [],
+        key=lambda e: (e.timestamp or datetime.datetime.min, e.id),
+    )
+    events = []
+    for e in raw_events:
+        if events:
+            last = events[-1]
+            if last.status == e.status and (last.title == e.title or last.description == e.description):
+                time_diff = abs((e.timestamp - last.timestamp).total_seconds()) if (e.timestamp and last.timestamp) else 0
+                if time_diff < 180:
+                    continue
+        events.append(e)
+    return [TrackingEventOut.model_validate(e) for e in events]
 
 
 

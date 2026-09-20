@@ -1,0 +1,142 @@
+import datetime
+from pydantic import BaseModel, Field
+from typing import List, Optional
+
+
+class VendorBillPaymentCreate(BaseModel):
+    amount_paid: float = Field(..., gt=0, description="Amount paid in INR")
+    payment_method: str = Field("bank_transfer", description="bank_transfer | neft_rtgs | upi | cheque | cash | corporate_card")
+    transaction_reference: Optional[str] = Field(None, description="UTR / Bank Ref / Cheque No")
+    payment_date: datetime.date = Field(default_factory=datetime.date.today)
+    receipt_attachment_url: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class VendorBillPaymentOut(BaseModel):
+    id: int
+    vendor_bill_id: int
+    amount_paid: float
+    payment_method: str
+    transaction_reference: Optional[str] = None
+    payment_date: datetime.date
+    receipt_attachment_url: Optional[str] = None
+    notes: Optional[str] = None
+    recorded_by_user_id: Optional[int] = None
+    created_at: datetime.datetime
+
+    model_config = {"from_attributes": True}
+
+
+class VendorBillCreate(BaseModel):
+    vendor_code: str = Field(..., description="FEDEX | DHL | ARAMEX | ATLANTIC | SKYNET | UPS | CUSTOM")
+    vendor_name: str = Field(..., description="Vendor / Dealer Display Name")
+    bill_number: str = Field(..., description="Vendor Invoice / Bill Number")
+    bill_date: datetime.date = Field(default_factory=datetime.date.today)
+    due_date: Optional[datetime.date] = None
+    period_start: Optional[datetime.date] = None
+    period_end: Optional[datetime.date] = None
+    currency: str = "INR"
+
+    subtotal: float = Field(0.0, ge=0)
+    tax_amount: float = Field(0.0, ge=0)
+    other_charges: float = Field(0.0, ge=0)
+    total_amount: float = Field(..., gt=0, description="Total amount payable")
+    initial_paid_amount: float = Field(0.0, ge=0, description="Optional upfront payment if already paid")
+
+    payment_method: Optional[str] = None
+    payment_reference: Optional[str] = None
+    attachment_url: Optional[str] = None
+    attachment_name: Optional[str] = None
+    notes: Optional[str] = None
+    awb_count: int = Field(0, ge=0)
+
+
+class VendorBillUpdate(BaseModel):
+    vendor_code: Optional[str] = None
+    vendor_name: Optional[str] = None
+    bill_number: Optional[str] = None
+    bill_date: Optional[datetime.date] = None
+    due_date: Optional[datetime.date] = None
+    period_start: Optional[datetime.date] = None
+    period_end: Optional[datetime.date] = None
+    currency: Optional[str] = None
+
+    subtotal: Optional[float] = None
+    tax_amount: Optional[float] = None
+    other_charges: Optional[float] = None
+    total_amount: Optional[float] = None
+    payment_status: Optional[str] = None
+
+    payment_method: Optional[str] = None
+    payment_reference: Optional[str] = None
+    attachment_url: Optional[str] = None
+    attachment_name: Optional[str] = None
+    notes: Optional[str] = None
+    awb_count: Optional[int] = None
+
+
+class VendorBillOut(BaseModel):
+    id: int
+    tenant_id: int
+    vendor_code: str
+    vendor_name: str
+    bill_number: str
+    bill_date: datetime.date
+    due_date: Optional[datetime.date] = None
+    period_start: Optional[datetime.date] = None
+    period_end: Optional[datetime.date] = None
+    currency: str
+
+    subtotal: float
+    tax_amount: float
+    other_charges: float
+    total_amount: float
+    paid_amount: float
+    balance_amount: float
+    payment_status: str
+
+    payment_method: Optional[str] = None
+    payment_reference: Optional[str] = None
+    paid_at: Optional[datetime.datetime] = None
+
+    attachment_url: Optional[str] = None
+    attachment_name: Optional[str] = None
+    notes: Optional[str] = None
+    awb_count: int
+
+    created_by_user_id: Optional[int] = None
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+    payments: List[VendorBillPaymentOut] = []
+
+    model_config = {"from_attributes": True}
+
+
+class VendorSummaryItem(BaseModel):
+    vendor_code: str
+    vendor_name: str
+    total_bills: int
+    total_billed: float
+    total_paid: float
+    total_due: float
+
+
+class VendorBillSummaryOut(BaseModel):
+    total_bills: int
+    total_billed_amount: float
+    total_paid_amount: float
+    total_outstanding_due: float
+    total_overdue_amount: float
+    unpaid_count: int
+    partially_paid_count: int
+    paid_count: int
+    overdue_count: int
+    vendor_breakdown: List[VendorSummaryItem]
+
+
+class VendorBillListResponse(BaseModel):
+    items: List[VendorBillOut]
+    total: int
+    page: int
+    page_size: int
+    pages: int

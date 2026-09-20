@@ -43,7 +43,7 @@ export default function Logo({ variant = 'dark', size = 'md', priority = false }
       width={w}
       height={h}
       priority={priority}
-      style={{ height: h, width: 'auto', objectFit: 'contain', display: 'block' }}
+      style={{ width: 'auto', height: 'auto', maxHeight: `${h}px`, objectFit: 'contain', display: 'block' }}
     />
   );
 
