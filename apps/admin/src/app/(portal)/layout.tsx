@@ -35,9 +35,12 @@ interface SearchResult {
   url: string;
 }
 
-// Field staff (pickup executives, drivers) no longer use this app — they
-// have their own separate interface. Anyone with those roles is treated
-// like any other unauthorized role below and bounced to '/'.
+// Field staff (pickup executives, drivers) use this app too, but through a
+// dedicated mobile-first route (src/app/delivery/page.tsx) that sits outside
+// this (portal) route group entirely — it renders its own full-screen shell
+// rather than this desktop sidebar layout. So those roles are deliberately
+// NOT in this list: anyone with those roles hitting a (portal) route is
+// bounced to '/', same as any other unauthorized role.
 const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'];
 
 const NAV_CATEGORIES = [

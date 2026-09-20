@@ -65,6 +65,8 @@ export type {
   CompletePickupOut,
   RetryNotificationOut,
   FieldStatusUpdate,
+  HubInwardPayload,
+  HubInwardOut,
   CRMLead,
   CRMFollowUp,
   CRMTask,

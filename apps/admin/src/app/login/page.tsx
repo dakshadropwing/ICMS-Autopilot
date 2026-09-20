@@ -7,6 +7,15 @@ import { useRouter } from 'next/navigation';
 
 type Step = 'login' | 'forgot' | 'reset';
 
+const ADMIN_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'];
+const FIELD_ROLES = ['pickup_executive', 'driver'];
+
+function landingPathFor(role: string): string | null {
+  if (ADMIN_ROLES.includes(role)) return '/';
+  if (FIELD_ROLES.includes(role)) return '/delivery';
+  return null;
+}
+
 /**
  * Hidden unless the backend reports Google OAuth2 is configured. Even then,
  * this only signs in an *existing* staff account matching the Google
@@ -81,9 +90,8 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     if (!user) return;
-    if (['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'].includes(user.role)) {
-      router.push('/');
-    }
+    const dest = landingPathFor(user.role);
+    if (dest) router.push(dest);
   }, [user, router]);
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
@@ -93,8 +101,9 @@ export default function AdminLoginPage() {
     try {
       await login(form);
       const profile = await authApi.me();
-      if (['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager'].includes(profile.role)) {
-        router.push('/');
+      const dest = landingPathFor(profile.role);
+      if (dest) {
+        router.push(dest);
       } else {
         setError('This portal is restricted to authorised staff. Contact your administrator.');
       }

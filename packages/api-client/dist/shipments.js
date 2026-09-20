@@ -194,5 +194,9 @@ export const fieldApi = {
         body: JSON.stringify(data),
     }),
     listNdr: (id) => request(`/api/shipments/${id}/ndr`),
+    hubInward: (data) => request('/api/field/hub-inward', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
 };
 //# sourceMappingURL=shipments.js.map

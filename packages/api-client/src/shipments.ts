@@ -31,6 +31,8 @@ import type {
   CashOtpRequestOut,
   RetryNotificationOut,
   FieldStatusUpdate,
+  HubInwardPayload,
+  HubInwardOut,
 } from './types';
 
 export const shipmentsApi = {
@@ -354,4 +356,10 @@ export const fieldApi = {
 
   listNdr: (id: number) =>
     request<NdrOut[]>(`/api/shipments/${id}/ndr`),
+
+  hubInward: (data: HubInwardPayload) =>
+    request<HubInwardOut>('/api/field/hub-inward', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };

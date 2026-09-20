@@ -689,6 +689,18 @@ export interface RetryNotificationOut {
     message_id?: string | null;
     error?: string | null;
 }
+export interface HubInwardPayload {
+    booking_number: string;
+    actual_weight?: number | null;
+    hub_notes?: string | null;
+    seal_number?: string | null;
+    photo_data?: string | null;
+}
+export interface HubInwardOut {
+    success: boolean;
+    shipment_id: number;
+    status: string;
+}
 export interface FieldStatusUpdate {
     status: string;
     title?: string;
