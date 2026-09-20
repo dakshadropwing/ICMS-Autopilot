@@ -5,7 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import { shipmentsApi, pricingApi, CourierOption, ShipmentCreate } from '@/lib/api';
 import { 
   Loader2, CheckCircle, Package, MapPin, User, Phone, Mail, 
-  Globe, AlertCircle, Check, Sparkles, RefreshCw, Copy, PlusCircle, ArrowRight
+  Globe, AlertCircle, Check, Sparkles, RefreshCw, Copy, PlusCircle, ArrowRight,
+  Zap, CheckCircle2
 } from 'lucide-react';
 import { 
   lookupIndianPincode, 
@@ -44,6 +45,8 @@ function CreateBookingInner() {
   const [loading, setLoading] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [copiedBooking, setCopiedBooking] = useState(false);
+  const [activeSection, setActiveSection] = useState<number>(3);
+  const [section3Activated, setSection3Activated] = useState<boolean>(true);
   
   const [validationError, setValidationError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -511,10 +514,19 @@ function CreateBookingInner() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           
           {/* ================= COLUMN 1: SENDER (INDIA ORIGIN) ================= */}
-          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 space-y-4">
+          <div 
+            onClick={() => setActiveSection(1)}
+            className={`bg-white rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
+              activeSection === 1 
+                ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
+                : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
+            }`}
+          >
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
+                  activeSection === 1 ? 'bg-[#2C6E35] text-white shadow-xs' : 'bg-emerald-50 text-[#2C6E35]'
+                }`}>
                   1
                 </div>
                 <div>
@@ -675,10 +687,19 @@ function CreateBookingInner() {
           </div>
 
           {/* ================= COLUMN 2: RECEIVER (DESTINATION) ================= */}
-          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 space-y-4">
+          <div 
+            onClick={() => setActiveSection(2)}
+            className={`bg-white rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
+              activeSection === 2 
+                ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
+                : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
+            }`}
+          >
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
+                  activeSection === 2 ? 'bg-[#2C6E35] text-white shadow-xs' : 'bg-emerald-50 text-[#2C6E35]'
+                }`}>
                   2
                 </div>
                 <div>
@@ -852,22 +873,56 @@ function CreateBookingInner() {
           </div>
 
           {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING ================= */}
-          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+          <div 
+            onClick={() => {
+              setActiveSection(3);
+              setSection3Activated(true);
+            }}
+            className={`bg-white rounded-[22px] border transition-all duration-200 p-5 sm:p-6 space-y-4 ${
+              activeSection === 3 
+                ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-[0_8px_30px_-6px_rgba(44,110,53,0.15)]' 
+                : 'border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] hover:border-gray-200'
+            }`}
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3 gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs transition-colors ${
+                  activeSection === 3 
+                    ? 'bg-[#2C6E35] text-white shadow-xs' 
+                    : 'bg-emerald-50 text-[#2C6E35]'
+                }`}>
                   3
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                    <Package size={15} className="text-[#2C6E35]" /> Parcel & Carrier Selection
+                    <Package size={15} className="text-[#2C6E35]" /> Parcel &amp; Carrier Selection
+                    {section3Activated && (
+                      <Sparkles size={14} className="text-amber-500 animate-pulse" />
+                    )}
                   </h3>
                   <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
                 </div>
               </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                Live Rates
-              </span>
+
+              {/* Active / Activation Icon Button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveSection(3);
+                  setSection3Activated(true);
+                  calculateRates(false);
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
+                  section3Activated || activeSection === 3
+                    ? 'bg-[#EAF5EB] text-[#1A4A22] border border-[#C6E6C9] ring-1 ring-emerald-400'
+                    : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-[#2C6E35] border border-slate-200'
+                }`}
+                title="Click to activate 3rd section and refresh live quotes"
+              >
+                <Zap size={13} className={section3Activated || activeSection === 3 ? 'text-amber-500 fill-amber-400 animate-bounce' : 'text-slate-400'} />
+                <span>{section3Activated || activeSection === 3 ? 'Active Rates' : 'Activate'}</span>
+              </button>
             </div>
 
             <div className="space-y-3.5 text-xs">
