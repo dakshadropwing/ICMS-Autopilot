@@ -16,7 +16,7 @@ class RiderApplication(Base):
     email = Column(String, nullable=False)
     phone = Column(String, nullable=False)
     city = Column(String, nullable=True)
-    hub_id = Column(Integer, nullable=True)
+    hub_id = Column(Integer, ForeignKey("hubs.id"), nullable=True)
     
     vehicle_type = Column(String, nullable=True)     # motorcycle, scooter, van, bicycle
     vehicle_number = Column(String, nullable=True)

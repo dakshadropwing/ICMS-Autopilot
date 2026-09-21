@@ -27,13 +27,13 @@ export default function PageIntro({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-6 p-4 md:p-5 bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] transition-all hover:border-slate-300">
+    <div className="mb-6 p-4 md:p-5 bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-[var(--shadow-card)] transition-all hover:border-slate-300">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         {/* Left: icon + title cluster */}
         <div className="flex items-center gap-3.5 min-w-0">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-md shadow-indigo-500/20"
-            style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)' }}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-lg shadow-indigo-950/10"
+            style={{ background: 'var(--brand-gradient)' }}
           >
             <Icon size={19} className="text-white" strokeWidth={2.2} />
           </div>
@@ -43,7 +43,7 @@ export default function PageIntro({
                 {title}
               </h1>
               {stat && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60 shadow-2xs">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-muted)] shadow-2xs">
                   {stat}
                 </span>
               )}

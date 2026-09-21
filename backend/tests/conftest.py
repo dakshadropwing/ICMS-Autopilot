@@ -195,19 +195,23 @@ def make_user(client):
         assert response.status_code == 201, response.text
         body = response.json()
 
+        # A unique dummy phone — booking now requires the account to have a
+        # contact number on file (no OTP, just presence), so every test user
+        # needs one by default just like a real registered customer would.
+        phone = "+9198" + uuid.uuid4().hex[:8]
         if role:
             from app.database import engine
             with engine.begin() as conn:
                 conn.execute(
-                    text("UPDATE users SET role=:r, is_verified=true WHERE email=:e"),
-                    {"r": role, "e": address.lower()},
+                    text("UPDATE users SET role=:r, is_verified=true, phone=:p WHERE email=:e"),
+                    {"r": role, "e": address.lower(), "p": phone},
                 )
         else:
             from app.database import engine
             with engine.begin() as conn:
                 conn.execute(
-                    text("UPDATE users SET is_verified=true WHERE email=:e"),
-                    {"e": address.lower()},
+                    text("UPDATE users SET is_verified=true, phone=:p WHERE email=:e"),
+                    {"e": address.lower(), "p": phone},
                 )
         return {
             "headers": {"Authorization": "Bearer " + body["access_token"]},

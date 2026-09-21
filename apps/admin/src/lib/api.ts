@@ -65,6 +65,8 @@ export type {
   CompletePickupOut,
   RetryNotificationOut,
   FieldStatusUpdate,
+  HubInwardPayload,
+  HubInwardOut,
   CRMLead,
   CRMFollowUp,
   CRMTask,
@@ -125,8 +127,17 @@ export {
   deliveryPartnersApi,
   financeApi,
   vendorBillsApi,
+  hubsApi,
   NDR_REASONS,
   NDR_ACTIONS,
+} from '@uniex/api-client';
+
+export type {
+  HubOut,
+  HubDetailOut,
+  HubCreatePayload,
+  HubUpdatePayload,
+  HubStaffCreatePayload,
 } from '@uniex/api-client';
 
 export type {

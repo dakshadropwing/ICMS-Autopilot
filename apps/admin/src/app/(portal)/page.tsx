@@ -273,7 +273,7 @@ const ROLE_COLORS: Record<string, string> = {
   customer: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
-const STAFF_ROLES = ['superadmin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver', 'vendor'];
+const STAFF_ROLES = ['superadmin', 'operations', 'finance', 'crm', 'pickup_executive', 'driver', 'vendor', 'hub_manager'];
 
 // Sections accessible by role
 const ROLE_SECTIONS: Record<string, string[]> = {

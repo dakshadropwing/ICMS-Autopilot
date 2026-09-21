@@ -1,13 +1,11 @@
 /**
  * Shipment, tracking, addresses, admin, and field operation APIs
  */
-import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, BookingOtpSendResponse, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate } from './types';
+import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ReceiverAddressUpdate, SenderAddressUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut } from './types';
 export declare const shipmentsApi: {
     create: (data: ShipmentCreate) => Promise<ShipmentOut>;
     updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
     updateSenderAddress: (shipmentId: number, data: SenderAddressUpdate) => Promise<ShipmentOut>;
-    /** Send a 6-digit SMS OTP to the logged-in customer's phone, required to confirm a self-service booking. */
-    sendBookingOtp: () => Promise<BookingOtpSendResponse>;
     list: (params?: {
         status?: string;
         search?: string;
@@ -124,5 +122,6 @@ export declare const fieldApi: {
     getPod: (id: number) => Promise<PodOut>;
     logNdr: (id: number, data: NdrPayload) => Promise<NdrOut>;
     listNdr: (id: number) => Promise<NdrOut[]>;
+    hubInward: (data: HubInwardPayload) => Promise<HubInwardOut>;
 };
 //# sourceMappingURL=shipments.d.ts.map

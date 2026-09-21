@@ -36,7 +36,53 @@ export interface UserOut {
     is_active: boolean;
     is_verified: boolean;
     tracking_alerts?: boolean;
+    hub_id?: number | null;
     created_at: string;
+}
+export interface HubOut {
+    id: number;
+    tenant_id: number;
+    name: string;
+    code: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    pincode: string | null;
+    phone: string | null;
+    is_active: boolean;
+    created_at?: string | null;
+    updated_at?: string | null;
+    staff_count?: number | null;
+}
+export interface HubDetailOut extends HubOut {
+    staff: UserOut[];
+    shipments: unknown[];
+}
+export interface HubCreatePayload {
+    name: string;
+    code?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
+    phone?: string | null;
+}
+export interface HubUpdatePayload {
+    name?: string;
+    code?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
+    phone?: string | null;
+    is_active?: boolean;
+}
+export interface HubStaffCreatePayload {
+    email: string;
+    password: string;
+    full_name?: string | null;
+    phone?: string | null;
+    role: string;
 }
 export interface PricingRequest {
     destination_country: string;
@@ -128,10 +174,6 @@ export interface SenderAddressUpdate {
     sender_state?: string | null;
     sender_pincode?: string | null;
 }
-export interface BookingOtpSendResponse {
-    message: string;
-    dev_otp?: string | null;
-}
 export interface ShipmentCreate {
     sender_name?: string;
     sender_phone?: string;
@@ -154,7 +196,9 @@ export interface ShipmentCreate {
     receiver_lat?: number;
     receiver_lng?: number;
     receiver_address_pending?: boolean;
-    actual_weight: number;
+    actual_weight?: number;
+    /** True when the customer doesn't know the exact weight/dimensions at booking time — the backend charges a conservative advance estimate instead. */
+    weight_pending?: boolean;
     length?: number;
     width?: number;
     height?: number;
@@ -169,8 +213,6 @@ export interface ShipmentCreate {
     pickup_slot?: string;
     coupon_code?: string;
     payment_mode?: string;
-    /** SMS OTP sent to the customer's own phone via shipmentsApi.sendBookingOtp(), required to confirm this booking. */
-    otp_code?: string;
 }
 export interface TrackingEvent {
     id: number;
@@ -205,6 +247,9 @@ export interface ShipmentOut {
     receiver_lng?: number | null;
     receiver_address_pending?: boolean | null;
     actual_weight: number;
+    weight_pending?: boolean | null;
+    advance_amount?: number | null;
+    balance_due?: number | null;
     length?: number | null;
     width?: number | null;
     height?: number | null;
@@ -644,6 +689,18 @@ export interface RetryNotificationOut {
     channel: string;
     message_id?: string | null;
     error?: string | null;
+}
+export interface HubInwardPayload {
+    booking_number: string;
+    actual_weight?: number | null;
+    hub_notes?: string | null;
+    seal_number?: string | null;
+    photo_data?: string | null;
+}
+export interface HubInwardOut {
+    success: boolean;
+    shipment_id: number;
+    status: string;
 }
 export interface FieldStatusUpdate {
     status: string;

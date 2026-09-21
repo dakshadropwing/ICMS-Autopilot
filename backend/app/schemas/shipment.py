@@ -7,6 +7,15 @@ from enum import Enum
 import datetime
 import json
 
+# Conservative floor weight used to price a booking when the customer
+# doesn't know the real weight/dimensions yet (weight_pending=True). Real
+# couriers' minimum billable weight is commonly 0.5-1kg for parcels; 1kg
+# keeps the advance estimate on the safe side of under-charging without
+# being punitive, and it's what actually gets run through the real pricing
+# engine — not a flat arbitrary fee — so the advance still scales with
+# destination/category/courier like a normal quote would.
+MINIMUM_ESTIMATE_WEIGHT_KG = 1.0
+
 
 class ShipmentStatus(str, Enum):
     # Full 18-status lifecycle
@@ -146,7 +155,11 @@ class ShipmentCreate(BaseModel):
     receiver_address_pending: Optional[bool] = False
 
     # Package details
-    actual_weight: float
+    # Optional (not float-required) because weight_pending lets the customer
+    # skip it entirely — the model_validator below fills a conservative
+    # estimate weight so pricing can still run.
+    actual_weight: Optional[float] = None
+    weight_pending: Optional[bool] = False
     length: Optional[float] = None
     width: Optional[float] = None
     height: Optional[float] = None
@@ -181,13 +194,6 @@ class ShipmentCreate(BaseModel):
     # "paid" at booking time. It is owned by the payment flow.
     payment_mode: Optional[str] = "prepaid_online"
 
-    # SMS OTP sent to the booking customer's own account phone via
-    # POST /shipments/booking-otp/send, required to confirm the self-service
-    # booking endpoint (see book_shipment in api/shipments.py). Not consulted
-    # by internal callers of create_shipment() (CRM quotation acceptance,
-    # admin-created bookings) — only the customer-facing endpoint checks it.
-    otp_code: Optional[str] = None
-
     @model_validator(mode="before")
     @classmethod
     def _normalize_payload(cls, data: Any) -> Any:
@@ -195,6 +201,15 @@ class ShipmentCreate(BaseModel):
             # Normalize weight
             if "actual_weight" not in data and "weight_kg" in data:
                 data["actual_weight"] = data["weight_kg"]
+            # weight_pending (customer doesn't know exact weight/dimensions yet):
+            # fall back to a conservative estimate so the real pricing engine
+            # still has something to price against. Shipment.actual_weight is
+            # NOT NULL at the DB layer, so this must always leave a real value
+            # behind, mirroring how receiver/sender pending default their fields.
+            if data.get("weight_pending") or not data.get("actual_weight"):
+                if not data.get("actual_weight") or float(data.get("actual_weight") or 0) <= 0:
+                    data["actual_weight"] = MINIMUM_ESTIMATE_WEIGHT_KG
+                    data["weight_pending"] = True
             # Normalize country
             if "receiver_country" not in data:
                 data["receiver_country"] = data.get("destination_country") or data.get("delivery_country")
@@ -292,6 +307,7 @@ class ShipmentOut(BaseModel):
     receiver_address_pending: Optional[bool] = False
 
     actual_weight: float
+    weight_pending: Optional[bool] = False
     length: Optional[float] = None
     width: Optional[float] = None
     height: Optional[float] = None
@@ -317,6 +333,8 @@ class ShipmentOut(BaseModel):
     wallet_amount_used: Optional[float] = 0.0
     gst: Optional[float] = None
     total_price: Optional[float] = None
+    advance_amount: Optional[float] = None
+    balance_due: Optional[float] = 0.0
     estimated_days: Optional[str] = None
     currency: str = "INR"
     invoice_number: Optional[str] = None

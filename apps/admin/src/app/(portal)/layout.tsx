@@ -7,13 +7,14 @@ import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
+import { canSeeNavItem } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
-  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck,
+  Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -35,83 +36,97 @@ interface SearchResult {
   url: string;
 }
 
-// Field staff (pickup executives, drivers) no longer use this app — they
-// have their own separate interface. Anyone with those roles is treated
-// like any other unauthorized role below and bounced to '/'.
-const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm'];
+// Every staff role — including field roles (pickup_executive, driver) and
+// hub_manager — shares this one admin shell. Per-item RBAC gating below
+// (canSeeNavItem / NAV_CATEGORIES roles) scopes the sidebar down to just
+// what each role can act on, rather than giving each role its own layout.
+const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager', 'pickup_executive', 'driver'];
 
+// Per-item RBAC gating for the sidebar. `roles` lists which non-admin roles
+// may see the item — admin/superadmin always see everything regardless of
+// this list (checked in canSeeNavItem below). Mirrors the grants each role
+// actually holds server-side in backend/app/core/rbac.py's
+// DEFAULT_ROLE_PERMISSIONS, so the sidebar doesn't offer a link that just
+// 403s. Omitting `roles` (or leaving it empty) means admin/superadmin only.
 const NAV_CATEGORIES = [
   {
     name: 'CRM & Sales',
     feature: 'crm' as const,
     items: [
-      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard },
-      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target },
-      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch },
-      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell },
-      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare },
-      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote },
+      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard, roles: ['crm'] },
+      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target,          roles: ['crm'] },
+      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch,       roles: ['crm'] },
+      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell,            roles: ['crm'] },
+      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare,     roles: ['crm'] },
+      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           roles: ['crm'] },
     ],
   },
   {
     name: 'Operations',
     items: [
-      { href: '/',               label: 'Overview',            icon: LayoutDashboard },
-      { href: '/shipments',      label: 'Shipments',           icon: Package },
-      { href: '/booking',        label: 'New Booking',         icon: PlusSquare },
-      { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog },
-      { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2 },
-      { href: '/tracking',       label: 'Tracking',            icon: Radar },
-      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet },
+      { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations', 'finance', 'crm'] },
+      { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance'] },
+      { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
+      { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog,       roles: ['operations'] },
+      { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
+      { href: '/tracking',       label: 'Tracking',            icon: Radar,           roles: ['operations'] },
+      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
+      { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
+    ],
+  },
+  {
+    name: 'Hub Management',
+    items: [
+      { href: '/hubs', label: 'Hubs', icon: Building2, roles: ['operations', 'hub_manager'] },
     ],
   },
   {
     name: 'Finance',
     feature: 'invoices' as const,
     items: [
-      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard },
-      { href: '/invoices',                  label: 'Invoices',                icon: Receipt },
-      { href: '/payments',                  label: 'Payments',                icon: CreditCard },
-      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark },
-      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3 },
+      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance'] },
+      { href: '/invoices',                  label: 'Invoices',                icon: Receipt,         roles: ['finance'] },
+      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance'] },
+      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance'] },
+      { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3,       roles: ['finance'] },
     ],
   },
   {
     name: 'Analytics',
     feature: 'reports' as const,
     items: [
-      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3 },
+      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3, roles: ['operations', 'finance', 'crm'] },
     ],
   },
   {
     name: 'Pricing',
     items: [
-      { href: '/pricing', label: 'Pricing Console', icon: Percent },
+      { href: '/pricing', label: 'Pricing Console', icon: Percent, roles: ['finance'] },
     ],
   },
   {
     name: 'Master Data',
     items: [
-      { href: '/master/senders',   label: 'Sender Addresses',   icon: MapPin },
-      { href: '/master/receivers', label: 'Receiver Addresses', icon: MapPin },
+      { href: '/master/senders',   label: 'Sender Addresses',   icon: MapPin, roles: ['operations'] },
+      { href: '/master/receivers', label: 'Receiver Addresses', icon: MapPin, roles: ['operations'] },
     ],
   },
   {
     name: 'People',
     items: [
-      { href: '/customers', label: 'Customers', icon: Users },
-      { href: '/staff',     label: 'Staff',      icon: UserCheck },
-      { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck },
+      { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm'] },
+      { href: '/staff',     label: 'Staff',      icon: UserCheck,  roles: [] },
+      { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck, roles: ['operations'] },
     ],
   },
   {
     name: 'Content & System',
     items: [
-      { href: '/blog',     label: 'Blog',              icon: Newspaper },
-      { href: '/coupons',  label: 'Coupons',          icon: Tag },
-      { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy },
-      { href: '/live-support', label: 'Live Support', icon: MessageCircle },
-      { href: '/settings', label: 'Settings',         icon: Settings },
+      { href: '/blog',     label: 'Blog',              icon: Newspaper,     roles: [] },
+      { href: '/coupons',  label: 'Coupons',          icon: Tag,           roles: [] },
+      { href: '/support',  label: 'Support Helpdesk', icon: LifeBuoy,      roles: ['operations', 'crm'] },
+      { href: '/live-support', label: 'Live Support', icon: MessageCircle, roles: ['operations', 'crm'] },
+      { href: '/settings', label: 'Settings',         icon: Settings,      roles: [] },
     ],
   },
 ];
@@ -273,21 +288,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     operations: 'Operations',
     finance: 'Finance',
     pickup_executive: 'Pickup Executive',
+    driver: 'Driver',
     crm: 'CRM',
+    hub_manager: 'Hub Manager',
   }[user?.role ?? ''] ?? 'Admin';
 
   const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
-  const navCategories = NAV_CATEGORIES.filter(cat => !('feature' in cat) || hasFeature((cat as any).feature));
+  const navCategories = NAV_CATEGORIES
+    .filter(cat => !('feature' in cat) || hasFeature((cat as any).feature))
+    .map(cat => ({ ...cat, items: cat.items.filter(item => canSeeNavItem(item, user?.role)) }))
+    .filter(cat => cat.items.length > 0);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50/60 font-sans text-slate-900 antialiased">
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-slate-900 antialiased">
       <CommandPalette />
 
       {/* Impersonation banner */}
       {impersonatingTenant && (
-        <div className="bg-[var(--brand-primary,#2C6E35)] text-emerald-300 px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 border-b border-[var(--brand-tint-border,#C6E6C9)] shadow-sm">
+        <div className="bg-[var(--accent-primary)] text-white px-5 py-2 flex items-center justify-between text-xs font-semibold sticky top-0 z-50 shadow-sm">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[var(--brand-light,#EAF5EB)] animate-ping" />
+            <span className="w-2 h-2 rounded-full bg-white animate-ping" />
             <span>Impersonation mode active — currently acting on behalf of <strong className="text-white underline underline-offset-2">{impersonatingTenant}</strong></span>
           </div>
           <button
@@ -310,26 +330,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 bg-[#0f172a] text-slate-300 border-r border-slate-800/80 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 h-screen flex-shrink-0 ${
-          navOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[var(--bg-sidebar)] text-slate-300 border-r border-[var(--border-sidebar)] flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
+          navOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand header */}
-        <div className="h-14 px-4 border-b border-slate-800/80 flex items-center justify-between gap-3">
+        <div className="h-16 px-4 border-b border-[var(--border-sidebar)] flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3 group min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] flex items-center justify-center flex-shrink-0 shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-indigo-950/40 ring-1 ring-white/10 group-hover:scale-105 transition-transform" style={{ background: 'var(--brand-gradient)' }}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-white font-bold text-sm tracking-tight truncate leading-snug">{tenantDisplayName}</div>
-              <div className="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider leading-none mt-0.5">{roleTitle}</div>
+              <div className="text-[10px] font-bold text-indigo-300/90 uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
             </div>
           </Link>
           <button
             onClick={() => setNavOpen(false)}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800/60 transition-colors"
+            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
             aria-label="Close sidebar"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -339,10 +359,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         {/* Navigation list */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 sidebar-scroll">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6 sidebar-scroll">
           {navCategories.map(cat => (
             <div key={cat.name}>
-              <div className="px-2.5 text-xs font-bold tracking-wider text-slate-300 uppercase mb-1.5 flex items-center justify-between">
+              <div className="px-2.5 text-[10.5px] font-bold tracking-[0.08em] text-slate-500 uppercase mb-2 flex items-center justify-between">
                 <span>{cat.name}</span>
               </div>
               <div className="space-y-0.5">
@@ -354,17 +374,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       key={item.href}
                       href={item.href}
                       onClick={() => setNavOpen(false)}
-                      className={`flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-semibold transition-all duration-150 group ${
+                      className={`relative flex items-center gap-3 pl-3.5 pr-2.5 py-2 rounded-lg text-sm font-semibold transition-all duration-150 group ${
                         isActive
-                          ? 'bg-[var(--brand-primary,#2C6E35)]/20 text-white font-bold border-l-2 border-[var(--brand-tint-border,#C6E6C9)] pl-2 shadow-xs'
-                          : 'text-[#dfe2ea] hover:bg-slate-800/80 hover:text-white'
+                          ? 'bg-white/[0.07] text-white font-bold'
+                          : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-100'
                       }`}
                     >
+                      {isActive && (
+                        <span
+                          className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full"
+                          style={{ background: 'var(--brand-gradient)' }}
+                        />
+                      )}
                       {ItemIcon && (
                         <ItemIcon
                           size={17}
                           className={`flex-shrink-0 transition-colors ${
-                            isActive ? 'text-emerald-300' : 'text-slate-300 group-hover:text-white'
+                            isActive ? 'text-indigo-300' : 'text-slate-500 group-hover:text-slate-200'
                           }`}
                         />
                       )}
@@ -377,15 +403,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           ))}
 
           {user?.role === 'superadmin' && (
-            <div className="pt-3 border-t border-slate-800/80">
-              <div className="px-2.5 text-xs font-bold tracking-wider text-emerald-300 uppercase mb-1.5">
+            <div className="pt-4 border-t border-[var(--border-sidebar)]">
+              <div className="px-2.5 text-[10.5px] font-bold tracking-[0.08em] text-slate-500 uppercase mb-2">
                 Platform
               </div>
               <a
                 href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
-                className="flex items-center gap-2.5 px-2.5 py-2 text-sm font-bold text-emerald-300 rounded-lg bg-[var(--brand-primary,#2C6E35)]/15 border border-[var(--brand-tint-border,#C6E6C9)]/30 hover:bg-[var(--brand-primary,#2C6E35)]/25 transition-all"
+                className="flex items-center gap-2.5 px-3.5 py-2 text-sm font-bold text-indigo-200 rounded-lg border border-indigo-400/20 hover:border-indigo-400/40 hover:bg-white/[0.04] transition-all"
+                style={{ background: 'linear-gradient(135deg, rgba(67,56,202,0.18), rgba(99,102,241,0.10))' }}
               >
-                <ShieldCheck size={16} />
+                <ShieldCheck size={16} className="text-indigo-300" />
                 <span>Super Admin Portal</span>
               </a>
             </div>
@@ -393,30 +420,30 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
 
         {/* User profile footer */}
-        <div className="p-3.5 border-t border-slate-800/80 bg-slate-950/50 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-xs ring-1 ring-white/10">
+        <div className="p-3 border-t border-[var(--border-sidebar)] bg-black/20">
+          <div className="flex items-center gap-2.5 min-w-0 rounded-xl p-1.5 hover:bg-white/[0.04] transition-colors">
+            <div className="w-[34px] h-[34px] rounded-full text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-md ring-2 ring-white/10" style={{ background: 'var(--brand-gradient)' }}>
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-slate-100 text-sm font-bold truncate leading-tight">
                 {user?.full_name ?? user?.email ?? 'Admin'}
               </div>
-              <div className="text-slate-400 text-xs font-medium truncate leading-tight mt-0.5">
+              <div className="text-slate-500 text-xs font-medium truncate leading-tight mt-0.5">
                 {user?.email ?? roleTitle}
               </div>
             </div>
+            <button
+              onClick={logout}
+              aria-label="Sign out"
+              title="Sign out"
+              className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+              </svg>
+            </button>
           </div>
-          <button
-            onClick={logout}
-            aria-label="Sign out"
-            title="Sign out"
-            className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
-            </svg>
-          </button>
         </div>
       </aside>
 
@@ -424,7 +451,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar">
 
         {/* Sticky topbar */}
-        <header className="h-14 sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-xs shrink-0">
+        <header className="h-16 sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/70 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
           {/* Left section: Mobile menu button & Search */}
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
@@ -457,7 +484,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   value={searchQuery}
                   onChange={e => handleSearch(e.target.value)}
                   onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
-                  className="w-full pl-9 pr-14 py-1.5 text-xs rounded-xl bg-slate-100/90 border border-slate-200/80 focus:bg-white focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                  className="w-full pl-9 pr-14 py-2 text-xs rounded-xl bg-slate-100/80 border border-slate-200/70 focus:bg-white focus:border-[var(--brand-primary)]/40 focus:ring-4 focus:ring-[var(--brand-primary)]/10 text-slate-900 placeholder:text-slate-400 outline-none transition-all"
                 />
                 {searchLoading ? (
                   <span className="absolute right-3 text-slate-400 text-[10px] font-semibold animate-pulse">...</span>
@@ -466,7 +493,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     type="button"
                     onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}
                     title="Open command palette (⌘K)"
-                    className="absolute right-2 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-mono text-slate-500 hover:text-[var(--brand-dark,#1A4A22)] hover:border-[var(--brand-tint-border,#C6E6C9)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
+                    className="absolute right-2 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-mono text-slate-500 hover:text-[var(--brand-hover)] hover:border-[var(--brand-muted)] flex items-center gap-0.5 cursor-pointer shadow-2xs transition-colors"
                   >
                     ⌘K
                   </button>
@@ -484,10 +511,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       className="flex items-start gap-3 p-3 border-b border-slate-100 hover:bg-slate-50 transition-colors text-left"
                     >
                       <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md flex-shrink-0 mt-0.5 ${
-                        r.type === 'shipment' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60' :
-                        r.type === 'customer' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' :
-                        r.type === 'lead' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60' :
-                        'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]/60'
+                        r.type === 'customer'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                          : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-muted)]'
                       }`}>
                         {r.type}
                       </span>
@@ -536,7 +562,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     {unreadCount > 0 && (
                       <button
                         onClick={markAllRead}
-                        className="text-xs font-semibold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors cursor-pointer"
+                        className="text-xs font-bold text-[var(--brand-hover)] hover:opacity-80 transition-opacity cursor-pointer"
                       >
                         Mark all read
                       </button>
@@ -550,11 +576,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     ) : notifications.map(n => (
                       <div
                         key={n.id}
-                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-white' : 'bg-[var(--brand-light,#EAF5EB)]/40'}`}
+                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-white' : 'bg-[var(--brand-light)]/50'}`}
                       >
                         <div className="flex items-start gap-2.5">
                           {!n.is_read && (
-                            <span className="w-2 h-2 rounded-full bg-[var(--brand-primary,#2C6E35)] flex-shrink-0 mt-1.5" />
+                            <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)] flex-shrink-0 mt-1.5" />
                           )}
                           <div className="flex-1 min-w-0">
                             <div className={`text-xs ${n.is_read ? 'font-medium text-slate-800' : 'font-bold text-slate-900'}`}>
@@ -575,11 +601,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               )}
             </div>
 
-            <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+            <div className="h-6 w-px bg-slate-200 hidden sm:block" />
 
             {/* Role Badge */}
-            <div className="px-2.5 py-1 rounded-full bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] text-[var(--brand-dark,#1A4A22)] font-semibold text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary,#2C6E35)] animate-pulse" />
+            <div className="pl-1 pr-3 py-1 rounded-full bg-[var(--brand-light)] border border-[var(--brand-muted)] text-[var(--brand-hover)] font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+              <span className="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold" style={{ background: 'var(--brand-gradient)' }}>
+                {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
+              </span>
               <span>{roleTitle}</span>
             </div>
           </div>

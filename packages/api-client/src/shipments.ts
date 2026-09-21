@@ -9,7 +9,6 @@ import type {
   ShipmentAdminOut,
   ReceiverAddressUpdate,
   SenderAddressUpdate,
-  BookingOtpSendResponse,
   TrackingEventCreate,
   StatusUpdate,
   AWBUpdate,
@@ -32,6 +31,8 @@ import type {
   CashOtpRequestOut,
   RetryNotificationOut,
   FieldStatusUpdate,
+  HubInwardPayload,
+  HubInwardOut,
 } from './types';
 
 export const shipmentsApi = {
@@ -51,12 +52,6 @@ export const shipmentsApi = {
     request<ShipmentOut>(`/api/shipments/${shipmentId}/sender-address`, {
       method: 'PATCH',
       body: JSON.stringify(data),
-    }),
-
-  /** Send a 6-digit SMS OTP to the logged-in customer's phone, required to confirm a self-service booking. */
-  sendBookingOtp: () =>
-    request<BookingOtpSendResponse>('/api/shipments/booking-otp/send', {
-      method: 'POST',
     }),
 
   list: (params?: {
@@ -361,4 +356,10 @@ export const fieldApi = {
 
   listNdr: (id: number) =>
     request<NdrOut[]>(`/api/shipments/${id}/ndr`),
+
+  hubInward: (data: HubInwardPayload) =>
+    request<HubInwardOut>('/api/field/hub-inward', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };

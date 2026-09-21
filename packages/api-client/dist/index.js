@@ -27,6 +27,7 @@ export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
 export { vendorBillsApi } from './vendor-bills';
 export * from './vendor-bills';
+export { hubsApi } from './hubs';
 export * from './live-support';
 export * from './delivery-partners';
 export * from './finance';
