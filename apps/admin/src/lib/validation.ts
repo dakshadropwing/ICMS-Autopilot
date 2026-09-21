@@ -325,3 +325,22 @@ export function validatePincode(pincode: string, isIndia = true, country?: strin
   return validatePostalCode(pincode, country || 'international');
 }
 
+/**
+ * Validate Hub Code
+ * Format: 3-letter location code followed by a hyphen and 2-digit hub sequence (e.g. CHN-01, KUM-02, DEL-01, BLR-02)
+ */
+export function validateHubCode(code: string, required = false): { valid: boolean; message?: string } {
+  const trimmed = (code || '').trim().toUpperCase();
+  if (!trimmed) {
+    if (required) return { valid: false, message: 'Hub code is required (e.g. CHN-01, KUM-02).' };
+    return { valid: true };
+  }
+  if (!/^[A-Z]{3}-\d{2}$/.test(trimmed)) {
+    return {
+      valid: false,
+      message: 'Hub code must be a 3-letter city code followed by a hyphen and 2 digits (e.g. CHN-01, KUM-02).'
+    };
+  }
+  return { valid: true };
+}
+

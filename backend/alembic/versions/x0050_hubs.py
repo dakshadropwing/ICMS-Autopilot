@@ -24,43 +24,59 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        'hubs',
-        sa.Column('id', sa.Integer(), primary_key=True, index=True),
-        sa.Column('tenant_id', sa.Integer(), sa.ForeignKey('tenants.id'), nullable=False, index=True),
-        sa.Column('name', sa.String(), nullable=False),
-        sa.Column('code', sa.String(), nullable=True, index=True),
-        sa.Column('address', sa.String(), nullable=True),
-        sa.Column('city', sa.String(), nullable=True),
-        sa.Column('state', sa.String(), nullable=True),
-        sa.Column('pincode', sa.String(), nullable=True),
-        sa.Column('phone', sa.String(), nullable=True),
-        sa.Column('is_active', sa.Boolean(), nullable=False, server_default=sa.true()),
-        sa.Column('created_at', sa.DateTime(), nullable=True),
-        sa.Column('updated_at', sa.DateTime(), nullable=True),
-    )
-    op.create_index('ix_hubs_tenant_active', 'hubs', ['tenant_id', 'is_active'])
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    tables = insp.get_table_names()
+
+    if 'hubs' not in tables:
+        op.create_table(
+            'hubs',
+            sa.Column('id', sa.Integer(), primary_key=True, index=True),
+            sa.Column('tenant_id', sa.Integer(), sa.ForeignKey('tenants.id'), nullable=False, index=True),
+            sa.Column('name', sa.String(), nullable=False),
+            sa.Column('code', sa.String(), nullable=True, index=True),
+            sa.Column('address', sa.String(), nullable=True),
+            sa.Column('city', sa.String(), nullable=True),
+            sa.Column('state', sa.String(), nullable=True),
+            sa.Column('pincode', sa.String(), nullable=True),
+            sa.Column('phone', sa.String(), nullable=True),
+            sa.Column('is_active', sa.Boolean(), nullable=False, server_default=sa.true()),
+            sa.Column('created_at', sa.DateTime(), nullable=True),
+            sa.Column('updated_at', sa.DateTime(), nullable=True),
+        )
+        op.create_index('ix_hubs_tenant_active', 'hubs', ['tenant_id', 'is_active'])
 
     # Existing unconstrained int columns -- do NOT attempt to validate/backfill
-    # their current values (never populated meaningfully). Just add the FK.
-    # SQLite can't ALTER a column's FK in place; batch_alter_table works on
-    # both SQLite (dev) and Postgres (prod).
-    with op.batch_alter_table('users') as batch_op:
-        batch_op.create_foreign_key(
-            'fk_users_hub_id', 'hubs', ['hub_id'], ['id'], ondelete='SET NULL'
-        )
-    with op.batch_alter_table('rider_applications') as batch_op:
-        batch_op.create_foreign_key(
-            'fk_rider_applications_hub_id', 'hubs', ['hub_id'], ['id'], ondelete='SET NULL'
-        )
+    # their current values (never populated meaningfully). Just add the FK if missing.
+    users_fks = [fk['name'] for fk in insp.get_foreign_keys('users')]
+    if 'fk_users_hub_id' not in users_fks:
+        with op.batch_alter_table('users') as batch_op:
+            batch_op.create_foreign_key(
+                'fk_users_hub_id', 'hubs', ['hub_id'], ['id'], ondelete='SET NULL'
+            )
+
+    rider_fks = [fk['name'] for fk in insp.get_foreign_keys('rider_applications')]
+    if 'fk_rider_applications_hub_id' not in rider_fks:
+        with op.batch_alter_table('rider_applications') as batch_op:
+            batch_op.create_foreign_key(
+                'fk_rider_applications_hub_id', 'hubs', ['hub_id'], ['id'], ondelete='SET NULL'
+            )
 
     # New nullable hub_id on shipments (future-facing; not backfilled).
-    op.add_column('shipments', sa.Column('hub_id', sa.Integer(), nullable=True))
-    with op.batch_alter_table('shipments') as batch_op:
-        batch_op.create_foreign_key(
-            'fk_shipments_hub_id', 'hubs', ['hub_id'], ['id'], ondelete='SET NULL'
-        )
-    op.create_index('ix_shipments_hub_id', 'shipments', ['hub_id'])
+    shipment_cols = [c['name'] for c in insp.get_columns('shipments')]
+    shipment_fks = [fk['name'] for fk in insp.get_foreign_keys('shipments')]
+
+    if 'hub_id' not in shipment_cols:
+        op.add_column('shipments', sa.Column('hub_id', sa.Integer(), nullable=True))
+    if 'fk_shipments_hub_id' not in shipment_fks:
+        with op.batch_alter_table('shipments') as batch_op:
+            batch_op.create_foreign_key(
+                'fk_shipments_hub_id', 'hubs', ['hub_id'], ['id'], ondelete='SET NULL'
+            )
+        try:
+            op.create_index('ix_shipments_hub_id', 'shipments', ['hub_id'])
+        except Exception:
+            pass
 
 
 def downgrade() -> None:

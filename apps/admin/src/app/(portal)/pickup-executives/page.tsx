@@ -21,6 +21,7 @@ interface PE {
   full_name: string | null;
   phone: string | null;
   role: string;
+  hub_id?: number | null;
   is_active: boolean;
   is_verified: boolean;
   created_at: string;

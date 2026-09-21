@@ -409,6 +409,7 @@ def list_hub_managers(
 
 class HubInwardRequest(BaseModel):
     booking_number: str
+    hub_id: Optional[int] = None
     hub_notes: Optional[str] = None
     actual_weight: Optional[float] = None
     photo_data: Optional[str] = None
@@ -436,6 +437,9 @@ def mark_hub_inward(
     validate_status_transition(shipment.status, "received_hub")
 
     shipment.status = "received_hub"
+    target_hub_id = req.hub_id or current_user.hub_id
+    if target_hub_id:
+        shipment.hub_id = target_hub_id
     if req.actual_weight is not None and req.actual_weight > 0:
         shipment.actual_weight = req.actual_weight
     shipment.updated_at = datetime.datetime.utcnow()

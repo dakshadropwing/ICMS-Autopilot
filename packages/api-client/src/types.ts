@@ -47,6 +47,19 @@ export interface UserOut {
 }
 
 // ---- Hubs ----
+export interface HubStatsOut {
+  total_shipments: number;
+  pickups_today: number;
+  inwarded_today: number;
+  delivered_today: number;
+  in_hub_count: number;
+  pending_pickups: number;
+  staff_count: number;
+  active_staff_count: number;
+  cash_collected_today: number;
+  cash_pending: number;
+}
+
 export interface HubOut {
   id: number;
   tenant_id: number;
@@ -57,6 +70,9 @@ export interface HubOut {
   state: string | null;
   pincode: string | null;
   phone: string | null;
+  serviceable_pincodes?: string | null;
+  daily_capacity?: number | null;
+  operating_hours?: string | null;
   is_active: boolean;
   created_at?: string | null;
   updated_at?: string | null;
@@ -65,7 +81,8 @@ export interface HubOut {
 
 export interface HubDetailOut extends HubOut {
   staff: UserOut[];
-  shipments: unknown[];
+  shipments: any[];
+  stats?: HubStatsOut | null;
 }
 
 export interface HubCreatePayload {
@@ -76,6 +93,9 @@ export interface HubCreatePayload {
   state?: string | null;
   pincode?: string | null;
   phone?: string | null;
+  serviceable_pincodes?: string | null;
+  daily_capacity?: number | null;
+  operating_hours?: string | null;
 }
 
 export interface HubUpdatePayload {
@@ -86,6 +106,9 @@ export interface HubUpdatePayload {
   state?: string | null;
   pincode?: string | null;
   phone?: string | null;
+  serviceable_pincodes?: string | null;
+  daily_capacity?: number | null;
+  operating_hours?: string | null;
   is_active?: boolean;
 }
 
@@ -95,6 +118,24 @@ export interface HubStaffCreatePayload {
   full_name?: string | null;
   phone?: string | null;
   role: string;
+}
+
+export interface HubBulkStaffPayload {
+  user_ids: number[];
+}
+
+export interface HubShipmentAssignPayload {
+  shipment_id?: number;
+  booking_number?: string;
+}
+
+export interface HubBulkShipmentAssignPayload {
+  shipment_ids?: number[];
+  booking_numbers?: string[];
+}
+
+export interface HubMergePayload {
+  target_hub_id: number;
 }
 
 // ---- Pricing ----

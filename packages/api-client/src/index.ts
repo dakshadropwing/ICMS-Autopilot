@@ -71,9 +71,14 @@ export type {
   // Hubs
   HubOut,
   HubDetailOut,
+  HubStatsOut,
   HubCreatePayload,
   HubUpdatePayload,
   HubStaffCreatePayload,
+  HubBulkStaffPayload,
+  HubShipmentAssignPayload,
+  HubBulkShipmentAssignPayload,
+  HubMergePayload,
 
   // Pricing
   PricingRequest,

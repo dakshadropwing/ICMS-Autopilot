@@ -20,15 +20,19 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        'shipments',
-        sa.Column('sender_address_pending', sa.Boolean(), nullable=True, server_default=sa.false()),
-    )
-    op.create_index(
-        'ix_shipments_sender_address_pending',
-        'shipments',
-        ['sender_address_pending'],
-    )
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    cols = [c['name'] for c in insp.get_columns('shipments')]
+    if 'sender_address_pending' not in cols:
+        op.add_column(
+            'shipments',
+            sa.Column('sender_address_pending', sa.Boolean(), nullable=True, server_default=sa.false()),
+        )
+        op.create_index(
+            'ix_shipments_sender_address_pending',
+            'shipments',
+            ['sender_address_pending'],
+        )
 
 
 def downgrade() -> None:

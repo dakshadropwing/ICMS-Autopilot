@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { adminApi, ShipmentAdminOut, documentsApi } from '@/lib/api';
-import { Search, Loader2, Download, FileText, RefreshCw, ArrowUpDown, ArrowUp, ArrowDown, X, Filter } from 'lucide-react';
+import { Search, Loader2, Download, FileText, RefreshCw, ArrowUpDown, ArrowUp, ArrowDown, X, Filter, Printer } from 'lucide-react';
 import PageIntro from './PageIntro';
 
 const STATUS_COLORS: Record<string, string> = {
@@ -53,6 +53,7 @@ export default function InvoicesSection() {
   }, [fetchShipments]);
 
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [downloadingProformaId, setDownloadingProformaId] = useState<number | null>(null);
 
   const handleDownload = async (shipmentId: number, bookingNumber: string) => {
     try {
@@ -62,6 +63,17 @@ export default function InvoicesSection() {
       setError(err.message || 'Failed to download invoice');
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const handleDownloadProforma = async (shipmentId: number, bookingNumber: string) => {
+    try {
+      setDownloadingProformaId(shipmentId);
+      await documentsApi.downloadProformaInvoice(shipmentId, bookingNumber);
+    } catch (err: any) {
+      setError(err.message || 'Failed to download proforma invoice');
+    } finally {
+      setDownloadingProformaId(null);
     }
   };
 
@@ -359,18 +371,32 @@ export default function InvoicesSection() {
                         </span>
                       </td>
                       <td className="text-right">
-                        <button 
-                          onClick={() => handleDownload(s.id, s.booking_number)}
-                          disabled={downloadingId === s.id}
-                          className="icon-btn"
-                          title="Download PDF Invoice"
-                        >
-                          {downloadingId === s.id ? (
-                            <Loader2 size={14} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
-                          ) : (
-                            <Download size={14} />
-                          )}
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button 
+                            onClick={() => handleDownload(s.id, s.booking_number)}
+                            disabled={downloadingId === s.id}
+                            className="icon-btn"
+                            title="Download Commercial Invoice"
+                          >
+                            {downloadingId === s.id ? (
+                              <Loader2 size={14} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
+                            ) : (
+                              <Download size={14} />
+                            )}
+                          </button>
+                          <button 
+                            onClick={() => handleDownloadProforma(s.id, s.booking_number)}
+                            disabled={downloadingProformaId === s.id}
+                            className="icon-btn"
+                            title="Print Performa Invoice"
+                          >
+                            {downloadingProformaId === s.id ? (
+                              <Loader2 size={14} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
+                            ) : (
+                              <Printer size={14} />
+                            )}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

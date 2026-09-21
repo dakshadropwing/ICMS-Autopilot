@@ -265,6 +265,8 @@ def assign_pickup(
             raise HTTPException(status_code=404, detail=f"Rider with ID {body.rider_id} not found.")
         shipment.assigned_rider_id = rider_user.id
         shipment.assigned_at = datetime.datetime.utcnow()
+        if shipment.hub_id is None and rider_user.hub_id:
+            shipment.hub_id = rider_user.hub_id
 
     exec_name = (
         (rider_user.full_name or rider_user.email)
