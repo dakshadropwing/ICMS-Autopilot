@@ -350,6 +350,7 @@ export interface ReportsOverview {
 }
 export interface DayPickupItem {
     s_no: number;
+    awb?: string;
     customer_name: string;
     phone_number: string;
     pickup_area: string;

@@ -113,6 +113,7 @@ export default function DayEndReportSection() {
       if (item) {
         return {
           s_no: i + 1,
+          awb: item.awb || '',
           customer_name: item.customer_name || '',
           phone_number: item.phone_number || '',
           pickup_area: item.pickup_area || '',
@@ -129,6 +130,7 @@ export default function DayEndReportSection() {
       }
       return {
         s_no: i + 1,
+        awb: '',
         customer_name: '',
         phone_number: '',
         pickup_area: '',
@@ -594,31 +596,37 @@ export default function DayEndReportSection() {
               <tr className="bg-[#d9e9f9] text-[#003366] font-bold">
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[35px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[30px]"
                 >
                   S.No
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1.5 py-1 text-center min-w-[150px]"
+                  className="border border-[#7eb0dc] px-1.5 py-1 text-center min-w-[95px]"
+                >
+                  AWB
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-[#7eb0dc] px-1.5 py-1 text-center min-w-[130px]"
                 >
                   Customer Name
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[95px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[90px]"
                 >
                   Phone Number
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[95px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[90px]"
                 >
                   Pickup Area
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[90px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[80px]"
                 >
                   Pickup Time
                   <br />
@@ -626,13 +634,13 @@ export default function DayEndReportSection() {
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[95px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[90px]"
                 >
                   Staff Name
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[90px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center min-w-[85px]"
                 >
                   Staff Area
                 </th>
@@ -644,28 +652,28 @@ export default function DayEndReportSection() {
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[65px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[60px]"
                 >
                   Total Cash
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[65px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[60px]"
                 >
                   Total Bank
                 </th>
                 <th
                   rowSpan={2}
-                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[65px]"
+                  className="border border-[#7eb0dc] px-1 py-1 text-center w-[60px]"
                 >
                   Pending
                 </th>
               </tr>
               <tr className="bg-[#d9e9f9] text-[#003366] font-bold">
-                <th className="border border-[#7eb0dc] px-1 py-0.5 text-center w-[55px]">
+                <th className="border border-[#7eb0dc] px-1 py-0.5 text-center w-[50px]">
                   Cash
                 </th>
-                <th className="border border-[#7eb0dc] px-1 py-0.5 text-center w-[55px]">
+                <th className="border border-[#7eb0dc] px-1 py-0.5 text-center w-[50px]">
                   Bank
                 </th>
               </tr>
@@ -679,7 +687,10 @@ export default function DayEndReportSection() {
                   <td className="border border-[#7eb0dc] text-center font-bold text-slate-700 px-0.5 py-0.5">
                     {row.s_no}
                   </td>
-                  <td className="border border-[#7eb0dc] px-1.5 py-0.5 font-medium truncate max-w-[160px]">
+                  <td className="border border-[#7eb0dc] px-1 py-0.5 font-mono text-[9px] font-bold text-[#004c99] text-center truncate max-w-[100px]">
+                    {row.awb}
+                  </td>
+                  <td className="border border-[#7eb0dc] px-1.5 py-0.5 font-medium truncate max-w-[140px]">
                     {row.customer_name}
                   </td>
                   <td className="border border-[#7eb0dc] px-1 py-0.5 text-center truncate">
@@ -717,7 +728,7 @@ export default function DayEndReportSection() {
               {/* Total Footer Row */}
               <tr className="bg-[#d9e9f9] text-[#003366] font-black h-[20px]">
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="border border-[#7eb0dc] px-2 py-0.5 text-center tracking-wider"
                 >
                   TOTAL
