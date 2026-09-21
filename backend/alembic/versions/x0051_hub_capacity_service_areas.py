@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision = 'x0051_hub_capacity'
-down_revision = 'x0050_hubs'
+down_revision = '7db4423889fb'
 branch_labels = None
 depends_on = None
 
