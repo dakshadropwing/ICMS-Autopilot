@@ -10,6 +10,9 @@ export function getApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     const protocol = window.location.protocol;
+    if (process.env['NEXT_PUBLIC_API_URL']) {
+      return process.env['NEXT_PUBLIC_API_URL'];
+    }
     if (
       host === 'localhost' ||
       host === '127.0.0.1' ||
@@ -18,9 +21,6 @@ export function getApiBaseUrl(): string {
       host.endsWith('.local')
     ) {
       return `${protocol}//${window.location.hostname}:8000`;
-    }
-    if (process.env['NEXT_PUBLIC_API_URL']) {
-      return process.env['NEXT_PUBLIC_API_URL'];
     }
     const parts = host.split('.');
     if (parts.length >= 2) {
