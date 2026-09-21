@@ -41,7 +41,7 @@ ROLE_RANK: Dict[str, int] = {
     "crm": 20,
     "finance": 20,
     "operations": 30,
-    "manager": 40,
+    "hub_manager": 40,
     "admin": 90,
     "superadmin": 100,
 }
@@ -119,6 +119,11 @@ PERMISSION_CATALOG: List[tuple[str, str, str]] = [
     # Administration
     ("tenant.manage", "Manage tenant settings & branding", "Administration"),
     ("rbac.manage", "Manage roles & permissions", "Administration"),
+    # Hubs
+    ("hubs.manage", "Create, edit, delete hubs", "Hubs"),
+    ("hubs.view", "View hub list and details", "Hubs"),
+    ("hub.staff.manage", "Assign/create staff within own hub", "Hubs"),
+    ("hub.staff.view", "View staff roster and shipments for own hub", "Hubs"),
 ]
 
 ALL_PERMISSION_CODES: List[str] = [c for c, _d, _cat in PERMISSION_CATALOG]
@@ -133,6 +138,7 @@ SYSTEM_ROLES: Dict[str, str] = {
     "crm": "CRM staff — leads, accounts, support",
     "driver": "Delivery / pickup executive — field operations",
     "pickup_executive": "Pickup executive — field operations",
+    "hub_manager": "Hub manager — manages staff and shipments for their assigned hub",
     "customer": "End customer — own shipments and support only",
 }
 
@@ -145,6 +151,7 @@ DEFAULT_ROLE_PERMISSIONS: Dict[str, List[str]] = {
         "tracking.view", "tracking.update", "fulfilment.manage",
         "users.view", "kyc.view", "kyc.review",
         "support.view", "support.respond", "reports.view",
+        "hubs.view", "hub.staff.view",
     ],
     "finance": [
         "finance.view", "finance.manage", "reports.view",
@@ -159,6 +166,10 @@ DEFAULT_ROLE_PERMISSIONS: Dict[str, List[str]] = {
     ],
     "pickup_executive": [
         "shipments.view", "tracking.view", "tracking.update", "fulfilment.manage",
+    ],
+    "hub_manager": [
+        "hubs.view", "hub.staff.manage", "hub.staff.view",
+        "shipments.view", "tracking.view",
     ],
     "customer": [
         "shipments.view", "support.view",
@@ -255,3 +266,28 @@ def user_has_permission(db: Session, user: User, code: str) -> bool:
     if user.role == "superadmin":
         return True
     return code in get_role_permissions(db, user.role or "customer")
+
+
+def require_hub_access(current_user: User, hub_id: int, *, manage: bool = False) -> None:
+    """Raise 403 unless `current_user` may act on the hub identified by `hub_id`.
+
+    Called imperatively inside a handler (after `require_permission` has
+    already confirmed the caller holds the relevant capability in general) to
+    additionally confirm this is *their* hub. Mirrors the existing
+    `can_manage_user` pattern of layering an imperative resource-ownership
+    check on top of a coarse role/permission gate.
+
+    - superadmin / admin: unrestricted.
+    - operations: read-only across every hub in their tenant (`manage=True`
+      always denied).
+    - hub_manager: only their own hub (`current_user.hub_id == hub_id`), for
+      both viewing and managing.
+    - anyone else: denied.
+    """
+    if current_user.role in ("superadmin", "admin"):
+        return
+    if current_user.role == "operations" and not manage:
+        return
+    if current_user.role == "hub_manager" and current_user.hub_id == hub_id:
+        return
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this hub.")

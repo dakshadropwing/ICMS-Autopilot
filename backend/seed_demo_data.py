@@ -207,6 +207,23 @@ def seed_database():
                     except Exception:
                         with open(upload_target, "wb") as f:
                             f.write(b"%PDF-1.4\n%mock kyc document\n")
+
+            # Seed address for customer
+            addr = db.query(Address).filter(Address.user_id == user.id).first()
+            if not addr:
+                addr = Address(
+                    user_id=user.id,
+                    label="Home",
+                    full_name=user.full_name or "Sender",
+                    phone=user.phone or "+91 98765 43210",
+                    address_line1=f"No. {45 + i}, Anna Salai, Guindy",
+                    city=c.get("city", "Chennai"),
+                    state=c.get("state", "Tamil Nadu"),
+                    pincode="600032",
+                    country="India",
+                    is_default=True,
+                )
+                db.add(addr)
         db.commit()
 
         # 3. Create Shipments across complete 14-stage lifecycle

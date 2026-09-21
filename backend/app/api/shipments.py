@@ -1,5 +1,4 @@
 import datetime
-import logging
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -39,7 +38,7 @@ from app.services.shipment_service import (
     update_sender_address,
 )
 from app.services.email_service import send_booking_confirmation, send_status_update
-from app.services import notification_service, wallet_service, audit_service, otp_service
+from app.services import notification_service, wallet_service, audit_service
 from app.services.notification_service import send_branded_shipment_notification
 
 # Stages at or beyond doorstep pickup — cancelling from here incurs the
@@ -177,23 +176,6 @@ def _authorize_shipment_access(shipment: Shipment, user: User) -> None:
 
 # ── Customer endpoints ────────────────────────────────────────────────────────
 
-@router.post("/booking-otp/send")
-@limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
-def send_booking_otp(
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Send a 6-digit SMS OTP to the logged-in customer's own phone, required
-    to confirm the booking submitted via POST /shipments (book_shipment)."""
-    code = otp_service.generate_and_store_booking_otp(current_user, db)
-    dev_code = code if (getattr(settings, "ALLOW_DEV_OTP", False) and not settings.is_production) else None
-    return {
-        "message": "OTP sent to your registered phone number. Valid for 5 minutes.",
-        "dev_otp": dev_code,
-    }
-
-
 @router.post("", response_model=ShipmentOut, status_code=201)
 def book_shipment(
     req: ShipmentCreate,
@@ -208,23 +190,17 @@ def book_shipment(
     # booking that already exists. (Customs release itself is gated
     # separately by app/services/release_service.py, which checks
     # ShipmentDocument verification, not KYCDocument — unaffected by this.)
-    # Booking OTP. A supplied code is ALWAYS verified — an invalid one is still
-    # rejected. Only the requirement to supply one is configurable
-    # (settings.REQUIRE_BOOKING_OTP), because the mobile app does not implement
-    # the OTP step yet and enforcing it unconditionally 400s every app booking.
-    # Turn REQUIRE_BOOKING_OTP on once the clients send `otp_code`.
-    if req.otp_code:
-        otp_service.verify_booking_otp(current_user, req.otp_code, db)
-    elif settings.REQUIRE_BOOKING_OTP:
+    #
+    # No OTP is required to submit a booking (phone verification happens at
+    # login instead) — but ops/pickup/notifications all depend on a contact
+    # number existing on the account, so it must at least be on file.
+    if not current_user.phone:
         raise HTTPException(
             status_code=400,
-            detail="OTP verification is required to confirm this booking. Request an OTP via POST /shipments/booking-otp/send first.",
+            detail="Add a mobile number to your account before booking. Update it in your profile.",
         )
-    # Each validator no-ops when that side was explicitly marked pending
-    # (sender_address_pending / receiver_address_pending), so a customer can
-    # book now and supply the address later.
-    validate_customer_receiver_address(req)
-    validate_customer_sender_address(req)
+    validate_customer_receiver_address(req, db)
+    validate_customer_sender_address(req, db)
     shipment = create_shipment(db, req, current_user.id, tenant_id=tenant_id)
     # Send confirmation email (no-op if EMAIL_ENABLED=false)
     if current_user.email:
@@ -362,15 +338,6 @@ def get_shipment(
     return get_shipment_by_id(db, shipment_id, current_user)
 
 
-# A parcel must not be labelled, manifested or flown without a delivery address.
-# Everything up to and including hub intake is allowed while it is outstanding,
-# which is what makes "book now, address later" safe.
-ADDRESS_REQUIRED_STATUSES = {
-    "awb_generated", "vendor_allocated", "manifested", "dispatched", "in_transit",
-    "arrived_destination", "customs_cleared", "out_for_delivery", "delivered",
-}
-
-
 # ── Admin / Operations endpoints ──────────────────────────────────────────────
 
 @router.patch("/{shipment_id}/measurements", response_model=ShipmentOut)
@@ -426,21 +393,6 @@ def update_shipment_status(
             status_code=403,
             detail="Pickup executives may only mark a shipment as picked up here. "
                    "Use the pickup-completion flow for OTP/cash verification.",
-        )
-
-    # "Add address later" bookings may move through pickup and hub intake, but
-    # must not be labelled/manifested/dispatched until the address is complete.
-    if status_str in ADDRESS_REQUIRED_STATUSES and (
-        getattr(shipment, "receiver_address_pending", False)
-        or getattr(shipment, "sender_address_pending", False)
-    ):
-        missing = "delivery" if getattr(shipment, "receiver_address_pending", False) else "pickup"
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"Booking {shipment.booking_number} is still waiting on a {missing} address. "
-                f"Complete the address before moving it to '{status_str}'."
-            ),
         )
 
     shipment.status = status_str

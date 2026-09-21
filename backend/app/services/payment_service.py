@@ -435,3 +435,221 @@ def verify_and_capture(
     except Exception as _rg_err:
         logger.warning("Release gate evaluation failed after live payment: %s", _rg_err)
     return shipment
+
+
+# ---------------------------------------------------------------------------
+# Balance payment (weight_pending true-up)
+#
+# A shipment booked with weight_pending=True is charged an advance estimate
+# (Shipment.advance_amount) at booking time via the normal create_order/
+# verify_and_capture path above. Once ops re-weighs the package and
+# update_shipment_measurements() reprices, any shortfall is tracked in
+# Shipment.balance_due. These functions collect that specific shortfall via
+# a SEPARATE Razorpay order (never reusing Shipment.razorpay_order_id, which
+# stays pinned to the original booking payment) or the wallet. Cash is
+# recorded by staff via shipment_service.record_cash_balance_payment instead
+# of a customer-initiated Razorpay/wallet call.
+# ---------------------------------------------------------------------------
+
+def create_balance_payment_order(shipment_id: int, db: Session, customer_id: int, tenant_id: int) -> dict:
+    """Create a Razorpay order for a shipment's outstanding balance_due."""
+    from app.models.shipment_balance_payment import ShipmentBalancePayment
+
+    _require_configured()
+
+    shipment = (
+        db.query(Shipment)
+        .filter(
+            Shipment.id == shipment_id,
+            Shipment.customer_id == customer_id,
+            Shipment.tenant_id == tenant_id,
+        )
+        .first()
+    )
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    balance = round(float(shipment.balance_due or 0.0), 2)
+    if balance <= 0:
+        raise HTTPException(status_code=400, detail="No outstanding balance on this shipment.")
+
+    amount_paise = int(round(balance * 100))
+    ledger = ShipmentBalancePayment(shipment_id=shipment.id, amount=balance, method="upi", status="pending")
+    db.add(ledger)
+    db.flush()
+
+    if MOCK_MODE:
+        mock_order_id = f"mock_balance_{uuid.uuid4().hex[:12]}"
+        ledger.razorpay_order_id = mock_order_id
+        db.commit()
+        return {
+            "order_id": mock_order_id,
+            "amount": amount_paise,
+            "currency": "INR",
+            "key_id": "mock_key",
+            "booking_number": shipment.booking_number,
+            "balance_payment_id": ledger.id,
+            "mock": True,
+        }
+
+    try:
+        client = _client()
+        order = client.order.create({
+            "amount": amount_paise,
+            "currency": "INR",
+            "receipt": f"BAL-{shipment.booking_number}-{ledger.id}",
+            "notes": {
+                "purpose": "shipment_balance",
+                "shipment_id": str(shipment_id),
+                "balance_payment_id": str(ledger.id),
+                "tenant_id": str(tenant_id),
+            },
+        })
+        ledger.razorpay_order_id = order["id"]
+        db.commit()
+        return {
+            "order_id": order["id"],
+            "amount": order["amount"],
+            "currency": order["currency"],
+            "key_id": settings.RAZORPAY_KEY_ID,
+            "booking_number": shipment.booking_number,
+            "balance_payment_id": ledger.id,
+            "mock": False,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.error("Razorpay balance-order create failed for shipment %s: %s", shipment_id, e)
+        raise HTTPException(status_code=502, detail="Could not reach the payment gateway. Please try again.")
+
+
+def verify_balance_payment(
+    razorpay_order_id: str,
+    razorpay_payment_id: str,
+    razorpay_signature: str,
+    db: Session,
+    customer_id: int,
+    tenant_id: int,
+):
+    """Verify a balance-payment Razorpay order and settle it against the shipment."""
+    from app.models.shipment_balance_payment import ShipmentBalancePayment
+
+    _require_configured()
+
+    ledger = (
+        db.query(ShipmentBalancePayment)
+        .filter(ShipmentBalancePayment.razorpay_order_id == razorpay_order_id)
+        .first()
+    )
+    if not ledger:
+        raise HTTPException(status_code=404, detail="Balance payment order not found")
+    if ledger.status == "paid":
+        return ledger  # idempotent — already settled
+
+    shipment = (
+        db.query(Shipment)
+        .filter(
+            Shipment.id == ledger.shipment_id,
+            Shipment.customer_id == customer_id,
+            Shipment.tenant_id == tenant_id,
+        )
+        .first()
+    )
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    if MOCK_MODE or (not settings.is_production and razorpay_order_id.startswith("mock_")):
+        settled_amount = ledger.amount
+    else:
+        body = f"{razorpay_order_id}|{razorpay_payment_id}"
+        expected_sig = hmac.new(RAZORPAY_KEY_SECRET.encode(), body.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected_sig, razorpay_signature or ""):
+            raise HTTPException(status_code=400, detail="Invalid payment signature")
+
+        try:
+            order = _client().order.fetch(razorpay_order_id)
+        except Exception as e:
+            logger.warning("Razorpay balance-order fetch failed (%s).", e)
+            raise HTTPException(status_code=502, detail="Could not verify the payment.")
+
+        if (order.get("notes") or {}).get("purpose") != "shipment_balance":
+            raise HTTPException(status_code=400, detail="Order is not a shipment balance payment.")
+        if str((order.get("notes") or {}).get("shipment_id")) != str(shipment.id):
+            raise HTTPException(status_code=400, detail="Order does not match this shipment.")
+        if order.get("status") not in ("paid", "attempted"):
+            raise HTTPException(status_code=400, detail="Payment not completed.")
+
+        settled_amount = round(int(order["amount"]) / 100.0, 2)
+
+    ledger.razorpay_payment_id = razorpay_payment_id
+    ledger.status = "paid"
+    ledger.paid_at = datetime.datetime.utcnow()
+    shipment.balance_due = round(max(0.0, (shipment.balance_due or 0.0) - settled_amount), 2)
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title="Balance Payment Received",
+        source="Payment Gateway",
+        location="India",
+        description=f"Outstanding balance of ₹{settled_amount:,.2f} settled via UPI/card.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+    db.commit()
+    db.refresh(ledger)
+    return ledger
+
+
+def pay_balance_with_wallet(shipment_id: int, db: Session, customer_id: int, tenant_id: int):
+    """Settle a shipment's outstanding balance_due by debiting the customer's wallet."""
+    from app.models.shipment_balance_payment import ShipmentBalancePayment
+
+    shipment = (
+        db.query(Shipment)
+        .filter(
+            Shipment.id == shipment_id,
+            Shipment.customer_id == customer_id,
+            Shipment.tenant_id == tenant_id,
+        )
+        .first()
+    )
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    balance = round(float(shipment.balance_due or 0.0), 2)
+    if balance <= 0:
+        raise HTTPException(status_code=400, detail="No outstanding balance on this shipment.")
+
+    ledger = ShipmentBalancePayment(shipment_id=shipment.id, amount=balance, method="wallet", status="pending")
+    db.add(ledger)
+    db.flush()
+
+    wtx = wallet_service.debit_wallet(
+        db,
+        user_id=customer_id,
+        amount=balance,
+        transaction_type="debit",
+        reference_id=f"balance:{shipment.booking_number}:{ledger.id}",
+        description=f"Outstanding balance for {shipment.booking_number}",
+        tenant_id=tenant_id,
+        commit=False,
+    )
+
+    ledger.wallet_transaction_id = wtx.id
+    ledger.status = "paid"
+    ledger.paid_at = datetime.datetime.utcnow()
+    shipment.balance_due = round(max(0.0, balance - balance), 2)  # fully settled by definition
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title="Balance Payment Received",
+        source="Wallet",
+        location="India",
+        description=f"Outstanding balance of ₹{balance:,.2f} settled via wallet.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+    db.commit()
+    db.refresh(ledger)
+    return ledger

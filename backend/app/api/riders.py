@@ -49,13 +49,18 @@ def submit_rider_application(
         else:
             # Create applicant user record
             from app.core.security import get_password_hash
+            # hub_id is deliberately NOT set here: this is a public,
+            # unauthenticated endpoint, so there's no tenant context yet to
+            # validate a client-supplied hub_id against. It's recorded on the
+            # RiderApplication row below for the reviewing admin to see, and
+            # only takes effect on the User row once approve_rider_application
+            # validates it belongs to the reviewer's own tenant.
             new_user = User(
                 email=req.email.lower(),
                 hashed_password=get_password_hash("RiderAppTemp123!"),
                 full_name=req.full_name,
                 phone=req.phone,
                 role="customer",
-                hub_id=req.hub_id,
                 vehicle_type=req.vehicle_type,
                 vehicle_number=req.vehicle_number,
                 licence_number=req.licence_number,
@@ -121,7 +126,20 @@ def approve_rider_application(
     user = db.query(User).filter(User.id == app.user_id).first()
     if user:
         user.role = "pickup_executive"
-        user.hub_id = app.hub_id or user.hub_id
+        # The approving admin's tenant becomes authoritative for the new
+        # staff account — the applicant had none (public form, no tenant
+        # context). app.hub_id is likewise client-supplied at submission
+        # time and unvalidated, so only honor it if it actually belongs to
+        # this admin's tenant; otherwise drop it rather than risk scoping
+        # a new pickup_executive to a hub in a different tenant.
+        user.tenant_id = current_user.tenant_id
+        candidate_hub_id = app.hub_id or user.hub_id
+        if candidate_hub_id:
+            from app.models.hub import Hub
+            valid_hub = db.query(Hub).filter(
+                Hub.id == candidate_hub_id, Hub.tenant_id == current_user.tenant_id
+            ).first()
+            user.hub_id = valid_hub.id if valid_hub else None
         user.vehicle_type = app.vehicle_type or user.vehicle_type
         user.vehicle_number = app.vehicle_number or user.vehicle_number
         user.licence_number = app.licence_number or user.licence_number

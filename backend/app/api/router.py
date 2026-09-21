@@ -3,6 +3,7 @@ from app.api import admin, auth, pricing, shipments, tracking, users, operations
 from app.api import payments, documents, support, kyc, coupons, notifications, search
 from app.api import fulfilment
 from app.api import field
+from app.api import hubs
 from app.api import crm
 from app.api import carriers
 from app.api import wallet
@@ -21,6 +22,7 @@ from app.api import legal
 from app.api import version
 from app.api import auth_google
 from app.api import vendor_bills
+from app.api import geo
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -33,6 +35,7 @@ api_router.include_router(pricing.router)
 api_router.include_router(shipments.router)
 api_router.include_router(tracking.router)
 api_router.include_router(users.router)
+api_router.include_router(geo.router)
 api_router.include_router(admin.router)
 api_router.include_router(operations.router)
 api_router.include_router(payments.router)
@@ -46,6 +49,8 @@ api_router.include_router(fulfilment.router)
 api_router.include_router(fulfilment.cash_router)
 # Field executive run sheet (delivery executive portal).
 api_router.include_router(field.router)
+# Hub management — hub CRUD (admin) + scoped staff roster (hub_manager)
+api_router.include_router(hubs.router)
 # CRM (multi-tenant relationship management)
 # NOTE: tenant/plan/billing CRUD and the super-admin console's API moved out
 # to the separate superadmin-backend service + database — see

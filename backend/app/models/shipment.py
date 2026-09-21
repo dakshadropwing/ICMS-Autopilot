@@ -40,6 +40,10 @@ class Shipment(Base):
     receiver_lat = Column(Float, nullable=True)
     receiver_lng = Column(Float, nullable=True)
     receiver_address_pending = Column(Boolean, default=False, nullable=True, index=True)
+    # Google Address Validation state for the (international) receiver address.
+    receiver_address_verification_status = Column(String, nullable=True)  # VERIFIED | PARTIALLY_VERIFIED | NEEDS_CORRECTION | INVALID | UNAVAILABLE
+    receiver_address_validated_at = Column(DateTime, nullable=True)
+    receiver_address_fingerprint = Column(String, nullable=True, index=True)
 
     # Package details
     actual_weight = Column(Float, nullable=False)
@@ -48,6 +52,17 @@ class Shipment(Base):
     height = Column(Float, nullable=True)
     volumetric_weight = Column(Float, nullable=True)
     chargeable_weight = Column(Float, nullable=True)
+    # True when the customer didn't know the exact weight/dimensions at
+    # booking and was charged an advance estimate instead (see
+    # shipment_service.MINIMUM_ESTIMATE_WEIGHT_KG). advance_amount freezes
+    # what was actually captured at booking time; balance_due is computed
+    # once ops re-weighs the package and reprices (update_shipment_measurements).
+    weight_pending = Column(Boolean, default=False, nullable=True, index=True)
+    advance_amount = Column(Float, nullable=True)
+    balance_due = Column(Float, default=0.0, nullable=True)
+    # Hub this shipment is attributed to. Nullable — no booking/pickup-assignment
+    # flow writes this yet, so it stays empty until that write path is built.
+    hub_id = Column(Integer, ForeignKey("hubs.id"), nullable=True, index=True)
     category = Column(String, nullable=True)
     description = Column(String, nullable=True)       # parcel contents description
     item_description = Column(Text, nullable=True)    # detailed item manifest
@@ -145,16 +160,6 @@ class Shipment(Base):
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
-
-    @property
-    def is_address_pending(self) -> bool:
-        """True while either side's address is still outstanding.
-
-        Backed by the explicit `sender_address_pending` / `receiver_address_pending`
-        columns set at booking, so ops queues and the dispatch guard have one
-        source of truth.
-        """
-        return bool(self.sender_address_pending or self.receiver_address_pending)
 
     customer = relationship("User", foreign_keys=[customer_id], back_populates="shipments")
     assigned_rider = relationship("User", foreign_keys=[assigned_rider_id])

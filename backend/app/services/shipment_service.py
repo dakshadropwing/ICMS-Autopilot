@@ -1,6 +1,5 @@
 import datetime
 import json
-import logging
 import random
 import re
 import string
@@ -21,7 +20,7 @@ from app.schemas.tracking import (
     PublicTrackingOut,
 )
 from app.services import notification_service, audit_service
-from app.services.pricing_service import calculate_pricing, select_courier_option
+from app.services.pricing_service import calculate_pricing
 from typing import List, Optional, Any
 
 
@@ -63,18 +62,24 @@ def allocate_awb(db: Session) -> str:
     return _unique(db, Shipment, Shipment.awb_number, generate_awb_number)
 
 
-def evaluate_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional[int] = None, customer_id: Optional[int] = None, lock_row: bool = True):
-    """Validate a coupon and compute its discount WITHOUT consuming it.
+def _redeem_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional[int] = None, customer_id: Optional[int] = None):
+    """Validate, apply and CONSUME a coupon.
 
-    Kept separate from `_redeem_coupon` so a caller can price a basket with the
-    discount applied (the pricing engine itself ignores `coupon_code`) without
-    incrementing the usage counter — that happens once, at booking.
+    `usage_count` was never incremented anywhere, so a single-use coupon could
+    be redeemed without limit, and no record of the discount was kept against
+    the booking.
 
-    Returns (coupon, discount_amount) or (None, 0.0). Raises 422 when the coupon
-    is invalid/expired/exhausted.
+    Tenant-scoped: only the booking tenant's own coupons (or global/null
+    coupons) are redeemable — a coupon belonging to another tenant must not be
+    usable here (the redemption path previously matched on code alone).
+
+    Also enforces a per-customer cap (`max_uses_per_user`) via the redemption
+    ledger.
+
+    Returns (code, discount_amount, coupon_id) or (None, 0.0, None).
     """
     if not code:
-        return None, 0.0
+        return None, 0.0, None
 
     q = (
         db.query(Coupon)
@@ -82,9 +87,7 @@ def evaluate_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional
     )
     if tenant_id is not None:
         q = q.filter((Coupon.tenant_id == tenant_id) | (Coupon.tenant_id.is_(None)))
-    if lock_row:
-        q = q.with_for_update(nowait=False)
-    coupon = q.first()
+    coupon = q.with_for_update(nowait=False).first()
     if not coupon:
         raise HTTPException(status_code=422, detail="Invalid coupon code.")
     if coupon.valid_until and coupon.valid_until < datetime.datetime.utcnow():
@@ -122,58 +125,9 @@ def evaluate_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional
     if coupon.max_discount_amount:
         discount = min(discount, coupon.max_discount_amount)
     discount = round(min(discount, subtotal), 2)
-    return coupon, discount
 
-
-def _redeem_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional[int] = None, customer_id: Optional[int] = None):
-    """Validate and CONSUME a coupon (increments `usage_count`).
-
-    Tenant-scoped, enforces the global and per-customer caps. The redemption
-    ledger row is written by the caller once the shipment id exists.
-
-    Returns (code, discount_amount, coupon_id) or (None, 0.0, None).
-    """
-    coupon, discount = evaluate_coupon(
-        db, code, subtotal, tenant_id=tenant_id, customer_id=customer_id, lock_row=True,
-    )
-    if coupon is None:
-        return None, 0.0, None
     coupon.usage_count = (coupon.usage_count or 0) + 1
     return coupon.code, discount, coupon.id
-
-
-def build_pricing_request(
-    req: ShipmentCreate,
-    customer_id: Optional[int] = None,
-    pincode: Optional[str] = None,
-) -> PricingRequest:
-    """Build the PricingRequest for a booking — the ONE place it is derived.
-
-    Previously this logic was inlined in `_resolve_pricing` with its own keyword
-    lists for medicine/electronics, no `is_food_herbal` at all, and a hardcoded
-    `declared_value=0.0`. That made the booking re-price disagree with the quote
-    the customer approved (the quote included 1.5% insurance on the declared
-    value; the booking silently dropped it).
-
-    Category flags are intentionally NOT re-derived here: `category` is passed
-    through and the pricing engine's own `_is_medicine` / `_is_electronics` /
-    `_is_food_herbal` / `_is_commercial` helpers derive them, so there is exactly
-    one keyword list in the system instead of three.
-    """
-    return PricingRequest(
-        destination_country=req.receiver_country,
-        destination_postal_code=(pincode if pincode is not None else (req.receiver_pincode or "").strip()) or "",
-        boxes=req.boxes,
-        actual_weight=req.actual_weight,
-        length=req.length,
-        width=req.width,
-        height=req.height,
-        category=req.category,
-        # The engine ORs these with its category keywords; passing the raw
-        # category is enough and keeps quote/booking consistent.
-        declared_value=float(req.declared_value or 0.0),
-        customer_id=customer_id,
-    )
 
 
 def release_coupon_for_shipment(db: Session, shipment) -> None:
@@ -218,8 +172,33 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
                 detail=postal_res.get("message", "Invalid destination Postal/ZIP code format."),
             )
 
-    pricing_req = build_pricing_request(req, customer_id=customer_id, pincode=pincode)
-    quote = calculate_pricing(pricing_req, db)
+    # Derive category flags from the category string, matching the frontend
+    # CATEGORIES definition so the server re-price produces the same surcharges
+    # the live quote showed (medicine +₹450, electronics +₹350, etc.)
+    cat_lower = (req.category or "").lower()
+    is_medicine   = "medicine" in cat_lower or "health" in cat_lower or "pharma" in cat_lower
+    is_electronics = "electronic" in cat_lower or "spare" in cat_lower or "circuit" in cat_lower or "battery" in cat_lower
+
+    quote = calculate_pricing(PricingRequest(
+        destination_country=req.receiver_country,
+        destination_postal_code=pincode or "",
+        boxes=req.boxes,
+        actual_weight=req.actual_weight,
+        length=req.length,
+        width=req.width,
+        height=req.height,
+        category=req.category,
+        is_commercial=bool(req.category and req.category.lower() == "commercial"),
+        is_medicine=is_medicine,
+        is_electronics=is_electronics,
+        # declared_value intentionally omitted here — it drives insurance, which
+        # was not included in the live quote shown to the customer.
+        declared_value=0.0,
+        # Pass customer_id so customer-level pricing rules & discounts are applied,
+        # ensuring the authoritative server price matches the live quote the customer saw.
+        customer_id=customer_id,
+    ), db)
+
 
     if not quote.options:
         raise HTTPException(
@@ -230,18 +209,22 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
             ),
         )
 
-    # Shared selector, so the quote endpoint and the booking pick the courier the
-    # same way. An unavailable courier still falls back to the cheapest option
-    # rather than failing the booking, but the substitution is now logged — it
-    # used to happen silently, so a customer could be booked onto a different
-    # carrier than the one they chose with no trace.
-    chosen, matched = select_courier_option(quote.options, req.courier_name, req.service_name)
-    if req.courier_name and not matched:
-        logging.getLogger("icms.shipment").warning(
-            "COURIER_SUBSTITUTED requested=%r service=%r -> %r (not available for %s @ %skg)",
-            req.courier_name, req.service_name, chosen.courier_name,
-            req.receiver_country, req.actual_weight,
-        )
+    chosen = None
+    if req.courier_name:
+        wanted = req.courier_name.strip().lower()
+        for opt in quote.options:
+            if opt.courier_name.strip().lower() == wanted:
+                if req.service_name:
+                    if opt.service_name.strip().lower() == req.service_name.strip().lower():
+                        chosen = opt
+                        break
+                else:
+                    chosen = opt
+                    break
+
+    # options are sorted cheapest-first by the pricing engine
+    if chosen is None:
+        chosen = quote.options[0]
 
     return (
         chosen.courier_name,
@@ -260,7 +243,7 @@ def _resolve_pricing(req: ShipmentCreate, db: Session, customer_id: int = None):
     )
 
 
-def validate_customer_receiver_address(req: ShipmentCreate) -> None:
+def validate_customer_receiver_address(req: ShipmentCreate, db: Session = None) -> None:
     """Enforce a complete, deliverable receiver address for self-service bookings.
     If receiver_address_pending is True, skip detailed street address/phone validation
     as it will be fulfilled by Ops.
@@ -293,11 +276,61 @@ def validate_customer_receiver_address(req: ShipmentCreate) -> None:
     if errors:
         raise HTTPException(status_code=422, detail=" ".join(errors))
 
+    # Strong (Google) validation — the receiver is always international. This is
+    # the authoritative server-side gate (spec §18/§19): the client can't book a
+    # receiver address that Google marks INVALID by calling the API directly.
+    # Fingerprint cache + saved-address reuse mean a repeated address costs 0
+    # Google calls; when the feature is disabled/unavailable we fail open.
+    if db is not None:
+        from app.services import google_address_validation_service as gav
+        region = _region_code_for(req.receiver_country)
+        verdict = gav.validate_address(
+            db,
+            line=(req.receiver_address or "").strip(),
+            city=(req.receiver_city or "").strip(),
+            state=(req.receiver_state or "").strip(),
+            pincode=pincode,
+            country=(req.receiver_country or "").strip(),
+            region_code=region,
+        )
+        status = verdict.get("status")
+        # Stamp the verdict onto the request so create_shipment can persist it.
+        req.__dict__["_receiver_verification_status"] = status
+        req.__dict__["_receiver_address_fingerprint"] = verdict.get("fingerprint")
+        # Policy: block only a clearly INVALID address; allow VERIFIED /
+        # PARTIALLY_VERIFIED / NEEDS_CORRECTION (the app warns) and UNAVAILABLE.
+        if status == gav.INVALID:
+            raise HTTPException(
+                status_code=422,
+                detail="We couldn't verify this delivery address. Please check the address details.",
+            )
 
-def validate_customer_sender_address(req: ShipmentCreate) -> None:
+
+# Minimal country-name → ISO-3166-1 alpha-2 region hints for the addresses
+# customers ship to most. Google Address Validation works without a region but
+# is markedly more accurate with one. Unknown names fall through to None.
+_REGION_CODES = {
+    "united states": "US", "usa": "US", "united kingdom": "GB", "uk": "GB",
+    "canada": "CA", "australia": "AU", "new zealand": "NZ", "germany": "DE",
+    "france": "FR", "italy": "IT", "spain": "ES", "netherlands": "NL",
+    "united arab emirates": "AE", "uae": "AE", "singapore": "SG", "japan": "JP",
+    "saudi arabia": "SA", "ireland": "IE", "sweden": "SE", "austria": "AT",
+    "poland": "PL", "romania": "RO",
+}
+
+
+def _region_code_for(country: str) -> Optional[str]:
+    return _REGION_CODES.get((country or "").strip().lower())
+
+
+def validate_customer_sender_address(req: ShipmentCreate, db: Session = None) -> None:
     """Enforce a complete pickup (sender) address for self-service bookings.
     If sender_address_pending is True, skip detailed address/phone validation
     as it will be fulfilled by Ops.
+
+    The sender is always in India, so we additionally cross-check the PIN code
+    against India Post (cached) and reject a clear state mismatch — the
+    authoritative server-side counterpart to the app's inline check.
     """
     if getattr(req, "sender_address_pending", False):
         return
@@ -323,6 +356,28 @@ def validate_customer_sender_address(req: ShipmentCreate) -> None:
 
     if errors:
         raise HTTPException(status_code=422, detail=" ".join(errors))
+
+    # PIN ↔ state consistency (India Post, cached, fail-open). Autofill a blank
+    # state; reject only a definite mismatch so offline/unknown never blocks.
+    if db is not None and re.fullmatch(r"\d{6}", pincode):
+        from app.services import pincode_service
+        from app.services.address_normalize import canonical_indian_state
+        res = pincode_service.lookup_pincode(db, pincode)
+        if res.get("status") == "found":
+            expected_state = res.get("state")
+            if expected_state:
+                if not (req.sender_state or "").strip():
+                    req.sender_state = expected_state
+                elif canonical_indian_state(req.sender_state) != canonical_indian_state(expected_state):
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"This PIN code belongs to {expected_state}. Please check the sender state.",
+                    )
+        elif res.get("status") == "not_found":
+            raise HTTPException(
+                status_code=422,
+                detail="Please enter a valid 6-digit sender PIN code.",
+            )
 
 
 def auto_assign_pickup(db: Session, shipment: Shipment) -> None:
@@ -378,10 +433,7 @@ def auto_assign_pickup(db: Session, shipment: Shipment) -> None:
 
 
 def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_id: int) -> ShipmentOut:
-    # Price, surcharges, and weights are computed server-side — never taken from
-    # the client. `build_pricing_request` (used by _resolve_pricing) is the single
-    # place the booking's pricing inputs are derived, so this re-price matches the
-    # quote the customer was shown as long as the same inputs were quoted.
+    # Price, surcharges, and weights are computed server-side — never taken from the client.
     (courier_name, service_name, base_price, fuel_surcharge, remote_surcharge,
      medicine_surcharge, electronics_surcharge, is_remote, gst,
      total_price, estimated_days, vol_weight, chargeable_weight) = _resolve_pricing(req, db, customer_id=customer_id)
@@ -471,7 +523,21 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
         pickup_date=req.pickup_date,
         pickup_slot=req.pickup_slot,
         receiver_address_pending=bool(getattr(req, "receiver_address_pending", False)),
+        receiver_address_verification_status=req.__dict__.get("_receiver_verification_status"),
+        receiver_address_fingerprint=req.__dict__.get("_receiver_address_fingerprint"),
+        receiver_address_validated_at=(
+            datetime.datetime.utcnow()
+            if req.__dict__.get("_receiver_verification_status") else None
+        ),
         sender_address_pending=bool(getattr(req, "sender_address_pending", False)),
+        weight_pending=bool(getattr(req, "weight_pending", False)),
+        # total_price above was already computed against the estimate weight
+        # (schema validator floors it at MINIMUM_ESTIMATE_WEIGHT_KG when
+        # weight_pending) — freeze that as the advance so a later reprice in
+        # update_shipment_measurements() has a fixed baseline to bill against,
+        # rather than comparing against a total_price that's since moved.
+        advance_amount=total_price if getattr(req, "weight_pending", False) else None,
+        balance_due=0.0,
         status="booked" if (req.payment_mode == "cash_on_pickup") else "payment_pending",
         payment_mode=req.payment_mode or "prepaid_online",
         # Always starts unpaid. Only the payment flow may advance this.
@@ -929,6 +995,16 @@ def update_shipment_measurements(db: Session, shipment: Shipment, data, user) ->
                 if chosen.gst:
                     shipment.gst = chosen.gst
 
+                # weight_pending shipments were only ever charged advance_amount
+                # (the estimate at booking time) — the gap between that and the
+                # now-corrected total_price is what's actually still owed.
+                # Regular (non-weight_pending) shipments are unaffected: this
+                # repricing already silently overwrites total_price for them too
+                # with no payment reconciliation, a pre-existing gap out of scope
+                # here — this only closes it for the new advance/balance flow.
+                if shipment.weight_pending and shipment.advance_amount is not None:
+                    shipment.balance_due = round(max(0.0, new_total - shipment.advance_amount), 2)
+
                 import logging as _log
                 _log.getLogger("icms.shipment").info(
                     "REPRICE %s: %.2f → %.2f (carrier: %s, chargeable %.2f kg, was booked %.2f kg)",
@@ -1199,6 +1275,69 @@ def update_sender_address(
         source="Operations",
         location=shipment.sender_city or "Origin",
         description=f"Sender address confirmed & updated by {actor.full_name or actor.email}.",
+        timestamp=datetime.datetime.utcnow(),
+    ))
+
+    db.commit()
+    db.refresh(shipment)
+    return shipment
+
+
+def record_cash_balance_payment(
+    db: Session,
+    shipment_id: int,
+    amount: float,
+    actor: User,
+    tenant_id: Optional[int] = None,
+    notes: Optional[str] = None,
+) -> Shipment:
+    """Staff-recorded settlement of a shipment's outstanding balance_due, collected
+    in cash (at delivery, pickup, or over the counter) rather than online.
+
+    Mirrors vendor_bill_service.record_bill_payment's overpayment guard — a cash
+    collection cannot exceed what's actually owed, so a fat-fingered amount can't
+    silently push balance_due negative.
+    """
+    from app.models.shipment_balance_payment import ShipmentBalancePayment
+
+    q = db.query(Shipment).filter(Shipment.id == shipment_id)
+    if tenant_id is not None and actor.role != "superadmin":
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    balance = round(float(shipment.balance_due or 0.0), 2)
+    if balance <= 0:
+        raise HTTPException(status_code=400, detail="No outstanding balance on this shipment.")
+
+    amt = round(float(amount), 2)
+    if amt <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero.")
+    if amt > balance + 0.01:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Amount ({amt}) exceeds the outstanding balance of {balance} on this shipment.",
+        )
+
+    db.add(ShipmentBalancePayment(
+        shipment_id=shipment.id,
+        amount=amt,
+        method="cash",
+        status="paid",
+        recorded_by_user_id=actor.id,
+        notes=notes,
+        paid_at=datetime.datetime.utcnow(),
+    ))
+    shipment.balance_due = round(max(0.0, balance - amt), 2)
+
+    db.add(TrackingEvent(
+        shipment_id=shipment.id,
+        status=shipment.status,
+        title="Balance Payment Received",
+        source="Operations",
+        location=shipment.receiver_city or shipment.sender_city or "India",
+        description=f"₹{amt:,.2f} collected in cash by {actor.full_name or actor.email}.",
         timestamp=datetime.datetime.utcnow(),
     ))
 
