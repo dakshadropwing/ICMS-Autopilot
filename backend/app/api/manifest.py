@@ -23,6 +23,25 @@ router = APIRouter(prefix="/manifest", tags=["Dispatch Manifest"])
 
 ALLOWED_MANIFEST_ROLES = ["admin", "superadmin", "operations", "pickup_executive", "driver", "finance", "hub_manager"]
 
+# Shipments in these statuses are done; dispatching a manifest must never
+# touch them (a "Dispatched" event appearing after "Delivered" on a public
+# tracking timeline is a data-integrity bug, not a re-dispatch).
+_TERMINAL_STATUSES = {"delivered", "return_to_origin", "cancelled"}
+
+
+def _scope_to_actor(q, current_user: User):
+    """Restrict the shipment query to what this role is actually allowed to
+    touch. Mirrors the scoping already enforced elsewhere in the codebase:
+    hub_manager is confined to require_hub_access's single hub, and field
+    roles' run-sheet is confined to their own assigned_rider_id. Manifest
+    had neither, letting a pickup_executive or driver view/PDF/dispatch any
+    shipment tenant-wide, and a hub_manager act outside their own hub."""
+    if current_user.role == "hub_manager":
+        return q.filter(Shipment.hub_id == current_user.hub_id)
+    if current_user.role in ("pickup_executive", "driver"):
+        return q.filter(Shipment.assigned_rider_id == current_user.id)
+    return q
+
 
 class ManifestShipmentItem(BaseModel):
     id: int
@@ -82,6 +101,7 @@ def list_manifest_candidate_shipments(
 ):
     """Fetch shipments available for manifest creation, filtered by carrier and timeline."""
     q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+    q = _scope_to_actor(q, current_user)
 
     # Carrier filter
     if carrier_code and carrier_code.strip() and carrier_code.upper() != "ALL":
@@ -199,19 +219,15 @@ def generate_manifest_pdf_endpoint(
 
     if req.shipment_ids:
         # Fetch specific selected shipments
-        shipments = (
-            db.query(Shipment)
-            .filter(
-                Shipment.tenant_id == tenant_id,
-                Shipment.id.in_(req.shipment_ids),
-            )
-            .order_by(Shipment.created_at.asc())
-            .all()
+        q = db.query(Shipment).filter(
+            Shipment.tenant_id == tenant_id,
+            Shipment.id.in_(req.shipment_ids),
         )
-        shipments_list = shipments
+        shipments_list = _scope_to_actor(q, current_user).order_by(Shipment.created_at.asc()).all()
     else:
         # Build query based on filters
         q = db.query(Shipment).filter(Shipment.tenant_id == tenant_id)
+        q = _scope_to_actor(q, current_user)
         if req.carrier_code and req.carrier_code.strip() and req.carrier_code.upper() != "ALL":
             c_term = f"%{req.carrier_code.strip()}%"
             q = q.filter(
@@ -288,14 +304,11 @@ def dispatch_manifest_shipments(
             detail="No shipment IDs provided for dispatch handover",
         )
 
-    shipments = (
-        db.query(Shipment)
-        .filter(
-            Shipment.tenant_id == tenant_id,
-            Shipment.id.in_(req.shipment_ids),
-        )
-        .all()
+    q = db.query(Shipment).filter(
+        Shipment.tenant_id == tenant_id,
+        Shipment.id.in_(req.shipment_ids),
     )
+    shipments = _scope_to_actor(q, current_user).all()
 
     if not shipments:
         raise HTTPException(
@@ -306,13 +319,20 @@ def dispatch_manifest_shipments(
     manifest_id_str = req.manifest_no or f"MAN-{datetime.date.today().strftime('%Y%m%d')}"
     carrier_name = req.carrier_code or "Carrier Linehaul"
     dispatched_count = 0
+    skipped_terminal = []
 
     now = datetime.datetime.utcnow()
     for s in shipments:
+        if s.status in _TERMINAL_STATUSES:
+            # Already delivered / returned / cancelled -- never write a
+            # "Dispatched" event onto a closed shipment's timeline.
+            skipped_terminal.append(s.id)
+            continue
+
         # If not yet in transit / dispatched, move forward
         if s.status in ("booked", "confirmed", "pickup_assigned", "picked_up", "hub_inward"):
             s.status = "in_transit"
-        
+
         # Log dispatch tracking event
         event = TrackingEvent(
             shipment_id=s.id,
@@ -326,10 +346,15 @@ def dispatch_manifest_shipments(
 
     db.commit()
 
+    message = f"Successfully recorded dispatch handover for {dispatched_count} shipment(s)."
+    if skipped_terminal:
+        message += f" Skipped {len(skipped_terminal)} already-closed shipment(s)."
+
     return {
         "success": True,
         "dispatched_count": dispatched_count,
+        "skipped_terminal_ids": skipped_terminal,
         "manifest_no": manifest_id_str,
         "carrier_code": carrier_name,
-        "message": f"Successfully recorded dispatch handover for {dispatched_count} shipment(s).",
+        "message": message,
     }
