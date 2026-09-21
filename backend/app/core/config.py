@@ -204,6 +204,14 @@ class Settings(BaseSettings):
     # https://apiuniex.example.com/api/auth/google/callback
     GOOGLE_REDIRECT_URI: str = ""
 
+    # --- Google Address Validation (with a free Nominatim/OSM fallback) ---
+    # From Google Cloud Console → APIs & Services → "Address Validation API".
+    # Leave ADDRESS_VALIDATION_ENABLED false or the key blank to skip Google
+    # entirely and go straight to the free fallback — address_validation_service
+    # always has a working path either way.
+    GOOGLE_ADDRESS_VALIDATION_API_KEY: str = ""
+    ADDRESS_VALIDATION_ENABLED: bool = False
+
     # --- Notifications / Twilio / 2Factor ---
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""

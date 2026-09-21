@@ -23,6 +23,7 @@ from app.api import version
 from app.api import auth_google
 from app.api import vendor_bills
 from app.api import manifest
+from app.api import address_validation
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -79,3 +80,5 @@ api_router.include_router(auth_google.router)
 api_router.include_router(vendor_bills.router)
 # Dispatch Manifest — Carrier handover document & PDF generation
 api_router.include_router(manifest.router)
+# Address Validation — Google Address Validation with a free Nominatim backup
+api_router.include_router(address_validation.router)
