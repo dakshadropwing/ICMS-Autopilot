@@ -68,6 +68,7 @@ def _book(client, customer, **overrides):
         "receiver_phone": "447700900123",
         "receiver_address": "742 Evergreen Terrace",
         "receiver_city": "London",
+        "receiver_pincode": "SW1A 1AA",
         "receiver_country": DESTINATION,
         "actual_weight": 3.5,
         "length": 30.0, "width": 20.0, "height": 15.0,

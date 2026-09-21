@@ -989,6 +989,7 @@ def reports_day_end(
 
         pickups_list.append({
             "s_no": idx,
+            "awb": s.awb_number or s.carrier_awb or s.booking_number or "",
             "customer_name": s.sender_name or f"Customer #{s.id}",
             "phone_number": s.sender_phone or "-",
             "pickup_area": s.sender_city or (s.sender_address[:20] if s.sender_address else "Chennai"),
