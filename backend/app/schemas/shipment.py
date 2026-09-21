@@ -249,25 +249,18 @@ class ShipmentCreate(BaseModel):
                 data["height"] = data["height_cm"]
             if "category" not in data and "package_type" in data:
                 data["category"] = data["package_type"]
-            # If receiver_address_pending is True or receiver_name not provided, supply defaults
-            if data.get("receiver_address_pending") or not data.get("receiver_name"):
-                if not data.get("receiver_name"):
-                    data["receiver_name"] = "To Be Confirmed / Pending Ops Entry"
-                if not data.get("receiver_address"):
-                    data["receiver_address"] = "Pending Ops Confirmation"
-                if not data.get("receiver_city"):
-                    data["receiver_city"] = "Pending Confirmation"
+            # "Add address later" marks the side as pending and leaves its
+            # columns EMPTY. We deliberately do NOT write placeholder strings
+            # ("Pending Ops Confirmation", "To Be Confirmed / Pending Ops Entry")
+            # into the address fields: that is fabricated data which reads as a
+            # real address downstream — it would print on labels and invoices,
+            # be handed to carriers, and cannot be distinguished from a genuine
+            # value. The boolean flag is the signal; NULL is the value.
+            # `receiver_name` / `sender_name` stay required (they are who we
+            # deliver to / collect from, not part of the address).
+            if data.get("receiver_address_pending"):
                 data["receiver_address_pending"] = True
-            # Mirror of the above for the sender side: a customer may not know
-            # (or want to type out) the pickup address at booking time either —
-            # ops fills it in later via PATCH /{id}/sender-address.
-            if data.get("sender_address_pending") or not data.get("sender_name"):
-                if not data.get("sender_name"):
-                    data["sender_name"] = "To Be Confirmed / Pending Ops Entry"
-                if not data.get("sender_address"):
-                    data["sender_address"] = "Pending Ops Confirmation"
-                if not data.get("sender_city"):
-                    data["sender_city"] = "Pending Confirmation"
+            if data.get("sender_address_pending"):
                 data["sender_address_pending"] = True
         return data
 
