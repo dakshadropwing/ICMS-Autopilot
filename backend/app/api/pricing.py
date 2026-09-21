@@ -57,6 +57,21 @@ class CountryRateCreate(BaseModel):
 _STAFF_ROLES = ("superadmin", "admin", "finance", "operations", "staff")
 
 
+def _scope_customer_id(req: PricingRequest, current_user: Optional[User]) -> None:
+    """Bind `customer_id` to the caller unless they are staff.
+
+    Two reasons: (1) `customer_id` selects `CustomerPricingRule` discounts, and
+    a client could previously pass ANY id and be quoted another customer's
+    negotiated rates; (2) the quote must use the same customer_id the booking
+    re-price uses, or the two disagree for every customer who has a pricing rule.
+    Staff may still quote on behalf of a customer by passing it explicitly.
+    """
+    if current_user is None:
+        req.customer_id = None
+    elif current_user.role not in _STAFF_ROLES:
+        req.customer_id = current_user.id
+
+
 @router.post("/calculate", response_model=PricingResponse)
 def calculate_rate(
     req: PricingRequest,
@@ -66,6 +81,7 @@ def calculate_rate(
     """Quote calculation: If staff (admin, superadmin, finance, ops) is authenticated,
     return full internal breakdown (base_rate, fuel_surcharge, margins).
     For public customer quotes, return sanitized final prices without internal costs."""
+    _scope_customer_id(req, current_user)
     if current_user and current_user.role in _STAFF_ROLES:
         return calculate_pricing(req, db)
     return calculate_pricing_for_customer(req, db)

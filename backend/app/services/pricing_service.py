@@ -197,6 +197,7 @@ def calculate_courier_bill(
     zone_match_type: Optional[str] = None,
     zone_match_value: Optional[str] = None,
     zone_country: Optional[str] = None,
+    discount_percent_override: Optional[float] = None,
 ) -> CourierOption:
     """
     Applies the 4-Step Formula from RATE_CALCULATION_GUIDE.md:
@@ -257,7 +258,12 @@ def calculate_courier_bill(
         margin_divisor = 1.0 - (margin_percent / 100.0)
     gross_rate = round(subtotal_3 / margin_divisor, 2)
 
-    discount_percent = float(max(req.discount_percentage, 0.0))
+    # Caller may pass the effective discount (e.g. a customer-specific rule that
+    # outranks the request's) instead of mutating the shared request object.
+    discount_percent = float(max(
+        discount_percent_override if discount_percent_override is not None else req.discount_percentage,
+        0.0,
+    ))
     customer_rate = round(gross_rate * (1.0 - discount_percent / 100.0), 2)
     discount_amount = round(gross_rate - customer_rate, 2)
 
@@ -456,9 +462,13 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
                 if cust_rule.discount_percentage is not None:
                     customer_discount = max(cust_rule.discount_percentage, customer_discount)
                     
-        # Apply the customer discount if it overrides the generic request discount
-        if customer_discount > req.discount_percentage:
-            req.discount_percentage = customer_discount
+        # Apply the customer discount if it overrides the generic request discount.
+        # NOTE: this must NOT mutate `req` — `_bill_partner` runs once per partner
+        # inside a loop over a shared request object, so assigning back to
+        # `req.discount_percentage` leaked one partner's customer discount onto
+        # every partner billed after it (and onto the rest of the request),
+        # making the result depend on partner iteration order.
+        effective_discount = max(customer_discount, req.discount_percentage)
 
         return calculate_courier_bill(
             courier_name=getattr(partner, "name", "Courier"),
@@ -485,6 +495,7 @@ def calculate_pricing(req: PricingRequest, db: Session) -> PricingResponse:
             zone_match_type=quote.get("zone_match_type"),
             zone_match_value=quote.get("zone_match_value"),
             zone_country=quote.get("zone_country"),
+            discount_percent_override=effective_discount,
         )
 
     for partner in rate_card_partners:
@@ -573,6 +584,29 @@ _INTERNAL_ONLY_FIELDS = {
     "electronics_surcharge", "remote_area_surcharge", "insurance_fee",
     "surcharges", "discount_amount", "taxable_amount", "total_before_gst",
 }
+
+
+def select_courier_option(options, courier_name: Optional[str], service_name: Optional[str]):
+    """Pick the option the customer chose.
+
+    Returns `(option, matched)`. `matched` is False when the requested courier
+    could not be found and the cheapest option was substituted — callers must
+    not silently charge for a different courier than the customer picked, which
+    is what the previous inline copy of this logic did.
+    """
+    if not options:
+        return None, False
+    if courier_name:
+        wanted = courier_name.strip().lower()
+        wanted_service = (service_name or "").strip().lower()
+        for opt in options:
+            if opt.courier_name.strip().lower() != wanted:
+                continue
+            if wanted_service and opt.service_name.strip().lower() != wanted_service:
+                continue
+            return opt, True
+    # options are sorted cheapest-first by the pricing engine
+    return options[0], not bool(courier_name)
 
 
 def calculate_pricing_for_customer(req: PricingRequest, db: Session) -> PricingResponse:

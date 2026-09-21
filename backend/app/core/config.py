@@ -253,6 +253,18 @@ class Settings(BaseSettings):
     OTP_RESEND_COOLDOWN_SECONDS: int = 30
     OTP_MAX_RESENDS: int = 3
 
+    # --- Booking confirmation OTP ---
+    # When True, POST /shipments requires an `otp_code` verified against an OTP
+    # issued by POST /shipments/booking-otp/send.
+    #
+    # TEMPORARY COMPATIBILITY DEFAULT: this is False because the Flutter
+    # customer app does not yet send `otp_code`, and enforcing it unconditionally
+    # makes every mobile booking fail with 400. Flip this to True (and set it in
+    # production config) once the clients implement the OTP step — the
+    # verification path itself is unchanged and still runs whenever a code is
+    # supplied.
+    REQUIRE_BOOKING_OTP: bool = False
+
     # --- Cancellation / refunds ---
     # Cancelling before pickup is free. Once a shipment has been picked up (or is
     # further along), this percentage of the shipment total is withheld as a
