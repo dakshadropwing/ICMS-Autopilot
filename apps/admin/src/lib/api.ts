@@ -128,6 +128,7 @@ export {
   financeApi,
   vendorBillsApi,
   hubsApi,
+  manifestApi,
   NDR_REASONS,
   NDR_ACTIONS,
 } from '@uniex/api-client';

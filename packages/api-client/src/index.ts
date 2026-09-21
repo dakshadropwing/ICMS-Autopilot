@@ -39,6 +39,7 @@ export { incentivesApi } from './incentives';
 export { vendorBillsApi } from './vendor-bills';
 export * from './vendor-bills';
 export { hubsApi } from './hubs';
+export { manifestApi } from './manifest';
 export * from './live-support';
 export * from './delivery-partners';
 export * from './finance';
@@ -98,6 +99,11 @@ export type {
   ReportsOverview,
   DayEndReport,
   DayPickupItem,
+  ManifestShipmentItem,
+  ManifestShipmentsResponse,
+  GenerateManifestPdfPayload,
+  DispatchManifestPayload,
+  DispatchManifestResponse,
 
   // Payments
   CreateOrderResponse,

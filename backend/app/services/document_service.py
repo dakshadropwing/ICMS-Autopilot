@@ -2002,3 +2002,352 @@ def generate_merged_shipment_pdf(shipment: Shipment, db, branding=None) -> bytes
     return merged
 
 
+# ---------------------------------------------------------------------------
+# Dispatch Manifest PDF Generator (Exact format matching Dispatch Manifest Spec)
+# ---------------------------------------------------------------------------
+
+def generate_dispatch_manifest_pdf(
+    manifest_meta: dict,
+    shipments: list,
+    branding: Optional[Any] = None,
+) -> bytes:
+    """Generate official A4 Dispatch Manifest PDF matching the sample manifest specification.
+
+    Table Columns:
+      1. Sr. No.
+      2. AWB No
+      3. Consignee
+      4. City Postal Code
+      5. Destination
+      6. Service
+      7. Act. Weight & Dimentions
+      8. Pcs
+      9. Weight
+    """
+    buf = io.BytesIO()
+    PAGE_W, PAGE_H = A4  # 595.27 x 841.89 pt
+    MARGIN_H = 10 * mm   # ~28.3 pt
+    MARGIN_V = 10 * mm   # ~28.3 pt
+    USABLE_W = PAGE_W - (2 * MARGIN_H)  # ~538.5 pt
+
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=MARGIN_H,
+        rightMargin=MARGIN_H,
+        topMargin=MARGIN_V,
+        bottomMargin=MARGIN_V,
+    )
+
+    story = []
+
+    # Typography styles
+    s_title = ParagraphStyle(
+        "M_TITLE",
+        fontName="Helvetica-Bold",
+        fontSize=11,
+        leading=13,
+        alignment=TA_CENTER,
+        textColor=colors.black,
+    )
+    s_org_name = ParagraphStyle(
+        "M_ORG",
+        fontName="Helvetica-Bold",
+        fontSize=14,
+        leading=16,
+        textColor=colors.black,
+    )
+    s_org_addr = ParagraphStyle(
+        "M_ADDR",
+        fontName="Helvetica",
+        fontSize=7.5,
+        leading=9.5,
+        textColor=colors.HexColor("#222222"),
+    )
+    s_meta_lbl = ParagraphStyle(
+        "M_MLBL",
+        fontName="Helvetica-Bold",
+        fontSize=7.5,
+        leading=10,
+        textColor=colors.black,
+    )
+    s_meta_val = ParagraphStyle(
+        "M_MVAL",
+        fontName="Helvetica",
+        fontSize=7.5,
+        leading=10,
+        textColor=colors.black,
+    )
+
+    # Table cell styles
+    s_th = ParagraphStyle(
+        "M_TH",
+        fontName="Helvetica-Bold",
+        fontSize=7.5,
+        leading=9,
+        alignment=TA_CENTER,
+        textColor=colors.black,
+    )
+    s_td = ParagraphStyle(
+        "M_TD",
+        fontName="Helvetica",
+        fontSize=7,
+        leading=8.5,
+        alignment=TA_LEFT,
+        textColor=colors.black,
+    )
+    s_td_center = ParagraphStyle(
+        "M_TDC",
+        fontName="Helvetica",
+        fontSize=7,
+        leading=8.5,
+        alignment=TA_CENTER,
+        textColor=colors.black,
+    )
+    s_td_right = ParagraphStyle(
+        "M_TDR",
+        fontName="Helvetica",
+        fontSize=7,
+        leading=8.5,
+        alignment=TA_RIGHT,
+        textColor=colors.black,
+    )
+    s_td_bold_center = ParagraphStyle(
+        "M_TDBC",
+        fontName="Helvetica-Bold",
+        fontSize=7,
+        leading=8.5,
+        alignment=TA_CENTER,
+        textColor=colors.black,
+    )
+    s_td_bold_right = ParagraphStyle(
+        "M_TDBR",
+        fontName="Helvetica-Bold",
+        fontSize=7.5,
+        leading=9,
+        alignment=TA_RIGHT,
+        textColor=colors.black,
+    )
+
+    # 1. Top Title Banner
+    title_table = Table(
+        [[Paragraph("<b>DISPATCH MANIFEST</b>", s_title)]],
+        colWidths=[USABLE_W],
+    )
+    title_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(title_table)
+
+    # 2. Header Block (Org details on Left | Meta Box on Right)
+    company_name = (
+        manifest_meta.get("company_name")
+        or getattr(branding, "white_label_portal_name", None)
+        or "UNIEX COURIER"
+    )
+    company_address = (
+        manifest_meta.get("company_address")
+        or "POOMAGAL 1ST STREET AMBAL NAGAR EKKATTUTHANGAL, Chennai, Tamil Nadu, India"
+    )
+    manifest_no = manifest_meta.get("manifest_no") or f"UNX-MAN-{datetime.date.today().strftime('%y%m%d')}/1"
+    manifest_date = manifest_meta.get("date") or datetime.date.today().strftime("%d-%m-%Y")
+    customer_code = manifest_meta.get("carrier_code") or manifest_meta.get("customer_code") or "ALL"
+
+    left_header = [
+        Paragraph(company_name, s_org_name),
+        Spacer(1, 2),
+        Paragraph(company_address, s_org_addr),
+    ]
+
+    meta_rows = [
+        [Paragraph("MANIFEST NO :", s_meta_lbl), Paragraph(f"<b>{manifest_no}</b>", s_meta_val)],
+        [Paragraph("DATE :", s_meta_lbl), Paragraph(manifest_date, s_meta_val)],
+        [Paragraph("CUSTOMER :", s_meta_lbl), Paragraph(customer_code, s_meta_val)],
+    ]
+    meta_table = Table(meta_rows, colWidths=[65, 85])
+    meta_table.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+    ]))
+
+    header_table = Table(
+        [[left_header, meta_table]],
+        colWidths=[USABLE_W - 160, 160],
+    )
+    header_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("INNERGRID", (0, 0), (-1, -1), 1, colors.black),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(header_table)
+
+    # 3. Main Manifest Table
+    # Widths breakdown (Sum = 538 pt ~ USABLE_W)
+    col_widths = [
+        22,   # 1. Sr. No.
+        60,   # 2. AWB No
+        75,   # 3. Consignee
+        75,   # 4. City Postal Code
+        40,   # 5. Destination
+        68,   # 6. Service
+        78,   # 7. Act. Weight & Dimentions
+        26,   # 8. Pcs
+        44,   # 9. Weight
+        50,   # 10. Amount
+    ]
+
+    th_row = [
+        Paragraph("<b>Sr.<br/>No.</b>", s_th),
+        Paragraph("<b>AWB No</b>", s_th),
+        Paragraph("<b>Consignee</b>", s_th),
+        Paragraph("<b>City<br/>Postal Code</b>", s_th),
+        Paragraph("<b>Destination</b>", s_th),
+        Paragraph("<b>Service</b>", s_th),
+        Paragraph("<b>Act. Weight &amp;<br/>Dimentions</b>", s_th),
+        Paragraph("<b>Pcs</b>", s_th),
+        Paragraph("<b>Weight</b>", s_th),
+        Paragraph("<b>Amount<br/>(INR)</b>", s_th),
+    ]
+
+    table_data = [th_row]
+
+    total_pcs = 0
+    total_weight = 0.0
+    total_amount = 0.0
+
+    for idx, item in enumerate(shipments, start=1):
+        if isinstance(item, dict):
+            awb = item.get("awb") or item.get("awb_number") or item.get("carrier_awb") or item.get("booking_number") or "-"
+            consignee = item.get("consignee") or item.get("receiver_name") or "-"
+            city = item.get("city") or item.get("receiver_city") or ""
+            postal = item.get("postal_code") or item.get("receiver_pincode") or ""
+            city_postal = f"{city} {postal}".strip().replace(" ", "-") if (city and postal) else (city or postal or "-")
+            destination = item.get("destination") or item.get("receiver_country") or "-"
+            service = item.get("service") or item.get("service_name") or item.get("courier_name") or "-"
+            act_w = float(item.get("actual_weight") or item.get("weight") or 0.0)
+            dim_l = item.get("length")
+            dim_w = item.get("width")
+            dim_h = item.get("height")
+            if dim_l and dim_w and dim_h:
+                dims_str = f"[{int(dim_l)}x{int(dim_w)}x{int(dim_h)}]"
+            else:
+                dims_str = ""
+            weight_dims = f"{act_w:.3f} {dims_str}".strip()
+            pcs = int(item.get("pcs") or item.get("boxes_count") or 1)
+            chg_w = float(item.get("chargeable_weight") or item.get("weight") or act_w)
+            amt = float(item.get("amount") or item.get("total_price") or 0.0)
+        else:
+            # SQLAlchemy Shipment instance
+            awb = item.awb_number or item.carrier_awb or item.booking_number or "-"
+            consignee = item.receiver_name or "-"
+            city = item.receiver_city or ""
+            postal = item.receiver_pincode or ""
+            city_postal = f"{city} {postal}".strip().replace(" ", "-") if (city and postal) else (city or postal or "-")
+            destination = item.receiver_country or "-"
+            service = item.service_name or item.courier_name or "-"
+            act_w = float(item.actual_weight or 0.0)
+            if item.length and item.width and item.height:
+                dims_str = f"[{int(item.length)}x{int(item.width)}x{int(item.height)}]"
+            else:
+                dims_str = ""
+            weight_dims = f"{act_w:.3f} {dims_str}".strip()
+            pcs = 1
+            chg_w = float(item.chargeable_weight or act_w)
+            amt = float(item.total_price or item.base_price or 0.0)
+
+        total_pcs += pcs
+        total_weight += chg_w
+        total_amount += amt
+
+        table_data.append([
+            Paragraph(str(idx), s_td_center),
+            Paragraph(str(awb), s_td_bold_center),
+            Paragraph(str(consignee).upper(), s_td),
+            Paragraph(str(city_postal).upper(), s_td_center),
+            Paragraph(str(destination).upper(), s_td_center),
+            Paragraph(str(service).upper(), s_td_center),
+            Paragraph(weight_dims, s_td_center),
+            Paragraph(str(pcs), s_td_center),
+            Paragraph(f"{chg_w:.3f}", s_td_right),
+            Paragraph(f"{amt:.2f}", s_td_right),
+        ])
+
+    # Total row
+    total_row = [
+        Paragraph("<b>Total</b>", s_td_bold_right),
+        Paragraph("", s_td),
+        Paragraph("", s_td),
+        Paragraph("", s_td),
+        Paragraph("", s_td),
+        Paragraph("", s_td),
+        Paragraph("", s_td),
+        Paragraph(f"<b>{total_pcs}</b>", s_td_bold_center),
+        Paragraph(f"<b>{total_weight:.3f}</b>", s_td_bold_right),
+        Paragraph(f"<b>{total_amount:.2f}</b>", s_td_bold_right),
+    ]
+    table_data.append(total_row)
+
+    manifest_table = Table(table_data, colWidths=col_widths, repeatRows=1)
+    last_row_idx = len(table_data) - 1
+
+    manifest_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#777777")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        # Merge Total label across columns 0 to 6
+        ("SPAN", (0, last_row_idx), (6, last_row_idx)),
+        ("ALIGN", (0, last_row_idx), (6, last_row_idx), "RIGHT"),
+        ("LINEABOVE", (0, last_row_idx), (-1, last_row_idx), 1, colors.black),
+    ]))
+    story.append(manifest_table)
+
+    # 4. Verification Sign-off Footer (MANIFEST BY | CHECKED BY)
+    story.append(Spacer(1, 15))
+    sign_table = Table(
+        [
+            [
+                Paragraph("<b>MANIFEST BY</b>", s_meta_lbl),
+                Paragraph("<b>CHECKED BY</b>", s_meta_lbl),
+            ],
+            [
+                Spacer(1, 28),
+                Spacer(1, 28),
+            ],
+            [
+                Paragraph("Signature / Stamp / Date", s_org_addr),
+                Paragraph("Carrier Sign / Stamp / Date", s_org_addr),
+            ]
+        ],
+        colWidths=[USABLE_W / 2.0, USABLE_W / 2.0],
+    )
+    sign_table.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.black),
+        ("INNERGRID", (0, 0), (-1, -1), 1, colors.black),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(sign_table)
+
+    doc.build(story)
+    return buf.getvalue()
+
+
+

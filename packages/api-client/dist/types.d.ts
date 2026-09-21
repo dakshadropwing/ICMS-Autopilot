@@ -385,6 +385,61 @@ export interface DayEndReport {
     pending_amount?: number;
     pickups?: DayPickupItem[];
 }
+export interface ManifestShipmentItem {
+    id: number;
+    awb: string;
+    booking_number: string;
+    awb_number?: string | null;
+    carrier_awb?: string | null;
+    consignee: string;
+    phone?: string | null;
+    city: string;
+    postal_code: string;
+    destination: string;
+    service: string;
+    actual_weight: number;
+    chargeable_weight: number;
+    length?: number | null;
+    width?: number | null;
+    height?: number | null;
+    pcs: number;
+    amount?: number;
+    status: string;
+    created_at?: string | null;
+}
+export interface ManifestShipmentsResponse {
+    shipments: ManifestShipmentItem[];
+    total_count: number;
+    total_pcs: number;
+    total_weight: number;
+    total_amount?: number;
+}
+export interface GenerateManifestPdfPayload {
+    manifest_no?: string;
+    date?: string;
+    carrier_code?: string;
+    company_name?: string;
+    company_address?: string;
+    shipment_ids?: number[];
+    from_date?: string;
+    to_date?: string;
+    status_filter?: string;
+    hub_id?: number;
+    search?: string;
+}
+export interface DispatchManifestPayload {
+    shipment_ids: number[];
+    carrier_code?: string;
+    manifest_no?: string;
+    remarks?: string;
+}
+export interface DispatchManifestResponse {
+    success: boolean;
+    dispatched_count: number;
+    manifest_no: string;
+    carrier_code?: string;
+    message: string;
+}
 export interface SavedAddress {
     id: number;
     user_id?: number;

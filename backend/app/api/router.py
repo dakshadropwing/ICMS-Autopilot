@@ -22,6 +22,7 @@ from app.api import legal
 from app.api import version
 from app.api import auth_google
 from app.api import vendor_bills
+from app.api import manifest
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -76,3 +77,5 @@ api_router.include_router(version.router)
 api_router.include_router(auth_google.router)
 # Vendor Bill Management — Third-party dealer billings & payment tracking
 api_router.include_router(vendor_bills.router)
+# Dispatch Manifest — Carrier handover document & PDF generation
+api_router.include_router(manifest.router)

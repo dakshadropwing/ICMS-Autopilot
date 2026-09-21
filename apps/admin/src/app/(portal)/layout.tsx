@@ -70,6 +70,7 @@ const NAV_CATEGORIES = [
       { href: '/pickup-executives', label: 'Pickup Executives', icon: UserCog,       roles: ['operations'] },
       { href: '/pickup-ops',     label: 'Pickup Console',      icon: Navigation2,     roles: ['operations'] },
       { href: '/tracking',       label: 'Tracking',            icon: Radar,           roles: ['operations'] },
+      { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
       { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, roles: ['operations'] },
       { href: '/delivery',       label: 'Field Operations',    icon: Truck,           roles: ['operations', 'pickup_executive', 'driver'] },
     ],
