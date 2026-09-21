@@ -53,6 +53,7 @@ ADMIN_ROLES = ("superadmin", "admin", "operations", "crm")
 OPS_ROLES = ("superadmin", "admin", "operations")
 FINANCE_ROLES = ("superadmin", "admin", "finance")
 STATS_ROLES = ("superadmin", "admin", "operations")
+ASSIGNABLE_RIDER_ROLES = ("pickup_executive", "driver", "operations", "admin", "staff")
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +184,7 @@ def list_pickup_partners(
 ):
     """Return all active pickup executives, riders, drivers, and operations staff for the tenant."""
     q = db.query(User).filter(
-        User.role.in_(["pickup_executive", "driver", "operations", "admin", "staff"]),
+        User.role.in_(ASSIGNABLE_RIDER_ROLES),
         User.is_active.is_(True),
     )
     if getattr(current_user, "tenant_id", None) is not None:
@@ -260,7 +261,11 @@ def assign_pickup(
 
     rider_user = None
     if body.rider_id:
-        rider_user = db.query(User).filter(User.id == body.rider_id).first()
+        rider_user = db.query(User).filter(
+            User.id == body.rider_id,
+            User.role.in_(ASSIGNABLE_RIDER_ROLES),
+            (User.tenant_id == tenant_id) | (User.tenant_id.is_(None)),
+        ).first()
         if not rider_user:
             raise HTTPException(status_code=404, detail=f"Rider with ID {body.rider_id} not found.")
         shipment.assigned_rider_id = rider_user.id
@@ -350,7 +355,11 @@ def assign_delivery(
 
     rider_user = None
     if body.rider_id:
-        rider_user = db.query(User).filter(User.id == body.rider_id).first()
+        rider_user = db.query(User).filter(
+            User.id == body.rider_id,
+            User.role.in_(ASSIGNABLE_RIDER_ROLES),
+            (User.tenant_id == tenant_id) | (User.tenant_id.is_(None)),
+        ).first()
         if not rider_user:
             raise HTTPException(status_code=404, detail=f"Rider with ID {body.rider_id} not found.")
         shipment.assigned_rider_id = rider_user.id
