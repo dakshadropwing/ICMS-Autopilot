@@ -135,9 +135,14 @@ export {
 export type {
   HubOut,
   HubDetailOut,
+  HubStatsOut,
   HubCreatePayload,
   HubUpdatePayload,
   HubStaffCreatePayload,
+  HubBulkStaffPayload,
+  HubShipmentAssignPayload,
+  HubBulkShipmentAssignPayload,
+  HubMergePayload,
 } from '@uniex/api-client';
 
 export type {

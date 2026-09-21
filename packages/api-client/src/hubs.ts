@@ -6,9 +6,14 @@ import { request } from './core';
 import type {
   HubOut,
   HubDetailOut,
+  HubStatsOut,
   HubCreatePayload,
   HubUpdatePayload,
   HubStaffCreatePayload,
+  HubBulkStaffPayload,
+  HubShipmentAssignPayload,
+  HubBulkShipmentAssignPayload,
+  HubMergePayload,
   UserOut,
 } from './types';
 
@@ -17,7 +22,11 @@ export const hubsApi = {
 
   get: (id: number) => request<HubDetailOut>(`/api/hubs/${id}`),
 
+  stats: (id: number) => request<HubStatsOut>(`/api/hubs/${id}/stats`),
+
   assignableStaff: (id: number) => request<UserOut[]>(`/api/hubs/${id}/assignable-staff`),
+
+  assignableShipments: (id: number) => request<any[]>(`/api/hubs/${id}/assignable-shipments`),
 
   create: (data: HubCreatePayload) =>
     request<HubOut>('/api/hubs', {
@@ -36,10 +45,22 @@ export const hubsApi = {
       method: 'DELETE',
     }),
 
+  merge: (hubId: number, data: HubMergePayload) =>
+    request<HubOut>(`/api/hubs/${hubId}/merge`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   assignStaff: (hubId: number, userId: number) =>
     request<UserOut>(`/api/hubs/${hubId}/staff`, {
       method: 'POST',
       body: JSON.stringify({ user_id: userId }),
+    }),
+
+  bulkAssignStaff: (hubId: number, data: HubBulkStaffPayload) =>
+    request<UserOut[]>(`/api/hubs/${hubId}/staff/bulk-assign`, {
+      method: 'POST',
+      body: JSON.stringify(data),
     }),
 
   unassignStaff: (hubId: number, userId: number) =>
@@ -47,9 +68,32 @@ export const hubsApi = {
       method: 'DELETE',
     }),
 
+  bulkUnassignStaff: (hubId: number, data: HubBulkStaffPayload) =>
+    request<UserOut[]>(`/api/hubs/${hubId}/staff/bulk-unassign`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   createStaff: (hubId: number, data: HubStaffCreatePayload) =>
     request<UserOut>(`/api/hubs/${hubId}/staff/create`, {
       method: 'POST',
       body: JSON.stringify(data),
+    }),
+
+  assignShipment: (hubId: number, data: HubShipmentAssignPayload) =>
+    request<any>(`/api/hubs/${hubId}/shipments`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  bulkAssignShipments: (hubId: number, data: HubBulkShipmentAssignPayload) =>
+    request<any[]>(`/api/hubs/${hubId}/shipments/bulk-assign`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  unassignShipment: (hubId: number, shipmentId: number) =>
+    request<any>(`/api/hubs/${hubId}/shipments/${shipmentId}`, {
+      method: 'DELETE',
     }),
 };

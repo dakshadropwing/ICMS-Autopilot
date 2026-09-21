@@ -1208,13 +1208,15 @@ function ShipmentDocumentsDropdown({ shipment }: { shipment: AdminShipment }) {
     );
   }
 
-  const handleDownload = async (type: 'label' | 'invoice' | 'awb' | 'kyc' | 'merged') => {
+  const handleDownload = async (type: 'label' | 'invoice' | 'awb' | 'kyc' | 'merged' | 'proforma') => {
     setDownloading(type);
     try {
       if (type === 'label') {
         await documentsApi.downloadLabel(shipment.id, shipment.booking_number);
       } else if (type === 'invoice') {
         await documentsApi.downloadInvoice(shipment.id, shipment.booking_number);
+      } else if (type === 'proforma') {
+        await documentsApi.downloadProformaInvoice(shipment.id, shipment.booking_number);
       } else if (type === 'awb') {
         await documentsApi.downloadAwb(shipment.id, shipment.booking_number);
       } else if (type === 'kyc') {
@@ -1269,8 +1271,18 @@ function ShipmentDocumentsDropdown({ shipment }: { shipment: AdminShipment }) {
             className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
           >
             <span className="w-5 text-center text-sm">🧾</span>
-            <span>Proforma Invoice</span>
+            <span>Commercial Invoice</span>
             {downloading === 'invoice' && <RefreshCw size={12} className="ml-auto animate-spin" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDownload('proforma')}
+            disabled={downloading !== null}
+            className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[#dfe2ea] hover:text-white hover:bg-[#141926] font-medium transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <span className="w-5 text-center text-sm">📄</span>
+            <span>Performa Invoice</span>
+            {downloading === 'proforma' && <RefreshCw size={12} className="ml-auto animate-spin" />}
           </button>
           <button
             type="button"

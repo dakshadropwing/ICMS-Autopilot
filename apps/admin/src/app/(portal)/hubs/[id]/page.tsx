@@ -4,16 +4,29 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { hubsApi, HubDetailOut, HubUpdatePayload } from '@/lib/api';
+import { validatePhone, validateHubCode } from '@/lib/validation';
+import { lookupIndianPincode } from '@/lib/pincode';
+import { OperatingHoursPicker, PincodeChipsInput } from '@/components/hub/HubFormFields';
 import {
-  Building2, ArrowLeft, RefreshCw, AlertCircle, Pencil, Save, Power, PowerOff,
+  Building2,
+  ArrowLeft,
+  RefreshCw,
+  AlertCircle,
+  Pencil,
+  Save,
+  Power,
+  PowerOff,
+  Clock,
+  Gauge,
+  MapPin,
+  Loader2,
+  CheckCircle2,
 } from 'lucide-react';
 import PageIntro from '../../components/PageIntro';
 import PortalModal from '../../components/PortalModal';
 import HubWorkspace from '@/components/hub/HubWorkspace';
 
 const CAN_MANAGE_STAFF_ROLES = ['admin', 'superadmin', 'hub_manager'];
-// Editing the hub itself (name/address/active state) is a level above staff
-// management — only admin/superadmin hold the hubs.manage permission for it.
 const CAN_MANAGE_HUB_ROLES = ['admin', 'superadmin'];
 
 function EditHubModal({
@@ -33,19 +46,127 @@ function EditHubModal({
     pincode: hub.pincode ?? '',
     address: hub.address ?? '',
     phone: hub.phone ?? '',
+    serviceable_pincodes: hub.serviceable_pincodes ?? '',
+    daily_capacity: hub.daily_capacity ?? undefined,
+    operating_hours: hub.operating_hours ?? '08:00 AM - 08:00 PM',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [pincodeLoading, setPincodeLoading] = useState(false);
+  const [pincodeMessage, setPincodeMessage] = useState('');
+
+  const handlePincodeChange = async (val: string) => {
+    const clean = val.replace(/\D/g, '').slice(0, 6);
+    setForm((prev) => ({ ...prev, pincode: clean }));
+    setPincodeMessage('');
+
+    if (clean.length === 6) {
+      setPincodeLoading(true);
+      try {
+        const res = await lookupIndianPincode(clean);
+        if (res && res.valid) {
+          setForm((prev) => ({
+            ...prev,
+            city: res.city || prev.city,
+            state: res.state || prev.state,
+          }));
+          setPincodeMessage(`Auto-filled: ${res.city ? res.city + ', ' : ''}${res.state || ''}`);
+        }
+      } catch {
+        // ignore
+      } finally {
+        setPincodeLoading(false);
+      }
+    }
+  };
+
+  const handleCodeChange = (raw: string) => {
+    const val = raw.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    let letters = '';
+    let digits = '';
+
+    for (let i = 0; i < val.length; i++) {
+      const ch = val[i];
+      if (letters.length < 3) {
+        if (/[A-Z]/.test(ch)) {
+          letters += ch;
+        }
+      } else {
+        if (ch === '-' && digits.length === 0) continue;
+        if (/\d/.test(ch) && digits.length < 2) {
+          digits += ch;
+        }
+      }
+    }
+
+    let formatted = letters;
+    if (letters.length === 3) {
+      formatted = `${letters}-${digits}`;
+    }
+    setForm((prev) => ({ ...prev, code: formatted }));
+  };
+
+  const isHubCodeComplete = form.code ? /^[A-Z]{3}-\d{2}$/.test(form.code) : false;
+  const isPincodeValid = form.pincode ? /^[1-9][0-9]{5}$/.test(form.pincode) : false;
 
   const submit = async () => {
-    if (!form.name?.trim()) {
+    setError('');
+    const nameTrim = (form.name || '').trim();
+    if (!nameTrim) {
       setError('Hub name is required.');
       return;
     }
+    if (nameTrim.length < 2) {
+      setError('Hub name must be at least 2 characters.');
+      return;
+    }
+
+    const codeTrim = (form.code || '').trim().toUpperCase();
+    if (!codeTrim) {
+      setError('Hub code is required (e.g. CHN-01, KUM-02).');
+      return;
+    }
+    if (!/^[A-Z]{3}-\d{2}$/.test(codeTrim)) {
+      setError('Hub code must follow the 3-letter city code + 2-digit format (e.g. CHN-01, KUM-02).');
+      return;
+    }
+
+    const phoneCheck = validatePhone(form.phone || '', true);
+    if (!phoneCheck.valid) {
+      setError(phoneCheck.message || 'Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    if (!form.pincode || !/^[1-9][0-9]{5}$/.test(form.pincode.trim())) {
+      setError('A valid 6-digit Indian postal code is required (e.g. 600001).');
+      return;
+    }
+
+    if (form.daily_capacity !== undefined && form.daily_capacity !== null && String(form.daily_capacity).trim() !== '') {
+      const cap = Number(form.daily_capacity);
+      if (isNaN(cap) || cap < 0) {
+        setError('Daily capacity cannot be negative.');
+        return;
+      }
+    }
+
     setSaving(true);
-    setError('');
     try {
-      await hubsApi.update(hub.id, form);
+      await hubsApi.update(hub.id, {
+        ...form,
+        name: nameTrim,
+        code: codeTrim,
+        city: form.city?.trim() || undefined,
+        state: form.state?.trim() || undefined,
+        pincode: form.pincode?.trim() || undefined,
+        address: form.address?.trim() || undefined,
+        phone: form.phone?.trim() || undefined,
+        serviceable_pincodes: form.serviceable_pincodes?.trim() || undefined,
+        operating_hours: form.operating_hours?.trim() || '08:00 AM - 08:00 PM',
+        daily_capacity: form.daily_capacity !== undefined && form.daily_capacity !== null && String(form.daily_capacity).trim() !== ''
+          ? Number(form.daily_capacity)
+          : undefined,
+      });
       onSaved();
       onClose();
     } catch (err: any) {
@@ -56,52 +177,104 @@ function EditHubModal({
   };
 
   return (
-    <PortalModal onClose={onClose} title="Edit Hub" maxWidth="max-w-lg">
+    <PortalModal onClose={onClose} title="Edit Hub" maxWidth="max-w-xl">
       <div className="space-y-4">
         {error && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200 font-medium">
             <AlertCircle size={14} /> {error}
           </div>
         )}
+
         <div>
           <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Hub Name *</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.name ?? ''}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
         </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Code</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Hub Code *</label>
+              {isHubCodeComplete && (
+                <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                  <CheckCircle2 size={12} /> Valid format
+                </span>
+              )}
+            </div>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              className={`mt-1 w-full px-3 py-2 rounded-lg border text-sm font-mono uppercase outline-none transition-colors ${
+                form.code && !isHubCodeComplete
+                  ? 'border-amber-400 bg-amber-50/30'
+                  : isHubCodeComplete
+                  ? 'border-emerald-500 bg-emerald-50/20'
+                  : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
+              }`}
               value={form.code ?? ''}
-              onChange={(e) => setForm({ ...form, code: e.target.value })}
+              maxLength={6}
+              onChange={(e) => handleCodeChange(e.target.value)}
+              placeholder="CHN-01"
             />
+            <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+              <span>Format: 3 letters + 2 digits (e.g. CHN-01, KUM-02)</span>
+              <span>{form.code?.length || 0}/6</span>
+            </div>
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Phone</label>
+            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Phone *</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono"
               value={form.phone ?? ''}
+              maxLength={15}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
+            <div className="text-[10px] text-slate-400 mt-1">10-digit mobile number</div>
           </div>
         </div>
+
         <div>
           <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Address</label>
           <input
-            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
             value={form.address ?? ''}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
           />
         </div>
+
         <div className="grid grid-cols-3 gap-3">
+          <div>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Pincode *</label>
+              {pincodeLoading ? (
+                <Loader2 size={12} className="animate-spin text-emerald-600" />
+              ) : isPincodeValid ? (
+                <CheckCircle2 size={12} className="text-emerald-600" />
+              ) : null}
+            </div>
+            <input
+              className={`mt-1 w-full px-3 py-2 rounded-lg border text-sm font-mono outline-none transition-colors ${
+                form.pincode && !isPincodeValid
+                  ? 'border-amber-400 bg-amber-50/30'
+                  : isPincodeValid
+                  ? 'border-emerald-500 bg-emerald-50/20'
+                  : 'border-slate-200 focus:ring-1 focus:ring-emerald-500'
+              }`}
+              value={form.pincode ?? ''}
+              maxLength={6}
+              onChange={(e) => handlePincodeChange(e.target.value)}
+              placeholder="600001"
+            />
+            <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+              <span>6 digits (e.g. 600001)</span>
+              <span>{form.pincode?.length || 0}/6</span>
+            </div>
+          </div>
           <div>
             <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">City</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.city ?? ''}
               onChange={(e) => setForm({ ...form, city: e.target.value })}
             />
@@ -109,21 +282,56 @@ function EditHubModal({
           <div>
             <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">State</label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
               value={form.state ?? ''}
               onChange={(e) => setForm({ ...form, state: e.target.value })}
             />
           </div>
+        </div>
+
+        {pincodeMessage && (
+          <div className="flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50/80 px-2.5 py-1.5 rounded-lg border border-emerald-200">
+            <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+            <span>{pincodeMessage}</span>
+          </div>
+        )}
+
+        <div className="pt-2 border-t border-slate-100 space-y-3">
           <div>
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Pincode</label>
+            <label className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1">
+              <Gauge size={12} /> Daily Capacity (Parcels)
+            </label>
             <input
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
-              value={form.pincode ?? ''}
-              onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+              type="number"
+              min={0}
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              value={form.daily_capacity ?? ''}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '') {
+                  setForm({ ...form, daily_capacity: undefined });
+                } else {
+                  const num = Number(val);
+                  setForm({ ...form, daily_capacity: isNaN(num) ? undefined : Math.max(0, num) });
+                }
+              }}
             />
           </div>
+
+          {/* Clock-styled Operating Hours */}
+          <OperatingHoursPicker
+            value={form.operating_hours || '08:00 AM - 08:00 PM'}
+            onChange={(val) => setForm({ ...form, operating_hours: val })}
+          />
+
+          {/* Interactive Serviceable Pincodes */}
+          <PincodeChipsInput
+            value={form.serviceable_pincodes || ''}
+            onChange={(val) => setForm({ ...form, serviceable_pincodes: val })}
+          />
         </div>
-        <div className="flex items-center justify-end gap-2 pt-2">
+
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
           <button onClick={onClose} className="btn-ghost">
             Cancel
           </button>
@@ -171,7 +379,12 @@ export default function HubDetailPage() {
   const toggleActive = async () => {
     if (!hub) return;
     const activating = !hub.is_active;
-    if (!activating && !confirm(`Deactivate "${hub.name}"? Staff and shipments stay assigned, but the hub is hidden from new assignment flows.`)) {
+    if (
+      !activating &&
+      !confirm(
+        `Deactivate "${hub.name}"? Staff and shipments stay assigned, but the hub is hidden from new assignment flows.`
+      )
+    ) {
       return;
     }
     setTogglingActive(true);
@@ -191,7 +404,7 @@ export default function HubDetailPage() {
   };
 
   if (loading && !hub) {
-    return <div className="p-8 text-center text-slate-400">Loading hub…</div>;
+    return <div className="p-8 text-center text-slate-400">Loading hub workspace…</div>;
   }
 
   if (!hub) {
@@ -218,7 +431,7 @@ export default function HubDetailPage() {
         icon={Building2}
         title={hub.name}
         description={[hub.address, hub.city, hub.state].filter(Boolean).join(', ') || 'No address on file'}
-        stat={hub.is_active ? 'Active' : 'Inactive'}
+        stat={hub.is_active ? 'Active Hub' : 'Inactive Hub'}
         actions={
           <>
             <button onClick={load} className="btn-outline">
