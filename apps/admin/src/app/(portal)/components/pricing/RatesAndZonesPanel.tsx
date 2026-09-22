@@ -795,31 +795,31 @@ export default function RatesAndZonesPanel({
       </div>
 
       {/* ── 7-Column Master Table Card ── */}
-      <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden flex flex-col">
+      <div className="table-card flex flex-col">
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px] sm:text-sm text-left border-collapse border-2 border-slate-300">
-            <thead className="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-xs border-b-2 border-slate-300 shadow-xs">
+          <table className="w-full text-[13px] sm:text-sm text-left border-collapse">
+            <thead className="bg-gradient-to-b from-[#fafbff] to-[#f5f6fb] text-slate-500 font-bold uppercase tracking-wider text-xs border-b border-slate-200">
               <tr>
-                <th className="px-4 py-3 border-2 border-slate-300 w-[140px] bg-slate-100">Zone</th>
-                <th className="px-4 py-3 border-2 border-slate-300 min-w-[240px] bg-slate-100">Country / postcode</th>
-                <th className="px-4 py-3 border-2 border-slate-300 w-[160px] bg-slate-100">Weight range</th>
-                <th className="px-4 py-3 border-2 border-slate-300 w-[130px] bg-slate-100">Basis</th>
-                <th className="px-4 py-3 border-2 border-slate-300 w-[130px] bg-slate-100">Category</th>
-                <th className="px-4 py-3 border-2 border-slate-300 text-right w-[170px] bg-slate-100">Rate</th>
-                <th className="px-4 py-3 border-2 border-slate-300 text-right w-[90px] bg-slate-100">Actions</th>
+                <th className="px-4 py-3 w-[140px]">Zone</th>
+                <th className="px-4 py-3 min-w-[240px]">Country / postcode</th>
+                <th className="px-4 py-3 w-[160px]">Weight range</th>
+                <th className="px-4 py-3 w-[130px]">Basis</th>
+                <th className="px-4 py-3 w-[130px]">Category</th>
+                <th className="px-4 py-3 text-right w-[170px]">Rate</th>
+                <th className="px-4 py-3 text-right w-[90px]">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-600 border-2 border-slate-300 font-medium">
+                  <td colSpan={7} className="py-16 text-center text-slate-600 border-b border-slate-100 font-medium">
                     <Loader2 size={22} className="animate-spin mx-auto mb-2 text-[var(--brand-hover)]" />
                     Loading rates and zone mappings...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-14 text-center text-slate-600 border-2 border-slate-300">
+                  <td colSpan={7} className="py-14 text-center text-slate-600 border-b border-slate-100">
                     <Layers size={26} className="mx-auto mb-2 text-slate-400" />
                     <p className="font-bold text-slate-700 text-sm">
                       {search ? 'No matching rows found.' : `No rate slabs or zone mappings configured for ${partner.name} yet.`}
@@ -837,9 +837,9 @@ export default function RatesAndZonesPanel({
                     const isEditingCountry = editingCountryRow?.zoneId === z.id;
 
                     return (
-                      <tr key={`zone-${z.id}-${idx}`} className="hover:bg-slate-50/90 transition-colors group">
+                      <tr key={`zone-${z.id}-${idx}`} className="bg-slate-50/40 hover:bg-slate-50/90 transition-colors group">
                         {/* 1. Zone Column (Pure Zone, No Chevron) */}
-                        <td className="px-4 py-3 border-2 border-slate-300 font-bold text-slate-900 whitespace-nowrap">
+                        <td className="px-4 py-3 border-b border-slate-100 font-bold text-slate-900 whitespace-nowrap">
                           {isEditingZone ? (
                             <div className="flex flex-col gap-1">
                               <input
@@ -873,9 +873,9 @@ export default function RatesAndZonesPanel({
                         </td>
 
                         {/* 2. Country / Postcode Column (Validated 2-Field Form) */}
-                        <td className="px-4 py-3 border-2 border-slate-300 text-slate-800 font-medium">
+                        <td className="px-4 py-3 border-b border-slate-100 text-slate-800 font-medium">
                           {isEditingCountry ? (
-                            <div className="bg-white border-2 border-slate-300 rounded-xl p-3 shadow-md space-y-2.5 my-1">
+                            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-md space-y-2.5 my-1">
                               <div className="space-y-1">
                                 <label className="text-[11px] font-bold text-slate-700 block">Country Name *</label>
                                 <input
@@ -957,23 +957,23 @@ export default function RatesAndZonesPanel({
                         </td>
 
                         {/* 3. Weight Range (Pure Zone -> "—") */}
-                        <td className="px-4 py-3 border-2 border-slate-300 text-slate-400 font-medium select-none">—</td>
+                        <td className="px-4 py-3 border-b border-slate-100 text-slate-400 font-medium select-none">—</td>
 
                         {/* 4. Basis (Pure Zone -> Static Gray "COUNTRY" chip) */}
-                        <td className="px-4 py-3 border-2 border-slate-300">
+                        <td className="px-4 py-3 border-b border-slate-100">
                           <span className="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase">
                             COUNTRY
                           </span>
                         </td>
 
                         {/* 5. Category (Pure Zone -> "—") */}
-                        <td className="px-4 py-3 border-2 border-slate-300 text-slate-400 font-medium select-none">—</td>
+                        <td className="px-4 py-3 border-b border-slate-100 text-slate-400 font-medium select-none">—</td>
 
                         {/* 6. Rate (Pure Zone -> "—") */}
-                        <td className="px-4 py-3 border-2 border-slate-300 text-right text-slate-400 font-mono select-none">—</td>
+                        <td className="px-4 py-3 border-b border-slate-100 text-right text-slate-400 font-mono select-none">—</td>
 
                         {/* 7. Actions */}
-                        <td className="px-4 py-3 border-2 border-slate-300 text-right">
+                        <td className="px-4 py-3 border-b border-slate-100 text-right">
                           <div className="flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100">
                             <button
                               onClick={() => openEditForZone(z)}
@@ -1035,7 +1035,7 @@ export default function RatesAndZonesPanel({
                       <React.Fragment key={`slab-${s.id}-${idx}`}>
                         <tr className={`transition-colors group ${isExpanded ? 'bg-emerald-50/30' : 'hover:bg-slate-50/90'}`}>
                           {/* 1. Zone with Chevron Toggle */}
-                          <td className="px-4 py-3 border-2 border-slate-300 font-bold text-slate-900 whitespace-nowrap">
+                          <td className="px-4 py-3 border-b border-slate-100 font-bold text-slate-900 whitespace-nowrap">
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
@@ -1080,19 +1080,19 @@ export default function RatesAndZonesPanel({
                           </td>
 
                           {/* 2. Country / Postcode (Slab row -> "—") */}
-                          <td className="px-4 py-3 border-2 border-slate-300 text-slate-400 font-medium select-none">—</td>
+                          <td className="px-4 py-3 border-b border-slate-100 text-slate-400 font-medium select-none">—</td>
 
                           {/* 3. Basis-Aware Weight Range (Click toggles expand) */}
                           <td
                             onClick={() => toggleExpand(s.id)}
-                            className="px-4 py-3 border-2 border-slate-300 font-mono font-bold text-slate-800 whitespace-nowrap cursor-pointer hover:text-emerald-800"
+                            className="px-4 py-3 border-b border-slate-100 font-mono font-bold text-slate-800 whitespace-nowrap cursor-pointer hover:text-emerald-800"
                             title="Click to view & edit slab fields"
                           >
                             <span className="hover:underline decoration-slate-400 underline-offset-2">{weightRangeText}</span>
                           </td>
 
                           {/* 4. Click-to-Edit Basis Chip (§3) */}
-                          <td className="px-4 py-3 border-2 border-slate-300">
+                          <td className="px-4 py-3 border-b border-slate-100">
                             {isEditingBasis ? (
                               <select
                                 autoFocus
@@ -1125,7 +1125,7 @@ export default function RatesAndZonesPanel({
                           </td>
 
                           {/* 5. Click-to-Edit Category Column */}
-                          <td className="px-4 py-3 border-2 border-slate-300 text-slate-800 font-semibold">
+                          <td className="px-4 py-3 border-b border-slate-100 text-slate-800 font-semibold">
                             {isEditingCategory ? (
                               <select
                                 autoFocus
@@ -1155,14 +1155,14 @@ export default function RatesAndZonesPanel({
                           {/* 6. Basis-Aware Rate (Click toggles expand) */}
                           <td
                             onClick={() => toggleExpand(s.id)}
-                            className="px-4 py-3 border-2 border-slate-300 text-right font-mono font-bold text-slate-900 whitespace-nowrap text-sm cursor-pointer hover:text-emerald-800"
+                            className="px-4 py-3 border-b border-slate-100 text-right font-mono font-bold text-slate-900 whitespace-nowrap text-sm cursor-pointer hover:text-emerald-800"
                             title="Click to view & edit slab fields"
                           >
                             <span className="hover:underline decoration-slate-400 underline-offset-2">{rateText}</span>
                           </td>
 
                           {/* 7. Actions */}
-                          <td className="px-4 py-3 border-2 border-slate-300 text-right">
+                          <td className="px-4 py-3 border-b border-slate-100 text-right">
                             <div className="flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100">
                               <button
                                 onClick={() => openEditForSlab(s)}
@@ -1185,7 +1185,7 @@ export default function RatesAndZonesPanel({
                         {/* ── §4: Expandable Detail Sub-Row ── */}
                         {isExpanded && (
                           <tr className="bg-slate-50/95 border-b-2 border-slate-300 animate-in fade-in duration-150">
-                            <td colSpan={7} className="px-4 py-3.5 pl-10 border-2 border-slate-300">
+                            <td colSpan={7} className="px-4 py-3.5 pl-10 border-b border-slate-100">
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between gap-3 flex-wrap">
                                   <div className="flex items-center gap-2 text-xs font-extrabold text-slate-700 uppercase tracking-wider">
