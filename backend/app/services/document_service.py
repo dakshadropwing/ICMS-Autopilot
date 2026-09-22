@@ -72,12 +72,12 @@ def _value_para(text: str, bold: bool = False, size: int = 9) -> Paragraph:
 # ---------------------------------------------------------------------------
 
 def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
-    """Return raw PDF bytes for a 4" x 6" (101.6mm x 152.4mm) thermal shipping label.
+    """Return raw PDF bytes for a 4" thermal shipping label with 3 duplicated copies on one page.
 
-    Formats an industry-standard direct-thermal shipping sticker containing:
+    Formats an industry-standard direct-thermal shipping sticker containing 3 copies of:
       - Courier/vendor name + service type
       - AWB number (large, bold)
-      - Scannable Code128 barcode + human-readable AWB text directly below
+      - Compact Scannable Code128 barcode + human-readable AWB text directly below
       - Sender (FROM) address block
       - Receiver (TO) address block (visually prominent)
       - Details grid: Zone | Pieces | Weight | Origin Hub
@@ -90,8 +90,8 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
 
     buf = io.BytesIO()
     PAGE_W = 4.0 * inch  # 288.0 pt
-    PAGE_H = 7.0 * inch  # 504.0 pt — fits two compacted labels tightly
-    MARGIN = 7.0         # 7 pt margin
+    PAGE_H = 8.5 * inch  # 612.0 pt — fits three compacted labels tightly on one page
+    MARGIN = 5.0         # 5 pt margin
     USABLE_W = PAGE_W - (2 * MARGIN)
 
     doc = SimpleDocTemplate(
@@ -99,33 +99,31 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
         pagesize=(PAGE_W, PAGE_H),
         leftMargin=MARGIN,
         rightMargin=MARGIN,
-        topMargin=MARGIN,
+        topMargin=4,
         bottomMargin=4,
     )
 
     story = []
 
-    # Typography styles tailored for high-density 4x6 thermal print clarity
-    s_vendor = ParagraphStyle("L_VEND", fontName="Helvetica-Bold", fontSize=9, leading=11, textColor=colors.HexColor("#1A4A22"))
-    s_service = ParagraphStyle("L_SVC", fontName="Helvetica-Bold", fontSize=8, leading=10, alignment=2, textColor=colors.HexColor("#2C6E35"))
-    s_awb_title = ParagraphStyle("L_AWBT", fontName="Helvetica-Bold", fontSize=12, leading=14, alignment=1, textColor=colors.black)
-    s_awb_sub = ParagraphStyle("L_AWBS", fontName="Helvetica-Bold", fontSize=8, leading=9.5, alignment=1, textColor=colors.HexColor("#111827"))
+    # Typography styles tailored for high-density 3-copy thermal print clarity
+    s_vendor = ParagraphStyle("L_VEND", fontName="Helvetica-Bold", fontSize=7.5, leading=9, textColor=colors.HexColor("#1A4A22"))
+    s_service = ParagraphStyle("L_SVC", fontName="Helvetica-Bold", fontSize=7, leading=8.5, alignment=2, textColor=colors.HexColor("#2C6E35"))
+    s_awb_title = ParagraphStyle("L_AWBT", fontName="Helvetica-Bold", fontSize=9.5, leading=11, alignment=1, textColor=colors.black)
+    s_awb_sub = ParagraphStyle("L_AWBS", fontName="Helvetica-Bold", fontSize=6.5, leading=7.5, alignment=1, textColor=colors.HexColor("#111827"))
 
-    s_from_hdr = ParagraphStyle("L_FHDR", fontName="Helvetica-Bold", fontSize=6.5, leading=8, textColor=colors.HexColor("#4B5563"))
-    s_from_body = ParagraphStyle("L_FBOD", fontName="Helvetica", fontSize=7, leading=8.5, textColor=colors.black)
+    s_from_hdr = ParagraphStyle("L_FHDR", fontName="Helvetica-Bold", fontSize=5.5, leading=6.5, textColor=colors.HexColor("#4B5563"))
+    s_from_body = ParagraphStyle("L_FBOD", fontName="Helvetica", fontSize=5.5, leading=7, textColor=colors.black)
 
-    s_to_hdr = ParagraphStyle("L_THDR", fontName="Helvetica-Bold", fontSize=7, leading=8.5, textColor=colors.HexColor("#1F2937"))
-    s_to_name = ParagraphStyle("L_TNAM", fontName="Helvetica-Bold", fontSize=10, leading=12, textColor=colors.black)
-    s_to_body = ParagraphStyle("L_TBOD", fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=colors.black)
-    s_to_country = ParagraphStyle("L_TCTY", fontName="Helvetica-Bold", fontSize=9, leading=11, textColor=colors.black)
+    s_to_hdr = ParagraphStyle("L_THDR", fontName="Helvetica-Bold", fontSize=5.5, leading=6.5, textColor=colors.HexColor("#1F2937"))
+    s_to_body = ParagraphStyle("L_TBOD", fontName="Helvetica", fontSize=6, leading=7.5, textColor=colors.black)
 
-    s_grid_lbl = ParagraphStyle("L_GLBL", fontName="Helvetica-Bold", fontSize=6, leading=7, alignment=1, textColor=colors.HexColor("#4B5563"))
-    s_grid_val = ParagraphStyle("L_GVAL", fontName="Helvetica-Bold", fontSize=8, leading=9.5, alignment=1, textColor=colors.black)
+    s_grid_lbl = ParagraphStyle("L_GLBL", fontName="Helvetica-Bold", fontSize=5, leading=6, alignment=1, textColor=colors.HexColor("#4B5563"))
+    s_grid_val = ParagraphStyle("L_GVAL", fontName="Helvetica-Bold", fontSize=6.5, leading=7.5, alignment=1, textColor=colors.black)
 
-    s_sort_code = ParagraphStyle("L_SORT", fontName="Helvetica-Bold", fontSize=12, leading=14, alignment=1, textColor=colors.white)
-    s_sort_lbl = ParagraphStyle("L_SORTL", fontName="Helvetica-Bold", fontSize=6, leading=7.5, alignment=1, textColor=colors.HexColor("#D1D5DB"))
+    s_sort_code = ParagraphStyle("L_SORT", fontName="Helvetica-Bold", fontSize=9.5, leading=11, alignment=1, textColor=colors.white)
+    s_sort_lbl = ParagraphStyle("L_SORTL", fontName="Helvetica-Bold", fontSize=5, leading=6, alignment=1, textColor=colors.HexColor("#D1D5DB"))
 
-    s_footer = ParagraphStyle("L_FOOT", fontName="Helvetica", fontSize=5.5, leading=6.5, alignment=1, textColor=colors.HexColor("#4B5563"))
+    s_footer = ParagraphStyle("L_FOOT", fontName="Helvetica", fontSize=4.5, leading=5.5, alignment=1, textColor=colors.HexColor("#4B5563"))
 
     # Data extraction from shipment record
     awb_number = shipment.awb_number or shipment.carrier_awb or shipment.booking_number or "UNX-PENDING"
@@ -174,45 +172,6 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
     else:
         routing_code = f"{country_code} - {pincode_clean}" if pincode_clean else f"{country_code} - ROUTED"
 
-    # 1. Header Row: Vendor & Service Mode
-    hdr_table = Table(
-        [[Paragraph(courier_name.upper(), s_vendor), Paragraph(service_type.upper(), s_service)]],
-        colWidths=[USABLE_W * 0.58, USABLE_W * 0.42]
-    )
-    hdr_table.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 1),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 1),
-        ("TOPPADDING", (0, 0), (-1, -1), 1),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
-    ]))
-    story.append(hdr_table)
-    story.append(HRFlowable(width="100%", thickness=1.2, color=colors.black, spaceAfter=2, spaceBefore=1))
-
-    # 2. AWB Title & Code128 Barcode
-    clean_code = "".join(c for c in awb_number if c.isalnum() or c == "-")
-    try:
-        bc = code128.Code128(clean_code, barWidth=0.7, barHeight=16, humanReadable=False)
-    except Exception:
-        bc = code128.Code128("UNX000000", barWidth=0.7, barHeight=16, humanReadable=False)
-
-    awb_box = [
-        Paragraph(f"AWB: {awb_number}", s_awb_title),
-        Spacer(1, 1),
-        bc,
-        Spacer(1, 1),
-        Paragraph(f"* {awb_number} *", s_awb_sub),
-    ]
-    awb_table = Table([[awb_box]], colWidths=[USABLE_W])
-    awb_table.setStyle(TableStyle([
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("TOPPADDING", (0, 0), (-1, -1), 1),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-    ]))
-    story.append(awb_table)
-    story.append(HRFlowable(width="100%", thickness=0.75, color=colors.black, spaceAfter=2, spaceBefore=1))
-
-    # 3 & 4. FROM (Shipper) and TO (Consignee) — side by side (left / right)
     from_city_line = f"{sender_city}"
     if sender_state:
         from_city_line += f", {sender_state}"
@@ -242,188 +201,123 @@ def generate_awb_label_pdf(shipment: Shipment, branding=None) -> bytes:
     if receiver_phone:
         to_text += f"<br/>Tel: {receiver_phone}"
 
-    half_w = USABLE_W / 2.0 - 1  # small gap between columns
-    addr_table = Table(
-        [
-            [Paragraph("FROM (SHIPPER):", s_from_hdr), Paragraph("SHIP TO (CONSIGNEE):", s_to_hdr)],
-            [Paragraph(from_text, s_from_body), Paragraph(to_text, s_to_body)],
-        ],
-        colWidths=[half_w, half_w],
-    )
-    addr_table.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 3),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-        ("TOPPADDING", (0, 0), (-1, -1), 1),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-        # Subtle background on the TO (right) column
-        ("BACKGROUND", (1, 0), (1, -1), colors.HexColor("#F9FAFB")),
-        # Vertical divider between columns
-        ("LINEAFTER", (0, 0), (0, -1), 0.5, colors.HexColor("#D1D5DB")),
-        # Box around entire address block
-        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#D1D5DB")),
-    ]))
-    story.append(addr_table)
-    story.append(Spacer(1, 2))
-
-    # 5. Small Details Grid: Zone | Pieces | Weight | Origin Hub
+    half_w = USABLE_W / 2.0 - 1
     col_w = USABLE_W / 4.0
-    grid_data = [
-        [
-            Paragraph("ZONE", s_grid_lbl),
-            Paragraph("PIECES", s_grid_lbl),
-            Paragraph("WEIGHT", s_grid_lbl),
-            Paragraph("ORIGIN", s_grid_lbl),
-        ],
-        [
-            Paragraph(zone_str, s_grid_val),
-            Paragraph(f"{pieces} PC", s_grid_val),
-            Paragraph(f"{chg_wt:.2f} KG", s_grid_val),
-            Paragraph(origin_hub, s_grid_val),
-        ]
-    ]
-    grid_table = Table(grid_data, colWidths=[col_w, col_w, col_w, col_w])
-    grid_table.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F3F4F6")),
-        ("TOPPADDING", (0, 0), (-1, -1), 1.5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
-        ("LEFTPADDING", (0, 0), (-1, -1), 1),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 1),
-    ]))
-    story.append(grid_table)
-    story.append(Spacer(1, 2))
-
-    # 6. Destination Sort / Routing Code (Large warehouse badge)
-    sort_elements = [
-        Paragraph("DESTINATION ROUTING / SORT CODE", s_sort_lbl),
-        Paragraph(routing_code, s_sort_code),
-    ]
-    sort_table = Table([[sort_elements]], colWidths=[USABLE_W])
-    sort_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.black),
-        ("TOPPADDING", (0, 0), (-1, -1), 2),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-    ]))
-    story.append(sort_table)
-    story.append(Spacer(1, 1))
-
-    # 7. Small-print Footer
     now_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     footer_text = (
         f"{company_name} ICMS Certified Thermal Shipping Label &bull; Gen: {now_str}<br/>"
         "Non-Negotiable Air Waybill &bull; Subject to Standard Conditions of Carriage"
     )
-    story.append(Paragraph(footer_text, s_footer))
+    clean_code = "".join(c for c in awb_number if c.isalnum() or c == "-")
 
-    # ---- Duplicate: print the same label a second time on the same page ----
-    story.append(Spacer(1, 3))
-    story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#9CA3AF"), spaceAfter=2, spaceBefore=1))
+    # Render exactly 3 duplicate copies on one single page
+    for copy_idx in range(3):
+        if copy_idx > 0:
+            story.append(Spacer(1, 2))
+            story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#9CA3AF"), spaceAfter=2, spaceBefore=1, dash=(2, 2)))
 
-    # Re-create barcode instance (ReportLab flowables can only be placed once)
-    try:
-        bc2 = code128.Code128(clean_code, barWidth=0.7, barHeight=16, humanReadable=False)
-    except Exception:
-        bc2 = code128.Code128("UNX000000", barWidth=0.7, barHeight=16, humanReadable=False)
+        # 1. Header Row: Vendor & Service Mode
+        hdr_table = Table(
+            [[Paragraph(courier_name.upper(), s_vendor), Paragraph(service_type.upper(), s_service)]],
+            colWidths=[USABLE_W * 0.58, USABLE_W * 0.42]
+        )
+        hdr_table.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 1),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 1),
+            ("TOPPADDING", (0, 0), (-1, -1), 0.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 0.5),
+        ]))
+        story.append(hdr_table)
+        story.append(HRFlowable(width="100%", thickness=0.8, color=colors.black, spaceAfter=1, spaceBefore=0.5))
 
-    # --- Copy 2: Header ---
-    hdr_table2 = Table(
-        [[Paragraph(courier_name.upper(), s_vendor), Paragraph(service_type.upper(), s_service)]],
-        colWidths=[USABLE_W * 0.58, USABLE_W * 0.42]
-    )
-    hdr_table2.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 1),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 1),
-        ("TOPPADDING", (0, 0), (-1, -1), 1),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
-    ]))
-    story.append(hdr_table2)
-    story.append(HRFlowable(width="100%", thickness=1.2, color=colors.black, spaceAfter=2, spaceBefore=1))
+        # 2. AWB Title & Reduced Code128 Barcode
+        try:
+            bc = code128.Code128(clean_code, barWidth=0.5, barHeight=10, humanReadable=False)
+        except Exception:
+            bc = code128.Code128("UNX000000", barWidth=0.5, barHeight=10, humanReadable=False)
 
-    # --- Copy 2: AWB + Barcode ---
-    awb_box2 = [
-        Paragraph(f"AWB: {awb_number}", s_awb_title),
-        Spacer(1, 1),
-        bc2,
-        Spacer(1, 1),
-        Paragraph(f"* {awb_number} *", s_awb_sub),
-    ]
-    awb_table2 = Table([[awb_box2]], colWidths=[USABLE_W])
-    awb_table2.setStyle(TableStyle([
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("TOPPADDING", (0, 0), (-1, -1), 1),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-    ]))
-    story.append(awb_table2)
-    story.append(HRFlowable(width="100%", thickness=0.75, color=colors.black, spaceAfter=2, spaceBefore=1))
-
-    # --- Copy 2: FROM / TO side by side ---
-    addr_table2 = Table(
-        [
-            [Paragraph("FROM (SHIPPER):", s_from_hdr), Paragraph("SHIP TO (CONSIGNEE):", s_to_hdr)],
-            [Paragraph(from_text, s_from_body), Paragraph(to_text, s_to_body)],
-        ],
-        colWidths=[half_w, half_w],
-    )
-    addr_table2.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 3),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-        ("TOPPADDING", (0, 0), (-1, -1), 1),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-        ("BACKGROUND", (1, 0), (1, -1), colors.HexColor("#F9FAFB")),
-        ("LINEAFTER", (0, 0), (0, -1), 0.5, colors.HexColor("#D1D5DB")),
-        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#D1D5DB")),
-    ]))
-    story.append(addr_table2)
-    story.append(Spacer(1, 2))
-
-    # --- Copy 2: Details Grid ---
-    grid_data2 = [
-        [
-            Paragraph("ZONE", s_grid_lbl),
-            Paragraph("PIECES", s_grid_lbl),
-            Paragraph("WEIGHT", s_grid_lbl),
-            Paragraph("ORIGIN", s_grid_lbl),
-        ],
-        [
-            Paragraph(zone_str, s_grid_val),
-            Paragraph(f"{pieces} PC", s_grid_val),
-            Paragraph(f"{chg_wt:.2f} KG", s_grid_val),
-            Paragraph(origin_hub, s_grid_val),
+        awb_box = [
+            Paragraph(f"AWB: {awb_number}", s_awb_title),
+            Spacer(1, 0.5),
+            bc,
+            Spacer(1, 0.5),
+            Paragraph(f"* {awb_number} *", s_awb_sub),
         ]
-    ]
-    grid_table2 = Table(grid_data2, colWidths=[col_w, col_w, col_w, col_w])
-    grid_table2.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F3F4F6")),
-        ("TOPPADDING", (0, 0), (-1, -1), 1.5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
-        ("LEFTPADDING", (0, 0), (-1, -1), 1),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 1),
-    ]))
-    story.append(grid_table2)
-    story.append(Spacer(1, 2))
+        awb_table = Table([[awb_box]], colWidths=[USABLE_W])
+        awb_table.setStyle(TableStyle([
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ("TOPPADDING", (0, 0), (-1, -1), 0.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+        ]))
+        story.append(awb_table)
+        story.append(HRFlowable(width="100%", thickness=0.5, color=colors.black, spaceAfter=1, spaceBefore=0.5))
 
-    # --- Copy 2: Sort Code ---
-    sort_elements2 = [
-        Paragraph("DESTINATION ROUTING / SORT CODE", s_sort_lbl),
-        Paragraph(routing_code, s_sort_code),
-    ]
-    sort_table2 = Table([[sort_elements2]], colWidths=[USABLE_W])
-    sort_table2.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.black),
-        ("TOPPADDING", (0, 0), (-1, -1), 2),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-    ]))
-    story.append(sort_table2)
-    story.append(Spacer(1, 1))
+        # 3 & 4. FROM (Shipper) and TO (Consignee)
+        addr_table = Table(
+            [
+                [Paragraph("FROM (SHIPPER):", s_from_hdr), Paragraph("SHIP TO (CONSIGNEE):", s_to_hdr)],
+                [Paragraph(from_text, s_from_body), Paragraph(to_text, s_to_body)],
+            ],
+            colWidths=[half_w, half_w],
+        )
+        addr_table.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 2),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+            ("TOPPADDING", (0, 0), (-1, -1), 0.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+            ("BACKGROUND", (1, 0), (1, -1), colors.HexColor("#F9FAFB")),
+            ("LINEAFTER", (0, 0), (0, -1), 0.5, colors.HexColor("#D1D5DB")),
+            ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#D1D5DB")),
+        ]))
+        story.append(addr_table)
+        story.append(Spacer(1, 1))
 
-    # --- Copy 2: Footer ---
-    story.append(Paragraph(footer_text, s_footer))
+        # 5. Small Details Grid: Zone | Pieces | Weight | Origin Hub
+        grid_data = [
+            [
+                Paragraph("ZONE", s_grid_lbl),
+                Paragraph("PIECES", s_grid_lbl),
+                Paragraph("WEIGHT", s_grid_lbl),
+                Paragraph("ORIGIN", s_grid_lbl),
+            ],
+            [
+                Paragraph(zone_str, s_grid_val),
+                Paragraph(f"{pieces} PC", s_grid_val),
+                Paragraph(f"{chg_wt:.2f} KG", s_grid_val),
+                Paragraph(origin_hub, s_grid_val),
+            ]
+        ]
+        grid_table = Table(grid_data, colWidths=[col_w, col_w, col_w, col_w])
+        grid_table.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F3F4F6")),
+            ("TOPPADDING", (0, 0), (-1, -1), 1),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+            ("LEFTPADDING", (0, 0), (-1, -1), 1),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 1),
+        ]))
+        story.append(grid_table)
+        story.append(Spacer(1, 1))
+
+        # 6. Destination Sort / Routing Code
+        sort_elements = [
+            Paragraph("DESTINATION ROUTING / SORT CODE", s_sort_lbl),
+            Paragraph(routing_code, s_sort_code),
+        ]
+        sort_table = Table([[sort_elements]], colWidths=[USABLE_W])
+        sort_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), colors.black),
+            ("TOPPADDING", (0, 0), (-1, -1), 1),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ]))
+        story.append(sort_table)
+        story.append(Spacer(1, 0.5))
+
+        # 7. Footer
+        story.append(Paragraph(footer_text, s_footer))
 
     doc.build(story)
     return buf.getvalue()
