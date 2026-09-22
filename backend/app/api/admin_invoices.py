@@ -425,7 +425,7 @@ def list_invoices(
         status_val = inv.status if inv else "draft"
         inv_num = inv.invoice_number if inv else (s.invoice_number or f"INV-{s.booking_number}")
         inv_date_str = (inv.invoice_date.strftime("%Y-%m-%d") if inv and inv.invoice_date else (s.created_at.strftime("%Y-%m-%d") if s.created_at else ""))
-        g_total = inv.grand_total if inv else float(s.total_price or s.final_total or 0.0)
+        g_total = float(inv.grand_total) if (inv and inv.grand_total is not None and inv.grand_total > 0) else float(s.total_price or s.final_total or 0.0)
 
         conf_name = inv.confirmed_by.full_name if inv and inv.confirmed_by else None
         edit_name = inv.last_edited_by.full_name if inv and inv.last_edited_by else None
@@ -440,12 +440,12 @@ def list_invoices(
                 invoice_number=inv_num,
                 invoice_date=inv_date_str,
                 status=status_val,
-                sender_name=s.sender_name or "Sender",
-                sender_phone=s.sender_phone,
+                sender_name=inv.shipper_name if (inv and inv.shipper_name) else (s.sender_name or "Sender"),
+                sender_phone=inv.shipper_phone if (inv and inv.shipper_phone) else s.sender_phone,
                 sender_email=s.sender_email,
-                receiver_name=s.receiver_name or "Receiver",
-                receiver_country=s.receiver_country or "INTERNATIONAL",
-                total_price=float(s.total_price or s.final_total or 0.0),
+                receiver_name=inv.consignee_name if (inv and inv.consignee_name) else (s.receiver_name or "Receiver"),
+                receiver_country=inv.final_destination if (inv and inv.final_destination) else (s.receiver_country or "INTERNATIONAL"),
+                total_price=g_total,
                 grand_total=g_total,
                 confirmed_by=conf_name,
                 confirmed_at=inv.confirmed_at.isoformat() if inv and inv.confirmed_at else None,
@@ -629,6 +629,33 @@ def patch_invoice(
         invoice.grand_total = calc_total
         invoice.amount_in_words = f"INR {num_to_words_inr(calc_total)} ONLY"
 
+    # Sync relevant edited invoice fields back to the linked shipment
+    shipment = invoice.shipment or db.query(Shipment).filter(Shipment.id == invoice.shipment_id).first()
+    if shipment:
+        if req.shipper_name:
+            shipment.sender_name = req.shipper_name.strip()
+        if req.shipper_phone:
+            shipment.sender_phone = req.shipper_phone.strip()
+        if req.shipper_address:
+            shipment.sender_address = req.shipper_address.strip()
+        if req.consignee_name:
+            shipment.receiver_name = req.consignee_name.strip()
+        if req.consignee_phone:
+            shipment.receiver_phone = req.consignee_phone.strip()
+        if req.consignee_address:
+            shipment.receiver_address = req.consignee_address.strip()
+        if req.total_weight and req.total_weight > 0:
+            shipment.actual_weight = req.total_weight
+            shipment.chargeable_weight = req.total_weight
+        if req.no_of_boxes and req.no_of_boxes > 0:
+            shipment.pieces = req.no_of_boxes
+            shipment.package_count = req.no_of_boxes
+        if goods_input is not None and formatted_rows:
+            shipment.declared_value = invoice.grand_total
+            desc_summary = ", ".join(r["description"] for r in formatted_rows if r.get("description"))
+            if desc_summary:
+                shipment.item_description = desc_summary[:255]
+
     invoice.last_edited_by_id = current_user.id
     invoice.last_edited_at = datetime.datetime.utcnow()
 
@@ -720,6 +747,12 @@ def confirm_invoice(
     invoice.status = "confirmed"
     invoice.confirmed_by_id = current_user.id
     invoice.confirmed_at = datetime.datetime.utcnow()
+
+    # Sync declared value & invoice number to shipment
+    shipment = invoice.shipment or db.query(Shipment).filter(Shipment.id == invoice.shipment_id).first()
+    if shipment:
+        shipment.declared_value = invoice.grand_total
+        shipment.invoice_number = invoice.invoice_number
 
     # Record audit log
     db.add(

@@ -481,6 +481,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       setInvoice(updated);
       setInvoiceToast({ type: 'success', text: 'Performa Invoice confirmed and locked! PDF download is now unlocked.' });
       setTimeout(() => setInvoiceToast(null), 4000);
+      setCurrentShipment((prev: any) => ({
+        ...prev,
+        declared_value: updated.grand_total,
+        sender_name: updated.shipper_name || prev.sender_name,
+        receiver_name: updated.consignee_name || prev.receiver_name,
+      }));
+      if (onRefresh) onRefresh();
     } catch (err: any) {
       setInvoiceToast({ type: 'error', text: err?.message || 'Failed to confirm invoice' });
       setTimeout(() => setInvoiceToast(null), 4000);
@@ -499,6 +506,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       setInvoice(updated);
       setInvoiceToast({ type: 'info', text: 'Invoice reopened as draft.' });
       setTimeout(() => setInvoiceToast(null), 4000);
+      if (onRefresh) onRefresh();
     } catch (err: any) {
       setInvoiceToast({ type: 'error', text: err?.message || 'Failed to reopen invoice' });
       setTimeout(() => setInvoiceToast(null), 4000);

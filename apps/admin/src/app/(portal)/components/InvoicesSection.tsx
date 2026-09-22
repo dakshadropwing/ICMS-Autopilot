@@ -187,7 +187,8 @@ export default function InvoicesSection() {
         if (!customerMatch) return false;
       }
       if (colFilters.amount) {
-        const amtStr = (s.total_price || 0).toString();
+        const amt = activeTab === 'proforma' ? (inv?.grand_total ?? s.total_price ?? 0) : (s.total_price || 0);
+        const amtStr = amt.toString();
         if (!amtStr.includes(colFilters.amount)) return false;
       }
       if (colFilters.status && !s.status.toLowerCase().includes(colFilters.status.toLowerCase())) return false;
@@ -210,7 +211,10 @@ export default function InvoicesSection() {
       let valA: any = a[sortConfig.key];
       let valB: any = b[sortConfig.key];
 
-      if (sortConfig.key === 'sender_name') {
+      if (sortConfig.key === 'total_price') {
+        valA = activeTab === 'proforma' ? (invoicesMap[a.id]?.grand_total ?? a.total_price ?? 0) : (a.total_price || 0);
+        valB = activeTab === 'proforma' ? (invoicesMap[b.id]?.grand_total ?? b.total_price ?? 0) : (b.total_price || 0);
+      } else if (sortConfig.key === 'sender_name') {
         valA = a.sender_name || '';
         valB = b.sender_name || '';
       }
@@ -539,7 +543,7 @@ export default function InvoicesSection() {
                           <div className="font-semibold text-gray-900 text-sm">{s.sender_name}</div>
                           <div className="cell-sub">{s.user_email || 'Guest'}</div>
                         </td>
-                        <td className="cell-num pr-4 font-bold">{fmtCurr(s.total_price || 0)}</td>
+                        <td className="cell-num pr-4 font-bold">{fmtCurr(inv?.grand_total ?? s.total_price ?? 0)}</td>
                         <td>
                           <span className={`badge ${badgeCls}`}>
                             {s.status.replace(/_/g, ' ')}
