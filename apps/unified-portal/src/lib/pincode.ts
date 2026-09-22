@@ -431,16 +431,47 @@ export function validateIndianCity(city: string): { valid: boolean; message?: st
   return { valid: true };
 }
 
-export function validateIndianState(state: string): { valid: boolean; message?: string } {
+// Collapse to just lowercase letters so spacing/hyphenation/casing never
+// causes a false rejection — "tamilnadu", "Tamil-Nadu", and "TAMIL NADU"
+// must all resolve the same way as "Tamil Nadu".
+function normalizeStateKey(s: string): string {
+  return (s || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+}
+
+// Official 2-letter state/UT codes (vehicle-registration style) and common
+// pre-renaming names, so those resolve to the current canonical name too.
+const STATE_ALIASES: Record<string, string> = {
+  orissa: 'Odisha', pondicherry: 'Puducherry', uttaranchal: 'Uttarakhand',
+  nctofdelhi: 'Delhi', newdelhi: 'Delhi',
+  ap: 'Andhra Pradesh', ar: 'Arunachal Pradesh', as: 'Assam', br: 'Bihar',
+  ct: 'Chhattisgarh', cg: 'Chhattisgarh', ga: 'Goa', gj: 'Gujarat',
+  hr: 'Haryana', hp: 'Himachal Pradesh', jh: 'Jharkhand', ka: 'Karnataka',
+  kl: 'Kerala', mp: 'Madhya Pradesh', mh: 'Maharashtra', mn: 'Manipur',
+  ml: 'Meghalaya', mz: 'Mizoram', nl: 'Nagaland', or: 'Odisha',
+  pb: 'Punjab', rj: 'Rajasthan', sk: 'Sikkim', tn: 'Tamil Nadu',
+  ts: 'Telangana', tg: 'Telangana', tr: 'Tripura', up: 'Uttar Pradesh',
+  uk: 'Uttarakhand', ut: 'Uttarakhand', wb: 'West Bengal',
+  an: 'Andaman and Nicobar Islands', ch: 'Chandigarh',
+  dn: 'Dadra and Nagar Haveli and Daman and Diu',
+  dd: 'Dadra and Nagar Haveli and Daman and Diu',
+  dl: 'Delhi', jk: 'Jammu and Kashmir', la: 'Ladakh', ld: 'Lakshadweep',
+  py: 'Puducherry',
+};
+
+export function validateIndianState(state: string): { valid: boolean; message?: string; canonical?: string } {
   const trimmed = (state || '').trim();
   if (!trimmed) {
     return { valid: false, message: 'Pickup state is required.' };
   }
-  const match = INDIAN_STATES.find(s => s.toLowerCase() === trimmed.toLowerCase());
-  if (!match) {
-    return { valid: false, message: `"${trimmed}" is not a valid Indian State or Union Territory.` };
+  const key = normalizeStateKey(trimmed);
+  const exact = INDIAN_STATES.find(s => normalizeStateKey(s) === key);
+  if (exact) {
+    return { valid: true, canonical: exact };
   }
-  return { valid: true };
+  if (STATE_ALIASES[key]) {
+    return { valid: true, canonical: STATE_ALIASES[key] };
+  }
+  return { valid: false, message: `"${trimmed}" is not a valid Indian State or Union Territory.` };
 }
 
 export function validateIndianPhone(phone: string): { valid: boolean; message?: string } {

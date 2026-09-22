@@ -308,7 +308,13 @@ function CreateBookingInner() {
     if (!senderCityCheck.valid) errors.sender_city = senderCityCheck.message!;
 
     const senderStateCheck = validateIndianState(formData.sender_state);
-    if (!senderStateCheck.valid) errors.sender_state = senderStateCheck.message!;
+    if (!senderStateCheck.valid) {
+      errors.sender_state = senderStateCheck.message!;
+    } else if (senderStateCheck.canonical && senderStateCheck.canonical !== formData.sender_state) {
+      // Accept loose spelling/casing ("tamilnadu", "TN") but store the
+      // canonical name so downstream data stays consistent.
+      setFormData(prev => ({ ...prev, sender_state: senderStateCheck.canonical! }));
+    }
 
     const senderAddrCheck = validateRequiredText(formData.sender_address, 'Pickup Address', 5);
     if (!senderAddrCheck.valid) errors.sender_address = senderAddrCheck.message!;

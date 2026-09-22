@@ -1284,6 +1284,10 @@ function BookContent() {
       const stateCheck = validateIndianState(sender.state);
       if (!stateCheck.valid) {
         errors.sender_state = stateCheck.message!;
+      } else if (stateCheck.canonical && stateCheck.canonical !== sender.state) {
+        // Accept loose spelling/casing ("tamilnadu", "TN") but store the
+        // canonical name so downstream data stays consistent.
+        setSender(prev => ({ ...prev, state: stateCheck.canonical! }));
       }
     }
 
