@@ -42,9 +42,9 @@ def test_awb_label_pdf_dimensions_and_page_count():
     width_pt = float(mediabox.width)
     height_pt = float(mediabox.height)
 
-    # 4 inches = 288 pt, 8.5 inches = 612 pt (two compacted labels)
+    # 4 inches = 288 pt, 6.0 inches = 432 pt (standard 4x6 direct-thermal label format)
     assert abs(width_pt - 288.0) < 0.01, f"Expected 288.0 pt width, got {width_pt}"
-    assert abs(height_pt - 612.0) < 0.01, f"Expected 612.0 pt height, got {height_pt}"
+    assert abs(height_pt - 432.0) < 0.01, f"Expected 432.0 pt height, got {height_pt}"
 
     text = reader.pages[0].extract_text()
     assert "UNX-99887766-IN" in text
