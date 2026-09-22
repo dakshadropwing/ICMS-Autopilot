@@ -86,6 +86,30 @@ export interface ImportResult {
     sample_zones?: Partial<PartnerZone>[];
     sample_slabs?: Partial<PartnerRateSlab>[];
 }
+/** One rate-card field a column can be mapped to. `null` means "not present
+ * in this file" — a valid, explicit choice, not a missing value. */
+export type RateCardFieldMapping = Record<string, number | null>;
+export interface RateCardTableSuggestion {
+    table_index: number;
+    header_row_index: number;
+    suggested_mapping: RateCardFieldMapping;
+    confidence: number;
+    row_count: number;
+    /** First ~10 raw rows of this table, for rendering a mapping-confirmation preview. */
+    sample_rows: string[][];
+}
+export interface RateCardImportPreview {
+    import_token: string;
+    filename: string;
+    tables: RateCardTableSuggestion[];
+}
+export interface RateCardImportCommitPayload {
+    import_token: string;
+    table_index: number;
+    header_row_index: number;
+    column_mapping: RateCardFieldMapping;
+    dry_run: boolean;
+}
 export interface CourierBreakdown {
     courier_name: string;
     carrier_code?: string;
@@ -150,7 +174,13 @@ export declare const deliveryPartnersApi: {
     deleteSlab: (slabId: number) => Promise<{
         deleted: boolean;
     }>;
-    importRateCard: (code: string, file: File, dryRun: boolean) => Promise<ImportResult>;
+    /** Step 1: upload a vendor's rate card (any layout — Excel/CSV/PDF/image)
+     * and get back every table AWS Textract found, each with a suggested
+     * column mapping to confirm/override before committing. */
+    previewRateCardImport: (code: string, file: File) => Promise<RateCardImportPreview>;
+    /** Step 2: apply a confirmed column mapping against the grids cached by
+     * `previewRateCardImport` and run the usual stage/verify/commit pipeline. */
+    commitRateCardImport: (code: string, payload: RateCardImportCommitPayload) => Promise<ImportResult>;
     calculateBreakdown: (payload: Record<string, any>) => Promise<{
         quote: any;
         breakdown: CourierBreakdown[];

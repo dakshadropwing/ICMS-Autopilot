@@ -67,15 +67,23 @@ export const deliveryPartnersApi = {
         });
     },
     deleteSlab: (slabId) => request(`/api/partners/slabs/${slabId}`, { method: 'DELETE' }),
-    importRateCard: (code, file, dryRun) => {
+    /** Step 1: upload a vendor's rate card (any layout — Excel/CSV/PDF/image)
+     * and get back every table AWS Textract found, each with a suggested
+     * column mapping to confirm/override before committing. */
+    previewRateCardImport: (code, file) => {
         const form = new FormData();
         form.append('file', file);
-        form.append('dry_run', String(dryRun));
-        return request(`/api/partners/${code}/import`, {
+        return request(`/api/partners/${code}/import/preview`, {
             method: 'POST',
             body: form,
         });
     },
+    /** Step 2: apply a confirmed column mapping against the grids cached by
+     * `previewRateCardImport` and run the usual stage/verify/commit pipeline. */
+    commitRateCardImport: (code, payload) => request(`/api/partners/${code}/import/commit`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+    }),
     calculateBreakdown: (payload) => request('/api/pricing/calculate/breakdown', {
         method: 'POST',
         body: JSON.stringify(payload),

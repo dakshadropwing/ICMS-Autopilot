@@ -1,24 +1,30 @@
 """Admin API for delivery-partner rate cards: config, manual zone/slab entry,
-rule-based file import, and legacy lane-rate management.
+AWS Textract-backed file import, and legacy lane-rate management.
 """
 import datetime
 import math
-from typing import List, Optional
+import uuid
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel, model_validator
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_role, get_current_user_optional
+from app.core.redis_cache import cache_get, cache_set
 from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab, PartnerZoneRule
 from app.models.lane_rate import DestinationLane, LaneCountry, LaneRate
 from app.models.user import User
 from app.services import audit_service, partner_rate_service
 from app.services.partner_import_service import (
-    PARSERS, stage_import, verify_sample_quotes, validate_parsed_data,
-    sync_markdown_rate_guide, parse_zone_mapping_table,
+    stage_import, verify_sample_quotes, validate_parsed_data, sync_markdown_rate_guide,
 )
+from app.services.textract_import_service import extract_tables_from_upload
+from app.services.rate_card_auto_mapper import suggest_header_row_and_mapping, grid_to_zones_and_slabs
 from app.services.pricing_service import get_pricing_config
+
+_IMPORT_CACHE_PREFIX = "rate_card_import:"
+_IMPORT_CACHE_TTL_SECONDS = 900
 
 router = APIRouter(prefix="/partners", tags=["delivery-partners"])
 
@@ -765,79 +771,131 @@ def delete_zone_rule(
 
 
 @router.post("/{code}/import")
-def import_rate_card(
+def import_master_rate_guide(
     code: str,
     file: UploadFile = File(...),
     dry_run: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF)),
 ):
-    """Rule-based import: upload the vendor's own rate sheet.
-
-    Every call — dry-run or real — parses, runs sanity checks, stages the
-    rows, and computes sample customer quotes for a spread of the imported
-    zones so a misread sheet (shifted column, wrong units, an unresolvable
-    zone) surfaces as a wrong-looking price BEFORE it reaches customers, not
-    after. `dry_run=true` stops there and rolls back; a real import commits
-    only after the same verification has run.
+    """Import a hand-authored Markdown master rate guide (.md/.markdown, an
+    'ALL'/'MASTER' target code, or content starting with '# '). This is a
+    distinct, unambiguous authoring format — not a vendor-file parsing
+    problem — so it keeps its own single-step endpoint. For uploading a
+    vendor's own rate card (Excel/CSV/PDF/image, any layout), use
+    `/{code}/import/preview` + `/{code}/import/commit` instead.
     """
     code_upper = code.upper()
     filename_lower = (file.filename or "").lower()
     content = file.file.read()
 
-    preview_rows: List[dict] = []
-    # If the file is a Markdown rate guide (.md / .markdown / ALL target / begins with #)
     is_markdown = (
         filename_lower.endswith((".md", ".markdown"))
         or code_upper in ("ALL", "MASTER")
         or content[:200].lstrip().startswith(b"# ")
     )
-    if is_markdown:
-        get_pricing_config(db)
-        result = sync_markdown_rate_guide(db, content, target_partner=code_upper, dry_run=dry_run)
-        if not dry_run:
-            audit_service.record(
-                db, action="delivery_partner.import_master_guide", actor=current_user,
-                entity_type="delivery_partner", entity_id=None,
-                new_value={"partner_code": code_upper, "filename": file.filename, **result},
-            )
-        return result
+    if not is_markdown:
+        raise HTTPException(
+            400,
+            "This endpoint only accepts a Markdown master rate guide. "
+            "Use /{code}/import/preview and /{code}/import/commit to upload a vendor's rate card.",
+        )
 
-    # Check if tabular zone mapping (CSV, TSV, or generic sheet)
-    is_tabular = filename_lower.endswith((".csv", ".tsv")) or code_upper not in PARSERS
-    if is_tabular:
-        zones, slabs, warnings, preview_rows = parse_zone_mapping_table(content, file.filename or "")
-    else:
-        parser = PARSERS.get(code_upper)
-        try:
-            zones, slabs, warnings = parser(content)
-        except Exception as exc:
-            # Fallback to tabular parser
-            try:
-                zones, slabs, warnings, preview_rows = parse_zone_mapping_table(content, file.filename or "")
-            except Exception:
-                raise HTTPException(422, f"Could not parse file: {exc}")
+    get_pricing_config(db)
+    result = sync_markdown_rate_guide(db, content, target_partner=code_upper, dry_run=dry_run)
+    if not dry_run:
+        audit_service.record(
+            db, action="delivery_partner.import_master_guide", actor=current_user,
+            entity_type="delivery_partner", entity_id=None,
+            new_value={"partner_code": code_upper, "filename": file.filename, **result},
+        )
+    return result
+
+
+@router.post("/{code}/import/preview")
+def preview_rate_card_import(
+    code: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    """Step 1 of the rate-card import wizard: extract every table AWS
+    Textract can find in the uploaded file (any vendor, any layout — Excel/
+    CSV are converted to PDF first, see `textract_import_service`) and
+    auto-suggest a column mapping for each. Nothing is written to the
+    database here; the extracted grids are cached under a short-lived token
+    so `/import/commit` doesn't need to re-run Textract (billed per call).
+    """
+    code_upper = code.upper()
+    content = file.file.read()
+    if not content:
+        raise HTTPException(422, "Uploaded file is empty.")
+
+    tables = extract_tables_from_upload(content, file.filename or "")
+    if not tables:
+        raise HTTPException(422, "No tables were detected in this file — check it actually contains a rate grid.")
+
+    import_token = uuid.uuid4().hex
+    cache_set(
+        f"{_IMPORT_CACHE_PREFIX}{import_token}",
+        {"code": code_upper, "filename": file.filename, "tables": tables},
+        ttl_seconds=_IMPORT_CACHE_TTL_SECONDS,
+    )
+
+    table_previews = []
+    for idx, grid in enumerate(tables):
+        header_row_idx, mapping, confidence = suggest_header_row_and_mapping(grid)
+        table_previews.append({
+            "table_index": idx,
+            "header_row_index": header_row_idx,
+            "suggested_mapping": mapping,
+            "confidence": confidence,
+            "row_count": len(grid),
+            "sample_rows": grid[:10],
+        })
+
+    return {"import_token": import_token, "filename": file.filename, "tables": table_previews}
+
+
+class RateCardImportCommitRequest(BaseModel):
+    import_token: str
+    table_index: int = 0
+    header_row_index: int
+    column_mapping: Dict[str, Optional[int]]
+    dry_run: bool = False
+
+
+@router.post("/{code}/import/commit")
+def commit_rate_card_import(
+    code: str,
+    body: RateCardImportCommitRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_STAFF)),
+):
+    """Step 2: apply an admin-confirmed column mapping against the grids
+    cached by `/import/preview`, then run the exact same verification/
+    staging/commit pipeline the import flow always has — parsing is the
+    only thing that changed.
+    """
+    code_upper = code.upper()
+    cached = cache_get(f"{_IMPORT_CACHE_PREFIX}{body.import_token}")
+    if not cached:
+        raise HTTPException(410, "This import preview has expired — please re-upload the file.")
+
+    tables = cached.get("tables") or []
+    if body.table_index < 0 or body.table_index >= len(tables):
+        raise HTTPException(422, f"Invalid table_index {body.table_index} — this file had {len(tables)} table(s).")
+    grid = tables[body.table_index]
+
+    zones, slabs, warnings, preview_rows = grid_to_zones_and_slabs(
+        grid, body.header_row_index, body.column_mapping,
+        source_label=cached.get("filename") or "textract import",
+    )
 
     if not zones and not slabs:
-        raise HTTPException(422, "Nothing recognisable in this file — check it's the right vendor's sheet.")
+        raise HTTPException(422, "Nothing recognisable with this column mapping — adjust it and try again.")
 
     warnings = list(warnings) + validate_parsed_data(zones, slabs)
-
-    if not preview_rows and zones:
-        preview_rows = [
-            {
-                "row_index": i + 1,
-                "country": z.get("country") or z.get("match_value", "").title(),
-                "match_type": z.get("match_type", "COUNTRY"),
-                "match_value": z.get("match_value", ""),
-                "zone": z.get("zone", ""),
-                "service": z.get("service") or "—",
-                "status": "VALID",
-                "status_label": "Valid Mapping",
-                "notes": f"Mapped to Zone {z.get('zone', '')}",
-            }
-            for i, z in enumerate(zones[:100])
-        ]
 
     # Bootstrap the global pricing config OUTSIDE the staged-import
     # transaction: get_pricing_config() commits when creating its default row
@@ -851,10 +909,10 @@ def import_rate_card(
     try:
         sample_quotes = verify_sample_quotes(db, code_upper, zones)
     finally:
-        if dry_run:
+        if body.dry_run:
             db.rollback()
 
-    if dry_run:
+    if body.dry_run:
         return {
             "dry_run": True, "zones_found": len(zones), "slabs_found": len(slabs),
             "warnings": warnings, "preview_rows": preview_rows,
@@ -865,7 +923,7 @@ def import_rate_card(
     audit_service.record(
         db, action="delivery_partner.import", actor=current_user,
         entity_type="delivery_partner", entity_id=None,
-        new_value={"partner_code": code_upper, "filename": file.filename, **staged},
+        new_value={"partner_code": code_upper, "filename": cached.get("filename"), **staged},
     )
     db.commit()
     return {"dry_run": False, "warnings": warnings, "preview_rows": preview_rows, "sample_quotes": sample_quotes, **staged}

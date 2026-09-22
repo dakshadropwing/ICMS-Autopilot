@@ -1015,7 +1015,7 @@ function ExecutiveFullPageView({
             sub: 'All-time volume',
             color: 'stat-card--indigo',
             icon: Package,
-            iconBg: 'bg-[var(--brand-light)] text-[var(--brand-hover)]'
+            iconBg: 'bg-indigo-100 text-indigo-700'
           },
           {
             key: 'active',

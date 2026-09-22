@@ -26,6 +26,7 @@ apscheduler==3.10.4
 razorpay==2.0.1
 reportlab==5.0.1
 redis==5.2.1
+boto3==1.43.99
 
 # Testing
 pytest==9.0.1

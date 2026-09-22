@@ -55,6 +55,10 @@ export type {
   LaneCountryRow,
   LaneRateRow,
   PartnerZoneRule,
+  RateCardFieldMapping,
+  RateCardTableSuggestion,
+  RateCardImportPreview,
+  RateCardImportCommitPayload,
 } from './delivery-partners';
 export type { AeroBillData } from './shipments';
 

@@ -105,10 +105,10 @@ export default function CrmDashboardSection({
         <div className="stat-card stat-card--indigo cursor-pointer" onClick={() => onNavigate('leads')}>
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Total Leads</span>
-            <div className="p-2 bg-[var(--brand-light)]/80 text-[var(--brand-hover)] rounded-xl shadow-xs"><Users size={16} /></div>
+            <div className="p-2 bg-indigo-100/80 text-indigo-600 rounded-xl shadow-xs"><Users size={16} /></div>
           </div>
           <div className="text-2xl font-black text-slate-900">{stats?.total_leads || 0}</div>
-          <div className="text-xs text-[var(--brand-hover)] font-semibold mt-1 flex items-center gap-1">
+          <div className="text-xs text-indigo-600 font-semibold mt-1 flex items-center gap-1">
             <span>Active Pipeline</span>
             <ArrowUpRight size={12} />
           </div>
@@ -117,10 +117,10 @@ export default function CrmDashboardSection({
         <div className="stat-card stat-card--amber cursor-pointer transition-all hover:scale-[1.02] hover:border-amber-300" onClick={() => onNavigate('leads?stage=Qualified')} title="Filter qualified leads">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Qualified</span>
-            <div className="p-2 bg-[var(--brand-light)]/80 text-[var(--brand-hover)] rounded-xl shadow-xs"><TrendingUp size={16} /></div>
+            <div className="p-2 bg-amber-100/80 text-amber-600 rounded-xl shadow-xs"><TrendingUp size={16} /></div>
           </div>
           <div className="text-2xl font-black text-slate-900">{stats?.qualified_leads || 0}</div>
-          <div className="text-xs text-[var(--brand-hover)] font-semibold mt-1 flex items-center justify-between">
+          <div className="text-xs text-amber-600 font-semibold mt-1 flex items-center justify-between">
             <span>High Intent</span>
             <span className="text-[10px] text-slate-400 font-normal">↳ filter</span>
           </div>
@@ -153,10 +153,10 @@ export default function CrmDashboardSection({
         <div className="stat-card stat-card--sky cursor-pointer transition-all hover:scale-[1.02] hover:border-sky-300" onClick={() => onNavigate('pipeline')} title="View sales pipeline Kanban">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs uppercase font-bold tracking-wider">Pipeline Value</span>
-            <div className="p-2 bg-[var(--brand-light)]/80 text-[var(--brand-hover)] rounded-xl shadow-xs"><DollarSign size={16} /></div>
+            <div className="p-2 bg-sky-100/80 text-sky-600 rounded-xl shadow-xs"><DollarSign size={16} /></div>
           </div>
           <div className="text-2xl font-black text-slate-900">₹{(stats?.pipeline_value_inr || 0).toLocaleString()}</div>
-          <div className="text-xs text-[var(--brand-hover)] font-semibold mt-1 truncate">Exp: ₹{(stats?.expected_revenue_inr || 0).toLocaleString()}</div>
+          <div className="text-xs text-sky-600 font-semibold mt-1 truncate">Exp: ₹{(stats?.expected_revenue_inr || 0).toLocaleString()}</div>
         </div>
       </div>
 

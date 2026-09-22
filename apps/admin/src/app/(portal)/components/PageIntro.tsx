@@ -2,6 +2,8 @@
 
 import { LucideIcon } from 'lucide-react';
 import { ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { getCategoryStyleForPath } from './navCategoryStyles';
 
 /**
  * Unified page header — handles icon, title, stat badge, description,
@@ -26,6 +28,9 @@ export default function PageIntro({
   /** Inline content below the header row — e.g. filter pills */
   children?: ReactNode;
 }) {
+  const pathname = usePathname();
+  const accent = getCategoryStyleForPath(pathname || '');
+
   return (
     <div className="premium-bezel mb-6 p-4 md:p-5 transition-all">
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -33,7 +38,7 @@ export default function PageIntro({
         <div className="flex items-center gap-3.5 min-w-0">
           <div
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-lg shadow-indigo-950/10"
-            style={{ background: 'var(--brand-gradient)' }}
+            style={{ background: accent.gradient }}
           >
             <Icon size={19} className="text-white" strokeWidth={2.2} />
           </div>
