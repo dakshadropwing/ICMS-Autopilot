@@ -208,14 +208,26 @@ export default function VendorPricingMasterSection({
     }
   };
 
-  // Modal Rate Card Upload
+  // Modal Rate Card Upload — quick path: analyze with AWS Textract and commit
+  // using its top suggested column mapping for the first detected table,
+  // with no manual mapping-confirmation step (that's what the full Import
+  // tab wizard is for; this modal is the fast "just upload it" shortcut).
   const handleModalUpload = async (dryRun: boolean) => {
     if (!uploadFile || !uploadPartnerCode) return;
     setUploadingRateCard(true);
     setUploadModalError(null);
     setUploadModalResult(null);
     try {
-      const res = await deliveryPartnersApi.importRateCard(uploadPartnerCode, uploadFile, dryRun);
+      const preview = await deliveryPartnersApi.previewRateCardImport(uploadPartnerCode, uploadFile);
+      const table = preview.tables[0];
+      if (!table) throw new Error('No tables were detected in this file.');
+      const res = await deliveryPartnersApi.commitRateCardImport(uploadPartnerCode, {
+        import_token: preview.import_token,
+        table_index: table.table_index,
+        header_row_index: table.header_row_index,
+        column_mapping: table.suggested_mapping,
+        dry_run: dryRun,
+      });
       setUploadModalResult(res);
       if (!dryRun) {
         await loadPartnerTables();
