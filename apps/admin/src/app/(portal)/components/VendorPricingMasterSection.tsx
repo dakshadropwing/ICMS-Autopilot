@@ -229,7 +229,7 @@ export default function VendorPricingMasterSection({
   };
 
   return (
-    <div className="space-y-3 max-w-[1440px] mx-auto pb-8">
+    <div className="flex flex-col gap-4 max-w-[1440px] mx-auto pb-8">
       {/* ── Compact Header Row ── */}
       <div className="flex items-center justify-between gap-3 pt-1 pb-1">
         <div className="flex items-center gap-3">

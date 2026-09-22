@@ -400,7 +400,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="px-3 text-[10px] font-extrabold tracking-[0.1em] text-[var(--text-muted)] uppercase mb-3 flex items-center justify-between">
                 <span>{cat.name}</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {cat.items.map(item => {
                   const isActive = item.href === activeHref;
                   const ItemIcon = item.icon;
