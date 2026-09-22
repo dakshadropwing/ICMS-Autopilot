@@ -139,7 +139,7 @@ function NdrForm({
           <select
             value={action}
             onChange={(e) => setAction(e.target.value as NdrAction)}
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+            className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
           >
             {NDR_ACTIONS.map((a) => (
               <option key={a} value={a}>
@@ -163,7 +163,7 @@ function NdrForm({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Where you attempted"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+              className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
             />
           </div>
           {needsDate && (
@@ -175,7 +175,7 @@ function NdrForm({
                 type="date"
                 value={rescheduledDate}
                 onChange={(e) => setRescheduledDate(e.target.value)}
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+                className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
               />
             </div>
           )}
@@ -190,7 +190,7 @@ function NdrForm({
             onChange={(e) => setRemarks(e.target.value)}
             rows={2}
             placeholder="What you saw on the ground"
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] resize-none transition-colors"
+            className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] resize-none transition-colors"
           />
         </div>
 
@@ -304,7 +304,7 @@ function CashForm({
             inputMode="numeric"
             autoComplete="off"
             placeholder="••••"
-            className="mt-1.5 w-full px-4 py-4 bg-white border border-gray-200 rounded-2xl text-center text-2xl font-bold tracking-[0.4em] outline-none focus:border-[var(--brand-muted)] transition-colors"
+            className="premium-bezel mt-1.5 w-full px-4 py-4 text-center text-2xl font-bold tracking-[0.4em] outline-none focus:border-[var(--brand-muted)] transition-colors"
           />
         </div>
 
@@ -317,7 +317,7 @@ function CashForm({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               inputMode="decimal"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+              className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
             />
           </div>
           <div>
@@ -328,7 +328,7 @@ function CashForm({
               value={receipt}
               onChange={(e) => setReceipt(e.target.value)}
               placeholder="Optional"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+              className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
             />
           </div>
         </div>
@@ -341,7 +341,7 @@ function CashForm({
             value={branch}
             onChange={(e) => setBranch(e.target.value)}
             placeholder="Depositing branch"
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+            className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
           />
         </div>
 
@@ -353,7 +353,7 @@ function CashForm({
             value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
             rows={2}
-            className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] resize-none transition-colors"
+            className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] resize-none transition-colors"
           />
         </div>
 

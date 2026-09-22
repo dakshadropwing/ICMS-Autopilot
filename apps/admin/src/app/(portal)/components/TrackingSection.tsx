@@ -106,7 +106,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
           value={awb}
           onChange={e => setAwb(e.target.value)}
           placeholder="Enter AWB Number (e.g. AWB-260920-123456)…"
-          className="w-full pl-12 pr-28 py-3.5 text-base border border-gray-200 rounded-2xl focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-4 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all bg-white"
+          className="premium-bezel w-full pl-12 pr-28 py-3.5 text-base focus:border-[var(--brand-tint-border,#C6E6C9)] focus:ring-4 focus:ring-[var(--brand-tint-border,#C6E6C9)] outline-none transition-all"
         />
         <button 
           type="submit"
@@ -130,7 +130,8 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
       )}
 
       {shipment && (
-        <div className="table-card overflow-hidden mt-4 animate-in">
+        <div className="p-1.5 rounded-[2rem] bg-black/5 mt-4 animate-in">
+          <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] overflow-hidden">
           {/* Header */}
           <div className="p-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-gray-50 to-white">
             <div>
@@ -214,7 +215,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                            <MapPin size={16} />}
                         </div>
                         
-                        <div className="w-[calc(100%-3.5rem)] md:w-[calc(50%-3rem)] p-3.5 rounded-xl border border-gray-100 bg-white">
+                        <div className="premium-bezel w-[calc(100%-3.5rem)] md:w-[calc(50%-3rem)] p-3.5">
                           <div className="flex items-center justify-between mb-1">
                             <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-700'}`}>
                               {(event.title || event.status || '').replace(/_/g, ' ')}
@@ -243,13 +244,14 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
               );
             })()}
           </div>
+          </div>
         </div>
       )}
 
       {/* ── Modal for Adding Milestone ────────────────────────── */}
       {showAddModal && shipment && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4">
+          <div className="premium-bezel max-w-lg w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-gray-900">Record Tracking Milestone</h3>
@@ -266,7 +268,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <select
                   value={eventStatus}
                   onChange={e => setEventStatus(e.target.value)}
-                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold bg-white focus:ring-2 focus:ring-[#2C6E35] outline-none"
+                  className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-[#2C6E35] outline-none"
                 >
                   {[
                     'booked', 'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified',

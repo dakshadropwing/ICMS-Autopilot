@@ -124,7 +124,7 @@ export default function MediaLibraryPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 min-h-[500px]">
+      <div className="premium-bezel p-6 min-h-[500px]">
         <div className="flex items-center gap-4 mb-6">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />

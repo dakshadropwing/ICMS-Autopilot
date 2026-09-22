@@ -133,7 +133,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] border border-gray-100 overflow-hidden">
+    <div className="premium-bezel ,0,0,0.05)] overflow-hidden">
       <button
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center justify-between p-5 text-left"
@@ -570,7 +570,7 @@ export default function DeliveryPartnersSection() {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] border border-gray-100 p-5">
+      <div className="premium-bezel ,0,0,0.05)] p-5">
         <h4 className="text-xs font-bold uppercase tracking-wide text-[#565C56] mb-3">Add Partner</h4>
         <div className="flex items-center gap-3 flex-wrap">
           <input placeholder="Code (e.g. SKYNET)" value={newCode} onChange={(e) => setNewCode(e.target.value.toUpperCase())} className="px-3 py-2 border border-gray-200 rounded-lg text-sm w-40" />

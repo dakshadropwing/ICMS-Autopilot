@@ -178,14 +178,14 @@ export default function AdminLoginPage() {
   const inputStyle: React.CSSProperties = {
     width: '100%',
     border: '1px solid #d1d5db',
-    borderRadius: '0px',
-    padding: '0.5625rem 0.75rem',
+    borderRadius: '1rem',
+    padding: '0.75rem 1rem',
     fontSize: '0.875rem',
     color: '#0f172a',
     background: '#fff',
     outline: 'none',
     boxSizing: 'border-box',
-    transition: 'border-color 100ms',
+    transition: 'all 200ms ease-out',
   };
   const labelStyle: React.CSSProperties = {
     display: 'block',
@@ -246,7 +246,8 @@ export default function AdminLoginPage() {
 
       {/* Right panel — form */}
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
-        <div style={{ width: '100%', maxWidth: 360 }}>
+        <div className="p-1.5 rounded-[2.5rem] bg-black/5 w-full max-w-[420px]">
+          <div className="bg-white rounded-[calc(2.5rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-8 sm:p-10">
 
           {/* ── LOGIN STEP ─────────────────────────────────────────────── */}
           {step === 'login' && (
@@ -324,7 +325,7 @@ export default function AdminLoginPage() {
 
                 <button
                   type="submit" disabled={loading}
-                  style={{ width: '100%', background: loading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  style={{ width: '100%', background: loading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
                   onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#14501C'; }}
                   onMouseLeave={e => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#1A4A22'; }}
                 >
@@ -379,7 +380,7 @@ export default function AdminLoginPage() {
                 </div>
                 <button
                   type="submit" disabled={fpLoading}
-                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
                 >
                   {fpLoading
                     ? 'Sending...'
@@ -483,7 +484,7 @@ export default function AdminLoginPage() {
 
                 <button
                   type="submit" disabled={fpLoading}
-                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '0px', padding: '0.625rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                  style={{ width: '100%', background: fpLoading ? '#93c5fd' : '#1A4A22', color: '#fff', fontWeight: 600, fontSize: '0.875rem', border: 'none', borderRadius: '1rem', padding: '0.875rem 1rem', cursor: fpLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'all 200ms' }}
                 >
                   {fpLoading
                     ? 'Updating...'
@@ -493,6 +494,7 @@ export default function AdminLoginPage() {
               </form>
             </>
           )}
+          </div>
         </div>
       </div>
 

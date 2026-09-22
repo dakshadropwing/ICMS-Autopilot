@@ -923,7 +923,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <select
                         value={statusVal}
                         onChange={e => setStatusVal(e.target.value)}
-                        className="border border-gray-300 rounded-xl px-4 py-2 text-xs font-bold bg-white focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                        className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
                       >
                         <option value={currentShipment?.status || shipment.status}>
                           -- Select Next Transition --
@@ -1323,7 +1323,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   {shipment.tracking_events.map((ev: any, idx: number) => (
                     <div key={ev.id || idx} className="relative group">
                       <div className="absolute -left-[31px] top-1 w-4 h-4 rounded-full bg-[#2C6E35] ring-4 ring-emerald-100" />
-                      <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-xs">
+                      <div className="premium-bezel p-4">
                         <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
                           <span className="font-extrabold text-xs text-gray-900 uppercase">
                             {ev.status.replace(/_/g, ' ')}

@@ -356,7 +356,7 @@ export function StatCard({
   color: string;
 }) {
   return (
-    <div className="bg-white rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.03)] p-6 flex items-start space-x-4 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-1 transition-all duration-300">
+    <div className="premium-bezel ,0,0,0.03)] p-6 flex items-start space-x-4 hover:,0,0,0.06)] hover:-translate-y-1 transition-all duration-300">
       <div className={`w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 bg-gradient-to-br ${color} shadow-inner`}>
         {icon}
       </div>
@@ -408,7 +408,7 @@ function Modal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8 max-h-[90vh] overflow-y-auto`}>
+      <div className={`premium-bezel relative /95 w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8 max-h-[90vh] overflow-y-auto`}>
         <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
           <h3 className="text-xl font-bold text-[#171A17] tracking-tight">{title}</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
@@ -1582,7 +1582,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
               </button>
 
               {showPrintMenu && (
-                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-100">
+                <div className="premium-bezel absolute right-0 top-full mt-1.5 w-64 z-50 py-1.5 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-100">
                   <div className="px-3 py-1.5 border-b border-slate-100 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                     Shipment Documents
                   </div>
@@ -1858,7 +1858,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       />
 
       {/* Primary Filters Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+      <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5">
         <div className="flex items-center gap-2.5">
           <h2 className="text-lg font-bold text-slate-900">Shipments Master List</h2>
           <span className="bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] text-xs px-3 py-1 rounded-full font-bold border border-[var(--brand-tint-border,#C6E6C9)]">
@@ -1905,7 +1905,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
           <button 
             onClick={handleExportCSV}
             title="Export CSV"
-            className="flex items-center space-x-1.5 border border-slate-300 text-slate-800 bg-white hover:bg-slate-50 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer"
+            className="premium-bezel flex items-center space-x-1.5 text-slate-800 hover:bg-slate-50 px-3.5 py-2 text-sm font-bold transition-colors cursor-pointer"
           >
             <Download size={15} />
             <span>Export CSV</span>
@@ -1913,7 +1913,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
 
           <button 
             onClick={load} 
-            className="flex items-center space-x-1.5 border border-slate-300 text-slate-800 bg-white hover:bg-slate-50 px-3.5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer"
+            className="premium-bezel flex items-center space-x-1.5 text-slate-800 hover:bg-slate-50 px-3.5 py-2 text-sm font-bold transition-colors cursor-pointer"
           >
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
@@ -1989,7 +1989,8 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       )}
 
       {/* Main Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <div className="p-1.5 rounded-[2rem] bg-black/5 scroll-mt-6">
+        <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[var(--brand-dark,#1A4A22)] animate-spin" /></div>
         ) : sortedShipments.length === 0 ? (
@@ -2181,6 +2182,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   );
@@ -2250,7 +2252,7 @@ export function ReportsSection() {
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             {/* ── Left Side Date Range Filter (From / To) ── */}
-            <div className="flex items-center gap-1.5 bg-white border border-slate-200/90 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
+            <div className="premium-bezel flex items-center gap-1.5 px-3 py-1.5 text-xs">
               <Calendar size={14} className="text-slate-400 shrink-0" />
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">From</span>
@@ -2970,7 +2972,8 @@ export function CustomersSection() {
         </div>
       )}
 
-      <div className="table-card">
+      <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full scroll-mt-6">
+        <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] flex flex-col overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center h-48">
             <RefreshCw size={22} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
@@ -3095,6 +3098,7 @@ export function CustomersSection() {
             <span>Showing {filtered.length} of {users.length} records</span>
           </div>
         )}
+        </div>
       </div>
 
       {selectedCustomerId && (
@@ -3297,7 +3301,7 @@ export function SupportSection() {
                   disabled={updatingStatus}
                   value={activeTicket.status}
                   onChange={(e) => handleStatusChange(e.target.value)}
-                  className="text-xs border border-gray-200 rounded-xl px-2.5 py-1.5 bg-white font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                  className="premium-bezel text-xs px-2.5 py-1.5 font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
                 >
                   <option value="open">Open</option>
                   <option value="in_progress">In Progress</option>
@@ -3484,7 +3488,7 @@ export function PricingAdminSection() {
         <div className="p-8 text-center text-gray-500">Loading pricing rules...</div>
       ) : (
         <div className="grid lg:grid-cols-2 gap-6">
-          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+          <div className="premium-bezel p-6 space-y-4">
             <h3 className="font-bold text-gray-900 text-base border-b border-gray-100 pb-3 flex items-center gap-2">
               <Percent size={18} className="text-[#2C6E35]" /> Global Tax Defaults
             </h3>
@@ -3523,7 +3527,7 @@ export function PricingAdminSection() {
             </form>
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+          <div className="premium-bezel p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
                 <Globe size={18} className="text-[#2C6E35]" /> Country Rate Overrides
@@ -3719,7 +3723,7 @@ export function CouponsAdminSection() {
       {loading ? (
         <div className="p-8 text-center text-gray-500">Loading coupons...</div>
       ) : coupons.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
+        <div className="premium-bezel p-10 text-center">
           <Tag size={32} className="mx-auto text-gray-300 mb-3" />
           <h3 className="font-bold text-gray-900 text-base">No active promo codes</h3>
           <p className="text-xs text-gray-500 mt-1">Create discount codes to offer special rates for first-time customers or seasonal sales.</p>
@@ -3733,7 +3737,7 @@ export function CouponsAdminSection() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {coupons.map(c => (
-            <div key={c.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex flex-col justify-between">
+            <div key={c.id} className="premium-bezel p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-mono font-bold text-base text-[#2C6E35] bg-[#EAF5EB] px-3 py-1 rounded-lg">

@@ -27,7 +27,7 @@ export default function PageIntro({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-6 p-4 md:p-5 bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-[var(--shadow-card)] transition-all hover:border-slate-300">
+    <div className="premium-bezel mb-6 p-4 md:p-5 /90 )] transition-all hover:border-slate-300">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         {/* Left: icon + title cluster */}
         <div className="flex items-center gap-3.5 min-w-0">

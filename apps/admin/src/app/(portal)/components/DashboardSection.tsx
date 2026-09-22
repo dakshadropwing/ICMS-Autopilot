@@ -164,7 +164,7 @@ export default function DashboardSection() {
       sub: 'Click to show all', 
       icon: Package, 
       tint: 'stat-card--indigo', 
-      iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+      iconBg: 'bg-indigo-50 text-indigo-600',
       filterKey: 'all',
       filterValue: '',
       active: colFilters.status === '' && !activeFilterName
@@ -175,7 +175,7 @@ export default function DashboardSection() {
       sub: 'Filter moving shipments', 
       icon: TrendingUp, 
       tint: 'stat-card--sky', 
-      iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+      iconBg: 'bg-sky-50 text-sky-600',
       filterKey: 'in_transit',
       filterValue: 'in_transit',
       active: colFilters.status === 'in_transit'
@@ -186,7 +186,7 @@ export default function DashboardSection() {
       sub: 'Filter revenue shipments', 
       icon: DollarSign, 
       tint: 'stat-card--emerald', 
-      iconBg: 'bg-emerald-100 text-emerald-600',
+      iconBg: 'bg-emerald-50 text-emerald-600',
       filterKey: 'delivered',
       filterValue: 'delivered',
       active: colFilters.status === 'delivered' && activeFilterName === 'Revenue Shipments'
@@ -197,7 +197,7 @@ export default function DashboardSection() {
       sub: 'Filter pending / pickup', 
       icon: Clock, 
       tint: 'stat-card--amber', 
-      iconBg: 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]',
+      iconBg: 'bg-amber-50 text-amber-600',
       filterKey: 'pending',
       filterValue: 'pending',
       active: colFilters.status === 'pending'
@@ -284,55 +284,62 @@ export default function DashboardSection() {
         }
       />
 
-      {/* ── Top interactive stat filter cards ────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* ── Top interactive stat filter cards (Double-Bezel) ────────── */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 md:gap-8">
         {topStats.map((c, i) => {
           const isCurrentActive = c.active;
+          const isFeatured = i === 0;
           return (
-            <button
+            <div
               key={c.label}
-              type="button"
-              onClick={() => {
-                if (c.filterKey === 'all') {
-                  handleClearAllFilters();
-                } else if (c.label === 'Total Revenue') {
-                  handleStatCardClick('delivered', 'Revenue Shipments');
-                } else {
-                  handleStatCardClick(c.filterValue, c.label);
-                }
-              }}
-              className={`stat-card ${c.tint} text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative group ${
-                isCurrentActive 
-                  ? 'ring-2 ring-[var(--brand-primary,#2C6E35)] shadow-md bg-[var(--brand-light,#EAF5EB)]/40 border-[var(--brand-primary,#2C6E35)]' 
-                  : 'hover:border-slate-300'
-              }`}
-              style={{ animationDelay: `${i * 60}ms` }}
+              className={`p-1.5 rounded-[2rem] bg-black/5 transition-all duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                isFeatured ? 'md:col-span-2 md:row-span-2' : 'md:col-span-2 xl:col-span-2'
+              } ${isCurrentActive ? 'ring-1 ring-black/10 shadow-sm' : ''} group`}
+              style={{ animationDelay: `${i * 80}ms` }}
             >
-              {isCurrentActive && (
-                <div className="absolute top-2.5 right-2.5 flex items-center gap-1 bg-[var(--brand-primary,#2C6E35)] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
-                  <Check size={10} strokeWidth={3} />
-                  <span>Filtered</span>
-                </div>
-              )}
-              <div className="flex items-center gap-3">
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm ${c.iconBg}`}>
-                  <c.icon size={20} strokeWidth={2.5} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight truncate">{c.value}</div>
-                  <div className="text-xs font-semibold text-slate-600 flex items-center gap-1">
-                    <span>{c.label}</span>
-                    <span className="text-[10px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity font-normal">
-                      · Filter ↴
-                    </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (c.filterKey === 'all') handleClearAllFilters();
+                  else if (c.label === 'Total Revenue') handleStatCardClick('delivered', 'Revenue Shipments');
+                  else handleStatCardClick(c.filterValue, c.label);
+                }}
+                className={`w-full h-full rounded-[calc(2rem-0.375rem)] bg-white text-left transition-all duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer relative p-6 sm:p-8 flex flex-col justify-between shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] active:scale-[0.98] ${
+                  isCurrentActive 
+                    ? 'ring-1 ring-black/5 shadow-md bg-slate-50' 
+                    : 'hover:bg-slate-50/50 hover:shadow-lg'
+                }`}
+              >
+                {isCurrentActive && (
+                  <div className="absolute top-5 right-5 flex items-center gap-1.5 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm z-10">
+                    <Check size={12} strokeWidth={3} />
+                    <span>Filtered</span>
+                  </div>
+                )}
+                
+                <div className={`flex ${isFeatured ? 'flex-col items-start gap-6' : 'items-center gap-5'} mb-8`}>
+                  <div className={`w-16 h-16 rounded-[1.25rem] flex items-center justify-center flex-shrink-0 shadow-sm ${c.iconBg} ring-1 ring-black/5 group-hover:scale-105 group-hover:-translate-y-1 transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]`}>
+                    <c.icon size={28} strokeWidth={2.5} />
+                  </div>
+                  <div className="flex-1 min-w-0 w-full">
+                    <div className={`${isFeatured ? 'text-[4.5rem]' : 'text-4xl'} font-extrabold text-slate-900 tracking-[-0.03em] truncate leading-none`}>
+                      {c.value}
+                    </div>
+                    <div className="text-sm font-bold text-slate-500 flex items-center gap-2 mt-3 tracking-tight">
+                      <span>{c.label}</span>
+                      <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity font-bold uppercase tracking-wider translate-x-[-10px] group-hover:translate-x-0 duration-500">
+                        Filter ↴
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="text-[11px] text-slate-400 mt-2 font-medium flex items-center justify-between">
-                <span>{c.sub}</span>
-                <Filter size={11} className={`text-slate-400 ${isCurrentActive ? 'text-[var(--brand-primary,#2C6E35)]' : ''}`} />
-              </div>
-            </button>
+
+                <div className="text-xs text-slate-400 font-semibold flex items-center justify-between border-t border-slate-100 pt-5 w-full">
+                  <span>{c.sub}</span>
+                  <Filter size={16} className={`transition-colors ${isCurrentActive ? 'text-black' : 'text-slate-300 group-hover:text-slate-500'}`} />
+                </div>
+              </button>
+            </div>
           );
         })}
       </div>
@@ -341,152 +348,156 @@ export default function DashboardSection() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         
         {/* Shipment Status Donut with Filterable Legend */}
-        <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Package size={16} className="text-[var(--brand-dark,#1A4A22)]" />
-              <span>Shipment Status Breakdown</span>
-            </h3>
-            <button
-              onClick={() => handleClearAllFilters()}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 px-2.5 py-1 rounded-full cursor-pointer transition-colors"
-            >
-              {total} Total (View All)
-            </button>
-          </div>
-
-          <div className="flex items-center gap-8 flex-wrap">
-            <div className="relative w-32 h-32 flex-shrink-0">
-              <svg width="100%" height="100%" viewBox="0 0 42 42" className="transform -rotate-90">
-                <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#F1F5F9" strokeWidth="8"></circle>
-                {delivered > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#22C55E" strokeWidth="8" strokeDasharray={deliveredDash} strokeDashoffset={deliveredOffset}></circle>}
-                {inTransit > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#3A6E44" strokeWidth="8" strokeDasharray={inTransitDash} strokeDashoffset={inTransitOffset}></circle>}
-                {pending > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#F97316" strokeWidth="8" strokeDasharray={pendingDash} strokeDashoffset="25"></circle>}
-              </svg>
-              <button 
-                type="button" 
-                onClick={() => handleClearAllFilters()} 
-                className="absolute inset-0 flex flex-col items-center justify-center hover:scale-105 transition-transform"
-                title="Click to clear filters and show all shipments"
+        <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
+          <div className="w-full h-full rounded-[calc(2rem-0.375rem)] bg-white p-8 sm:p-10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] flex flex-col">
+            <div className="flex items-center justify-between mb-10">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Package size={18} className="text-black" />
+                <span>Shipment Status Breakdown</span>
+              </h3>
+              <button
+                onClick={() => handleClearAllFilters()}
+                className="text-xs font-bold text-slate-600 hover:text-black bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-full cursor-pointer transition-colors"
               >
-                <span className="text-xl font-extrabold text-slate-900">{total}</span>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Total</span>
+                {total} Total (View All)
               </button>
             </div>
 
-            <div className="space-y-2.5 flex-1 min-w-[180px]">
-              {[
-                { color: 'bg-amber-500', label: 'Pending', key: 'pending', val: pending, pct: total > 0 ? Math.round((pending / total) * 100) : 0 },
-                { color: 'bg-[var(--brand-primary,#2C6E35)]', label: 'In Transit', key: 'in_transit', val: inTransit, pct: total > 0 ? Math.round((inTransit / total) * 100) : 0 },
-                { color: 'bg-green-500', label: 'Delivered', key: 'delivered', val: delivered, pct: total > 0 ? Math.round((delivered / total) * 100) : 0 },
-              ].map(r => {
-                const isItemActive = colFilters.status === r.key;
-                return (
-                  <button
-                    key={r.label}
-                    type="button"
-                    onClick={() => handleStatCardClick(r.key, r.label)}
-                    className={`w-full flex items-center justify-between text-xs font-medium p-2 rounded-xl transition-all cursor-pointer text-left ${
-                      isItemActive 
-                        ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-bold ring-1 ring-[var(--brand-primary,#2C6E35)]' 
-                        : 'hover:bg-slate-50 text-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-2.5 h-2.5 rounded-full ${r.color}`} />
-                      <span>{r.label}</span>
-                    </div>
-                    <div className="flex items-center gap-2 font-bold text-slate-900">
-                      <span>{r.val}</span>
-                      <span className="text-slate-400 font-medium text-[11px]">({r.pct}%)</span>
-                      <span className="text-[10px] text-slate-400 font-normal ml-1">↳ filter</span>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="flex items-center gap-12 flex-wrap flex-1 content-center justify-center lg:justify-start">
+              <div className="relative w-40 h-40 flex-shrink-0">
+                <svg width="100%" height="100%" viewBox="0 0 42 42" className="transform -rotate-90 drop-shadow-sm">
+                  <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#f1f5f9" strokeWidth="8"></circle>
+                  {delivered > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#10b981" strokeWidth="8" strokeDasharray={deliveredDash} strokeDashoffset={deliveredOffset} className="transition-all duration-1000 ease-[cubic-bezier(0.32,0.72,0,1)]"></circle>}
+                  {inTransit > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#0ea5e9" strokeWidth="8" strokeDasharray={inTransitDash} strokeDashoffset={inTransitOffset} className="transition-all duration-1000 ease-[cubic-bezier(0.32,0.72,0,1)]"></circle>}
+                  {pending > 0 && <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#f59e0b" strokeWidth="8" strokeDasharray={pendingDash} strokeDashoffset="25" className="transition-all duration-1000 ease-[cubic-bezier(0.32,0.72,0,1)]"></circle>}
+                </svg>
+                <button 
+                  type="button" 
+                  onClick={() => handleClearAllFilters()} 
+                  className="absolute inset-0 flex flex-col items-center justify-center hover:scale-110 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]"
+                  title="Click to clear filters and show all shipments"
+                >
+                  <span className="text-3xl font-extrabold text-slate-900 leading-none">{total}</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Total</span>
+                </button>
+              </div>
+
+              <div className="space-y-4 flex-1 min-w-[200px]">
+                {[
+                  { color: 'bg-amber-500', label: 'Pending', key: 'pending', val: pending, pct: total > 0 ? Math.round((pending / total) * 100) : 0 },
+                  { color: 'bg-sky-500', label: 'In Transit', key: 'in_transit', val: inTransit, pct: total > 0 ? Math.round((inTransit / total) * 100) : 0 },
+                  { color: 'bg-emerald-500', label: 'Delivered', key: 'delivered', val: delivered, pct: total > 0 ? Math.round((delivered / total) * 100) : 0 },
+                ].map(r => {
+                  const isItemActive = colFilters.status === r.key;
+                  return (
+                    <button
+                      key={r.label}
+                      type="button"
+                      onClick={() => handleStatCardClick(r.key, r.label)}
+                      className={`w-full flex items-center justify-between text-xs font-medium p-3.5 rounded-[1.25rem] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer text-left hover:scale-[1.02] ${
+                        isItemActive 
+                          ? 'bg-black text-white font-bold shadow-md' 
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-3.5 h-3.5 rounded-full shadow-sm ${r.color}`} />
+                        <span className={isItemActive ? 'text-white text-sm font-bold' : 'text-slate-700 text-sm font-semibold'}>{r.label}</span>
+                      </div>
+                      <div className={`flex items-center gap-2 font-bold ${isItemActive ? 'text-white' : 'text-slate-900'}`}>
+                        <span className="text-base">{r.val}</span>
+                        <span className={`font-semibold text-xs ${isItemActive ? 'text-white/70' : 'text-slate-400'}`}>({r.pct}%)</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Performance Grid with Filter Buttons */}
-        <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-          <h3 className="text-sm font-bold text-slate-900 mb-5 flex items-center gap-2">
-            <TrendingUp size={16} className="text-emerald-600" />
-            <span>Platform Performance</span>
-          </h3>
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              { 
-                label: 'Delivered', 
-                val: delivered, 
-                bg: 'stat-card--emerald', 
-                icon: CheckCircle2, 
-                iconCls: 'text-green-600',
-                onClick: () => handleStatCardClick('delivered', 'Delivered'),
-                active: colFilters.status === 'delivered',
-                subtitle: 'Filter delivered'
-              },
-              { 
-                label: 'Cancelled', 
-                val: cancelled, 
-                bg: 'stat-card--rose', 
-                icon: XCircle, 
-                iconCls: 'text-rose-500',
-                onClick: () => handleStatCardClick('cancelled', 'Cancelled'),
-                active: colFilters.status === 'cancelled',
-                subtitle: 'Filter cancelled'
-              },
-              { 
-                label: 'In Transit', 
-                val: inTransit, 
-                bg: 'stat-card--sky', 
-                icon: Truck, 
-                iconCls: 'text-sky-600',
-                onClick: () => handleStatCardClick('in_transit', 'In Transit'),
-                active: colFilters.status === 'in_transit',
-                subtitle: 'Filter moving shipments'
-              },
-              { 
-                label: 'Picked Up', 
-                val: pickedUp, 
-                bg: 'stat-card--indigo', 
-                icon: PackageCheck, 
-                iconCls: 'text-indigo-600',
-                onClick: () => handleStatCardClick('picked_up', 'Picked Up'),
-                active: colFilters.status === 'picked_up',
-                subtitle: 'Filter picked up'
-              },
-            ].map(c => (
-              <button
-                key={c.label}
-                type="button"
-                onClick={c.onClick}
-                className={`stat-card ${c.bg} !p-4 rounded-xl text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
-                  c.active 
-                    ? 'ring-2 ring-[var(--brand-primary,#2C6E35)] shadow-md bg-[var(--brand-light,#EAF5EB)]/40 border-[var(--brand-primary,#2C6E35)]' 
-                    : 'hover:border-slate-300'
-                }`}
-              >
-                {c.active && (
-                  <div className="absolute top-2 right-2 flex items-center gap-1 bg-[var(--brand-primary,#2C6E35)] text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-xs">
-                    <Check size={8} strokeWidth={3} />
-                    <span>Active</span>
+        <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
+          <div className="w-full h-full rounded-[calc(2rem-0.375rem)] bg-white p-8 sm:p-10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] flex flex-col">
+            <h3 className="text-sm font-extrabold text-slate-900 mb-8 flex items-center gap-2">
+              <TrendingUp size={18} className="text-black" />
+              <span>Platform Performance</span>
+            </h3>
+            <div className="grid grid-cols-2 gap-4 flex-1">
+              {[
+                { 
+                  label: 'Delivered', 
+                  val: delivered, 
+                  bg: 'bg-emerald-50 text-emerald-900', 
+                  icon: CheckCircle2, 
+                  iconCls: 'text-emerald-500',
+                  onClick: () => handleStatCardClick('delivered', 'Delivered'),
+                  active: colFilters.status === 'delivered',
+                  subtitle: 'Filter delivered'
+                },
+                { 
+                  label: 'Cancelled', 
+                  val: cancelled, 
+                  bg: 'bg-rose-50 text-rose-900', 
+                  icon: XCircle, 
+                  iconCls: 'text-rose-500',
+                  onClick: () => handleStatCardClick('cancelled', 'Cancelled'),
+                  active: colFilters.status === 'cancelled',
+                  subtitle: 'Filter cancelled'
+                },
+                { 
+                  label: 'In Transit', 
+                  val: inTransit, 
+                  bg: 'bg-sky-50 text-sky-900', 
+                  icon: Truck, 
+                  iconCls: 'text-sky-500',
+                  onClick: () => handleStatCardClick('in_transit', 'In Transit'),
+                  active: colFilters.status === 'in_transit',
+                  subtitle: 'Filter moving shipments'
+                },
+                { 
+                  label: 'Picked Up', 
+                  val: pickedUp, 
+                  bg: 'bg-indigo-50 text-indigo-900', 
+                  icon: PackageCheck, 
+                  iconCls: 'text-indigo-500',
+                  onClick: () => handleStatCardClick('picked_up', 'Picked Up'),
+                  active: colFilters.status === 'picked_up',
+                  subtitle: 'Filter picked up'
+                },
+              ].map(c => (
+                <button
+                  key={c.label}
+                  type="button"
+                  onClick={c.onClick}
+                  className={`!p-6 rounded-[1.5rem] text-left transition-all duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer relative group ${c.bg} ${
+                    c.active ? 'ring-1 ring-black/10 shadow-lg scale-[1.02] bg-white' : 'hover:scale-[1.02] hover:shadow-md'
+                  }`}
+                >
+                  {c.active && (
+                    <div className="absolute top-3 right-3 flex items-center gap-1 bg-black text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                      <Check size={8} strokeWidth={3} />
+                      <span>Active</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="text-xs font-bold opacity-70 tracking-tight">{c.label}</div>
+                    <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform duration-500">
+                      <c.icon size={18} strokeWidth={2.5} className={c.iconCls} />
+                    </div>
                   </div>
-                )}
-                <div className="flex items-center justify-between mb-1">
-                  <div className="text-xs font-semibold text-slate-500">{c.label}</div>
-                  <c.icon size={18} strokeWidth={2.5} className={c.iconCls} />
-                </div>
-                <div className="text-xl font-extrabold text-slate-900">{c.val}</div>
-                <div className="text-[10px] text-slate-400 mt-1 font-medium">{c.subtitle}</div>
-              </button>
-            ))}
+                  <div className="text-4xl font-extrabold tabular-nums tracking-[-0.03em] leading-none mt-2">{c.val}</div>
+                  <div className="text-[10px] opacity-60 mt-4 font-bold uppercase tracking-wider">{c.subtitle}</div>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
       {/* ── Recent Shipments Table with Column Filtering & Sorting ───── */}
-      <div ref={tableRef} className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden scroll-mt-6">
+      <div ref={tableRef} className="p-1.5 rounded-[2rem] bg-black/5 scroll-mt-6">
+        <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] overflow-hidden">
         <div className="p-4 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h3 className="text-sm font-bold text-slate-900">Recent Shipments</h3>
@@ -650,6 +661,7 @@ export default function DashboardSection() {
               )}
             </tbody>
           </table>
+        </div>
         </div>
       </div>
     </div>

@@ -329,7 +329,7 @@ export default function SettingsSection() {
                       Your administrator account is shielded with 2-Factor Authentication, active session protection, and strong credential hygiene.
                     </p>
                   </div>
-                  <div className="flex items-center gap-3 bg-white/10 px-4 py-2.5 rounded-xl border border-white/10 shrink-0">
+                  <div className="premium-bezel flex items-center gap-3 /10 px-4 py-2.5 shrink-0">
                     <UserCheck className="text-emerald-400" size={20} />
                     <div className="text-left">
                       <div className="text-[10px] uppercase font-bold text-slate-300">Signed In As</div>
@@ -359,7 +359,7 @@ export default function SettingsSection() {
               </div>
 
               {/* Password Management */}
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+              <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -512,7 +512,7 @@ export default function SettingsSection() {
               </div>
 
               {/* Two-Factor Authentication (2FA) */}
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+              <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -574,7 +574,7 @@ export default function SettingsSection() {
               </div>
 
               {/* Security Preferences & Access Policies */}
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+              <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -656,7 +656,7 @@ export default function SettingsSection() {
               </div>
 
               {/* Active Connected Sessions */}
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+              <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -688,7 +688,7 @@ export default function SettingsSection() {
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        <div className={`p-2.5 rounded-xl ${sess.isCurrent ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' : 'bg-white border border-gray-200 text-gray-600'}`}>
+                        <div className={`premium-bezel p-2.5 ${sess.isCurrent ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' : ' text-gray-600'}`}>
                           {sess.device.includes('iPhone') ? <Smartphone size={18} /> : <Laptop size={18} />}
                         </div>
                         <div>
@@ -727,7 +727,7 @@ export default function SettingsSection() {
               </div>
 
               {/* Security Audit & Login Logs */}
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+              <div className="premium-bezel p-6 sm:p-8 space-y-6">
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -787,7 +787,7 @@ export default function SettingsSection() {
           )}
 
           {activeTab === 'notifications' && (
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 space-y-6">
+            <div className="premium-bezel p-8 space-y-6">
               <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
                 Notification Preferences
               </h3>
@@ -829,7 +829,7 @@ export default function SettingsSection() {
           )}
 
           {activeTab === 'api' && (
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 space-y-6">
+            <div className="premium-bezel p-8 space-y-6">
               <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
                 API & Developer Integrations
               </h3>

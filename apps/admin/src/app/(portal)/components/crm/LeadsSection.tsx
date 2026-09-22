@@ -443,7 +443,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
         stat={`${leads.length} leads`}
       />
       {/* Search and Filters Bar */}
-      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="premium-bezel p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-1 items-center gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -574,7 +574,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
       )}
 
       {/* Leads Table */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="premium-bezel overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] font-bold tracking-wider border-b border-gray-100">
@@ -776,7 +776,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
       {/* Lead Detail Drawer / Modal */}
       {selectedLead && (
         <PortalModal onClose={() => setSelectedLead(null)}>
-          <div className="bg-white rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-8 shadow-2xl border border-gray-100 space-y-6">
+          <div className="premium-bezel max-w-3xl w-full max-h-[90vh] overflow-y-auto p-8 space-y-6">
             <div className="flex items-start justify-between border-b border-gray-100 pb-5">
               <div>
                 <div className="flex items-center space-x-3">

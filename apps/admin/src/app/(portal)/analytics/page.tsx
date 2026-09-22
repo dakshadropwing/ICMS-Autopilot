@@ -274,7 +274,7 @@ export default function AnalyticsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
               {/* Top International Destinations */}
-              <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+              <div className="premium-bezel table-card p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Globe size={16} className="text-[var(--brand-dark,#1A4A22)]" />
@@ -315,7 +315,7 @@ export default function AnalyticsPage() {
               </div>
 
               {/* Courier & 3PL Carrier Volume Distribution */}
-              <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+              <div className="premium-bezel table-card p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Truck size={16} className="text-indigo-600" />
@@ -353,7 +353,7 @@ export default function AnalyticsPage() {
               </div>
 
               {/* Status Progression Distribution */}
-              <div className="table-card p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+              <div className="premium-bezel table-card p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Activity size={16} className="text-emerald-600" />

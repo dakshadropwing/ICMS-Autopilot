@@ -289,7 +289,7 @@ export default function VendorPricingMasterSection({
       )}
 
       {/* ── 1. Vendor Selector Row ────────────────────────────────────────── */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="premium-bezel px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-wrap">
           {/* Vendor Dropdown */}
           <div className="relative min-w-[240px]">
@@ -459,7 +459,7 @@ export default function VendorPricingMasterSection({
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
+        <div className="premium-bezel p-12 text-center">
           <Truck size={32} className="mx-auto text-slate-400 mb-2" />
           <p className="font-bold text-slate-800 text-sm">No delivery partners found.</p>
           <p className="text-xs text-slate-500 mt-1">Create your first courier partner to configure rates and zones.</p>
@@ -508,7 +508,7 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. SKYNET, DTDC, BLUEDART"
                 value={newVendorCode}
                 onChange={(e) => setNewVendorCode(e.target.value.toUpperCase())}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase font-bold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
               />
             </label>
 
@@ -520,7 +520,7 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. Skynet Worldwide Express"
                 value={newVendorName}
                 onChange={(e) => setNewVendorName(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
               />
             </label>
 
@@ -529,7 +529,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={newVendorMode}
                 onChange={(e) => setNewVendorMode(e.target.value as any)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Dedicated Rate Card (Direct Tariffs)</option>
                 <option value="DERIVED">Derived Partner (Calculated off another partner)</option>
@@ -574,7 +574,7 @@ export default function VendorPricingMasterSection({
                 required
                 value={editVendorName}
                 onChange={(e) => setEditVendorName(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
               />
             </label>
 
@@ -583,7 +583,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={editVendorMode}
                 onChange={(e) => setEditVendorMode(e.target.value as any)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Own Rate Card</option>
                 <option value="DERIVED">Derived off reference vendor</option>
@@ -598,7 +598,7 @@ export default function VendorPricingMasterSection({
                   placeholder="e.g. DHL"
                   value={editVendorRef}
                   onChange={(e) => setEditVendorRef(e.target.value.toUpperCase())}
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
+                  className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
                 />
               </label>
             )}
@@ -674,7 +674,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={uploadPartnerCode}
                 onChange={(e) => setUploadPartnerCode(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-bold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
               >
                 {partners.map((p) => (
                   <option key={p.code} value={p.code}>
@@ -747,7 +747,7 @@ export default function VendorPricingMasterSection({
                   type="button"
                   disabled={uploadingRateCard || !uploadFile}
                   onClick={() => handleModalUpload(true)}
-                  className="px-3.5 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold bg-white text-slate-700 disabled:opacity-50 cursor-pointer transition-colors shadow-2xs flex items-center gap-1.5"
+                  className="premium-bezel px-3.5 py-1.5 hover:bg-slate-50 font-bold text-slate-700 disabled:opacity-50 cursor-pointer transition-colors flex items-center gap-1.5"
                 >
                   {uploadingRateCard ? <Loader2 size={13} className="animate-spin" /> : null}
                   <span>{uploadingRateCard ? 'Processing...' : 'Dry-Run Test'}</span>

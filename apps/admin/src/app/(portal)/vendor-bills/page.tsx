@@ -464,7 +464,7 @@ export default function VendorBillsPage() {
             type="button"
             onClick={() => loadData(true)}
             disabled={refreshing}
-            className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-emerald-700 hover:bg-slate-50 transition-all shadow-xs cursor-pointer"
+            className="premium-bezel p-2.5 text-slate-600 hover:text-emerald-700 hover:bg-slate-50 transition-all cursor-pointer"
             title="Refresh Data"
           >
             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
@@ -473,7 +473,7 @@ export default function VendorBillsPage() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all shadow-xs cursor-pointer"
+            className="premium-bezel inline-flex items-center gap-2 px-4 py-2.5 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all cursor-pointer"
           >
             <Download size={15} />
             <span>Export CSV</span>
@@ -493,7 +493,7 @@ export default function VendorBillsPage() {
       {/* Summary KPI Cards */}
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex items-center justify-between">
+          <div className="premium-bezel p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Billed by Dealers</p>
               <h3 className="text-2xl font-black text-slate-900 mt-1">₹{summary.total_billed_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
@@ -504,7 +504,7 @@ export default function VendorBillsPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/20 p-5 shadow-xs flex items-center justify-between">
+          <div className="premium-bezel bg-emerald-50/20 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Total Amount Paid</p>
               <h3 className="text-2xl font-black text-emerald-700 mt-1">₹{summary.total_paid_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
@@ -515,7 +515,7 @@ export default function VendorBillsPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-amber-200 bg-amber-50/20 p-5 shadow-xs flex items-center justify-between">
+          <div className="premium-bezel bg-amber-50/20 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Outstanding Balance Due</p>
               <h3 className="text-2xl font-black text-amber-700 mt-1">₹{summary.total_outstanding_due.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
@@ -526,7 +526,7 @@ export default function VendorBillsPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-red-200 bg-red-50/20 p-5 shadow-xs flex items-center justify-between">
+          <div className="premium-bezel bg-red-50/20 p-5 flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-red-800 uppercase tracking-wider">Overdue Payable</p>
               <h3 className="text-2xl font-black text-red-600 mt-1">₹{summary.total_overdue_amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</h3>
@@ -541,7 +541,7 @@ export default function VendorBillsPage() {
 
       {/* Vendor Cost Breakdown Strip */}
       {summary && summary.vendor_breakdown.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div className="premium-bezel p-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
               <Building2 size={14} className="text-emerald-700" /> Carrier / Dealer Breakdown
@@ -591,7 +591,7 @@ export default function VendorBillsPage() {
       )}
 
       {/* Main Ledger Section with Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="premium-bezel overflow-hidden">
         
         {/* Controls Bar */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -860,7 +860,7 @@ export default function VendorBillsPage() {
       {/* ── RECORD VENDOR BILL MODAL ─────────────────────────────────────── */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-7 space-y-6">
+          <div className="premium-bezel w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-7 space-y-6">
             
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
@@ -911,7 +911,7 @@ export default function VendorBillsPage() {
                     placeholder="e.g. FDX-INV-2026-8942"
                     value={newBill.bill_number}
                     onChange={e => setNewBill(prev => ({ ...prev, bill_number: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600 uppercase"
+                    className="premium-bezel w-full px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:border-emerald-600 uppercase"
                   />
                 </div>
               </div>
@@ -927,7 +927,7 @@ export default function VendorBillsPage() {
                     placeholder="e.g. Apex Global Cargo Linehaul"
                     value={newBill.vendor_name}
                     onChange={e => setNewBill(prev => ({ ...prev, vendor_name: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                    className="premium-bezel w-full px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:border-emerald-600"
                   />
                 </div>
               )}
@@ -943,7 +943,7 @@ export default function VendorBillsPage() {
                     required
                     value={newBill.bill_date}
                     onChange={e => setNewBill(prev => ({ ...prev, bill_date: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                    className="premium-bezel w-full px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:border-emerald-600"
                   />
                 </div>
 
@@ -955,7 +955,7 @@ export default function VendorBillsPage() {
                     type="date"
                     value={newBill.due_date}
                     onChange={e => setNewBill(prev => ({ ...prev, due_date: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                    className="premium-bezel w-full px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:border-emerald-600"
                   />
                 </div>
 
@@ -969,7 +969,7 @@ export default function VendorBillsPage() {
                     placeholder="e.g. 24"
                     value={newBill.awb_count}
                     onChange={e => setNewBill(prev => ({ ...prev, awb_count: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                    className="premium-bezel w-full px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:border-emerald-600"
                   />
                 </div>
               </div>
@@ -987,7 +987,7 @@ export default function VendorBillsPage() {
                       placeholder="0.00"
                       value={newBill.subtotal}
                       onChange={e => handleFinancialFieldChange('subtotal', e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                      className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-600"
                     />
                   </div>
 
@@ -999,7 +999,7 @@ export default function VendorBillsPage() {
                       placeholder="0.00"
                       value={newBill.tax_amount}
                       onChange={e => handleFinancialFieldChange('tax_amount', e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                      className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-600"
                     />
                   </div>
 
@@ -1011,7 +1011,7 @@ export default function VendorBillsPage() {
                       placeholder="0.00"
                       value={newBill.other_charges}
                       onChange={e => handleFinancialFieldChange('other_charges', e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                      className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-600"
                     />
                   </div>
                 </div>
@@ -1047,7 +1047,7 @@ export default function VendorBillsPage() {
                       placeholder="0.00"
                       value={newBill.initial_paid_amount}
                       onChange={e => setNewBill(prev => ({ ...prev, initial_paid_amount: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 }))}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                      className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-600"
                     />
                   </div>
 
@@ -1071,7 +1071,7 @@ export default function VendorBillsPage() {
                       placeholder="e.g. UTR-9821839"
                       value={newBill.payment_reference}
                       onChange={e => setNewBill(prev => ({ ...prev, payment_reference: e.target.value }))}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-white focus:outline-none"
+                      className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1112,7 +1112,7 @@ export default function VendorBillsPage() {
                     placeholder="e.g. September linehaul billing with fuel surcharge"
                     value={newBill.notes}
                     onChange={e => setNewBill(prev => ({ ...prev, notes: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium bg-white focus:outline-none focus:border-emerald-600"
+                    className="premium-bezel w-full px-3.5 py-2.5 text-xs font-medium focus:outline-none focus:border-emerald-600"
                   />
                 </div>
               </div>
@@ -1144,7 +1144,7 @@ export default function VendorBillsPage() {
       {/* ── RECORD PAYMENT MODAL ─────────────────────────────────────────── */}
       {showPaymentModal && activeBill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 sm:p-7 space-y-6">
+          <div className="premium-bezel w-full max-w-lg p-6 sm:p-7 space-y-6">
             
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
@@ -1209,7 +1209,7 @@ export default function VendorBillsPage() {
                     required
                     value={paymentData.payment_date}
                     onChange={e => setPaymentData(prev => ({ ...prev, payment_date: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600"
+                    className="premium-bezel w-full px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:border-emerald-600"
                   />
                 </div>
               </div>
@@ -1240,7 +1240,7 @@ export default function VendorBillsPage() {
                     placeholder="e.g. UTR-20260918029"
                     value={paymentData.transaction_reference}
                     onChange={e => setPaymentData(prev => ({ ...prev, transaction_reference: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600 font-mono"
+                    className="premium-bezel w-full px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:border-emerald-600 font-mono"
                   />
                 </div>
               </div>
@@ -1278,7 +1278,7 @@ export default function VendorBillsPage() {
                   placeholder="e.g. Settled via HDFC Current A/C"
                   value={paymentData.notes}
                   onChange={e => setPaymentData(prev => ({ ...prev, notes: e.target.value }))}
-                  className="w-full border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-medium bg-white focus:outline-none"
+                  className="premium-bezel w-full px-3.5 py-2 text-xs font-medium focus:outline-none"
                 />
               </div>
 
@@ -1407,7 +1407,7 @@ export default function VendorBillsPage() {
                 ) : (
                   <div className="space-y-2.5">
                     {activeBill.payments.map((p, idx) => (
-                      <div key={p.id || idx} className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs space-y-1.5">
+                      <div key={p.id || idx} className="premium-bezel p-3.5 space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="font-black text-xs text-emerald-700">
                             + ₹{p.amount_paid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}

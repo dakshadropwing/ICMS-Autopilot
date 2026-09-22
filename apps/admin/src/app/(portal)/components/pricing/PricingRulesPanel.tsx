@@ -150,7 +150,7 @@ function FuelGstMarginSubpanel({
       )}
 
       {/* Grid Form */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div className="premium-bezel p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
             <span>Fuel surcharge %</span>
@@ -161,7 +161,7 @@ function FuelGstMarginSubpanel({
               max="100"
               value={draft.fuel_percentage ?? ''}
               onChange={(e) => setDraft({ ...draft, fuel_percentage: parseFloat(e.target.value) || 0 })}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
               placeholder="e.g. 22.0"
             />
           </label>
@@ -175,7 +175,7 @@ function FuelGstMarginSubpanel({
               max="100"
               value={draft.gst_percentage ?? ''}
               onChange={(e) => setDraft({ ...draft, gst_percentage: e.target.value ? parseFloat(e.target.value) : null })}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
               placeholder={`Default (${globalGst}%)`}
             />
           </label>
@@ -188,7 +188,7 @@ function FuelGstMarginSubpanel({
               min="0"
               value={draft.awb_fee ?? ''}
               onChange={(e) => setDraft({ ...draft, awb_fee: parseFloat(e.target.value) || 0 })}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
               placeholder="e.g. 100"
             />
           </label>
@@ -202,7 +202,7 @@ function FuelGstMarginSubpanel({
               max="100"
               value={draft.margin_percentage ?? ''}
               onChange={(e) => setDraft({ ...draft, margin_percentage: parseFloat(e.target.value) || 0 })}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-emerald-800 focus:bg-white outline-none"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-bold text-emerald-800 focus: outline-none"
               placeholder={`Global (${globalMargin}%)`}
             />
           </label>
@@ -215,7 +215,7 @@ function FuelGstMarginSubpanel({
               min="0"
               value={draft.min_chargeable_weight_kg ?? ''}
               onChange={(e) => setDraft({ ...draft, min_chargeable_weight_kg: parseFloat(e.target.value) || 0.5 })}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
               placeholder="0.5"
             />
           </label>
@@ -228,7 +228,7 @@ function FuelGstMarginSubpanel({
               min="0"
               value={draft.min_cost ?? ''}
               onChange={(e) => setDraft({ ...draft, min_cost: parseFloat(e.target.value) || 0 })}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
               placeholder="500"
             />
           </label>
@@ -241,7 +241,7 @@ function FuelGstMarginSubpanel({
               min="0"
               value={draft.per_kg_surcharge ?? ''}
               onChange={(e) => setDraft({ ...draft, per_kg_surcharge: parseFloat(e.target.value) || 0 })}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
               placeholder="0.00"
             />
           </label>
@@ -254,7 +254,7 @@ function FuelGstMarginSubpanel({
               min="0"
               value={draft.emergency_surcharge ?? ''}
               onChange={(e) => setDraft({ ...draft, emergency_surcharge: parseFloat(e.target.value) || 0 })}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none"
               placeholder="0"
             />
           </label>
@@ -362,7 +362,7 @@ function GlobalDefaultsSubpanel({
       {/* Sections Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Tax Config */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div className="premium-bezel p-4 space-y-3">
           <div className="flex items-center gap-2 font-bold text-xs text-slate-900 pb-2 border-b border-slate-100">
             <Percent size={14} className="text-emerald-600" />
             <span>Tax Configuration</span>
@@ -403,7 +403,7 @@ function GlobalDefaultsSubpanel({
         </div>
 
         {/* Protected Price Margin */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div className="premium-bezel p-4 space-y-3">
           <div className="flex items-center gap-2 font-bold text-xs text-slate-900 pb-2 border-b border-slate-100">
             <Shield size={14} className="text-emerald-600" />
             <span>Protected Price (Margin)</span>
@@ -417,7 +417,7 @@ function GlobalDefaultsSubpanel({
                 step="0.1"
                 value={config.margin_percentage ?? 22}
                 onChange={(e) => handleChange('margin_percentage', parseFloat(e.target.value) || 0)}
-                className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                className="premium-bezel px-3 py-1.5 bg-slate-50 text-xs font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-500 focus:"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -454,7 +454,7 @@ function GlobalDefaultsSubpanel({
         </div>
 
         {/* Weight Rules */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div className="premium-bezel p-4 space-y-3">
           <div className="flex items-center gap-2 font-bold text-xs text-slate-900 pb-2 border-b border-slate-100">
             <Weight size={14} className="text-emerald-600" />
             <span>Weight Rules</span>
@@ -484,7 +484,7 @@ function GlobalDefaultsSubpanel({
         </div>
 
         {/* Special Surcharges */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div className="premium-bezel p-4 space-y-3">
           <div className="flex items-center gap-2 font-bold text-xs text-slate-900 pb-2 border-b border-slate-100">
             <Zap size={14} className="text-emerald-600" />
             <span>Special Surcharges</span>
@@ -537,7 +537,7 @@ function GlobalDefaultsSubpanel({
             <div className="text-sm font-bold text-emerald-300">₹{(baseCost + mpkg * cw).toFixed(0)}</div>
           </div>
         </div>
-        <div className="flex items-center justify-between bg-white/5 rounded-xl px-3 py-2 border border-white/10">
+        <div className="premium-bezel flex items-center justify-between /5 px-3 py-2">
           <span className="text-slate-300 font-medium">Protected Price = max(all three rules):</span>
           <span className="text-base font-black text-emerald-400">₹{protectedPrice.toFixed(0)}</span>
         </div>
@@ -702,7 +702,7 @@ function CountryLaneOverridesSubpanel({
       )}
 
       {/* Part 1: Vendor Zone Surcharges & Margin Overrides */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div className="premium-bezel p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">
@@ -768,7 +768,7 @@ function CountryLaneOverridesSubpanel({
       </div>
 
       {/* Part 2: Country Rate Overrides (Fallback Engine) */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div className="premium-bezel p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">Country Rate Overrides</h3>
@@ -778,7 +778,7 @@ function CountryLaneOverridesSubpanel({
           </div>
           <button
             onClick={() => setShowAddCountryModal(true)}
-            className="px-3 py-1.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer"
+            className="premium-bezel px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={13} />
             <span>Add Country Override</span>
@@ -1131,7 +1131,7 @@ function CustomerRulesSubpanel({
   });
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+    <div className="premium-bezel p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900">
@@ -1229,7 +1229,7 @@ function CustomerRulesSubpanel({
                 required={!form.customer_id}
               />
               {customerOptions.length > 0 && (
-                <div className="absolute top-full left-0 right-0 z-20 bg-white border border-slate-200 rounded-xl shadow-xl mt-1 max-h-40 overflow-y-auto">
+                <div className="premium-bezel absolute top-full left-0 right-0 z-20 mt-1 max-h-40 overflow-y-auto">
                   {customerOptions.map((c) => (
                     <button
                       key={c.id}
@@ -1377,7 +1377,7 @@ function LegacyLanesSubpanel() {
         <span className="font-bold">Legacy Lane Data</span> — not courier-vendor-scoped. Kept for fallback rate calculation and historical reference while remaining clients migrate.
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+      <div className="premium-bezel p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">Configured Destination Lanes ({lanes.length})</h3>
           <input

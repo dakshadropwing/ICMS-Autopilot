@@ -163,7 +163,8 @@ export default function CrmDashboardSection({
       {/* Visual Breakdowns */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Leads by Pipeline Stage */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all">
+        <div className="p-1.5 rounded-[2rem] bg-black/5 hover:bg-black/10 transition-colors flex flex-col h-full">
+          <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 flex flex-col h-full">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-extrabold text-slate-900 text-sm">Pipeline Stage Velocity</h3>
             <button onClick={() => onNavigate('pipeline')} className="text-xs text-[var(--brand-dark,#1A4A22)] font-bold flex items-center hover:underline">
@@ -202,10 +203,12 @@ export default function CrmDashboardSection({
               <div className="text-center py-8 text-slate-400 text-sm font-medium">No stage distribution yet.</div>
             )}
           </div>
+          </div>
         </div>
 
         {/* Leads by Acquisition Source */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all">
+        <div className="p-1.5 rounded-[2rem] bg-black/5 hover:bg-black/10 transition-colors flex flex-col h-full">
+          <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 flex flex-col h-full">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-extrabold text-slate-900 text-sm">Lead Inflow Channels</h3>
             <span className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Source Mix</span>
@@ -234,10 +237,12 @@ export default function CrmDashboardSection({
               <div className="text-center py-8 text-slate-400 text-sm font-medium">No source records yet.</div>
             )}
           </div>
+          </div>
         </div>
 
         {/* Salesperson Performance */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all">
+        <div className="p-1.5 rounded-[2rem] bg-black/5 hover:bg-black/10 transition-colors flex flex-col h-full">
+          <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 flex flex-col h-full">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-extrabold text-slate-900 text-sm">Team Leaderboard</h3>
             <span className="text-xs text-[var(--brand-dark,#1A4A22)] font-bold">Wins & Volume</span>
@@ -259,6 +264,7 @@ export default function CrmDashboardSection({
             ) : (
               <div className="text-center py-8 text-slate-400 text-sm font-medium">No sales team activity logged.</div>
             )}
+          </div>
           </div>
         </div>
       </div>

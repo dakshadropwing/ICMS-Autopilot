@@ -79,7 +79,7 @@ function Toast({
 
 function Metric({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 min-w-0">
+    <div className="premium-bezel p-4 min-w-0">
       <div className={`text-xl font-extrabold tracking-tight truncate ${accent ?? 'text-slate-900'}`}>
         {value}
       </div>
@@ -187,7 +187,7 @@ export default function DeliveryPage() {
         />
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+      <div className="premium-bezel overflow-hidden">
         <div className="flex items-center border-b border-slate-100 bg-slate-50/60 px-4 overflow-x-auto">
           {TABS.map((t) => {
             const Icon = t.icon;

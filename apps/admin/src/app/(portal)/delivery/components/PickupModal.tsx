@@ -189,7 +189,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
         {/* Scrollable Flow Body */}
         <div className="px-5 py-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* STEP 1: Assignment Banner */}
-          <div className="p-3.5 bg-white rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
+          <div className="premium-bezel p-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-700">
               <span className="w-5 h-5 rounded-full bg-gray-900 text-white flex items-center justify-center text-[10px] font-bold">1</span>
               <span>Pickup Assigned & Reached Sender</span>
@@ -367,7 +367,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                         value={receiptNumber}
                         onChange={(e) => setReceiptNumber(e.target.value)}
                         placeholder="Manual Receipt No. (Optional)"
-                        className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs font-medium outline-none focus:border-gray-400 bg-white"
+                        className="premium-bezel w-full px-3.5 py-2 text-xs font-medium outline-none focus:border-gray-400"
                       />
                     </div>
                   )}

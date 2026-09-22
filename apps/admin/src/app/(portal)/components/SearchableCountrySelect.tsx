@@ -208,7 +208,7 @@ export default function SearchableCountrySelect({
 
       {/* Floating Search Dropdown */}
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+        <div className="premium-bezel absolute left-0 right-0 top-full mt-1.5 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
           {/* Search Box */}
           <div className="p-2 border-b border-gray-100 bg-gray-50/80">
             <div className="relative">

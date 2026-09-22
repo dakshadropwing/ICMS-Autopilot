@@ -335,7 +335,7 @@ export default function PodSheet({
               value={receiverName}
               onChange={(e) => setReceiverName(e.target.value)}
               placeholder="Who took delivery?"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+              className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
             />
           </div>
 
@@ -349,7 +349,7 @@ export default function PodSheet({
                 onChange={(e) => setReceiverPhone(e.target.value)}
                 inputMode="tel"
                 placeholder="Optional"
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+                className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
               />
             </div>
             <div>
@@ -359,7 +359,7 @@ export default function PodSheet({
               <select
                 value={relationship}
                 onChange={(e) => setRelationship(e.target.value)}
-                className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+                className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
               >
                 {RELATIONSHIPS.map((r) => (
                   <option key={r} value={r}>
@@ -417,7 +417,7 @@ export default function PodSheet({
               onChange={(e) => setRemarks(e.target.value)}
               rows={2}
               placeholder="Anything the office should know"
-              className="mt-1.5 w-full px-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] resize-none transition-colors"
+              className="premium-bezel mt-1.5 w-full px-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] resize-none transition-colors"
             />
           </div>
 

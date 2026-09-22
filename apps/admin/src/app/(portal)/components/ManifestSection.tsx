@@ -284,7 +284,7 @@ export default function ManifestSection() {
         )}
 
         {/* Filter Configuration Card */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs space-y-4">
+        <div className="premium-bezel p-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {/* Carrier Filter */}
             <div>
@@ -375,7 +375,7 @@ export default function ManifestSection() {
 
         {/* Editable Manifest Header Settings (Drawer/Accordion) */}
         {showSettings && (
-          <div className="bg-white border border-blue-200 rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="premium-bezel p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-900 flex items-center gap-2">
                 <UserCheck size={15} className="text-blue-600" />
@@ -438,7 +438,7 @@ export default function ManifestSection() {
 
         {/* Aggregate KPI Summary Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs">
+          <div className="premium-bezel p-3.5">
             <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
               Selected Shipments
             </span>
@@ -448,7 +448,7 @@ export default function ManifestSection() {
             </div>
           </div>
 
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs">
+          <div className="premium-bezel p-3.5">
             <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
               Total Packages / Pcs
             </span>
@@ -458,7 +458,7 @@ export default function ManifestSection() {
             </div>
           </div>
 
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs">
+          <div className="premium-bezel p-3.5">
             <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
               Total Weight
             </span>
@@ -468,7 +468,7 @@ export default function ManifestSection() {
             </div>
           </div>
 
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs">
+          <div className="premium-bezel p-3.5">
             <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
               Total Amount
             </span>
@@ -477,7 +477,7 @@ export default function ManifestSection() {
             </div>
           </div>
 
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs">
+          <div className="premium-bezel p-3.5">
             <span className="text-slate-500 font-bold block uppercase tracking-wider text-[10px]">
               Destination Countries
             </span>
@@ -524,7 +524,7 @@ export default function ManifestSection() {
 
         {/* Candidate Shipments Selector Table */}
         {(viewMode === 'both' || viewMode === 'table') && (
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+          <div className="premium-bezel overflow-hidden">
             <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <button

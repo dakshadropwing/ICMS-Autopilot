@@ -160,7 +160,7 @@ export default function BlogAdminPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search title or slug…"
-            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white"
+            className="premium-bezel w-full pl-9 pr-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:"
           />
         </div>
       </PageIntro>
@@ -174,7 +174,7 @@ export default function BlogAdminPage() {
       {loading ? (
         <div className="p-8 text-center text-gray-500">Loading posts...</div>
       ) : posts.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
+        <div className="premium-bezel p-10 text-center">
           <Newspaper size={32} className="mx-auto text-gray-300 mb-3" />
           <h3 className="font-bold text-gray-900 text-base">No blog posts yet</h3>
           <p className="text-xs text-gray-500 mt-1">Write your first article for the public blog.</p>
@@ -183,7 +183,7 @@ export default function BlogAdminPage() {
           </button>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden">
+        <div className="premium-bezel overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-gray-600">
               <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 font-bold uppercase tracking-wider">

@@ -227,7 +227,7 @@ export default function RateCalculatorSection() {
       />
 
       {/* Main Calculator Card */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+      <div className="premium-bezel overflow-hidden">
         
         {/* Popular Destination Shortcuts */}
         <div className="p-4 bg-emerald-50/50 border-b border-gray-200">
@@ -287,7 +287,7 @@ export default function RateCalculatorSection() {
               </button>
 
               {countryDropdownOpen && (
-                <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-gray-200 rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                <div className="premium-bezel absolute left-0 right-0 top-full mt-1.5 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                   <div className="p-2 border-b border-gray-100 bg-gray-50">
                     <div className="relative">
                       <Search size={14} className="absolute left-3 top-2.5 text-gray-400" />
@@ -597,7 +597,7 @@ export default function RateCalculatorSection() {
                   return (
                     <div 
                       key={i} 
-                      className="bg-white p-5 border border-slate-200 rounded-2xl flex flex-col justify-between hover:border-emerald-500 hover:shadow-lg hover:-translate-y-0.5 transition-all group"
+                      className="premium-bezel p-5 flex flex-col justify-between hover:border-emerald-500 hover: hover:-translate-y-0.5 transition-all group"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2 mb-2">

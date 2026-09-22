@@ -217,7 +217,7 @@ export default function FollowupsSection() {
       )}
 
       {/* Follow-ups List */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
+      <div className="premium-bezel overflow-hidden divide-y divide-gray-100">
         {loading ? (
           <div className="p-12 text-center">
             <RefreshCw className="animate-spin mx-auto text-[#1A4A22]" size={24} />

@@ -256,7 +256,7 @@ export default function DayEndReportSection() {
           description="View and print the official UNIEX courier daily ledger sheet (Pickup, Expenses & Daily Summary)."
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-xl shadow-xs">
+              <div className="premium-bezel flex items-center gap-2 px-3 py-1.5">
                 <Calendar size={14} className="text-gray-400" />
                 <input
                   type="date"
@@ -302,7 +302,7 @@ export default function DayEndReportSection() {
         />
 
         {/* Header fields editor bar */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center gap-6">
+        <div className="premium-bezel p-4 flex flex-wrap items-center gap-6">
           <span className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
             <UserCheck size={15} className="text-blue-600" /> Print Header Settings:
           </span>
@@ -333,7 +333,7 @@ export default function DayEndReportSection() {
 
         {/* Expense Quick Editor (when toggled) */}
         {showExpenseEditor && (
-          <div className="bg-white border border-green-200 rounded-2xl p-5 shadow-xs space-y-3">
+          <div className="premium-bezel p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
@@ -445,7 +445,7 @@ export default function DayEndReportSection() {
 
         {/* Analytics & P&L Cards (Collapsible) */}
         {showAnalyticsCards && report && (
-          <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-6 space-y-4">
+          <div className="premium-bezel p-6 space-y-4">
             <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
               <TrendingUp size={16} className="text-indigo-600" />
               Executive Financial P&L & Volume Audit

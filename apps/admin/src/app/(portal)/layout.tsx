@@ -331,42 +331,42 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[var(--bg-sidebar)] text-slate-300 border-r border-[var(--border-sidebar)] flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
           navOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand header */}
-        <div className="h-16 px-4 border-b border-[var(--border-sidebar)] flex items-center justify-between gap-3">
+        <div className="h-20 px-6 border-b border-[var(--border-sidebar)] flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3 group min-w-0">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-indigo-950/40 ring-1 ring-white/10 group-hover:scale-105 transition-transform" style={{ background: 'var(--brand-gradient)' }}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
+            <div className="w-10 h-10 rounded-[14px] flex items-center justify-center flex-shrink-0 shadow-sm ring-1 ring-black/5 group-hover:scale-[0.96] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] bg-black">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-white font-bold text-sm tracking-tight truncate leading-snug">{tenantDisplayName}</div>
-              <div className="text-[10px] font-bold text-indigo-300/90 uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
+              <div className="text-[var(--text-primary)] font-bold text-base tracking-tight truncate leading-snug">{tenantDisplayName}</div>
+              <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
             </div>
           </Link>
           <button
             onClick={() => setNavOpen(false)}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
+            className="lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
             aria-label="Close sidebar"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
           </button>
         </div>
 
         {/* Navigation list */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6 sidebar-scroll">
+        <nav className="flex-1 overflow-y-auto px-4 py-6 space-y-8 sidebar-scroll">
           {navCategories.map(cat => (
             <div key={cat.name}>
-              <div className="px-2.5 text-[10.5px] font-bold tracking-[0.08em] text-slate-500 uppercase mb-2 flex items-center justify-between">
+              <div className="px-3 text-[10px] font-extrabold tracking-[0.1em] text-[var(--text-muted)] uppercase mb-3 flex items-center justify-between">
                 <span>{cat.name}</span>
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {cat.items.map(item => {
                   const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
                   const ItemIcon = item.icon;
@@ -375,23 +375,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       key={item.href}
                       href={item.href}
                       onClick={() => setNavOpen(false)}
-                      className={`relative flex items-center gap-3 pl-3.5 pr-2.5 py-2 rounded-lg text-sm font-semibold transition-all duration-150 group ${
+                      className={`relative flex items-center gap-3.5 pl-4 pr-3 py-2.5 rounded-[12px] text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group ${
                         isActive
-                          ? 'bg-white/[0.07] text-white font-bold'
-                          : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-100'
+                          ? 'bg-black text-white shadow-md transform scale-[0.98]'
+                          : 'text-[var(--text-secondary)] hover:bg-black/5 hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      {isActive && (
-                        <span
-                          className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full"
-                          style={{ background: 'var(--brand-gradient)' }}
-                        />
-                      )}
                       {ItemIcon && (
                         <ItemIcon
-                          size={17}
+                          size={18}
                           className={`flex-shrink-0 transition-colors ${
-                            isActive ? 'text-indigo-300' : 'text-slate-500 group-hover:text-slate-200'
+                            isActive ? 'text-white' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
                           }`}
                         />
                       )}
@@ -421,16 +415,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
 
         {/* User profile footer */}
-        <div className="p-3 border-t border-[var(--border-sidebar)] bg-black/20">
-          <div className="flex items-center gap-2.5 min-w-0 rounded-xl p-1.5 hover:bg-white/[0.04] transition-colors">
-            <div className="w-[34px] h-[34px] rounded-full text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-md ring-2 ring-white/10" style={{ background: 'var(--brand-gradient)' }}>
+        <div className="p-4 border-t border-[var(--border-sidebar)] bg-white">
+          <div className="flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-colors cursor-pointer group">
+            <div className="w-[36px] h-[36px] rounded-full text-white font-bold text-xs flex items-center justify-center flex-shrink-0 bg-black group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]">
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-slate-100 text-sm font-bold truncate leading-tight">
+              <div className="text-[var(--text-primary)] text-sm font-bold truncate leading-tight">
                 {user?.full_name ?? user?.email ?? 'Admin'}
               </div>
-              <div className="text-slate-500 text-xs font-medium truncate leading-tight mt-0.5">
+              <div className="text-[var(--text-muted)] text-[11px] font-medium truncate leading-tight mt-0.5">
                 {user?.email ?? roleTitle}
               </div>
             </div>
@@ -438,9 +432,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               onClick={logout}
               aria-label="Sign out"
               title="Sign out"
-              className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer"
+              className="p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-50 rounded-full transition-colors flex-shrink-0"
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
               </svg>
             </button>
@@ -449,43 +443,43 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main content wrapper */}
-      <div className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar">
+      <div className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar bg-[var(--bg-page)]">
 
         {/* Sticky topbar */}
-        <header className="h-16 sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/70 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+        <header className="h-20 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
           {/* Left section: Mobile menu button & Search */}
-          <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="flex items-center gap-4 flex-1 min-w-0">
             <button
               onClick={() => setNavOpen(true)}
               aria-label="Open navigation"
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex-shrink-0"
+              className="lg:hidden p-2.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 transition-colors flex-shrink-0"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
               </svg>
             </button>
 
             {/* Global Search Bar */}
-            <div ref={searchRef} className="relative max-w-sm w-full">
-              <div className="relative flex items-center">
+            <div ref={searchRef} className="relative max-w-md w-full">
+              <div className="relative flex items-center group">
                 <svg
-                  width="14"
-                  height="14"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
-                  className="absolute left-3 text-slate-400 pointer-events-none"
+                  strokeWidth="2.5"
+                  className="absolute left-4 text-[var(--text-muted)] pointer-events-none transition-colors group-focus-within:text-black"
                 >
                   <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
                 <input
                   type="text"
-                  placeholder="Search shipments, customers, leads..."
+                  placeholder="Search..."
                   value={searchQuery}
                   onChange={e => handleSearch(e.target.value)}
                   onFocus={() => searchQuery.length >= 2 && setSearchOpen(true)}
-                  className="w-full pl-9 pr-14 py-2 text-xs rounded-xl bg-slate-100/80 border border-slate-200/70 focus:bg-white focus:border-[var(--brand-primary)]/40 focus:ring-4 focus:ring-[var(--brand-primary)]/10 text-slate-900 placeholder:text-slate-400 outline-none transition-all"
+                  className="w-full pl-11 pr-14 py-2.5 text-sm rounded-full bg-white border border-[var(--border-default)] shadow-sm focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                 />
                 {searchLoading ? (
                   <span className="absolute right-3 text-slate-400 text-[10px] font-semibold animate-pulse">...</span>
@@ -503,7 +497,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
               {/* Search dropdown results */}
               {searchOpen && searchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 max-h-80 overflow-y-auto animate-in">
+                <div className="premium-bezel absolute top-full left-0 right-0 mt-2 overflow-hidden z-50 max-h-80 overflow-y-auto animate-in">
                   {searchResults.map((r, i) => (
                     <Link
                       key={i}
@@ -527,7 +521,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
               )}
               {searchOpen && searchResults.length === 0 && !searchLoading && searchQuery.length >= 2 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 text-xs text-slate-500 text-center z-50">
+                <div className="premium-bezel absolute top-full left-0 right-0 mt-2 p-4 text-xs text-slate-500 text-center z-50">
                   No results found for &ldquo;{searchQuery}&rdquo;
                 </div>
               )}
@@ -555,7 +549,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
               {/* Notification Popover Panel */}
               {notifOpen && (
-                <div className="absolute top-full right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 max-h-96 flex flex-col animate-in">
+                <div className="premium-bezel absolute top-full right-0 mt-2 w-80 sm:w-96 overflow-hidden z-50 max-h-96 flex flex-col animate-in">
                   <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                     <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                       Notifications {unreadCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">{unreadCount}</span>}
@@ -615,7 +609,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </header>
 
         {/* Middle Main Content */}
-        <main className="flex-1 max-w-[1536px] w-full mx-auto p-4 sm:p-6 lg:p-8 animate-in min-w-0">
+        <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0">
           {children}
         </main>
       </div>

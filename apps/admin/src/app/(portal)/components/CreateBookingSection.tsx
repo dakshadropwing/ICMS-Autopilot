@@ -447,7 +447,7 @@ function CreateBookingInner() {
   if (bookingSuccess) {
     return (
       <div className="max-w-[1500px] mx-auto px-2">
-        <div className="bg-white rounded-3xl shadow-[0_10px_35px_-8px_rgba(0,0,0,0.07)] border border-emerald-100 p-10 md:p-14 text-center max-w-xl mx-auto mt-8">
+        <div className="premium-bezel ,0,0,0.07)] p-10 md:p-14 text-center max-w-xl mx-auto mt-8">
           <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle size={48} className="text-emerald-600" />
           </div>
@@ -464,7 +464,7 @@ function CreateBookingInner() {
             <button
               onClick={handleCopyBooking}
               type="button"
-              className="px-4 py-2 bg-white border border-gray-200 hover:border-gray-300 rounded-xl text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+              className="premium-bezel px-4 py-2 hover:border-gray-300 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition-all cursor-pointer"
             >
               {copiedBooking ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
               {copiedBooking ? 'Copied!' : 'Copy'}
@@ -497,7 +497,7 @@ function CreateBookingInner() {
             type="button"
             onClick={() => calculateRates(false)}
             disabled={calculating}
-            className="px-3.5 py-2 bg-white border border-gray-200 hover:border-[#2C6E35] text-xs font-bold text-gray-700 rounded-xl flex items-center gap-2 transition-all shadow-2xs hover:shadow-xs cursor-pointer disabled:opacity-50"
+            className="premium-bezel px-3.5 py-2 hover:border-[#2C6E35] text-xs font-bold text-gray-700 flex items-center gap-2 transition-all hover: cursor-pointer disabled:opacity-50"
           >
             <RefreshCw size={14} className={calculating ? 'animate-spin text-[#2C6E35]' : 'text-gray-500'} />
             {calculating ? 'Updating Rates...' : 'Recalculate Rates'}
@@ -518,7 +518,8 @@ function CreateBookingInner() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           
           {/* ================= COLUMN 1: SENDER (INDIA ORIGIN) ================= */}
-          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 flex flex-col justify-between h-full">
+          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
+            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="flex items-center gap-2.5">
@@ -681,10 +682,12 @@ function CreateBookingInner() {
                 </div>
               </div>
             </div>
+            </div>
           </div>
 
           {/* ================= COLUMN 2: RECEIVER (DESTINATION) ================= */}
-          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 flex flex-col justify-between h-full">
+          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
+            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="flex items-center gap-2.5">
@@ -837,7 +840,7 @@ function CreateBookingInner() {
                       placeholder="e.g. CA / Greater London" 
                       value={formData.receiver_state} 
                       onChange={e => updateField('receiver_state', e.target.value)} 
-                      className="w-full px-3 py-2.5 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all" 
+                      className="premium-bezel w-full px-3 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus: focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all" 
                     />
                   </div>
                 </div>
@@ -860,10 +863,12 @@ function CreateBookingInner() {
                 </div>
               </div>
             </div>
+            </div>
           </div>
 
           {/* ================= COLUMN 3: PACKAGE & LIVE CARRIER BOOKING ================= */}
-          <div className="bg-white rounded-[22px] border border-gray-100 shadow-[0_4px_20px_-6px_rgba(0,0,0,0.05)] p-5 sm:p-6 flex flex-col justify-between h-full">
+          <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full">
+            <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] p-6 sm:p-8 flex flex-col justify-between h-full">
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="flex items-center gap-2.5">
@@ -890,7 +895,7 @@ function CreateBookingInner() {
                 <select 
                   value={formData.category} 
                   onChange={e => updateField('category', e.target.value)} 
-                  className="w-full px-3 py-2 bg-[#F8FAFC] border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all"
+                  className="premium-bezel w-full px-3 py-2 bg-[#F8FAFC] text-xs font-semibold text-gray-900 focus:outline-none focus: focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all"
                 >
                   {CARGO_CATEGORIES.map(c => (
                     <option key={c.value} value={c.value}>{c.label}</option>
@@ -1049,6 +1054,7 @@ function CreateBookingInner() {
               </button>
             </div>
             </div>
+          </div>
           </div>
 
         </div>

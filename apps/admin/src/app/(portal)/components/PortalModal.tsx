@@ -62,7 +62,7 @@ export default function PortalModal({
         <div
           role="dialog"
           aria-modal="true"
-          className={`relative z-10 w-full ${maxWidth} bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] my-auto`}
+          className={`premium-bezel relative z-10 w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] my-auto`}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50/70">

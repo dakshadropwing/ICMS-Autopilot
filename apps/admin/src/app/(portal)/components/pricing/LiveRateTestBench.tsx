@@ -123,7 +123,7 @@ export default function LiveRateTestBench({
   const isMarginOverridden = partnerMargin !== null && partnerMargin !== undefined && partnerMargin > 0 && partnerMargin !== globalMargin;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+    <div className="premium-bezel p-4 sm:p-5 space-y-4">
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -157,7 +157,7 @@ export default function LiveRateTestBench({
               setTestForm({ ...testForm, target_vendor: e.target.value });
               setTestResults(null);
             }}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white outline-none cursor-pointer shadow-2xs"
+            className="premium-bezel w-full px-3 py-2 bg-slate-50 text-sm font-bold text-slate-900 focus: outline-none cursor-pointer"
           >
             {activePartner && (
               <option value={activePartner.code}>
@@ -209,7 +209,7 @@ export default function LiveRateTestBench({
               setTestForm({ ...testForm, destination_postal_code: e.target.value });
               setTestResults(null);
             }}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-900 focus:bg-white outline-none uppercase shadow-2xs"
+            className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-mono font-semibold text-slate-900 focus: outline-none uppercase"
           />
         </label>
 
@@ -252,7 +252,7 @@ export default function LiveRateTestBench({
                 setTestForm({ ...testForm, actual_weight: parseFloat(e.target.value) || 0.5 });
                 setTestResults(null);
               }}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white outline-none shadow-2xs"
+              className="premium-bezel px-3 py-2 bg-slate-50 text-sm font-bold text-slate-900 focus: outline-none"
             />
           </label>
 
@@ -264,7 +264,7 @@ export default function LiveRateTestBench({
                 setTestForm({ ...testForm, category: e.target.value });
                 setTestResults(null);
               }}
-              className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white outline-none cursor-pointer capitalize shadow-2xs"
+              className="premium-bezel px-2.5 py-2 bg-slate-50 text-sm font-semibold text-slate-900 focus: outline-none cursor-pointer capitalize"
             >
               <option value="parcel">Parcel</option>
               <option value="documents">Documents</option>

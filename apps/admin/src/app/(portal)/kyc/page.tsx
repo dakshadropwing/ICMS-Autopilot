@@ -89,7 +89,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
 
       <div className="bg-gray-50 rounded-2xl border border-gray-200 p-2 flex flex-col items-center justify-center min-h-[220px] max-h-[320px] overflow-hidden">
         {isPdf ? (
-          <div className="w-full h-72 flex flex-col rounded-xl overflow-hidden bg-white border border-gray-200">
+          <div className="premium-bezel w-full h-72 flex flex-col overflow-hidden">
             <iframe
               src={`${docUrl}#view=FitH&toolbar=0`}
               title={fileName || 'PDF Preview'}
@@ -286,11 +286,7 @@ export default function KYCPage() {
         <button
           type="button"
           onClick={() => setActiveTab('verification')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'verification'
-              ? 'bg-[var(--brand-primary,#2C6E35)] text-white shadow-sm'
-              : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
-          }`}
+          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'verification' ? 'bg-[var(--brand-primary,#2C6E35)] text-white ' : ' hover:bg-gray-100 text-gray-700 ' }`}
         >
           <ShieldCheck size={16} />
           <span>Document Verification</span>
@@ -306,11 +302,7 @@ export default function KYCPage() {
         <button
           type="button"
           onClick={() => setActiveTab('updation')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'updation'
-              ? 'bg-[var(--brand-primary,#2C6E35)] text-white shadow-sm'
-              : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
-          }`}
+          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'updation' ? 'bg-[var(--brand-primary,#2C6E35)] text-white ' : ' hover:bg-gray-100 text-gray-700 ' }`}
         >
           <ArrowRightLeft size={16} />
           <span>Updation Queue</span>
@@ -521,7 +513,7 @@ export default function KYCPage() {
       {/* ── Document Verification Review Modal (Approve / Reject) ────────────────────── */}
       {selectedDoc && (
         <PortalModal onClose={() => setSelectedDoc(null)}>
-          <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+          <div className="premium-bezel relative w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
               <div>
                 <h3 className="text-base font-bold text-gray-900">
@@ -647,7 +639,7 @@ export default function KYCPage() {
       {/* ── KYC Update Request Review Modal (Accept / Reject) ────────────────── */}
       {selectedUpdateRequest && (
         <PortalModal onClose={() => setSelectedUpdateRequest(null)}>
-          <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+          <div className="premium-bezel relative w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft size={18} className="text-[var(--brand-dark,#1A4A22)]" />
@@ -720,7 +712,7 @@ export default function KYCPage() {
                       mimeType={selectedUpdateRequest.existing_doc_mime_type}
                     />
                   ) : (
-                    <div className="h-40 flex items-center justify-center text-xs text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
+                    <div className="premium-bezel h-40 flex items-center justify-center text-xs text-gray-400 border-gray-200">
                       No previous document on file
                     </div>
                   )}

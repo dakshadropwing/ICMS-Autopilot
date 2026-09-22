@@ -788,7 +788,7 @@ export default function RatesAndZonesPanel({
               placeholder="Search zone, country, category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 transition-all placeholder:text-slate-500 font-medium text-slate-900"
+              className="premium-bezel w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 transition-all placeholder:text-slate-500 font-medium text-slate-900"
             />
           </div>
         </div>
@@ -1514,7 +1514,7 @@ export default function RatesAndZonesPanel({
                 placeholder="e.g. Zone 1, 3A"
                 value={entryForm.zone}
                 onChange={(e) => setEntryForm({ ...entryForm, zone: e.target.value })}
-                className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="premium-bezel px-3 py-2 bg-slate-50 text-xs sm:text-sm font-bold text-slate-900 focus: focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </label>
 
@@ -1526,7 +1526,7 @@ export default function RatesAndZonesPanel({
                 placeholder="e.g. United States"
                 value={entryForm.country}
                 onChange={(e) => setEntryForm({ ...entryForm, country: e.target.value })}
-                className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="premium-bezel px-3 py-2 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-900 focus: focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </label>
           </div>
@@ -1537,7 +1537,7 @@ export default function RatesAndZonesPanel({
               <select
                 value={entryForm.rate_basis}
                 onChange={(e) => setEntryForm({ ...entryForm, rate_basis: e.target.value as any })}
-                className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="premium-bezel px-3 py-2 bg-slate-50 text-xs sm:text-sm font-bold text-slate-900 focus: focus:ring-2 focus:ring-emerald-500 outline-none"
               >
                 <option value="FLAT">FLAT (Ceiling)</option>
                 <option value="PER_KG">PER_KG (Bracket)</option>
@@ -1553,7 +1553,7 @@ export default function RatesAndZonesPanel({
                 placeholder="e.g. 0.5 or 30"
                 value={entryForm.upto_weight_kg}
                 onChange={(e) => setEntryForm({ ...entryForm, upto_weight_kg: e.target.value })}
-                className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="premium-bezel px-3 py-2 bg-slate-50 text-xs sm:text-sm font-bold text-slate-900 focus: focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </label>
 
@@ -1565,7 +1565,7 @@ export default function RatesAndZonesPanel({
                 placeholder="e.g. 1250"
                 value={entryForm.rate}
                 onChange={(e) => setEntryForm({ ...entryForm, rate: e.target.value })}
-                className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="premium-bezel px-3 py-2 bg-slate-50 text-xs sm:text-sm font-bold text-slate-900 focus: focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </label>
           </div>
@@ -1673,7 +1673,7 @@ function DrawerField({
   const displayVal = value ? `${prefix || ''}${value}${unit ? ` ${unit}` : ''}` : placeholder;
 
   return (
-    <div className="flex flex-col gap-1 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-2xs min-w-[125px]">
+    <div className="premium-bezel flex flex-col gap-1 px-3 py-2 min-w-[125px]">
       <span className="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">{label}</span>
       {isEditing ? (
         <div className="flex items-center gap-1">

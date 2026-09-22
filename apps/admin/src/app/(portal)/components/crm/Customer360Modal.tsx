@@ -377,7 +377,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                               <button
                                 type="button"
                                 onClick={() => setPreviewDoc({ url: fileUrl, name: doc.file_name || docType, isPdf })}
-                                className="flex-1 inline-flex items-center justify-center gap-1 bg-white border border-gray-200 hover:bg-gray-100 text-gray-800 font-bold py-1.5 px-3 rounded-xl transition-colors cursor-pointer"
+                                className="premium-bezel flex-1 inline-flex items-center justify-center gap-1 hover:bg-gray-100 text-gray-800 font-bold py-1.5 px-3 transition-colors cursor-pointer"
                               >
                                 <Eye size={12} className="text-[#1A4A22]" /> Quick Preview
                               </button>
@@ -385,7 +385,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                                 href={fileUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="p-1.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-600 hover:text-black rounded-xl"
+                                className="premium-bezel p-1.5 hover:bg-gray-100 text-gray-600 hover:text-black"
                                 title="Open in new tab"
                               >
                                 <ExternalLink size={13} />
@@ -529,7 +529,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
         {/* Quick KYC Document Preview Modal */}
         {previewDoc && (
           <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-gray-200">
+            <div className="premium-bezel w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/80">
                 <div className="min-w-0">
                   <h4 className="font-bold text-sm text-gray-900 truncate">{previewDoc.name}</h4>
@@ -540,14 +540,14 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                     href={previewDoc.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="p-1.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 rounded-xl"
+                    className="premium-bezel p-1.5 hover:bg-gray-100 text-gray-700"
                     title="Open in new tab"
                   >
                     <ExternalLink size={14} />
                   </a>
                   <button
                     onClick={() => setPreviewDoc(null)}
-                    className="p-1.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-500 hover:text-black rounded-xl"
+                    className="premium-bezel p-1.5 hover:bg-gray-100 text-gray-500 hover:text-black"
                   >
                     <X size={16} />
                   </button>
@@ -559,7 +559,7 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                   <iframe
                     src={`${previewDoc.url}#view=FitH&toolbar=0`}
                     title={previewDoc.name}
-                    className="w-full h-[60vh] rounded-xl bg-white border border-gray-200 shadow-sm"
+                    className="premium-bezel w-full h-[60vh]"
                   />
                 ) : (
                   <img

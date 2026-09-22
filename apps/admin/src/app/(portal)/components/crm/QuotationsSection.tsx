@@ -389,7 +389,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       />
 
       {/* Filter Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+      <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4">
         <div className="flex flex-wrap gap-1.5">
           {(['all', 'requested', 'sent', 'accepted', 'rejected'] as QuoteStatusFilter[]).map((tab) => {
             const count = tab === 'all' ? quotes.length : quotes.filter((q) => q.status.toLowerCase() === tab).length;
@@ -425,7 +425,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       </div>
 
       {/* Quotation List */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
+      <div className="premium-bezel overflow-hidden divide-y divide-gray-100">
         {loading ? (
           <div className="p-12 text-center text-gray-400">
             <RefreshCw size={24} className="mx-auto animate-spin mb-2 text-[#1A4A22]" />
@@ -576,7 +576,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
 
                 {/* External Market Reference Rates */}
                 {breakdown.reference_rates && breakdown.reference_rates.length > 0 && (
-                  <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+                  <div className="premium-bezel p-5 space-y-3">
                     <div className="flex justify-between items-center pb-2 border-b border-gray-100">
                       <span className="text-xs font-extrabold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
                         <Info size={14} className="text-[#1A4A22]" /> Live Market Reference Rates

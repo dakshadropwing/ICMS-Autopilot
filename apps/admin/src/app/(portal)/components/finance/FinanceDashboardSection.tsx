@@ -237,7 +237,7 @@ export default function FinanceDashboardSection() {
               </div>
               <div className="space-y-3">
                 {data.alerts.map((alert, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-xl border border-rose-100 shadow-sm">
+                  <div key={idx} className="premium-bezel flex items-center justify-between p-3">
                     <div>
                       <p className="text-xs font-bold text-slate-900">{alert.name} ({alert.code})</p>
                       <p className="text-xs text-rose-600 font-medium">{alert.issue}</p>
@@ -270,7 +270,7 @@ export default function FinanceDashboardSection() {
             ) : (
               <div className="space-y-3">
                 {data.recent_payments.map((pay) => (
-                  <div key={pay.id} className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all">
+                  <div key={pay.id} className="premium-bezel flex items-center justify-between p-3 bg-slate-50/50 hover: hover: transition-all">
                     <div>
                       <p className="text-xs font-bold text-slate-900">{pay.customer_name || 'Walk-in'}</p>
                       <p className="text-[10px] font-mono text-slate-500 mt-0.5">{pay.transaction_ref}</p>

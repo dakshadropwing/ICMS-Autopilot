@@ -83,7 +83,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
   return (
     <FullScreenPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="premium-bezel relative w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
 
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-[#F9FBF9]">
@@ -144,7 +144,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
                 required
                 value={scaleWeight}
                 onChange={(e) => setScaleWeight(e.target.value)}
-                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-base font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/25"
+                className="premium-bezel w-full px-4 py-3 text-base font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/25"
                 placeholder="e.g. 2.50"
               />
               <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
@@ -218,7 +218,7 @@ export default function HubInwardModal({ job, onClose, onDone }: HubInwardModalP
               value={hubNotes}
               onChange={(e) => setHubNotes(e.target.value)}
               placeholder="e.g. Seal #UNX-9982 · Packaging sound · Counter scale #2"
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/25"
+              className="premium-bezel w-full px-4 py-2.5 bg-gray-50 text-xs font-semibold text-gray-800 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/25"
             />
           </div>
 

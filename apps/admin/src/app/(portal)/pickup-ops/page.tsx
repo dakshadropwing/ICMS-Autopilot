@@ -267,7 +267,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
           { label: 'Picked Up (Completed)', value: completedToday.length, icon: <CheckCircle2 size={20} />, bg: 'bg-green-50', fg: 'text-green-600' },
         ].map(kpi => (
           <motion.div key={kpi.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-            className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-center justify-between">
+            className="premium-bezel p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{kpi.label}</p>
               <h3 className="text-2xl font-bold text-slate-900 mt-1">{kpi.value}</h3>
@@ -278,7 +278,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
       </div>
 
       {/* Tab + Filters + View Mode */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="premium-bezel p-4 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex bg-gray-100 p-1 rounded-xl w-full md:w-auto">
           {[
             { id: 'all' as const, label: `All Pickups (${allPendingPickups.length})`, icon: <ClipboardList size={15} /> },
@@ -299,11 +299,11 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input type="text" placeholder="Search AWB, Sender, City…" value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:bg-white" />
+              className="premium-bezel w-full pl-10 pr-4 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-gray-50 focus:" />
           </div>
 
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            className="premium-bezel px-3 py-2 text-xs font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
             <option value="all">All Pickup Statuses</option>
             <option value="booked">Booked (Unassigned)</option>
             <option value="pickup_assigned">Pickup Scheduled</option>
@@ -337,7 +337,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
 
       {/* Main Content Area */}
       {filteredShipments.length === 0 ? (
-        <div className="bg-white rounded-2xl p-12 text-center border border-gray-200">
+        <div className="premium-bezel p-12 text-center">
           <CheckCircle2 size={36} className="mx-auto text-emerald-500 mb-3" />
           <h3 className="text-base font-bold text-gray-900">No pending pickups matching filter</h3>
           <p className="text-xs text-gray-500 mt-1">All pickup requests in this view have been completed or assigned.</p>
@@ -347,7 +347,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredShipments.map(s => (
             <motion.div key={s.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-              className="bg-white border border-gray-200/90 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+              className="premium-bezel p-5 hover: transition-shadow flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between border-b border-gray-100 pb-3 mb-3">
                   <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 font-mono">
@@ -446,7 +446,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
         </div>
       ) : (
         /* Table View */
-        <div className="bg-white rounded-2xl border border-gray-200/90 shadow-sm overflow-hidden">
+        <div className="premium-bezel overflow-hidden">
           <div className="p-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
               <ClipboardList size={15} className="text-[#2C6E35]" /> Pickup Queue Table

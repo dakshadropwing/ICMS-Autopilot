@@ -107,7 +107,7 @@ function ContactActions({ job }: { job: RunSheetJob }) {
         href={mapsHref(job)}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-white text-[var(--brand-hover)] border border-gray-200 hover:border-[var(--brand-muted)] active:bg-gray-50 transition-colors"
+        className="premium-bezel flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-[var(--brand-hover)] hover:border-[var(--brand-muted)] active:bg-gray-50 transition-colors"
       >
         <Navigation size={13} /> Maps
       </a>
@@ -137,7 +137,7 @@ function JobCard({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="bg-white rounded-3xl border border-gray-100 shadow-[0_2px_12px_rgb(0,0,0,0.04)] overflow-hidden">
+    <div className="premium-bezel ,0,0,0.04)] overflow-hidden">
       <div className="p-4">
         {/* Top row */}
         <div className="flex items-start justify-between gap-3">
@@ -386,12 +386,12 @@ export default function RunSheetSection({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Booking, AWB, name, phone or pincode"
-          className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
+          className="premium-bezel w-full pl-10 pr-4 py-3 text-sm font-medium outline-none focus:border-[var(--brand-muted)] transition-colors"
         />
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-gray-100 py-14 px-6 text-center">
+        <div className="premium-bezel py-14 px-6 text-center">
           <div className="text-gray-300 flex justify-center mb-3">
             {query ? <Search size={28} /> : LEG_EMPTY[leg].icon}
           </div>

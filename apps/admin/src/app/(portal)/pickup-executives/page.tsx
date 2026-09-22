@@ -618,7 +618,7 @@ function ShipmentTrackingDetailModal({
 
             {/* Reschedule Box */}
             {showReschedule && (
-              <form onSubmit={handleSaveReschedule} className="p-3 bg-white rounded-xl border border-slate-200 space-y-3 animate-in fade-in">
+              <form onSubmit={handleSaveReschedule} className="premium-bezel p-3 space-y-3 animate-in fade-in">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">New Pickup Date</label>
@@ -705,7 +705,7 @@ function ShipmentTrackingDetailModal({
                 href={`/shipments/${shipment.id}/aero-bill`}
                 target="_blank"
                 rel="noreferrer"
-                className="py-2 px-3 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
+                className="premium-bezel py-2 px-3 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-all flex items-center gap-1.5"
               >
                 <span>Aero-Bill Doc</span>
                 <ExternalLink size={12} />
@@ -763,7 +763,7 @@ function ShipmentTrackingDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            className="premium-bezel px-4 py-2 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
           >
             Close Timeline
           </button>
@@ -908,7 +908,7 @@ function ExecutiveFullPageView({
   return (
     <div className="max-w-[1440px] mx-auto space-y-6 animate-in fade-in duration-300 pb-12">
       {/* ── Top Breadcrumb & Action Bar ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+      <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5">
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
@@ -944,7 +944,7 @@ function ExecutiveFullPageView({
       </div>
 
       {/* ── Executive Identity Banner ── */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 relative overflow-hidden">
+      <div className="premium-bezel p-6 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--brand-light,#EAF5EB)]/30 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
@@ -1094,7 +1094,7 @@ function ExecutiveFullPageView({
         
         {/* Left / Main Column (Wide - 2 cols): Assigned Shipments Table */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="premium-bezel overflow-hidden">
             
             {/* Table Header & Status Filter Pills */}
             <div className="p-5 border-b border-slate-200/80 space-y-4 bg-slate-50/50">
@@ -1116,7 +1116,7 @@ function ExecutiveFullPageView({
                     placeholder="Search bookings, routes, cities…"
                     value={shipmentSearch}
                     onChange={e => setShipmentSearch(e.target.value)}
-                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30 focus:border-[var(--brand-primary,#2C6E35)]"
+                    className="premium-bezel w-full text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/30 focus:border-[var(--brand-primary,#2C6E35)]"
                   />
                   <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
                 </div>
@@ -1136,11 +1136,7 @@ function ExecutiveFullPageView({
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusTab(tab.key)}
-                    className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                      statusTab === tab.key
-                        ? 'bg-[var(--brand-primary,#2C6E35)] text-white shadow-xs'
-                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                    }`}
+                    className={`premium-bezel px-3 py-1.5 font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${ statusTab === tab.key ? 'bg-[var(--brand-primary,#2C6E35)] text-white ' : ' text-slate-600 hover:bg-slate-100' }`}
                   >
                     <span>{tab.label}</span>
                     <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
@@ -1291,7 +1287,7 @@ function ExecutiveFullPageView({
         <div className="space-y-6">
           
           {/* Quick Dispatch / Assign Pending Shipment Box */}
-          <div className="bg-white p-6 rounded-2xl border border-[var(--brand-tint-border,#C6E6C9)] shadow-sm relative overflow-hidden">
+          <div className="premium-bezel p-6 (--brand-tint-border,#C6E6C9)] relative overflow-hidden">
             <div className="flex items-center gap-2.5 mb-4">
               <div className="w-8 h-8 rounded-xl bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] flex items-center justify-center shadow-xs">
                 <UserCheck size={16} />
@@ -1326,7 +1322,7 @@ function ExecutiveFullPageView({
                   <select
                     value={selectedShipmentToAssign}
                     onChange={e => handleSelectShipmentToAssign(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)]"
+                    className="premium-bezel w-full px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40 focus:border-[var(--brand-primary,#2C6E35)]"
                     required
                   >
                     <option value="">Choose pending shipment…</option>
@@ -1347,7 +1343,7 @@ function ExecutiveFullPageView({
                       type="date"
                       value={assignPickupDate}
                       onChange={e => setAssignPickupDate(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                      className="premium-bezel w-full px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
                       required
                     />
                   </div>
@@ -1358,7 +1354,7 @@ function ExecutiveFullPageView({
                     <select
                       value={assignSlot}
                       onChange={e => setAssignSlot(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                      className="premium-bezel w-full px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
                     >
                       <option value="Morning (09:00 - 12:00)">Morning (09-12)</option>
                       <option value="Afternoon (12:00 - 16:00)">Afternoon (12-16)</option>
@@ -1374,7 +1370,7 @@ function ExecutiveFullPageView({
                     placeholder="Pickup instructions or notes (optional)…"
                     value={assignNotes}
                     onChange={e => setAssignNotes(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
+                    className="premium-bezel w-full px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/40"
                   />
                 </div>
 
@@ -1391,7 +1387,7 @@ function ExecutiveFullPageView({
           </div>
 
           {/* Top Routes & Territory Breakdown */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+          <div className="premium-bezel p-6">
             <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
               <MapPin size={16} className="text-[var(--brand-dark,#1A4A22)]" />
               <span>Top Assigned Routes & Lanes</span>
@@ -1422,7 +1418,7 @@ function ExecutiveFullPageView({
           </div>
 
           {/* Executive Contact & Account Summary Card */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-3">
+          <div className="premium-bezel p-6 space-y-3">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Shield size={16} className="text-[var(--brand-dark,#1A4A22)]" />
               <span>Executive Security & Status</span>
@@ -1795,10 +1791,10 @@ export default function PickupExecutivesPage() {
         <input
           type="search" placeholder="Search by name, email, phone…"
           value={search} onChange={e => setSearch(e.target.value)}
-          className="border border-gray-200 rounded-xl pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 w-64 bg-white"
+          className="premium-bezel pl-3 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-tint-border,#C6E6C9)]/20 w-64"
         />
         <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}
-          className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none bg-white">
+          className="premium-bezel px-3 py-2 text-sm focus:outline-none">
           <option value="">All roles</option>
           <option value="pickup_executive">Pickup Executive</option>
           <option value="driver">Driver</option>
@@ -1806,11 +1802,7 @@ export default function PickupExecutivesPage() {
         </select>
         {(['all', 'active', 'inactive'] as const).map(s => (
           <button key={s} onClick={() => setStatusFilter(s)}
-            className={`px-3 py-2 rounded-xl text-sm font-semibold capitalize transition-colors cursor-pointer ${
-              statusFilter === s
-                ? 'bg-[var(--brand-primary,#2C6E35)] text-white'
-                : 'border border-gray-200 text-gray-600 hover:bg-gray-50 bg-white'
-            }`}>
+            className={`premium-bezel px-3 py-2 text-sm font-semibold capitalize transition-colors cursor-pointer ${ statusFilter === s ? 'bg-[var(--brand-primary,#2C6E35)] text-white' : ' text-gray-600 hover:bg-gray-50 ' }`}>
             {s}
           </button>
         ))}
@@ -1901,7 +1893,7 @@ export default function PickupExecutivesPage() {
           <RefreshCw size={28} className="text-[var(--brand-dark,#1A4A22)] animate-spin" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm text-center py-16">
+        <div className="premium-bezel text-center py-16">
           <Truck size={36} className="mx-auto text-gray-200 mb-3" />
           <p className="text-gray-400 text-sm">No matching pickup executives found</p>
           <button onClick={clearAllFilters}

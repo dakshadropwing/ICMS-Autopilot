@@ -42,7 +42,7 @@ export default function SystemDefaultsStrip({
   }
 
   return (
-    <div className="flex items-center gap-3 sm:gap-4 bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm text-xs sm:text-sm flex-wrap">
+    <div className="premium-bezel flex items-center gap-3 sm:gap-4 px-4 py-2 text-xs sm:text-sm flex-wrap">
       <div className="flex items-center gap-1.5 font-mono text-xs font-black uppercase tracking-wider text-slate-700">
         <ShieldCheck size={16} className="text-emerald-600" />
         <span>SYSTEM DEFAULTS</span>

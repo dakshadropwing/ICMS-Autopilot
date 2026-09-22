@@ -168,7 +168,7 @@ export default function LiveSupportPage() {
               </div>
               <button 
                 onClick={loadList} 
-                className="flex items-center gap-2 px-3 py-2 bg-white/60 backdrop-blur border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-white hover:shadow-sm transition-all"
+                className="premium-bezel flex items-center gap-2 px-3 py-2 /60 backdrop-blur text-xs font-bold text-gray-700 hover: hover: transition-all"
                 title="Refresh conversations list"
               >
                 <RefreshCw size={14} className={loading ? 'animate-spin text-[var(--brand-dark,#1A4A22)]' : ''} />
@@ -200,7 +200,7 @@ export default function LiveSupportPage() {
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 min-h-0">
         
         {/* Sidebar: Conversation List */}
-        <div className="flex flex-col bg-white/40 backdrop-blur-xl border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.02)] rounded-3xl overflow-hidden relative">
+        <div className="premium-bezel flex flex-col /40 ,0,0,0.02)] overflow-hidden relative">
           <div className="px-5 py-4 border-b border-gray-100/50 bg-white/40 backdrop-blur-sm flex justify-between items-center z-10">
             <span className="text-xs font-black text-gray-800 uppercase tracking-widest">
               {filter === 'inbox' ? 'Awaiting Response' : 'Conversations'}
@@ -287,7 +287,7 @@ export default function LiveSupportPage() {
         </div>
 
         {/* Right Pane: Thread Area */}
-        <div className="flex flex-col bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-gray-100 overflow-hidden relative">
+        <div className="premium-bezel flex flex-col ,0,0,0.03)] overflow-hidden relative">
           {!active ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
               <motion.div 
@@ -391,13 +391,7 @@ export default function LiveSupportPage() {
                             </div>
                           )}
                           <div 
-                            className={`px-4 py-3 text-[13px] leading-relaxed shadow-sm whitespace-pre-wrap break-words ${
-                              mine 
-                                ? 'bg-gradient-to-b from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] text-white rounded-2xl rounded-br-sm border border-[var(--brand-tint-border,#C6E6C9)]/50 shadow-blue-900/10' 
-                                : isBot
-                                ? 'bg-white text-indigo-950 rounded-2xl rounded-bl-sm border border-indigo-100 shadow-indigo-50/50'
-                                : 'bg-white text-gray-800 rounded-2xl rounded-bl-sm border border-gray-100 shadow-black/5'
-                            }`}
+                            className={`premium-bezel px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap break-words ${ mine ? 'bg-gradient-to-b from-[var(--brand-primary,#2C6E35)] to-[var(--brand-dark,#1A4A22)] text-white rounded-br-sm (--brand-tint-border,#C6E6C9)]/50 ' : isBot ? ' text-indigo-950 rounded-bl-sm ' : ' text-gray-800 rounded-bl-sm ' }`}
                           >
                             {isBot && (
                               <div className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider mb-1 flex items-center gap-1">
