@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
 import { canSeeNavItem } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
+import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategoryStyles';
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
@@ -42,25 +43,6 @@ interface SearchResult {
 // (canSeeNavItem / NAV_CATEGORIES roles) scopes the sidebar down to just
 // what each role can act on, rather than giving each role its own layout.
 const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'hub_manager', 'pickup_executive', 'driver'];
-
-// One accent gradient per nav category — gives each section of the app its
-// own color identity (CRM violet, Finance emerald, Analytics amber, etc.)
-// instead of a single flat brand color everywhere. Inactive items show a
-// soft tinted icon chip in the category color; the active item's whole pill
-// switches to the full gradient, so "where am I" reads at a glance from
-// color alone, not just the label.
-const CATEGORY_STYLES: Record<string, { gradient: string; iconBg: string; iconText: string }> = {
-  'CRM & Sales':       { gradient: 'linear-gradient(135deg, #7c3aed, #a78bfa)', iconBg: 'bg-violet-50',  iconText: 'text-violet-600' },
-  'Operations':        { gradient: 'linear-gradient(135deg, #2563eb, #60a5fa)', iconBg: 'bg-blue-50',    iconText: 'text-blue-600' },
-  'Hub Management':    { gradient: 'linear-gradient(135deg, #0d9488, #2dd4bf)', iconBg: 'bg-teal-50',    iconText: 'text-teal-600' },
-  'Finance':           { gradient: 'linear-gradient(135deg, #059669, #34d399)', iconBg: 'bg-emerald-50', iconText: 'text-emerald-600' },
-  'Analytics':         { gradient: 'linear-gradient(135deg, #d97706, #fbbf24)', iconBg: 'bg-amber-50',   iconText: 'text-amber-600' },
-  'Pricing':           { gradient: 'linear-gradient(135deg, #e11d48, #fb7185)', iconBg: 'bg-rose-50',    iconText: 'text-rose-600' },
-  'Master Data':       { gradient: 'linear-gradient(135deg, #0284c7, #38bdf8)', iconBg: 'bg-sky-50',     iconText: 'text-sky-600' },
-  'People':            { gradient: 'linear-gradient(135deg, #4f46e5, #818cf8)', iconBg: 'bg-indigo-50',  iconText: 'text-indigo-600' },
-  'Content & System':  { gradient: 'linear-gradient(135deg, #c026d3, #e879f9)', iconBg: 'bg-fuchsia-50', iconText: 'text-fuchsia-600' },
-};
-const DEFAULT_CATEGORY_STYLE = { gradient: 'var(--brand-gradient)', iconBg: 'bg-slate-100', iconText: 'text-slate-600' };
 
 // Per-item RBAC gating for the sidebar. `roles` lists which non-admin roles
 // may see the item — admin/superadmin always see everything regardless of
