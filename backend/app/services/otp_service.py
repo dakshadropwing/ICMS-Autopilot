@@ -80,17 +80,11 @@ _deliver = _deliver_email
 
 
 def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None) -> None:
-    """Send OTP code via SMS provider, falling back to email if SMS fails.
+    """Send OTP code via SMS (2Factor), falling back to email if SMS fails.
 
-    Delegates to notification_service.send_sms (Twilio -> 2Factor -> MSG91)
-    instead of the raw urllib calls this used to make directly. That was a
-    second, independent implementation of the same Twilio/2Factor logic
-    already in notification_service.py, and it read a TWILIO_SMS_FROM value
-    that was never declared on Settings — `getattr(settings, "TWILIO_SMS_FROM",
-    "UniEx")` always silently fell through to the literal "UniEx" (not a
-    valid Twilio From value), so Twilio SMS delivery here never actually
-    worked. One shared, tested implementation now backs both login OTP and
-    the pickup/cash/delivery OTP flows.
+    Delegates to notification_service.send_sms, which sends OTP SMS via
+    2Factor only — no WhatsApp, no other SMS providers. One shared, tested
+    implementation now backs both login OTP and the pickup/cash OTP flows.
 
     If every SMS provider fails (or none are configured) and a
     `fallback_email` is available, the same code is emailed instead so the

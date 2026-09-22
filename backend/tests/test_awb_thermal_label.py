@@ -10,7 +10,7 @@ from app.services.document_service import generate_awb_label_pdf
 
 
 def test_awb_label_pdf_dimensions_and_page_count():
-    """Verify generated AWB label PDF is 4x12 inches (two labels) and fits on 1 page."""
+    """Verify generated AWB label PDF is 4x7 inches (fits two compacted labels) and fits on 1 page."""
     s = Shipment()
     s.booking_number = "BK-TEST-LABEL-01"
     s.awb_number = "UNX-99887766-IN"

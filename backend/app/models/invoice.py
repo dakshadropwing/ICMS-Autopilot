@@ -13,9 +13,14 @@ from app.base_class import Base
 
 class Invoice(Base):
     __tablename__ = "invoices"
+    # shipment_id's index comes from index=True on the column below — an
+    # explicit Index("ix_invoices_shipment_id", ...) here would duplicate
+    # that (same auto-generated name), and Base.metadata.create_all() (used
+    # by seed_fresh.py/seed_demo_data.py and the test suite's schema
+    # fixture) fails with "index already exists" when a table declares the
+    # same index twice.
     __table_args__ = (
         Index("ix_invoices_tenant_status_created", "tenant_id", "status", "created_at"),
-        Index("ix_invoices_shipment_id", "shipment_id"),
     )
 
     id = Column(Integer, primary_key=True, index=True)

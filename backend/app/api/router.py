@@ -85,5 +85,4 @@ api_router.include_router(manifest.router)
 api_router.include_router(address_validation.router)
 # Admin Invoices — Review, In-Place Edit, Confirm, and Gated PDF Downloads
 api_router.include_router(admin_invoices.router, prefix="/admin")
-api_router.include_router(admin_invoices.router)
 

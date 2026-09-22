@@ -2,16 +2,21 @@
 Notification service — WhatsApp, SMS, and Email triggers.
 
 Supports:
-  - WhatsApp via Twilio
-  - SMS via 2Factor (2factor.in) or MSG91
+  - WhatsApp via Twilio (non-OTP notifications: booking/status/pickup-confirmed)
+  - SMS via 2Factor (2factor.in) — the only channel `send_sms()` uses
   - STUB mode for local development/testing
+
+OTP delivery (login, pickup, cash) is SMS (2Factor) + email fallback only —
+see `send_sms()`, `send_pickup_otp_notification`, `send_cash_otp_notification`.
+WhatsApp is not part of the OTP path; its implementation (`send_twilio_sms`/
+`send_twilio_whatsapp`) remains here only for non-OTP notification templates
+(booking/status/pickup-confirmed). MSG91 support was removed entirely — it
+was only ever an OTP-SMS fallback.
 
 To enable real WhatsApp via Twilio:
   Set env vars: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM
-To enable real SMS via 2Factor:
+To enable real SMS OTP via 2Factor:
   Set env vars: TWOFACTOR_API_KEY, TWOFACTOR_SENDER_ID
-To enable real SMS via MSG91:
-  Set env vars: MSG91_API_KEY, MSG91_SENDER_ID, MSG91_TEMPLATE_BOOKING
 """
 import datetime
 import logging
@@ -96,11 +101,14 @@ def is_whatsapp_configured() -> bool:
 
 
 def is_sms_configured() -> bool:
+    """Whether ANY SMS provider is configured — used by the non-OTP branded
+    notification fallback, which still tries Twilio SMS directly (see
+    `_send_branded_notification`). Not the same gate as OTP delivery, which
+    uses only 2Factor (see `send_sms`)."""
     sid, token, _, _ = get_twilio_credentials()
     from_sms = (getattr(settings, "TWILIO_SMS_FROM", "") or os.getenv("TWILIO_SMS_FROM", "")).strip()
     key_2fa = (getattr(settings, "TWOFACTOR_API_KEY", "") or os.getenv("TWOFACTOR_API_KEY", "")).strip()
-    key_msg91 = os.getenv("MSG91_API_KEY", "").strip()
-    return bool((sid and token and from_sms) or key_2fa or key_msg91)
+    return bool((sid and token and from_sms) or key_2fa)
 
 
 def send_twilio_sms(to_phone: str, message: str) -> Dict[str, Any]:
@@ -338,84 +346,18 @@ def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = No
         }
 
 
-def send_msg91_sms(to_phone: str, message: str) -> Dict[str, Any]:
-    """Send an SMS via MSG91."""
-    key = os.getenv("MSG91_API_KEY", "").strip()
-    template_id = os.getenv("MSG91_TEMPLATE_BOOKING", "").strip()
-    if not (key and template_id):
-        return {
-            "success": False,
-            "status": "NOT_CONFIGURED",
-            "channel": "sms",
-            "message_id": None,
-            "error": "MSG91 not configured",
-        }
-
-    norm = normalize_phone_e164(to_phone).lstrip("+")
-    try:
-        with httpx.Client(timeout=4.0) as client:
-            resp = client.post(
-                "https://api.msg91.com/api/v5/flow/",
-                headers={"authkey": key, "Content-Type": "application/json"},
-                json={
-                    "template_id": template_id,
-                    "short_url": "0",
-                    "recipients": [{"mobiles": norm}],
-                },
-            )
-            if resp.is_success:
-                logger.info(f"MSG91 SMS sent to {norm}")
-                return {
-                    "success": True,
-                    "status": "SENT",
-                    "channel": "sms",
-                    "message_id": "msg91-flow",
-                    "error": None,
-                }
-            return {
-                "success": False,
-                "status": "FAILED",
-                "channel": "sms",
-                "message_id": None,
-                "error": f"MSG91 HTTP {resp.status_code}",
-            }
-    except Exception as exc:
-        logger.error(f"MSG91 SMS send failed to {norm}: {exc}")
-        return {
-            "success": False,
-            "status": "FAILED",
-            "channel": "sms",
-            "message_id": None,
-            "error": str(exc),
-        }
-
-
 def send_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dict[str, Any]:
-    """Send SMS via Twilio if configured, falling back to 2Factor, then MSG91, or stub log.
-
-    Twilio is tried first — it's the actively-maintained account on this
-    deployment; 2Factor/MSG91 remain as fallbacks for resilience rather than
-    being removed outright.
+    """Send an OTP SMS via 2Factor — the sole SMS channel for OTP delivery
+    (login, pickup, cash). Twilio SMS and MSG91 are no longer tried here;
+    their implementations stay in this module for non-OTP notification
+    paths (see `_send_branded_notification`), but OTPs go out via 2Factor
+    or not at all over SMS.
     """
-    res_twilio = send_twilio_sms(to_phone, message)
-    if res_twilio.get("success"):
-        return res_twilio
-    last_result = res_twilio if res_twilio.get("status") != "NOT_CONFIGURED" else None
-
     res_2fa = send_twofactor_sms(to_phone, message, otp_code=otp_code)
     if res_2fa.get("success"):
         return res_2fa
     if res_2fa.get("status") != "NOT_CONFIGURED":
-        last_result = res_2fa
-
-    res_msg91 = send_msg91_sms(to_phone, message)
-    if res_msg91.get("success"):
-        return res_msg91
-    if res_msg91.get("status") != "NOT_CONFIGURED":
-        last_result = res_msg91
-
-    if last_result:
-        return last_result
+        return res_2fa
 
     logger.info(f"[SMS NOT CONFIGURED] Would send to {to_phone}:\n{message}")
     return {
@@ -429,7 +371,6 @@ def send_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dic
 
 # Backward-compatible aliases for legacy test fixtures
 _send_twilio_whatsapp = send_twilio_whatsapp
-_send_msg91_sms = send_msg91_sms
 _send_twofactor_sms = send_twofactor_sms
 
 
@@ -487,38 +428,30 @@ def _send_otp_email_fallback(email: Optional[str], otp_code: str) -> Dict[str, A
 
 
 def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, fallback_email: Optional[str] = None) -> Dict[str, Any]:
-    """Sends distinct Pickup Authorization OTP to the customer via WhatsApp (with SMS, then email, fallback)."""
+    """Sends the Pickup Authorization OTP to the customer via SMS (2Factor), falling back to email."""
     if not phone:
         if fallback_email:
             return _send_otp_email_fallback(fallback_email, otp_code)
         logger.info(f"[NOTIFICATION SKIP] No phone for pickup OTP on booking {booking_number}")
         return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
 
-    message = (
-        f"UniEx Pickup Verification OTP: *{otp_code}*.\n"
-        f"Please share this OTP with the UniEx pickup executive to authorize parcel handover for booking *{booking_number}*."
-    )
     sms_text = f"UniEx Pickup OTP: {otp_code}. Share this code with your pickup executive for booking {booking_number}."
-    result = send_multichannel_notification(phone, message, sms_text, otp_code=otp_code)
+    result = send_sms(phone, sms_text, otp_code=otp_code)
     if not result.get("success") and fallback_email:
         return _send_otp_email_fallback(fallback_email, otp_code)
     return result
 
 
 def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, amount: float, fallback_email: Optional[str] = None) -> Dict[str, Any]:
-    """Sends distinct Cash Collection Confirmation OTP to the customer via WhatsApp (with SMS, then email, fallback)."""
+    """Sends the Cash Collection Confirmation OTP to the customer via SMS (2Factor), falling back to email."""
     if not phone:
         if fallback_email:
             return _send_otp_email_fallback(fallback_email, otp_code)
         logger.info(f"[NOTIFICATION SKIP] No phone for cash OTP on booking {booking_number}")
         return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
 
-    message = (
-        f"UniEx Cash Verification OTP: *{otp_code}*.\n"
-        f"Share this OTP only to confirm the cash collection of ₹{amount:,.2f} for booking *{booking_number}*."
-    )
     sms_text = f"UniEx Cash OTP: {otp_code}. Share only to confirm cash payment of Rs.{amount:.0f} for booking {booking_number}."
-    result = send_multichannel_notification(phone, message, sms_text, otp_code=otp_code)
+    result = send_sms(phone, sms_text, otp_code=otp_code)
     if not result.get("success") and fallback_email:
         return _send_otp_email_fallback(fallback_email, otp_code)
     return result
