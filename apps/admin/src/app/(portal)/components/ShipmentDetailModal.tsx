@@ -338,6 +338,16 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         const res = await adminInvoiceApi.update(updatedData.id, payload);
         setInvoice(res);
         setInvoiceSaveStatus('saved');
+        setCurrentShipment((prev: any) => ({
+          ...prev,
+          declared_value: res.grand_total ?? prev?.declared_value,
+          total_price: res.grand_total ?? prev?.total_price,
+          sender_name: res.shipper_name || prev?.sender_name,
+          receiver_name: res.consignee_name || prev?.receiver_name,
+          actual_weight: res.actual_weight_kg || prev?.actual_weight,
+          chargeable_weight: res.chargeable_weight_kg || prev?.chargeable_weight,
+        }));
+        if (onRefresh) onRefresh();
       } catch (err: any) {
         setInvoiceSaveStatus('error');
         setInvoiceSaveError(err?.message || 'Failed to auto-save invoice');
@@ -483,9 +493,12 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       setTimeout(() => setInvoiceToast(null), 4000);
       setCurrentShipment((prev: any) => ({
         ...prev,
-        declared_value: updated.grand_total,
-        sender_name: updated.shipper_name || prev.sender_name,
-        receiver_name: updated.consignee_name || prev.receiver_name,
+        declared_value: updated.grand_total ?? prev?.declared_value,
+        total_price: updated.grand_total ?? prev?.total_price,
+        sender_name: updated.shipper_name || prev?.sender_name,
+        receiver_name: updated.consignee_name || prev?.receiver_name,
+        actual_weight: updated.actual_weight_kg || prev?.actual_weight,
+        chargeable_weight: updated.chargeable_weight_kg || prev?.chargeable_weight,
       }));
       if (onRefresh) onRefresh();
     } catch (err: any) {

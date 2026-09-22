@@ -652,6 +652,7 @@ def patch_invoice(
             shipment.package_count = req.no_of_boxes
         if goods_input is not None and formatted_rows:
             shipment.declared_value = invoice.grand_total
+            shipment.total_price = invoice.grand_total
             desc_summary = ", ".join(r["description"] for r in formatted_rows if r.get("description"))
             if desc_summary:
                 shipment.item_description = desc_summary[:255]
@@ -752,7 +753,26 @@ def confirm_invoice(
     shipment = invoice.shipment or db.query(Shipment).filter(Shipment.id == invoice.shipment_id).first()
     if shipment:
         shipment.declared_value = invoice.grand_total
+        shipment.total_price = invoice.grand_total
         shipment.invoice_number = invoice.invoice_number
+        if invoice.shipper_name:
+            shipment.sender_name = invoice.shipper_name
+        if invoice.shipper_phone:
+            shipment.sender_phone = invoice.shipper_phone
+        if invoice.shipper_address:
+            shipment.sender_address = invoice.shipper_address
+        if invoice.consignee_name:
+            shipment.receiver_name = invoice.consignee_name
+        if invoice.consignee_phone:
+            shipment.receiver_phone = invoice.consignee_phone
+        if invoice.consignee_address:
+            shipment.receiver_address = invoice.consignee_address
+        if invoice.total_weight and invoice.total_weight > 0:
+            shipment.actual_weight = invoice.total_weight
+            shipment.chargeable_weight = invoice.total_weight
+        if invoice.no_of_boxes and invoice.no_of_boxes > 0:
+            shipment.pieces = invoice.no_of_boxes
+            shipment.package_count = invoice.no_of_boxes
 
     # Record audit log
     db.add(
