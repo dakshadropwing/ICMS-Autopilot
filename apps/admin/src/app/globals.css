@@ -72,6 +72,26 @@
   --t-slow: 700ms cubic-bezier(0.32,0.72,0,1);
 }
 
+/* ── Sidebar dark theme ────────────────────────────────────────────────────
+   Scoped to the <aside data-theme="dark"> element only — redefining these
+   custom properties there overrides them for every descendant that
+   references var(--text-primary) etc. (the whole sidebar), without
+   touching the same tokens used by the rest of the page. The few literal
+   bg-black/5 / bg-white utilities inside the sidebar can't respond to a CSS
+   variable, so those are swapped via a `dark:` class variant instead (see
+   the [data-theme="dark"] descendant selectors below). */
+aside[data-theme="dark"] {
+  --bg-sidebar:     #111113;
+  --border-sidebar: #27272a;
+  --text-primary:   var(--text-primary-dark);
+  --text-secondary: var(--text-secondary-dark);
+  --text-muted:     var(--text-muted-dark);
+  --text-sidebar:   var(--text-secondary-dark);
+}
+aside[data-theme="dark"] .sidebar-hover-tint:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
 /* ── Keyframes ─────────────────────────────────────────────────────────── */
 @keyframes spin {
   from { transform: rotate(0deg); }

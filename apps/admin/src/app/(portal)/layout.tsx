@@ -16,7 +16,7 @@ import {
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
-  Search, Menu, X, LogOut, ChevronRight,
+  Search, Menu, X, LogOut, ChevronRight, Sun, Moon,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -142,6 +142,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
+
+  // Sidebar-only light/dark theme, independent of the rest of the app.
+  // Defaults to light on first paint (matches SSR output, avoids a
+  // hydration mismatch) and switches to the saved preference right after
+  // mount if the user had previously picked dark.
+  const [sidebarTheme, setSidebarTheme] = useState<'light' | 'dark'>('light');
+  useEffect(() => {
+    const saved = window.localStorage.getItem('sidebarTheme');
+    if (saved === 'dark' || saved === 'light') setSidebarTheme(saved);
+  }, []);
+  const toggleSidebarTheme = () => {
+    setSidebarTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      window.localStorage.setItem('sidebarTheme', next);
+      return next;
+    });
+  };
 
   // Notifications
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -344,6 +361,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Sidebar */}
       <aside
+        data-theme={sidebarTheme}
         className={`fixed inset-y-0 left-0 z-50 w-72 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
           navOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
@@ -364,13 +382,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
             </div>
           </Link>
-          <button
-            onClick={() => setNavOpen(false)}
-            className="lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
-            aria-label="Close sidebar"
-          >
-            <X size={18} strokeWidth={2.5} />
-          </button>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button
+              onClick={toggleSidebarTheme}
+              className="sidebar-hover-tint p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
+              aria-label={sidebarTheme === 'dark' ? 'Switch sidebar to light theme' : 'Switch sidebar to dark theme'}
+              title={sidebarTheme === 'dark' ? 'Switch to light sidebar' : 'Switch to dark sidebar'}
+            >
+              {sidebarTheme === 'dark' ? <Sun size={17} strokeWidth={2.3} /> : <Moon size={17} strokeWidth={2.3} />}
+            </button>
+            <button
+              onClick={() => setNavOpen(false)}
+              className="sidebar-hover-tint lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
+              aria-label="Close sidebar"
+            >
+              <X size={18} strokeWidth={2.5} />
+            </button>
+          </div>
         </div>
 
         {/* Navigation list */}
@@ -395,13 +423,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       className={`relative flex items-center gap-3 pl-2.5 pr-3 py-2 rounded-[12px] text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group ${
                         isActive
                           ? 'text-white shadow-md transform scale-[0.98]'
-                          : 'text-[var(--text-secondary)] hover:bg-black/5 hover:text-[var(--text-primary)]'
+                          : 'sidebar-hover-tint text-[var(--text-secondary)] hover:bg-black/5 hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {ItemIcon && (
                         <span
                           className={`flex-shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center transition-colors ${
-                            isActive ? 'bg-white/15' : `${style.iconBg} ${style.iconText} group-hover:brightness-95`
+                            isActive
+                              ? 'bg-white/15'
+                              : sidebarTheme === 'dark'
+                              ? `${style.iconBgDark} ${style.iconTextDark} group-hover:brightness-110`
+                              : `${style.iconBg} ${style.iconText} group-hover:brightness-95`
                           }`}
                         >
                           <ItemIcon size={15} className={isActive ? 'text-white' : ''} strokeWidth={2.3} />
@@ -435,8 +467,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
 
         {/* User profile footer */}
-        <div className="p-4 border-t border-[var(--border-sidebar)] bg-white">
-          <div className="flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-colors cursor-pointer group">
+        <div className="p-4 border-t border-[var(--border-sidebar)] bg-[var(--bg-sidebar)]">
+          <div className="sidebar-hover-tint flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-colors cursor-pointer group">
             <div
               className="w-[36px] h-[36px] rounded-full text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
               style={{ background: 'var(--brand-gradient)' }}
