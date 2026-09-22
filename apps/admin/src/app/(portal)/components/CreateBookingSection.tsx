@@ -338,7 +338,7 @@ function CreateBookingInner() {
     if (!receiverAddrCheck.valid) errors.receiver_address = receiverAddrCheck.message!;
 
     // 3. Package Validations
-    const wtCheck = validatePositiveNumber(formData.actual_weight, 'Actual Weight', 0.05, 500);
+    const wtCheck = validatePositiveNumber(formData.actual_weight, 'Actual Weight', 0.05, 30);
     if (!wtCheck.valid) errors.actual_weight = wtCheck.message!;
 
     if (formData.length || formData.width || formData.height) {

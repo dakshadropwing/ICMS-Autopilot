@@ -270,6 +270,16 @@ class ShipmentCreate(BaseModel):
         reject_domestic_destination(v)
         return v
 
+    @field_validator("actual_weight")
+    @classmethod
+    def _weight_within_limit(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and v > 30:
+            raise ValueError(
+                "Maximum booking weight is 30 kg. "
+                "For heavier shipments, please contact our enterprise desk."
+            )
+        return v
+
 
 class ShipmentOut(BaseModel):
     id: int

@@ -1240,8 +1240,8 @@ function BookContent() {
     if (declaredValue === '' || typeof declaredValue !== 'number' || declaredValue <= 0) {
       errors.declaredValue = 'Declared customs value must be greater than ₹0.';
     }
-    if (!weightPending && (!actualWeight || actualWeight < 0.1 || actualWeight > 100)) {
-      errors.actualWeight = 'Weight must be between 0.1 kg and 100 kg.';
+    if (!weightPending && (!actualWeight || actualWeight < 0.1 || actualWeight > 30)) {
+      errors.actualWeight = 'Weight must be between 0.1 kg and 30 kg.';
     }
     if (!selectedCourier) {
       errors.selectedCourier = 'Please select a courier partner from the available carrier options.';
