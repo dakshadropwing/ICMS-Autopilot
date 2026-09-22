@@ -180,6 +180,9 @@ class Settings(BaseSettings):
     AWS_S3_ENDPOINT_URL: Optional[str] = None
     AWS_S3_CUSTOM_DOMAIN: Optional[str] = None
 
+    # --- AWS Textract (rate-card import) ---
+    AWS_TEXTRACT_S3_PREFIX: str = "rate-card-imports/"
+
     # --- Payments ---
     # Opt-in ONLY. When on (and Razorpay keys are absent) payments are
     # marked paid without signature verification. Refused in production.

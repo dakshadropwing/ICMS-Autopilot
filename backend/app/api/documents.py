@@ -14,7 +14,7 @@ import mimetypes
 import datetime
 import logging
 from fastapi import (
-    APIRouter, Depends, File, Form, HTTPException, UploadFile, Query,
+    APIRouter, Depends, File, Form, HTTPException, UploadFile, Query, status
 )
 from fastapi.responses import Response, FileResponse
 
@@ -179,8 +179,15 @@ def download_invoice(
     
     requested_type = (type or doc_type or "").lower()
     if requested_type in ("proforma", "performa"):
-        pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding)
-        filename = f"Performa_Invoice_{shipment.awb_number or shipment.booking_number}.pdf"
+        from app.models.invoice import Invoice
+        inv_rec = db.query(Invoice).filter(Invoice.shipment_id == shipment.id).first()
+        if not inv_rec or inv_rec.status != "confirmed":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invoice must be confirmed before download. Please review and confirm the Performa Invoice first.",
+            )
+        pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding, invoice_record=inv_rec)
+        filename = f"Performa_Invoice_{inv_rec.airwaybill_no or shipment.awb_number or shipment.booking_number}.pdf"
     else:
         try:
             pdf_bytes = generate_invoice_pdf(shipment, branding=branding)
@@ -206,11 +213,19 @@ def download_proforma_invoice(
     """Generate and stream the official Performa Invoice PDF matching 91318522_org_invoice.pdf."""
     shipment = _get_shipment(shipment_id, current_user, db, booking_number=booking_number)
     
+    from app.models.invoice import Invoice
+    inv_rec = db.query(Invoice).filter(Invoice.shipment_id == shipment.id).first()
+    if not inv_rec or inv_rec.status != "confirmed":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invoice must be confirmed before download. Please review and confirm the Performa Invoice first.",
+        )
+
     from app.models.tenant import TenantBranding
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
-    pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding)
-    filename = f"Performa_Invoice_{shipment.awb_number or shipment.booking_number}.pdf"
+    pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding, invoice_record=inv_rec)
+    filename = f"Performa_Invoice_{inv_rec.airwaybill_no or shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

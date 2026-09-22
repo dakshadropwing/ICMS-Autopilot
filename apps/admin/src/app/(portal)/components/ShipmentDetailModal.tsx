@@ -6,7 +6,11 @@ import { useRouter } from 'next/navigation';
 import { 
   AdminShipment, 
   adminApi, 
-  documentsApi 
+  documentsApi,
+  adminInvoiceApi,
+  AdminInvoice,
+  AdminInvoiceUpdatePayload,
+  InvoiceItem
 } from '@/lib/api';
 import { formatDateTime } from '@uniex/api-client';
 import {
@@ -45,6 +49,13 @@ import {
   Receipt,
   Plane,
   IdCard,
+  FileSpreadsheet,
+  Lock,
+  Unlock,
+  Building2,
+  Coins,
+  Save,
+  Trash2,
 } from 'lucide-react';
 
 interface ShipmentDetailModalProps {
@@ -117,43 +128,405 @@ function getAdminStepIndex(status: string): number {
 export default function ShipmentDetailModal({ shipment: initialShipment, onClose, onRefresh }: ShipmentDetailModalProps) {
   const [mounted, setMounted] = useState(false);
   const [currentShipment, setCurrentShipment] = useState<any>(initialShipment);
-  const shipment = currentShipment;
-  const [activeTab, setActiveTab] = useState<'overview' | 'package' | 'financials' | 'tracking'>('overview');
+  const shipment = currentShipment || initialShipment || {};
+  const [activeTab, setActiveTab] = useState<'overview' | 'package' | 'financials' | 'tracking' | 'proforma'>('overview');
+
+  // Receiver address edit state
+  const [showEditReceiver, setShowEditReceiver] = useState(false);
+  const [receiverForm, setReceiverForm] = useState({
+    receiver_name: initialShipment?.receiver_name || '',
+    receiver_phone: initialShipment?.receiver_phone || '',
+    receiver_email: initialShipment?.receiver_email || '',
+    receiver_address: initialShipment?.receiver_address || '',
+    receiver_city: initialShipment?.receiver_city || '',
+    receiver_state: initialShipment?.receiver_state || '',
+    receiver_pincode: initialShipment?.receiver_pincode || '',
+    receiver_country: initialShipment?.receiver_country || '',
+  });
+  const [updatingReceiver, setUpdatingReceiver] = useState(false);
+  const [receiverMsg, setReceiverMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Tracking milestone creation state
+  const [showAddEvent, setShowAddEvent] = useState(false);
+  const [eventStatus, setEventStatus] = useState('in_transit');
+  const [eventLocation, setEventLocation] = useState(initialShipment?.receiver_city || '');
+  const [eventDesc, setEventDesc] = useState('');
+  const [addingEvent, setAddingEvent] = useState(false);
+  const [eventMsg, setEventMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Status update
+  const [statusVal, setStatusVal] = useState(initialShipment?.status || 'booked');
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  // Documents dropdown & downloads
+  const [docsMenuOpen, setDocsMenuOpen] = useState(false);
+  const docsDropdownRef = useRef<HTMLDivElement>(null);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [downloadingProforma, setDownloadingProforma] = useState(false);
+  const [downloadingLabel, setDownloadingLabel] = useState(false);
+  const [downloadingAwb, setDownloadingAwb] = useState(false);
+  const [downloadingKyc, setDownloadingKyc] = useState(false);
+  const [downloadingMerged, setDownloadingMerged] = useState(false);
+
+  // Performa Invoice State inside Modal
+  const [invoice, setInvoice] = useState<AdminInvoice | null>(null);
+  const [loadingInvoice, setLoadingInvoice] = useState(false);
+  const [invoiceSaveStatus, setInvoiceSaveStatus] = useState<'saved' | 'saving' | 'unsaved' | 'error'>('saved');
+  const [invoiceSaveError, setInvoiceSaveError] = useState<string | null>(null);
+  const [confirmingInvoice, setConfirmingInvoice] = useState(false);
+  const [reopeningInvoice, setReopeningInvoice] = useState(false);
+  const [invoiceValidationErrors, setInvoiceValidationErrors] = useState<string[]>([]);
+  const [invoiceToast, setInvoiceToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const invoiceDebounceRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Receiver address edit state
-  const [showEditReceiver, setShowEditReceiver] = useState(false);
-  const [receiverForm, setReceiverForm] = useState({
-    receiver_name: initialShipment.receiver_name || '',
-    receiver_phone: initialShipment.receiver_phone || '',
-    receiver_email: initialShipment.receiver_email || '',
-    receiver_address: initialShipment.receiver_address || '',
-    receiver_city: initialShipment.receiver_city || '',
-    receiver_state: initialShipment.receiver_state || '',
-    receiver_pincode: initialShipment.receiver_pincode || '',
-    receiver_country: initialShipment.receiver_country || '',
-  });
-  const [updatingReceiver, setUpdatingReceiver] = useState(false);
-  const [receiverMsg, setReceiverMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
   useEffect(() => {
     setCurrentShipment(initialShipment);
-    setStatusVal(initialShipment.status);
-    setEventLocation(initialShipment.receiver_city || '');
-    setReceiverForm({
-      receiver_name: initialShipment.receiver_name || '',
-      receiver_phone: initialShipment.receiver_phone || '',
-      receiver_email: initialShipment.receiver_email || '',
-      receiver_address: initialShipment.receiver_address || '',
-      receiver_city: initialShipment.receiver_city || '',
-      receiver_state: initialShipment.receiver_state || '',
-      receiver_pincode: initialShipment.receiver_pincode || '',
-      receiver_country: initialShipment.receiver_country || '',
-    });
+    if (initialShipment) {
+      setStatusVal(initialShipment.status || 'booked');
+      setEventLocation(initialShipment.receiver_city || '');
+      setReceiverForm({
+        receiver_name: initialShipment.receiver_name || '',
+        receiver_phone: initialShipment.receiver_phone || '',
+        receiver_email: initialShipment.receiver_email || '',
+        receiver_address: initialShipment.receiver_address || '',
+        receiver_city: initialShipment.receiver_city || '',
+        receiver_state: initialShipment.receiver_state || '',
+        receiver_pincode: initialShipment.receiver_pincode || '',
+        receiver_country: initialShipment.receiver_country || '',
+      });
+    }
   }, [initialShipment]);
+
+  useEffect(() => {
+    if (!docsMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (docsDropdownRef.current && !docsDropdownRef.current.contains(e.target as Node)) {
+        setDocsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [docsMenuOpen]);
+
+  const fetchInvoiceData = React.useCallback(async () => {
+    if (!initialShipment?.id) return;
+    setLoadingInvoice(true);
+    try {
+      const data: any = await adminInvoiceApi.get(initialShipment.id);
+      const rawRows = data?.goods_rows || data?.items_json || [];
+      const normalizedItems: InvoiceItem[] = Array.isArray(rawRows) && rawRows.length > 0
+        ? rawRows.map((r: any, idx: number) => ({
+            box_no: r.box_no || idx + 1,
+            description: r.description || 'Personal Goods',
+            hsn_code: r.hsn_code || '98049000',
+            quantity: Number(r.quantity ?? r.qty ?? 1),
+            unit: r.unit || 'NOS',
+            unit_value: Number(r.unit_value ?? 0),
+            total_value: Number(r.total_value ?? r.total ?? 0),
+            igst_rate: Number(r.igst_rate ?? 0),
+            igst_amount: Number(r.igst_amount ?? 0),
+          }))
+        : [{
+            box_no: 1,
+            description: 'Personal Goods',
+            hsn_code: '98049000',
+            quantity: 1,
+            unit: 'NOS',
+            unit_value: Number(data?.grand_total || 1000),
+            total_value: Number(data?.grand_total || 1000),
+            igst_rate: 0,
+            igst_amount: 0,
+          }];
+
+      const normalized: AdminInvoice = {
+        ...data,
+        items_json: normalizedItems,
+        subtotal: data?.subtotal || data?.grand_total || 0,
+        tax_total: data?.tax_total || 0,
+        grand_total: data?.grand_total || 0,
+        declaration_text: data?.declaration_text || data?.declaration_statement || "I/We hereby declare that the information provided in this invoice is true and correct.",
+      };
+
+      setInvoice(normalized);
+      setInvoiceSaveStatus('saved');
+    } catch (err: any) {
+      console.error('Failed to load invoice for shipment:', err);
+    } finally {
+      setLoadingInvoice(false);
+    }
+  }, [initialShipment?.id]);
+
+  useEffect(() => {
+    fetchInvoiceData();
+  }, [fetchInvoiceData]);
+
+  const calculateInvoiceTotals = (items: InvoiceItem[]) => {
+    let subtotal = 0;
+    let taxTotal = 0;
+    items.forEach(item => {
+      const lineTotal = Number(item.quantity || 0) * Number(item.unit_value || 0);
+      const lineTax = (lineTotal * Number(item.igst_rate || 0)) / 100;
+      subtotal += lineTotal;
+      taxTotal += lineTax;
+    });
+    return {
+      subtotal: Math.round(subtotal * 100) / 100,
+      tax_total: Math.round(taxTotal * 100) / 100,
+      grand_total: Math.round((subtotal + taxTotal) * 100) / 100,
+    };
+  };
+
+  const triggerInvoiceAutoSave = (updatedData: AdminInvoice) => {
+    if (updatedData.status === 'confirmed') return;
+
+    setInvoiceSaveStatus('unsaved');
+    if (invoiceDebounceRef.current) {
+      clearTimeout(invoiceDebounceRef.current);
+    }
+
+    invoiceDebounceRef.current = setTimeout(async () => {
+      setInvoiceSaveStatus('saving');
+      setInvoiceSaveError(null);
+      try {
+        const payload: AdminInvoiceUpdatePayload = {
+          shipper_name: updatedData.shipper_name,
+          shipper_company: updatedData.shipper_company,
+          shipper_address: updatedData.shipper_address,
+          shipper_city: updatedData.shipper_city,
+          shipper_state: updatedData.shipper_state,
+          shipper_pincode: updatedData.shipper_pincode,
+          shipper_country: updatedData.shipper_country,
+          shipper_phone: updatedData.shipper_phone,
+          shipper_email: updatedData.shipper_email,
+          shipper_pan: updatedData.shipper_pan,
+          shipper_gstin: updatedData.shipper_gstin,
+          shipper_aadhaar: updatedData.shipper_aadhaar,
+          shipper_iec: updatedData.shipper_iec,
+
+          consignee_name: updatedData.consignee_name,
+          consignee_company: updatedData.consignee_company,
+          consignee_address: updatedData.consignee_address,
+          consignee_city: updatedData.consignee_city,
+          consignee_state: updatedData.consignee_state,
+          consignee_pincode: updatedData.consignee_pincode,
+          consignee_country: updatedData.consignee_country,
+          consignee_phone: updatedData.consignee_phone,
+          consignee_email: updatedData.consignee_email,
+          consignee_tax_id: updatedData.consignee_tax_id,
+
+          awb_number: updatedData.awb_number,
+          invoice_date: updatedData.invoice_date,
+          terms_of_invoice: updatedData.terms_of_invoice,
+          destination_country: updatedData.destination_country,
+          total_packages: updatedData.total_packages,
+          actual_weight_kg: updatedData.actual_weight_kg,
+          chargeable_weight_kg: updatedData.chargeable_weight_kg,
+          currency: updatedData.currency,
+
+          items_json: updatedData.items_json,
+          subtotal: updatedData.subtotal,
+          tax_total: updatedData.tax_total,
+          grand_total: updatedData.grand_total,
+          declaration_text: updatedData.declaration_text,
+        };
+
+        const res = await adminInvoiceApi.update(updatedData.id, payload);
+        setInvoice(res);
+        setInvoiceSaveStatus('saved');
+        setCurrentShipment((prev: any) => ({
+          ...prev,
+          declared_value: res.grand_total ?? prev?.declared_value,
+          total_price: res.grand_total ?? prev?.total_price,
+          sender_name: res.shipper_name || prev?.sender_name,
+          receiver_name: res.consignee_name || prev?.receiver_name,
+          actual_weight: res.actual_weight_kg || prev?.actual_weight,
+          chargeable_weight: res.chargeable_weight_kg || prev?.chargeable_weight,
+        }));
+        if (onRefresh) onRefresh();
+      } catch (err: any) {
+        setInvoiceSaveStatus('error');
+        setInvoiceSaveError(err?.message || 'Failed to auto-save invoice');
+      }
+    }, 500);
+  };
+
+  const handleInvoiceFieldChange = (field: keyof AdminInvoice, value: any) => {
+    if (!invoice || invoice.status === 'confirmed') return;
+    const next = { ...invoice, [field]: value };
+    setInvoice(next);
+    triggerInvoiceAutoSave(next);
+  };
+
+  const handleInvoiceItemChange = (index: number, key: keyof InvoiceItem, value: any) => {
+    if (!invoice || invoice.status === 'confirmed') return;
+    const items = [...invoice.items_json];
+    const item = { ...items[index], [key]: value };
+
+    if (key === 'quantity' || key === 'unit_value' || key === 'igst_rate') {
+      const q = Number(key === 'quantity' ? value : item.quantity || 0);
+      const u = Number(key === 'unit_value' ? value : item.unit_value || 0);
+      const r = Number(key === 'igst_rate' ? value : item.igst_rate || 0);
+      const lineTotal = Math.round(q * u * 100) / 100;
+      item.total_value = lineTotal;
+      item.igst_amount = Math.round(((lineTotal * r) / 100) * 100) / 100;
+    }
+    items[index] = item;
+    const totals = calculateInvoiceTotals(items);
+    const next: AdminInvoice = { ...invoice, items_json: items, ...totals };
+    setInvoice(next);
+    triggerInvoiceAutoSave(next);
+  };
+
+  const handleInvoiceAddItem = () => {
+    if (!invoice || invoice.status === 'confirmed') return;
+    const currentItems = invoice.items_json || [];
+    const newItem: InvoiceItem = {
+      box_no: currentItems.length + 1,
+      description: '',
+      hsn_code: '',
+      quantity: 1,
+      unit: 'NOS',
+      unit_value: 0,
+      total_value: 0,
+      igst_rate: 0,
+      igst_amount: 0,
+    };
+    const items = [...currentItems, newItem];
+    const totals = calculateInvoiceTotals(items);
+    const next: AdminInvoice = { ...invoice, items_json: items, ...totals };
+    setInvoice(next);
+    triggerInvoiceAutoSave(next);
+  };
+
+  const handleInvoiceRemoveItem = (index: number) => {
+    if (!invoice || invoice.status === 'confirmed' || (invoice.items_json || []).length <= 1) return;
+    const items = (invoice.items_json || []).filter((_, i) => i !== index);
+    const totals = calculateInvoiceTotals(items);
+    const next: AdminInvoice = { ...invoice, items_json: items, ...totals };
+    setInvoice(next);
+    triggerInvoiceAutoSave(next);
+  };
+
+  const handleConfirmInvoice = async () => {
+    if (!invoice) return;
+    const errs: string[] = [];
+    if (!invoice.shipper_name?.trim()) errs.push('Shipper Name is required');
+    if (!invoice.shipper_address?.trim()) errs.push('Shipper Address is required');
+    if (!invoice.consignee_name?.trim()) errs.push('Consignee Name is required');
+    if (!invoice.consignee_address?.trim()) errs.push('Consignee Address is required');
+    
+    const items = invoice.items_json || [];
+    if (items.length === 0) {
+      errs.push('At least one item row is required');
+    } else {
+      items.forEach((it, idx) => {
+        if (!it.description?.trim()) errs.push(`Row ${idx + 1}: Description is required`);
+        if (Number(it.quantity) <= 0) errs.push(`Row ${idx + 1}: Quantity must be greater than 0`);
+        if (Number(it.unit_value) <= 0) errs.push(`Row ${idx + 1}: Unit value must be greater than 0`);
+      });
+    }
+
+    if (Number(invoice.grand_total) <= 0) errs.push('Grand Total must be greater than 0');
+
+    if (errs.length > 0) {
+      setInvoiceValidationErrors(errs);
+      return;
+    }
+    setInvoiceValidationErrors([]);
+    setConfirmingInvoice(true);
+    try {
+      if (invoiceDebounceRef.current) {
+        clearTimeout(invoiceDebounceRef.current);
+      }
+      // Save current latest state to database first
+      await adminInvoiceApi.update(invoice.id, {
+        shipper_name: invoice.shipper_name,
+        shipper_company: invoice.shipper_company,
+        shipper_address: invoice.shipper_address,
+        shipper_city: invoice.shipper_city,
+        shipper_state: invoice.shipper_state,
+        shipper_pincode: invoice.shipper_pincode,
+        shipper_country: invoice.shipper_country,
+        shipper_phone: invoice.shipper_phone,
+        shipper_email: invoice.shipper_email,
+        shipper_pan: invoice.shipper_pan,
+        shipper_gstin: invoice.shipper_gstin,
+        shipper_aadhaar: invoice.shipper_aadhaar,
+        shipper_iec: invoice.shipper_iec,
+
+        consignee_name: invoice.consignee_name,
+        consignee_company: invoice.consignee_company,
+        consignee_address: invoice.consignee_address,
+        consignee_city: invoice.consignee_city,
+        consignee_state: invoice.consignee_state,
+        consignee_pincode: invoice.consignee_pincode,
+        consignee_country: invoice.consignee_country,
+        consignee_phone: invoice.consignee_phone,
+        consignee_email: invoice.consignee_email,
+        consignee_tax_id: invoice.consignee_tax_id,
+
+        awb_number: invoice.awb_number,
+        invoice_date: invoice.invoice_date,
+        terms_of_invoice: invoice.terms_of_invoice,
+        destination_country: invoice.destination_country,
+        total_packages: invoice.total_packages,
+        actual_weight_kg: invoice.actual_weight_kg,
+        chargeable_weight_kg: invoice.chargeable_weight_kg,
+        currency: invoice.currency,
+
+        items_json: invoice.items_json,
+        subtotal: invoice.subtotal,
+        tax_total: invoice.tax_total,
+        grand_total: invoice.grand_total,
+        declaration_text: invoice.declaration_text,
+      });
+
+      const res: any = await adminInvoiceApi.confirm(invoice.id);
+      const updated = res?.invoice || res;
+      setInvoice(updated);
+      setInvoiceToast({ type: 'success', text: 'Performa Invoice confirmed and locked! PDF download is now unlocked.' });
+      setTimeout(() => setInvoiceToast(null), 4000);
+      setCurrentShipment((prev: any) => ({
+        ...prev,
+        declared_value: updated.grand_total ?? prev?.declared_value,
+        total_price: updated.grand_total ?? prev?.total_price,
+        sender_name: updated.shipper_name || prev?.sender_name,
+        receiver_name: updated.consignee_name || prev?.receiver_name,
+        actual_weight: updated.actual_weight_kg || prev?.actual_weight,
+        chargeable_weight: updated.chargeable_weight_kg || prev?.chargeable_weight,
+      }));
+      if (onRefresh) onRefresh();
+    } catch (err: any) {
+      setInvoiceToast({ type: 'error', text: err?.message || 'Failed to confirm invoice' });
+      setTimeout(() => setInvoiceToast(null), 4000);
+    } finally {
+      setConfirmingInvoice(false);
+    }
+  };
+
+  const handleReopenInvoice = async () => {
+    if (!invoice) return;
+    if (!confirm('Reopen this invoice for editing? PDF download will be gated until re-confirmed.')) return;
+    setReopeningInvoice(true);
+    try {
+      const res: any = await adminInvoiceApi.reopen(invoice.id);
+      const updated = res?.invoice || res;
+      setInvoice(updated);
+      setInvoiceToast({ type: 'info', text: 'Invoice reopened as draft.' });
+      setTimeout(() => setInvoiceToast(null), 4000);
+      if (onRefresh) onRefresh();
+    } catch (err: any) {
+      setInvoiceToast({ type: 'error', text: err?.message || 'Failed to reopen invoice' });
+      setTimeout(() => setInvoiceToast(null), 4000);
+    } finally {
+      setReopeningInvoice(false);
+    }
+  };
 
   const handleUpdateReceiverAddress = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,40 +557,6 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       setUpdatingReceiver(false);
     }
   };
-  
-  // Tracking milestone creation state
-  const [showAddEvent, setShowAddEvent] = useState(false);
-  const [eventStatus, setEventStatus] = useState('in_transit');
-  const [eventLocation, setEventLocation] = useState(shipment.receiver_city || '');
-  const [eventDesc, setEventDesc] = useState('');
-  const [addingEvent, setAddingEvent] = useState(false);
-  const [eventMsg, setEventMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  // Status update
-  const [statusVal, setStatusVal] = useState(shipment.status);
-  const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('');
-
-  // Documents dropdown & downloads
-  const [docsMenuOpen, setDocsMenuOpen] = useState(false);
-  const docsDropdownRef = useRef<HTMLDivElement>(null);
-  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
-  const [downloadingProforma, setDownloadingProforma] = useState(false);
-  const [downloadingLabel, setDownloadingLabel] = useState(false);
-  const [downloadingAwb, setDownloadingAwb] = useState(false);
-  const [downloadingKyc, setDownloadingKyc] = useState(false);
-  const [downloadingMerged, setDownloadingMerged] = useState(false);
-
-  useEffect(() => {
-    if (!docsMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (docsDropdownRef.current && !docsDropdownRef.current.contains(e.target as Node)) {
-        setDocsMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [docsMenuOpen]);
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -306,7 +645,15 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
     try {
       await documentsApi.downloadProformaInvoice(shipment.id, shipment.booking_number);
     } catch (err: any) {
-      alert(err?.message || 'Unable to generate proforma invoice at this time.');
+      const msg = err?.message || 'Unable to generate proforma invoice at this time.';
+      if (msg.toLowerCase().includes('confirm') || msg.toLowerCase().includes('draft') || msg.includes('403')) {
+        if (confirm(`${msg}\n\nWould you like to open the Performa Invoice Editor to review & confirm it now?`)) {
+          window.location.href = `/invoices/${shipment.id}`;
+          return;
+        }
+      } else {
+        alert(msg);
+      }
     } finally {
       setDownloadingProforma(false);
     }
@@ -468,6 +815,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <span>Performa Invoice</span>
                     {downloadingProforma && <RefreshCw size={12} className="ml-auto animate-spin" />}
                   </button>
+                  <a
+                    href={`/invoices/${shipment.id}`}
+                    onClick={() => setDocsMenuOpen(false)}
+                    className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-amber-400 hover:text-amber-300 hover:bg-[#141926] font-medium transition-colors cursor-pointer"
+                  >
+                    <Edit size={16} />
+                    <span>Edit / Confirm Performa</span>
+                  </a>
                   <button
                     type="button"
                     onClick={() => { setDocsMenuOpen(false); handleDownloadAwb(); }}
@@ -526,6 +881,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             { id: 'package', label: 'Package & Weights', icon: Package },
             { id: 'financials', label: 'Tariffs & Payment', icon: DollarSign },
             { id: 'tracking', label: `Timeline (${(shipment.tracking_events || []).length})`, icon: Clock },
+            { 
+              id: 'proforma', 
+              label: 'Performa Invoice', 
+              icon: FileSpreadsheet,
+              badge: invoice ? (invoice.status === 'confirmed' ? 'Confirmed' : 'Draft') : undefined,
+              badgeClass: invoice?.status === 'confirmed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+            },
           ].map(t => {
             const Icon = t.icon;
             const active = activeTab === t.id;
@@ -539,6 +901,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               >
                 <Icon size={16} />
                 <span>{t.label}</span>
+                {t.badge && (
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ml-0.5 ${t.badgeClass}`}>
+                    {t.badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -1348,6 +1715,514 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 </div>
               )}
 
+            </div>
+          )}
+
+          {/* TAB 5: PERFORMA INVOICE */}
+          {activeTab === 'proforma' && (
+            <div className="space-y-6 animate-in fade-in duration-200">
+              {/* Toast */}
+              {invoiceToast && (
+                <div className={`p-3.5 rounded-xl text-xs font-bold flex items-center justify-between shadow-sm ${
+                  invoiceToast.type === 'success' 
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+                    : invoiceToast.type === 'error'
+                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                    : 'bg-blue-50 text-blue-800 border border-blue-200'
+                }`}>
+                  <div className="flex items-center gap-2">
+                    {invoiceToast.type === 'success' && <CheckCircle2 size={16} className="text-emerald-600" />}
+                    {invoiceToast.type === 'error' && <AlertTriangle size={16} className="text-rose-600" />}
+                    {invoiceToast.type === 'info' && <Clock size={16} className="text-blue-600" />}
+                    <span>{invoiceToast.text}</span>
+                  </div>
+                  <button onClick={() => setInvoiceToast(null)} className="text-gray-400 hover:text-gray-700"><X size={14} /></button>
+                </div>
+              )}
+
+              {loadingInvoice && !invoice ? (
+                <div className="p-12 text-center text-gray-400 flex flex-col items-center gap-3">
+                  <RefreshCw className="animate-spin text-[var(--brand-primary)]" size={28} />
+                  <span className="text-xs font-semibold">Loading performa invoice details...</span>
+                </div>
+              ) : !invoice ? (
+                <div className="p-8 bg-gray-50 border border-gray-200 rounded-2xl text-center space-y-3">
+                  <p className="text-xs text-gray-500 font-medium">Unable to load performa invoice record.</p>
+                  <button onClick={fetchInvoiceData} className="btn-primary text-xs">
+                    <RefreshCw size={14} /> Retry
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Performa Control Banner */}
+                  <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-base font-black text-gray-900">Performa Invoice</span>
+                        <span className="font-mono text-xs font-bold text-[var(--brand-primary)]">#{invoice.invoice_number}</span>
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                          invoice.status === 'confirmed' 
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
+                            : 'bg-amber-100 text-amber-800 border border-amber-300'
+                        }`}>
+                          {invoice.status === 'confirmed' ? <Lock size={12} /> : <Clock size={12} />}
+                          {invoice.status === 'confirmed' ? 'Confirmed & Locked' : 'Draft — Needs Review'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500">
+                        Customs Declaration & Itemized Valuation for Air Express Export
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      {/* Autosave Pill */}
+                      {invoice.status === 'draft' && (
+                        <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-medium text-gray-600">
+                          {invoiceSaveStatus === 'saved' && <><Check size={13} className="text-emerald-600" /> <span>Saved</span></>}
+                          {invoiceSaveStatus === 'saving' && <><RefreshCw size={13} className="text-amber-600 animate-spin" /> <span className="text-amber-700">Saving...</span></>}
+                          {invoiceSaveStatus === 'unsaved' && <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" /> <span className="text-gray-600">Unsaved</span></>}
+                          {invoiceSaveStatus === 'error' && <><AlertTriangle size={13} className="text-rose-600" /> <span className="text-rose-700">Save Error</span></>}
+                        </div>
+                      )}
+
+                      {/* Reopen Button */}
+                      {invoice.status === 'confirmed' && (
+                        <button
+                          type="button"
+                          onClick={handleReopenInvoice}
+                          disabled={reopeningInvoice}
+                          className="px-3.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          {reopeningInvoice ? <RefreshCw size={13} className="animate-spin" /> : <Unlock size={13} />}
+                          Reopen for Edit
+                        </button>
+                      )}
+
+                      {/* Confirm & Lock Button */}
+                      {invoice.status === 'draft' && (
+                        <button
+                          type="button"
+                          onClick={handleConfirmInvoice}
+                          disabled={confirmingInvoice}
+                          className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                          {confirmingInvoice ? <RefreshCw size={13} className="animate-spin" /> : <Lock size={13} />}
+                          Confirm & Lock Invoice
+                        </button>
+                      )}
+
+                      {/* Download Performa PDF */}
+                      <button
+                        type="button"
+                        onClick={handleDownloadProforma}
+                        disabled={invoice.status === 'draft' || downloadingProforma}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                          invoice.status === 'confirmed'
+                            ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs'
+                            : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed opacity-50'
+                        }`}
+                        title={invoice.status === 'draft' ? 'Confirm invoice to enable PDF download' : 'Download official Proforma Invoice PDF'}
+                      >
+                        {downloadingProforma ? <RefreshCw size={13} className="animate-spin" /> : <Printer size={13} />}
+                        Download PDF
+                      </button>
+
+                      {/* Fullpage Editor Link */}
+                      <a
+                        href={`/invoices/${shipment.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-1.5 rounded-xl border border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-50 text-xs flex items-center gap-1"
+                        title="Open in dedicated fullpage editor"
+                      >
+                        <ExternalLink size={14} />
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Validation errors banner */}
+                  {invoiceValidationErrors.length > 0 && (
+                    <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
+                      <div className="font-bold flex items-center gap-1.5 text-rose-900">
+                        <AlertTriangle size={15} /> Validation Required Before Confirmation:
+                      </div>
+                      <ul className="list-disc list-inside space-y-0.5 pl-1">
+                        {invoiceValidationErrors.map((err, i) => (
+                          <li key={i}>{err}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Shipper & Consignee Box */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {/* Shipper Box */}
+                    <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
+                      <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                        <span className="text-xs font-extrabold text-[var(--brand-hover)] uppercase tracking-wider flex items-center gap-1.5">
+                          <User size={14} /> Shipper / Exporter
+                        </span>
+                        <span className="text-[10px] text-gray-400 font-bold">Origin (India)</span>
+                      </div>
+
+                      <div className="space-y-2.5 text-xs">
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Shipper Name *</label>
+                          {invoice.status === 'confirmed' ? (
+                            <div className="font-bold text-gray-900">{invoice.shipper_name || '—'}</div>
+                          ) : (
+                            <input
+                              type="text"
+                              value={invoice.shipper_name || ''}
+                              onChange={e => handleInvoiceFieldChange('shipper_name', e.target.value)}
+                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none"
+                            />
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Street Address *</label>
+                          {invoice.status === 'confirmed' ? (
+                            <div className="text-gray-700 whitespace-pre-wrap">{invoice.shipper_address || '—'}</div>
+                          ) : (
+                            <textarea
+                              rows={2}
+                              value={invoice.shipper_address || ''}
+                              onChange={e => handleInvoiceFieldChange('shipper_address', e.target.value)}
+                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-[var(--brand-primary)] outline-none resize-none"
+                            />
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City</label>
+                            {invoice.status === 'confirmed' ? (
+                              <div className="text-gray-700">{invoice.shipper_city || '—'}</div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={invoice.shipper_city || ''}
+                                onChange={e => handleInvoiceFieldChange('shipper_city', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">State</label>
+                            {invoice.status === 'confirmed' ? (
+                              <div className="text-gray-700">{invoice.shipper_state || '—'}</div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={invoice.shipper_state || ''}
+                                onChange={e => handleInvoiceFieldChange('shipper_state', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Pincode</label>
+                            {invoice.status === 'confirmed' ? (
+                              <div className="text-gray-700 font-mono">{invoice.shipper_pincode || '—'}</div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={invoice.shipper_pincode || ''}
+                                onChange={e => handleInvoiceFieldChange('shipper_pincode', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100">
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">PAN / Aadhaar</label>
+                            {invoice.status === 'confirmed' ? (
+                              <div className="font-mono text-gray-800">{invoice.shipper_pan || invoice.shipper_aadhaar || '—'}</div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={invoice.shipper_pan || invoice.shipper_aadhaar || ''}
+                                onChange={e => handleInvoiceFieldChange('shipper_pan', e.target.value)}
+                                placeholder="PAN/Aadhaar"
+                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">GSTIN / IEC</label>
+                            {invoice.status === 'confirmed' ? (
+                              <div className="font-mono text-gray-800">{invoice.shipper_gstin || invoice.shipper_iec || '—'}</div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={invoice.shipper_gstin || invoice.shipper_iec || ''}
+                                onChange={e => handleInvoiceFieldChange('shipper_gstin', e.target.value)}
+                                placeholder="GSTIN/IEC"
+                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono uppercase outline-none"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Consignee Box */}
+                    <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-xs">
+                      <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                        <span className="text-xs font-extrabold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
+                          <Building2 size={14} /> Consignee / Receiver
+                        </span>
+                        <span className="text-[10px] text-gray-400 font-bold">Dest: {invoice.destination_country || 'International'}</span>
+                      </div>
+
+                      <div className="space-y-2.5 text-xs">
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Consignee Name *</label>
+                          {invoice.status === 'confirmed' ? (
+                            <div className="font-bold text-gray-900">{invoice.consignee_name || '—'}</div>
+                          ) : (
+                            <input
+                              type="text"
+                              value={invoice.consignee_name || ''}
+                              onChange={e => handleInvoiceFieldChange('consignee_name', e.target.value)}
+                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none"
+                            />
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-600 mb-0.5">Delivery Address *</label>
+                          {invoice.status === 'confirmed' ? (
+                            <div className="text-gray-700 whitespace-pre-wrap">{invoice.consignee_address || '—'}</div>
+                          ) : (
+                            <textarea
+                              rows={2}
+                              value={invoice.consignee_address || ''}
+                              onChange={e => handleInvoiceFieldChange('consignee_address', e.target.value)}
+                              className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:ring-1 focus:ring-blue-500 outline-none resize-none"
+                            />
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City</label>
+                            {invoice.status === 'confirmed' ? (
+                              <div className="text-gray-700">{invoice.consignee_city || '—'}</div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={invoice.consignee_city || ''}
+                                onChange={e => handleInvoiceFieldChange('consignee_city', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none"
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Country</label>
+                            {invoice.status === 'confirmed' ? (
+                              <div className="text-gray-900 font-bold">{invoice.consignee_country || '—'}</div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={invoice.consignee_country || ''}
+                                onChange={e => handleInvoiceFieldChange('consignee_country', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-bold outline-none"
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Postal Code</label>
+                            {invoice.status === 'confirmed' ? (
+                              <div className="text-gray-700 font-mono">{invoice.consignee_pincode || '—'}</div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={invoice.consignee_pincode || ''}
+                                onChange={e => handleInvoiceFieldChange('consignee_pincode', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="pt-1 border-t border-gray-100">
+                          <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Consignee Tax ID / VAT / Passport</label>
+                          {invoice.status === 'confirmed' ? (
+                            <div className="font-mono text-gray-800">{invoice.consignee_tax_id || '—'}</div>
+                          ) : (
+                            <input
+                              type="text"
+                              value={invoice.consignee_tax_id || ''}
+                              onChange={e => handleInvoiceFieldChange('consignee_tax_id', e.target.value)}
+                              placeholder="VAT/Tax ID"
+                              className="w-full border border-gray-200 rounded-lg px-2 py-1 text-xs font-mono outline-none"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Goods Items Table */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+                        <Coins size={14} className="text-amber-600" /> Itemized Goods & Valuation
+                      </h4>
+                      {invoice.status === 'draft' && (
+                        <button
+                          type="button"
+                          onClick={handleInvoiceAddItem}
+                          className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <Plus size={13} /> Add Item Row
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white shadow-xs">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-200">
+                          <tr>
+                            <th className="p-2.5 w-10 text-center">#</th>
+                            <th className="p-2.5 min-w-[200px]">Description</th>
+                            <th className="p-2.5 w-28">HSN Code</th>
+                            <th className="p-2.5 w-16 text-center">Qty</th>
+                            <th className="p-2.5 w-20">Unit</th>
+                            <th className="p-2.5 w-24 text-right">Unit Val (₹)</th>
+                            <th className="p-2.5 w-24 text-right">Total (₹)</th>
+                            {invoice.status === 'draft' && <th className="p-2.5 w-10 text-center"></th>}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {(invoice?.items_json || []).map((it, idx) => {
+                            const itemQty = Number(it.quantity ?? (it as any).qty ?? 1);
+                            const itemUnitVal = Number(it.unit_value ?? 0);
+                            const lineTotal = itemQty * itemUnitVal;
+                            return (
+                              <tr key={idx} className="hover:bg-gray-50/60">
+                                <td className="p-2.5 text-center text-gray-400 font-mono">{idx + 1}</td>
+                                <td className="p-2.5">
+                                  {invoice.status === 'confirmed' ? (
+                                    <span className="font-semibold text-gray-800">{it.description}</span>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={it.description || ''}
+                                      onChange={e => handleInvoiceItemChange(idx, 'description', e.target.value)}
+                                      className="w-full border border-gray-200 rounded px-2 py-1 text-xs outline-none"
+                                    />
+                                  )}
+                                </td>
+                                <td className="p-2.5">
+                                  {invoice.status === 'confirmed' ? (
+                                    <span className="font-mono text-gray-700">{it.hsn_code || '—'}</span>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={it.hsn_code || ''}
+                                      onChange={e => handleInvoiceItemChange(idx, 'hsn_code', e.target.value)}
+                                      className="w-full border border-gray-200 rounded px-2 py-1 font-mono text-xs outline-none"
+                                    />
+                                  )}
+                                </td>
+                                <td className="p-2.5 text-center">
+                                  {invoice.status === 'confirmed' ? (
+                                    <span className="font-mono font-bold text-gray-800">{itemQty}</span>
+                                  ) : (
+                                    <input
+                                      type="number"
+                                      min="1"
+                                      value={it.quantity ?? (it as any).qty ?? ''}
+                                      onChange={e => handleInvoiceItemChange(idx, 'quantity', Number(e.target.value))}
+                                      className="w-full text-center border border-gray-200 rounded px-1 py-1 font-mono text-xs outline-none"
+                                    />
+                                  )}
+                                </td>
+                                <td className="p-2.5">
+                                  {invoice.status === 'confirmed' ? (
+                                    <span className="text-gray-700 uppercase">{it.unit || 'NOS'}</span>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={it.unit || 'NOS'}
+                                      onChange={e => handleInvoiceItemChange(idx, 'unit', e.target.value)}
+                                      className="w-full border border-gray-200 rounded px-2 py-1 text-xs uppercase outline-none"
+                                    />
+                                  )}
+                                </td>
+                                <td className="p-2.5 text-right">
+                                  {invoice.status === 'confirmed' ? (
+                                    <span className="font-mono text-gray-800">₹{itemUnitVal.toLocaleString()}</span>
+                                  ) : (
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="10"
+                                      value={it.unit_value || ''}
+                                      onChange={e => handleInvoiceItemChange(idx, 'unit_value', Number(e.target.value))}
+                                      className="w-full text-right border border-gray-200 rounded px-2 py-1 font-mono text-xs outline-none"
+                                    />
+                                  )}
+                                </td>
+                                <td className="p-2.5 text-right font-mono font-bold text-emerald-700">
+                                  ₹{lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                </td>
+                                {invoice.status === 'draft' && (
+                                  <td className="p-2.5 text-center">
+                                    {invoice.items_json.length > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleInvoiceRemoveItem(idx)}
+                                        className="text-gray-400 hover:text-rose-600 p-1"
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    )}
+                                  </td>
+                                )}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Summary Bar */}
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50 border border-gray-200 p-4 rounded-xl">
+                      <div className="text-xs text-gray-600">
+                        <span className="font-bold text-gray-700 block">Amount in Words:</span>
+                        <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
+                      </div>
+                      <div className="text-xs text-right space-y-1 w-full sm:w-auto">
+                        <div className="text-gray-500">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
+                        <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
+                          Grand Total: <span className="font-mono text-emerald-700 text-base">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Declaration block */}
+                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-1.5">
+                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block">Customs Declaration Statement</label>
+                    {invoice.status === 'confirmed' ? (
+                      <p className="text-xs text-gray-600 leading-relaxed italic">{invoice.declaration_text}</p>
+                    ) : (
+                      <textarea
+                        rows={2}
+                        value={invoice.declaration_text || ''}
+                        onChange={e => handleInvoiceFieldChange('declaration_text', e.target.value)}
+                        className="w-full border border-gray-200 rounded-lg p-2 text-xs text-gray-800 outline-none leading-relaxed resize-none"
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -9,13 +9,14 @@ import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api';
 import { canSeeNavItem } from '@/lib/navAccess';
 import CommandPalette from './components/CommandPalette';
+import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategoryStyles';
 import {
   LayoutDashboard, Package, PlusSquare, UserCog, Navigation2,
   Radar, FileSpreadsheet, Percent, Receipt, CreditCard, BarChart3,
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
-  Search, Menu, X, LogOut, ChevronRight,
+  Search, Menu, X, LogOut, ChevronRight, Sun, Moon,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -141,6 +142,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
+
+  // Sidebar-only light/dark theme, independent of the rest of the app.
+  // Defaults to light on first paint (matches SSR output, avoids a
+  // hydration mismatch) and switches to the saved preference right after
+  // mount if the user had previously picked dark.
+  const [sidebarTheme, setSidebarTheme] = useState<'light' | 'dark'>('light');
+  useEffect(() => {
+    const saved = window.localStorage.getItem('sidebarTheme');
+    if (saved === 'dark' || saved === 'light') setSidebarTheme(saved);
+  }, []);
+  const toggleSidebarTheme = () => {
+    setSidebarTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      window.localStorage.setItem('sidebarTheme', next);
+      return next;
+    });
+  };
 
   // Notifications
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -301,6 +319,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     .map(cat => ({ ...cat, items: cat.items.filter(item => canSeeNavItem(item, user?.role)) }))
     .filter(cat => cat.items.length > 0);
 
+  // A raw `pathname.startsWith(item.href)` check highlights every ancestor
+  // route as "active" too — e.g. /crm ("Dashboard") would light up
+  // alongside /crm/pipeline ("Pipeline") on that page, since "/crm" is a
+  // literal string prefix of "/crm/pipeline". Only one nav item should ever
+  // be active: whichever href is the longest (most specific) match for the
+  // current path, considered across every item in the sidebar at once.
+  const allNavHrefs = navCategories.flatMap(cat => cat.items.map(item => item.href));
+  const activeHref = allNavHrefs
+    .filter(href => pathname === href || (href !== '/' && pathname.startsWith(href + '/')))
+    .sort((a, b) => b.length - a.length)[0];
+
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--bg-page)] font-sans text-slate-900 antialiased">
       <CommandPalette />
@@ -332,6 +361,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Sidebar */}
       <aside
+        data-theme={sidebarTheme}
         className={`fixed inset-y-0 left-0 z-50 w-72 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-screen flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
           navOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
@@ -352,44 +382,62 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider leading-none mt-1">{roleTitle}</div>
             </div>
           </Link>
-          <button
-            onClick={() => setNavOpen(false)}
-            className="lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
-            aria-label="Close sidebar"
-          >
-            <X size={18} strokeWidth={2.5} />
-          </button>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button
+              onClick={toggleSidebarTheme}
+              className="sidebar-hover-tint p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
+              aria-label={sidebarTheme === 'dark' ? 'Switch sidebar to light theme' : 'Switch sidebar to dark theme'}
+              title={sidebarTheme === 'dark' ? 'Switch to light sidebar' : 'Switch to dark sidebar'}
+            >
+              {sidebarTheme === 'dark' ? <Sun size={17} strokeWidth={2.3} /> : <Moon size={17} strokeWidth={2.3} />}
+            </button>
+            <button
+              onClick={() => setNavOpen(false)}
+              className="sidebar-hover-tint lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
+              aria-label="Close sidebar"
+            >
+              <X size={18} strokeWidth={2.5} />
+            </button>
+          </div>
         </div>
 
         {/* Navigation list */}
         <nav className="flex-1 overflow-y-auto px-4 py-6 space-y-8 sidebar-scroll">
-          {navCategories.map(cat => (
+          {navCategories.map(cat => {
+            const style = CATEGORY_STYLES[cat.name] || DEFAULT_CATEGORY_STYLE;
+            return (
             <div key={cat.name}>
               <div className="px-3 text-[10px] font-extrabold tracking-[0.1em] text-[var(--text-muted)] uppercase mb-3 flex items-center justify-between">
                 <span>{cat.name}</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {cat.items.map(item => {
-                  const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                  const isActive = item.href === activeHref;
                   const ItemIcon = item.icon;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={() => setNavOpen(false)}
-                      className={`relative flex items-center gap-3.5 pl-4 pr-3 py-2.5 rounded-[12px] text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group ${
+                      style={isActive ? { background: style.gradient } : undefined}
+                      className={`relative flex items-center gap-3 pl-2.5 pr-3 py-2 rounded-[12px] text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group ${
                         isActive
-                          ? 'bg-[var(--brand-primary)] text-white shadow-md transform scale-[0.98]'
-                          : 'text-[var(--text-secondary)] hover:bg-black/5 hover:text-[var(--text-primary)]'
+                          ? 'text-white shadow-md transform scale-[0.98]'
+                          : 'sidebar-hover-tint text-[var(--text-secondary)] hover:bg-black/5 hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {ItemIcon && (
-                        <ItemIcon
-                          size={18}
-                          className={`flex-shrink-0 transition-colors ${
-                            isActive ? 'text-white' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
+                        <span
+                          className={`flex-shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center transition-colors ${
+                            isActive
+                              ? 'bg-white/15'
+                              : sidebarTheme === 'dark'
+                              ? `${style.iconBgDark} ${style.iconTextDark} group-hover:brightness-110`
+                              : `${style.iconBg} ${style.iconText} group-hover:brightness-95`
                           }`}
-                        />
+                        >
+                          <ItemIcon size={15} className={isActive ? 'text-white' : ''} strokeWidth={2.3} />
+                        </span>
                       )}
                       <span className="truncate">{item.label}</span>
                     </Link>
@@ -397,7 +445,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 })}
               </div>
             </div>
-          ))}
+            );
+          })}
 
           {user?.role === 'superadmin' && (
             <div className="pt-4 border-t border-[var(--border-sidebar)]">
@@ -418,8 +467,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
 
         {/* User profile footer */}
-        <div className="p-4 border-t border-[var(--border-sidebar)] bg-white">
-          <div className="flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-colors cursor-pointer group">
+        <div className="p-4 border-t border-[var(--border-sidebar)] bg-[var(--bg-sidebar)]">
+          <div className="sidebar-hover-tint flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-colors cursor-pointer group">
             <div
               className="w-[36px] h-[36px] rounded-full text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
               style={{ background: 'var(--brand-gradient)' }}

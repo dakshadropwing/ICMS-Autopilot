@@ -16,6 +16,7 @@ WORKDIR /app
 # binaries (psycopg2-binary, bcrypt, etc.), so we keep the image minimal.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    libreoffice-calc \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user for security

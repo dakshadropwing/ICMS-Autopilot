@@ -37,7 +37,8 @@ export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
 export { vendorBillsApi } from './vendor-bills';
-export * from './vendor-bills';
+export { adminInvoiceApi } from './admin-invoices';
+export * from './admin-invoices';
 export { hubsApi } from './hubs';
 export { manifestApi } from './manifest';
 export * from './live-support';
@@ -54,6 +55,10 @@ export type {
   LaneCountryRow,
   LaneRateRow,
   PartnerZoneRule,
+  RateCardFieldMapping,
+  RateCardTableSuggestion,
+  RateCardImportPreview,
+  RateCardImportCommitPayload,
 } from './delivery-partners';
 export type { AeroBillData } from './shipments';
 

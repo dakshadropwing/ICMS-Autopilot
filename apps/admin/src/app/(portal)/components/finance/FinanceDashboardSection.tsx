@@ -119,7 +119,7 @@ export default function FinanceDashboardSection() {
             </div>
           )}
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--brand-light)] text-[var(--brand-hover)] rounded-xl">
+            <div className="p-3 bg-amber-100 text-amber-600 rounded-xl">
               <Clock size={20} />
             </div>
             <div>
@@ -135,7 +135,7 @@ export default function FinanceDashboardSection() {
 
         <div className="stat-card stat-card--indigo">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--brand-light)] text-[var(--brand-hover)] rounded-xl">
+            <div className="p-3 bg-indigo-100 text-indigo-600 rounded-xl">
               <Percent size={20} />
             </div>
             <div>

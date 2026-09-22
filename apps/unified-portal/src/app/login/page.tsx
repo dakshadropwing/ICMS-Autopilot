@@ -181,8 +181,8 @@ function LoginContent() {
   );
 
   const handleSendPhoneOtp = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
+    async (e?: React.SyntheticEvent) => {
+      if (e) e.preventDefault();
       if (!phone || phone.trim().length < 10) {
         setError('Please enter a valid 10 digit mobile number.');
         return;
@@ -616,12 +616,27 @@ function LoginContent() {
           {error && (
             <div
               role="alert"
-              className={`mb-4 flex items-start gap-2 rounded-md p-3.5 text-xs font-medium ${
+              className={`mb-4 flex flex-col gap-2 rounded-md p-3.5 text-xs font-medium ${
                 isLocked ? 'bg-[var(--brand-light)] text-[var(--brand-dark)]' : 'bg-red-50 text-red-800'
               }`}
             >
-              <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{error}</span>
+              <div className="flex items-start gap-2">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+              {error.toLowerCase().includes('create an account') && (
+                <div className="mt-1 pl-6">
+                  <Link
+                    href={`/register?${new URLSearchParams({
+                      ...(redirectUrl ? { redirect: redirectUrl } : {}),
+                      ...(phone ? { phone: phone.trim() } : {}),
+                    }).toString()}`}
+                    className="inline-flex items-center gap-1.5 font-bold underline decoration-2 underline-offset-2 text-brand hover:text-brand-dark"
+                  >
+                    Click here to create your account now <ArrowRight size={13} />
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 

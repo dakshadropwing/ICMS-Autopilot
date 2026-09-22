@@ -1,13 +1,29 @@
 'use client';
 
 import React, { useState } from 'react';
-import { deliveryPartnersApi, DeliveryPartner, ImportResult } from '@/lib/api';
-import { Upload, AlertTriangle, CheckCircle2, Loader2, FileSpreadsheet, Sparkles, RefreshCw } from 'lucide-react';
+import {
+  deliveryPartnersApi, DeliveryPartner, ImportResult,
+  RateCardImportPreview, RateCardFieldMapping,
+} from '@/lib/api';
+import { Upload, AlertTriangle, CheckCircle2, Loader2, FileSpreadsheet, Sparkles, Wand2 } from 'lucide-react';
 
 interface ImportPanelProps {
   partner: DeliveryPartner;
   onImportComplete: () => Promise<void>;
 }
+
+const TARGET_FIELDS: { key: string; label: string; required?: boolean }[] = [
+  { key: 'zone', label: 'Zone', required: true },
+  { key: 'country', label: 'Country' },
+  { key: 'postcode', label: 'Postcode / pattern' },
+  { key: 'match_type', label: 'Match type' },
+  { key: 'service', label: 'Service' },
+  { key: 'weight_from', label: 'Weight from (kg)' },
+  { key: 'weight_to', label: 'Weight to (kg)' },
+  { key: 'rate', label: 'Rate' },
+  { key: 'rate_basis', label: 'Rate basis' },
+  { key: 'category', label: 'Category' },
+];
 
 function ZonePreviewTable({ rows }: { rows: any[] }) {
   if (!rows || rows.length === 0) return null;
@@ -97,34 +113,78 @@ function ZonePreviewTable({ rows }: { rows: any[] }) {
 
 export default function ImportPanel({ partner, onImportComplete }: ImportPanelProps) {
   const [file, setFile] = useState<File | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [preview, setPreview] = useState<RateCardImportPreview | null>(null);
+  const [activeTableIndex, setActiveTableIndex] = useState(0);
+  const [mappings, setMappings] = useState<Record<number, RateCardFieldMapping>>({});
+  const [committing, setCommitting] = useState(false);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [seedingDoc, setSeedingDoc] = useState(false);
   const [seedMsg, setSeedMsg] = useState<string | null>(null);
 
-  const handleUpload = async (dryRun: boolean) => {
-    if (!file) {
-      setError('Please select an Excel (.xlsx, .xls), CSV, or PDF file first.');
-      return;
-    }
+  const resetImport = () => {
+    setFile(null);
+    setPreview(null);
+    setMappings({});
+    setActiveTableIndex(0);
+    setImportResult(null);
+    setError(null);
+  };
 
-    setImporting(true);
+  const handleFileSelected = async (selected: File) => {
+    resetImport();
+    setFile(selected);
+    setAnalyzing(true);
+    try {
+      const res = await deliveryPartnersApi.previewRateCardImport(partner.code, selected);
+      setPreview(res);
+      const initialMappings: Record<number, RateCardFieldMapping> = {};
+      res.tables.forEach((t) => {
+        initialMappings[t.table_index] = { ...t.suggested_mapping };
+      });
+      setMappings(initialMappings);
+      setActiveTableIndex(0);
+    } catch (err: any) {
+      setError(err?.message || 'Could not analyze this file. Check the format and try again.');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const updateMapping = (field: string, value: string) => {
+    setMappings((prev) => ({
+      ...prev,
+      [activeTableIndex]: {
+        ...prev[activeTableIndex],
+        [field]: value === '' ? null : Number(value),
+      },
+    }));
+  };
+
+  const handleCommit = async (dryRun: boolean) => {
+    if (!preview) return;
+    const table = preview.tables[activeTableIndex];
+    setCommitting(true);
     setError(null);
     setImportResult(null);
-
     try {
-      const res = await deliveryPartnersApi.importRateCard(partner.code, file, dryRun);
+      const res = await deliveryPartnersApi.commitRateCardImport(partner.code, {
+        import_token: preview.import_token,
+        table_index: table.table_index,
+        header_row_index: table.header_row_index,
+        column_mapping: mappings[activeTableIndex] || {},
+        dry_run: dryRun,
+      });
       setImportResult(res);
       if (!dryRun) {
-        setFile(null);
         await onImportComplete();
       }
     } catch (err: any) {
-      setError(err?.message || 'Rate sheet processing failed. Please verify format.');
+      setError(err?.message || 'Rate sheet processing failed. Please verify the mapping.');
     } finally {
-      setImporting(false);
+      setCommitting(false);
     }
   };
 
@@ -142,8 +202,13 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
     }
   };
 
+  const activeTable = preview?.tables[activeTableIndex];
+  const activeMapping = mappings[activeTableIndex] || {};
+  const headerCells = activeTable ? (activeTable.sample_rows[activeTable.header_row_index] || []) : [];
+  const dataRows = activeTable ? activeTable.sample_rows.slice(activeTable.header_row_index + 1, activeTable.header_row_index + 6) : [];
+
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {/* Block Header */}
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-extrabold text-slate-900">Bulk rate sheet import</h2>
@@ -152,7 +217,8 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         </span>
       </div>
       <p className="text-xs text-slate-500">
-        Upload {partner.name}&rsquo;s Excel, CSV, or PDF tariff card. Run a dry-run preview first to validate zones and slabs — nothing writes to the database until you commit.
+        Upload {partner.name}&rsquo;s Excel, CSV, PDF, or scanned image tariff card in any layout. AWS Textract
+        reads every table and suggests a column mapping — confirm or adjust it, then preview or commit.
       </p>
 
       {error && (
@@ -171,87 +237,182 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         </div>
       )}
 
-      <div className="premium-bezel p-6 space-y-4">
+      <div className="premium-bezel p-6 flex flex-col gap-4">
         {/* Dropzone area */}
-        <div
-          onClick={() => document.getElementById('rate-card-file-input')?.click()}
-          className="border-2 border-dashed border-slate-300 hover:border-[var(--brand-hover)] rounded-2xl p-8 text-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-[var(--brand-light)]/20 group"
-        >
-          <input
-            id="rate-card-file-input"
-            type="file"
-            accept=".xlsx,.xls,.csv,.pdf"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files && e.target.files[0]) {
-                setFile(e.target.files[0]);
-                setError(null);
-                setImportResult(null);
-              }
-            }}
-          />
-
-          <div className="premium-bezel w-12 h-12 group-hover:border-[var(--brand-hover)] flex items-center justify-center mx-auto mb-3 text-slate-500 group-hover:text-[var(--brand-hover)]">
-            <Upload size={20} />
-          </div>
-
-          {file ? (
-            <div>
-              <p className="text-sm font-bold text-slate-900 flex items-center justify-center gap-2">
-                <FileSpreadsheet size={16} className="text-emerald-700" />
-                <span>{file.name}</span>
-                <span className="text-xs text-slate-400 font-normal">({(file.size / 1024).toFixed(1)} KB)</span>
-              </p>
-              <p className="text-xs text-emerald-700 font-semibold mt-1">Ready to process. Choose dry-run or commit below.</p>
-            </div>
-          ) : (
-            <div>
-              <p className="text-sm font-bold text-slate-800">
-                Drop a .xlsx, .csv, or .pdf rate card here, or <span className="text-[var(--brand-hover)] underline">browse files</span>
-              </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Standard format: columns for Zone, Weight From/To, Rate, Rate Basis, Category.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Buttons */}
-        <div className="flex items-center justify-between gap-3 pt-2 flex-wrap">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleUpload(true)}
-              disabled={importing || !file}
-              className="premium-bezel px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              {importing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
-              <span>Dry-run preview</span>
-            </button>
-
-            <button
-              onClick={() => handleUpload(false)}
-              disabled={importing || !file}
-              className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              {importing ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
-              <span>Import &amp; commit to database</span>
-            </button>
-          </div>
-
-          <button
-            onClick={handleSeedFromDoc}
-            disabled={seedingDoc}
-            className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            title="Auto-seed sample rate cards for demo/testing"
+        {!preview && (
+          <div
+            onClick={() => !analyzing && document.getElementById('rate-card-file-input')?.click()}
+            className="border-2 border-dashed border-slate-300 hover:border-[var(--brand-hover)] rounded-2xl p-8 text-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-[var(--brand-light)]/20 group"
           >
-            {seedingDoc ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} className="text-emerald-700" />}
-            <span>Seed from Sample Cards</span>
-          </button>
-        </div>
+            <input
+              id="rate-card-file-input"
+              type="file"
+              accept=".xlsx,.xls,.csv,.tsv,.pdf,.png,.jpg,.jpeg,.tif,.tiff"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files && e.target.files[0]) handleFileSelected(e.target.files[0]);
+              }}
+            />
+
+            <div className="premium-bezel w-12 h-12 group-hover:border-[var(--brand-hover)] flex items-center justify-center mx-auto mb-3 text-slate-500 group-hover:text-[var(--brand-hover)]">
+              {analyzing ? <Loader2 size={20} className="animate-spin" /> : <Upload size={20} />}
+            </div>
+
+            {analyzing ? (
+              <div>
+                <p className="text-sm font-bold text-slate-900 flex items-center justify-center gap-2">
+                  <Wand2 size={16} className="text-[var(--brand-hover)]" />
+                  <span>Analyzing with AWS Textract…</span>
+                </p>
+                <p className="text-xs text-slate-400 mt-1">{file?.name}</p>
+              </div>
+            ) : (
+              <div>
+                <p className="text-sm font-bold text-slate-800">
+                  Drop a .xlsx, .csv, .pdf, or image rate card here, or <span className="text-[var(--brand-hover)] underline">browse files</span>
+                </p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Any layout — AWS Textract extracts the tables and auto-suggests a column mapping.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Mapping confirmation wizard */}
+        {preview && activeTable && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <FileSpreadsheet size={16} className="text-emerald-700" />
+                <span>{preview.filename}</span>
+                <span className="text-xs text-slate-400 font-normal">
+                  ({preview.tables.length} table{preview.tables.length > 1 ? 's' : ''} detected)
+                </span>
+              </p>
+              <button
+                onClick={resetImport}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+              >
+                Upload a different file
+              </button>
+            </div>
+
+            {preview.tables.length > 1 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {preview.tables.map((t) => (
+                  <button
+                    key={t.table_index}
+                    onClick={() => setActiveTableIndex(t.table_index)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      t.table_index === activeTableIndex
+                        ? 'bg-[var(--brand-primary)] text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Table {t.table_index + 1} of {preview.tables.length}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Column mapping form */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {TARGET_FIELDS.map((f) => (
+                <label key={f.key} className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
+                  <span>{f.label}{f.required && <span className="text-rose-500"> *</span>}</span>
+                  <select
+                    value={activeMapping[f.key] ?? ''}
+                    onChange={(e) => updateMapping(f.key, e.target.value)}
+                    className="bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-900 font-medium text-xs px-2 py-1.5 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/20 cursor-pointer"
+                  >
+                    <option value="">— none —</option>
+                    {headerCells.map((cell, colIdx) => (
+                      <option key={colIdx} value={colIdx}>
+                        Col {colIdx + 1}: {cell || '(blank)'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+
+            {/* Live preview of mapped columns */}
+            {dataRows.length > 0 && (
+              <div className="rounded-xl border border-slate-200 overflow-x-auto">
+                <table className="w-full text-[11px] text-left border-collapse">
+                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wide">
+                    <tr>
+                      {headerCells.map((cell, colIdx) => {
+                        const mappedField = TARGET_FIELDS.find((f) => activeMapping[f.key] === colIdx);
+                        return (
+                          <th key={colIdx} className="px-2.5 py-2 border-b border-slate-200 whitespace-nowrap">
+                            <div>{cell || `Col ${colIdx + 1}`}</div>
+                            {mappedField && (
+                              <div className="text-[9px] font-black text-[var(--brand-hover)] normal-case">
+                                → {mappedField.label}
+                              </div>
+                            )}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dataRows.map((row, rIdx) => (
+                      <tr key={rIdx} className="hover:bg-slate-50">
+                        {row.map((cell, cIdx) => (
+                          <td key={cIdx} className="px-2.5 py-1.5 border-b border-slate-100 text-slate-700 whitespace-nowrap">
+                            {cell || '—'}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Buttons */}
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                onClick={() => handleCommit(true)}
+                disabled={committing || activeMapping.zone == null}
+                className="premium-bezel px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {committing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+                <span>Preview import</span>
+              </button>
+
+              <button
+                onClick={() => handleCommit(false)}
+                disabled={committing || activeMapping.zone == null}
+                className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {committing ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                <span>Commit import</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!preview && (
+          <div className="flex items-center justify-end">
+            <button
+              onClick={handleSeedFromDoc}
+              disabled={seedingDoc}
+              className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Auto-seed sample rate cards for demo/testing"
+            >
+              {seedingDoc ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} className="text-emerald-700" />}
+              <span>Seed from Sample Cards</span>
+            </button>
+          </div>
+        )}
 
         {/* Result summary */}
         {importResult && (
-          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900">
                 {importResult.dry_run ? 'Dry Run Validation Results' : 'Import Complete'}

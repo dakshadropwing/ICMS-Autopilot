@@ -27,7 +27,7 @@ from app.models.pricing_rule import PricingConfig
 from app.schemas.pricing import PricingRequest, CourierOption
 from app.services.pricing_service import calculate_pricing, invalidate_pricing_cache
 from app.services.partner_rate_service import resolve_zone, compute_slab_cost, get_partner_quote, get_vendor_cost
-from app.services.partner_import_service import parse_zone_mapping_table
+from app.services.rate_card_auto_mapper import suggest_header_row_and_mapping, grid_to_zones_and_slabs
 from app.api.delivery_partners import (
     PartnerUpdate, ZoneCreate, SlabCreate, create_slab, create_zone, delete_partner,
     resolve_partner_zone, resolve_multi_partner_zone,
@@ -314,17 +314,19 @@ def test_admin_zone_mapping_and_bulk_import_isolation(db):
     # Count before import
     count_before = db.query(PartnerZone).count()
 
-    # Import test with conflict & cross-country safety
-    csv_data = (
-        "Country,Type,Postcode,Zone\n"
-        "United States,PREFIX,902,3\n"
-        "Canada,PREFIX,902,5\n"
-        "United States,PREFIX,902,8\n"
-        ",PREFIX,800,4\n"
-        "France,COUNTRY,France,2\n"
-    ).encode("utf-8")
-
-    zones, slabs, warnings, preview_rows = parse_zone_mapping_table(csv_data, filename="audit_test.csv")
+    # Import test with conflict & cross-country safety (same rows the old
+    # CSV-parsing path exercised, now run through the Textract-replacement
+    # auto-mapper against an equivalent grid instead of raw CSV bytes).
+    grid = [
+        ["Country", "Type", "Postcode", "Zone"],
+        ["United States", "PREFIX", "902", "3"],
+        ["Canada", "PREFIX", "902", "5"],
+        ["United States", "PREFIX", "902", "8"],
+        ["", "PREFIX", "800", "4"],
+        ["France", "COUNTRY", "France", "2"],
+    ]
+    header_idx, mapping, _ = suggest_header_row_and_mapping(grid)
+    zones, slabs, warnings, preview_rows = grid_to_zones_and_slabs(grid, header_idx, mapping)
     assert len(preview_rows) == 5
     assert preview_rows[0]["status"] == "DUPLICATE_CONFLICT"
     assert preview_rows[1]["status"] == "CROSS_COUNTRY_SAFE"

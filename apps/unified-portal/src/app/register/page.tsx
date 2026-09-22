@@ -94,6 +94,7 @@ function RegisterContent() {
   // Restore saved form draft from sessionStorage on mount
   useEffect(() => {
     try {
+      const phoneParam = searchParams.get('phone');
       const saved = sessionStorage.getItem('uniex_register_draft');
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -102,14 +103,16 @@ function RegisterContent() {
           password: parsed.password || '',
           confirm_password: parsed.confirm_password || '',
           full_name: parsed.full_name || '',
-          phone: parsed.phone || '',
+          phone: phoneParam || parsed.phone || '',
         });
         if (typeof parsed.agreed === 'boolean') {
           setAgreed(parsed.agreed);
         }
+      } else if (phoneParam) {
+        setForm((f) => ({ ...f, phone: phoneParam }));
       }
     } catch {}
-  }, []);
+  }, [searchParams]);
 
   // Save form draft to sessionStorage on every change
   useEffect(() => {

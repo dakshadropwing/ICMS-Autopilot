@@ -1519,7 +1519,7 @@ def num_to_words_inr(n: float) -> str:
     return " ".join(words)
 
 
-def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
+def generate_proforma_invoice_pdf(shipment: Shipment, branding=None, invoice_record=None) -> bytes:
     """Generate and return raw PDF bytes for the official PERFORMA INVOICE matching 91318522_org_invoice.pdf."""
     import json
     buf = io.BytesIO()
@@ -1552,9 +1552,14 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story = []
 
     # 1. Header: PERFORMA INVOICE + PAGE / INVOICE NO
-    inv_num_raw = getattr(shipment, "invoice_number", None) or f"{shipment.booking_number}"
+    if invoice_record:
+        inv_num_raw = invoice_record.invoice_number or getattr(shipment, "invoice_number", None) or f"{shipment.booking_number}"
+        awb_display = invoice_record.airwaybill_no or getattr(shipment, "awb_number", None) or getattr(shipment, "carrier_awb", None) or shipment.booking_number
+    else:
+        inv_num_raw = getattr(shipment, "invoice_number", None) or f"{shipment.booking_number}"
+        awb_display = getattr(shipment, "awb_number", None) or getattr(shipment, "carrier_awb", None) or shipment.booking_number
+
     inv_no_display = inv_num_raw.replace("INV-", "").replace("PI-", "")
-    awb_display = getattr(shipment, "awb_number", None) or getattr(shipment, "carrier_awb", None) or shipment.booking_number
 
     hdr_data = [[
         Paragraph("PERFORMA INVOICE", s_title),
@@ -1573,15 +1578,35 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(hdr_table)
 
     # 2. Shipper & Consignee Box (2 columns)
-    s_name = (shipment.sender_name or "SHIPPER").upper()
-    s_addr = (shipment.sender_address or "").upper()
-    s_city = (shipment.sender_city or "").upper()
-    s_pin = f"({shipment.sender_pincode})" if shipment.sender_pincode else ""
-    s_state = (shipment.sender_state or "").upper()
-    s_phone = shipment.sender_phone or ""
-    
-    s_id = getattr(shipment, "sender_id_number", None) or getattr(shipment, "aadhaar_number", None)
-    s_id_text = f"AADHAR NO : {s_id}" if s_id else "AADHAR NO : ON FILE"
+    if invoice_record:
+        s_name = (invoice_record.shipper_name or "SHIPPER").upper()
+        s_addr = (invoice_record.shipper_address or "").upper()
+        s_phone = invoice_record.shipper_phone or ""
+        s_id = invoice_record.shipper_aadhar
+        s_id_text = f"AADHAR NO : {s_id}" if s_id else "AADHAR NO : ON FILE"
+
+        r_name = (invoice_record.consignee_name or "CONSIGNEE").upper()
+        r_addr = (invoice_record.consignee_address or "").upper()
+        r_country = (invoice_record.final_destination or "INTERNATIONAL").upper()
+        r_phone = invoice_record.consignee_phone or ""
+    else:
+        s_name = (shipment.sender_name or "SHIPPER").upper()
+        s_addr = (shipment.sender_address or "").upper()
+        s_city = (shipment.sender_city or "").upper()
+        s_pin = f"({shipment.sender_pincode})" if shipment.sender_pincode else ""
+        s_state = (shipment.sender_state or "").upper()
+        s_phone = shipment.sender_phone or ""
+        
+        s_id = getattr(shipment, "sender_id_number", None) or getattr(shipment, "aadhaar_number", None)
+        s_id_text = f"AADHAR NO : {s_id}" if s_id else "AADHAR NO : ON FILE"
+
+        r_name = (shipment.receiver_name or "CONSIGNEE").upper()
+        r_addr = (shipment.receiver_address or "").upper()
+        r_city = (shipment.receiver_city or "").upper()
+        r_state = (shipment.receiver_state or "").upper()
+        r_pin = shipment.receiver_pincode or ""
+        r_country = (shipment.receiver_country or "INTERNATIONAL").upper()
+        r_phone = shipment.receiver_phone or ""
 
     shipper_content = [
         Paragraph("<b>SHIPPER:</b>", s_bold_lbl),
@@ -1589,22 +1614,14 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     ]
     if s_addr:
         shipper_content.append(Paragraph(s_addr, s_val))
-    loc_line = f"{s_city} {s_pin} {s_state}".strip()
-    if loc_line:
-        shipper_content.append(Paragraph(loc_line, s_val))
+    if not invoice_record:
+        loc_line = f"{s_city} {s_pin} {s_state}".strip()
+        if loc_line:
+            shipper_content.append(Paragraph(loc_line, s_val))
     shipper_content.append(Paragraph(getattr(shipment, "sender_country", "INDIA") or "INDIA", s_val))
     if s_phone:
         shipper_content.append(Paragraph(f"PH : {s_phone}", s_val))
     shipper_content.append(Paragraph(s_id_text, s_val))
-
-    # Consignee info
-    r_name = (shipment.receiver_name or "CONSIGNEE").upper()
-    r_addr = (shipment.receiver_address or "").upper()
-    r_city = (shipment.receiver_city or "").upper()
-    r_state = (shipment.receiver_state or "").upper()
-    r_pin = shipment.receiver_pincode or ""
-    r_country = (shipment.receiver_country or "INTERNATIONAL").upper()
-    r_phone = shipment.receiver_phone or ""
 
     consignee_content = [
         Paragraph("<b>CONSIGNEE:</b>", s_bold_lbl),
@@ -1612,11 +1629,12 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     ]
     if r_addr:
         consignee_content.append(Paragraph(r_addr, s_val))
-    if r_city:
-        consignee_content.append(Paragraph(r_city, s_val))
-    r_state_pin = f"{r_state} - {r_pin}".strip(" -")
-    if r_state_pin:
-        consignee_content.append(Paragraph(r_state_pin, s_val))
+    if not invoice_record:
+        if r_city:
+            consignee_content.append(Paragraph(r_city, s_val))
+        r_state_pin = f"{r_state} - {r_pin}".strip(" -")
+        if r_state_pin:
+            consignee_content.append(Paragraph(r_state_pin, s_val))
     consignee_content.append(Paragraph(r_country, s_val))
     if r_phone:
         consignee_content.append(Paragraph(f"PH : {r_phone}", s_val))
@@ -1634,19 +1652,25 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(party_table)
 
     # 3. Invoice Meta & Export Notice
-    created_dt = shipment.created_at or datetime.datetime.utcnow()
-    date_str = created_dt.strftime("%d-%m-%Y")
-    act_wt = float(getattr(shipment, "chargeable_weight", None) or getattr(shipment, "actual_weight", None) or 1.0)
-    dim_l = int(shipment.length or 10)
-    dim_w = int(shipment.width or 10)
-    dim_h = int(shipment.height or 10)
-    dim_str = f"{dim_l}x{dim_w}x{dim_h} CM"
-    pkg_count = getattr(shipment, "package_count", None) or getattr(shipment, "pieces", None) or 1
+    if invoice_record:
+        date_str = invoice_record.date_of_invoice or (invoice_record.invoice_date.strftime("%d-%m-%Y") if invoice_record.invoice_date else datetime.date.today().strftime("%d-%m-%Y"))
+        act_wt = float(invoice_record.total_weight or 1.0)
+        pkg_count = invoice_record.no_of_boxes or 1
+        dim_str = f"{int(shipment.length or 10)}x{int(shipment.width or 10)}x{int(shipment.height or 10)} CM"
+    else:
+        created_dt = shipment.created_at or datetime.datetime.utcnow()
+        date_str = created_dt.strftime("%d-%m-%Y")
+        act_wt = float(getattr(shipment, "chargeable_weight", None) or getattr(shipment, "actual_weight", None) or 1.0)
+        dim_l = int(shipment.length or 10)
+        dim_w = int(shipment.width or 10)
+        dim_h = int(shipment.height or 10)
+        dim_str = f"{dim_l}x{dim_w}x{dim_h} CM"
+        pkg_count = getattr(shipment, "package_count", None) or getattr(shipment, "pieces", None) or 1
 
     meta_left = [
         Paragraph(f"<b>DATE OF INVOICE :</b> {date_str}", s_bold_lbl),
         Paragraph(f"<b>AIRWAYBILL :</b> {awb_display}", s_bold_lbl),
-        Paragraph("<b>COUNTRY OF ORIGIN :</b> INDIA", s_bold_lbl),
+        Paragraph(f"<b>COUNTRY OF ORIGIN :</b> {getattr(invoice_record, 'country_of_origin', 'INDIA') if invoice_record else 'INDIA'}", s_bold_lbl),
         Paragraph(f"<b>FINAL DESTINATION :</b> {r_country}", s_bold_lbl),
     ]
 
@@ -1673,7 +1697,6 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     col_w = [USABLE_W * 0.46, USABLE_W * 0.16, USABLE_W * 0.12, USABLE_W * 0.13, USABLE_W * 0.13]
     goods_table_data = []
 
-    # Table Header
     goods_table_data.append([
         Paragraph("<b>DESCRIPTION OF GOODS</b>", s_tbl_hdr),
         Paragraph("<b>HSN<br/>CODE/HTS<br/>CODE</b>", s_tbl_hdr),
@@ -1682,96 +1705,107 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
         Paragraph("<b>TOTAL<br/>INR</b>", s_tbl_hdr),
     ])
 
-    # Box subheader
     goods_table_data.append([
         Paragraph(f"<b>BOX NO : 1 [ A.Wt. {act_wt:.3f} KG ] [ {dim_str} ]</b>", s_bold_lbl),
         "", "", "", ""
     ])
 
-    # Dynamic HSN helper
-    def _hsn_for_cat(cat_str: str) -> str:
-        c = (cat_str or "").lower()
-        if "book" in c or "novel" in c or "print" in c or "publish" in c or "journal" in c:
-            return "49019900"
-        if "doc" in c or "paper" in c or "cert" in c or "passport" in c or "legal" in c:
-            return "49070000"
-        if "cloth" in c or "garment" in c or "apparel" in c or "textile" in c or "shirt" in c or "dress" in c or "pant" in c or "cotton" in c:
-            return "62040000"
-        if "elec" in c or "gadget" in c or "phone" in c or "laptop" in c or "circuit" in c or "cable" in c or "battery" in c or "spare" in c:
-            return "85171300"
-        if "food" in c or "spice" in c or "sweet" in c or "grocery" in c or "snack" in c or "tea" in c or "coffee" in c:
-            return "09109900"
-        if "med" in c or "pharma" in c or "tablet" in c or "capsule" in c or "sample" in c or "drug" in c or "health" in c or "ayur" in c:
-            return "30049099"
-        if "handicraft" in c or "gift" in c or "wooden" in c or "art" in c or "decor" in c:
-            return "97011000"
-        if "cosmetic" in c or "beauty" in c or "skin" in c or "cream" in c or "soap" in c:
-            return "33049990"
-        return "98049000"
-
-    def _clean_desc(t: str) -> str:
-        s = str(t or "")
-        for phrase in ["package for international delivery", "for international delivery", "international delivery", "package for delivery"]:
-            s = s.replace(phrase, "")
-            s = s.replace(phrase.upper(), "")
-        return " ".join(s.split()).strip()
-
-    raw_cat = _clean_desc(getattr(shipment, "category", None) or "")
-    raw_item = _clean_desc(getattr(shipment, "item_description", None) or getattr(shipment, "description", None) or "")
-    primary_desc = raw_item or raw_cat or "SAMPLE GOODS FOR PERSONAL USE"
-
-    invoice_amount = float(getattr(shipment, "total_price", None) or getattr(shipment, "final_total", None) or getattr(shipment, "base_price", None) or getattr(shipment, "declared_value", None) or 0.0)
-    if invoice_amount <= 0:
-        invoice_amount = round(act_wt * 750.0, 2)
-
     items_list = []
-    if getattr(shipment, "item_description", None):
+    if invoice_record and invoice_record.items_json:
         try:
-            parsed = json.loads(shipment.item_description)
-            if isinstance(parsed, list) and len(parsed) > 0:
-                for item in parsed:
-                    desc = _clean_desc(item.get("description") or item.get("name") or raw_cat or "GOODS FOR PERSONAL USE")
-                    hsn = str(item.get("hsn") or item.get("hsn_code") or _hsn_for_cat(desc or raw_cat))
-                    qty = int(item.get("qty") or item.get("quantity") or 1)
-                    val = float(item.get("unit_value") or item.get("value") or (invoice_amount / len(parsed)))
-                    items_list.append((desc.upper(), hsn, qty, val, round(qty * val, 2)))
+            parsed_rows = json.loads(invoice_record.items_json)
+            for r in parsed_rows:
+                desc = str(r.get("description") or "").upper()
+                hsn = str(r.get("hsn_code") or "")
+                qty = float(r.get("quantity") or r.get("qty") or 1.0)
+                unit_val = float(r.get("unit_value") or 0.0)
+                tot_val = float(r.get("total_value") or r.get("total") or round(qty * unit_val, 2))
+                items_list.append((desc, hsn, qty, unit_val, tot_val))
         except Exception:
             pass
 
     if not items_list:
-        lines = [l.strip() for l in primary_desc.replace("\n", ",").replace(";", ",").split(",") if l.strip()]
-        if len(lines) >= 2:
-            val1 = round(invoice_amount * 0.60, 2)
-            val2 = round(invoice_amount - val1, 2)
-            items_list = [
-                (f"GIFT / SAMPLE - {lines[0].upper()}", _hsn_for_cat(lines[0] or raw_cat), 1, val1, val1),
-                (f"GIFT / SAMPLE - {lines[1].upper()}", _hsn_for_cat(lines[1] or raw_cat), 1, val2, val2),
-            ]
-        else:
-            if raw_cat and raw_cat.upper() not in primary_desc.upper():
-                disp = f"SAMPLE - {raw_cat.upper()} ({primary_desc.upper()})"
-            else:
-                disp = f"SAMPLE - {primary_desc.upper()}"
-            items_list = [
-                (disp, _hsn_for_cat(primary_desc or raw_cat), 1, invoice_amount, invoice_amount),
-            ]
+        def _hsn_for_cat(cat_str: str) -> str:
+            c = (cat_str or "").lower()
+            if "book" in c or "novel" in c or "print" in c or "publish" in c or "journal" in c:
+                return "49019900"
+            if "doc" in c or "paper" in c or "cert" in c or "passport" in c or "legal" in c:
+                return "49070000"
+            if "cloth" in c or "garment" in c or "apparel" in c or "textile" in c or "shirt" in c or "dress" in c or "pant" in c or "cotton" in c:
+                return "62040000"
+            if "elec" in c or "gadget" in c or "phone" in c or "laptop" in c or "circuit" in c or "cable" in c or "battery" in c or "spare" in c:
+                return "85171300"
+            if "food" in c or "spice" in c or "sweet" in c or "grocery" in c or "snack" in c or "tea" in c or "coffee" in c:
+                return "09109900"
+            if "med" in c or "pharma" in c or "tablet" in c or "capsule" in c or "sample" in c or "drug" in c or "health" in c or "ayur" in c:
+                return "30049099"
+            if "handicraft" in c or "gift" in c or "wooden" in c or "art" in c or "decor" in c:
+                return "97011000"
+            if "cosmetic" in c or "beauty" in c or "skin" in c or "cream" in c or "soap" in c:
+                return "33049990"
+            return "98049000"
 
-    total_calc = sum(item[4] for item in items_list)
+        def _clean_desc(t: str) -> str:
+            s = str(t or "")
+            for phrase in ["package for international delivery", "for international delivery", "international delivery", "package for delivery"]:
+                s = s.replace(phrase, "")
+                s = s.replace(phrase.upper(), "")
+            return " ".join(s.split()).strip()
+
+        raw_cat = _clean_desc(getattr(shipment, "category", None) or "")
+        raw_item = _clean_desc(getattr(shipment, "item_description", None) or getattr(shipment, "description", None) or "")
+        primary_desc = raw_item or raw_cat or "SAMPLE GOODS FOR PERSONAL USE"
+
+        invoice_amount = float(getattr(shipment, "total_price", None) or getattr(shipment, "final_total", None) or getattr(shipment, "base_price", None) or getattr(shipment, "declared_value", None) or 0.0)
+        if invoice_amount <= 0:
+            invoice_amount = round(act_wt * 750.0, 2)
+
+        if getattr(shipment, "item_description", None):
+            try:
+                parsed = json.loads(shipment.item_description)
+                if isinstance(parsed, list) and len(parsed) > 0:
+                    for item in parsed:
+                        desc = _clean_desc(item.get("description") or item.get("name") or raw_cat or "GOODS FOR PERSONAL USE")
+                        hsn = str(item.get("hsn") or item.get("hsn_code") or _hsn_for_cat(desc or raw_cat))
+                        qty = int(item.get("qty") or item.get("quantity") or 1)
+                        val = float(item.get("unit_value") or item.get("value") or (invoice_amount / len(parsed)))
+                        items_list.append((desc.upper(), hsn, qty, val, round(qty * val, 2)))
+            except Exception:
+                pass
+
+        if not items_list:
+            lines = [l.strip() for l in primary_desc.replace("\n", ",").replace(";", ",").split(",") if l.strip()]
+            if len(lines) >= 2:
+                val1 = round(invoice_amount * 0.60, 2)
+                val2 = round(invoice_amount - val1, 2)
+                items_list = [
+                    (f"GIFT / SAMPLE - {lines[0].upper()}", _hsn_for_cat(lines[0] or raw_cat), 1, val1, val1),
+                    (f"GIFT / SAMPLE - {lines[1].upper()}", _hsn_for_cat(lines[1] or raw_cat), 1, val2, val2),
+                ]
+            else:
+                if raw_cat and raw_cat.upper() not in primary_desc.upper():
+                    disp = f"SAMPLE - {raw_cat.upper()} ({primary_desc.upper()})"
+                else:
+                    disp = f"SAMPLE - {primary_desc.upper()}"
+                items_list = [
+                    (disp, _hsn_for_cat(primary_desc or raw_cat), 1, invoice_amount, invoice_amount),
+                ]
+
+    total_calc = invoice_record.grand_total if invoice_record else sum(item[4] for item in items_list)
 
     for desc, hsn, qty, unit_val, tot_val in items_list:
+        qty_str = str(int(qty)) if isinstance(qty, (int, float)) and float(qty).is_integer() else f"{qty:.2f}"
         goods_table_data.append([
             Paragraph(desc, s_val),
             Paragraph(hsn, s_center_val),
-            Paragraph(str(qty), s_center_val),
+            Paragraph(qty_str, s_center_val),
             Paragraph(f"{unit_val:.2f}", s_right_val),
             Paragraph(f"{tot_val:.2f}", s_right_val),
         ])
 
-    # Filler rows for standard full A4 customs invoice height
-    for _ in range(8):
+    for _ in range(max(1, 8 - len(items_list))):
         goods_table_data.append(["", "", "", "", ""])
 
-    # Total row
     words_inr = num_to_words_inr(total_calc)
     total_row = [
         Paragraph(f"INR {words_inr} ONLY", s_bold_lbl),
@@ -1791,20 +1825,21 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
         ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
         ("LEFTPADDING", (0, 0), (-1, -1), 5),
         ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-        # Span box subheader across all cols
         ("SPAN", (0, 1), (-1, 1)),
-        # Span total row amount in words across first 3 cols
         ("SPAN", (0, -1), (2, -1)),
     ]
     goods_table.setStyle(TableStyle(g_styles))
     story.append(goods_table)
 
     # 5. Declaration & Signature
+    decl_text = getattr(invoice_record, "declaration_statement", None) or "WE HERE BY CONFIRM THAT THE PARCEL DOES NOT INVOLVE ANY COMMERCIAL TRANSACTION. THE VALUE IS DECLARED FOR CUSTOMS PURPOSE ONLY."
+    sig_label = getattr(invoice_record, "signature_label", None) or f"For , <b>{s_name}</b>"
+
     decl_left = [
-        Paragraph("WE HERE BY CONFIRM THAT THE PARCEL DOES NOT INVOLVE ANY COMMERCIAL TRANSACTION. THE VALUE IS DECLARED FOR CUSTOMS PURPOSE ONLY.", s_legal),
+        Paragraph(decl_text.upper(), s_legal),
     ]
     decl_right = [
-        Paragraph(f"For , <b>{s_name}</b>", s_bold_lbl),
+        Paragraph(sig_label, s_bold_lbl),
         Spacer(1, 14),
         Paragraph("<b>PREPAID BY</b>", ParagraphStyle("PI_Prepaid", fontName="Helvetica-Bold", fontSize=7, alignment=TA_RIGHT, leading=9)),
     ]
@@ -1822,7 +1857,6 @@ def generate_proforma_invoice_pdf(shipment: Shipment, branding=None) -> bytes:
     story.append(decl_table)
     story.append(Spacer(1, 6))
 
-    # 6. Computer Generated Footer
     story.append(Paragraph("THIS IS A COMPUTER GENERATED INVOICE", s_footer))
 
     doc.build(story)

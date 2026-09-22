@@ -165,9 +165,9 @@ export default function PaymentsSection() {
   const fmtCurr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
   const stats = [
-    { label: 'Total Revenue', value: fmtCurr(totalRevenue), icon: DollarSign,  tint: 'stat-card--indigo',  iconBg: 'bg-[var(--brand-light)] text-[var(--brand-hover)]' },
+    { label: 'Total Revenue', value: fmtCurr(totalRevenue), icon: DollarSign,  tint: 'stat-card--indigo',  iconBg: 'bg-indigo-100 text-indigo-600' },
     { label: 'Paid',          value: paidCount,              icon: CheckCircle, tint: 'stat-card--emerald', iconBg: 'bg-emerald-100 text-emerald-600' },
-    { label: 'Pending',       value: pendingCount,           icon: Clock,       tint: 'stat-card--amber',   iconBg: 'bg-[var(--brand-light)] text-[var(--brand-hover)]' },
+    { label: 'Pending',       value: pendingCount,           icon: Clock,       tint: 'stat-card--amber',   iconBg: 'bg-amber-100 text-amber-600' },
     { label: 'Failed',        value: failedCount,            icon: XCircle,     tint: 'stat-card--rose',    iconBg: 'bg-rose-100 text-rose-600' },
   ];
 

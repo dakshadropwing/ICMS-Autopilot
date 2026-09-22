@@ -1541,7 +1541,7 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
         <td className="cell-num">{shipment.chargeable_weight ?? shipment.actual_weight} kg</td>
         <td className="cell-sub whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
         <td className="cell-num">
-          {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
+          {(shipment.total_price ?? shipment.declared_value) != null ? `₹${(shipment.total_price ?? shipment.declared_value ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
         </td>
         <td className="whitespace-nowrap">
           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border shadow-2xs ${getStatusBadgeColor(shipment.status)}`}>

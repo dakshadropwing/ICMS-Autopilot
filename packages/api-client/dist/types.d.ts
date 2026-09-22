@@ -178,6 +178,7 @@ export interface ZonePreviewRow {
     status: 'VALID' | 'CROSS_COUNTRY_SAFE' | 'DUPLICATE_CONFLICT' | 'INVALID_MISSING_COUNTRY';
     status_label: string;
     notes: string;
+    conflict_detail?: string;
 }
 export interface PricingResponse {
     destination_country: string;
