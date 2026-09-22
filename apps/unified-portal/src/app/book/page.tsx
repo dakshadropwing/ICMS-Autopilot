@@ -409,7 +409,21 @@ function SectionCard({ title, subtitle, icon: Icon, children }: {
 function BookContent() {
   const params = useSearchParams();
   const router = useRouter();
-  const { isLoggedIn, user, refreshUser } = useAuth();
+  const { isLoggedIn, loading: authLoading, user, refreshUser } = useAuth();
+
+  // Require sign-in (phone + OTP) before this page renders at all — previously
+  // an unauthenticated visitor could fill out the whole form and only got
+  // stopped at final submission. Wait for the auth check to resolve first so
+  // an already-logged-in user doesn't get bounced on a page refresh.
+  useEffect(() => {
+    if (!authLoading && !isLoggedIn) {
+      const redirectTarget = typeof window !== 'undefined'
+        ? `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+        : '/login?redirect=/book';
+      router.replace(redirectTarget);
+    }
+  }, [authLoading, isLoggedIn, router]);
+
   // Booking no longer requires an SMS OTP, but ops/notifications still need a
   // contact number on the account — prompt for it inline if missing.
   const [accountPhone, setAccountPhone] = useState('');
@@ -1580,6 +1594,18 @@ function BookContent() {
     }
   };
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F9F7]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 size={32} className="animate-spin text-brand" />
+          <p className="text-sm text-gray-500 font-medium">Just a moment…</p>
+        </div>
+      </div>
+    );
+  }
+  if (!isLoggedIn) return null;
+
   return (
     <div className="min-h-screen bg-[#F7F9F7] pb-8">
       <WhatsAppButton />
@@ -1601,18 +1627,6 @@ function BookContent() {
             >
               <RotateCcw size={12} /> Reset Form
             </button>
-          </motion.div>
-        )}
-
-        {!isLoggedIn && (
-          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-3 bg-[var(--brand-light)] border-2 border-[var(--brand-tint-border)] text-[var(--brand-dark)] rounded-xl p-3 flex items-start gap-2.5 shadow-2xs">
-            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[var(--brand-dark)]" strokeWidth={2.5} />
-            <div>
-              <p className="font-black text-xs">Action Required: Sign In to Book</p>
-              <p className="text-[11px] font-semibold mt-0.5 text-[var(--brand-dark)]">
-                You can configure package details, but you will need to <Link href="/login?redirect=/book" className="font-extrabold underline decoration-2 underline-offset-2 text-black">sign in</Link> or <Link href="/register?redirect=/book" className="font-extrabold underline decoration-2 underline-offset-2 text-black">create an account</Link> to complete pickup confirmation.
-              </p>
-            </div>
           </motion.div>
         )}
 
