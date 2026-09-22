@@ -260,12 +260,13 @@ def _mask_phone(phone: str) -> str:
 
 
 def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dict[str, Any]:
-    """Send an SMS via 2Factor.in forcing SMS channel (never VOICE).
+    """Send an OTP SMS through the 2Factor SMS OTP API — SMS endpoint only.
 
-    `otp_code` must be supplied explicitly when using 2Factor's OTP API path.
-    If omitted, the message is sent as a plain transactional SMS (non-OTP path).
-    Extracting a code from message body via regex is intentionally avoided —
-    it is fragile and can produce wrong codes when the message contains amounts.
+    An OTP code must be explicitly supplied; this function will not guess one
+    from the message body or fall back to a transactional send. `message` is
+    retained for compatibility with the rest of the notification interface,
+    but the actual SMS body/template is controlled by the 2Factor OTP
+    template, not by this string.
     """
     key = (getattr(settings, "TWOFACTOR_API_KEY", "") or os.getenv("TWOFACTOR_API_KEY", "")).strip()
     if not key:
@@ -274,69 +275,134 @@ def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = No
             "status": "NOT_CONFIGURED",
             "channel": "sms",
             "message_id": None,
-            "error": "2Factor key not configured",
+            "error": "2Factor API key not configured",
+        }
+
+    # OTP is mandatory for the OTP endpoint.
+    if not otp_code:
+        return {
+            "success": False,
+            "status": "INVALID_REQUEST",
+            "channel": "sms",
+            "message_id": None,
+            "error": "OTP code is required",
+        }
+    otp_code = str(otp_code).strip()
+    if not otp_code:
+        return {
+            "success": False,
+            "status": "INVALID_REQUEST",
+            "channel": "sms",
+            "message_id": None,
+            "error": "OTP code cannot be empty",
         }
 
     norm = normalize_phone_e164(to_phone).lstrip("+")
-    # Use the explicitly supplied OTP code; never extract from message body.
-    if not otp_code:
-        otp_code = "TRANSACTIONAL"  # non-OTP path
+    if not norm:
+        return {
+            "success": False,
+            "status": "INVALID_PHONE",
+            "channel": "sms",
+            "message_id": None,
+            "error": "Invalid phone number",
+        }
 
+    # Use your approved 2Factor template if configured.
     template = os.getenv("TWOFACTOR_TEMPLATE_NAME", "").strip()
     if template:
         url = f"https://2factor.in/API/V1/{key}/SMS/{norm}/{otp_code}/{template}"
     else:
-        # Standard 2Factor SMS endpoint — sends SMS directly and never invokes voice call
         url = f"https://2factor.in/API/V1/{key}/SMS/{norm}/{otp_code}"
 
     masked_phone = _mask_phone(to_phone)
+
     try:
-        with httpx.Client(timeout=4.0) as client:
-            resp = client.get(url)
-            if resp.is_success:
-                res_data = resp.json()
-                if res_data.get("Status") == "Success":
-                    session_id = res_data.get("Details")
-                    logger.info(
-                        "2FACTOR_NOTIFICATION provider=2Factor channel=SMS to=%s message_id=%s",
-                        masked_phone,
-                        session_id,
-                    )
-                    return {
-                        "success": True,
-                        "status": "SENT",
-                        "channel": "sms",
-                        "message_id": session_id,
-                        "error": None,
-                    }
-                else:
-                    err_msg = res_data.get("Details", "Unknown 2Factor error")
-                    logger.warning(
-                        "2FACTOR_FAILED provider=2Factor channel=SMS to=%s error=%s",
-                        masked_phone,
-                        err_msg,
-                    )
-                    return {
-                        "success": False,
-                        "status": "FAILED",
-                        "channel": "sms",
-                        "message_id": None,
-                        "error": err_msg,
-                    }
+        with httpx.Client(timeout=10.0) as client:
+            response = client.get(url)
+
+        # HTTP-level failure
+        if not response.is_success:
             logger.warning(
-                "2FACTOR_FAILED provider=2Factor channel=SMS to=%s status_code=%d",
+                "2FACTOR_FAILED provider=2Factor channel=SMS to=%s http_status=%s",
                 masked_phone,
-                resp.status_code,
+                response.status_code,
             )
             return {
                 "success": False,
                 "status": "FAILED",
                 "channel": "sms",
                 "message_id": None,
-                "error": f"2Factor HTTP {resp.status_code}",
+                "error": f"2Factor HTTP {response.status_code}",
             }
+
+        # Parse provider response
+        try:
+            data = response.json()
+        except ValueError:
+            logger.warning(
+                "2FACTOR_FAILED provider=2Factor channel=SMS to=%s invalid_json",
+                masked_phone,
+            )
+            return {
+                "success": False,
+                "status": "FAILED",
+                "channel": "sms",
+                "message_id": None,
+                "error": "Invalid JSON response from 2Factor",
+            }
+
+        provider_status = str(data.get("Status", "")).strip().lower()
+
+        if provider_status == "success":
+            session_id = data.get("Details")
+            logger.info(
+                "2FACTOR_NOTIFICATION provider=2Factor channel=SMS to=%s message_id=%s",
+                masked_phone,
+                session_id,
+            )
+            return {
+                "success": True,
+                "status": "SENT",
+                "channel": "sms",
+                "message_id": session_id,
+                "error": None,
+            }
+
+        # Provider rejected the request
+        error_message = data.get("Details", "Unknown 2Factor error")
+        logger.warning(
+            "2FACTOR_FAILED provider=2Factor channel=SMS to=%s error=%s",
+            masked_phone,
+            error_message,
+        )
+        return {
+            "success": False,
+            "status": "FAILED",
+            "channel": "sms",
+            "message_id": None,
+            "error": str(error_message),
+        }
+
+    except httpx.TimeoutException:
+        logger.error("2FACTOR_TIMEOUT provider=2Factor channel=SMS to=%s", masked_phone)
+        return {
+            "success": False,
+            "status": "TIMEOUT",
+            "channel": "sms",
+            "message_id": None,
+            "error": "2Factor request timed out",
+        }
+    except httpx.HTTPError as exc:
+        logger.error("2FACTOR_HTTP_EXCEPTION provider=2Factor channel=SMS to=%s error=%s", masked_phone, exc)
+        return {
+            "success": False,
+            "status": "FAILED",
+            "channel": "sms",
+            "message_id": None,
+            "error": str(exc),
+        }
     except Exception as exc:
-        logger.error("2FACTOR_EXCEPTION provider=2Factor to=%s error=%s", masked_phone, exc)
+        logger.exception("2FACTOR_EXCEPTION provider=2Factor channel=SMS to=%s", masked_phone)
         return {
             "success": False,
             "status": "FAILED",
