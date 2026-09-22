@@ -218,24 +218,24 @@ const STATUSES = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  confirmed: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  pickup_assigned: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  assigned: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  picked_up: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  received_hub: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  booked: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  confirmed: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  pickup_assigned: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  assigned: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  picked_up: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  received_hub: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   weight_verified: 'bg-lime-100 text-lime-700 border-lime-200',
   awb_generated: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  vendor_allocated: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  dispatched: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  in_transit: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  customs_cleared: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  out_for_delivery: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  vendor_allocated: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  dispatched: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  in_transit: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  customs_cleared: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  out_for_delivery: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   delivered: 'bg-green-100 text-green-700 border-green-200',
   ndr: 'bg-rose-100 text-rose-700 border-rose-200',
   returned: 'bg-red-100 text-red-700 border-red-200',
   return_to_origin: 'bg-red-100 text-red-700 border-red-200',
-  on_hold: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  on_hold: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -263,13 +263,13 @@ const ALLOWED_NEXT_STATUSES: Record<string, string[]> = {
 };
 
 const ROLE_COLORS: Record<string, string> = {
-  superadmin: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  operations: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  superadmin: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  operations: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   finance: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  crm: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  pickup_executive: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  driver: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
-  vendor: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  crm: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  pickup_executive: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  driver: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
+  vendor: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',
   customer: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
@@ -1509,26 +1509,26 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
 
   return (
     <>
-      <tr className="hover:bg-emerald-50/40 transition-colors even:bg-slate-50/60 border-b border-slate-100">
-        <td className="px-4 py-3.5 whitespace-nowrap">
-          <button 
-            type="button" 
+      <tr>
+        <td className="cell-mono whitespace-nowrap">
+          <button
+            type="button"
             onClick={() => setShowDetail(true)}
-            className="font-mono text-sm font-bold text-[var(--brand-hover)] hover:text-[#0e2a14] hover:underline flex items-center gap-1 cursor-pointer"
+            className="hover:underline flex items-center gap-1 cursor-pointer"
             title="Click to view shipment details"
           >
             {shipment.awb_number || shipment.booking_number}
           </button>
         </td>
-        <td className="px-4 py-3.5 text-sm font-semibold text-[#0a0d16] max-w-[150px] truncate" title={shipment.user_email || undefined}>
+        <td className="max-w-[150px] truncate" title={shipment.user_email || undefined}>
           {shipment.user_email ?? `#${shipment.customer_id}`}
         </td>
-        <td className="px-4 py-3.5 text-sm font-medium text-[#262c3f] whitespace-nowrap">
+        <td className="whitespace-nowrap">
           <div className="flex flex-col">
             <div className="flex items-center gap-1">
               <span>{shipment.sender_city ?? '—'}</span>
               <span className="text-slate-400">→</span>
-              <span className="font-semibold text-[#0a0d16]">{shipment.receiver_country}</span>
+              <span className="font-semibold text-slate-900">{shipment.receiver_country}</span>
             </div>
             {shipment.receiver_address_pending && (
               <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.2 rounded w-fit mt-0.5 shadow-2xs">
@@ -1537,28 +1537,28 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
             )}
           </div>
         </td>
-        <td className="px-4 py-3.5 text-sm font-semibold text-[#262c3f]">{shipment.courier_name ?? '—'}</td>
-        <td className="px-4 py-3.5 text-sm font-bold text-[#0a0d16]">{shipment.chargeable_weight ?? shipment.actual_weight} kg</td>
-        <td className="px-4 py-3.5 text-sm font-medium text-[#262c3f] whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
-        <td className="px-4 py-3.5 text-sm font-bold text-[#0a0d16]">
+        <td>{shipment.courier_name ?? '—'}</td>
+        <td className="cell-num">{shipment.chargeable_weight ?? shipment.actual_weight} kg</td>
+        <td className="cell-sub whitespace-nowrap">{new Date(shipment.created_at).toLocaleDateString('en-IN')}</td>
+        <td className="cell-num">
           {shipment.total_price != null ? `₹${shipment.total_price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
         </td>
-        <td className="px-4 py-3.5 whitespace-nowrap">
+        <td className="whitespace-nowrap">
           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border shadow-2xs ${getStatusBadgeColor(shipment.status)}`}>
             {shipment.status.replace(/_/g, ' ')}
           </span>
         </td>
-        <td className="px-4 py-3.5">
+        <td>
           <div className="flex items-center space-x-1.5">
-            <button 
+            <button
               onClick={() => setShowDetail(true)}
-              className="flex items-center space-x-1 text-sm bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
+              className="flex items-center space-x-1 text-sm bg-[var(--brand-light)] hover:bg-[var(--brand-muted)] text-[var(--brand-hover)] border border-[var(--brand-muted)] px-3 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
               title="View Complete Shipment 360 Details"
             >
               <FileText size={13} /><span>Details</span>
             </button>
             <button onClick={() => setShowTracking(true)}
-              className="flex items-center space-x-1 text-xs bg-[var(--brand-light,var(--brand-light))] hover:bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border border-[var(--brand-hover)] px-2.5 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
+              className="flex items-center space-x-1 text-xs bg-[var(--brand-light)] hover:bg-[var(--brand-muted)] text-[var(--brand-hover)] border border-[var(--brand-muted)] px-2.5 py-1.5 rounded-lg transition-colors font-bold cursor-pointer shadow-2xs"
               title="Add Tracking Event & Update Status"
             >
               <Plus size={11} /><span>Track</span>
@@ -1591,13 +1591,13 @@ function ShipmentRow({ shipment, onRefresh }: { shipment: AdminShipment; onRefre
                   <button
                     type="button"
                     onClick={handleDownloadAllDocuments}
-                    className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-emerald-950 font-black flex items-center justify-between transition-colors border-b border-slate-100 cursor-pointer"
+                    className="w-full text-left px-3 py-2 hover:bg-[var(--brand-light)] text-slate-900 font-black flex items-center justify-between transition-colors border-b border-slate-100 cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
                       <Layers size={13} className="text-[var(--brand-primary)]" />
                       <span>All Documents (Combined)</span>
                     </div>
-                    <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">PDF Pack</span>
+                    <span className="text-[9px] bg-[var(--brand-light)] text-[var(--brand-hover)] px-1.5 py-0.5 rounded font-bold">PDF Pack</span>
                   </button>
 
                   {/* 2. 4x6 Thermal Label */}
@@ -1861,7 +1861,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       <div className="premium-bezel flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5">
         <div className="flex items-center gap-2.5">
           <h2 className="text-lg font-bold text-slate-900">Shipments Master List</h2>
-          <span className="bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] text-xs px-3 py-1 rounded-full font-bold border border-[var(--brand-hover)]">
+          <span className="bg-[var(--brand-light)] text-[var(--brand-hover)] text-xs px-3 py-1 rounded-full font-bold border border-[var(--brand-hover)]">
             {sortedShipments.length} filtered
           </span>
         </div>
@@ -1890,13 +1890,13 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             onClick={() => setShowColFilterRow(v => !v)}
             className={`flex items-center space-x-1.5 border px-3.5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
               showColFilterRow || activeColFilterCount > 0
-                ? 'bg-[var(--brand-light,var(--brand-light))] border-[var(--brand-hover)] text-[var(--brand-hover)]'
+                ? 'bg-[var(--brand-light)] border-[var(--brand-hover)] text-[var(--brand-hover)]'
                 : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-50'
             }`}
           >
             <span>Column Filters</span>
             {activeColFilterCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-[var(--brand-primary,var(--brand-primary))] text-white text-xs font-bold flex items-center justify-center ml-1">
+              <span className="w-5 h-5 rounded-full bg-[var(--brand-primary)] text-white text-xs font-bold flex items-center justify-center ml-1">
                 {activeColFilterCount}
               </span>
             )}
@@ -1938,39 +1938,39 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             </span>
           )}
           {colFilters.bookingNumber && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Booking: {colFilters.bookingNumber}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
+              <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, bookingNumber: '' }))} />
             </span>
           )}
           {colFilters.customer && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Customer: {colFilters.customer}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
+              <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, customer: '' }))} />
             </span>
           )}
           {colFilters.route && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Route: {colFilters.route}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
+              <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, route: '' }))} />
             </span>
           )}
           {colFilters.courier && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Courier: {colFilters.courier}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
+              <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, courier: '' }))} />
             </span>
           )}
           {colFilters.awbNumber && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               AWB: {colFilters.awbNumber}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
+              <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, awbNumber: '' }))} />
             </span>
           )}
           {colFilters.status && (
-            <span className="bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
+            <span className="bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] px-3 py-1 rounded-lg flex items-center gap-2 font-bold shadow-2xs">
               Col Status: {colFilters.status}
-              <X size={13} className="cursor-pointer text-emerald-500 hover:text-[var(--brand-hover)]" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
+              <X size={13} className="cursor-pointer text-[var(--brand-hover)] hover:text-[var(--brand-primary)]" onClick={() => setColFilters(f => ({ ...f, status: '' }))} />
             </span>
           )}
           <button
@@ -1989,8 +1989,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
       )}
 
       {/* Main Table */}
-      <div className="p-1.5 rounded-[2rem] bg-black/5 scroll-mt-6">
-        <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] overflow-hidden">
+      <div className="table-card scroll-mt-6">
         {loading ? (
           <div className="flex items-center justify-center h-56"><RefreshCw size={28} className="text-[var(--brand-hover)] animate-spin" /></div>
         ) : sortedShipments.length === 0 ? (
@@ -2000,123 +1999,107 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             <p className="text-sm text-slate-400 mt-1">Try modifying or resetting individual column filter fields</p>
             <button
               onClick={clearAllFilters}
-              className="mt-3 text-sm font-bold text-[var(--brand-hover)] hover:text-[var(--brand-hover)] border border-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] px-4 py-2 rounded-xl cursor-pointer"
+              className="mt-3 text-sm font-bold text-[var(--brand-hover)] hover:text-[var(--brand-hover)] border border-[var(--brand-hover)] bg-[var(--brand-light)] px-4 py-2 rounded-xl cursor-pointer"
             >
               Reset All Filters
             </button>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <thead>
-                <tr className="bg-slate-900 text-xs sm:text-[13px] text-white uppercase tracking-wider border-b border-slate-800 font-bold">
-                  <th onClick={() => handleSort('booking_number')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    AWB # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('customer')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Customer {sortField === 'customer' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('route')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Route {sortField === 'route' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('courier')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Courier {sortField === 'courier' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('weight')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Weight {sortField === 'weight' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('date')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Date {sortField === 'date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('total')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Total {sortField === 'total' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('status')} className="px-4 py-4 text-left font-bold cursor-pointer hover:text-emerald-300 transition-colors">
-                    Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th className="px-4 py-4 text-left font-bold">Actions</th>
+                <tr>
+                  <th onClick={() => handleSort('booking_number')} className="is-sortable">AWB # {sortField === 'booking_number' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th onClick={() => handleSort('customer')} className="is-sortable">Customer {sortField === 'customer' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th onClick={() => handleSort('route')} className="is-sortable">Route {sortField === 'route' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th onClick={() => handleSort('courier')} className="is-sortable">Courier {sortField === 'courier' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th onClick={() => handleSort('weight')} className="is-sortable">Weight {sortField === 'weight' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th onClick={() => handleSort('date')} className="is-sortable">Date {sortField === 'date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th onClick={() => handleSort('total')} className="is-sortable">Total {sortField === 'total' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th onClick={() => handleSort('status')} className="is-sortable">Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th>Actions</th>
                 </tr>
 
                 {/* Per-Column Input Filter Controls Header Row */}
                 {showColFilterRow && (
-                  <tr className="bg-slate-800 border-b border-slate-700/80">
-                    <th className="p-2">
+                  <tr className="bg-slate-50/70 border-t border-b border-slate-200">
+                    <th className="p-1.5">
                       <input
                         type="text"
                         placeholder="Filter AWB #..."
                         value={colFilters.bookingNumber}
                         onChange={e => setColFilters(f => ({ ...f, bookingNumber: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
                       />
                     </th>
-                    <th className="p-2">
+                    <th className="p-1.5">
                       <input
                         type="text"
                         placeholder="Filter customer..."
                         value={colFilters.customer}
                         onChange={e => setColFilters(f => ({ ...f, customer: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
                       />
                     </th>
-                    <th className="p-2">
+                    <th className="p-1.5">
                       <input
                         type="text"
                         placeholder="Filter route..."
                         value={colFilters.route}
                         onChange={e => setColFilters(f => ({ ...f, route: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
                       />
                     </th>
-                    <th className="p-2">
+                    <th className="p-1.5">
                       <input
                         type="text"
                         placeholder="Filter courier..."
                         value={colFilters.courier}
                         onChange={e => setColFilters(f => ({ ...f, courier: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
                       />
                     </th>
-                    <th className="p-2">
+                    <th className="p-1.5">
                       <input
                         type="text"
                         placeholder="Filter weight..."
                         value={colFilters.weight}
                         onChange={e => setColFilters(f => ({ ...f, weight: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
                       />
                     </th>
-                    <th className="p-2">
+                    <th className="p-1.5">
                       <input
                         type="text"
                         placeholder="Filter date..."
                         value={colFilters.date}
                         onChange={e => setColFilters(f => ({ ...f, date: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
                       />
                     </th>
-                    <th className="p-2">
+                    <th className="p-1.5">
                       <input
                         type="text"
                         placeholder="Filter total..."
                         value={colFilters.total}
                         onChange={e => setColFilters(f => ({ ...f, total: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
                       />
                     </th>
-                    <th className="p-2">
+                    <th className="p-1.5">
                       <select
                         value={colFilters.status}
                         onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                        className="w-full text-sm font-medium px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-emerald-400"
+                        className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)]"
                       >
                         <option value="">All Statuses</option>
                         {STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
                       </select>
                     </th>
-                    <th className="p-2 text-center">
+                    <th className="p-1.5 text-center">
                       <button
                         onClick={() => setColFilters({ bookingNumber: '', customer: '', route: '', courier: '', weight: '', awbNumber: '', date: '', total: '', status: '' })}
-                        className="text-xs text-slate-300 hover:text-rose-300 underline font-semibold cursor-pointer"
+                        className="text-xs text-slate-500 hover:text-rose-600 underline font-semibold cursor-pointer"
                       >
                         Reset
                       </button>
@@ -2124,7 +2107,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
                   </tr>
                 )}
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {paginatedShipments.map((s) => <ShipmentRow key={s.id} shipment={s} onRefresh={load} />)}
               </tbody>
             </table>
@@ -2182,7 +2165,6 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
             )}
           </div>
         )}
-        </div>
       </div>
     </div>
   );
@@ -2286,7 +2268,7 @@ export function ReportsSection() {
                     setIsCustomRange(true);
                     load();
                   }}
-                  className="ml-1 px-2.5 py-1 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
+                  className="ml-1 px-2.5 py-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer shadow-2xs"
                 >
                   Apply Range
                 </button>
@@ -2494,7 +2476,7 @@ export function ReportsSection() {
                     placeholder="Search AWB #, sender, country…"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary,var(--brand-primary))]"
+                    className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary)]"
                   />
                   <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
                 </div>
@@ -2533,7 +2515,7 @@ export function ReportsSection() {
                           {o.total_price ? fmtCurr(o.total_price) : '₹0'}
                         </td>
                         <td className="text-center">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[var(--brand-light)] text-[var(--brand-hover)]">
                             {(o.status || '').replace(/_/g, ' ')}
                           </span>
                         </td>
