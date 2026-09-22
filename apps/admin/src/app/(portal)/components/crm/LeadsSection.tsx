@@ -702,8 +702,8 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                       <div className="flex items-center space-x-2">
                         <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${
                           lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' :
-                          lead.score_category === 'Warm' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]' :
-                          'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'
+                          lead.score_category === 'Warm' ? 'bg-[var(--brand-light)] text-[var(--brand-hover)]' :
+                          'bg-[var(--brand-light)] text-[var(--brand-hover)]'
                         }`}>
                           {lead.lead_score} pts ({lead.score_category})
                         </span>
@@ -782,7 +782,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
                 <div className="flex items-center space-x-3">
                   <h3 className="text-2xl font-black text-[#171A17]">{selectedLead.full_name}</h3>
                   <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                    selectedLead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'
+                    selectedLead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light)] text-[var(--brand-hover)]'
                   }`}>
                     {selectedLead.score_category} Lead ({selectedLead.lead_score} pts)
                   </span>
@@ -954,7 +954,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
               </button>
               <button
                 onClick={handleConvertLead}
-                className="flex-1 py-2.5 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] text-white rounded-xl text-sm font-bold shadow-md"
+                className="flex-1 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white rounded-xl text-sm font-bold shadow-md"
               >
                 Confirm Conversion
               </button>

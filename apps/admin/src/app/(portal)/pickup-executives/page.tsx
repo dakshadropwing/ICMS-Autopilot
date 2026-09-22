@@ -65,13 +65,13 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  booked: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]',
-  pickup_assigned: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]',
-  picked_up: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]',
-  received_hub: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]',
-  weight_verified: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]',
-  in_transit: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]',
-  out_for_delivery: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]',
+  booked: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  pickup_assigned: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  picked_up: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  received_hub: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  weight_verified: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  in_transit: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
+  out_for_delivery: 'bg-[var(--brand-light)] text-[var(--brand-hover)]',
   delivered: 'bg-green-100 text-green-700',
   cancelled: 'bg-red-100 text-red-700',
   ndr: 'bg-rose-100 text-rose-700',
@@ -379,7 +379,7 @@ function PEModal({
               Cancel
             </button>
             <button type="submit" disabled={saving}
-              className="flex-1 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
+              className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2">
               {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
               {pe ? 'Save Changes' : 'Create Account'}
             </button>
@@ -545,7 +545,7 @@ function ShipmentTrackingDetailModal({
         {/* Modal Header */}
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] flex items-center justify-center font-bold text-white shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary)] flex items-center justify-center font-bold text-white shadow-xs">
               <Package size={20} />
             </div>
             <div>
@@ -600,7 +600,7 @@ function ShipmentTrackingDetailModal({
           </div>
 
           {/* Quick Tracking Action Controls */}
-          <div className="p-4 bg-[var(--brand-light,var(--brand-light))]/40 rounded-2xl border border-[var(--brand-hover)] space-y-3">
+          <div className="p-4 bg-[var(--brand-light)]/40 rounded-2xl border border-[var(--brand-hover)] space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <Activity size={14} className="text-[var(--brand-hover)]" />
@@ -626,7 +626,7 @@ function ShipmentTrackingDetailModal({
                       type="date"
                       value={newPickupDate}
                       onChange={e => setNewPickupDate(e.target.value)}
-                      className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,var(--brand-primary))]"
+                      className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                       required
                     />
                   </div>
@@ -635,7 +635,7 @@ function ShipmentTrackingDetailModal({
                     <select
                       value={newPickupSlot}
                       onChange={e => setNewPickupSlot(e.target.value)}
-                      className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,var(--brand-primary))]"
+                      className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                     >
                       <option value="Morning (09:00 - 12:00)">Morning (09:00 - 12:00)</option>
                       <option value="Afternoon (12:00 - 16:00)">Afternoon (12:00 - 16:00)</option>
@@ -650,13 +650,13 @@ function ShipmentTrackingDetailModal({
                     placeholder="Reason / Notes for reschedule (e.g., customer requested tomorrow morning)…"
                     value={rescheduleNotes}
                     onChange={e => setRescheduleNotes(e.target.value)}
-                    className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary,var(--brand-primary))]"
+                    className="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={updating}
-                  className="w-full py-2 bg-[var(--brand-primary,var(--brand-primary))] text-white text-xs font-bold rounded-lg hover:bg-[var(--brand-hover)] transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                  className="w-full py-2 bg-[var(--brand-primary)] text-white text-xs font-bold rounded-lg hover:bg-[var(--brand-hover)] transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {updating ? 'Saving Changes…' : 'Confirm New Pickup Schedule'}
                 </button>
@@ -731,8 +731,8 @@ function ShipmentTrackingDetailModal({
               <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                 {events.map((ev, idx) => (
                   <div key={idx} className="relative group">
-                    <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-white border-2 border-[var(--brand-primary,var(--brand-primary))] flex items-center justify-center shadow-xs">
-                      <div className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary,var(--brand-primary))]" />
+                    <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-white border-2 border-[var(--brand-primary)] flex items-center justify-center shadow-xs">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]" />
                     </div>
                     <div>
                       <div className="flex items-center justify-between">
@@ -945,11 +945,11 @@ function ExecutiveFullPageView({
 
       {/* ── Executive Identity Banner ── */}
       <div className="premium-bezel p-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--brand-light,var(--brand-light))]/30 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--brand-light)]/30 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="flex items-start sm:items-center gap-4">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[var(--brand-primary,var(--brand-primary))] to-[var(--brand-hover)] flex items-center justify-center text-white font-black text-2xl sm:text-3xl shadow-md shrink-0 border-2 border-white">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[var(--brand-primary)] to-[var(--brand-hover)] flex items-center justify-center text-white font-black text-2xl sm:text-3xl shadow-md shrink-0 border-2 border-white">
               {(pe.full_name || pe.email)[0].toUpperCase()}
             </div>
             <div>
@@ -963,7 +963,7 @@ function ExecutiveFullPageView({
                   <span className={`w-1.5 h-1.5 rounded-full ${pe.is_active ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                   {pe.is_active ? 'Active Field Staff' : 'Deactivated'}
                 </span>
-                <span className="bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] px-2.5 py-0.5 rounded-full text-xs font-bold capitalize border border-[var(--brand-hover)]">
+                <span className="bg-[var(--brand-light)] text-[var(--brand-hover)] px-2.5 py-0.5 rounded-full text-xs font-bold capitalize border border-[var(--brand-hover)]">
                   {pe.role.replace(/_/g, ' ')}
                 </span>
               </div>
@@ -1015,7 +1015,7 @@ function ExecutiveFullPageView({
             sub: 'All-time volume',
             color: 'stat-card--indigo',
             icon: Package,
-            iconBg: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'
+            iconBg: 'bg-[var(--brand-light)] text-[var(--brand-hover)]'
           },
           {
             key: 'active',
@@ -1062,12 +1062,12 @@ function ExecutiveFullPageView({
               onClick={() => setStatusTab(card.key)}
               className={`stat-card ${card.color} text-left transition-all duration-200 hover:scale-[1.02] cursor-pointer relative ${
                 isSelected
-                  ? 'ring-2 ring-[var(--brand-primary,var(--brand-primary))] shadow-md bg-[var(--brand-light,var(--brand-light))]/40 border-[var(--brand-primary,var(--brand-primary))]'
+                  ? 'ring-2 ring-[var(--brand-primary)] shadow-md bg-[var(--brand-light)]/40 border-[var(--brand-primary)]'
                   : 'hover:border-slate-300'
               }`}
             >
               {isSelected && (
-                <div className="absolute top-2.5 right-2.5 bg-[var(--brand-primary,var(--brand-primary))] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                <div className="absolute top-2.5 right-2.5 bg-[var(--brand-primary)] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
                   Active
                 </div>
               )}
@@ -1082,7 +1082,7 @@ function ExecutiveFullPageView({
               </div>
               <div className="text-[11px] text-slate-400 font-medium flex items-center justify-between">
                 <span>{card.sub}</span>
-                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary,var(--brand-primary))]' : 'text-slate-300'} />
+                <Filter size={11} className={isSelected ? 'text-[var(--brand-primary)]' : 'text-slate-300'} />
               </div>
             </button>
           );
@@ -1104,7 +1104,7 @@ function ExecutiveFullPageView({
                     <Package size={16} className="text-[var(--brand-hover)]" />
                     <span>Assigned Shipments Directory</span>
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] font-bold text-xs">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold text-xs">
                     {filteredShipments.length} {filteredShipments.length === 1 ? 'Shipment' : 'Shipments'}
                   </span>
                 </div>
@@ -1116,7 +1116,7 @@ function ExecutiveFullPageView({
                     placeholder="Search bookings, routes, cities…"
                     value={shipmentSearch}
                     onChange={e => setShipmentSearch(e.target.value)}
-                    className="premium-bezel w-full text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary,var(--brand-primary))]"
+                    className="premium-bezel w-full text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30 focus:border-[var(--brand-primary)]"
                   />
                   <Search size={13} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
                 </div>
@@ -1136,7 +1136,7 @@ function ExecutiveFullPageView({
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusTab(tab.key)}
-                    className={`premium-bezel px-3 py-1.5 font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${ statusTab === tab.key ? 'bg-[var(--brand-primary,var(--brand-primary))] text-white ' : ' text-slate-600 hover:bg-slate-100' }`}
+                    className={`premium-bezel px-3 py-1.5 font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${ statusTab === tab.key ? 'bg-[var(--brand-primary)] text-white ' : ' text-slate-600 hover:bg-slate-100' }`}
                   >
                     <span>{tab.label}</span>
                     <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
@@ -1247,7 +1247,7 @@ function ExecutiveFullPageView({
                           <button
                             type="button"
                             onClick={() => setTrackingShipment(s)}
-                            className="px-2.5 py-1 bg-[var(--brand-light,var(--brand-light))] hover:bg-[var(--brand-hover)] text-[var(--brand-hover)] rounded-lg font-bold text-[11px] transition-colors cursor-pointer shadow-2xs inline-flex items-center gap-1"
+                            className="px-2.5 py-1 bg-[var(--brand-light)] hover:bg-[var(--brand-hover)] text-[var(--brand-hover)] rounded-lg font-bold text-[11px] transition-colors cursor-pointer shadow-2xs inline-flex items-center gap-1"
                           >
                             <Eye size={12} />
                             <span>Track / Status</span>
@@ -1289,7 +1289,7 @@ function ExecutiveFullPageView({
           {/* Quick Dispatch / Assign Pending Shipment Box */}
           <div className="premium-bezel p-6 (--brand-tint-border,var(--brand-hover))] relative overflow-hidden">
             <div className="flex items-center gap-2.5 mb-4">
-              <div className="w-8 h-8 rounded-xl bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] flex items-center justify-center shadow-xs">
+              <div className="w-8 h-8 rounded-xl bg-[var(--brand-light)] text-[var(--brand-hover)] flex items-center justify-center shadow-xs">
                 <UserCheck size={16} />
               </div>
               <div>
@@ -1322,7 +1322,7 @@ function ExecutiveFullPageView({
                   <select
                     value={selectedShipmentToAssign}
                     onChange={e => handleSelectShipmentToAssign(e.target.value)}
-                    className="premium-bezel w-full px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary,var(--brand-primary))]"
+                    className="premium-bezel w-full px-3 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)]"
                     required
                   >
                     <option value="">Choose pending shipment…</option>
@@ -1377,7 +1377,7 @@ function ExecutiveFullPageView({
                 <button
                   type="submit"
                   disabled={assigning || !selectedShipmentToAssign}
-                  className="w-full bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-2"
+                  className="w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-2"
                 >
                   {assigning ? <RefreshCw size={13} className="animate-spin" /> : <UserCheck size={14} />}
                   <span>{assigning ? 'Dispatching & Assigning…' : 'Dispatch to Executive'}</span>
@@ -1406,7 +1406,7 @@ function ExecutiveFullPageView({
                       </div>
                       <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-[var(--brand-primary,var(--brand-primary))] h-full rounded-full"
+                          className="bg-[var(--brand-primary)] h-full rounded-full"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -1743,7 +1743,7 @@ export default function PickupExecutivesPage() {
             <span>Refresh</span>
           </button>
           <button onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1.5 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer">
+            className="flex items-center gap-1.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer">
             <Plus size={14} />
             <span>Add Executive</span>
           </button>
@@ -1761,7 +1761,7 @@ export default function PickupExecutivesPage() {
         {[
           {
             label: 'Total Field Staff', value: pes.length,
-            icon: <Users size={20} />, color: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]', ring: 'border-[var(--brand-hover)]',
+            icon: <Users size={20} />, color: 'bg-[var(--brand-light)] text-[var(--brand-hover)]', ring: 'border-[var(--brand-hover)]',
           },
           {
             label: 'Active', value: totalActive,
@@ -1769,11 +1769,11 @@ export default function PickupExecutivesPage() {
           },
           {
             label: 'Pending Pickups', value: pendingPickups,
-            icon: <Clock size={20} />, color: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]', ring: 'border-[var(--brand-hover)]',
+            icon: <Clock size={20} />, color: 'bg-[var(--brand-light)] text-[var(--brand-hover)]', ring: 'border-[var(--brand-hover)]',
           },
           {
             label: 'Active Jobs', value: activeJobs,
-            icon: <Activity size={20} />, color: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]', ring: 'border-[var(--brand-hover)]',
+            icon: <Activity size={20} />, color: 'bg-[var(--brand-light)] text-[var(--brand-hover)]', ring: 'border-[var(--brand-hover)]',
           },
         ].map(({ label, value, icon, color, ring }) => (
           <div key={label} className={`bg-white rounded-2xl border ${ring} shadow-sm p-4 flex items-center gap-3`}>
@@ -1802,7 +1802,7 @@ export default function PickupExecutivesPage() {
         </select>
         {(['all', 'active', 'inactive'] as const).map(s => (
           <button key={s} onClick={() => setStatusFilter(s)}
-            className={`premium-bezel px-3 py-2 text-sm font-semibold capitalize transition-colors cursor-pointer ${ statusFilter === s ? 'bg-[var(--brand-primary,var(--brand-primary))] text-white' : ' text-gray-600 hover:bg-gray-50 ' }`}>
+            className={`premium-bezel px-3 py-2 text-sm font-semibold capitalize transition-colors cursor-pointer ${ statusFilter === s ? 'bg-[var(--brand-primary)] text-white' : ' text-gray-600 hover:bg-gray-50 ' }`}>
             {s}
           </button>
         ))}
@@ -1961,7 +1961,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.executive}
                       onChange={e => setColFilters(f => ({ ...f, executive: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary,var(--brand-primary))] outline-none"
+                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -1971,7 +1971,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.contact}
                       onChange={e => setColFilters(f => ({ ...f, contact: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary,var(--brand-primary))] outline-none"
+                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -1979,7 +1979,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.role}
                       onChange={e => setColFilters(f => ({ ...f, role: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary,var(--brand-primary))] outline-none"
+                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     >
                       <option value="">All</option>
                       <option value="pickup_executive">Pickup Executive</option>
@@ -1994,7 +1994,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.activeJobs}
                       onChange={e => setColFilters(f => ({ ...f, activeJobs: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal text-center focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary,var(--brand-primary))] outline-none"
+                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal text-center focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -2004,7 +2004,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.delivered}
                       onChange={e => setColFilters(f => ({ ...f, delivered: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal text-center focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary,var(--brand-primary))] outline-none"
+                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal text-center focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -2012,7 +2012,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.status}
                       onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary,var(--brand-primary))] outline-none"
+                      className="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     >
                       <option value="">All</option>
                       <option value="active">Active</option>
@@ -2026,7 +2026,7 @@ export default function PickupExecutivesPage() {
                       value={colFilters.joined}
                       onChange={e => setColFilters(f => ({ ...f, joined: e.target.value }))}
                       onClick={e => e.stopPropagation()}
-                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary,var(--brand-primary))] outline-none"
+                      className="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-normal focus:ring-2 focus:ring-[var(--brand-hover)]/40 focus:border-[var(--brand-primary)] outline-none"
                     />
                   </td>
                   <td className="px-3 py-2 text-right">
@@ -2048,13 +2048,13 @@ export default function PickupExecutivesPage() {
                   const doneCount = peCompletedCount(pe.id);
                   return (
                     <tr key={pe.id}
-                      className="hover:bg-[var(--brand-light,var(--brand-light))]/30 transition-colors cursor-pointer"
+                      className="hover:bg-[var(--brand-light)]/30 transition-colors cursor-pointer"
                       onClick={() => setSelectedPE(pe)}
                     >
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${
-                            pe.is_active ? 'bg-[var(--brand-primary,var(--brand-primary))]' : 'bg-gray-300'
+                            pe.is_active ? 'bg-[var(--brand-primary)]' : 'bg-gray-300'
                           }`}>
                             {(pe.full_name || pe.email)[0].toUpperCase()}
                           </div>
@@ -2078,13 +2078,13 @@ export default function PickupExecutivesPage() {
                         )}
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
+                        <span className="bg-[var(--brand-light)] text-[var(--brand-hover)] px-2.5 py-1 rounded-lg text-xs font-bold capitalize">
                           {pe.role.replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-center">
                         {activeCount > 0 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] text-xs font-black">
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-light)] text-[var(--brand-hover)] text-xs font-black">
                             {activeCount}
                           </span>
                         ) : (
@@ -2121,7 +2121,7 @@ export default function PickupExecutivesPage() {
                           <button
                             onClick={() => setSelectedPE(pe)}
                             title="View details"
-                            className="p-1.5 text-gray-400 hover:text-[var(--brand-hover)] hover:bg-[var(--brand-light,var(--brand-light))] rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 text-gray-400 hover:text-[var(--brand-hover)] hover:bg-[var(--brand-light)] rounded-lg transition-colors cursor-pointer"
                           >
                             <Eye size={14} />
                           </button>

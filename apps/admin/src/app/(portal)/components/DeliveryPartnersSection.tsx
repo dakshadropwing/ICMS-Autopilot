@@ -144,7 +144,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold text-[#171A17]">{partner.name}</h3>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600">{partner.code}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${partner.pricing_mode === 'RATE_CARD' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${partner.pricing_mode === 'RATE_CARD' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light)] text-[var(--brand-hover)]'}`}>
                 {partner.pricing_mode === 'RATE_CARD' ? 'Rate Card' : `Derived off ${partner.derived_reference}`}
               </span>
               {!partner.is_active && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Inactive</span>}
@@ -207,7 +207,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                   Dry-run preview
                   <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0], true)} />
                 </label>
-                <label className="px-4 py-2 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2">
+                <label className="px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2">
                   <Upload size={14} />
                   Import & Commit
                   <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0], false)} />

@@ -294,7 +294,7 @@ export default function AnalyticsPage() {
                         <div key={item.country || idx} className="space-y-1">
                           <div className="flex items-center justify-between text-xs font-bold">
                             <span className="text-slate-800 flex items-center gap-1.5">
-                              <MapPin size={11} className="text-[var(--brand-primary,var(--brand-primary))]" />
+                              <MapPin size={11} className="text-[var(--brand-primary)]" />
                               {item.country || 'Global'}
                             </span>
                             <span className="text-slate-600">
@@ -303,7 +303,7 @@ export default function AnalyticsPage() {
                           </div>
                           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                             <div
-                              className="bg-[var(--brand-primary,var(--brand-primary))] h-full rounded-full transition-all duration-500"
+                              className="bg-[var(--brand-primary)] h-full rounded-full transition-all duration-500"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -396,7 +396,7 @@ export default function AnalyticsPage() {
           {/* ── Operational Intelligence & System Purpose Guide ── */}
           <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] flex items-center justify-center text-white shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary)] flex items-center justify-center text-white shadow-xs">
                 <Sparkles size={20} />
               </div>
               <div>

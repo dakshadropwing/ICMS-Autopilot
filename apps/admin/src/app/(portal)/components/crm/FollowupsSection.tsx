@@ -236,7 +236,7 @@ export default function FollowupsSection() {
                 <div className="flex items-start space-x-4">
                   <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-white flex-shrink-0 shadow-xs ${
                     item.type === 'WhatsApp' ? 'bg-emerald-600' :
-                    item.type === 'Email' ? 'bg-[var(--brand-primary,var(--brand-primary))]' :
+                    item.type === 'Email' ? 'bg-[var(--brand-primary)]' :
                     item.type === 'Meeting' ? 'bg-indigo-600' :
                     'bg-[var(--brand-hover)]'
                   }`}>
@@ -258,7 +258,7 @@ export default function FollowupsSection() {
                         item.priority === 'urgent' ? 'bg-red-100 text-red-700 border border-red-200' :
                         item.priority === 'high' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
                         item.priority === 'low' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
-                        'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border border-[var(--brand-hover)]'
+                        'bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-hover)]'
                       }`}>
                         {item.priority}
                       </span>

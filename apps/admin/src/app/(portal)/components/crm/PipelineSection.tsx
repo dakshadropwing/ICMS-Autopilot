@@ -156,7 +156,7 @@ export default function PipelineSection() {
                       <div className="flex justify-between items-start">
                         <div className="font-bold text-sm text-[#171A17] line-clamp-1">{lead.full_name}</div>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'
+                          lead.score_category === 'Hot' ? 'bg-red-100 text-red-700' : 'bg-[var(--brand-light)] text-[var(--brand-hover)]'
                         }`}>
                           {lead.lead_score} pts
                         </span>

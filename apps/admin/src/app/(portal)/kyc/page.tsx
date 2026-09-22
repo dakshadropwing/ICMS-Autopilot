@@ -10,7 +10,7 @@ import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
 
 const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
-  pending:  { pill: 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]',  label: 'Pending' },
+  pending:  { pill: 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]',  label: 'Pending' },
   approved: { pill: 'bg-green-100 text-green-800 border-green-200',  label: 'Approved' },
   rejected: { pill: 'bg-red-100  text-red-800  border-red-200',      label: 'Rejected' },
 };
@@ -120,7 +120,7 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
         <button
           type="button"
           onClick={() => openDocInNewTab(fileUrl, fileName || 'KYC_Document')}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-hover)] text-[var(--brand-hover)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 transition-colors cursor-pointer"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-light)] border border-[var(--brand-hover)] text-[var(--brand-hover)] text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-emerald-100/70 transition-colors cursor-pointer"
         >
           <ExternalLink size={13} /> Open in New Tab
         </button>
@@ -286,7 +286,7 @@ export default function KYCPage() {
         <button
           type="button"
           onClick={() => setActiveTab('verification')}
-          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'verification' ? 'bg-[var(--brand-primary,var(--brand-primary))] text-white ' : ' hover:bg-gray-100 text-gray-700 ' }`}
+          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'verification' ? 'bg-[var(--brand-primary)] text-white ' : ' hover:bg-gray-100 text-gray-700 ' }`}
         >
           <ShieldCheck size={16} />
           <span>Document Verification</span>
@@ -302,7 +302,7 @@ export default function KYCPage() {
         <button
           type="button"
           onClick={() => setActiveTab('updation')}
-          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'updation' ? 'bg-[var(--brand-primary,var(--brand-primary))] text-white ' : ' hover:bg-gray-100 text-gray-700 ' }`}
+          className={`premium-bezel flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${ activeTab === 'updation' ? 'bg-[var(--brand-primary)] text-white ' : ' hover:bg-gray-100 text-gray-700 ' }`}
         >
           <ArrowRightLeft size={16} />
           <span>Updation Queue</span>
@@ -319,8 +319,8 @@ export default function KYCPage() {
       {/* Summary stat cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: activeTab === 'verification' ? 'Total Submissions' : 'Total Updates', count: counts.total, color: 'text-[var(--brand-hover)]', bg: 'bg-[var(--brand-light,var(--brand-light))]' },
-          { label: 'Pending Review',  count: counts.pending,  color: 'text-[var(--brand-hover)]', bg: 'bg-[var(--brand-light,var(--brand-light))]' },
+          { label: activeTab === 'verification' ? 'Total Submissions' : 'Total Updates', count: counts.total, color: 'text-[var(--brand-hover)]', bg: 'bg-[var(--brand-light)]' },
+          { label: 'Pending Review',  count: counts.pending,  color: 'text-[var(--brand-hover)]', bg: 'bg-[var(--brand-light)]' },
           { label: 'Approved', count: counts.approved, color: 'text-green-700', bg: 'bg-green-50' },
           { label: 'Rejected', count: counts.rejected, color: 'text-red-700',   bg: 'bg-red-50' },
         ].map(s => (
@@ -401,7 +401,7 @@ export default function KYCPage() {
                           onClick={() => { setSelectedDoc(doc); setRejectionReason(doc.status === 'pending' ? '' : doc.rejection_reason || ''); setActionError(''); }}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                             doc.status === 'pending'
-                              ? 'bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[#23582a] text-white'
+                              ? 'bg-[var(--brand-primary)] hover:bg-[#23582a] text-white'
                               : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                           }`}
                         >
@@ -494,7 +494,7 @@ export default function KYCPage() {
                           }}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                             req.status === 'pending'
-                              ? 'bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[#23582a] text-white'
+                              ? 'bg-[var(--brand-primary)] hover:bg-[#23582a] text-white'
                               : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                           }`}
                         >

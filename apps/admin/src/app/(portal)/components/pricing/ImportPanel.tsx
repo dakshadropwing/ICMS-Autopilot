@@ -175,7 +175,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
         {/* Dropzone area */}
         <div
           onClick={() => document.getElementById('rate-card-file-input')?.click()}
-          className="border-2 border-dashed border-slate-300 hover:border-[var(--brand-hover)] rounded-2xl p-8 text-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-[var(--brand-light,var(--brand-light))]/20 group"
+          className="border-2 border-dashed border-slate-300 hover:border-[var(--brand-hover)] rounded-2xl p-8 text-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-[var(--brand-light)]/20 group"
         >
           <input
             id="rate-card-file-input"
@@ -231,7 +231,7 @@ export default function ImportPanel({ partner, onImportComplete }: ImportPanelPr
             <button
               onClick={() => handleUpload(false)}
               disabled={importing || !file}
-              className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {importing ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
               <span>Import &amp; commit to database</span>

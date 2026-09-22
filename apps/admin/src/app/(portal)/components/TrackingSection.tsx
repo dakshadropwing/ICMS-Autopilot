@@ -130,8 +130,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
       )}
 
       {shipment && (
-        <div className="p-1.5 rounded-[2rem] bg-black/5 mt-4 animate-in">
-          <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] overflow-hidden">
+        <div className="premium-bezel mt-4 animate-in overflow-hidden">
           {/* Header */}
           <div className="p-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-gray-50 to-white">
             <div>
@@ -156,7 +155,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
           <div className="p-6">
             {/* Milestone bar */}
-            <div className="bg-[var(--brand-light,var(--brand-light))]/50 border border-[var(--brand-hover)] rounded-xl p-4 mb-6">
+            <div className="bg-[var(--brand-light)]/50 border border-[var(--brand-hover)] rounded-xl p-4 mb-6">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Delivery Milestones</h4>
                 <span className="badge badge-blue">
@@ -173,7 +172,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                       key={st.label}
                       className={`p-2 rounded-lg border text-center transition-all ${
                         isCur
-                          ? 'border-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] font-bold ring-1 ring-[var(--brand-hover)]'
+                          ? 'border-[var(--brand-hover)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-1 ring-[var(--brand-hover)]'
                           : isDone
                           ? 'border-emerald-200 bg-emerald-50 text-gray-800 font-semibold'
                           : 'border-gray-200 bg-white text-gray-400 opacity-50'
@@ -209,7 +208,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                     const isLatest = index === events.length - 1;
                     return (
                       <div key={event.id || index} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary,var(--brand-primary))] text-white' : 'bg-gray-100 text-gray-500'}`}>
+                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary)] text-white' : 'bg-gray-100 text-gray-500'}`}>
                           {event.status === 'delivered' ? <CheckCircle size={16} /> :
                            event.status === 'exception' ? <AlertTriangle size={16} /> :
                            <MapPin size={16} />}
@@ -243,7 +242,6 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 </div>
               );
             })()}
-          </div>
           </div>
         </div>
       )}

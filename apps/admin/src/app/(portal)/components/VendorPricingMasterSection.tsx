@@ -547,7 +547,7 @@ export default function VendorPricingMasterSection({
               <button
                 type="submit"
                 disabled={creatingVendor || !newVendorCode || !newVendorName}
-                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
               >
                 {creatingVendor ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                 <span>{creatingVendor ? 'Creating...' : 'Create Vendor'}</span>
@@ -614,7 +614,7 @@ export default function VendorPricingMasterSection({
               <button
                 type="submit"
                 disabled={updatingVendor || !editVendorName}
-                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
               >
                 {updatingVendor ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                 <span>{updatingVendor ? 'Saving...' : 'Save Details'}</span>
@@ -756,7 +756,7 @@ export default function VendorPricingMasterSection({
                   type="button"
                   disabled={uploadingRateCard || !uploadFile}
                   onClick={() => handleModalUpload(false)}
-                  className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
                 >
                   {uploadingRateCard ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                   <span>{uploadingRateCard ? 'Uploading...' : 'Commit to DB'}</span>

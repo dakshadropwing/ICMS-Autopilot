@@ -119,7 +119,7 @@ export default function FinanceDashboardSection() {
             </div>
           )}
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] rounded-xl">
+            <div className="p-3 bg-[var(--brand-light)] text-[var(--brand-hover)] rounded-xl">
               <Clock size={20} />
             </div>
             <div>
@@ -135,7 +135,7 @@ export default function FinanceDashboardSection() {
 
         <div className="stat-card stat-card--indigo">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] rounded-xl">
+            <div className="p-3 bg-[var(--brand-light)] text-[var(--brand-hover)] rounded-xl">
               <Percent size={20} />
             </div>
             <div>
@@ -171,7 +171,7 @@ export default function FinanceDashboardSection() {
                 <Receipt className="w-5 h-5 text-[var(--brand-hover)]" />
                 <h2 className="text-sm font-black uppercase tracking-wide">Recent Invoices</h2>
                 {invoiceStatusFilter !== 'all' && (
-                  <span className="ml-2 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary,var(--brand-primary))] text-white text-[11px] font-bold flex items-center gap-1">
+                  <span className="ml-2 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary)] text-white text-[11px] font-bold flex items-center gap-1">
                     <span>{invoiceStatusFilter.toUpperCase()}</span>
                     <button onClick={() => setInvoiceStatusFilter('all')} className="hover:opacity-80">✕</button>
                   </span>
@@ -217,7 +217,7 @@ export default function FinanceDashboardSection() {
                         <td className="px-4 py-3 font-semibold text-slate-900">{inv.customer_name}</td>
                         <td className="px-4 py-3 font-bold text-slate-900">₹{inv.amount.toLocaleString('en-IN')}</td>
                         <td className="px-4 py-3">
-                          <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]'}`}>
+                          <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light)] text-[var(--brand-hover)]'}`}>
                             {inv.status}
                           </span>
                         </td>

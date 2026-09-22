@@ -16,7 +16,7 @@ import PageIntro from '../components/PageIntro';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const STATUS_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
-  open: { bg: 'bg-[var(--brand-light,var(--brand-light))]/80', text: 'text-[var(--brand-hover)]', dot: 'bg-[var(--brand-primary,var(--brand-primary))]' },
+  open: { bg: 'bg-[var(--brand-light)]/80', text: 'text-[var(--brand-hover)]', dot: 'bg-[var(--brand-primary)]' },
   pending: { bg: 'bg-amber-50', text: 'text-amber-800', dot: 'bg-amber-500' },
   resolved: { bg: 'bg-emerald-100/80', text: 'text-emerald-700', dot: 'bg-emerald-500' },
   closed: { bg: 'bg-gray-100/80', text: 'text-gray-600', dot: 'bg-gray-400' },
@@ -205,7 +205,7 @@ export default function LiveSupportPage() {
             <span className="text-xs font-black text-gray-800 uppercase tracking-widest">
               {filter === 'inbox' ? 'Awaiting Response' : 'Conversations'}
             </span>
-            <span className="bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] text-[10px] font-black px-2 py-0.5 rounded-full">{conversations.length}</span>
+            <span className="bg-[var(--brand-light)] text-[var(--brand-hover)] text-[10px] font-black px-2 py-0.5 rounded-full">{conversations.length}</span>
           </div>
 
           <div className="flex-1 overflow-y-auto no-scrollbar relative z-0">
@@ -245,7 +245,7 @@ export default function LiveSupportPage() {
                         {c.unread_count > 0 && (
                           <motion.span 
                             initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                            className="shrink-0 bg-[var(--brand-primary,var(--brand-primary))] text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-sm"
+                            className="shrink-0 bg-[var(--brand-primary)] text-white text-[10px] font-black px-1.5 py-0.5 rounded-md shadow-sm"
                           >
                             {c.unread_count}
                           </motion.span>
@@ -292,7 +292,7 @@ export default function LiveSupportPage() {
             <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
               <motion.div 
                 initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }}
-                className="w-20 h-20 bg-[var(--brand-light,var(--brand-light))]/50 rounded-[2rem] flex items-center justify-center mb-6 shadow-inner border border-white"
+                className="w-20 h-20 bg-[var(--brand-light)]/50 rounded-[2rem] flex items-center justify-center mb-6 shadow-inner border border-white"
               >
                 <MessageSquare size={32} className="text-[var(--brand-hover)]" strokeWidth={1.5} />
               </motion.div>
@@ -346,7 +346,7 @@ export default function LiveSupportPage() {
                     <button
                       onClick={markResolved}
                       disabled={updatingStatus}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-sm hover:shadow disabled:opacity-50 cursor-pointer"
+                      className="flex items-center gap-1.5 px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-sm hover:shadow disabled:opacity-50 cursor-pointer"
                       title="Mark this conversation as resolved and close the chat thread"
                     >
                       {updatingStatus ? (
@@ -391,7 +391,7 @@ export default function LiveSupportPage() {
                             </div>
                           )}
                           <div 
-                            className={`premium-bezel px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap break-words ${ mine ? 'bg-gradient-to-b from-[var(--brand-primary,var(--brand-primary))] to-[var(--brand-hover)] text-white rounded-br-sm (--brand-tint-border,var(--brand-hover))]/50 ' : isBot ? ' text-indigo-950 rounded-bl-sm ' : ' text-gray-800 rounded-bl-sm ' }`}
+                            className={`premium-bezel px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap break-words ${ mine ? 'bg-gradient-to-b from-[var(--brand-primary)] to-[var(--brand-hover)] text-white rounded-br-sm (--brand-tint-border,var(--brand-hover))]/50 ' : isBot ? ' text-indigo-950 rounded-bl-sm ' : ' text-gray-800 rounded-bl-sm ' }`}
                           >
                             {isBot && (
                               <div className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider mb-1 flex items-center gap-1">
@@ -442,7 +442,7 @@ export default function LiveSupportPage() {
                       disabled={sending || !draft.trim()} 
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
-                      className="w-10 h-10 shrink-0 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-full flex items-center justify-center shadow-md disabled:shadow-none transition-colors cursor-pointer"
+                      className="w-10 h-10 shrink-0 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-full flex items-center justify-center shadow-md disabled:shadow-none transition-colors cursor-pointer"
                     >
                       {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} className="-ml-0.5 mt-0.5" />}
                     </motion.button>

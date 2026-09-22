@@ -125,7 +125,7 @@ export default function AeroBillPage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light,var(--brand-light))] flex items-center justify-center">
+        <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light)] flex items-center justify-center">
           <Loader2 size={24} className="animate-spin text-[var(--brand-hover)]" />
         </div>
         <div className="text-center">
@@ -255,7 +255,7 @@ export default function AeroBillPage() {
         </button>
         <button
           onClick={handlePrint}
-          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] rounded-xl hover:bg-[var(--brand-hover)] cursor-pointer shadow-md shadow-emerald-200 transition-all"
+          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary)] rounded-xl hover:bg-[var(--brand-hover)] cursor-pointer shadow-md shadow-emerald-200 transition-all"
         >
           <Printer size={15} /> Print Aerobill
         </button>
@@ -274,9 +274,9 @@ export default function AeroBillPage() {
         <div className="grid grid-cols-[1fr_1fr_1.1fr] border-b-2 border-black">
           <div className={`${cellBorder} p-2 flex items-center justify-center`}>
             <div className="text-center">
-              <div className="text-lg font-black tracking-tight text-[var(--brand-primary,var(--brand-primary))] leading-none">Uniex Courier</div>
+              <div className="text-lg font-black tracking-tight text-[var(--brand-primary)] leading-none">Uniex Courier</div>
               <div className="text-[8px] text-slate-600 tracking-wider uppercase mt-0.5">USA · UK · AUSTRALIA · CANADA · EUROPE</div>
-              <div className="text-[9px] font-bold text-[var(--brand-primary,var(--brand-primary))] mt-0.5">Shop & Ship for U <span className="text-[8px]">WORLDWIDE</span></div>
+              <div className="text-[9px] font-bold text-[var(--brand-primary)] mt-0.5">Shop & Ship for U <span className="text-[8px]">WORLDWIDE</span></div>
             </div>
           </div>
           <div className={`${cellBorder} p-2`}>

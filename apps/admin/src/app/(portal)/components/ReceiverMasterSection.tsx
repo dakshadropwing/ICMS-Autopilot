@@ -637,7 +637,7 @@ export default function ReceiverMasterSection() {
                 <button
                   type="submit"
                   disabled={adding}
-                  className="flex-1 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
                 >
                   {adding ? <Loader2 size={16} className="animate-spin" /> : null}
                   <span>{adding ? 'Saving...' : 'Save Receiver'}</span>

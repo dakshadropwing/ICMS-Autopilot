@@ -774,7 +774,7 @@ export default function RatesAndZonesPanel({
               });
               setIsFormOpen(true);
             }}
-            className="px-3 py-1.5 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white transition-all shrink-0"
+            className="px-3 py-1.5 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 cursor-pointer bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white transition-all shrink-0"
           >
             <Plus size={14} />
             <span>+ Add entry</span>
@@ -926,7 +926,7 @@ export default function RatesAndZonesPanel({
                                   type="button"
                                   disabled={Boolean(editingCountryRow.postcodeError) || !editingCountryRow.country.trim()}
                                   onClick={handleCountryPostcodeSave}
-                                  className="px-3 py-1 text-xs font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] disabled:opacity-50 text-white rounded-lg shadow-2xs"
+                                  className="px-3 py-1 text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] disabled:opacity-50 text-white rounded-lg shadow-2xs"
                                 >
                                   Save Mapping
                                 </button>
@@ -1198,7 +1198,7 @@ export default function RatesAndZonesPanel({
                                   <button
                                     type="button"
                                     onClick={() => openEditForSlab(s)}
-                                    className="px-3.5 py-1 text-xs font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
+                                    className="px-3.5 py-1 text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
                                     title="Update slab configuration"
                                   >
                                     <Pencil size={12} />
@@ -1449,7 +1449,7 @@ export default function RatesAndZonesPanel({
                 });
                 setIsFormOpen(true);
               }}
-              className="px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shadow-2xs flex items-center gap-2 cursor-pointer bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white transition-all shrink-0"
+              className="px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shadow-2xs flex items-center gap-2 cursor-pointer bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white transition-all shrink-0"
             >
               <Plus size={15} />
               <span>+ Add zone / rate entry</span>
@@ -1581,7 +1581,7 @@ export default function RatesAndZonesPanel({
             <button
               type="submit"
               disabled={savingEntry}
-              className="px-5 py-2 text-xs sm:text-sm font-bold bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-hover)] text-white rounded-xl shadow-xs"
+              className="px-5 py-2 text-xs sm:text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl shadow-xs"
             >
               {savingEntry ? 'Saving...' : 'Save Entry'}
             </button>

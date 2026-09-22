@@ -261,7 +261,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Pending Pickups', value: allPendingPickups.length, icon: <Clock size={20} />, bg: 'bg-[var(--brand-light,var(--brand-light))]', fg: 'text-[var(--brand-hover)]' },
+          { label: 'Pending Pickups', value: allPendingPickups.length, icon: <Clock size={20} />, bg: 'bg-[var(--brand-light)]', fg: 'text-[var(--brand-hover)]' },
           { label: 'Unassigned (Action Needed)', value: unassignedPickups.length, icon: <Zap size={20} />, bg: 'bg-amber-50', fg: 'text-amber-600' },
           { label: 'Scheduled / In Route', value: assignedPickups.length, icon: <UserCheck size={20} />, bg: 'bg-emerald-50', fg: 'text-emerald-600' },
           { label: 'Picked Up (Completed)', value: completedToday.length, icon: <CheckCircle2 size={20} />, bg: 'bg-green-50', fg: 'text-green-600' },
@@ -354,7 +354,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                     {getIdentifier(s)}
                   </span>
                   <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                    s.status === 'booked' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)]' : 'bg-emerald-100 text-emerald-800'
+                    s.status === 'booked' ? 'bg-[var(--brand-light)] text-[var(--brand-hover)]' : 'bg-emerald-100 text-emerald-800'
                   }`}>{s.status === 'booked' ? 'Booked (Needs Rider)' : 'Pickup Scheduled'}</span>
                 </div>
                 <div className="space-y-2 text-xs">
@@ -384,7 +384,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                       onClick={() => handleAutoAssign(s.id)}
                       disabled={autoAssigningId === s.id}
                       title="Assign the least-busy active pickup executive automatically"
-                      className="shrink-0 bg-[var(--brand-light,var(--brand-light))] hover:bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-hover)] shadow-xs cursor-pointer disabled:opacity-60"
+                      className="shrink-0 bg-[var(--brand-light)] hover:bg-[var(--brand-light)] text-[var(--brand-hover)] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-hover)] shadow-xs cursor-pointer disabled:opacity-60"
                     >
                       {autoAssigningId === s.id
                         ? <RefreshCw size={13} className="animate-spin" />
@@ -404,7 +404,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                         pickup_date: s.pickup_date,
                         pickup_slot: s.pickup_slot,
                       })}
-                      className="flex-1 bg-[var(--brand-light,var(--brand-light))] hover:bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-hover)] shadow-xs cursor-pointer"
+                      className="flex-1 bg-[var(--brand-light)] hover:bg-[var(--brand-light)] text-[var(--brand-hover)] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-hover)] shadow-xs cursor-pointer"
                     >
                       <UserCheck size={13} />
                       Assign Executive
@@ -559,7 +559,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
-                          s.status === 'booked' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border border-[var(--brand-hover)]' :
+                          s.status === 'booked' ? 'bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-hover)]' :
                           'bg-emerald-100 text-emerald-800 border border-emerald-300'
                         }`}>
                           {s.status === 'booked' ? 'Booked (Unassigned)' : 'Pickup Scheduled'}
@@ -587,7 +587,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                                   receiver_country: getDestinationText(s),
                                   status: s.status,
                                 })}
-                                className="px-2 py-1 bg-[var(--brand-light,var(--brand-light))] hover:bg-emerald-100 text-[var(--brand-hover)] rounded-lg text-[11px] font-bold border border-[var(--brand-hover)] cursor-pointer"
+                                className="px-2 py-1 bg-[var(--brand-light)] hover:bg-emerald-100 text-[var(--brand-hover)] rounded-lg text-[11px] font-bold border border-[var(--brand-hover)] cursor-pointer"
                               >
                                 Assign
                               </button>

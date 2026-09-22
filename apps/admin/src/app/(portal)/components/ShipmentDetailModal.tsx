@@ -363,17 +363,17 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       case 'in_transit':
       case 'dispatched':
       case 'manifested':
-        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]';
+        return 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]';
       case 'picked_up':
       case 'received_hub':
       case 'weight_verified':
-        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]';
+        return 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]';
       case 'pickup_assigned':
       case 'assigned':
-        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]';
+        return 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]';
       case 'booked':
       case 'pending':
-        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-hover)] border-[var(--brand-hover)]';
+        return 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-hover)]';
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
@@ -402,7 +402,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               </span>
               {shipment.payment_status && (
                 <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${
-                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--brand-primary,var(--brand-primary))] text-emerald-300 border border-[var(--brand-hover)]'
+                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--brand-primary)] text-emerald-300 border border-[var(--brand-hover)]'
                 }`}>
                   Payment: {shipment.payment_status}
                 </span>
@@ -552,7 +552,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             <div className="space-y-6 animate-in fade-in duration-200">
               
               {/* Route Banner */}
-              <div className="bg-gradient-to-r from-emerald-50 via-[var(--brand-light,var(--brand-light))] to-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="bg-gradient-to-r from-emerald-50 via-[var(--brand-light)] to-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <span className="text-xs font-bold text-emerald-900 uppercase tracking-widest block">Air Cargo Lane</span>
                   <div className="flex items-center gap-2.5 mt-1">
@@ -1039,7 +1039,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 {shipment.special_instructions && (
                   <div className="pt-1">
                     <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Special Instructions</span>
-                    <p className="text-sm font-semibold text-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] p-3.5 rounded-xl border border-[var(--brand-hover)] mt-1">
+                    <p className="text-sm font-semibold text-[var(--brand-hover)] bg-[var(--brand-light)] p-3.5 rounded-xl border border-[var(--brand-hover)] mt-1">
                       {shipment.special_instructions}
                     </p>
                   </div>
@@ -1131,7 +1131,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     )}
 
                     {shipment.wallet_amount_used != null && shipment.wallet_amount_used > 0 && (
-                      <div className="flex justify-between text-[var(--brand-hover)] font-bold bg-[var(--brand-light,var(--brand-light))] px-3 py-1.5 rounded-lg">
+                      <div className="flex justify-between text-[var(--brand-hover)] font-bold bg-[var(--brand-light)] px-3 py-1.5 rounded-lg">
                         <span>UniEx Wallet Credits</span>
                         <span>-₹{shipment.wallet_amount_used.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>

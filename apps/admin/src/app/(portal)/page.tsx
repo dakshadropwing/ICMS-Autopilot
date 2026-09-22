@@ -2930,7 +2930,7 @@ export function CustomersSection() {
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
                 placeholder="Global customer search…"
-                className="w-56 pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 placeholder:text-slate-400"
+                className="w-56 pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] placeholder:text-slate-400"
               />
             </div>
             {activeFilterCount > 0 && (
@@ -2954,8 +2954,7 @@ export function CustomersSection() {
         </div>
       )}
 
-      <div className="p-1.5 rounded-[2rem] bg-black/5 flex flex-col h-full scroll-mt-6">
-        <div className="bg-white rounded-[calc(2rem-0.375rem)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] flex flex-col overflow-hidden">
+      <div className="table-card scroll-mt-6">
         {loading ? (
           <div className="flex items-center justify-center h-48">
             <RefreshCw size={22} className="text-[var(--brand-hover)] animate-spin" />
@@ -3080,7 +3079,6 @@ export function CustomersSection() {
             <span>Showing {filtered.length} of {users.length} records</span>
           </div>
         )}
-        </div>
       </div>
 
       {selectedCustomerId && (
