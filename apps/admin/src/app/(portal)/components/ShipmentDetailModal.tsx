@@ -391,10 +391,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       <div className="relative bg-white rounded-[28px] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-gray-100 z-10">
         
         {/* Top Header */}
-        <div className="bg-[#171A17] text-white p-6 sm:p-7 flex flex-wrap items-start justify-between gap-4 shrink-0">
+        <div className="bg-[var(--brand-primary)] text-white p-6 sm:p-7 flex flex-wrap items-start justify-between gap-4 shrink-0">
           <div className="space-y-2">
             <div className="flex items-center gap-3 flex-wrap">
-              <span className="font-mono text-2xl sm:text-3xl font-black tracking-wide text-emerald-400">
+              <span className="font-mono text-2xl sm:text-3xl font-black tracking-wide text-white">
                 {shipment.booking_number}
               </span>
               <span className={`px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${getStatusBadgeColor(shipment.status)}`}>
@@ -402,13 +402,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               </span>
               {shipment.payment_status && (
                 <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${
-                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--brand-primary)] text-emerald-300 border border-[var(--brand-hover)]'
+                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-white/10 text-amber-300 border border-white/20'
                 }`}>
                   Payment: {shipment.payment_status}
                 </span>
               )}
             </div>
-            
+
             <p className="text-sm text-[#dfe2ea] flex items-center gap-2 flex-wrap">
               <span>Booked on <b>{formatDateTime(shipment.created_at, 'en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</b></span>
               <span>•</span>
@@ -416,7 +416,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               {shipment.awb_number && (
                 <>
                   <span>•</span>
-                  <span>UniEx AWB: <b className="font-mono text-emerald-300">{shipment.awb_number}</b></span>
+                  <span>UniEx AWB: <b className="font-mono text-white">{shipment.awb_number}</b></span>
                 </>
               )}
             </p>
@@ -428,7 +428,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <button
                 type="button"
                 onClick={() => setDocsMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-900/60 hover:bg-emerald-800 text-emerald-300 hover:text-white text-sm font-bold transition-all border border-emerald-700/60 cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold transition-all border border-white/20 cursor-pointer shadow-sm"
                 title="Available Shipment Documents"
               >
                 <Download size={15} />
@@ -500,7 +500,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     type="button"
                     onClick={() => { setDocsMenuOpen(false); handleDownloadMerged(); }}
                     disabled={downloadingMerged}
-                    className="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-bold text-[#0a0d16] bg-[#3ddc84] hover:bg-[#2ec773] transition-colors cursor-pointer mt-1 shadow-xs disabled:opacity-50"
+                    className="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-bold text-white bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] transition-colors cursor-pointer mt-1 shadow-xs disabled:opacity-50"
                   >
                     <Download size={14} className={downloadingMerged ? 'animate-bounce' : ''} />
                     <span>Download All (merged PDF)</span>
@@ -552,9 +552,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             <div className="space-y-6 animate-in fade-in duration-200">
               
               {/* Route Banner */}
-              <div className="bg-gradient-to-r from-emerald-50 via-[var(--brand-light)] to-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="bg-[var(--brand-light)] border border-[var(--brand-muted)] rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <span className="text-xs font-bold text-emerald-900 uppercase tracking-widest block">Air Cargo Lane</span>
+                  <span className="text-xs font-bold text-[var(--brand-hover)] uppercase tracking-widest block">Air Cargo Lane</span>
                   <div className="flex items-center gap-2.5 mt-1">
                     <span className="text-xl sm:text-2xl font-black text-[#0a0d16]">{shipment.sender_city || 'Chennai'}, India</span>
                     <ChevronRight size={20} className="text-[var(--brand-primary)]" strokeWidth={3} />
@@ -565,10 +565,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 <div className="flex items-center gap-5 text-sm font-bold text-slate-800">
                   <div className="text-right">
                     <span className="text-xs text-slate-500 uppercase tracking-widest block font-bold">Carrier Partner</span>
-                    <span className="text-emerald-900 font-black text-base">{shipment.courier_name || 'Pending Carrier'}</span>
+                    <span className="text-[var(--brand-hover)] font-black text-base">{shipment.courier_name || 'Pending Carrier'}</span>
                   </div>
                   {shipment.estimated_days && (
-                    <div className="text-right border-l border-emerald-300 pl-5">
+                    <div className="text-right border-l border-[var(--brand-muted)] pl-5">
                       <span className="text-xs text-slate-500 uppercase tracking-widest block font-bold">Transit Window</span>
                       <span className="text-[#0a0d16] font-black text-base">{shipment.estimated_days}</span>
                     </div>
@@ -887,7 +887,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       </div>
                       <div className="pt-1">
                         <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Destination Country</span>
-                        <span className="font-black text-emerald-900 text-base">{shipment.receiver_country}</span>
+                        <span className="font-black text-[var(--brand-hover)] text-base">{shipment.receiver_country}</span>
                       </div>
                     </div>
                   )}
@@ -996,9 +996,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   <span className="text-xs font-bold text-slate-600 uppercase tracking-widest block">Volumetric Weight</span>
                   <p className="text-3xl font-black text-[#0a0d16] mt-1">{shipment.volumetric_weight != null ? shipment.volumetric_weight : '—'} <span className="text-sm font-bold text-slate-500">KG</span></p>
                 </div>
-                <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-5 shadow-xs">
-                  <span className="text-xs font-bold text-emerald-900 uppercase tracking-widest block">Billed Chargeable Weight</span>
-                  <p className="text-3xl font-black text-[var(--brand-hover)] mt-1">{shipment.chargeable_weight != null ? shipment.chargeable_weight : shipment.actual_weight} <span className="text-sm font-bold text-emerald-800">KG</span></p>
+                <div className="bg-[var(--brand-light)] border-2 border-[var(--brand-muted)] rounded-2xl p-5 shadow-xs">
+                  <span className="text-xs font-bold text-[var(--brand-hover)] uppercase tracking-widest block">Billed Chargeable Weight</span>
+                  <p className="text-3xl font-black text-[var(--brand-hover)] mt-1">{shipment.chargeable_weight != null ? shipment.chargeable_weight : shipment.actual_weight} <span className="text-sm font-bold text-[var(--brand-hover)]">KG</span></p>
                 </div>
                 <div className="bg-white border-2 border-slate-200 rounded-2xl p-5 shadow-xs">
                   <span className="text-xs font-bold text-slate-600 uppercase tracking-widest block">Verified Scale Weight</span>
@@ -1178,7 +1178,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     {shipment.invoice_number && (
                       <div>
                         <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Invoice Number</span>
-                        <span className="font-mono font-bold text-emerald-900 text-sm">{shipment.invoice_number}</span>
+                        <span className="font-mono font-bold text-[var(--brand-hover)] text-sm">{shipment.invoice_number}</span>
                       </div>
                     )}
                   </div>
@@ -1194,10 +1194,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             <div className="space-y-6 animate-in fade-in duration-200">
               
               {/* 7-Step Delivery Milestone Timeline Bar */}
-              <div className="bg-[#F9FBF9] border border-emerald-200 rounded-2xl p-5 sm:p-6">
+              <div className="bg-[#F9FBF9] border border-[var(--brand-muted)] rounded-2xl p-5 sm:p-6">
                 <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider mb-4 flex items-center justify-between">
                   <span>Delivery Milestone Timeline</span>
-                  <span className="text-xs font-bold text-emerald-900 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-300">
+                  <span className="text-xs font-bold text-[var(--brand-hover)] bg-[var(--brand-light)] px-3 py-1 rounded-full border border-[var(--brand-muted)]">
                     Current: {shipment.status.replace(/_/g, ' ').toUpperCase()}
                   </span>
                 </h4>
@@ -1234,7 +1234,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               <div className="flex items-center justify-between flex-wrap gap-3 bg-[#F9FBF9] p-4 rounded-2xl border border-slate-200">
                 <div className="flex items-center gap-2">
                   <Truck size={20} className="text-[var(--brand-primary)]" />
-                  <span className="text-sm font-bold text-[#0a0d16]">Carrier AWB: <b className="font-mono text-emerald-900">{shipment.carrier_awb || shipment.awb_number || 'Pending Ingestion'}</b></span>
+                  <span className="text-sm font-bold text-[#0a0d16]">Carrier AWB: <b className="font-mono text-[var(--brand-hover)]">{shipment.carrier_awb || shipment.awb_number || 'Pending Ingestion'}</b></span>
                 </div>
                 <button
                   onClick={() => setShowAddEvent(v => !v)}
@@ -1319,10 +1319,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   No tracking milestones ingested yet. Click above to record the first event.
                 </div>
               ) : (
-                <div className="relative pl-6 border-l-2 border-emerald-200 space-y-6 ml-3 py-2">
+                <div className="relative pl-6 border-l-2 border-[var(--brand-muted)] space-y-6 ml-3 py-2">
                   {shipment.tracking_events.map((ev: any, idx: number) => (
                     <div key={ev.id || idx} className="relative group">
-                      <div className="absolute -left-[31px] top-1 w-4 h-4 rounded-full bg-[var(--brand-primary)] ring-4 ring-emerald-100" />
+                      <div className="absolute -left-[31px] top-1 w-4 h-4 rounded-full bg-[var(--brand-primary)] ring-4 ring-[var(--brand-light)]" />
                       <div className="premium-bezel p-4">
                         <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
                           <span className="font-extrabold text-xs text-gray-900 uppercase">
