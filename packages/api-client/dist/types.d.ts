@@ -1415,6 +1415,12 @@ export interface WalletSummary {
     is_active: boolean;
     transactions: WalletTransaction[];
 }
+export interface AdminWalletLookup extends WalletSummary {
+    full_name?: string | null;
+    email: string;
+    phone?: string | null;
+    role: string;
+}
 export interface StaffIncentiveItem {
     id: number;
     user_id: number;
@@ -1431,7 +1437,11 @@ export interface StaffIncentiveItem {
 }
 export interface StaffIncentiveSummary {
     total_accrued: number;
+    total_pending: number;
     total_paid: number;
+    total_amount: number;
+    total_pickups: number;
+    total_deliveries: number;
     total_incentives_count: number;
     items: StaffIncentiveItem[];
 }

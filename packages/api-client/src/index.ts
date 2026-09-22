@@ -36,6 +36,8 @@ export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
+export { cashApi } from './cash';
+export type { CashTransaction, CashHandoverPayload, ReconcilePayload } from './cash';
 export { vendorBillsApi } from './vendor-bills';
 export * from './vendor-bills';
 export { adminInvoiceApi } from './admin-invoices';
@@ -212,6 +214,7 @@ export type {
   // Wallet
   WalletTransaction,
   WalletSummary,
+  AdminWalletLookup,
 
   // Incentives
   StaffIncentiveItem,

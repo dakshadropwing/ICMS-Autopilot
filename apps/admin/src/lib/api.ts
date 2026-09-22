@@ -130,8 +130,16 @@ export {
   adminInvoiceApi,
   hubsApi,
   manifestApi,
+  cashApi,
   NDR_REASONS,
   NDR_ACTIONS,
+} from '@uniex/api-client';
+
+export type {
+  AdminWalletLookup,
+  CashTransaction,
+  CashHandoverPayload,
+  ReconcilePayload,
 } from '@uniex/api-client';
 
 export type {

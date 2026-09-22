@@ -1,0 +1,58 @@
+/**
+ * Hub cash collection & reconciliation — wraps the cash_router endpoints in
+ * backend/app/api/fulfilment.py (prefix /cash).
+ */
+export interface CashTransaction {
+    id: number;
+    transaction_ref: string;
+    shipment_id: number;
+    booking_number?: string | null;
+    awb_number?: string | null;
+    amount: number;
+    collector_id?: number | null;
+    branch?: string | null;
+    receipt_number?: string | null;
+    remarks?: string | null;
+    is_otp_verified: boolean;
+    is_handed_over: boolean;
+    handed_over_at?: string | null;
+    handed_over_to_id?: number | null;
+    is_reconciled: boolean;
+    collected_at: string;
+}
+export interface CashHandoverPayload {
+    transaction_ids: number[];
+    hub_manager_id: number;
+    note?: string;
+}
+export interface ReconcilePayload {
+    transaction_ids: number[];
+    note?: string;
+}
+export declare const cashApi: {
+    /** Tenant-scoped list of cash transactions (finance/operations only). */
+    listTransactions: (params?: {
+        reconciled?: boolean;
+    }) => Promise<CashTransaction[]>;
+    /** My own collected-cash transactions (field roles). */
+    myTransactions: () => Promise<CashTransaction[]>;
+    /** Rider hands collected cash to a hub manager. */
+    handover: (payload: CashHandoverPayload) => Promise<{
+        status: string;
+        handed_over: boolean;
+        pending_reconciliation: boolean;
+        transactions_count: number;
+        total_amount: number;
+        hub_manager: string;
+        handed_over_at: string;
+    }>;
+    /** Finance marks a set of transactions as reconciled. */
+    reconcile: (payload: ReconcilePayload) => Promise<{
+        reconciled: number;
+    }>;
+    /** Raise exceptions for cash left unreconciled past a threshold. */
+    sweepUnreconciled: (olderThanHours?: number) => Promise<{
+        exceptions_created: number;
+    }>;
+};
+//# sourceMappingURL=cash.d.ts.map

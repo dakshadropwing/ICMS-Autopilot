@@ -3,10 +3,14 @@
  */
 
 import { request } from './core';
-import type { WalletTransaction, WalletSummary } from './types';
+import type { WalletTransaction, WalletSummary, AdminWalletLookup } from './types';
 
 export const walletApi = {
   getBalance: () => request<WalletSummary>('/api/wallet/balance'),
+
+  /** Admin/finance lookup of any user's wallet by id, email, or phone. */
+  adminLookup: (q: string) =>
+    request<AdminWalletLookup>(`/api/wallet/admin/lookup?q=${encodeURIComponent(q)}`),
 
   getTransactions: (limit = 50) =>
     request<WalletTransaction[]>(`/api/wallet/transactions?limit=${limit}`),

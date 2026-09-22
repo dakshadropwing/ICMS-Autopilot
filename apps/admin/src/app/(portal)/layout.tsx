@@ -16,7 +16,7 @@ import {
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
-  Search, Menu, X, LogOut, ChevronRight, Sun, Moon,
+  Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -92,6 +92,9 @@ const NAV_CATEGORIES = [
       { href: '/payments',                  label: 'Payments',                icon: CreditCard,      roles: ['finance'] },
       { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        roles: ['finance'] },
       { href: '/reports',                   label: 'Financial Reports',       icon: BarChart3,       roles: ['finance'] },
+      { href: '/incentives',                label: 'Incentives',              icon: Award,           roles: ['finance'] },
+      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          roles: ['finance'] },
+      { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        roles: ['operations', 'finance', 'hub_manager'] },
     ],
   },
   {
