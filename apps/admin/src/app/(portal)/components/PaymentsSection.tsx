@@ -177,7 +177,7 @@ export default function PaymentsSection() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       {/* Header */}
       <PageIntro
         icon={DollarSign}

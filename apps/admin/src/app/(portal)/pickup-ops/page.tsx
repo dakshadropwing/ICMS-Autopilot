@@ -250,7 +250,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={Navigation2}
         title="Pickup Console"

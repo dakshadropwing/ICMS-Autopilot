@@ -419,10 +419,10 @@ export default function HubDetailPage() {
   }
 
   return (
-    <div>
+    <div className="flex flex-col gap-6">
       <button
         onClick={() => router.push('/hubs')}
-        className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 cursor-pointer w-fit"
       >
         <ArrowLeft size={14} /> All Hubs
       </button>

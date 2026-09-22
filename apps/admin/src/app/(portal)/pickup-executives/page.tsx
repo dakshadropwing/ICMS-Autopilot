@@ -1718,46 +1718,34 @@ export default function PickupExecutivesPage() {
   }
 
   return (
-    <div>
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={Truck}
         title="Pickup Executives"
         description="Manage field pickup staff, monitor their live workload, and see how each one is performing."
         stat={`${pes.length} executives`}
+        actions={
+          <>
+            <button onClick={load} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
+            <button onClick={() => setShowCreate(true)} className="btn-primary">
+              <Plus size={14} />
+              <span>Add Executive</span>
+            </button>
+          </>
+        }
       />
-      {/* ── Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Truck size={20} className="text-[var(--brand-hover)]" />
-            Pickup Executives
-          </h2>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Monitor field staff, assignments, and live pickup activity
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={load}
-            className="flex items-center gap-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
-          <button onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)] text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer">
-            <Plus size={14} />
-            <span>Add Executive</span>
-          </button>
-        </div>
-      </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center gap-2 mb-4">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm flex items-center gap-2">
           <AlertCircle size={16} />{error}
         </div>
       )}
 
       {/* ── Stats cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
             label: 'Total Field Staff', value: pes.length,

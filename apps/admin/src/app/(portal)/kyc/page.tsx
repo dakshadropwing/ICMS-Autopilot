@@ -255,7 +255,7 @@ export default function KYCPage() {
   const FILTERS = ['pending', 'approved', 'rejected', 'all'];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={ShieldCheck}
         title="KYC Document Verification"

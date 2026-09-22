@@ -91,7 +91,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="max-w-4xl mx-auto flex flex-col gap-5">
       <PageIntro
         icon={Radar}
         title="Track Shipment"

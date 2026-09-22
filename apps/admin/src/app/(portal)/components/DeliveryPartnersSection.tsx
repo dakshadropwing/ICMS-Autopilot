@@ -541,7 +541,7 @@ export default function DeliveryPartnersSection() {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <div className="max-w-[1200px] mx-auto space-y-6">
+    <div className="max-w-[1200px] mx-auto flex flex-col gap-6">
       <PageIntro
         icon={Truck}
         title="Delivery Partners"

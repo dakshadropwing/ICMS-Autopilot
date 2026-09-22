@@ -1849,7 +1849,7 @@ export function ShipmentsSection({ userRole }: { userRole: string }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <PageIntro
         icon={Package}
         title="Shipments Directory"
@@ -2225,7 +2225,7 @@ export function ReportsSection() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <PageIntro
         icon={BarChart3}
         title="Financial Reports"
@@ -2610,7 +2610,7 @@ export function StaffSection() {
   const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <PageIntro
         icon={UserCog}
         title="Staff Management"
@@ -2915,7 +2915,7 @@ export function CustomersSection() {
   const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <PageIntro
         icon={Users}
         title="Customers Directory"
@@ -3155,7 +3155,7 @@ export function SupportSection() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <PageIntro
         icon={MessageSquare}
         title="Support Helpdesk"
@@ -3446,7 +3446,7 @@ export function PricingAdminSection() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={DollarSign}
         title="Pricing Configuration"
@@ -3673,7 +3673,7 @@ export function CouponsAdminSection() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={Tag}
         title="Coupons & Promo Codes"

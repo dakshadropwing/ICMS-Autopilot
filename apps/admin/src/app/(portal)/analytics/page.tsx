@@ -116,7 +116,7 @@ export default function AnalyticsPage() {
     : 0;
 
   return (
-    <div className="max-w-[1440px] mx-auto space-y-6 pb-12 animate-in fade-in duration-300">
+    <div className="max-w-[1440px] mx-auto flex flex-col gap-6 pb-12 animate-in fade-in duration-300">
       <PageIntro
         icon={BarChart3}
         title="Analytics & Executive Intelligence"

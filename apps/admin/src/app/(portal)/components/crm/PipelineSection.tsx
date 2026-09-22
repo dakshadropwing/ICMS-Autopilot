@@ -93,7 +93,7 @@ export default function PipelineSection() {
   const totalDeals = Object.values(board).reduce((sum, col) => sum + (col?.count || 0), 0);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={TrendingUp}
         title="Sales Pipeline"

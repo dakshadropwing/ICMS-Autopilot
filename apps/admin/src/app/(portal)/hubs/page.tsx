@@ -513,7 +513,7 @@ export default function HubsPage() {
   }, [load]);
 
   return (
-    <div>
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={Building2}
         title="Hub Management"

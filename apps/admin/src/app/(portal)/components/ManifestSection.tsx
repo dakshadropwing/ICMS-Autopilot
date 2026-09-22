@@ -212,9 +212,9 @@ export default function ManifestSection() {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto space-y-6 print:m-0 print:p-0 print:max-w-none">
+    <div className="max-w-[1440px] mx-auto flex flex-col gap-6 print:m-0 print:p-0 print:max-w-none">
       {/* ── Screen-only Toolbar & Controls ── */}
-      <div className="print:hidden space-y-4">
+      <div className="print:hidden flex flex-col gap-4">
         <PageIntro
           icon={FileSpreadsheet}
           title="Carrier Dispatch Manifest"

@@ -287,7 +287,7 @@ export default function SettingsSection() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="max-w-6xl mx-auto flex flex-col gap-6">
       <PageIntro
         icon={Settings}
         title="Admin Settings & Security"

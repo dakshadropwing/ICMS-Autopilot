@@ -79,7 +79,7 @@ export default function MediaLibraryPage() {
   const filteredAssets = assets.filter(a => a.original_name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={ImageIcon}
         title="Media Library"

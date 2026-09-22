@@ -435,7 +435,7 @@ export default function LeadsSection({ onOpenCreateQuote, onOpenCreateFollowup }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={Users}
         title="Leads"

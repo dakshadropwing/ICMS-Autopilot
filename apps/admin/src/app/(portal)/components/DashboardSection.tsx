@@ -78,7 +78,7 @@ export default function DashboardSection() {
 
   // Shimmer skeleton that mirrors the real layout
   if (loading) return (
-    <div className="max-w-[1400px] mx-auto space-y-6">
+    <div className="max-w-[1400px] mx-auto flex flex-col gap-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         {[0, 1, 2, 3].map(i => (
           <div key={i} className="stat-card h-[100px]">
@@ -317,7 +317,7 @@ export default function DashboardSection() {
   const sortIndicator = (field: string) => (sortField === field ? (sortOrder === 'asc' ? '↑' : '↓') : '');
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5">
+    <div className="max-w-[1400px] mx-auto flex flex-col gap-5">
       <PageIntro
         icon={LayoutDashboard}
         title="Overview & Operations Control"

@@ -157,7 +157,7 @@ export default function DeliveryPage() {
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-6">
       {toast && (
         <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
       )}

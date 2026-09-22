@@ -363,7 +363,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageIntro
         icon={FileText}
         title="Quotations & Margin Verification"

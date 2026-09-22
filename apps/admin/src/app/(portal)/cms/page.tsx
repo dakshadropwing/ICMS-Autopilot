@@ -158,16 +158,8 @@ export default function CmsAdminPage() {
         stat={`${sections.length} sections`}
       />
 
-      {/* Page header */}
-      <div className="page-header" style={{ marginBottom: '1.25rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', marginBottom: '0.25rem' }}>
-            Homepage Editor
-          </h1>
-          <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-            Edit sections of your white-label portal homepage. Changes are live immediately when published.
-          </p>
-        </div>
+      {/* Page actions — status toggle + add section */}
+      <div className="page-header" style={{ marginBottom: '1.25rem', display: 'flex', justifyContent: 'flex-end' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
           {page && (
             <button
