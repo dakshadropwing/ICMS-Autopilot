@@ -15,6 +15,7 @@ import {
   MapPin, Users, UserCheck, ShieldCheck, Tag, FileText, Image as ImageIcon,
   MessageCircle, Settings, Target, GitBranch, Bell, CheckSquare, Quote,
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
+  Search, Menu, X, LogOut, ChevronRight,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -338,7 +339,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Brand header */}
         <div className="h-20 px-6 border-b border-[var(--border-sidebar)] flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3 group min-w-0">
-            <div className="w-10 h-10 rounded-[14px] flex items-center justify-center flex-shrink-0 shadow-sm ring-1 ring-black/5 group-hover:scale-[0.96] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] bg-black">
+            <div
+              className="w-10 h-10 rounded-[14px] flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-black/5 group-hover:scale-[0.96] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+              style={{ background: 'var(--brand-gradient)' }}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="square">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
               </svg>
@@ -353,9 +357,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             className="lg:hidden p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-full hover:bg-black/5 transition-colors"
             aria-label="Close sidebar"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
+            <X size={18} strokeWidth={2.5} />
           </button>
         </div>
 
@@ -377,7 +379,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       onClick={() => setNavOpen(false)}
                       className={`relative flex items-center gap-3.5 pl-4 pr-3 py-2.5 rounded-[12px] text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group ${
                         isActive
-                          ? 'bg-black text-white shadow-md transform scale-[0.98]'
+                          ? 'bg-[var(--brand-primary)] text-white shadow-md transform scale-[0.98]'
                           : 'text-[var(--text-secondary)] hover:bg-black/5 hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -399,16 +401,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           {user?.role === 'superadmin' && (
             <div className="pt-4 border-t border-[var(--border-sidebar)]">
-              <div className="px-2.5 text-[10.5px] font-bold tracking-[0.08em] text-slate-500 uppercase mb-2">
+              <div className="px-2.5 text-[10.5px] font-bold tracking-[0.08em] text-[var(--text-muted)] uppercase mb-2">
                 Platform
               </div>
               <a
                 href={process.env.NEXT_PUBLIC_SUPERADMIN_URL || '/super-admin'}
-                className="flex items-center gap-2.5 px-3.5 py-2 text-sm font-bold text-indigo-200 rounded-lg border border-indigo-400/20 hover:border-indigo-400/40 hover:bg-white/[0.04] transition-all"
-                style={{ background: 'linear-gradient(135deg, rgba(67,56,202,0.18), rgba(99,102,241,0.10))' }}
+                className="group flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-bold text-white rounded-[12px] transition-all"
+                style={{ background: 'var(--brand-gradient)' }}
               >
-                <ShieldCheck size={16} className="text-indigo-300" />
-                <span>Super Admin Portal</span>
+                <ShieldCheck size={16} className="text-white/80" />
+                <span className="flex-1">Super Admin Portal</span>
+                <ChevronRight size={14} className="text-white/50 group-hover:translate-x-0.5 group-hover:text-white transition-all" />
               </a>
             </div>
           )}
@@ -417,7 +420,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* User profile footer */}
         <div className="p-4 border-t border-[var(--border-sidebar)] bg-white">
           <div className="flex items-center gap-3 min-w-0 rounded-[14px] p-2 hover:bg-black/5 transition-colors cursor-pointer group">
-            <div className="w-[36px] h-[36px] rounded-full text-white font-bold text-xs flex items-center justify-center flex-shrink-0 bg-black group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]">
+            <div
+              className="w-[36px] h-[36px] rounded-full text-white font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+              style={{ background: 'var(--brand-gradient)' }}
+            >
               {(user?.full_name ?? user?.email ?? 'A')[0].toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
@@ -434,9 +440,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               title="Sign out"
               className="p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-50 rounded-full transition-colors flex-shrink-0"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
-              </svg>
+              <LogOut size={16} strokeWidth={2.5} />
             </button>
           </div>
         </div>
@@ -446,7 +450,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar bg-[var(--bg-page)]">
 
         {/* Sticky topbar */}
-        <header className="h-20 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
+        <header className="h-20 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl border-b border-[var(--border-default)]/60 px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
           {/* Left section: Mobile menu button & Search */}
           <div className="flex items-center gap-4 flex-1 min-w-0">
             <button
@@ -454,25 +458,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               aria-label="Open navigation"
               className="lg:hidden p-2.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 transition-colors flex-shrink-0"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
-              </svg>
+              <Menu size={20} strokeWidth={2.5} />
             </button>
 
             {/* Global Search Bar */}
             <div ref={searchRef} className="relative max-w-md w-full">
               <div className="relative flex items-center group">
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
+                <Search
+                  size={16}
+                  strokeWidth={2.5}
                   className="absolute left-4 text-[var(--text-muted)] pointer-events-none transition-colors group-focus-within:text-black"
-                >
-                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                </svg>
+                />
                 <input
                   type="text"
                   placeholder="Search..."
@@ -507,7 +503,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     >
                       <span className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md flex-shrink-0 mt-0.5 ${
                         r.type === 'customer'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                          ? 'bg-[var(--accent-light)] text-[var(--accent-primary)] border border-[var(--accent-primary)]/20'
                           : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border border-[var(--brand-muted)]'
                       }`}>
                         {r.type}
@@ -537,9 +533,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors relative flex items-center justify-center cursor-pointer"
                 aria-label="Notifications"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                </svg>
+                <Bell size={18} strokeWidth={2} />
                 {unreadCount > 0 && (
                   <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-600 text-white font-bold text-[9px] flex items-center justify-center ring-2 ring-white">
                     {unreadCount > 9 ? '9+' : unreadCount}
