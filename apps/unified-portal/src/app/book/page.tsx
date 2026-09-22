@@ -1218,7 +1218,10 @@ function BookContent() {
   const handleStep1Next = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoggedIn) {
-      router.push('/login?redirect=/book');
+      const redirectTarget = typeof window !== 'undefined'
+        ? `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+        : '/login?redirect=/book';
+      router.push(redirectTarget);
       return;
     }
 
@@ -1245,8 +1248,6 @@ function BookContent() {
     }
     if (!selectedCourier) {
       errors.selectedCourier = 'Please select a courier partner from the available carrier options.';
-    } else if (totalPrice > 25000) {
-      errors.selectedCourier = `Booking rate (₹${totalPrice.toLocaleString('en-IN')}) exceeds the maximum allowable self-service limit of ₹25,000. Please reduce parcel weight or contact our enterprise desk for bulk shipping.`;
     }
 
     // 2. Sender Details (India Origin) — skipped for Quick Booking (Option 2),
@@ -1462,18 +1463,15 @@ function BookContent() {
   // ─── Final Pay & Book Submission ───────────────────────────────────────────
   const handlePayAndBook = async () => {
     if (!isLoggedIn) {
-      router.push('/login?redirect=/book');
+      const redirectTarget = typeof window !== 'undefined'
+        ? `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+        : '/login?redirect=/book';
+      router.push(redirectTarget);
       return;
     }
 
     if (!user?.phone) {
       setError('Add a mobile number to your account before booking.');
-      return;
-    }
-
-    const finalAmount = promoDiscount?.valid ? promoDiscount.final_amount : totalPrice;
-    if (finalAmount > 25000) {
-      setError(`Your total booking amount (₹${finalAmount.toLocaleString('en-IN')}) exceeds our maximum allowable self-service limit of ₹25,000. Bookings above ₹25,000 must be routed through our enterprise cargo desk.`);
       return;
     }
 
@@ -1955,15 +1953,6 @@ function BookContent() {
                             </div>
                           )}
                         </div>
-
-                        {totalPrice > 25000 && (
-                          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2 shadow-2xs">
-                            <AlertCircle size={15} className="text-amber-600 shrink-0" />
-                            <span>
-                              Selected rate (<strong>₹{totalPrice.toLocaleString('en-IN')}</strong>) exceeds self-service limit of <strong>₹25,000</strong>. Contact support for bulk shipping.
-                            </span>
-                          </div>
-                        )}
 
                       </div>
                     </SectionCard>
@@ -3011,17 +3000,9 @@ function BookContent() {
                             </span>
                           </div>
                         )}
-                        {((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000) && (
-                          <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-900 text-[11px] font-semibold flex items-center gap-2 mb-3 shadow-2xs">
-                            <AlertCircle size={15} className="text-red-600 shrink-0" />
-                            <span>
-                              Total order amount (<strong>₹{((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice)).toLocaleString('en-IN')}</strong>) exceeds maximum self-service limit of <strong>₹25,000</strong>.
-                            </span>
-                          </div>
-                        )}
                         <button
                           onClick={handlePayAndBook}
-                          disabled={submitting || !user?.phone || ((promoDiscount?.valid ? promoDiscount.final_amount : totalPrice) > 25000)}
+                          disabled={submitting || !user?.phone}
                           className="w-full py-3.5 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md btn-primary hover:shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {submitting ? (

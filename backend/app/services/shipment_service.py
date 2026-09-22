@@ -390,13 +390,6 @@ def create_shipment(db: Session, req: ShipmentCreate, customer_id: int, tenant_i
     if discount_amount:
         total_price = round(total_price - discount_amount, 2)
 
-    MAX_BOOKING_AMOUNT = 25000.0
-    if total_price > MAX_BOOKING_AMOUNT:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Single booking amount (₹{total_price:,.2f}) exceeds maximum allowable limit of ₹25,000. Please contact support for high-value or commercial cargo shipments."
-        )
-
     # A real date derived from the lane's transit estimate, so delivery can be
     # sorted and SLA-reported on. `estimated_days` stays as the display string.
     eta_date = None

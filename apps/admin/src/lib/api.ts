@@ -127,10 +127,17 @@ export {
   deliveryPartnersApi,
   financeApi,
   vendorBillsApi,
+  adminInvoiceApi,
   hubsApi,
   manifestApi,
   NDR_REASONS,
   NDR_ACTIONS,
+} from '@uniex/api-client';
+
+export type {
+  AdminInvoice,
+  AdminInvoiceUpdatePayload,
+  InvoiceItem,
 } from '@uniex/api-client';
 
 export type {
