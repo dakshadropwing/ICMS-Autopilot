@@ -175,7 +175,7 @@ export default function TasksSection() {
       <div className="premium-bezel overflow-hidden divide-y divide-gray-100">
         {loading ? (
           <div className="p-12 text-center">
-            <RefreshCw className="animate-spin mx-auto text-[#1A4A22]" size={24} />
+            <RefreshCw className="animate-spin mx-auto text-[var(--brand-hover)]" size={24} />
           </div>
         ) : tasks.length > 0 ? (
           tasks.map((task) => (
@@ -186,7 +186,7 @@ export default function TasksSection() {
                   className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${
                     task.status === 'completed'
                       ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'border-gray-300 hover:border-[#1A4A22]'
+                      : 'border-gray-300 hover:border-[var(--brand-hover)]'
                   }`}
                 >
                   {task.status === 'completed' && <CheckCircle2 size={16} />}
@@ -206,7 +206,7 @@ export default function TasksSection() {
               <div className="flex items-center space-x-3">
                 <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
                   task.priority === 'urgent' ? 'bg-red-100 text-red-700' :
-                  task.priority === 'high' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' :
+                  task.priority === 'high' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]' :
                   'bg-gray-100 text-gray-700'
                 }`}>
                   {task.priority}
@@ -214,7 +214,7 @@ export default function TasksSection() {
 
                 <button
                   onClick={() => handleOpenEdit(task)}
-                  className="p-1.5 text-gray-400 hover:text-[#1A4A22] hover:bg-gray-100 rounded-lg transition-colors"
+                  className="p-1.5 text-gray-400 hover:text-[var(--brand-hover)] hover:bg-gray-100 rounded-lg transition-colors"
                   title="Edit Task"
                 >
                   <Pencil size={15} />
@@ -255,7 +255,7 @@ export default function TasksSection() {
                 <select
                   value={newForm.lead_id || ''}
                   onChange={(e) => setNewForm({ ...newForm, lead_id: e.target.value ? Number(e.target.value) : undefined })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 >
                   <option value="">None / General Task</option>
                   {leads.map((l) => (
@@ -272,7 +272,7 @@ export default function TasksSection() {
                   placeholder="e.g. Prepare customized rate card for client"
                   value={newForm.title}
                   onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -282,7 +282,7 @@ export default function TasksSection() {
                   <select
                     value={newForm.priority}
                     onChange={(e) => setNewForm({ ...newForm, priority: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -296,7 +296,7 @@ export default function TasksSection() {
                     type="date"
                     value={newForm.due_date}
                     onChange={(e) => setNewForm({ ...newForm, due_date: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
               </div>
@@ -308,7 +308,7 @@ export default function TasksSection() {
                   placeholder="Details..."
                   value={newForm.description}
                   onChange={(e) => setNewForm({ ...newForm, description: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -323,7 +323,7 @@ export default function TasksSection() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[var(--brand-hover)] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
                   {submitting ? 'Saving...' : 'Add Task'}
                 </button>
@@ -350,7 +350,7 @@ export default function TasksSection() {
                 <select
                   value={editForm.lead_id || ''}
                   onChange={(e) => setEditForm({ ...editForm, lead_id: e.target.value ? Number(e.target.value) : undefined })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 >
                   <option value="">None / General Task</option>
                   {leads.map((l) => (
@@ -366,7 +366,7 @@ export default function TasksSection() {
                   required
                   value={editForm.title}
                   onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -376,7 +376,7 @@ export default function TasksSection() {
                   <select
                     value={editForm.priority}
                     onChange={(e) => setEditForm({ ...editForm, priority: e.target.value })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -389,7 +389,7 @@ export default function TasksSection() {
                   <select
                     value={editForm.status}
                     onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   >
                     <option value="pending">Pending</option>
                     <option value="completed">Completed</option>
@@ -401,7 +401,7 @@ export default function TasksSection() {
                     type="date"
                     value={editForm.due_date}
                     onChange={(e) => setEditForm({ ...editForm, due_date: e.target.value })}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                   />
                 </div>
               </div>
@@ -412,7 +412,7 @@ export default function TasksSection() {
                   rows={2}
                   value={editForm.description}
                   onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A4A22]/30"
+                  className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-hover)]/30"
                 />
               </div>
 
@@ -427,7 +427,7 @@ export default function TasksSection() {
                 <button
                   type="submit"
                   disabled={editSubmitting}
-                  className="flex-1 py-2.5 bg-[#1A4A22] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[var(--brand-hover)] hover:bg-[#14501C] text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
                 >
                   {editSubmitting ? 'Saving...' : 'Update Task'}
                 </button>

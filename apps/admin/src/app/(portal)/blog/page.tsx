@@ -148,7 +148,7 @@ export default function BlogAdminPage() {
         actions={
           <button
             onClick={openCreate}
-            className="inline-flex items-center gap-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
+            className="inline-flex items-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
           >
             <Plus size={16} /> New Post
           </button>
@@ -178,7 +178,7 @@ export default function BlogAdminPage() {
           <Newspaper size={32} className="mx-auto text-gray-300 mb-3" />
           <h3 className="font-bold text-gray-900 text-base">No blog posts yet</h3>
           <p className="text-xs text-gray-500 mt-1">Write your first article for the public blog.</p>
-          <button onClick={openCreate} className="mt-4 px-4 py-2 bg-[#2C6E35] text-white text-xs font-bold rounded-xl">
+          <button onClick={openCreate} className="mt-4 px-4 py-2 bg-[var(--brand-primary)] text-white text-xs font-bold rounded-xl">
             Create first post
           </button>
         </div>
@@ -218,7 +218,7 @@ export default function BlogAdminPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => openEdit(p)} className="p-1.5 text-gray-500 hover:text-[#2C6E35] rounded-lg hover:bg-gray-100" title="Edit">
+                        <button onClick={() => openEdit(p)} className="p-1.5 text-gray-500 hover:text-[var(--brand-primary)] rounded-lg hover:bg-gray-100" title="Edit">
                           <Pencil size={14} />
                         </button>
                         {deletingId === p.id ? (
@@ -316,7 +316,7 @@ export default function BlogAdminPage() {
                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-bold text-gray-600 hover:text-gray-900">
                   Cancel
                 </button>
-                <button type="submit" disabled={saving} className="px-4 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold rounded-xl disabled:opacity-60">
+                <button type="submit" disabled={saving} className="px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl disabled:opacity-60">
                   {saving ? 'Saving...' : form.id ? 'Save Changes' : 'Create Post'}
                 </button>
               </div>

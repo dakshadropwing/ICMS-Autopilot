@@ -257,7 +257,7 @@ function JobCard({
               ) : (
                 <button
                   onClick={() => onPod(job)}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-[#2C6E35] hover:bg-[#245C2C] shadow-[0_3px_10px_rgba(44,110,53,0.25)] transition-colors"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold text-white bg-[var(--brand-primary)] hover:bg-[#245C2C] shadow-[0_3px_10px_rgba(44,110,53,0.25)] transition-colors"
                 >
                   <CheckCircle2 size={14} /> Delivered — capture POD
                 </button>

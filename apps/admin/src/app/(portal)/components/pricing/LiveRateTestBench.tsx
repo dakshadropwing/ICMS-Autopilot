@@ -321,7 +321,7 @@ export default function LiveRateTestBench({
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-base sm:text-lg font-black text-[var(--brand-dark,#1A4A22)]">
+                      <div className="text-base sm:text-lg font-black text-[var(--brand-dark,var(--brand-hover))]">
                         ₹{opt.total?.toLocaleString('en-IN')}
                       </div>
                     </div>

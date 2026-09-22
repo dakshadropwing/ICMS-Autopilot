@@ -375,7 +375,7 @@ function CashForm({
         <button
           onClick={submit}
           disabled={saving}
-          className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold text-white bg-[#2C6E35] hover:bg-[#245C2C] disabled:opacity-60 shadow-[0_4px_14px_rgba(44,110,53,0.3)] transition-colors"
+          className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold text-white bg-[var(--brand-primary)] hover:bg-[#245C2C] disabled:opacity-60 shadow-[0_4px_14px_rgba(44,110,53,0.3)] transition-colors"
         >
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
           {saving ? 'Verifying…' : 'Confirm cash'}
@@ -403,7 +403,7 @@ export default function ExceptionSheet({
         <div className="px-5 py-4 bg-white border-b border-gray-200 flex items-center justify-between rounded-t-3xl flex-shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {mode === 'cash' ? (
-              <BadgeIndianRupee size={18} className="text-[#2C6E35] flex-shrink-0" />
+              <BadgeIndianRupee size={18} className="text-[var(--brand-primary)] flex-shrink-0" />
             ) : (
               <AlertTriangle size={18} className="text-[var(--brand-hover)] flex-shrink-0" />
             )}

@@ -261,7 +261,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Pending Pickups', value: allPendingPickups.length, icon: <Clock size={20} />, bg: 'bg-[var(--brand-light,#EAF5EB)]', fg: 'text-[var(--brand-dark,#1A4A22)]' },
+          { label: 'Pending Pickups', value: allPendingPickups.length, icon: <Clock size={20} />, bg: 'bg-[var(--brand-light,var(--brand-light))]', fg: 'text-[var(--brand-dark,var(--brand-hover))]' },
           { label: 'Unassigned (Action Needed)', value: unassignedPickups.length, icon: <Zap size={20} />, bg: 'bg-amber-50', fg: 'text-amber-600' },
           { label: 'Scheduled / In Route', value: assignedPickups.length, icon: <UserCheck size={20} />, bg: 'bg-emerald-50', fg: 'text-emerald-600' },
           { label: 'Picked Up (Completed)', value: completedToday.length, icon: <CheckCircle2 size={20} />, bg: 'bg-green-50', fg: 'text-green-600' },
@@ -287,7 +287,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
           ].map(tab => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)}
               className={`flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                activeTab === tab.id ? 'bg-white text-[#2C6E35] shadow-sm' : 'text-gray-600 hover:text-gray-900'
+                activeTab === tab.id ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-gray-600 hover:text-gray-900'
               }`}>
               {tab.icon} {tab.label}
             </button>
@@ -314,14 +314,14 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
             <button
               onClick={() => setViewMode('table')}
               title="Table View"
-              className={`p-1.5 rounded-lg transition-all ${viewMode === 'table' ? 'bg-white text-[#2C6E35] shadow-xs' : 'text-gray-500 hover:text-gray-900'}`}
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'table' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-gray-500 hover:text-gray-900'}`}
             >
               <List size={16} />
             </button>
             <button
               onClick={() => setViewMode('cards')}
               title="Run Sheet Cards"
-              className={`p-1.5 rounded-lg transition-all ${viewMode === 'cards' ? 'bg-white text-[#2C6E35] shadow-xs' : 'text-gray-500 hover:text-gray-900'}`}
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'cards' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-gray-500 hover:text-gray-900'}`}
             >
               <LayoutGrid size={16} />
             </button>
@@ -354,7 +354,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                     {getIdentifier(s)}
                   </span>
                   <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                    s.status === 'booked' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' : 'bg-emerald-100 text-emerald-800'
+                    s.status === 'booked' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]' : 'bg-emerald-100 text-emerald-800'
                   }`}>{s.status === 'booked' ? 'Booked (Needs Rider)' : 'Pickup Scheduled'}</span>
                 </div>
                 <div className="space-y-2 text-xs">
@@ -384,7 +384,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                       onClick={() => handleAutoAssign(s.id)}
                       disabled={autoAssigningId === s.id}
                       title="Assign the least-busy active pickup executive automatically"
-                      className="shrink-0 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer disabled:opacity-60"
+                      className="shrink-0 bg-[var(--brand-light,var(--brand-light))] hover:bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer disabled:opacity-60"
                     >
                       {autoAssigningId === s.id
                         ? <RefreshCw size={13} className="animate-spin" />
@@ -404,7 +404,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                         pickup_date: s.pickup_date,
                         pickup_slot: s.pickup_slot,
                       })}
-                      className="flex-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer"
+                      className="flex-1 bg-[var(--brand-light,var(--brand-light))] hover:bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-[var(--brand-tint-border,#C6E6C9)] shadow-xs cursor-pointer"
                     >
                       <UserCheck size={13} />
                       Assign Executive
@@ -433,7 +433,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                 {s.status !== 'picked_up' && (
                   <button onClick={() => handleUpdateStatus(s.id, 'picked_up')}
                     disabled={updatingId === s.id}
-                    className="flex-1 bg-[#2C6E35] hover:bg-[#1A4A22] text-white py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer">
+                    className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer">
                     {updatingId === s.id
                       ? <RefreshCw size={13} className="animate-spin" />
                       : <CheckCircle2 size={13} />}
@@ -449,7 +449,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
         <div className="premium-bezel overflow-hidden">
           <div className="p-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <ClipboardList size={15} className="text-[#2C6E35]" /> Pickup Queue Table
+              <ClipboardList size={15} className="text-[var(--brand-primary)]" /> Pickup Queue Table
             </h2>
             <span className="text-xs text-gray-500 font-semibold">{filteredShipments.length} pending pickups</span>
           </div>
@@ -551,7 +551,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                               receiver_country: getDestinationText(s),
                               status: s.status,
                             })}
-                            className="text-[#2C6E35] font-bold hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            className="text-[var(--brand-primary)] font-bold hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
                             + Assign Rider
                           </button>
@@ -559,7 +559,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-block text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
-                          s.status === 'booked' ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border border-[#C6E6C9]' :
+                          s.status === 'booked' ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border border-[#C6E6C9]' :
                           'bg-emerald-100 text-emerald-800 border border-emerald-300'
                         }`}>
                           {s.status === 'booked' ? 'Booked (Unassigned)' : 'Pickup Scheduled'}
@@ -587,7 +587,7 @@ function isShipmentAssigned(s: ShipmentItem): boolean {
                                   receiver_country: getDestinationText(s),
                                   status: s.status,
                                 })}
-                                className="px-2 py-1 bg-[var(--brand-light,#EAF5EB)] hover:bg-emerald-100 text-[var(--brand-dark,#1A4A22)] rounded-lg text-[11px] font-bold border border-[var(--brand-tint-border,#C6E6C9)] cursor-pointer"
+                                className="px-2 py-1 bg-[var(--brand-light,var(--brand-light))] hover:bg-emerald-100 text-[var(--brand-dark,var(--brand-hover))] rounded-lg text-[11px] font-bold border border-[var(--brand-tint-border,#C6E6C9)] cursor-pointer"
                               >
                                 Assign
                               </button>

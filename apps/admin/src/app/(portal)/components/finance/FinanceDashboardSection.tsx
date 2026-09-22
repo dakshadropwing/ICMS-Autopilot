@@ -119,7 +119,7 @@ export default function FinanceDashboardSection() {
             </div>
           )}
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-xl">
+            <div className="p-3 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] rounded-xl">
               <Clock size={20} />
             </div>
             <div>
@@ -135,7 +135,7 @@ export default function FinanceDashboardSection() {
 
         <div className="stat-card stat-card--indigo">
           <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] rounded-xl">
+            <div className="p-3 bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] rounded-xl">
               <Percent size={20} />
             </div>
             <div>
@@ -168,10 +168,10 @@ export default function FinanceDashboardSection() {
           <div className="card p-6 border border-slate-100">
             <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
               <div className="flex items-center gap-2 text-slate-800">
-                <Receipt className="w-5 h-5 text-[var(--brand-dark,#1A4A22)]" />
+                <Receipt className="w-5 h-5 text-[var(--brand-dark,var(--brand-hover))]" />
                 <h2 className="text-sm font-black uppercase tracking-wide">Recent Invoices</h2>
                 {invoiceStatusFilter !== 'all' && (
-                  <span className="ml-2 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary,#2C6E35)] text-white text-[11px] font-bold flex items-center gap-1">
+                  <span className="ml-2 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary,var(--brand-primary))] text-white text-[11px] font-bold flex items-center gap-1">
                     <span>{invoiceStatusFilter.toUpperCase()}</span>
                     <button onClick={() => setInvoiceStatusFilter('all')} className="hover:opacity-80">✕</button>
                   </span>
@@ -186,7 +186,7 @@ export default function FinanceDashboardSection() {
                     Clear Filter
                   </button>
                 )}
-                <Link href="/invoices" className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors">
+                <Link href="/invoices" className="text-xs font-bold text-[var(--brand-dark,var(--brand-hover))] hover:text-[var(--brand-dark,var(--brand-hover))] transition-colors">
                   View All →
                 </Link>
               </div>
@@ -195,7 +195,7 @@ export default function FinanceDashboardSection() {
             {filteredInvoices.length === 0 ? (
               <p className="text-sm text-slate-500 italic py-4 text-center">
                 No invoices match the selected filter.
-                <button onClick={() => setInvoiceStatusFilter('all')} className="ml-2 text-xs text-[var(--brand-dark,#1A4A22)] font-bold underline">
+                <button onClick={() => setInvoiceStatusFilter('all')} className="ml-2 text-xs text-[var(--brand-dark,var(--brand-hover))] font-bold underline">
                   Show All
                 </button>
               </p>
@@ -217,7 +217,7 @@ export default function FinanceDashboardSection() {
                         <td className="px-4 py-3 font-semibold text-slate-900">{inv.customer_name}</td>
                         <td className="px-4 py-3 font-bold text-slate-900">₹{inv.amount.toLocaleString('en-IN')}</td>
                         <td className="px-4 py-3">
-                          <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'}`}>
+                          <span className={`badge ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]'}`}>
                             {inv.status}
                           </span>
                         </td>
@@ -282,7 +282,7 @@ export default function FinanceDashboardSection() {
                           <CheckCircle2 className="w-3 h-3" /> Reconciled
                         </span>
                       ) : (
-                        <span className="text-[9px] font-bold text-[var(--brand-dark,#1A4A22)] uppercase mt-1 block">Pending Recon</span>
+                        <span className="text-[9px] font-bold text-[var(--brand-dark,var(--brand-hover))] uppercase mt-1 block">Pending Recon</span>
                       )}
                     </div>
                   </div>

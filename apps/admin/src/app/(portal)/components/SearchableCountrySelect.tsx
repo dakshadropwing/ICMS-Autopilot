@@ -155,11 +155,11 @@ export default function SearchableCountrySelect({
         disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         onKeyDown={handleKeyDown}
-        className={`w-full px-3 py-2 bg-white border rounded-xl text-left flex items-center justify-between transition-all duration-150 shadow-2xs cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[#2C6E35]/30 focus:border-[#2C6E35] ${
+        className={`w-full px-3 py-2 bg-white border rounded-xl text-left flex items-center justify-between transition-all duration-150 shadow-2xs cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/30 focus:border-[var(--brand-primary)] ${
           error
             ? 'border-red-300 bg-red-50/30'
             : isOpen
-            ? 'border-[#2C6E35] ring-2 ring-[#2C6E35]/20'
+            ? 'border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/20'
             : 'border-gray-200 hover:border-gray-300'
         } ${disabled ? 'opacity-50 cursor-not-allowed bg-gray-50' : ''}`}
       >
@@ -201,7 +201,7 @@ export default function SearchableCountrySelect({
           )}
           <ChevronDown
             size={15}
-            className={`transition-transform duration-200 ${isOpen ? 'rotate-180 text-[#2C6E35]' : ''}`}
+            className={`transition-transform duration-200 ${isOpen ? 'rotate-180 text-[var(--brand-primary)]' : ''}`}
           />
         </div>
       </button>
@@ -223,7 +223,7 @@ export default function SearchableCountrySelect({
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Type country name, ISO code, alias..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2C6E35] text-gray-900 font-medium placeholder-gray-400"
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] text-gray-900 font-medium placeholder-gray-400"
               />
             </div>
           </div>
@@ -244,7 +244,7 @@ export default function SearchableCountrySelect({
                       onClick={() => selectCountry(c)}
                       className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all flex items-center gap-1 cursor-pointer ${
                         isSelected
-                          ? 'bg-[#2C6E35] text-white shadow-2xs'
+                          ? 'bg-[var(--brand-primary)] text-white shadow-2xs'
                           : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100'
                       }`}
                     >
@@ -292,7 +292,7 @@ export default function SearchableCountrySelect({
                         </span>
                       )}
                     </div>
-                    {isSelected && <Check size={14} className="text-[#2C6E35] flex-shrink-0" />}
+                    {isSelected && <Check size={14} className="text-[var(--brand-primary)] flex-shrink-0" />}
                   </button>
                 );
               })
@@ -303,7 +303,7 @@ export default function SearchableCountrySelect({
                   <button
                     type="button"
                     onClick={() => selectCustom(search.trim())}
-                    className="px-3 py-1.5 bg-[#2C6E35] text-white rounded-lg text-xs font-bold hover:bg-[#1A4A22] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 bg-[var(--brand-primary)] text-white rounded-lg text-xs font-bold hover:bg-[var(--brand-hover)] transition-colors inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Plus size={12} /> Use custom &ldquo;{search.trim()}&rdquo;
                   </button>

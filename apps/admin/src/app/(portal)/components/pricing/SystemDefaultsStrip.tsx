@@ -55,7 +55,7 @@ export default function SystemDefaultsStrip({
         <button
           type="button"
           onClick={() => onNavigateToChip?.('global')}
-          className="font-bold text-slate-900 hover:text-[var(--brand-dark,#1A4A22)] hover:underline cursor-pointer"
+          className="font-bold text-slate-900 hover:text-[var(--brand-dark,var(--brand-hover))] hover:underline cursor-pointer"
           title="Click to view/edit Global Defaults"
         >
           {globalGst != null ? `${globalGst}%` : '18%'}
@@ -72,7 +72,7 @@ export default function SystemDefaultsStrip({
         <button
           type="button"
           onClick={() => onNavigateToChip?.('global')}
-          className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold text-slate-700 hover:text-[var(--brand-dark,#1A4A22)] bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-all cursor-pointer ml-1 shadow-2xs"
+          className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold text-slate-700 hover:text-[var(--brand-dark,var(--brand-hover))] bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-all cursor-pointer ml-1 shadow-2xs"
           title="Jump to Global Defaults to edit baseline margin"
         >
           <Pencil size={12} className="text-slate-500" />
@@ -81,14 +81,14 @@ export default function SystemDefaultsStrip({
       </div>
 
       {overrideText ? (
-        <div className="ml-auto flex items-center gap-2 px-3.5 py-1 rounded-full text-xs sm:text-sm font-semibold bg-emerald-50 text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] animate-fade-in">
+        <div className="ml-auto flex items-center gap-2 px-3.5 py-1 rounded-full text-xs sm:text-sm font-semibold bg-emerald-50 text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)] animate-fade-in">
           <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse" />
           <span>{overrideText}</span>
           {onNavigateToChip && (
             <button
               type="button"
               onClick={() => onNavigateToChip('surcharges')}
-              className="ml-1 underline font-bold text-xs text-[var(--brand-dark,#1A4A22)] hover:opacity-80 cursor-pointer"
+              className="ml-1 underline font-bold text-xs text-[var(--brand-dark,var(--brand-hover))] hover:opacity-80 cursor-pointer"
             >
               Edit
             </button>

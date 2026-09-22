@@ -363,17 +363,17 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       case 'in_transit':
       case 'dispatched':
       case 'manifested':
-        return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]';
+        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]';
       case 'picked_up':
       case 'received_hub':
       case 'weight_verified':
-        return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]';
+        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]';
       case 'pickup_assigned':
       case 'assigned':
-        return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]';
+        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]';
       case 'booked':
       case 'pending':
-        return 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] border-[var(--brand-tint-border,#C6E6C9)]';
+        return 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] border-[var(--brand-tint-border,#C6E6C9)]';
       case 'cancelled':
       case 'return_to_origin':
       case 'ndr':
@@ -402,7 +402,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               </span>
               {shipment.payment_status && (
                 <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${
-                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--brand-primary,#2C6E35)] text-emerald-300 border border-[var(--brand-tint-border,#C6E6C9)]'
+                  shipment.payment_status === 'paid' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-[var(--brand-primary,var(--brand-primary))] text-emerald-300 border border-[var(--brand-tint-border,#C6E6C9)]'
                 }`}>
                   Payment: {shipment.payment_status}
                 </span>
@@ -534,7 +534,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 key={t.id}
                 onClick={() => setActiveTab(t.id as any)}
                 className={`flex items-center gap-2 px-5 py-4 text-sm font-bold border-b-2 transition-all whitespace-nowrap cursor-pointer ${
-                  active ? 'border-[#2C6E35] text-[#2C6E35] bg-white font-extrabold shadow-xs' : 'border-transparent text-gray-500 hover:text-gray-900'
+                  active ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] bg-white font-extrabold shadow-xs' : 'border-transparent text-gray-500 hover:text-gray-900'
                 }`}
               >
                 <Icon size={16} />
@@ -552,13 +552,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
             <div className="space-y-6 animate-in fade-in duration-200">
               
               {/* Route Banner */}
-              <div className="bg-gradient-to-r from-emerald-50 via-[var(--brand-light,#EAF5EB)] to-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="bg-gradient-to-r from-emerald-50 via-[var(--brand-light,var(--brand-light))] to-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <span className="text-xs font-bold text-emerald-900 uppercase tracking-widest block">Air Cargo Lane</span>
                   <div className="flex items-center gap-2.5 mt-1">
                     <span className="text-xl sm:text-2xl font-black text-[#0a0d16]">{shipment.sender_city || 'Chennai'}, India</span>
-                    <ChevronRight size={20} className="text-[#2C6E35]" strokeWidth={3} />
-                    <span className="text-xl sm:text-2xl font-black text-[#1A4A22]">{shipment.receiver_city ? `${shipment.receiver_city}, ` : ''}{shipment.receiver_country}</span>
+                    <ChevronRight size={20} className="text-[var(--brand-primary)]" strokeWidth={3} />
+                    <span className="text-xl sm:text-2xl font-black text-[var(--brand-hover)]">{shipment.receiver_city ? `${shipment.receiver_city}, ` : ''}{shipment.receiver_country}</span>
                   </div>
                 </div>
 
@@ -583,7 +583,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2">
-                      <User size={18} className="text-[#2C6E35]" /> Origin / Shipper Details
+                      <User size={18} className="text-[var(--brand-primary)]" /> Origin / Shipper Details
                     </h4>
                     <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">PICKUP</span>
                   </div>
@@ -627,14 +627,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   <div className="bg-[#F9FBF9] border border-slate-200 rounded-xl p-4 space-y-2 text-sm">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600 font-semibold flex items-center gap-1.5">
-                        <Calendar size={15} className="text-[#2C6E35]" /> Pickup Date & Slot:
+                        <Calendar size={15} className="text-[var(--brand-primary)]" /> Pickup Date & Slot:
                       </span>
                       <span className="font-bold text-[#0a0d16]">{shipment.pickup_date || 'Standard'} ({shipment.pickup_slot || 'Anytime'})</span>
                     </div>
                     {shipment.assigned_rider_id && (
                       <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                         <span className="text-slate-600 font-semibold">Assigned Executive:</span>
-                        <span className="font-bold text-[#1A4A22]">Rider #{shipment.assigned_rider_id} {shipment.assigned_rider_name ? `(${shipment.assigned_rider_name})` : ''}</span>
+                        <span className="font-bold text-[var(--brand-hover)]">Rider #{shipment.assigned_rider_id} {shipment.assigned_rider_name ? `(${shipment.assigned_rider_name})` : ''}</span>
                       </div>
                     )}
                   </div>
@@ -646,7 +646,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 }`}>
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
                     <div className="flex items-center gap-2">
-                      <Globe size={18} className="text-[#2C6E35]" />
+                      <Globe size={18} className="text-[var(--brand-primary)]" />
                       <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider">
                         Consignee / Receiver Details
                       </h4>
@@ -668,7 +668,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             ? 'bg-slate-100 text-slate-700 border-slate-300'
                             : shipment.receiver_address_pending
                             ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
-                            : 'bg-[#EAF5EB] text-[#1A4A22] border-[#2C6E35]/30 hover:border-[#2C6E35]'
+                            : 'bg-[var(--brand-light)] text-[var(--brand-hover)] border-[var(--brand-primary)]/30 hover:border-[var(--brand-primary)]'
                         }`}
                       >
                         {showEditReceiver ? (
@@ -725,7 +725,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_name}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_name: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#EAF5EB] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
+                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
                             placeholder="Recipient full legal name"
                           />
                         </div>
@@ -737,7 +737,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_phone}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_phone: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#EAF5EB] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
+                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
                             placeholder="+1 555 123 4567"
                           />
                         </div>
@@ -752,7 +752,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="email"
                             value={receiverForm.receiver_email}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_email: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#EAF5EB] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
+                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
                             placeholder="consignee@example.com"
                           />
                         </div>
@@ -765,7 +765,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_country}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_country: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#EAF5EB] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
+                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
                             placeholder="e.g. United States"
                           />
                         </div>
@@ -780,7 +780,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           rows={2}
                           value={receiverForm.receiver_address}
                           onChange={e => setReceiverForm(prev => ({ ...prev, receiver_address: e.target.value }))}
-                          className="w-full border-2 border-slate-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#EAF5EB] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
+                          className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
                           placeholder="Building / Suite / Apt, Street Name"
                         />
                       </div>
@@ -795,7 +795,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_city}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_city: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#EAF5EB] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
+                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
                             placeholder="City"
                           />
                         </div>
@@ -807,7 +807,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_state}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_state: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#EAF5EB] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
+                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-bold text-[#0a0d16] bg-white outline-none transition-all"
                             placeholder="State / Region"
                           />
                         </div>
@@ -819,7 +819,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             type="text"
                             value={receiverForm.receiver_pincode}
                             onChange={e => setReceiverForm(prev => ({ ...prev, receiver_pincode: e.target.value }))}
-                            className="w-full border-2 border-slate-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#EAF5EB] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[#0a0d16] bg-white outline-none transition-all"
+                            className="w-full border-2 border-slate-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-light)] rounded-xl px-3 py-2 text-sm font-mono font-bold text-[#0a0d16] bg-white outline-none transition-all"
                             placeholder="ZIP / Postal Code"
                           />
                         </div>
@@ -837,7 +837,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         <button
                           type="submit"
                           disabled={updatingReceiver}
-                          className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#1A4A22] hover:bg-[#2C6E35] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
+                          className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand-hover)] hover:bg-[var(--brand-primary)] transition-all flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-70"
                         >
                           {updatingReceiver ? (
                             <>
@@ -893,8 +893,8 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   )}
 
                   {!showEditReceiver && (
-                    <div className="bg-[#EAF5EB] border border-emerald-300 rounded-xl p-3.5 text-sm text-emerald-950 flex items-center gap-2">
-                      <ShieldCheck size={18} className="text-[#2C6E35] shrink-0" />
+                    <div className="bg-[var(--brand-light)] border border-emerald-300 rounded-xl p-3.5 text-sm text-emerald-950 flex items-center gap-2">
+                      <ShieldCheck size={18} className="text-[var(--brand-primary)] shrink-0" />
                       <span className="font-bold">Customs Manifest Ready for {shipment.receiver_country} clearance</span>
                     </div>
                   )}
@@ -923,7 +923,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <select
                         value={statusVal}
                         onChange={e => setStatusVal(e.target.value)}
-                        className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                        className="premium-bezel px-4 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       >
                         <option value={currentShipment?.status || shipment.status}>
                           -- Select Next Transition --
@@ -963,7 +963,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         <button
                           onClick={handleUpdateStatus}
                           disabled={updatingStatus}
-                          className="px-4 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shadow-sm"
+                          className="px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shadow-sm"
                         >
                           {updatingStatus ? 'Updating…' : `Confirm Transition ➔ ${(STATUS_LABELS[statusVal] || statusVal).replace(/^\d+\.\s*/, '')}`}
                         </button>
@@ -998,18 +998,18 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 </div>
                 <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-5 shadow-xs">
                   <span className="text-xs font-bold text-emerald-900 uppercase tracking-widest block">Billed Chargeable Weight</span>
-                  <p className="text-3xl font-black text-[#1A4A22] mt-1">{shipment.chargeable_weight != null ? shipment.chargeable_weight : shipment.actual_weight} <span className="text-sm font-bold text-emerald-800">KG</span></p>
+                  <p className="text-3xl font-black text-[var(--brand-hover)] mt-1">{shipment.chargeable_weight != null ? shipment.chargeable_weight : shipment.actual_weight} <span className="text-sm font-bold text-emerald-800">KG</span></p>
                 </div>
                 <div className="bg-white border-2 border-slate-200 rounded-2xl p-5 shadow-xs">
                   <span className="text-xs font-bold text-slate-600 uppercase tracking-widest block">Verified Scale Weight</span>
-                  <p className="text-3xl font-black text-[#1A4A22] mt-1">{shipment.verified_scale_weight != null ? `${shipment.verified_scale_weight} KG` : 'Pending Scale'}</p>
+                  <p className="text-3xl font-black text-[var(--brand-hover)] mt-1">{shipment.verified_scale_weight != null ? `${shipment.verified_scale_weight} KG` : 'Pending Scale'}</p>
                 </div>
               </div>
 
               {/* Package Specifications */}
               <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                 <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
-                  <Box size={18} className="text-[#2C6E35]" /> Cargo Description & Dimensions
+                  <Box size={18} className="text-[var(--brand-primary)]" /> Cargo Description & Dimensions
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
@@ -1039,7 +1039,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 {shipment.special_instructions && (
                   <div className="pt-1">
                     <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-1">Special Instructions</span>
-                    <p className="text-sm font-semibold text-[#1A4A22] bg-[var(--brand-light,#EAF5EB)] p-3.5 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)] mt-1">
+                    <p className="text-sm font-semibold text-[var(--brand-hover)] bg-[var(--brand-light,var(--brand-light))] p-3.5 rounded-xl border border-[var(--brand-tint-border,#C6E6C9)] mt-1">
                       {shipment.special_instructions}
                     </p>
                   </div>
@@ -1079,7 +1079,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 {/* Price Breakdown */}
                 <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                   <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
-                    <DollarSign size={18} className="text-[#2C6E35]" /> Tariff & Surcharge Breakdown
+                    <DollarSign size={18} className="text-[var(--brand-primary)]" /> Tariff & Surcharge Breakdown
                   </h4>
 
                   <div className="space-y-3.5 text-sm">
@@ -1096,7 +1096,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     )}
 
                     {shipment.remote_area_surcharge != null && shipment.remote_area_surcharge > 0 && (
-                      <div className="flex justify-between text-[#1A4A22] font-semibold">
+                      <div className="flex justify-between text-[var(--brand-hover)] font-semibold">
                         <span>Remote Area Surcharge</span>
                         <span>+₹{shipment.remote_area_surcharge.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
@@ -1124,14 +1124,14 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     )}
 
                     {shipment.discount_amount != null && shipment.discount_amount > 0 && (
-                      <div className="flex justify-between text-[#2C6E35] font-bold">
+                      <div className="flex justify-between text-[var(--brand-primary)] font-bold">
                         <span>Coupon Discount {shipment.coupon_code ? `(${shipment.coupon_code})` : ''}</span>
                         <span>-₹{shipment.discount_amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
 
                     {shipment.wallet_amount_used != null && shipment.wallet_amount_used > 0 && (
-                      <div className="flex justify-between text-[#1A4A22] font-bold bg-[var(--brand-light,#EAF5EB)] px-3 py-1.5 rounded-lg">
+                      <div className="flex justify-between text-[var(--brand-hover)] font-bold bg-[var(--brand-light,var(--brand-light))] px-3 py-1.5 rounded-lg">
                         <span>UniEx Wallet Credits</span>
                         <span>-₹{shipment.wallet_amount_used.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
@@ -1139,7 +1139,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
                     <div className="flex justify-between text-lg font-black border-t-2 border-slate-200 pt-3 text-[#0a0d16]">
                       <span>TOTAL INVOICED</span>
-                      <span className="text-[#1A4A22]">₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      <span className="text-[var(--brand-hover)]">₹{(shipment.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   </div>
                 </div>
@@ -1147,7 +1147,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 {/* Payment & Audit Info */}
                 <div className="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                   <h4 className="text-sm font-black text-[#0a0d16] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3">
-                    <CreditCard size={18} className="text-[#2C6E35]" /> Payment Gateway Records
+                    <CreditCard size={18} className="text-[var(--brand-primary)]" /> Payment Gateway Records
                   </h4>
 
                   <div className="space-y-3.5 text-sm">
@@ -1211,7 +1211,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         key={st.label}
                         className={`p-3 rounded-xl border text-center transition-all ${
                           isCur
-                            ? 'border-[#2C6E35] bg-[#EAF5EB] text-[#1A4A22] font-bold ring-2 ring-[#2C6E35]/40 shadow-xs'
+                            ? 'border-[var(--brand-primary)] bg-[var(--brand-light)] text-[var(--brand-hover)] font-bold ring-2 ring-[var(--brand-primary)]/40 shadow-xs'
                             : isDone
                             ? 'border-emerald-200 bg-emerald-50/70 text-slate-800 font-semibold'
                             : 'border-slate-200 bg-white text-slate-400 font-normal opacity-60'
@@ -1219,9 +1219,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       >
                         <div className="flex justify-center mb-1.5">
                           {isDone ? (
-                            <CheckCircle2 size={16} className="text-[#2C6E35]" />
+                            <CheckCircle2 size={16} className="text-[var(--brand-primary)]" />
                           ) : (
-                            <div className={`w-4 h-4 rounded-full border-2 ${isCur ? 'border-[#2C6E35] bg-white ring-2 ring-[#2C6E35]/30' : 'border-slate-300'}`} />
+                            <div className={`w-4 h-4 rounded-full border-2 ${isCur ? 'border-[var(--brand-primary)] bg-white ring-2 ring-[var(--brand-primary)]/30' : 'border-slate-300'}`} />
                           )}
                         </div>
                         <p className="text-xs leading-tight font-medium">{st.label}</p>
@@ -1233,12 +1233,12 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
               
               <div className="flex items-center justify-between flex-wrap gap-3 bg-[#F9FBF9] p-4 rounded-2xl border border-slate-200">
                 <div className="flex items-center gap-2">
-                  <Truck size={20} className="text-[#2C6E35]" />
+                  <Truck size={20} className="text-[var(--brand-primary)]" />
                   <span className="text-sm font-bold text-[#0a0d16]">Carrier AWB: <b className="font-mono text-emerald-900">{shipment.carrier_awb || shipment.awb_number || 'Pending Ingestion'}</b></span>
                 </div>
                 <button
                   onClick={() => setShowAddEvent(v => !v)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-sm font-bold transition-all shadow-xs cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-sm font-bold transition-all shadow-xs cursor-pointer"
                 >
                   <Plus size={15} /> {showAddEvent ? 'Close Form' : 'Add Tracking Milestone'}
                 </button>
@@ -1254,7 +1254,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
               {/* Add Tracking Form */}
               {showAddEvent && (
-                <form onSubmit={handleCreateEvent} className="bg-white border-2 border-[#2C6E35]/30 rounded-2xl p-5 space-y-4 shadow-sm animate-in slide-in-from-top-2">
+                <form onSubmit={handleCreateEvent} className="bg-white border-2 border-[var(--brand-primary)]/30 rounded-2xl p-5 space-y-4 shadow-sm animate-in slide-in-from-top-2">
                   <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider">New Milestone Entry</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
@@ -1262,7 +1262,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <select
                         value={eventStatus}
                         onChange={e => setEventStatus(e.target.value)}
-                        className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                        className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       >
                         {[
                           'booked', 'picked_up', 'received_hub', 'weight_verified', 'manifested', 
@@ -1280,7 +1280,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         value={eventLocation}
                         onChange={e => setEventLocation(e.target.value)}
                         placeholder="e.g. Dubai Hub / London Heathrow"
-                        className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                        className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       />
                     </div>
                   </div>
@@ -1291,7 +1291,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       value={eventDesc}
                       onChange={e => setEventDesc(e.target.value)}
                       placeholder="e.g. Customs clearance completed successfully. Package handed to local driver."
-                      className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#2C6E35]"
+                      className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                     />
                   </div>
                   <div className="flex justify-end gap-2 pt-1">
@@ -1305,7 +1305,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <button
                       type="submit"
                       disabled={addingEvent}
-                      className="px-5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer"
+                      className="px-5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer"
                     >
                       {addingEvent ? 'Saving…' : 'Record Checkpoint'}
                     </button>
@@ -1322,7 +1322,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                 <div className="relative pl-6 border-l-2 border-emerald-200 space-y-6 ml-3 py-2">
                   {shipment.tracking_events.map((ev: any, idx: number) => (
                     <div key={ev.id || idx} className="relative group">
-                      <div className="absolute -left-[31px] top-1 w-4 h-4 rounded-full bg-[#2C6E35] ring-4 ring-emerald-100" />
+                      <div className="absolute -left-[31px] top-1 w-4 h-4 rounded-full bg-[var(--brand-primary)] ring-4 ring-emerald-100" />
                       <div className="premium-bezel p-4">
                         <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
                           <span className="font-extrabold text-xs text-gray-900 uppercase">
@@ -1333,7 +1333,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           </span>
                         </div>
                         {ev.location && (
-                          <p className="text-xs font-bold text-[#2C6E35] flex items-center gap-1">
+                          <p className="text-xs font-bold text-[var(--brand-primary)] flex items-center gap-1">
                             <MapPin size={12} /> {ev.location}
                           </p>
                         )}

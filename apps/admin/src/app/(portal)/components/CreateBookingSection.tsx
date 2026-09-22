@@ -459,7 +459,7 @@ function CreateBookingInner() {
           <div className="bg-gray-50 border border-gray-200/80 rounded-2xl p-5 mb-8 flex items-center justify-between">
             <div className="text-left">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">Booking Reference</span>
-              <div className="text-xl font-mono font-black text-[#2C6E35]">{bookingSuccess}</div>
+              <div className="text-xl font-mono font-black text-[var(--brand-primary)]">{bookingSuccess}</div>
             </div>
             <button
               onClick={handleCopyBooking}
@@ -474,7 +474,7 @@ function CreateBookingInner() {
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button
               onClick={handleResetForm}
-              className="px-6 py-3 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-sm font-extrabold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+              className="px-6 py-3 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-sm font-extrabold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
             >
               <PlusCircle size={16} /> Create Another Booking
             </button>
@@ -497,9 +497,9 @@ function CreateBookingInner() {
             type="button"
             onClick={() => calculateRates(false)}
             disabled={calculating}
-            className="premium-bezel px-3.5 py-2 hover:border-[#2C6E35] text-xs font-bold text-gray-700 flex items-center gap-2 transition-all hover: cursor-pointer disabled:opacity-50"
+            className="premium-bezel px-3.5 py-2 hover:border-[var(--brand-primary)] text-xs font-bold text-gray-700 flex items-center gap-2 transition-all hover: cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw size={14} className={calculating ? 'animate-spin text-[#2C6E35]' : 'text-gray-500'} />
+            <RefreshCw size={14} className={calculating ? 'animate-spin text-[var(--brand-primary)]' : 'text-gray-500'} />
             {calculating ? 'Updating Rates...' : 'Recalculate Rates'}
           </button>
         </div>
@@ -523,12 +523,12 @@ function CreateBookingInner() {
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
                     1
                   </div>
                   <div>
                     <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <User size={15} className="text-[#2C6E35]" /> Sender Details
+                      <User size={15} className="text-[var(--brand-primary)]" /> Sender Details
                     </h3>
                     <p className="text-[11px] text-gray-400 font-medium">Pickup Origin (India)</p>
                   </div>
@@ -550,7 +550,7 @@ function CreateBookingInner() {
                     value={formData.sender_name} 
                     onChange={e => updateField('sender_name', e.target.value)} 
                     className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.sender_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
                   {fieldErrors.sender_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_name}</p>}
@@ -567,7 +567,7 @@ function CreateBookingInner() {
                     value={formData.sender_phone} 
                     onChange={e => updateField('sender_phone', e.target.value)} 
                     className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.sender_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
                   {fieldErrors.sender_phone && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_phone}</p>}
@@ -583,7 +583,7 @@ function CreateBookingInner() {
                     value={formData.sender_email} 
                     onChange={e => updateField('sender_email', e.target.value)} 
                     className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.sender_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
                   {fieldErrors.sender_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_email}</p>}
@@ -595,7 +595,7 @@ function CreateBookingInner() {
                       Pickup PIN Code <span className="text-red-500">*</span>
                     </label>
                     {pincodeLoading && (
-                      <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                      <span className="text-[10px] text-[var(--brand-primary)] font-semibold flex items-center gap-1">
                         <Loader2 size={10} className="animate-spin" /> Verifying...
                       </span>
                     )}
@@ -613,7 +613,7 @@ function CreateBookingInner() {
                           ? 'border-red-500 ring-2 ring-red-100' 
                           : pincodeSuccess 
                           ? 'border-emerald-500 ring-2 ring-emerald-100' 
-                          : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                          : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                       }`} 
                     />
                     {pincodeSuccess && (
@@ -638,7 +638,7 @@ function CreateBookingInner() {
                       value={formData.sender_city} 
                       onChange={e => updateField('sender_city', e.target.value)} 
                       className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                        fieldErrors.sender_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                       }`} 
                     />
                     {fieldErrors.sender_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_city}</p>}
@@ -652,7 +652,7 @@ function CreateBookingInner() {
                       value={formData.sender_state} 
                       onChange={e => updateField('sender_state', e.target.value)} 
                       className={`w-full px-2.5 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.sender_state ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                        fieldErrors.sender_state ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                       }`}
                     >
                       <option value="">Select State</option>
@@ -675,7 +675,7 @@ function CreateBookingInner() {
                     value={formData.sender_address} 
                     onChange={e => updateField('sender_address', e.target.value)} 
                     className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
-                      fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.sender_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
                   {fieldErrors.sender_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.sender_address}</p>}
@@ -691,12 +691,12 @@ function CreateBookingInner() {
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
                     2
                   </div>
                   <div>
                     <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <Globe size={15} className="text-[#2C6E35]" /> Receiver Details
+                      <Globe size={15} className="text-[var(--brand-primary)]" /> Receiver Details
                     </h3>
                     <p className="text-[11px] text-gray-400 font-medium">International Consignee</p>
                   </div>
@@ -730,7 +730,7 @@ function CreateBookingInner() {
                     value={formData.receiver_name} 
                     onChange={e => updateField('receiver_name', e.target.value)} 
                     className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.receiver_name ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
                   {fieldErrors.receiver_name && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_name}</p>}
@@ -741,7 +741,7 @@ function CreateBookingInner() {
                     Recipient Phone Number <span className="text-red-500">*</span>
                   </label>
                   <div className="flex shadow-2xs rounded-xl overflow-hidden">
-                    <span className="inline-flex items-center px-2.5 bg-[#EAF5EB] border border-r-0 border-gray-200 text-xs font-black text-[#1A4A22] whitespace-nowrap">
+                    <span className="inline-flex items-center px-2.5 bg-[var(--brand-light)] border border-r-0 border-gray-200 text-xs font-black text-[var(--brand-hover)] whitespace-nowrap">
                       {COUNTRY_DIAL_CODES[formData.receiver_country] || '+??'}
                     </span>
                     <input 
@@ -762,7 +762,7 @@ function CreateBookingInner() {
                         updateField('receiver_phone', dialCode ? `${dialCode} ${digits}`.trim() : digits);
                       }} 
                       className={`flex-1 px-3 py-2.5 bg-[#F8FAFC] border rounded-r-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                        fieldErrors.receiver_phone ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                       }`} 
                     />
                   </div>
@@ -779,7 +779,7 @@ function CreateBookingInner() {
                     value={formData.receiver_email} 
                     onChange={e => updateField('receiver_email', e.target.value)} 
                     className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                      fieldErrors.receiver_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.receiver_email ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
                   {fieldErrors.receiver_email && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_email}</p>}
@@ -791,7 +791,7 @@ function CreateBookingInner() {
                       Postal / ZIP Code <span className="text-red-500">*</span>
                     </label>
                     {receiverPincodeLoading && (
-                      <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                      <span className="text-[10px] text-[var(--brand-primary)] font-semibold flex items-center gap-1">
                         <Loader2 size={10} className="animate-spin" /> Resolving...
                       </span>
                     )}
@@ -805,7 +805,7 @@ function CreateBookingInner() {
                     className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
                       fieldErrors.receiver_pincode || receiverPincodeError 
                         ? 'border-red-500 ring-2 ring-red-100' 
-                        : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                        : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
                   {fieldErrors.receiver_pincode && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_pincode}</p>}
@@ -825,7 +825,7 @@ function CreateBookingInner() {
                       value={formData.receiver_city} 
                       onChange={e => updateField('receiver_city', e.target.value)} 
                       className={`w-full px-3 py-2.5 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all ${
-                        fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                        fieldErrors.receiver_city ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                       }`} 
                     />
                     {fieldErrors.receiver_city && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_city}</p>}
@@ -840,7 +840,7 @@ function CreateBookingInner() {
                       placeholder="e.g. CA / Greater London" 
                       value={formData.receiver_state} 
                       onChange={e => updateField('receiver_state', e.target.value)} 
-                      className="premium-bezel w-full px-3 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus: focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all" 
+                      className="premium-bezel w-full px-3 py-2.5 bg-[#F8FAFC] text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus: focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20 transition-all" 
                     />
                   </div>
                 </div>
@@ -856,7 +856,7 @@ function CreateBookingInner() {
                     value={formData.receiver_address} 
                     onChange={e => updateField('receiver_address', e.target.value)} 
                     className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white transition-all resize-none ${
-                      fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                      fieldErrors.receiver_address ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                     }`} 
                   />
                   {fieldErrors.receiver_address && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.receiver_address}</p>}
@@ -872,12 +872,12 @@ function CreateBookingInner() {
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#2C6E35] flex items-center justify-center font-black text-xs">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-black text-xs">
                     3
                   </div>
                   <div>
                     <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                      <Package size={15} className="text-[#2C6E35]" /> Parcel &amp; Carrier Selection
+                      <Package size={15} className="text-[var(--brand-primary)]" /> Parcel &amp; Carrier Selection
                     </h3>
                     <p className="text-[11px] text-gray-400 font-medium">Weight, rates, and 1-click dispatch</p>
                   </div>
@@ -895,7 +895,7 @@ function CreateBookingInner() {
                 <select 
                   value={formData.category} 
                   onChange={e => updateField('category', e.target.value)} 
-                  className="premium-bezel w-full px-3 py-2 bg-[#F8FAFC] text-xs font-semibold text-gray-900 focus:outline-none focus: focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20 transition-all"
+                  className="premium-bezel w-full px-3 py-2 bg-[#F8FAFC] text-xs font-semibold text-gray-900 focus:outline-none focus: focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20 transition-all"
                 >
                   {CARGO_CATEGORIES.map(c => (
                     <option key={c.value} value={c.value}>{c.label}</option>
@@ -915,7 +915,7 @@ function CreateBookingInner() {
                   value={formData.actual_weight} 
                   onChange={e => updateField('actual_weight', e.target.value)} 
                   className={`w-full px-3 py-2 bg-[#F8FAFC] border rounded-xl text-xs font-mono font-bold text-gray-900 focus:outline-none focus:bg-white transition-all ${
-                    fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[#2C6E35] focus:ring-2 focus:ring-[#2C6E35]/20'
+                    fieldErrors.actual_weight ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20'
                   }`} 
                 />
                 {fieldErrors.actual_weight && <p className="text-[11px] text-red-600 font-medium mt-1">{fieldErrors.actual_weight}</p>}
@@ -932,7 +932,7 @@ function CreateBookingInner() {
                     placeholder="L" 
                     value={formData.length} 
                     onChange={e => updateField('length', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[var(--brand-primary)]" 
                   />
                   <input 
                     type="number" 
@@ -940,7 +940,7 @@ function CreateBookingInner() {
                     placeholder="W" 
                     value={formData.width} 
                     onChange={e => updateField('width', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[var(--brand-primary)]" 
                   />
                   <input 
                     type="number" 
@@ -948,11 +948,11 @@ function CreateBookingInner() {
                     placeholder="H" 
                     value={formData.height} 
                     onChange={e => updateField('height', e.target.value)} 
-                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[#2C6E35]" 
+                    className="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-gray-200 rounded-lg text-xs font-mono font-semibold text-gray-900 text-center focus:outline-none focus:bg-white focus:border-[var(--brand-primary)]" 
                   />
                 </div>
                 {volumetricWeight !== null && (
-                  <p className="text-[10px] font-semibold text-[#1A4A22] bg-[#EAF5EB] px-2.5 py-1 rounded-md mt-1.5">
+                  <p className="text-[10px] font-semibold text-[var(--brand-hover)] bg-[var(--brand-light)] px-2.5 py-1 rounded-md mt-1.5">
                     Volumetric: {volumetricWeight.toFixed(2)} kg (Billed at actual weight {formData.actual_weight} kg)
                   </p>
                 )}
@@ -965,7 +965,7 @@ function CreateBookingInner() {
                     Available Carrier Services
                   </label>
                   {calculating && (
-                    <span className="text-[10px] text-[#2C6E35] font-semibold flex items-center gap-1">
+                    <span className="text-[10px] text-[var(--brand-primary)] font-semibold flex items-center gap-1">
                       <Loader2 size={10} className="animate-spin" /> Fetching rates...
                     </span>
                   )}
@@ -973,7 +973,7 @@ function CreateBookingInner() {
 
                 {calculating && options.length === 0 ? (
                   <div className="py-8 text-center bg-gray-50 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
-                    <Loader2 className="animate-spin text-[#2C6E35] mb-2" size={24} />
+                    <Loader2 className="animate-spin text-[var(--brand-primary)] mb-2" size={24} />
                     <span className="text-xs text-gray-500 font-semibold">Calculating real-time rates...</span>
                   </div>
                 ) : options.length === 0 ? (
@@ -990,7 +990,7 @@ function CreateBookingInner() {
                           onClick={() => setSelectedOption(opt)}
                           className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
                             isSelected
-                              ? 'border-[#2C6E35] bg-[#EAF5EB]/70 shadow-2xs' 
+                              ? 'border-[var(--brand-primary)] bg-[var(--brand-light)]/70 shadow-2xs' 
                               : 'border-gray-100 hover:border-[#C6E6C9] bg-white'
                           }`}
                         >
@@ -1012,7 +1012,7 @@ function CreateBookingInner() {
                               </div>
                             </div>
                             <div className="text-right">
-                              <div className="font-black text-sm text-[#2C6E35]">₹{opt.total.toFixed(0)}</div>
+                              <div className="font-black text-sm text-[var(--brand-primary)]">₹{opt.total.toFixed(0)}</div>
                               <div className="text-[9px] font-bold text-gray-400">Chargeable: {opt.chargeable_weight}kg</div>
                             </div>
                           </div>
@@ -1025,14 +1025,14 @@ function CreateBookingInner() {
 
               {/* Summary & Confirm Button */}
               {selectedOption && (
-                <div className="bg-[#EAF5EB] p-3 rounded-xl border border-[#C6E6C9] flex items-center justify-between mt-2">
+                <div className="bg-[var(--brand-light)] p-3 rounded-xl border border-[#C6E6C9] flex items-center justify-between mt-2">
                   <div>
-                    <span className="text-[9px] font-black uppercase text-[#1A4A22]">Carrier Selected</span>
+                    <span className="text-[9px] font-black uppercase text-[var(--brand-hover)]">Carrier Selected</span>
                     <div className="font-black text-xs text-gray-900">{selectedOption.courier_name} ({selectedOption.service_name})</div>
                   </div>
                   <div className="text-right">
-                    <span className="text-[9px] font-black uppercase text-[#1A4A22]">Total Payable</span>
-                    <div className="font-black text-base text-[#1A4A22]">₹{selectedOption.total.toFixed(0)}</div>
+                    <span className="text-[9px] font-black uppercase text-[var(--brand-hover)]">Total Payable</span>
+                    <div className="font-black text-base text-[var(--brand-hover)]">₹{selectedOption.total.toFixed(0)}</div>
                   </div>
                 </div>
               )}
@@ -1040,7 +1040,7 @@ function CreateBookingInner() {
               <button 
                 type="submit" 
                 disabled={loading || !selectedOption}
-                className="w-full mt-3 py-3.5 bg-[#2C6E35] hover:bg-[#1A4A22] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs sm:text-sm"
+                className="w-full mt-3 py-3.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-xs sm:text-sm"
               >
                 {loading ? (
                   <>

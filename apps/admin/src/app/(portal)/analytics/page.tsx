@@ -161,7 +161,7 @@ export default function AnalyticsPage() {
 
       {loading ? (
         <div className="py-24 flex flex-col items-center justify-center space-y-3 text-slate-400">
-          <RefreshCw size={28} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
+          <RefreshCw size={28} className="animate-spin text-[var(--brand-dark,var(--brand-hover))]" />
           <p className="text-xs font-semibold">Aggregating platform intelligence & telemetry…</p>
         </div>
       ) : (
@@ -277,7 +277,7 @@ export default function AnalyticsPage() {
               <div className="premium-bezel table-card p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Globe size={16} className="text-[var(--brand-dark,#1A4A22)]" />
+                    <Globe size={16} className="text-[var(--brand-dark,var(--brand-hover))]" />
                     <span>Top Destination Lanes</span>
                   </h3>
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{period} window</span>
@@ -294,7 +294,7 @@ export default function AnalyticsPage() {
                         <div key={item.country || idx} className="space-y-1">
                           <div className="flex items-center justify-between text-xs font-bold">
                             <span className="text-slate-800 flex items-center gap-1.5">
-                              <MapPin size={11} className="text-[var(--brand-primary,#2C6E35)]" />
+                              <MapPin size={11} className="text-[var(--brand-primary,var(--brand-primary))]" />
                               {item.country || 'Global'}
                             </span>
                             <span className="text-slate-600">
@@ -303,7 +303,7 @@ export default function AnalyticsPage() {
                           </div>
                           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                             <div
-                              className="bg-[var(--brand-primary,#2C6E35)] h-full rounded-full transition-all duration-500"
+                              className="bg-[var(--brand-primary,var(--brand-primary))] h-full rounded-full transition-all duration-500"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -396,7 +396,7 @@ export default function AnalyticsPage() {
           {/* ── Operational Intelligence & System Purpose Guide ── */}
           <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary,#2C6E35)] flex items-center justify-center text-white shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] flex items-center justify-center text-white shadow-xs">
                 <Sparkles size={20} />
               </div>
               <div>

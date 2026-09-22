@@ -303,7 +303,7 @@ export default function SettingsSection() {
               onClick={() => setActiveTab(t.id)}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all cursor-pointer ${
                 activeTab === t.id
-                  ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] shadow-sm'
+                  ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] shadow-sm'
                   : 'text-gray-600 hover:bg-gray-50'
               }`}
             >
@@ -363,7 +363,7 @@ export default function SettingsSection() {
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <Lock size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      <Lock size={18} className="text-[var(--brand-dark,var(--brand-hover))]" />
                       Update Admin Password
                     </h3>
                     <p className="text-xs text-gray-500 mt-0.5">
@@ -498,7 +498,7 @@ export default function SettingsSection() {
                     <button
                       type="submit"
                       disabled={passwordBusy || (password.new.length > 0 && password.new !== password.confirm)}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+                      className="flex items-center gap-2 px-6 py-2.5 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
                     >
                       {passwordBusy ? (
                         <Loader2 size={15} className="animate-spin" />
@@ -516,7 +516,7 @@ export default function SettingsSection() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <Smartphone size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      <Smartphone size={18} className="text-[var(--brand-dark,var(--brand-hover))]" />
                       Two-Factor Authentication (2FA)
                     </h3>
                     <p className="text-xs text-gray-500 mt-0.5">
@@ -578,7 +578,7 @@ export default function SettingsSection() {
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <ShieldAlert size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      <ShieldAlert size={18} className="text-[var(--brand-dark,var(--brand-hover))]" />
                       Session & Policy Controls
                     </h3>
                     <p className="text-xs text-gray-500 mt-0.5">
@@ -602,7 +602,7 @@ export default function SettingsSection() {
                         checked={sessionTimeout}
                         onChange={(e) => setSessionTimeout(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,var(--brand-primary))]"></div>
                     </label>
                   </div>
 
@@ -618,7 +618,7 @@ export default function SettingsSection() {
                         checked={suspiciousAlerts}
                         onChange={(e) => setSuspiciousAlerts(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,var(--brand-primary))]"></div>
                     </label>
                   </div>
 
@@ -634,7 +634,7 @@ export default function SettingsSection() {
                         checked={strictIpCheck}
                         onChange={(e) => setStrictIpCheck(e.target.checked)}
                       />
-                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
+                      <div className="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--brand-primary,var(--brand-primary))]"></div>
                     </label>
                   </div>
                 </div>
@@ -643,7 +643,7 @@ export default function SettingsSection() {
                   <button
                     onClick={handleSaveSecurityPrefs}
                     disabled={securityPrefsBusy}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
                   >
                     {securityPrefsBusy ? (
                       <Loader2 size={14} className="animate-spin" />
@@ -660,7 +660,7 @@ export default function SettingsSection() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <Laptop size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      <Laptop size={18} className="text-[var(--brand-dark,var(--brand-hover))]" />
                       Active Devices & Sessions
                     </h3>
                     <p className="text-xs text-gray-500 mt-0.5">
@@ -683,12 +683,12 @@ export default function SettingsSection() {
                       key={sess.id}
                       className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                         sess.isCurrent
-                          ? 'bg-[var(--brand-light,#EAF5EB)]/30 border-[var(--brand-tint-border,#C6E6C9)]'
+                          ? 'bg-[var(--brand-light,var(--brand-light))]/30 border-[var(--brand-tint-border,#C6E6C9)]'
                           : 'bg-gray-50/50 border-gray-200'
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        <div className={`premium-bezel p-2.5 ${sess.isCurrent ? 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]' : ' text-gray-600'}`}>
+                        <div className={`premium-bezel p-2.5 ${sess.isCurrent ? 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]' : ' text-gray-600'}`}>
                           {sess.device.includes('iPhone') ? <Smartphone size={18} /> : <Laptop size={18} />}
                         </div>
                         <div>
@@ -731,7 +731,7 @@ export default function SettingsSection() {
                 <div className="flex items-center justify-between border-b pb-4">
                   <div>
                     <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <Clock size={18} className="text-[var(--brand-dark,#1A4A22)]" />
+                      <Clock size={18} className="text-[var(--brand-dark,var(--brand-hover))]" />
                       Recent Security Events Log
                     </h3>
                     <p className="text-xs text-gray-500 mt-0.5">
@@ -807,7 +807,7 @@ export default function SettingsSection() {
                       checked={trackingAlerts}
                       onChange={(e) => setTrackingAlerts(e.target.checked)}
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary,#2C6E35)]"></div>
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--brand-primary,var(--brand-primary))]"></div>
                   </label>
                 </div>
               </div>
@@ -815,7 +815,7 @@ export default function SettingsSection() {
                 <button
                   onClick={handlePrefsSave}
                   disabled={prefsBusy}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-60 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                  className="flex items-center gap-2 px-6 py-2.5 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] disabled:opacity-60 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer"
                 >
                   {prefsBusy ? (
                     <Loader2 size={16} className="animate-spin" />
@@ -833,11 +833,11 @@ export default function SettingsSection() {
               <h3 className="text-xl font-bold text-gray-900 border-b pb-4">
                 API & Developer Integrations
               </h3>
-              <div className="flex items-start gap-3 px-5 py-4 bg-[var(--brand-light,#EAF5EB)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl">
-                <AlertCircle size={18} className="text-[var(--brand-dark,#1A4A22)] mt-0.5 flex-shrink-0" />
+              <div className="flex items-start gap-3 px-5 py-4 bg-[var(--brand-light,var(--brand-light))] border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl">
+                <AlertCircle size={18} className="text-[var(--brand-dark,var(--brand-hover))] mt-0.5 flex-shrink-0" />
                 <div className="text-sm">
-                  <div className="font-bold text-[var(--brand-dark,#1A4A22)]">JWT Authentication Active</div>
-                  <p className="text-[var(--brand-dark,#1A4A22)] text-xs mt-1 font-medium">
+                  <div className="font-bold text-[var(--brand-dark,var(--brand-hover))]">JWT Authentication Active</div>
+                  <p className="text-[var(--brand-dark,var(--brand-hover))] text-xs mt-1 font-medium">
                     UniEx enterprise endpoints authenticate administrative requests using short-lived signed JSON Web Tokens (JWT) with automatic renewal. Custom client webhook keys can be provisioned under Enterprise Billing.
                   </p>
                 </div>
@@ -852,7 +852,7 @@ export default function SettingsSection() {
         <PortalModal onClose={() => setShow2FAModal(false)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="text-center space-y-1">
-              <div className="w-12 h-12 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-full bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] flex items-center justify-center mx-auto">
                 <Smartphone size={24} />
               </div>
               <h3 className="text-lg font-bold text-gray-900">Setup Authenticator App</h3>
@@ -910,7 +910,7 @@ export default function SettingsSection() {
               <button
                 type="button"
                 onClick={() => setShow2FAModal(false)}
-                className="flex-1 py-2.5 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-xl text-xs font-bold shadow-md cursor-pointer"
+                className="flex-1 py-2.5 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] text-white rounded-xl text-xs font-bold shadow-md cursor-pointer"
               >
                 Confirm 2FA
               </button>

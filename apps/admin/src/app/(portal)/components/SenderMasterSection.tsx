@@ -178,7 +178,7 @@ export default function SenderMasterSection() {
 
   const renderSortIcon = (key: SortKey) => {
     if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown size={12} className="text-gray-400 opacity-60 group-hover:opacity-100" />;
-    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,#1A4A22)] font-bold" />;
+    return sortConfig.dir === 'asc' ? <ArrowUp size={12} className="text-[var(--brand-dark,var(--brand-hover))] font-bold" /> : <ArrowDown size={12} className="text-[var(--brand-dark,var(--brand-hover))] font-bold" />;
   };
 
   const validateForm = () => {
@@ -324,7 +324,7 @@ export default function SenderMasterSection() {
                 </span>
               )}
             </div>
-            <button onClick={clearAllFilters} className="text-[var(--brand-dark,#1A4A22)] hover:underline font-bold text-xs">
+            <button onClick={clearAllFilters} className="text-[var(--brand-dark,var(--brand-hover))] hover:underline font-bold text-xs">
               Clear All
             </button>
           </div>
@@ -592,7 +592,7 @@ export default function SenderMasterSection() {
                       }`}
                     />
                     {pincodeLoading && (
-                      <Loader2 size={14} className="animate-spin text-[var(--brand-dark,#1A4A22)] absolute right-3 top-3" />
+                      <Loader2 size={14} className="animate-spin text-[var(--brand-dark,var(--brand-hover))] absolute right-3 top-3" />
                     )}
                     {pincodeResolved && (
                       <CheckCircle2 size={14} className="text-green-600 absolute right-3 top-3" />
@@ -678,7 +678,7 @@ export default function SenderMasterSection() {
                 <button
                   type="submit"
                   disabled={adding}
-                  className="flex-1 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
                 >
                   {adding ? <Loader2 size={16} className="animate-spin" /> : null}
                   <span>{adding ? 'Saving...' : 'Save Sender'}</span>

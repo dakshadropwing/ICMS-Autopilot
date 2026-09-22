@@ -147,7 +147,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
               )}
               <button
                 onClick={() => setShowAddModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
               >
                 <Plus size={14} /> Add Milestone
               </button>
@@ -156,7 +156,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
 
           <div className="p-6">
             {/* Milestone bar */}
-            <div className="bg-[var(--brand-light,#EAF5EB)]/50 border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl p-4 mb-6">
+            <div className="bg-[var(--brand-light,var(--brand-light))]/50 border border-[var(--brand-tint-border,#C6E6C9)] rounded-xl p-4 mb-6">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Delivery Milestones</h4>
                 <span className="badge badge-blue">
@@ -173,7 +173,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                       key={st.label}
                       className={`p-2 rounded-lg border text-center transition-all ${
                         isCur
-                          ? 'border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-bold ring-1 ring-[var(--brand-tint-border,#C6E6C9)]'
+                          ? 'border-[var(--brand-tint-border,#C6E6C9)] bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] font-bold ring-1 ring-[var(--brand-tint-border,#C6E6C9)]'
                           : isDone
                           ? 'border-emerald-200 bg-emerald-50 text-gray-800 font-semibold'
                           : 'border-gray-200 bg-white text-gray-400 opacity-50'
@@ -209,7 +209,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                     const isLatest = index === events.length - 1;
                     return (
                       <div key={event.id || index} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary,#2C6E35)] text-white' : 'bg-gray-100 text-gray-500'}`}>
+                        <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm ${isLatest ? 'bg-[var(--brand-primary,var(--brand-primary))] text-white' : 'bg-gray-100 text-gray-500'}`}>
                           {event.status === 'delivered' ? <CheckCircle size={16} /> :
                            event.status === 'exception' ? <AlertTriangle size={16} /> :
                            <MapPin size={16} />}
@@ -217,7 +217,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                         
                         <div className="premium-bezel w-[calc(100%-3.5rem)] md:w-[calc(50%-3rem)] p-3.5">
                           <div className="flex items-center justify-between mb-1">
-                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-dark,#1A4A22)]' : 'text-gray-700'}`}>
+                            <div className={`text-sm font-bold capitalize ${isLatest ? 'text-[var(--brand-dark,var(--brand-hover))]' : 'text-gray-700'}`}>
                               {(event.title || event.status || '').replace(/_/g, ' ')}
                             </div>
                             {event.timestamp && (
@@ -268,7 +268,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <select
                   value={eventStatus}
                   onChange={e => setEventStatus(e.target.value)}
-                  className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-[#2C6E35] outline-none"
+                  className="premium-bezel w-full px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-[var(--brand-primary)] outline-none"
                 >
                   {[
                     'booked', 'pickup_assigned', 'picked_up', 'received_hub', 'weight_verified',
@@ -288,7 +288,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                   value={eventLocation}
                   onChange={e => setEventLocation(e.target.value)}
                   placeholder="e.g. London Heathrow Gateway / Mumbai Hub"
-                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-[#2C6E35] outline-none"
+                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-[var(--brand-primary)] outline-none"
                 />
               </div>
 
@@ -299,7 +299,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                   value={eventDesc}
                   onChange={e => setEventDesc(e.target.value)}
                   placeholder="e.g. Package arrived at distribution facility. Dispatched to local delivery vehicle."
-                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-[#2C6E35] outline-none resize-none"
+                  className="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-[var(--brand-primary)] outline-none resize-none"
                 />
               </div>
 
@@ -314,7 +314,7 @@ export default function TrackingSection({ initialQuery = '' }: { initialQuery?: 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-[#2C6E35] hover:bg-[#1A4A22] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  className="px-5 py-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                 >
                   {submitting ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
                   <span>{submitting ? 'Recording…' : 'Record Checkpoint'}</span>

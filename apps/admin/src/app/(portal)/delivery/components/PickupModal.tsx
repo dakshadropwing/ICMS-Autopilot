@@ -355,7 +355,7 @@ export default function PickupModal({ job, onClose, onDone }: PickupModalProps) 
                           type="button"
                           onClick={handleVerifyCashOtp}
                           disabled={verifyingCashOtp || cashOtp.length < 4}
-                          className="px-4 py-2.5 rounded-xl text-xs font-bold bg-[#2C6E35] text-white hover:bg-[#245C2C] disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                          className="px-4 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-white hover:bg-[#245C2C] disabled:opacity-50 transition-colors flex items-center gap-1.5"
                         >
                           {verifyingCashOtp ? <Loader2 size={14} className="animate-spin" /> : <BadgeIndianRupee size={14} />}
                           Confirm Cash

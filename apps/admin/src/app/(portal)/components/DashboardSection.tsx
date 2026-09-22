@@ -502,7 +502,7 @@ export default function DashboardSection() {
           <div className="flex items-center gap-2.5 flex-wrap">
             <h3 className="text-sm font-bold text-slate-900">Recent Shipments</h3>
             {colFilters.status && (
-              <span className="px-2.5 py-1 rounded-full bg-[var(--brand-primary,#2C6E35)] text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs animate-in">
+              <span className="px-2.5 py-1 rounded-full bg-[var(--brand-primary,var(--brand-primary))] text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs animate-in">
                 <Filter size={11} />
                 <span>Filter: {activeFilterName || colFilters.status.replace(/_/g, ' ').toUpperCase()}</span>
                 <button
@@ -518,7 +518,7 @@ export default function DashboardSection() {
               </span>
             )}
             {activeFilterCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)] font-semibold text-xs">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))] font-semibold text-xs">
                 {filteredRecentShipments.length} matching record{filteredRecentShipments.length === 1 ? '' : 's'}
               </span>
             )}
@@ -533,7 +533,7 @@ export default function DashboardSection() {
                 Clear All Filters
               </button>
             )}
-            <Link href="/shipments" className="text-xs font-bold text-[var(--brand-dark,#1A4A22)] hover:text-[var(--brand-dark,#1A4A22)] transition-colors flex items-center gap-1">
+            <Link href="/shipments" className="text-xs font-bold text-[var(--brand-dark,var(--brand-hover))] hover:text-[var(--brand-dark,var(--brand-hover))] transition-colors flex items-center gap-1">
               View All Directory →
             </Link>
           </div>
@@ -626,7 +626,7 @@ export default function DashboardSection() {
             <tbody className="divide-y divide-slate-100 bg-white">
               {sortedRecentShipments.map(s => (
                 <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="px-4 py-3 font-mono font-semibold text-[var(--brand-dark,#1A4A22)] whitespace-nowrap">{s.booking_number}</td>
+                  <td className="px-4 py-3 font-mono font-semibold text-[var(--brand-dark,var(--brand-hover))] whitespace-nowrap">{s.booking_number}</td>
                   <td className="px-4 py-3 font-medium text-slate-800">{s.user_email || s.sender_name}</td>
                   <td className="px-4 py-3 text-slate-600">
                     {s.sender_city} <span className="text-slate-300 mx-0.5">→</span> {s.receiver_city || s.receiver_country}
@@ -652,7 +652,7 @@ export default function DashboardSection() {
                     No shipments match the selected filter{colFilters.status ? ` "${colFilters.status}"` : ''}.
                     <button
                       onClick={handleClearAllFilters}
-                      className="ml-2 text-xs text-[var(--brand-dark,#1A4A22)] font-bold underline hover:no-underline"
+                      className="ml-2 text-xs text-[var(--brand-dark,var(--brand-hover))] font-bold underline hover:no-underline"
                     >
                       Clear filters
                     </button>

@@ -125,8 +125,8 @@ export default function AeroBillPage() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light,#EAF5EB)] flex items-center justify-center">
-          <Loader2 size={24} className="animate-spin text-[var(--brand-dark,#1A4A22)]" />
+        <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light,var(--brand-light))] flex items-center justify-center">
+          <Loader2 size={24} className="animate-spin text-[var(--brand-dark,var(--brand-hover))]" />
         </div>
         <div className="text-center">
           <p className="text-sm font-semibold text-slate-900">Generating Aero Bill…</p>
@@ -238,7 +238,7 @@ export default function AeroBillPage() {
         </button>
         <div className="flex-1 min-w-0">
           <h1 className="text-lg font-bold text-slate-900 truncate">Aero Bill — {bill.booking_number}</h1>
-          <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-[var(--brand-dark,#1A4A22)]">{awb}</span></p>
+          <p className="text-xs text-slate-500">AWB: <span className="font-mono font-bold text-[var(--brand-dark,var(--brand-hover))]">{awb}</span></p>
         </div>
         <button
           onClick={handleDownloadLabel}
@@ -255,7 +255,7 @@ export default function AeroBillPage() {
         </button>
         <button
           onClick={handlePrint}
-          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary,#2C6E35)] rounded-xl hover:bg-[var(--brand-dark,#1A4A22)] cursor-pointer shadow-md shadow-emerald-200 transition-all"
+          className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[var(--brand-primary,var(--brand-primary))] rounded-xl hover:bg-[var(--brand-dark,var(--brand-hover))] cursor-pointer shadow-md shadow-emerald-200 transition-all"
         >
           <Printer size={15} /> Print Aerobill
         </button>
@@ -274,9 +274,9 @@ export default function AeroBillPage() {
         <div className="grid grid-cols-[1fr_1fr_1.1fr] border-b-2 border-black">
           <div className={`${cellBorder} p-2 flex items-center justify-center`}>
             <div className="text-center">
-              <div className="text-lg font-black tracking-tight text-[var(--brand-primary,#2C6E35)] leading-none">Uniex Courier</div>
+              <div className="text-lg font-black tracking-tight text-[var(--brand-primary,var(--brand-primary))] leading-none">Uniex Courier</div>
               <div className="text-[8px] text-slate-600 tracking-wider uppercase mt-0.5">USA · UK · AUSTRALIA · CANADA · EUROPE</div>
-              <div className="text-[9px] font-bold text-[var(--brand-primary,#2C6E35)] mt-0.5">Shop & Ship for U <span className="text-[8px]">WORLDWIDE</span></div>
+              <div className="text-[9px] font-bold text-[var(--brand-primary,var(--brand-primary))] mt-0.5">Shop & Ship for U <span className="text-[8px]">WORLDWIDE</span></div>
             </div>
           </div>
           <div className={`${cellBorder} p-2`}>

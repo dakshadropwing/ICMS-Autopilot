@@ -233,7 +233,7 @@ export default function VendorPricingMasterSection({
       {/* ── Compact Header Row ── */}
       <div className="flex items-center justify-between gap-3 pt-1 pb-1">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-[var(--brand-dark,#1A4A22)] text-white flex items-center justify-center font-bold text-sm shadow-xs">
+          <div className="w-8 h-8 rounded-lg bg-[var(--brand-dark,var(--brand-hover))] text-white flex items-center justify-center font-bold text-sm shadow-xs">
             %
           </div>
           <div>
@@ -250,7 +250,7 @@ export default function VendorPricingMasterSection({
           {/* Rate Calculator Modal Trigger */}
           <button
             onClick={() => setIsBenchOpen(true)}
-            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)] rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)] rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
             title="Open Live Rate Calculator Bench"
           >
             <Calculator size={15} className="text-emerald-700" />
@@ -272,7 +272,7 @@ export default function VendorPricingMasterSection({
           </button>
           <button
             onClick={() => setShowAddVendorModal(true)}
-            className="px-3 py-2 bg-[var(--brand-dark,#1A4A22)] hover:bg-[#143a1a] text-white rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-[var(--brand-dark,var(--brand-hover))] hover:bg-[#143a1a] text-white rounded-lg text-xs sm:text-sm font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={14} />
             <span>Add Vendor</span>
@@ -296,7 +296,7 @@ export default function VendorPricingMasterSection({
             <select
               value={activePartnerCode}
               onChange={(e) => handleVendorSelect(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-900 font-bold text-sm px-3 py-2 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer transition-all"
+              className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-900 font-bold text-sm px-3 py-2 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20 cursor-pointer transition-all"
             >
               {partners.map((p) => (
                 <option key={p.code} value={p.code}>
@@ -308,7 +308,7 @@ export default function VendorPricingMasterSection({
 
           {/* Vendor Code Badge */}
           {activePartner && (
-            <span className="px-2.5 py-1 rounded text-xs font-mono font-bold tracking-wider uppercase bg-emerald-50 text-[var(--brand-dark,#1A4A22)] border border-[var(--brand-tint-border,#C6E6C9)]">
+            <span className="px-2.5 py-1 rounded text-xs font-mono font-bold tracking-wider uppercase bg-emerald-50 text-[var(--brand-dark,var(--brand-hover))] border border-[var(--brand-tint-border,#C6E6C9)]">
               {activePartner.code}
             </span>
           )}
@@ -334,7 +334,7 @@ export default function VendorPricingMasterSection({
                 type="checkbox"
                 checked={activePartner.is_active}
                 onChange={(e) => handleToggleVendorActive(e.target.checked)}
-                className="rounded text-[var(--brand-dark,#1A4A22)] focus:ring-[var(--brand-dark,#1A4A22)]"
+                className="rounded text-[var(--brand-dark,var(--brand-hover))] focus:ring-[var(--brand-dark,var(--brand-hover))]"
               />
               <span className="text-xs sm:text-sm font-medium">Enabled</span>
             </label>
@@ -465,7 +465,7 @@ export default function VendorPricingMasterSection({
           <p className="text-xs text-slate-500 mt-1">Create your first courier partner to configure rates and zones.</p>
           <button
             onClick={() => setShowAddVendorModal(true)}
-            className="mt-4 px-4 py-2 bg-[var(--brand-dark,#1A4A22)] text-white text-xs font-bold rounded-xl shadow-2xs"
+            className="mt-4 px-4 py-2 bg-[var(--brand-dark,var(--brand-hover))] text-white text-xs font-bold rounded-xl shadow-2xs"
           >
             Add New Vendor
           </button>
@@ -508,7 +508,7 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. SKYNET, DTDC, BLUEDART"
                 value={newVendorCode}
                 onChange={(e) => setNewVendorCode(e.target.value.toUpperCase())}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase font-bold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase font-bold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20"
               />
             </label>
 
@@ -520,7 +520,7 @@ export default function VendorPricingMasterSection({
                 placeholder="e.g. Skynet Worldwide Express"
                 value={newVendorName}
                 onChange={(e) => setNewVendorName(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20"
               />
             </label>
 
@@ -529,7 +529,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={newVendorMode}
                 onChange={(e) => setNewVendorMode(e.target.value as any)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Dedicated Rate Card (Direct Tariffs)</option>
                 <option value="DERIVED">Derived Partner (Calculated off another partner)</option>
@@ -547,7 +547,7 @@ export default function VendorPricingMasterSection({
               <button
                 type="submit"
                 disabled={creatingVendor || !newVendorCode || !newVendorName}
-                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
               >
                 {creatingVendor ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                 <span>{creatingVendor ? 'Creating...' : 'Create Vendor'}</span>
@@ -574,7 +574,7 @@ export default function VendorPricingMasterSection({
                 required
                 value={editVendorName}
                 onChange={(e) => setEditVendorName(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20"
               />
             </label>
 
@@ -583,7 +583,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={editVendorMode}
                 onChange={(e) => setEditVendorMode(e.target.value as any)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-semibold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20 cursor-pointer"
               >
                 <option value="RATE_CARD">Own Rate Card</option>
                 <option value="DERIVED">Derived off reference vendor</option>
@@ -598,7 +598,7 @@ export default function VendorPricingMasterSection({
                   placeholder="e.g. DHL"
                   value={editVendorRef}
                   onChange={(e) => setEditVendorRef(e.target.value.toUpperCase())}
-                  className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20"
+                  className="premium-bezel px-3 py-2 bg-slate-50 font-mono uppercase text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20"
                 />
               </label>
             )}
@@ -614,7 +614,7 @@ export default function VendorPricingMasterSection({
               <button
                 type="submit"
                 disabled={updatingVendor || !editVendorName}
-                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
               >
                 {updatingVendor ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                 <span>{updatingVendor ? 'Saving...' : 'Save Details'}</span>
@@ -674,7 +674,7 @@ export default function VendorPricingMasterSection({
               <select
                 value={uploadPartnerCode}
                 onChange={(e) => setUploadPartnerCode(e.target.value)}
-                className="premium-bezel px-3 py-2 bg-slate-50 font-bold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,#1A4A22)]/20 cursor-pointer"
+                className="premium-bezel px-3 py-2 bg-slate-50 font-bold text-slate-900 focus: focus:outline-none focus:ring-2 focus:ring-[var(--brand-dark,var(--brand-hover))]/20 cursor-pointer"
               >
                 {partners.map((p) => (
                   <option key={p.code} value={p.code}>
@@ -756,7 +756,7 @@ export default function VendorPricingMasterSection({
                   type="button"
                   disabled={uploadingRateCard || !uploadFile}
                   onClick={() => handleModalUpload(false)}
-                  className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-dark,#1A4A22)] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-xl bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-dark,var(--brand-hover))] text-white font-bold disabled:opacity-50 cursor-pointer transition-colors shadow-xs flex items-center gap-1.5"
                 >
                   {uploadingRateCard ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                   <span>{uploadingRateCard ? 'Uploading...' : 'Commit to DB'}</span>

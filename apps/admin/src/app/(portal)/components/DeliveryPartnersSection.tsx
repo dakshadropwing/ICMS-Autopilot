@@ -144,7 +144,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold text-[#171A17]">{partner.name}</h3>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600">{partner.code}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${partner.pricing_mode === 'RATE_CARD' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,#EAF5EB)] text-[var(--brand-dark,#1A4A22)]'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${partner.pricing_mode === 'RATE_CARD' ? 'bg-emerald-100 text-emerald-700' : 'bg-[var(--brand-light,var(--brand-light))] text-[var(--brand-dark,var(--brand-hover))]'}`}>
                 {partner.pricing_mode === 'RATE_CARD' ? 'Rate Card' : `Derived off ${partner.derived_reference}`}
               </span>
               {!partner.is_active && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Inactive</span>}
@@ -207,7 +207,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                   Dry-run preview
                   <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0], true)} />
                 </label>
-                <label className="px-4 py-2 bg-[var(--brand-primary,#2C6E35)] hover:bg-[var(--brand-primary,#2C6E35)] text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2">
+                <label className="px-4 py-2 bg-[var(--brand-primary,var(--brand-primary))] hover:bg-[var(--brand-primary,var(--brand-primary))] text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2">
                   <Upload size={14} />
                   Import & Commit
                   <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0], false)} />
@@ -217,13 +217,13 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
               {importResult && (
                 <div className="mt-3 p-3 bg-gray-50 rounded-lg text-xs space-y-1">
                   <div className="flex items-center gap-2 font-bold text-[#171A17]">
-                    {importResult.warnings.length === 0 ? <CheckCircle2 size={14} className="text-emerald-600" /> : <AlertTriangle size={14} className="text-[var(--brand-dark,#1A4A22)]" />}
+                    {importResult.warnings.length === 0 ? <CheckCircle2 size={14} className="text-emerald-600" /> : <AlertTriangle size={14} className="text-[var(--brand-dark,var(--brand-hover))]" />}
                     {importResult.dry_run ? 'Preview' : 'Imported'}:{' '}
                     {importResult.zones_found ?? importResult.zones_imported ?? 0} zones,{' '}
                     {importResult.slabs_found ?? importResult.slabs_imported ?? 0} slabs
                   </div>
                   {importResult.warnings.map((w, i) => (
-                    <div key={i} className="text-[var(--brand-dark,#1A4A22)]">⚠ {w}</div>
+                    <div key={i} className="text-[var(--brand-dark,var(--brand-hover))]">⚠ {w}</div>
                   ))}
                 </div>
               )}
@@ -336,7 +336,7 @@ function PartnerCard({ partner, onChange }: { partner: DeliveryPartner; onChange
                   <span className="px-1.5 py-0.5 bg-gray-100 rounded text-[9px] font-bold uppercase text-gray-700">{s.rate_basis}</span>
                   {s.min_charge && <span className="text-[10px] text-amber-700 font-semibold">min ₹{s.min_charge}</span>}
                   {(s.effective_from || s.effective_to) && (
-                    <span className="text-[10px] text-[var(--brand-dark,#1A4A22)] font-semibold shrink-0">
+                    <span className="text-[10px] text-[var(--brand-dark,var(--brand-hover))] font-semibold shrink-0">
                       {s.effective_from ? new Date(s.effective_from).toLocaleDateString() : '…'}
                       {' → '}
                       {s.effective_to ? new Date(s.effective_to).toLocaleDateString() : '…'}
