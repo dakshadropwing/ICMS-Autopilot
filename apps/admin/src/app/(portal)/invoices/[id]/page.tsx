@@ -565,6 +565,33 @@ export default function InvoiceEditorPage() {
 
       {/* Main Container */}
       <main className="max-w-6xl mx-auto mt-6 px-4 sm:px-6 space-y-6">
+        {/* Dual Valuation Info Banner */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="bg-emerald-50/90 border border-emerald-300 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900 block">Customer Product Value</span>
+              <p className="text-xs text-emerald-800 font-medium mt-0.5">Itemized goods valuation for customs performa declaration</p>
+            </div>
+            <div className="text-right">
+              <span className="font-mono text-xl font-black text-emerald-800">
+                ₹{Number(invoice.grand_total || invoice.customer_product_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4.5 shadow-2xs flex items-center justify-between">
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 block">Courier Bill Amount</span>
+              <p className="text-xs text-slate-600 font-medium mt-0.5">Shipping charges & tariffs billed for express booking</p>
+            </div>
+            <div className="text-right">
+              <span className="font-mono text-xl font-black text-slate-900">
+                {invoice.bill_amount != null || invoice.courier_total_price != null ? `₹${Number(invoice.bill_amount ?? invoice.courier_total_price).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
+              </span>
+            </div>
+          </div>
+        </div>
+
         {/* Validation errors banner */}
         {validationErrors.length > 0 && (
           <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
@@ -927,9 +954,9 @@ export default function InvoiceEditorPage() {
               <span className="italic text-amber-800 font-medium">{invoice.amount_in_words || 'Calculated upon confirmation'}</span>
             </div>
             <div className="text-xs text-right space-y-1 w-full sm:w-auto">
-              <div className="text-gray-500">Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
+              <div className="text-gray-500">Declared Subtotal: <b className="font-mono text-gray-900">₹{Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></div>
               <div className="text-sm font-extrabold text-gray-900 pt-1 border-t border-gray-200">
-                Grand Total: <span className="font-mono text-emerald-700 text-base">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                Customer Product Value: <span className="font-mono text-emerald-700 text-base">₹{Number(invoice.grand_total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
             </div>
           </div>

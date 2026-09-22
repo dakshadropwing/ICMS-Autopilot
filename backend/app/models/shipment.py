@@ -63,6 +63,7 @@ class Shipment(Base):
     description = Column(String, nullable=True)       # parcel contents description
     item_description = Column(Text, nullable=True)    # detailed item manifest
     declared_value = Column(Float, nullable=True)     # customs declared value (INR)
+    customer_product_value = Column(Float, nullable=True)  # declared product / goods valuation (INR)
     special_instructions = Column(Text, nullable=True)
     insurance = Column(Boolean, default=False)
     insurance_value = Column(Float, nullable=True)

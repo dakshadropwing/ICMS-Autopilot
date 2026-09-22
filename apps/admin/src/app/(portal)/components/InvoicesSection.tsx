@@ -450,7 +450,7 @@ export default function InvoicesSection() {
                   </th>
                   <th onClick={() => handleSort('total_price')} className="cursor-pointer group select-none text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      <span>Amount</span>
+                      <span>{activeTab === 'proforma' ? 'Customer Product Value' : 'Bill Amount'}</span>
                       {renderSortIcon('total_price')}
                     </div>
                   </th>

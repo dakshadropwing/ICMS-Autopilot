@@ -60,6 +60,10 @@ export interface AdminInvoice {
     subtotal: number;
     tax_total: number;
     grand_total: number;
+    customer_product_value?: number;
+    declared_value?: number;
+    bill_amount?: number;
+    courier_total_price?: number;
     amount_in_words: string | null;
     declaration_text: string | null;
     created_at: string;

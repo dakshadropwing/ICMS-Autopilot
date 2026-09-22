@@ -320,6 +320,7 @@ class ShipmentOut(BaseModel):
     description: Optional[str] = None
     item_description: Optional[str] = None
     declared_value: Optional[float] = None
+    customer_product_value: Optional[float] = None
     special_instructions: Optional[str] = None
     insurance: Optional[bool] = None
     insurance_value: Optional[float] = None

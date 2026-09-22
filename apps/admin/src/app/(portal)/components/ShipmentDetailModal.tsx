@@ -341,7 +341,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
         setCurrentShipment((prev: any) => ({
           ...prev,
           declared_value: res.grand_total ?? prev?.declared_value,
-          total_price: res.grand_total ?? prev?.total_price,
+          customer_product_value: res.grand_total ?? prev?.customer_product_value,
           sender_name: res.shipper_name || prev?.sender_name,
           receiver_name: res.consignee_name || prev?.receiver_name,
           actual_weight: res.actual_weight_kg || prev?.actual_weight,
@@ -494,7 +494,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
       setCurrentShipment((prev: any) => ({
         ...prev,
         declared_value: updated.grand_total ?? prev?.declared_value,
-        total_price: updated.grand_total ?? prev?.total_price,
+        customer_product_value: updated.grand_total ?? prev?.customer_product_value,
         sender_name: updated.shipper_name || prev?.sender_name,
         receiver_name: updated.consignee_name || prev?.receiver_name,
         actual_weight: updated.actual_weight_kg || prev?.actual_weight,

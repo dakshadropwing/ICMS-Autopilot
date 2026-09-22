@@ -59,8 +59,11 @@ class InvoiceListItemOut(BaseModel):
     sender_email: Optional[str] = None
     receiver_name: str
     receiver_country: str
-    total_price: float
-    grand_total: float
+    total_price: float  # Courier Bill Amount
+    bill_amount: Optional[float] = None
+    grand_total: float  # Customer Product Value
+    customer_product_value: Optional[float] = None
+    declared_value: Optional[float] = None
     confirmed_by: Optional[str] = None
     confirmed_at: Optional[str] = None
     last_edited_by: Optional[str] = None
@@ -106,7 +109,11 @@ class InvoiceDetailOut(BaseModel):
     # Financials
     subtotal: Optional[float] = None
     tax_total: Optional[float] = None
-    grand_total: float
+    grand_total: float  # Customer Product Value
+    customer_product_value: Optional[float] = None
+    declared_value: Optional[float] = None
+    bill_amount: Optional[float] = None
+    courier_total_price: Optional[float] = None
     amount_in_words: str
     currency: str = "INR"
 
@@ -176,6 +183,7 @@ class InvoicePatchRequest(BaseModel):
     subtotal: Optional[float] = None
     tax_total: Optional[float] = None
     grand_total: Optional[float] = None
+    customer_product_value: Optional[float] = None
 
     # Goods Table - accepts list of dicts, list of GoodsRow, or JSON string
     goods_rows: Optional[Any] = None
@@ -195,13 +203,13 @@ def _get_or_create_invoice(shipment: Shipment, db: Session, tenant_id: int) -> I
     if inv:
         return inv
 
-    # Derive default goods rows from shipment
+    # Derive default goods rows from shipment customer product value / declared value
     raw_cat = (shipment.category or "").strip()
     raw_item = (shipment.item_description or shipment.description or "").strip()
     primary_desc = raw_item or raw_cat or "SAMPLE GOODS FOR PERSONAL USE"
-    inv_amount = float(shipment.total_price or shipment.declared_value or (shipment.actual_weight * 750.0))
+    inv_amount = float(shipment.customer_product_value or shipment.declared_value or (shipment.actual_weight * 1200.0) or 5000.0)
     if inv_amount <= 0:
-        inv_amount = round(shipment.actual_weight * 750.0, 2)
+        inv_amount = round(shipment.actual_weight * 1200.0, 2) if shipment.actual_weight > 0 else 5000.0
 
     rows: List[Dict[str, Any]] = []
     if shipment.item_description:
@@ -358,6 +366,10 @@ def _to_detail_out(inv: Invoice) -> InvoiceDetailOut:
         subtotal=inv.grand_total,
         tax_total=0.0,
         grand_total=inv.grand_total,
+        customer_product_value=inv.grand_total,
+        declared_value=inv.grand_total,
+        bill_amount=float(getattr(inv.shipment, "total_price", 0.0) or 0.0) if getattr(inv, "shipment", None) else None,
+        courier_total_price=float(getattr(inv.shipment, "total_price", 0.0) or 0.0) if getattr(inv, "shipment", None) else None,
         amount_in_words=inv.amount_in_words or "",
         currency=inv.currency,
         declaration_statement=inv.declaration_statement,
@@ -425,7 +437,8 @@ def list_invoices(
         status_val = inv.status if inv else "draft"
         inv_num = inv.invoice_number if inv else (s.invoice_number or f"INV-{s.booking_number}")
         inv_date_str = (inv.invoice_date.strftime("%Y-%m-%d") if inv and inv.invoice_date else (s.created_at.strftime("%Y-%m-%d") if s.created_at else ""))
-        g_total = float(inv.grand_total) if (inv and inv.grand_total is not None and inv.grand_total > 0) else float(s.total_price or s.final_total or 0.0)
+        prod_val = float(inv.grand_total) if (inv and inv.grand_total is not None and inv.grand_total > 0) else float(s.customer_product_value or s.declared_value or (s.actual_weight * 1200.0) or 5000.0)
+        bill_val = float(s.total_price or s.final_total or 0.0)
 
         conf_name = inv.confirmed_by.full_name if inv and inv.confirmed_by else None
         edit_name = inv.last_edited_by.full_name if inv and inv.last_edited_by else None
@@ -445,8 +458,11 @@ def list_invoices(
                 sender_email=s.sender_email,
                 receiver_name=inv.consignee_name if (inv and inv.consignee_name) else (s.receiver_name or "Receiver"),
                 receiver_country=inv.final_destination if (inv and inv.final_destination) else (s.receiver_country or "INTERNATIONAL"),
-                total_price=g_total,
-                grand_total=g_total,
+                total_price=bill_val,
+                bill_amount=bill_val,
+                grand_total=prod_val,
+                customer_product_value=prod_val,
+                declared_value=prod_val,
                 confirmed_by=conf_name,
                 confirmed_at=inv.confirmed_at.isoformat() if inv and inv.confirmed_at else None,
                 last_edited_by=edit_name,
@@ -652,7 +668,7 @@ def patch_invoice(
             shipment.package_count = req.no_of_boxes
         if goods_input is not None and formatted_rows:
             shipment.declared_value = invoice.grand_total
-            shipment.total_price = invoice.grand_total
+            shipment.customer_product_value = invoice.grand_total
             desc_summary = ", ".join(r["description"] for r in formatted_rows if r.get("description"))
             if desc_summary:
                 shipment.item_description = desc_summary[:255]
@@ -753,7 +769,7 @@ def confirm_invoice(
     shipment = invoice.shipment or db.query(Shipment).filter(Shipment.id == invoice.shipment_id).first()
     if shipment:
         shipment.declared_value = invoice.grand_total
-        shipment.total_price = invoice.grand_total
+        shipment.customer_product_value = invoice.grand_total
         shipment.invoice_number = invoice.invoice_number
         if invoice.shipper_name:
             shipment.sender_name = invoice.shipper_name
